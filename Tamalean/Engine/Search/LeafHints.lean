@@ -4,29 +4,31 @@ import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 /-!
 # The leaves of a plan: explicit, each with a hint
 
-The search finds a `Plan` (`goGreedyMin`) and judges its candidates with the checker over
-non-redundant traces, `checkPlanR`, which closes a case of a reduction the syntactic closer
-closes in place (it has no sub-plan, `checkReductionPrunedR`) and a leaf by the leaf closer's
-chain of disjuncts (`checkCloserR`).  What the tactics hand the kernel is the same proof as a
-`LeafPlan` (`leafPlanOf`): the same reductions, with a leaf for **every** case that closes, the
-pruned ones included, and at each leaf a hint the search decides here (`leafHint`): closed in
-Lean's context, or by one named closer.  The kernel checks it with `checkLeafPlan`, which runs no
-closer on a case that is not a leaf, and only the named one on a leaf that names one; the leaves
-closed in Lean's context are obligations the tactic proves with `omega` and `grind`.
+The search finds a `Plan` (`goGreedyMin`) and judges its candidates by its own closers, run
+compiled: a case of a reduction the syntactic closer closes has no sub-plan
+(`checkReductionPrunedR`), and a leaf is closed when a disjunct of the leaf closer or a forbidden
+pattern of the criteria closes it (`leafCloses`, `patternCloses`, `checkPlanR`).  None of that is
+evaluated by the kernel.  What the tactics hand the kernel is the same proof as a `LeafPlan`
+(`leafPlanOf`): the same reductions, with a leaf for **every** case that closes, the pruned ones
+included, and at each leaf a hint the search decides here (`leafHint`): closed in Lean's context,
+or by one reflected closer.  The kernel checks it with `checkLeafPlan`, which runs no closer on a
+case that is not a leaf, and only the named one on a leaf that names one; the leaves closed in
+Lean's context are obligations the tactics prove with `omega` and `grind`.  A plan written by hand
+(`check`, `check_open`) is converted the same way, a leaf no closer of the search closes becoming a
+leaf in Lean's context too.
 
-**The oracle.**  The search's judgement that a leaf is closed is the reflected closers', run
-compiled (`leafCloses`, `patternCloses`), as before.  Which of them closes it decides its hint:
+**The oracle.**  Which test of the search closes a leaf (`SearchCloser`) decides its hint:
 
-* a leaf one of the closers Lean's automation stands in for closes (`NamedCloser.inLean`) is
+* a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
   closers, the occurs check, and, where the carrier is constructor-structural (a destructor layer
   over a free base, whose normal forms of the terms the checker sees are constructor trees), the
   three that compare terms modulo the theory;
-* any other leaf by the first closer that closes it: under an equational theory such as
-  Diffie–Hellman, xor or multiset union, a closer that compares terms modulo the theory
-  (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is mostly the
-  normalizer's, which `grind` sees through `T.normTerm` as an uninterpreted function; and a
-  criterion's forbidden pattern, which no lemma states as a fact about steps.
+* any other leaf by the first reflected closer that closes it (`NamedCloser`): under an
+  equational theory such as Diffie–Hellman, xor or multiset union, a closer that compares terms
+  modulo the theory (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is
+  mostly the normalizer's, which `grind` sees through `T.normTerm` as an uninterpreted function;
+  and a criterion's forbidden pattern, which no lemma states as a fact about steps.
 
 A leaf that only a closer specific to an equational theory closes stays with that closer until
 the theory has its own lemma set for Lean's context; the generic leaves go to Lean's context.  It
@@ -36,18 +38,70 @@ leaf, and sending them to Lean's context cost the benchmark file about a tenth m
 at the same kernel time.
 
 So `grind` is not tried on a leaf it cannot close.  A leaf the oracle sends to Lean's context
-that `omega` and `grind` do not close is an error of the tactic, which names the closer that
-judged it closed: the oracle and the automation disagree, and nothing falls back.
-
-`HintPolicy` names two other ways to hint, for measurements: every leaf by its closer
-(`reflected`, the plan form alone), and the pruned cases by the syntactic closer
-(`prunedSyntactic`).
+that `omega` and `grind` do not close is an error of the tactic, which names the test that judged
+it closed: the oracle and the automation disagree, and nothing falls back: the kernel has no
+generic closer to fall back to.
 -/
 
 namespace Tamalean.Core.Refutation
 
-/-- The name of the closer, as the checker calls the test. -/
+/-- The name of the reflected closer, as the checker calls the test. -/
 def NamedCloser.name : NamedCloser → String
+  | .clashEquation => "clashEquation"
+  | .openContra => "openContra"
+  | .atomDistinct => "atomDistinctClash"
+  | .pattern k => s!"forbidden pattern {k}"
+
+end Tamalean.Core.Refutation
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-- **The search's closers, by name**: the tests the search judges a leaf closed by (`leafCloses`,
+`patternCloses`), the disjuncts of `checkCloserT` in its order and then the criteria's forbidden
+patterns.  Untrusted: the kernel runs only those that are also reflected closers
+(`SearchCloser.named?`); the others' leaves are closed in Lean's context. -/
+inductive SearchCloser where
+  | syntactic
+  | clashEquation
+  | openContra
+  | sortedClash
+  | atomDistinct
+  | timeGuard
+  | order
+  | cyclic
+  | slotEq
+  | adjacent
+  | occurs
+  | pattern (k : Nat)
+  deriving DecidableEq, Inhabited, Repr
+
+/-- The test, on `ctx` (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT`
+gives it). -/
+def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    SearchCloser → Bool
+  | .syntactic =>
+      checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
+  | .clashEquation => Checker.clashEquation registry ctx
+  | .openContra => Checker.openContra registry ctx
+  | .sortedClash => Checker.sortedClash registry ctx
+  | .atomDistinct => Checker.atomDistinctClash registry ctx
+  | .timeGuard => Checker.timeGuardClash registry ctx
+  | .order => Checker.orderClash ctx
+  | .cyclic => Checker.cyclicOrder ctx
+  | .slotEq => Checker.slotEqClash ctx
+  | .adjacent => Checker.adjacentClash ctx
+  | .occurs => Checker.occursClash registry ctx
+  | .pattern k =>
+      match D.patterns[k]? with
+      | some p => p ctx
+      | none => false
+
+/-- The name of the test, as the search calls it. -/
+def SearchCloser.name : SearchCloser → String
   | .syntactic => "the syntactic closer"
   | .clashEquation => "clashEquation"
   | .openContra => "openContra"
@@ -61,16 +115,17 @@ def NamedCloser.name : NamedCloser → String
   | .occurs => "occursClash"
   | .pattern k => s!"forbidden pattern {k}"
 
-end Tamalean.Core.Refutation
-
-namespace Tamalean.Core.Refutation.Search
-
-open Tamalean.Core Tamalean.Core.Refutation.Checker
-
-variable {Sig : GProtocolSignature}
+/-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the
+theory and the forbidden patterns. -/
+def SearchCloser.named? : SearchCloser → Option NamedCloser
+  | .clashEquation => some .clashEquation
+  | .openContra => some .openContra
+  | .atomDistinct => some .atomDistinct
+  | .pattern k => some (.pattern k)
+  | _ => none
 
 /-- The disjuncts of the leaf closer `checkCloserT`, in its order. -/
-def closerOrder : List NamedCloser :=
+def closerOrder : List SearchCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
     .cyclic, .slotEq, .adjacent, .occurs]
 
@@ -111,97 +166,87 @@ that compare terms modulo the theory (`clashEquation`, `openContra`, `atomDistin
 
 Under an equational theory the others stay with their closer until the theory has its own lemma
 set for Lean's context. -/
-def _root_.Tamalean.Core.Refutation.NamedCloser.inLean (registry : GRuleRegistry Sig)
-    (ctx : Ctx Sig) : NamedCloser → Bool
+def SearchCloser.inLean (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : SearchCloser → Bool
   | .clashEquation | .atomDistinct => registry.theory.constructorStructural
   | .openContra => registry.theory.constructorStructural || openContraSyn registry ctx
   | .pattern _ => false
   | _ => true
 
-/-- How the search hints the leaves of a plan. -/
-inductive HintPolicy where
-  /-- A leaf Lean's automation closes (`NamedCloser.inLean`) in Lean's context, any other by its
-  closer: what `certify` does. -/
-  | lean
-  /-- As `lean`, but a case the syntactic closer closes by its closer: the cases `checkPlanR`
-  prunes stay with the closer that pruned them.  For measurements. -/
-  | prunedSyntactic
-  /-- Every leaf by the first closer that closes it: the plan form, without Lean's
-  automation.  For measurements. -/
-  | reflected
-  deriving Inhabited, BEq, Repr
-
-/-- The first closer, in the leaf closer's order and then the criteria's patterns, that `ok`
-admits and that closes `ctx`. -/
+/-- The first test, in the leaf closer's order and then the criteria's patterns, that `ok` admits
+and that closes `ctx`. -/
 def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (ok : NamedCloser → Bool) : Option NamedCloser :=
-  (closerOrder ++ (List.range D.patterns.length).map NamedCloser.pattern).find? fun c =>
-    ok c && c.check registry D ctx
+    (ok : SearchCloser → Bool) : Option SearchCloser :=
+  (closerOrder ++ (List.range D.patterns.length).map SearchCloser.pattern).find? fun c =>
+    ok c && c.holds registry D ctx
 
-/-- **The oracle**: the hint of a leaf `ctx` (`pruned`: a case the syntactic closer closes), with
-the closer that judges it closed.  Under `HintPolicy.lean`: in Lean's context if a closer Lean's
-automation stands in for closes it (`NamedCloser.inLean`), else by the first closer that does.
-`none`: no closer closes the leaf. -/
-def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (policy : HintPolicy)
-    (pruned : Bool) (ctx : Ctx Sig) : Option (LeafHint × NamedCloser) :=
-  let byCloser := fun (_ : Unit) =>
-    (firstCloser registry D ctx fun _ => true).map fun c => (LeafHint.closer c, c)
-  if policy == .reflected || (policy == .prunedSyntactic && pruned) then byCloser ()
-  else
-    match firstCloser registry D ctx (·.inLean registry ctx) with
-    | some c => some (.lean, c)
-    | none => byCloser ()
+/-- **The oracle**: the hint of a leaf `ctx`, with the test that judges it closed: in Lean's
+context if a test Lean's automation stands in for closes it (`SearchCloser.inLean`), else by the
+first reflected closer that does (`SearchCloser.named?`).  `none`: the search does not judge the
+leaf closed. -/
+def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    Option (LeafHint × SearchCloser) :=
+  match firstCloser registry D ctx (·.inLean registry ctx) with
+  | some c => some (.lean, c)
+  | none =>
+      (firstCloser registry D ctx (·.named?.isSome)).bind fun c =>
+        c.named?.map fun n => (.closer n, c)
 
 /-- The syntactic closer closes the case: `checkPlanR` gives it no sub-plan
 (`checkReductionPrunedR`). -/
 def prunedCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
 
-/-- What the conversion collects, in the plan's order: every leaf, with its hint and the closer
-that judged it closed. -/
+/-- What the conversion collects, in the plan's order: every leaf, with its hint and the test that
+judged it closed (`none`: a leaf of a plan given by hand that the search does not judge closed,
+left to Lean's context). -/
 structure LeafAcc (Sig : GProtocolSignature) where
-  leaves : Array (Ctx Sig × LeafHint × NamedCloser) := #[]
+  leaves : Array (Ctx Sig × LeafHint × Option SearchCloser) := #[]
 
 /-- Record the leaf `ctx`, hinted `h` and judged closed by `c`. -/
-def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : NamedCloser) (ctx : Ctx Sig) :
+def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option SearchCloser) (ctx : Ctx Sig) :
     LeafAcc Sig :=
   { acc with leaves := acc.leaves.push (ctx, h, c) }
 
 mutual
-/-- **The plan with an explicit leaf for every case**: `plan`, which `checkPlanR` accepts at
-`ctx`, walked as `checkLeafPlan` walks it: at each reduction its unpruned cases
-(`checkReductionR`), a case the syntactic closer closes becoming a leaf, every other taking the
-next sub-plan; every leaf hinted by the oracle (`leafHint`).  `none` if the plan does not fit (a
-reduction does not apply, the cases and the sub-plans do not match, a leaf no closer closes). -/
+/-- **The plan with an explicit leaf for every case**: `plan` at `ctx`, walked as `checkLeafPlan`
+walks it: at each reduction its cases (`checkReductionR`), a case the syntactic closer closes
+becoming a leaf of its own (the plan has no sub-plan for it, as the search builds it,
+`checkReductionPrunedR`), every other taking the next sub-plan; every leaf hinted by the oracle
+(`leafHint`).  A leaf the search does not judge closed fails the conversion, unless `openLeaves`
+(a plan given by hand, whose leaves may need Lean's automation): it is then a leaf in Lean's
+context with no test.  `none` if the plan does not fit (a reduction does not apply, the cases and
+the sub-plans do not match). -/
 partial def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (policy : HintPolicy) (acc : LeafAcc Sig) (ctx : Ctx Sig) :
+    (D : CriteriaData Sig) (openLeaves : Bool) (acc : LeafAcc Sig) (ctx : Ctx Sig) :
     Plan Sig → Option (LeafPlan Sig × LeafAcc Sig)
-  | .close _ => do
-      let (h, c) ← leafHint registry D policy false ctx
-      some (.leaf h, acc.add h c ctx)
+  | .close _ =>
+      match leafHint registry D ctx with
+      | some (h, c) => some (.leaf h, acc.add h (some c) ctx)
+      | none => if openLeaves then some (.leaf .lean, acc.add .lean none ctx) else none
   | .reduce r cases => do
       let ctxs ← checkReductionR registry refs D ctx r
-      let (subs, acc) ← leafPlanOfList registry refs D policy acc ctxs cases
+      let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc ctxs cases
       some (.reduce r subs, acc)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
-not pruned. -/
+not closed at once. -/
 partial def leafPlanOfList (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (policy : HintPolicy)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (openLeaves : Bool)
     (acc : LeafAcc Sig) : List (Ctx Sig) → List (Plan Sig) →
       Option (List (LeafPlan Sig) × LeafAcc Sig)
   | [], [] => some ([], acc)
   | [], _ :: _ => none
   | br :: brs, cases =>
       if prunedCase registry br then do
-        let (h, c) ← leafHint registry D policy true br
-        let (subs, acc) ← leafPlanOfList registry refs D policy (acc.add h c br) brs cases
+        let (h, c) ← leafHint registry D br
+        let (subs, acc) ← leafPlanOfList registry refs D openLeaves (acc.add h (some c) br) brs
+          cases
         some (.leaf h :: subs, acc)
       else
         match cases with
         | [] => none
         | p :: ps => do
-            let (sub, acc) ← leafPlanOf registry refs D policy acc br p
-            let (subs, acc) ← leafPlanOfList registry refs D policy acc brs ps
+            let (sub, acc) ← leafPlanOf registry refs D openLeaves acc br p
+            let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc brs ps
             some (sub :: subs, acc)
 end
 
@@ -224,23 +269,26 @@ def stateConstraint : Constraint Sig → Bool
   | _ => false
 
 /-- **The constraints of a leaf its proof in Lean's context reads**: all but those about a
-step's facts (`stateConstraint`), when the closer `c` that judged the leaf closed closes them
-too, as a mask over the leaf; else all of them.  The contradiction is among them, and `grind`
-works on fewer hypotheses (`Leaf.ctxRealized_sublist`). -/
-def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
+step's facts (`stateConstraint`), when the test `c` that judged the leaf closed closes them too, as
+a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The contradiction
+is among them, and `grind` works on fewer hypotheses (`Leaf.ctxRealized_sublist`). -/
+def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
     (ctx : Ctx Sig) : List Bool :=
   let keep := ctx.map (!stateConstraint ·)
-  if keep.any (!·) && c.check registry D (ctx.filter (!stateConstraint ·)) then keep
-  else ctx.map fun _ => true
+  match c with
+  | some c =>
+      if keep.any (!·) && c.holds registry D (ctx.filter (!stateConstraint ·)) then keep
+      else ctx.map fun _ => true
+  | none => ctx.map fun _ => true
 
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
-leaves it closes in Lean's context, encoded, in its order, each with the closer that judged it
-closed and the mask of the constraints its proof reads (`leafKeep`); the closers of the other
-leaves; and the plan's nodes. -/
+leaves it closes in Lean's context, encoded, in its order, each with the test that judged it
+closed (`none`: not judged closed, a leaf of a plan given by hand) and the mask of the constraints
+its proof reads (`leafKeep`); the reflected closers of the other leaves; and the plan's nodes. -/
 structure LeafPlanData where
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
-  reasons : List NamedCloser
+  reasons : List (Option SearchCloser)
   keep : List (List Bool)
   closers : List NamedCloser
   nodes : Nat
@@ -248,10 +296,13 @@ structure LeafPlanData where
 
 /-- `leafPlanOf` from the empty record, encoded; or why it cannot be. -/
 def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (policy : HintPolicy) (ctx : Ctx Sig) (plan : Plan Sig) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : Plan Sig) (openLeaves : Bool := false) :
     Except String LeafPlanData :=
-  match leafPlanOf registry refs D policy {} ctx plan with
-  | none => .error "the plan could not be given an explicit leaf for every case"
+  match leafPlanOf registry refs D openLeaves {} ctx plan with
+  | none =>
+      .error (if openLeaves then "the plan does not fit the context: a reduction does not \
+          apply, or its cases and the plan's sub-plans differ in number"
+        else "the plan could not be given an explicit leaf for every case")
   | some (lp, acc) =>
       let lean := acc.leaves.toList.filterMap fun (c, h, r) =>
         if h == .lean then some (c, r) else none
@@ -273,26 +324,26 @@ def closingPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   match closingPlan? registry refs ctx with
   | none => .ok none
   | some p =>
-      match leafPlanData registry refs D .lean ctx p with
+      match leafPlanData registry refs D ctx p with
       | .ok d => .ok (some d)
       | .error e => .error s!"the closing plan: {e}"
 
-/-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the closer that judged it
+/-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the test that judged it
 closed: the part of it a proof in Lean's context reads (`leafKeep`), encoded; or why there are
 none.  For the tests of the oracle (`Test/Tactics/GrindLeaves.lean`). -/
 def leafPlanLeaves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) :
-    Except String (List (List Checker.ConstraintD × LeafHint × NamedCloser)) :=
+    Except String (List (List Checker.ConstraintD × LeafHint × SearchCloser)) :=
   match synthPlanE registry refs D fuel ctx with
   | .error _ => .error "the search fails"
   | .ok plan =>
-      match leafPlanOf registry refs D .lean {} ctx plan with
+      match leafPlanOf registry refs D false {} ctx plan with
       | none => .error "the plan could not be given an explicit leaf for every case"
       | some (_, acc) =>
           match acc.leaves.toList.mapM fun (c, h, r) =>
               let part := (c.zip (leafKeep registry D r c)).filterMap fun (x, k) =>
                 if k then some x else none
-              (Checker.encodeCtx registry part).map fun d => (d, h, r) with
+              (Checker.encodeCtx registry part).map fun d => (d, h, r.getD .syntactic) with
           | some ls => .ok ls
           | none => .error "a leaf could not be encoded"
 

@@ -4,7 +4,8 @@ import Tamalean.Test.Checker.OpenEquality
 /-!
 # The time-guard closer: regression examples
 
-Regression examples for `Tamalean/Core/Proof/Constraints/TimeGuardSound.lean`, on the signature of
+Regression examples for the search's closers on time points
+(`Tamalean/Engine/Proof/Constraints/TimeGuard.lean`), on the signature of
 `Tamalean/Test/Checker/OpenEquality.lean`.
 -/
 

@@ -307,30 +307,23 @@ inductive Reduction (Sig : GProtocolSignature) where
   `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/
   | nodeEq (s t : TimeMetaId)
 
-/-- A **refutation plan**: a tree whose internal nodes apply a `Reduction` (one
-sub-plan per case) and whose leaves apply a `Closer`.  Emitted (untrusted) by the
-solver, replayed (verified) into a `False`-derivation. -/
+/-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
+internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose
+leaves apply a `Closer`.  Untrusted: the tactics give it an explicit leaf for every case and a
+hint at each (`LeafPlan`, `Search.leafPlanOf`), which is what the kernel checks. -/
 inductive Plan (Sig : GProtocolSignature) : Type where
   | close (c : Closer)
   | reduce (r : Reduction Sig) (cases : List (Plan Sig))
 
-/-- **One disjunct of the leaf closer, by name**: a test the checker over non-redundant traces
-runs on a leaf a plan closes by it (`checkLeafPlan`), and nothing else.  Each is one disjunct of
-`checkCloserR`: `syntactic` the theory-blind ones (`checkCloserF`), the next ten those of
-`checkCloserT` that need the registry or read time points, `pattern k` the `k`-th forbidden
-pattern of the criteria. -/
+/-- **A reflected closer, by name**: a certified Boolean test the checker runs on a leaf a plan
+closes by it (`checkLeafPlan`), and nothing else.  The ones a leaf still needs where Lean's
+automation does not close it: the comparisons of terms modulo the registry's equational theory
+(`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), and `pattern k`, the
+`k`-th forbidden pattern of the criteria. -/
 inductive NamedCloser where
-  | syntactic
   | clashEquation
   | openContra
-  | sortedClash
   | atomDistinct
-  | timeGuard
-  | order
-  | cyclic
-  | slotEq
-  | adjacent
-  | occurs
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
 

@@ -10,11 +10,12 @@ attacker fact, so none depends on them.
 
 * **A plan and what it stands for** (§0): `registerPlan`, replayed by hand through the verified
   lemmas of its reductions, and then accepted by `check`.
-* **`check`, `check_open_partial` and `check_open` on one plan** (§1–§3), so the difference
-  between the fully-reified checker (`check`) and the hybrid checker (`check_open` /
-  `check_open_partial`, which close the leaves the plan leaves open in Lean's context) is
-  visible **interactively in the info view**.  Put your cursor on the indicated lines and
-  watch the goal state.
+* **`check`, `check_open_partial` and `check_open` on one plan** (§1–§3).  Each has the kernel
+  check the plan with an explicit leaf for every case and closes the leaves in Lean's context;
+  `check` takes only a plan whose every leaf the search's closers judge closed, `check_open`
+  any plan whose leaves `omega` and `grind` close, and `check_open_partial` hands back the leaves
+  they do not close.  The difference is visible **interactively in the info view**.  Put your
+  cursor on the indicated lines and watch the goal state.
 * **The step tactics** (§4), which read a plan as a script, and `realize`/`grind_leaf`, which
   close the leaf they leave in Lean's context.
 
@@ -38,7 +39,7 @@ set_option maxRecDepth 8000
 hypothesis.
 Plan: `consumes` on each `Register` (each emitter — only `registerPsk` — consumes
 `Fr n`), `freshUnique n` (both consume the same `Fr n`, so the steps coincide),
-then `contra` (`#i = #j` vs `#i ≠ #j`), which the checker infers.
+then `contra` (`#i = #j` vs `#i ≠ #j`), which the search judges closed.
 -/
 
 /-- `Register(a,b,n)` as a pattern, `a=?0, b=?1, n=?2`. -/
@@ -49,7 +50,7 @@ def regQ_cd : GActionPattern protocolSig := .ProtoAction .Register [mv 3, mv 4, 
 
 /-- The refutation **plan** for the register collision.  Linear: two `consumes` reductions
 surfacing `Fr n ∈ premise` at `i` and `j`, then `freshUnique` adding `#i = #j`, whose only
-branch the contra closer discharges. -/
+branch the search's syntactic closer judges closed. -/
 def registerPlan : Refutation.Plan protocolSig :=
   .reduce (.consumes regQ_ab (.Fr (mv 2)) 3)
     [.reduce (.consumes regQ_cd (.Fr (mv 2)) 5)
@@ -104,10 +105,11 @@ theorem register_fresh_unique_refute :
   have hwf : registry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
   exact fresh_consumed_unique hwf htr hfu hi'.1 hj'.1 hci hcj
 
-/-- The **same** collision lemma, by the structural `checkPlanR` / `checkPlanR_sound` (recursion
-on the `Plan` datatype) on `registerPlan`: `check` takes the lemma to the model's non-redundant
-traces through the bridge, negates the goal, seeds the constraint context with the two
-observations and the index disequality, and has the kernel evaluate the checker on the plan. -/
+/-- The **same** collision lemma, by `check` on `registerPlan`: it takes the lemma to the
+model's non-redundant traces through the bridge, negates the goal, seeds the constraint context
+with the two observations and the index disequality, has the kernel check the plan with an
+explicit leaf for every case (`checkLeafPlan_sound`), and closes the one leaf in Lean's
+context. -/
 theorem register_fresh_unique_check :
     tamarinProperty
       All a b c d n #i #j.
@@ -165,18 +167,17 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
           [.close .contra]]]]
 
 /-!
-## 1. `check` — the whole refutation is ONE decidable step
+## 1. `check` — a plan the search's closers judge closed
 
-`check` reflects the negated property into a constraint context and discharges
-it with a single kernel `decide` on `checkPlanR … = true`, lifted to the goal by
-`checkPlanR_sound`.  The plan must be *fully closed*: every leaf has to be recognised by the
-syntactic `checkCloser`.  Here the leaf holds the negated consequent `¬(#j < #i)` next to the
-slot equation `#j = #p` of the collision and the producer edge `#p < #i`, which the checker's
-own ordering refutes (`orderClash`).
+`check` reflects the negated property into a constraint context, has the kernel check the plan's
+reductions (`checkLeafPlan … = some leaves`, lifted to the goal by `checkLeafPlan_sound`), and
+closes each leaf in Lean's context by `omega` and `grind`.  The plan must be *fully closed*: the
+search's closers must judge every leaf closed.  Here the leaf holds the negated consequent
+`¬(#j < #i)` next to the slot equation `#j = #p` of the collision and the producer edge
+`#p < #i`, which the search's ordering refutes, and `omega` with it.
 
 **Info view:** place the cursor at the start of `check …` to see the single goal; place it
-just after — the goal is gone in one opaque step.  There are no intermediate goals: the entire
-proof lives inside the kernel evaluation of `checkPlanR`.
+just after — the goal is gone in one step, with no intermediate goals.
 -/
 theorem running_before_commit :
     tamarinProperty
@@ -187,7 +188,7 @@ theorem running_before_commit :
 
 /-- The weaker statement that the commit is not before the `Running`, on the same plan.  Its
 leaf holds `#i < #j`, `#j = #p` and `#p < #i`: a cycle of orderings through the slot equation,
-which the checker's closer finds (`cyclicOrder`). -/
+which the search's closer finds, and `omega` with it. -/
 theorem commit_not_before_running :
     tamarinProperty
       All A B t #i #j.
@@ -201,11 +202,11 @@ theorem commit_not_before_running :
 The statement that the commit is neither before the `Running` nor at it, on the same plan.
 Negated, its consequent is the disjunction `#i < #j ∨ #i = #j`, which the plan does not split.
 Its leaf holds that disjunction next to `#j = #p` and `#p < #i`.  Each disjunct closes a cycle
-with them, but the checker's closer reads atoms, not the cases of a disjunction, so `check`
-rejects the plan (the `example` below).  `check_open_partial` still has the kernel check the
-spine exactly as `check` does, and closes the open leaf in Lean's context, as `grind_leaf`
-does: the leaf's constraints become hypotheses, the time points `Nat`s, and `omega` finds the
-cycle in either case.  Nothing is left to do.
+with them, but the search's closers read atoms, not the cases of a disjunction, so `check`
+rejects the plan (the `example` below).  `check_open_partial` has the kernel check the plan
+exactly as `check` does, and closes the open leaf in Lean's context, as `grind_leaf` does: the
+leaf's constraints become hypotheses, the time points `Nat`s, and `omega` finds the cycle in
+either case.  Nothing is left to do.
 -/
 theorem commit_after_running_hatch :
     tamarinProperty
@@ -214,8 +215,7 @@ theorem commit_after_running_hatch :
           ==> not (#i < #j) & not (#i = #j) := by
   check_open_partial runningBeforeCommitPlan
 
-/-- The checker's closer does not close that leaf, so the fully-reified `check` rejects the
-plan. -/
+/-- The search's closers do not judge that leaf closed, so `check` rejects the plan. -/
 example : True := by
   fail_if_success
     have : tamarinProperty
@@ -263,9 +263,8 @@ theorem register_fresh_unique_hatch :
 instead of handing it back.  Each leaf is realized and closed by `omega`, then `grind` with the
 translation lemmas, as by `grind_leaf`.
 
-**Info view:** identical to `check` from the outside — the goal closes with no
-residual goals — but the proof is now *spine `decide` + one kernel proof per
-leaf* rather than one monolithic `decide`.
+**Info view:** identical to `check` from the outside — the goal closes with no residual goals:
+the kernel checks the plan's reductions, and each leaf is one proof by Lean's automation.
 -/
 theorem commit_after_running :
     tamarinProperty
@@ -277,7 +276,7 @@ theorem commit_after_running :
 /-!
 ## 4. Interactive mode — step through the reductions, watch the constraint store
 
-`check` runs the *whole* plan in one opaque kernel step (no intermediate goals).
+`check` runs the *whole* plan in one step (no intermediate goals).
 The **interactive** tactics from `RefutationInteractive` expose the interpreter's
 per-step transition, so you apply one reduction at a time and see the reflected
 constraint store (`⊢ CtxRealized registry dt ctx → False`) evolve in the info view —
@@ -301,8 +300,9 @@ goal in the info view:
 * after the first `rstep (.consumes …)` — a `frPremise (Fr n)` for the first
   `Register`'s emitter (`registerPsk`) is prepended to the context;
 * after the second — the same for the other `Register`;
-* after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1`;
-* after `rclose` — the closer refutes `#0 = #1` against `¬(#0 = #1)`; goal solved.
+* after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
+  `¬(#0 = #1)`: the search judges the one case closed, and the step closes it in Lean's context
+  at once; goal solved.
 
 The whole script is exactly `registerPlan` (above) read top-to-bottom. -/
 theorem register_collision_interactive :
@@ -313,7 +313,7 @@ theorem register_collision_interactive :
   rstep (.consumes iobsAB (.Fr (mv 4)) 5)
   rstep (.consumes iobsCD (.Fr (mv 4)) 7)
   rstep (.freshUnique (mv 4))
-  -- the pruned step closes the proof: its only branch is contra-closable
+  -- the step closes the proof: its only case is closed in Lean's context at once
 
 /-- **The leaf in Lean's context.**  After the two `consumes` steps the leaf holds both
 consumptions of `Fr n` and `¬(#i = #j)`.  Instead of the `freshUnique` step, `grind_leaf` closes
@@ -366,10 +366,11 @@ theorem register_collision_auto :
 /-!
 ## Same trust, three routes
 
-All three are kernel-checked and axiom-clean.  `check` decides the whole plan;
-`check_open` decides the spine and closes leaves with automation; `check_open_partial`
-decides the spine and lets you finish the leaves interactively — the leaves are
-the *only* difference, and it is visible above in the info view.
+All three are kernel-checked and axiom-clean, and all three close the leaves in Lean's context.
+`check` takes only a plan the search's closers judge closed; `check_open` any plan whose leaves
+`omega` and `grind` close; `check_open_partial` lets you finish the remaining leaves
+interactively — the leaves are the *only* difference, and it is visible above in the info
+view.
 -/
 #print axioms register_fresh_unique_refute
 #print axioms register_fresh_unique_check

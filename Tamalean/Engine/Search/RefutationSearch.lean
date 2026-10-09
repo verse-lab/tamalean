@@ -64,8 +64,9 @@ its plans with `checkPlanR`.  With the empty data a plan neither splits nor merg
 leaf by a pattern, so it is one `checkPlan` accepts.  The step tactics' search (`nodeStep`,
 `outline`) closes leaves by the checker's closer only.
 
-Being untrusted, nothing here carries a soundness obligation; the verified
-`checkPlan`/`checkPlan_sound` (or `checkPlanR`/`checkPlanR_sound`) re-checks whatever is emitted.
+Being untrusted, nothing here carries a soundness obligation: a plan emitted here becomes one with
+an explicit leaf for every case (`LeafHints`), which the kernel checks (`checkLeafPlan_sound`),
+and whose leaves are closed in Lean's context.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -2569,7 +2570,7 @@ def synthPlan? (registry : GRuleRegistry Sig)
 The step tactics take one step at a time, or build a refutation whose stuck leaves stay open.
 Each asks the search, compiled, what to do at its leaf, and puts only the answer into the
 proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
-`checkReductionPrunedR_step`, or a plan, which it checks, with an explicit leaf for every case,
+`checkReductionR_step`, or a plan, which it checks, with an explicit leaf for every case,
 with `checkLeafPlan_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
 `Search.LeafPlanData`) in `LeafHints` (`closingPlanData`) and, with the reports of their dead ends,
 in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/

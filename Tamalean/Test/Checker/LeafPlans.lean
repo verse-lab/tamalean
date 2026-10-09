@@ -9,8 +9,8 @@ hint (`LeafPlan`, `checkLeafPlan`, `Tamalean/Engine/Proof/Checker/LeafPlanChecke
 on MinimalPSK:
 
 * what the checker returns for a leaf: the leaf itself, as an obligation, for a leaf hinted to
-  Lean's context; nothing for a leaf the closer its hint names closes; and a rejection of the
-  plan for a leaf that closer does not close (§1);
+  Lean's context, which `omega` and `grind` close; and a rejection of the plan for a leaf the
+  closer its hint names does not close (§1);
 * the tactic's report when a leaf the search sends to Lean's context is one `omega` and `grind`
   do not close: an error that names the closer that judged it closed, and no fallback (§2);
 * the axioms of the soundness theorem and of the lemma that refutes a leaf from a part of it
@@ -34,19 +34,21 @@ set_option maxRecDepth 8000
 /-- `Register(a,b,n)` as a pattern. -/
 def regQ : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, mv 2]
 
-/-- A context the syntactic closer closes: `Register(a,b,n)` observed, and observed nowhere. -/
+/-- A context the search's syntactic closer closes: `Register(a,b,n)` observed, and observed
+nowhere. -/
 def contraCtx : Ctx protocolSig := [Constraint.observed regQ ⟨1⟩, Constraint.noAction regQ]
 
 /-- A leaf hinted to Lean's context is an obligation: the checker returns it. -/
 example : checkLeafPlan registry [] {} contraCtx (.leaf .lean) = some [contraCtx] := by decide
 
-/-- A leaf hinted to the syntactic closer, which closes it: no obligation. -/
-example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer .syntactic)) = some [] := by
-  decide
+/-- Lean's context closes that obligation: `omega` and `grind`, with the translation lemmas. -/
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt contraCtx → False := by
+  grind_leaf
 
-/-- A leaf hinted to a closer that does not close it (the occurs check, here) rejects the plan:
-the kernel evaluates the named closer and nothing else. -/
-example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer .occurs)) = none := by decide
+/-- A leaf hinted to a closer that does not close it (the clash of an equation, here) rejects the
+plan: the kernel evaluates the named closer and nothing else. -/
+example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer .clashEquation)) = none := by
+  decide
 
 /-- A leaf hinted to a forbidden pattern the criteria do not have rejects the plan too. -/
 example : checkLeafPlan registry [] {} contraCtx (.leaf (.closer (.pattern 0))) = none := by
@@ -88,14 +90,14 @@ elab "close_as_judged_closed" : tactic => do
       | throwError "the leaf could not be encoded"
     try
       closeWithLeafPlan "certify" g sig registry dt ctx htr hfu refs
-        { plan := .leaf .lean, leaves := [leaf], reasons := [.syntactic],
+        { plan := .leaf .lean, leaves := [leaf], reasons := [some .syntactic],
           keep := [leaf.map fun _ => true], closers := [], nodes := 1 }
     catch e =>
       let msg ← e.toMessageData.toString
-      let expected := "certify: the search judged leaf 1 of the 1 it closes in Lean's context \
-        closed (by the syntactic closer), and `omega` and `grind` (with the translation \
-        lemmas `tamalean_leaf`) do not close it: the search's judgement and Lean's automation \
-        disagree here, so the goal is not proved.  The leaf's constraints, realized:"
+      let expected := "certify: leaf 1 of the 1 the plan closes in Lean's context: the search \
+        judged it closed (by the syntactic closer), and `omega` and `grind` (with the \
+        translation lemmas `tamalean_leaf`) do not close it, so the goal is not proved.  The \
+        leaf's constraints, realized:"
       unless msg.startsWith expected do throw e
       throwError "reported: the search's judgement and Lean's automation disagree"
   replaceMainGoal []

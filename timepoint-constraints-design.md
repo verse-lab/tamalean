@@ -10,7 +10,7 @@ the sibling mechanism it was meant to enable is unsound regardless of ordering
 
 Status, 2026-10-07: the principle below, "the constraint store is the hypothesis
 context, the solver is `omega`", is implemented for every leaf that is a Lean
-goal.  `grind_leaf`, `check_open` and `check_open_partial`
+goal.  `grind_leaf`, `check`, `check_open` and `check_open_partial`
 (`Tamalean/Engine/Tactics/LeafAutomation.lean`) state a leaf's constraints as
 hypotheses (`Leaf.ctxRealized_elim`): its time points are `Nat`s, an ordering is
 `<`, an equation `=`, a negated one `¬ … = …`, an adjacency (no step strictly
@@ -23,8 +23,10 @@ so: `omega` the orderings and the cycle, `grind` the time-guarded universals,
 with no lemma beyond the adjacency's arithmetic.  `certify` now closes the
 leaves of its plans so too, wherever its search hints a leaf to Lean's context,
 which it does for every leaf a closer on time points closes (`LIMITATIONS.md`
-§4.1); those closers stay, as part of the search's judgement that a leaf is
-closed and for `certify_all_traces`.
+§4.1); so do `certify_all_traces`, the tactics that take a plan by hand, and the
+step tactics.  Those closers stay as the search's judgement that a leaf is
+closed only: the kernel no longer evaluates them, and their soundness proofs are
+gone, except that of `before`, which the instantiation of a universal reads.
 
 Two decisions supersede the remaining roadmap:
 

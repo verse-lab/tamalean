@@ -27,7 +27,9 @@ Both sides are read after substituting the context's definitions, and the equati
 the definitions are read from (`ctxEqPairs`: split along argument-wise heads), so
 `pair(?x, a) = pair(h(?x), a)` and `?x = h(?y)` next to `?y = ?x` are found.
 
-The proofs about these definitions are in `OccursCheckSound.lean`.
+The closer is the search's judgement that a leaf is closed: the kernel does not evaluate it, and
+a leaf it closes is closed in Lean's context, where the sizes of terms refute such an equation
+(`Leaves/Lemmas.lean`).
 -/
 
 namespace Tamalean.Core

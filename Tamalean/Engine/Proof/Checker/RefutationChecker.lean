@@ -1088,9 +1088,8 @@ It is a separate definition rather than an eighth disjunct of `checkCloser` beca
 `checkCloser` is registry-free by type, and that type is depended on by the untrusted
 search and by the interactive tactics' `mkAppM`.  Keeping `checkCloser` fixed also keeps
 the change *additive*: branch pruning (`checkReductionPruned`) stays syntactic, so no
-stored plan changes shape, while `checkPlan` accepts strictly more leaves.  Open-leaf
-collection (`checkPlanLeavesR`) uses this closer too, so fewer leaves become `check_open`
-obligations.  Under the free theory `clashEquation` is `GTermPattern.clash` on
+stored plan changes shape, while `checkPlan` accepts strictly more leaves.  Under the free
+theory `clashEquation` is `GTermPattern.clash` on
 equations that projection matching has already consumed, so nothing is paid there;
 `openContra` first checks for a same-headed action pair or a negated equation, and on the
 free theory's search contexts that check almost always fails after four linear scans.
