@@ -22,6 +22,7 @@ import Tamalean.Test.Frontend.MinimalPSKSmoke
 import Tamalean.Test.Frontend.Signature
 import Tamalean.Test.Frontend.XorModel
 import Tamalean.Test.FullAttacker.FullRegistry
+import Tamalean.Test.FullAttacker.Bridge
 import Tamalean.Test.Redundancy.DeconstructionFirst
 import Tamalean.Test.Redundancy.FreshNames
 import Tamalean.Test.Redundancy.Merges
@@ -51,6 +52,7 @@ import Tamalean.Test.Semantics.GuardedInvariance
 import Tamalean.Test.Semantics.Lineage
 import Tamalean.Test.Semantics.Patterns
 import Tamalean.Test.Semantics.Providers
+import Tamalean.Test.Semantics.RenamingInvariance
 import Tamalean.Test.Semantics.WitnessChecks
 import Tamalean.Test.Sources.Derivations
 import Tamalean.Test.Sources.DerivationsXor

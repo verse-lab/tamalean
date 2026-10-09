@@ -367,12 +367,13 @@ model, none of them in a lemma stated over every trace that does not mention
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
 irreducible terms such as `sdec(m, k)` for an `m` that is not an encryption
-under `k`. Tamalean's attacker cannot: it has no construction rule for a
+under `k`. Tamalean's default attacker cannot: it has no construction rule for a
 destructor (`kuApplyRules` skips them), and every term of a trace is
-destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). This is
-plausibly harmless, since no protocol pattern contains a destructor, so such a
-term could be replaced by a public name that occurs nowhere else. It is not
-proved. Such a construction rule would be a lawful rule: rule validity
+destructor-free under the hypotheses of §7.1 (`DestructorFree.lean`). For the
+lemmas Tamarin accepts this makes no difference, which is proved for every model
+that meets the bridge's requirements (below; only models without an equational
+builtin or ground equations can): no protocol pattern contains a destructor, so
+such a term can be replaced by a public name that occurs nowhere else. Such a construction rule would be a lawful rule: rule validity
 (`GProtocolRule.valid`) asks constructor-only patterns of protocol rules only,
 and that every rule of a registry is constructor-only is the registry's check
 (`GRuleRegistry.constructorOnlyB`, part of `Grounded`), which the default
@@ -391,15 +392,40 @@ theory, so that a model built the standard way has a construction rule for every
 function symbol, as in Tamarin. Its statements are about the registry's equations
 (its `ModuloTheory` instance), its flag says that it is not constructor-only, and
 its traces include stuck terms: `Tamalean/Test/FullAttacker/FullRegistry.lean`
-checks a trace in which the attacker builds `sdec('a', 'b')` and sends it. What is
-proved is the easy direction, for every formula: the full registry has every trace
-of the registry, so a lemma that holds against the full attacker holds against the
-registry's, and a witness or an attack on the registry is one on the full registry
-(`Inclusion.lean`). The other direction, that a lemma of a class of formulas holds
-against the full attacker once it holds against the registry's, is the part that
-is not proved; until it is, nothing is stated or proved over the full registry but
-these transfers, and no tactic reads it: lemmas, those read from a `.spthy` file
-included, are stated over the registry.
+checks a trace in which the attacker builds `sdec('a', 'b')` and sends it. The full
+registry has every trace of the registry, so for every formula a lemma that holds
+against the full attacker holds against the registry's, and a witness or an attack
+on the registry is one on the full registry (`Inclusion.lean`).
+
+The converse is proved for the *stuck-invariant* formulas
+(`TraceFormula.stuckInvariantB`: no `KU` action, time quantifiers guarded by
+actions, closed, every term pattern constructor-only, no message quantifier over
+public names; Tamarin's wellformedness check asks the last two of every lemma), on
+a model that meets `DestructorConstructions.Requirements`, decided per model by the
+kernel: a structural normalizer that reads the model's destructor equations, the
+requirements of deconstruction before construction, `pub`, constructor-only side
+conditions, and a closed walk from the top of every destructor equation. Such a
+lemma holds against the full attacker exactly when it holds against the
+registry's, and has a witness against the one exactly when it has one against the
+other, over normalized traces and modulo the equations
+(`ModuloTheory.holds_withDestructorConstructions_iff`,
+`ModuloTheory.sat_withDestructorConstructions_iff`, `Bridge.lean`). The proof
+simulates a trace of the full registry by one of the registry (`Simulation.lean`):
+every stuck term is swapped with a public constant that occurs nowhere else, which
+`pub` builds, and a destructor construction that reduces is replaced by the walk
+down its equation, through the deconstruction rules where the attacker received
+the term and through his knowledge of the arguments where he built it. MinimalPSK
+and `minimal.spthy` meet the requirements, and their lemmas hold against the full
+attacker (`Tamalean/Test/FullAttacker/Bridge.lean`).
+
+What is not covered: models with an equational builtin (Diffie-Hellman, xor,
+multiset), whose normalizers sort the arguments of AC symbols, so that the swap
+would have to be renormalized and the walk would have to follow cancellations, and
+models with ground equations, whose normalizer is not structural; they fail the
+requirements. A lemma that mentions `KU` is not stuck-invariant (the simulation
+logs `KU` differently; §8). And no tactic states a lemma over the full registry:
+lemmas, those read from a `.spthy` file included, are stated over the registry, and
+the bridge carries the stuck-invariant ones over.
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
