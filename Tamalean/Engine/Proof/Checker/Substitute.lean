@@ -132,6 +132,22 @@ def Constraint.substituteShared (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTer
     (c : Constraint Sig) : Constraint Sig :=
   if c.mentions x then c.substitute T x t else c
 
+/-- EXPERIMENT: the context with `?x` replaced by `t`, or `none` when no constraint of it
+mentions `?x`: the part of the context below the last constraint that mentions `?x` is the list
+it was, not a copy of it. -/
+def substituteCtx? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Ctx Sig → Option (Ctx Sig)
+  | [] => none
+  | c :: cs =>
+      match substituteCtx? T x t cs with
+      | some cs' => some (Constraint.substituteShared T x t c :: cs')
+      | none => if c.mentions x then some (c.substitute T x t :: cs) else none
+
+/-- EXPERIMENT: `ctx.map (Constraint.substituteShared T x t)`, sharing the unchanged tail. -/
+def substituteCtx (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+    Ctx Sig :=
+  (substituteCtx? T x t ctx).getD ctx
+
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by
 `t` in every other constraint (`Constraint.substitute`).  The equation is one the context
@@ -142,11 +158,10 @@ def checkSubstituteReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x :
   if t.metas.contains x then none
   else if ctx.contains (Constraint.eqTerm (.metaVar x) t)
       || ctx.contains (Constraint.eqTerm t (.metaVar x)) then
-    some [ctx.map (Constraint.substituteShared registry.theory x t)]
+    some [substituteCtx registry.theory x t ctx]
   else if (ctxEqPairs registry.theory ctx).any fun e =>
       decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x)) then
-    some [Constraint.eqTerm (.metaVar x) t ::
-      ctx.map (Constraint.substituteShared registry.theory x t)]
+    some [Constraint.eqTerm (.metaVar x) t :: substituteCtx registry.theory x t ctx]
   else none
 
 end Tamalean.Core.Refutation.Checker

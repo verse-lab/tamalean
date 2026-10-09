@@ -225,6 +225,56 @@ theorem Constraint.substituteShared_definition (T : GTheory Sig) (x : TermMetaId
     · exact h.2
     · rfl
 
+/-- EXPERIMENT: where no constraint mentions `?x`, the map changes nothing. -/
+theorem substituteCtx?_none (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    ∀ ctx : Ctx Sig, substituteCtx? T x t ctx = none →
+      ctx.map (Constraint.substituteShared T x t) = ctx
+  | [], _ => rfl
+  | c :: cs, h => by
+      simp only [substituteCtx?] at h
+      split at h
+      · cases h
+      · rename_i hcs
+        split at h
+        · cases h
+        · rename_i hc
+          simp only [List.map_cons, substituteCtx?_none T x t cs hcs]
+          congr 1
+          unfold Constraint.substituteShared
+          rw [ite_eq_right hc]
+
+/-- EXPERIMENT: the shared form is the map. -/
+theorem substituteCtx?_some (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    ∀ (ctx r : Ctx Sig), substituteCtx? T x t ctx = some r →
+      r = ctx.map (Constraint.substituteShared T x t)
+  | [], _, h => by simp [substituteCtx?] at h
+  | c :: cs, r, h => by
+      simp only [substituteCtx?] at h
+      split at h
+      · rename_i cs' hcs
+        simp only [Option.some.injEq] at h
+        subst h
+        simp only [List.map_cons, substituteCtx?_some T x t cs cs' hcs]
+      · rename_i hcs
+        split at h
+        · rename_i hc
+          simp only [Option.some.injEq] at h
+          subst h
+          simp only [List.map_cons, substituteCtx?_none T x t cs hcs]
+          congr 1
+          unfold Constraint.substituteShared
+          rw [ite_eq_left hc]
+        · cases h
+
+/-- EXPERIMENT: the context with its unchanged tail shared is the mapped context. -/
+theorem substituteCtx_eq_map (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (ctx : Ctx Sig) :
+    substituteCtx T x t ctx = ctx.map (Constraint.substituteShared T x t) := by
+  unfold substituteCtx
+  cases h : substituteCtx? T x t ctx with
+  | none => simp only [Option.getD_none, substituteCtx?_none T x t ctx h]
+  | some r => simp only [Option.getD_some, substituteCtx?_some T x t ctx r h]
+
 /-- **The two shapes of the reduction's case**: for an equation the context records, the context
 with `?x` replaced by `t` in every constraint (`Constraint.substitute`, which leaves the defining
 equation as it is); for an equation the context has below argument-wise symbols (`ctxEqPairs`),
@@ -239,6 +289,7 @@ theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {ctx : Ctx
         ((GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
           (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx)) := by
   unfold checkSubstituteReduction at hred
+  simp only [substituteCtx_eq_map] at hred
   split_ifs at hred with hocc hdirect hbelow
   · simp only [Option.some.injEq] at hred
     simp only [Bool.or_eq_true, List.contains_iff_mem] at hdirect
