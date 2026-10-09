@@ -551,6 +551,11 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
             (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId) (mkConst ``Nat)
               (timeE e.2.2.1) (natE e.2.2.2)))
       return mkAppN (mkConst ``Reduction.edgeUnique) #[sc.sig, edgeE e₁, edgeE e₂]
+  | .variants l r => do
+      return mkAppN (mkConst ``Reduction.variants) #[sc.sig, ← patE sc l, ← patE sc r]
+  | .irreducibleEq l r p q => do
+      return mkAppN (mkConst ``Reduction.irreducibleEq)
+        #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc p, ← patE sc q]
 
 private def namedCloserE : NamedCloser → Expr
   | .clashEquation => mkConst ``NamedCloser.clashEquation
@@ -630,6 +635,8 @@ private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD �
       return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
   | .edge s k t l =>
       return mkAppN (mkConst ``Constraint.edge) #[sc.sig, timeE s, natE k, timeE t, natE l]
+  | .irreducible p => do
+      return mkAppN (mkConst ``Constraint.irreducible) #[sc.sig, ← patE sc p]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/

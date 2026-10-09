@@ -100,6 +100,21 @@ theorem patAvoidsList_iff {heads : TSig.FunSym → Bool} :
       simp only [patAvoidsList, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp]
       exact and_congr_right fun _ => patAvoidsList_iff
 
+/-- A pattern over the symbols of a theory avoids the heads that are none of them. -/
+theorem patAvoids_of_patInTheory {isOpaque heads : TSig.FunSym → Bool}
+    (h : ∀ f, isOpaque f = false → heads f = false) :
+    ∀ p : GTermPattern TSig, patInTheory isOpaque p = true → patAvoids heads p = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => intro _; rfl
+  | concrete _ => intro hp; simp [patInTheory] at hp
+  | func f args ih =>
+      intro hp
+      simp only [patInTheory, patAvoids, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
+        Bool.not_true] at hp ⊢
+      exact ⟨h f hp.1, patAvoidsList_iff.mpr fun q hq =>
+        ih q hq (patInTheoryList_iff.mp hp.2 q hq)⟩
+
 /-! ## What the layer needs from the base theory -/
 
 /-- **What the ground layer needs from its base `B`**: `B.top` sends canonical arguments to a
@@ -552,6 +567,50 @@ theorem groundTop_gated :
     simp only [groundOpaque, groundShapeSafe, Bool.and_eq_true] at hf ⊢
     exact ⟨B.gated.opaque_shape f hf.1.1, hf.1.2⟩
 
+/-- **The combination keeps the tables of variants of `B`**: they mention symbols of `B` only,
+which have no ground rule, so the combination normalizes their patterns, on its own normal forms,
+as `B` does (`norm_g_eq_norm_b`). -/
+theorem groundTop_variants {V : SymbolVariants TSig} (h : V ∈ B.variants) :
+    V.Cover (norm (groundTop B G)) ∧
+      V.CoverIn (norm (groundTop B G)) (fun f => !groundOpaque B G f) ∧
+      V.inTheory (groundOpaque B G) = true := by
+  obtain ⟨-, hin, hth⟩ := B.variants_sound V h
+  obtain ⟨hsym, hpats⟩ := SymbolVariants.patInTheory_of_inTheory hth
+  have htop := groundTop_topCanon B G hB hG
+  have hnormal : ∀ t, norm (groundTop B G) t = t → norm B.top t = t := fun t ht =>
+    canon_norm_eq (canon_g_to_b B G hG ((isNormalized_iff_canon htop t).mp ht))
+  have hmono : ∀ f, B.isOpaque f = false → groundOpaque B G f = false := fun f hf => by
+    simp [groundOpaque, hf]
+  have hrule : ∀ f, B.isOpaque f = false → G.hasRule f = false := fun f hf =>
+    G.hasRule_eq_false.mpr (ruleFor_of_not_opaque B G hG hf)
+  have hcover : V.CoverIn (norm (groundTop B G)) (fun f => !groundOpaque B G f) := by
+    refine hin.layer (by simp [hsym]) (fun f hf => by simpa using hmono f (by simpa using hf))
+      hnormal ?_ ?_
+    · intro f args hf hargs
+      have hf' : B.isOpaque f = false := by simpa using hf
+      have h₂ : args.map (norm (groundTop B G)) = args :=
+        (List.map_congr_left (g := id) hargs).trans (List.map_id _)
+      have h₁ : args.map (norm B.top) = args :=
+        (List.map_congr_left (g := id) fun a ha => hnormal a (hargs a ha)).trans (List.map_id _)
+      rw [norm_func, norm_func, h₂, h₁, groundTop_of_none B G (ruleFor_of_not_opaque B G hG hf')]
+    · intro c hc' p hp σ hσ
+      -- the values outside the pattern do not matter: take canonical ones there
+      let τ : TermValuation TSig := fun m => if m ∈ p.metas then σ m else .const ""
+      have hτ : ∀ x, Canon (groundTop B G) (τ x) := by
+        intro x
+        by_cases hx : x ∈ p.metas
+        · simp only [τ, hx, ↓reduceIte]
+          exact (isNormalized_iff_canon htop _).mp (hσ x hx)
+        · simp only [τ, hx, ↓reduceIte]
+          trivial
+      have heval : p.eval τ = p.eval σ := GTermPattern.eval_congr p fun m hm => by simp [τ, hm]
+      rw [← heval]
+      exact norm_g_eq_norm_b B G hG hτ (patAvoids_of_patInTheory hrule p (hpats c hc' p hp))
+  refine ⟨hcover.cover (SymbolVariants.normalClosed_of_topCanon htop _), hcover, ?_⟩
+  simp only [SymbolVariants.inTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+    List.all_eq_true]
+  exact ⟨hmono _ hsym, fun c hc' p hp => patInTheory_mono hmono p (hpats c hc' p hp)⟩
+
 /-- **The combined rewrite theory**: `B`'s AC part, `B`'s rules together with the ground
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
@@ -566,6 +625,8 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   isOpaque := groundOpaque B G
   shapeSafe := groundShapeSafe B G
   gated := groundTop_gated B G hB hG
+  variants := B.variants
+  variants_sound := fun _ h => groundTop_variants B G hB hG h
 
 theorem withGround_equations :
     (RTheory.withGround B G hB hG).equations = B.equations ++ G.equations := by

@@ -168,6 +168,9 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
           match (conclusionsOf registry.theory r ρ)[k]?, (premisesOf registry.theory r' ρ')[l]? with
           | some f, some g => decide (f = g)
           | _, _ => false
+  | .irreducible p =>
+      decide (registry.theory.normTerm (p.eval fun x => registry.theory.normTerm (tv x)) =
+        p.eval fun x => registry.theory.normTerm (tv x))
 
 end Tamalean.Core.Refutation.Checker
 

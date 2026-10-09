@@ -116,6 +116,7 @@ closes is one `checkPlan` accepts.  It reads the context's expansion (`readCtx`)
     || Checker.slotEqClash ctx
     || Checker.adjacentClash ctx
     || Checker.occursClash registry ctx
+    || Checker.irreducibleClash registry ctx
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
@@ -291,6 +292,9 @@ structure Memo (Sig : GProtocolSignature) where
   frontmost occurrence of `F`, or by `producerAt F s`.  An occurrence is chased once per path
   (`producerAtMoves`). -/
   chasedAt : List (GFactPattern Sig × TimeMetaId) := []
+  /-- The equations `l = r` whose side `l` this path split on its variants
+  (`variantEquationMoves`): one split per side and path. -/
+  variantSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -428,6 +432,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
         inLogged := (t, s) :: memo.inLogged
         inLogSlots := ⟨ctxSlotCeil ctx⟩ :: memo.inLogSlots }
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
+  | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | _ => memo
 
 /-- Is an observation of `A` one that an instance led to? -/
@@ -1941,6 +1946,63 @@ def equationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reducti
       | none => none
   decomposeTermEqMoves ctx ++ rewrites
 
+/-! ## Equations solved by the variants of a symbol
+
+An equation that the closers neither refute nor solve, and whose side is an application of a
+symbol with a table of variants in the carrier (`GTheory.variants`; Diffie–Hellman's
+exponentiation), is solved as Tamarin solves it: by the variants of the application, with the
+normal-form condition (`Reduction.variants`), and then by decomposing an equation between two
+irreducible applications of one symbol (`Reduction.irreducibleEq`).  An equation that no table
+reaches (Diffie–Hellman's between exponents: `mult`, `inv`, `one`) stays as it is.
+
+The moves are proposed where the search has no other move (`acceptedMoves`), so a search that
+finds a proof without them takes the steps it took before, and a carrier without tables gets
+none. -/
+
+/-- The irreducible pattern of the context that `t` denotes, after the definitions `res`. -/
+def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
+    (res : Sig.GTermPattern → Sig.GTermPattern) (t : Sig.GTermPattern) :
+    Option Sig.GTermPattern :=
+  irrs.find? fun p => match p with
+    | .func _ _ => sameValue T (res t) (res p)
+    | _ => false
+
+/-- **The moves on the equations the variants solve**: for every equation of the context
+(`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
+`irreducibleEq` when both sides denote irreducible applications of one symbol (under a carrier
+with the open-comparison law), and otherwise `variants` on each side that resolves to an
+application with a table of variants that no irreducible pattern covers yet, once per path and
+side (`Memo.variantSplit`).  None under a carrier without tables. -/
+def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    List (Reduction Sig) :=
+  let T := registry.theory
+  if T.variants.isEmpty then [] else
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    let res := resolveN defs n
+    let irrs := irreducibles ctx
+    let hasTable : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func g as => (variantsOf T g as.length).isSome
+      | _ => false
+    let pending := (ctxEqPairs T ctx).eraseDups.filter fun (l, r) =>
+      !(res l == res r || openEq T (res l) (res r))
+    let decompositions := if !T.openSubst then [] else
+      pending.filterMap fun (l, r) =>
+        match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
+        | some (.func f as), some (.func g bs) =>
+            if f == g && as.length == bs.length then
+              some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
+            else none
+        | _, _ => none
+    let splits := pending.flatMap fun (l, r) =>
+      (if hasTable l && (irreducibleCover T irrs res l).isNone
+          && !memo.variantSplit.contains (l, r)
+        then [Reduction.variants l r] else [])
+      ++ (if hasTable r && (irreducibleCover T irrs res r).isNone
+          && !memo.variantSplit.contains (r, l)
+        then [Reduction.variants r l] else [])
+    decompositions ++ splits
+
 /-! ## Eager collisions of fresh values
 
 A fresh name is generated once, and its `Fr` fact is linear, so two steps that consume `Fr(~n)`
@@ -2535,9 +2597,10 @@ progress, paired with their successor contexts, in ranking order.  A collision o
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationMove?`).  The chases of last-resort schemas come only when nothing else is
-accepted, and the moves for a leaf that is not yet a trace (`completionMoves`) only when none
-of those is either. -/
+(`saturationMove?`).  The moves on an equation the variants of a symbol solve
+(`variantEquationMoves`) come only when nothing else is accepted, the chases of last-resort schemas only when none of those is,
+and the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is
+either. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
@@ -2592,9 +2655,14 @@ def acceptedMoves (registry : GRuleRegistry Sig)
       | s => s
     match splits ++ all with
     | [] =>
-        match (lastResortMoves registry refs D ctx memo).filterMap accept with
-        -- what a leaf with no other move still lacks to be a trace
-        | [] => (completionMoves registry refs ctx memo).filterMap accept
+        -- an equation with a side the variants of its symbol solve, that nothing else
+        -- solves: its variants, or its decomposition under irreducibility
+        match (variantEquationMoves registry ctx memo).filterMap accept with
+        | [] =>
+            match (lastResortMoves registry refs D ctx memo).filterMap accept with
+            -- what a leaf with no other move still lacks to be a trace
+            | [] => (completionMoves registry refs ctx memo).filterMap accept
+            | ms => ms
         | ms => ms
     | ms => ms
 
@@ -2704,6 +2772,8 @@ def reductionTag : Reduction Sig → String
   | .solvePremise _ _ => "solvePremise"
   | .solveAction _ _ => "solveAction"
   | .edgeUnique _ _ => "edgeUnique"
+  | .variants _ _ => "variants"
+  | .irreducibleEq _ _ _ _ => "irreducibleEq"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/

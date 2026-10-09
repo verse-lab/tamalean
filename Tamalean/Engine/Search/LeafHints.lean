@@ -22,9 +22,10 @@ leaf in Lean's context too.
 
 * a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
-  closers, the occurs check, and, where the carrier is constructor-structural (a destructor layer
-  over a free base, whose normal forms of the terms the checker sees are constructor trees) or
-  the theory has a lemma set for Lean's context, the three that compare terms modulo the theory;
+  closers, the occurs check, the test on irreducible applications (`irreducibleClash`), and,
+  where the carrier is constructor-structural (a destructor layer over a free base, whose normal
+  forms of the terms the checker sees are constructor trees) or the theory has a lemma set for
+  Lean's context, the three that compare terms modulo the theory;
 * any other leaf by the first reflected closer that closes it (`NamedCloser`): under an
   equational theory without such a lemma set, a closer that compares terms modulo the theory
   (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is mostly the
@@ -78,6 +79,7 @@ inductive SearchCloser where
   | slotEq
   | adjacent
   | occurs
+  | irreducible
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
 
@@ -101,6 +103,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ct
   | .slotEq => Checker.slotEqClash ctx
   | .adjacent => Checker.adjacentClash ctx
   | .occurs => Checker.occursClash registry ctx
+  | .irreducible => Checker.irreducibleClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p ctx
@@ -119,6 +122,7 @@ def SearchCloser.name : SearchCloser → String
   | .slotEq => "slotEqClash"
   | .adjacent => "adjacentClash"
   | .occurs => "occursClash"
+  | .irreducible => "irreducibleClash"
   | .pattern k => s!"forbidden pattern {k}"
 
 /-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the
@@ -141,7 +145,7 @@ theorem SearchCloser.holds_named {registry : GRuleRegistry Sig} {D : CriteriaDat
 /-- The disjuncts of the leaf closer `checkCloserT`, in its order. -/
 def closerOrder : List SearchCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
-    .cyclic, .slotEq, .adjacent, .occurs]
+    .cyclic, .slotEq, .adjacent, .occurs, .irreducible]
 
 /-- **`openContra` read syntactically**: its three shapes (an observed action against a
 time-universal negative action, an action and its negation at one slot, a negated equation),

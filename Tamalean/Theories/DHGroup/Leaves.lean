@@ -31,7 +31,7 @@ emits for a model; each lemma starts its pattern with the fact, so it fires only
 namespace Tamalean.Theories.DHGroup
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
-open Tamalean.Theories.DHMonoid (expTop expTop_other)
+open Tamalean.Theories.DHMonoid (expTop expTop_other expTop_one expTop_neutral expTop_exp)
 
 variable {Sig : GProtocolSignature}
 
@@ -39,7 +39,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **A carrier of the DH group at five symbols**, as the leaf lemmas read it: it is sound for
 the DH group's equations, it normalizes at `exp`, `mult` and `inv` as the DH group's normalizing
-constructor does on normalized arguments, and it fixes atoms. -/
+constructor does on normalized arguments, and it fixes atoms, `one` and `DH-neutral`. -/
 structure DHCarrier (T : GTheory Sig) (exp mult inv one neutral : Sig.FunSym) : Prop where
   distinct : [exp, mult, inv, one, neutral].Nodup
   sound : ∀ s t : Sig.GTerm,
@@ -50,6 +50,8 @@ structure DHCarrier (T : GTheory Sig) (exp mult inv one neutral : Sig.FunSym) : 
       DHGroup.top (Symbols.mk exp mult inv one neutral distinct) f (args.map T.normTerm)
   fresh : ∀ k, T.normTerm (.fresh k) = .fresh k
   const : ∀ c, T.normTerm (.const c) = .const c
+  one : T.normTerm (.func one []) = .func one []
+  neutral : T.normTerm (.func neutral []) = .func neutral []
 
 namespace DHCarrier
 
@@ -94,16 +96,19 @@ section Layers
 variable {TSig : GTermSignature}
 
 /-- **A rewrite theory over the DH group** at `S`: its equations contain the DH group's, and at
-`exp`, `mult` and `inv`, which are symbols of its theory, it normalizes as the DH group does. -/
+`exp`, `mult` and `inv`, which are symbols of its theory, it normalizes as the DH group does;
+`one` and `DH-neutral` are symbols of its theory too, and normal forms. -/
 structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
   equations : eqs S ⊆ R.equations
   top : ∀ f args, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.top f args = top S f args
   inTheory : ∀ f, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.isOpaque f = false
+  consts : ∀ f, (f = S.one ∨ f = S.neutral) → R.top f [] = .func f [] ∧ R.isOpaque f = false
 
 theorem rtheory_overDH (S : Symbols TSig) : OverDH (rtheory S) S where
   equations := fun _ h => h
   top _ _ _ := rfl
   inTheory f hf := by rcases hf with rfl | rfl | rfl <;> simp [rtheory, opaqueGate]
+  consts f hf := by rcases hf with rfl | rfl <;> exact ⟨rfl, by simp [rtheory, opaqueGate]⟩
 
 /-- A layer of destructor equations keeps the DH group. -/
 theorem OverDH.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverDH R S)
@@ -117,6 +122,11 @@ theorem OverDH.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverDH
     rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd (h.inTheory f hf))]
     exact h.top f args hf
   inTheory f hf := by simp [RTheory.withDestructors, destrOpaque, h.inTheory f hf]
+  consts f hf := by
+    refine ⟨?_, by simp [RTheory.withDestructors, destrOpaque, (h.consts f hf).2]⟩
+    show destrTop R D f [] = _
+    rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd (h.consts f hf).2)]
+    exact (h.consts f hf).1
 
 /-- A layer of ground equations keeps the DH group. -/
 theorem OverDH.withGround {B : RTheory TSig} {S : Symbols TSig} (h : OverDH B S)
@@ -130,6 +140,11 @@ theorem OverDH.withGround {B : RTheory TSig} {S : Symbols TSig} (h : OverDH B S)
     rw [groundTop_of_none B G (ruleFor_of_not_opaque B G hG (h.inTheory f hf))]
     exact h.top f args hf
   inTheory f hf := by simp [RTheory.withGround, groundOpaque, h.inTheory f hf]
+  consts f hf := by
+    refine ⟨?_, by simp [RTheory.withGround, groundOpaque, (h.consts f hf).2]⟩
+    show groundTop B G f [] = _
+    rw [groundTop_of_none B G (ruleFor_of_not_opaque B G hG (h.consts f hf).2)]
+    exact (h.consts f hf).1
 
 end Layers
 
@@ -145,6 +160,14 @@ theorem OverDH.dhCarrier {R : RTheory Sig.toGTermSignature} {S : Symbols Sig.toG
     exact h.top f _ hf
   fresh _ := rfl
   const _ := rfl
+  one := by
+    show norm R.top (.func S.one []) = _
+    rw [norm_func]
+    exact (h.consts S.one (.inl rfl)).1
+  neutral := by
+    show norm R.top (.func S.neutral []) = _
+    rw [norm_func]
+    exact (h.consts S.neutral (.inr rfl)).1
 
 /-- The DH group's own carrier. -/
 theorem theory_dhCarrier (S : Symbols Sig.toGTermSignature) :
@@ -279,6 +302,102 @@ theorem dh_coef_seed_r (hdh : DHCarrier T e m i o n) {a b : Sig.GTerm} (_hb : b.
 
 grind_pattern [tamalean_dh] dh_coef_seed_r =>
   DHCarrier T e m i o n, T.normTerm (GTerm.func m [a, b]), b.IsFresh
+
+/-! ## Irreducible exponentiations
+
+A leaf may say that an exponentiation is irreducible (`Constraint.irreducible`, which the split
+on the variants of an exponentiation adds): its hypothesis is that `exp(b, x)`, a constructor
+application over the values of `b` and `x`, is its own normal form.  Against a term with another
+head, `grind`'s constructor distinctness closes the leaf as it stands.  The lemmas below give
+it what such a hypothesis says of the arguments, the conditions of Tamarin's normal form of an
+`exp`: the exponent is not `one`, and the base is neither `DH-neutral` nor an exponentiation
+(`DHGroup.canon_exp`). -/
+
+/-- `one` is its own normal form. -/
+theorem dh_one_normal (hdh : DHCarrier T e m i o n) : T.normTerm (.func o []) = .func o [] :=
+  hdh.one
+
+grind_pattern [tamalean_dh] dh_one_normal => DHCarrier T e m i o n, T.normTerm (GTerm.func o [])
+
+/-- `DH-neutral` is its own normal form. -/
+theorem dh_neutral_normal (hdh : DHCarrier T e m i o n) :
+    T.normTerm (.func n []) = .func n [] :=
+  hdh.neutral
+
+grind_pattern [tamalean_dh] dh_neutral_normal =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func n [])
+
+/-- A public name is its own normal form. -/
+theorem dh_const_normal (hdh : DHCarrier T e m i o n) (c : String) :
+    T.normTerm (.const c) = .const c :=
+  hdh.const c
+
+grind_pattern [tamalean_dh] dh_const_normal =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.const c)
+
+/-- `exp(b, one) = b`, on every term. -/
+theorem dh_exp_one (hdh : DHCarrier T e m i o n) (b : Sig.GTerm) :
+    T.normTerm (.func e [b, .func o []]) = T.normTerm b :=
+  hdh.sound _ _ (eq_exp_one hdh.syms b)
+
+grind_pattern [tamalean_dh] dh_exp_one =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func e [b, GTerm.func o []])
+
+/-- `exp(DH-neutral, x) = DH-neutral`, on every term. -/
+theorem dh_exp_neutral (hdh : DHCarrier T e m i o n) (x : Sig.GTerm) :
+    T.normTerm (.func e [.func n [], x]) = .func n [] := by
+  rw [hdh.sound _ _ (eq_exp_neutral hdh.syms x)]
+  exact hdh.neutral
+
+grind_pattern [tamalean_dh] dh_exp_neutral =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func e [GTerm.func n [], x])
+
+/-- **The arguments of an irreducible exponentiation**: when `exp(b, x)` over two normal forms is
+its own normal form, the exponent is not `one` and the base is not `DH-neutral`. -/
+theorem dh_irreducible_args (hdh : DHCarrier T e m i o n) {b x : Sig.GTerm}
+    (hb : T.normTerm b = b) (hx : T.normTerm x = x)
+    (h : T.normTerm (.func e [b, x]) = .func e [b, x]) :
+    x ≠ .func o [] ∧ b ≠ .func n [] := by
+  rw [hdh.exp_eq, hb, hx] at h
+  refine ⟨?_, ?_⟩
+  · rintro rfl
+    rw [expTop_one] at h
+    exact absurd (congrArg sizeOf h) (Nat.ne_of_lt (size_arg2_1 e b _))
+  · rintro rfl
+    by_cases hx1 : x = .func o []
+    · subst hx1
+      rw [expTop_one] at h
+      exact absurd (congrArg sizeOf h) (Nat.ne_of_lt (size_arg2_1 e _ _))
+    · rw [expTop_neutral hx1] at h
+      simp at h
+
+grind_pattern [tamalean_dh] dh_irreducible_args =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func e [b, x])
+
+/-- **The base of an irreducible exponentiation is no exponentiation**: an exponentiation over an
+irreducible exponentiation, with a normal-form exponent, is not its own normal form, since the
+tower law rewrites it. -/
+theorem dh_tower_reducible (hdh : DHCarrier T e m i o n) {b x y : Sig.GTerm}
+    (hb : T.normTerm (.func e [b, x]) = .func e [b, x]) (hy : T.normTerm y = y) :
+    T.normTerm (.func e [.func e [b, x], y]) ≠ .func e [.func e [b, x], y] := by
+  intro h
+  rw [hdh.exp_eq, hb, hy] at h
+  by_cases hy1 : y = .func o []
+  · subst hy1
+    rw [expTop_one] at h
+    exact absurd (congrArg sizeOf h) (Nat.ne_of_lt (size_arg2_1 e _ _))
+  · rw [expTop_exp hy1] at h
+    have h1 := size_arg2_1 e b x
+    have h2 := size_arg2_1 e (.func e [b, x]) y
+    split at h
+    · have := congrArg sizeOf h
+      omega
+    · simp only [GTerm.func.injEq, List.cons.injEq, true_and] at h
+      have := congrArg sizeOf h.1
+      omega
+
+grind_pattern [tamalean_dh] dh_tower_reducible =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func e [GTerm.func e [b, x], y])
 
 end Lemmas
 

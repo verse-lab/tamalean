@@ -366,6 +366,9 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
           rw [hstt]
           simpa [GStep.premise?, premisesOf, GRuleRegistry.stepOf] using hg
       · cases hm
+  | irreducible p =>
+      simp only [Constraint.holdsB, decide_eq_true_eq] at h
+      exact h
 
 end Tamalean.Core.Refutation.Checker
 

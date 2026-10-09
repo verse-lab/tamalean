@@ -135,6 +135,8 @@ inductive RedD where
   | solvePremise (t l : Nat)
   | edgeUnique (e₁ e₂ : Nat × Nat × Nat × Nat)
   | solveAction (s : Nat) (A : ActD)
+  | variants (l r : PatD)
+  | irreducibleEq (l r p q : PatD)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -264,6 +266,11 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .solveAction s A => (encAction registry A).map (.solveAction s.val ·)
   | .edgeUnique (s, k, t, l) (s', k', t', l') =>
       some (.edgeUnique (s.val, k, t.val, l) (s'.val, k', t'.val, l'))
+  | .variants l r => do
+      let x ← encPat Sig l; let y ← encPat Sig r; some (.variants x y)
+  | .irreducibleEq l r p q => do
+      let x ← encPat Sig l; let y ← encPat Sig r; let u ← encPat Sig p; let v ← encPat Sig q
+      some (.irreducibleEq x y u v)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
@@ -312,6 +319,7 @@ inductive ConstraintD where
   | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
   | edge (src k tgt l : Nat)
+  | irreducible (p : PatD)
   deriving Inhabited, Repr
 
 def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
@@ -330,6 +338,7 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
       let ps ← encPatList Sig n.inst
       some (.node s.val r ps)
   | .edge s k t l => some (.edge s.val k t.val l)
+  | .irreducible p => (encPat Sig p).map .irreducible
 
 /-- Encode a context. -/
 def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=

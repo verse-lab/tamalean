@@ -1,0 +1,251 @@
+import Tamalean.Engine.Proof.Constraints.AtomDistinct
+
+/-!
+# Irreducible applications, and the variants of a symbol
+
+Tamarin solves an equation modulo an equational theory in two steps: the rule instances it adds
+are variants, normal forms by its condition N1, and the equations between normal forms are solved
+modulo AC.  Here the semantics normalizes, so a pattern's instance is a normal form only when a
+branch says so: `Constraint.irreducible p`.  Two checked reductions read it, and one test of the
+search.  None of them knows a theory: what a symbol's variants are is the carrier's table
+(`GTheory.variants`, `SymbolVariants`; Diffie–Hellman's `exp` has one,
+`Tamalean.Theories.DHGroup.expVariants`).
+
+* **The variants of an application** (`checkVariantsReduction`, the reduction `variants l r`).
+  The equation between `l` and `r` of the context, whose side `l` resolves to `f(a₁, …, aₙ)`
+  with `f` in the carrier's table, splits into one case per variant of `f`.  A case
+  instantiates the variant's metavariables (`variantSubst`) and adds
+  - the equations `aᵢ = pᵢ` of the arguments with the variant's argument patterns;
+  - the variant's side equations;
+  - `irreducible p` for each of its normal-form patterns;
+  - the equation of its result with `r`.
+  A metavariable of the variant that is an argument pattern by itself is instantiated by the
+  argument, with no equation, when the argument's instance is a normal form whenever the
+  valuation's values are (`evalNormal`); otherwise by a new metavariable, which names the
+  argument.  The cases cover every solution: that is the carrier's law
+  (`SymbolVariants.Cover`).  The kernel never checks that a case is satisfiable.  A case is left
+  out when an equation of its arguments cannot hold (`variantPruned`): the two sides clash by
+  the theory's clash test, or the variant's pattern has a head the argument never has, by its
+  sort or its own head (`mayBeHeaded`).
+* **Decomposition** (`checkIrreducibleEqReduction`, the reduction `irreducibleEq l r p q`).  An
+  equation `l = r` whose sides denote the irreducible applications `p` and `q` of one symbol:
+  the normal forms of the two sides are `p`'s and `q`'s instances, so their arguments are
+  equal.  At any symbol, with no law of the theory.  Two patterns denote the same term when they
+  are one pattern after the context's definitions are substituted, or the open comparison
+  identifies them (`sameValue`), which needs the carrier's open-comparison law.
+* **The search's test** (`irreducibleClash`).  An irreducible application of `f` that the
+  context equates with a term whose normal form is never an application of `f` (a fresh name, a
+  pair, another irreducible application, a closed term with another normal form); and an
+  irreducible application whose arguments are those of a variant that rewrites it.  It is the
+  search's judgement that a leaf is closed: the kernel does not evaluate it, and a leaf it
+  closes is closed in Lean's context, where an irreducible pattern is the hypothesis that its
+  instance is its own normal form (`Leaf.realC`), constructor applications with different heads
+  differ, and the theory's lemma set has the rest (Diffie–Hellman's:
+  `Theories/DHGroup/Leaves.lean`).
+
+The proofs about the two reductions are in `IrreducibleSound.lean`.
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-! ## Reading irreducibility off a context -/
+
+/-- The patterns the context says are irreducible. -/
+def irreducibles (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .irreducible p => some p
+    | _ => none
+
+/-- The head symbol of a pattern, if it is an application. -/
+def patHead : Sig.GTermPattern → Option Sig.FunSym
+  | .func f _ => some f
+  | _ => none
+
+/-- `p` and `q` denote one term modulo the theory under every valuation: they are one pattern,
+or they have one head and the open comparison identifies them. -/
+def sameValue (T : GTheory Sig) (p q : Sig.GTermPattern) : Bool :=
+  decide (p = q) || (decide (patHead p = patHead q) && openEq T p q)
+
+/-- The carrier's table of variants for `f` applied to `n` arguments, if it has one. -/
+def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
+    Option (SymbolVariants Sig.toGTermSignature) :=
+  T.variants.find? fun V => decide (V.sym = f) && V.arity == n
+
+/-! ## The search's test -/
+
+/-- A variant of `f` that keeps the application: its result is `f` of its own argument patterns,
+and a normal form of the variant. -/
+def keepsApplication (f : Sig.FunSym) (c : Variant Sig.toGTermSignature) : Bool :=
+  decide (c.result = .func f c.args) && c.normal.contains c.result
+
+/-- **The arguments are those of a variant that rewrites the application**: the argument
+patterns of a variant of `f` that does not keep the application (`keepsApplication`) match
+`args` as they stand, and where such a pattern is a normal-form pattern of the variant, the
+argument is one of the irreducible patterns `irrs`. -/
+def rewritingVariant (T : GTheory Sig) (irrs : List Sig.GTermPattern) (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Bool :=
+  match variantsOf T f args.length with
+  | none => false
+  | some V => V.cases.any fun c =>
+      !keepsApplication f c && (matchTermPatList c.args args []).isSome
+        && (c.args.zip args).all fun pa => !c.normal.contains pa.1 || irrs.contains pa.2
+
+/-- **The irreducibility test of the search**, a disjunct of its leaf closer (`checkCloserT`).
+With the context's definitions substituted (`ctxDefs`), and patterns compared as they stand:
+
+* an irreducible application is what a sort condition of the context says is a fresh or a public
+  name;
+* an irreducible application of `f` is a side of an equation of the context whose other side
+  never normalizes to an application of `f`: its shape rules that out, given the metavariables
+  the context pins to atoms (`mayBeHeaded`), or it is an irreducible application of another
+  symbol, or a closed term whose normal form is none;
+* the arguments of an irreducible application are those of a variant that rewrites it
+  (`rewritingVariant`).
+
+Untrusted: the kernel does not evaluate it.  A leaf it closes is closed in Lean's context, so a
+theory that records a table of variants gives its lemma set what refutes the last shape. -/
+def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let irrs := irreducibles ctx
+  !irrs.isEmpty &&
+    let T := registry.theory
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    let res := resolveN defs n
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
+    let rirrs := irrs.map res
+    -- the normal form of `t`'s value is never an application of `f`
+    let never : Sig.FunSym → Sig.GTermPattern → Bool := fun f t =>
+      !mayBeHeaded T atoms f t
+        || rirrs.any (fun q => match q with
+            | .func g _ => !decide (g = f) && decide (t = q)
+            | _ => false)
+        || (t.metas.isEmpty
+            && !decide (headOf (T.normTerm (t.eval fun _ => .const "")) = some f))
+    rirrs.any fun p => match p with
+      | .func f args =>
+          (sortConds ctx).any (fun c => decide (res (condPattern c) = p))
+            || (ctxEqPairs T ctx).any (fun e =>
+                (decide (res e.1 = p) && never f (res e.2))
+                  || (decide (res e.2 = p) && never f (res e.1)))
+            || rewritingVariant T rirrs f args
+      | _ => false
+
+/-! ## Decomposition -/
+
+/-- **The `irreducibleEq l r p q` reduction**: the context's equation `l = r` (split along
+argument-wise heads, `ctxEqPairs`), whose sides denote the same terms as the irreducible
+applications `p` and `q` of one symbol, with as many arguments (`sameValue`, after
+substituting the definitions): one case, with the equations of their arguments. -/
+def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (l r p q : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+  if registry.theory.openSubst
+      && (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r)))
+      && ctx.contains (.irreducible p) && ctx.contains (.irreducible q) then
+    match p, q with
+    | .func f as, .func g bs =>
+        let defs := ctxDefs registry.theory ctx
+        let res := resolveN defs (defs.length + 1)
+        if decide (f = g) && as.length == bs.length
+            && sameValue registry.theory (res l) (res p)
+            && sameValue registry.theory (res r) (res q) then
+          some [(as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+        else none
+    | _, _ => none
+  else none
+
+/-! ## The variants of an application -/
+
+mutual
+
+/-- A pattern whose instance under a valuation of normal forms is a normal form: a
+metavariable, a concrete normal form, or an application at an argument-wise symbol of such
+patterns. -/
+def evalNormal (T : GTheory Sig) : Sig.GTermPattern → Bool
+  | .metaVar _ => true
+  | .concrete t => decide (T.normTerm t = t)
+  | .func f args => T.argwise f && evalNormalList T args
+
+/-- `evalNormal` on a list of patterns. -/
+def evalNormalList (T : GTheory Sig) : List Sig.GTermPattern → Bool
+  | [] => true
+  | p :: ps => evalNormal T p && evalNormalList T ps
+
+end
+
+/-- **The substitution a split instantiates a variant with**, for the argument patterns `cargs`
+of the variant and the arguments `args`: a metavariable that is an argument pattern by itself,
+at an argument whose instance is a normal form under normal-form values (`evalNormal`), is that
+argument; every other one is a new metavariable, from `k` on. -/
+def variantSubst (T : GTheory Sig) (k : Nat) (cargs args : List Sig.GTermPattern)
+    (m : TermMetaId) : Sig.GTermPattern :=
+  match (cargs.zip args).find? fun pa => decide (pa.1 = .metaVar m) && evalNormal T pa.2 with
+  | some pa => pa.2
+  | none => .metaVar ⟨k + m.val⟩
+
+/-- **The head the normal form of a variant's argument pattern has**, when it surely has one: the
+pattern's own head when the carrier normalizes argument-wise there or the pattern is a
+normal-form pattern of the variant, and the head of its normal form when it is closed. -/
+def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
+    Sig.GTermPattern → Option Sig.FunSym
+  | .func g as =>
+      if T.argwise g || c.normal.contains (.func g as) then some g
+      else if (GTermPattern.func g as).metas.isEmpty then
+        headOf (T.normTerm ((GTermPattern.func g as).eval fun _ => .const ""))
+      else none
+  | .concrete t => headOf (T.normTerm t)
+  | .metaVar _ => none
+
+/-- **A variant no solution reaches**: an equation of an argument with the variant's argument
+pattern cannot hold.  The two clash by the theory's clash test, or the pattern's normal form has
+a head (`variantArgHead`) that the argument's never has, given the metavariables `atoms` the
+context pins to atoms (`mayBeHeaded`). -/
+def variantPruned (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.GTermPattern)
+    (c : Variant Sig.toGTermSignature) : Bool :=
+  (args.zip c.args).any fun ap =>
+    T.clashTerm ap.1 ap.2 ||
+      match variantArgHead T c ap.2 with
+      | some g => !mayBeHeaded T atoms g ap.1
+      | none => false
+
+/-- **The case of a variant**, for the equation of `side = f(args)` with `r` in `ctx`, with new
+metavariables from `k` on: the equations of the arguments with the variant's argument patterns
+(those that are not one pattern on both sides), its side equations, its normal-form patterns,
+and the equation of its result with `r` (unless the result is `side` itself). -/
+def variantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
+    (side r : Sig.GTermPattern) (c : Variant Sig.toGTermSignature) (ctx : Ctx Sig) : Ctx Sig :=
+  let θ := variantSubst T k c.args args
+  ((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
+      (fun ap => Constraint.eqTerm ap.1 ap.2)
+    ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
+    ++ c.normal.map (fun p => Constraint.irreducible (p.subst θ))
+    ++ (if c.result.subst θ = side then [] else [Constraint.eqTerm (c.result.subst θ) r])
+    ++ ctx
+
+/-- **The `variants l r` reduction**: the context's equation between `l` and `r`, in either
+order (split along argument-wise heads, `ctxEqPairs`), whose side `l` resolves to an application
+`f(args)` of a symbol with a table of variants in the carrier (`GTheory.variants`): one case per
+variant that is not pruned (`variantBranch`, `variantPruned`).  The new metavariables are above
+the context's and the resolved side's. -/
+def checkVariantsReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (l r : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+  if (ctxEqPairs registry.theory ctx).any
+      (fun e => decide (e = (l, r)) || decide (e = (r, l))) then
+    let defs := ctxDefs registry.theory ctx
+    let n := defs.length + 1
+    match resolveN defs n l with
+    | .func f args =>
+        match variantsOf registry.theory f args.length with
+        | some V =>
+            let atoms := closeUnderDefs defs n (atomMetas ctx)
+            let k := max (ctxTermCeil ctx) (metaCeil (args.flatMap (·.metas) ++ r.metas))
+            some ((V.cases.filter fun c => !variantPruned registry.theory atoms args c).map
+              fun c => variantBranch registry.theory k args (.func f args) r c ctx)
+        | none => none
+    | _ => none
+  else none
+
+end Tamalean.Core.Refutation.Checker
