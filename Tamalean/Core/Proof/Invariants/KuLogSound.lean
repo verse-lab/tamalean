@@ -27,7 +27,7 @@ theorem checkKuLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
     (hred : checkKuLogReduction registry ctx t s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hview := Ctx.expand_holds htr henv
   simp only [checkKuLogReduction] at hred
   split_ifs at hred with hg
@@ -47,7 +47,7 @@ theorem checkKuLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
       have hlab : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[j]'hj).label :=
         GStep.mem_label.mpr ⟨_, hlog, by simp [hev]⟩
       set p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-      refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p j, ?_⟩
+      refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p j, π, hπ, ?_⟩
       have hfresh : ∀ c ∈ ctx, ∀ u ∈ c.timeMetas, u ≠ p := by
         intro c hc u hu hup
         have := slot_lt_ctxSlotCeil hc hu
@@ -91,7 +91,7 @@ theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) [E : RegistryE
     (ctxs : List (Ctx Sig)) (hred : checkKuFactReduction registry ctx t j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hview := Ctx.expand_holds htr henv
   simp only [checkKuFactReduction] at hred
   split_ifs at hred with hg
@@ -134,7 +134,7 @@ theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) [E : RegistryE
         exact Nat.lt_irrefl _ (Nat.lt_of_succ_lt this)
       have hpk : p ≠ ⟨ctxSlotCeil ctx + 1⟩ := by
         simp [p]
-      refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p (iv j + 1), ?_⟩
+      refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p (iv j + 1), π, hπ, ?_⟩
       intro c hc
       simp only [List.cons_append, List.nil_append, List.mem_cons] at hc
       rcases hc with rfl | rfl | rfl | hc
@@ -161,7 +161,7 @@ theorem checkInLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
     (ctxs : List (Ctx Sig)) (hred : checkInLogReduction registry ctx t s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hview := Ctx.expand_holds htr henv
   simp only [checkInLogReduction] at hred
   split_ifs at hred with hg
@@ -206,7 +206,7 @@ theorem checkInLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
         have := slot_lt_ctxSlotCeil_expand hmem (s := s) (by simp [Constraint.timeMetas])
         rw [h] at this
         exact Nat.lt_irrefl _ this
-      refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p j, ?_⟩
+      refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p j, π, hπ, ?_⟩
       intro c hc
       simp only [List.cons_append, List.nil_append, List.mem_cons] at hc
       rcases hc with rfl | rfl | rfl | hc

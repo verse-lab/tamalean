@@ -107,6 +107,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.RedundancyCriteria.none, .definition),
     (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
     (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
+    (`Tamalean.Core.Refutation.Checker.CtxRealized.of_trace, .theorem),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu, .definition),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdUnique, .definition),

@@ -13,6 +13,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Heads of normal forms -/
 
@@ -147,7 +148,7 @@ end Sound
 
 theorem atomMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ m ∈ atomMetas ctx, IsAtomNorm registry.theory (tv m) := by
   intro m hm
   simp only [atomMetas, List.mem_filterMap] at hm
@@ -207,7 +208,7 @@ theorem headClash_sound (T : GTheory Sig) {atoms : List TermMetaId} {tv : Sig.Te
 theorem sortedClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : sortedClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hdefs := ctxDefs_sound registry henv
   have hat := closeUnderDefs_sound registry.theory tv hdefs
     ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)

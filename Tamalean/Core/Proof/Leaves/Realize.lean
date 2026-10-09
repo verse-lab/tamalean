@@ -29,9 +29,10 @@ So equal normal forms of two constructor trees are equal arguments and different
 distinct: constructor injectivity and distinctness, which `grind`'s congruence closure knows.
 
 **The realization lemma** (`ctxRealized_elim`) turns the leaf into
-`∀ nv iv, NormalVal nv → realC c₁ → … → realC cₙ → False` (`RealImp`) in one step, for every
-context.  On a literal context each `realC cₖ` unfolds, by computation alone, to a proposition
-over `nv`, `iv` and the trace; the prelude of the leaf tactics (`realizeLeaf`, in the engine)
+`∀ nv iv π, NormalVal nv → realC c₁ → … → realC cₙ → False` (`RealImp`) in one step, for every
+context, where `π` is the trace's provider assignment, which no constraint reads yet.  On a
+literal context each `realC cₖ` unfolds, by computation alone, to a proposition over `nv`, `iv`
+and the trace; the prelude of the leaf tactics (`realizeLeaf`, in the engine)
 states those propositions as they unfold and leaves their check to the kernel, so no `simp`
 runs.  Nothing here depends on the plan or on the checker.
 -/
@@ -41,6 +42,7 @@ namespace Tamalean.Core.Refutation.Leaf
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Terms, facts, actions -/
 
@@ -274,9 +276,13 @@ theorem realF_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) :
 
 /-! ## Constraints and contexts -/
 
-/-- **What a constraint says about the trace**, over a valuation of normal forms. -/
+-- No constraint reads `π` yet.
+set_option linter.unusedVariables false in
+/-- **What a constraint says about the trace**, over a valuation of normal forms and the trace's
+provider assignment `π`. -/
 def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (nv : Sig.TermValuation) (iv : TimeValuation) : Constraint Sig → Prop
+    (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
+    Constraint Sig → Prop
   | .formula φ => realF registry dt φ nv iv
   | .frPremise n slot => LinPremAt dt (.Fr (realTerm registry.theory nv n)) (iv slot)
   | .factInState F slot => InState registry dt (realFact registry.theory nv F) (iv slot)
@@ -293,8 +299,9 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (tv : Sig.TermValuation) (iv : TimeValuation) (c : Constraint Sig) :
-    realC registry dt (nvOf registry.theory tv) iv c ↔ c.holds registry dt tv iv := by
+    (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
+    (c : Constraint Sig) :
+    realC registry dt (nvOf registry.theory tv) iv π c ↔ c.holds registry dt tv iv π := by
   cases c with
   | formula φ => exact realF_iff registry dt φ tv iv
   | frPremise n slot =>
@@ -312,31 +319,32 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
 def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (nv : Sig.TermValuation) (iv : TimeValuation) (goal : Prop) : Ctx Sig → Prop
+    (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
+    (goal : Prop) : Ctx Sig → Prop
   | [] => goal
-  | c :: cs => realC registry dt nv iv c → RealImp registry dt nv iv goal cs
+  | c :: cs => realC registry dt nv iv π c → RealImp registry dt nv iv π goal cs
 
 theorem RealImp.elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {nv : Sig.TermValuation} {iv : TimeValuation} {goal : Prop} :
-    ∀ {ctx : Ctx Sig}, RealImp registry dt nv iv goal ctx →
-      (∀ c ∈ ctx, realC registry dt nv iv c) → goal
+    ∀ {ctx : Ctx Sig}, RealImp registry dt nv iv π goal ctx →
+      (∀ c ∈ ctx, realC registry dt nv iv π c) → goal
   | [], h, _ => h
   | c :: _, h, hall =>
       RealImp.elim (h (hall c (List.mem_cons_self ..)))
         fun d hd => hall d (List.mem_cons_of_mem _ hd)
 
 /-- **The realization of a leaf, in one step.**  A context is realized on no trace `dt` as soon
-as its constraints, read over every valuation of normal forms and every valuation of time
-points, are contradictory.  For every context: on a literal one, each `realC cₖ` of the
-hypothesis unfolds by computation to a proposition about `nv`, `iv` and `dt`. -/
+as its constraints, read over every valuation of normal forms, every valuation of time points
+and every provider assignment, are contradictory.  For every context: on a literal one, each
+`realC cₖ` of the hypothesis unfolds by computation to a proposition about `nv`, `iv` and `dt`. -/
 theorem ctxRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig}
-    (h : ∀ (nv : Sig.TermValuation) (iv : TimeValuation),
-      (∀ x, registry.theory.normTerm (nv x) = nv x) → RealImp registry dt nv iv False ctx) :
+    (h : ∀ (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
+      (∀ x, registry.theory.normTerm (nv x) = nv x) → RealImp registry dt nv iv π False ctx) :
     CtxRealized registry dt ctx → False := by
-  rintro ⟨tv, iv, henv⟩
-  exact (h (nvOf registry.theory tv) iv (nvOf_normal _ tv)).elim
-    fun c hc => (realC_iff registry dt tv iv c).mpr (henv c hc)
+  rintro ⟨tv, iv, π, -, henv⟩
+  exact (h (nvOf registry.theory tv) iv π (nvOf_normal _ tv)).elim
+    fun c hc => (realC_iff registry dt tv iv π c).mpr (henv c hc)
 
 /-- **A leaf from a part of it.**  A context realized on a trace realizes every sublist of it: a
 leaf is refuted by refuting the constraints of it that its contradiction is among.  `certify`
@@ -346,6 +354,6 @@ closed closes them too. -/
 theorem ctxRealized_sublist {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {sub ctx : Ctx Sig} (h : sub.Sublist ctx) :
     CtxRealized registry dt ctx → CtxRealized registry dt sub :=
-  fun ⟨tv, iv, hc⟩ => ⟨tv, iv, fun c hm => hc c (h.subset hm)⟩
+  fun ⟨tv, iv, π, hπ, hc⟩ => ⟨tv, iv, π, hπ, fun c hm => hc c (h.subset hm)⟩
 
 end Tamalean.Core.Refutation.Leaf

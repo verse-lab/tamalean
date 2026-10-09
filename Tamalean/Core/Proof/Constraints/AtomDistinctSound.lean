@@ -13,6 +13,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Equality modulo the theory is exact for distinct fresh names -/
 
@@ -131,7 +132,7 @@ theorem openEq_of_freshInjective (T : GTheory Sig) (hs : T.openSubst = true)
 
 theorem freshMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ m ∈ freshMetas ctx, ∃ n, registry.theory.normTerm (tv m) = .fresh n := by
   intro m hm
   simp only [freshMetas, List.mem_filterMap] at hm
@@ -149,7 +150,7 @@ theorem freshMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
 
 theorem freshMetasR_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) {defs : List (TermMetaId × Sig.GTermPattern)}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : ∀ d ∈ defs, registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
     (n : Nat) :
     ∀ m ∈ freshMetasR defs n ctx, ∃ k, registry.theory.normTerm (tv m) = .fresh k :=
@@ -210,7 +211,7 @@ theorem pairwiseDistinct_sound (T : GTheory Sig) (tv : Sig.TermValuation)
 
 theorem negEqs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ uv ∈ negEqs ctx,
       registry.theory.normTerm (uv.1.eval tv) ≠ registry.theory.normTerm (uv.2.eval tv) := by
   intro uv huv
@@ -282,7 +283,7 @@ theorem openSortClash_sound (T : GTheory Sig) (hs : T.openSubst = true)
 theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : atomDistinctClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [atomDistinctClash, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true] at hchk
   obtain ⟨hs, hchk⟩ := hchk
   have hdefs := ctxDefs_sound registry henv

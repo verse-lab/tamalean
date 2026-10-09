@@ -14,6 +14,7 @@ namespace Tamalean.Core.AtomicSources
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.DerivedSources
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The realization argument, independent of the guard.**  Given a realized context in
 which `KU t` is known at `querySlot`, and an honest-freshness witness for the value of
@@ -25,7 +26,8 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
     {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {t : Sig.GTermPattern} {querySlot : TimeMetaId}
     (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (huse : HonestFreshUse dt (registry.theory.normTerm (t.eval tv))) :
@@ -42,7 +44,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
   · -- coerced from `KD`: the query's own valuation realizes the case
     refine ⟨{ description := "honest fresh value learned via KD",
               ingredientFacts := [.KD t] }, by simp [honestFreshKUWeakCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -52,7 +54,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
     refine ⟨{ description := "honest fresh value collapsed out of an earlier-known term",
               ingredientFacts := [.KU (.metaVar ⟨ctxTermCeil ctx⟩)] },
       by simp [honestFreshKUWeakCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq
       (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_ rfl
     · intro c hc id hid
       have hlt := le_ctxTermCeil_of_mem hc hid
@@ -79,8 +81,8 @@ theorem honestFreshKURefinedWeak_sound (registry : GRuleRegistry Sig) {thys : Li
       rw [hslot] at hcases
       simp only [Option.some.injEq] at hcases
       subst cases
-      obtain ⟨tv, iv, henv⟩ := hreal
-      exact honestFreshKUWeakCases_realized hstd hwf htr hfu henv hknow
+      obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+      exact honestFreshKUWeakCases_realized hstd hwf htr hfu hπ henv hknow
         (honestFreshUse_of_slot henv hslot)
 
 /-- The certificate of `honestFreshKUSourcesWeak`. -/
@@ -107,7 +109,8 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     (hsub : NormFreshSubterm registry.theory.normTerm) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {t : Sig.GTermPattern} {querySlot : TimeMetaId}
     (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (huse : HonestFreshUse dt (registry.theory.normTerm (t.eval tv))) :
@@ -126,7 +129,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     subst hut
     refine ⟨{ description := "honest fresh value learned via KD",
               ingredientFacts := [.KD t] }, by simp [honestFreshKUChasedCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -136,7 +139,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     refine ⟨{ description := "honest fresh value collapsed out of an earlier-known term",
               ingredientFacts := [.KD (.metaVar ⟨ctxTermCeil ctx⟩)] },
       by simp [honestFreshKUChasedCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable _ tv iv henv hq
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq
       (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_ rfl
     · intro c hc id hid
       have hlt := le_ctxTermCeil_of_mem hc hid
@@ -162,8 +165,8 @@ theorem honestFreshKURefinedChased_sound (registry : GRuleRegistry Sig) {thys : 
       rw [hslot] at hcases
       simp only [Option.some.injEq] at hcases
       subst cases
-      obtain ⟨tv, iv, henv⟩ := hreal
-      exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu henv hknow
+      obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+      exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu hπ henv hknow
         (honestFreshUse_of_slot henv hslot)
 
 /-- The certificate of `honestFreshKUSourcesChased`. -/

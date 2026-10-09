@@ -414,7 +414,7 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     ∃ sourceCase ∈ (terminalSites registry.theory.argwise opn unions P Rs registry.rules).map
         (siteCase t (ctxTermCeil ctx)),
       CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   -- the queried name
   have huse := AtomicSources.honestFreshUse_of_slot henv hslot
   have hfresh := HonestFreshUse.isFresh hpayload htr huse
@@ -516,7 +516,7 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
       intro c hc id hid
       have := le_ctxTermCeil_of_mem hc hid
       simp only [tv', show ¬ off ≤ id.val by omega, ↓reduceIte]
-    refine FactSourceCase.realized_of_reachable _ tv iv henv hq tv' hagree ?_ rfl
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq tv' hagree ?_ rfl
     intro F hFmem
     simp only [siteCase, List.mem_singleton] at hFmem
     subst hFmem

@@ -40,6 +40,7 @@ namespace Tamalean.Core
 open Refutation.Checker
 
 variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {π : Nat → Nat → Option (Nat × Nat)}
   {NR : GDetailedTrace Sig → Prop}
 
 namespace ForbiddenPattern
@@ -66,7 +67,7 @@ def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermVa
 
 /-- A step a realized context names, with what the context records at its slot. -/
 theorem stepMatches_of_holds {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
-    {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {r : GLawfulProtocolRule Sig} {j : TimeMetaId} (hr : Constraint.ruleAt r j ∈ ctx) :
     ∃ h : iv j < dt.length,
       StepMatches registry dt[iv j] tv r (premisesAt ctx j) (conclusionsAt ctx j) := by
@@ -89,7 +90,7 @@ def ofStep (name : String) (bad : StepShape Sig)
     | .ruleAt r j => bad r (premisesAt ctx.expand j) (conclusionsAt ctx.expand j)
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
@@ -112,7 +113,7 @@ def ofStepResolved (name : String) (bad : ResolvedStepShape Sig)
   name := name
   check := resolvedStepCheck registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
@@ -133,7 +134,7 @@ def ofFact (name : String) (bad : GFactPattern Sig → Bool)
     | .factInState F _ => bad F
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
@@ -144,7 +145,7 @@ def ofFact (name : String) (bad : GFactPattern Sig → Bool)
 
 /-- A realization of a context values its public-sorted metavariables as public constants. -/
 theorem constMetas_sound {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
-    {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ m ∈ constMetas ctx, (registry.theory.normTerm (tv m)).IsConst := by
   intro m hm
   obtain ⟨c, hc, he⟩ := List.mem_filterMap.mp hm
@@ -172,7 +173,7 @@ def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
   name := name
   check := resolvedFactCheck registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     have hdefs := ctxDefs_sound registry hreal
@@ -217,7 +218,7 @@ def ofPair (name : String)
         | _ => false
     | _ => false
   sound {dt} hv hn ctx hchk hreal := by
-    obtain ⟨tv, iv, hreal⟩ := hreal
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     have hreal := Ctx.expand_holds hv.1 hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     rcases c with phi | _ | _ | _ | _ | _ | _ <;> try simp at hb

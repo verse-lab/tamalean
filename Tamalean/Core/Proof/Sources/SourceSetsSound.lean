@@ -18,6 +18,7 @@ every trace, and gives it for every predicate ("Certificates over a set of trace
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 open Refutation.Checker
 
@@ -83,7 +84,7 @@ private theorem slot_of_mem_materializeFrom
 private theorem materializeFrom_realized_of_reachable
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {querySlot : TimeMetaId} {nextSlot : Nat}
     (hnext : ctxSlotCeil ctx ≤ nextSlot) (hq : querySlot.val < nextSlot)
     (ingredientFacts : List (GFactPattern Sig))
@@ -91,7 +92,7 @@ private theorem materializeFrom_realized_of_reachable
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv)) :
     ∃ iv', (∀ s : TimeMetaId, s.val < nextSlot → iv' s = iv s) ∧
       ∀ c ∈ materializeFrom querySlot nextSlot ingredientFacts ++ ctx,
-        c.holds registry dt tv iv' := by
+        c.holds registry dt tv iv' π := by
   induction ingredientFacts generalizing nextSlot with
   | nil =>
       refine ⟨iv, fun _ _ => rfl, ?_⟩
@@ -162,8 +163,8 @@ assigns every fresh time slot introduced by `materialize`, so protocol source
 proofs only have to provide the semantic reachable facts, and that the equations hold. -/
 theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
@@ -172,13 +173,13 @@ theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
     (heqs : ∀ e ∈ sourceCase.equations,
       registry.theory.TermEq (e.1.eval tv') (e.2.eval tv')) :
     CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
-  have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv := by
+  have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv π := by
     intro c hc
     rw [Constraint.holds_congr registry dt iv c (hagree c hc)]
     exact hctx c hc
   obtain ⟨iv', _, hreal⟩ := materializeFrom_realized_of_reachable
     tv' iv hctx' (Nat.le_refl _) hq sourceCase.ingredientFacts hreachable
-  refine ⟨tv', iv', fun c hc => ?_⟩
+  refine ⟨tv', iv', π, hπ, fun c hc => ?_⟩
   rcases List.mem_append.mp hc with hc | hc
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
     exact heqs e he
@@ -187,8 +188,8 @@ theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
 /-- `realized_of_reachable_eqs` for a case without equations. -/
 theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
@@ -196,21 +197,21 @@ theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv'))
     (hnone : sourceCase.equations = []) :
     CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
-  sourceCase.realized_of_reachable_eqs tv iv hctx hq tv' hagree hreachable
+  sourceCase.realized_of_reachable_eqs tv iv hπ hctx hq tv' hagree hreachable
     (by simp [hnone])
 
 /-- Specialization of `realized_of_reachable` when a source case introduces no
 new term valuation. -/
 theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
+    (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv))
     (hnone : sourceCase.equations = []) :
     CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
-  sourceCase.realized_of_reachable tv iv hctx hq tv
+  sourceCase.realized_of_reachable tv iv hπ hctx hq tv
     (by simp) hreachable hnone
 
 end FactSourceCase

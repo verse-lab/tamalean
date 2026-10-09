@@ -1,6 +1,7 @@
 import Tamalean.Engine.Normalized.ConstraintLanguage
 import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Normalized.TraceFormula
+import Tamalean.Core.Normalized.Providers
 
 /-!
 # What a constraint means on a trace
@@ -11,6 +12,11 @@ means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain
 means that the step at its slot fires its rule with a valuation that agrees with its instance,
 up to the normalizer; what follows from that is in `NodeSound.lean`.  The code they are about is
 in `ConstraintLanguage.lean`.
+
+A constraint's meaning takes the trace's provider assignment `π` (`Providers`, in
+`Providers.lean`), which says which earlier conclusion supplies each premise.  A realization picks
+one with the valuations; it is fixed by the trace, and no reduction changes it.  No constraint
+reads it yet.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -23,9 +29,12 @@ namespace Constraint
 
 variable {Sig : GProtocolSignature}
 
-/-- The proposition denoted by a constraint under one shared term/time valuation. -/
+-- No constraint reads `π` yet.
+set_option linter.unusedVariables false in
+/-- The proposition denoted by a constraint under one shared term/time valuation and the trace's
+provider assignment `π`. -/
 def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (tv : Sig.TermValuation) (iv : TimeValuation) :
+    (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Prop
   | .formula phi => phi.evalT registry.theory dt tv iv
   | .frPremise n slot =>
@@ -54,9 +63,9 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
             registry.theory.normTerm ((n.σ x).eval tv)
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} (c : Constraint Sig)
-    (h : ∀ s ∈ c.timeMetas, iv₁ s = iv₂ s) :
-    c.holds registry dt tv iv₁ ↔ c.holds registry dt tv iv₂ := by
+    (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    (c : Constraint Sig) (h : ∀ s ∈ c.timeMetas, iv₁ s = iv₂ s) :
+    c.holds registry dt tv iv₁ π ↔ c.holds registry dt tv iv₂ π := by
   cases c with
   | formula phi => exact phi.evalT_congr_iv registry.theory dt tv h
   | frPremise n slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
@@ -71,9 +80,9 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
-    (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} (c : Constraint Sig)
-    (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
-    c.holds registry dt tv₁ iv ↔ c.holds registry dt tv₂ iv := by
+    (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    (c : Constraint Sig) (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
+    c.holds registry dt tv₁ iv π ↔ c.holds registry dt tv₂ iv π := by
   cases c with
   | formula phi => exact phi.evalT_congr_tv registry.theory dt iv h
   | frPremise n slot =>
@@ -102,10 +111,22 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 
 end Constraint
 
-/-- One valuation pair realises every hypothesis in a branch context. -/
+/-- One valuation pair, with a provider assignment of the trace, realises every hypothesis in a
+branch context. -/
 def CtxRealized (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (ctx : Ctx Sig) : Prop :=
-  ∃ (tv : Sig.TermValuation) (iv : TimeValuation),
-    ∀ c ∈ ctx, c.holds registry dt tv iv
+  ∃ (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
+    Providers dt π ∧ ∀ c ∈ ctx, c.holds registry dt tv iv π
+
+/-- **A realization on a trace of the registry**: valuations under which every constraint of the
+context holds, whatever the provider assignment, realize it with a provider assignment of the
+trace (`providers_exist`).  This is how a goal's seed, whose constraints read no provider, is
+realized. -/
+theorem CtxRealized.of_trace {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} (htr : registry.DetailedTraces dt) (tv : Sig.TermValuation)
+    (iv : TimeValuation) (h : ∀ π, ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    CtxRealized registry dt ctx :=
+  let ⟨π, hπ⟩ := providers_exist htr
+  ⟨tv, iv, π, hπ, h π⟩
 
 end Tamalean.Core.Refutation.Checker

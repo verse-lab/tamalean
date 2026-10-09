@@ -179,7 +179,7 @@ theorem tv_fresh : (nrm (freshPat.eval tv)).IsFresh := by decide
 theorem tv_eq : nrm (freshPat.eval tv) = nrm (destructorPat.eval tv) := by decide
 
 theorem ctx_realized : CtxRealized weakReg [] ctx := by
-  refine ⟨tv, fun _ => 0, ?_⟩
+  refine CtxRealized.of_trace ⟨_, .refl _⟩ tv (fun _ => 0) fun _ => ?_
   intro c hc
   simp only [ctx, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl

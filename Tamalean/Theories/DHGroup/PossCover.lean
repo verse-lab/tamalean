@@ -656,7 +656,7 @@ theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
   simp only [Option.some.injEq] at hcases
   subst cases
   exfalso
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨state, hpre, hKU⟩ := henv _ hknow
   rw [KnowledgeInvariant.evalT_KU] at hKU
   simp only [keyGuard] at hg

@@ -36,6 +36,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The record of a step -/
 
@@ -49,10 +50,10 @@ theorem stepRecord_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     (hag : ∀ x ∈ (dt[j]'hj).lawfulRule.rule.params,
       registry.theory.normTerm ((dt[j]'hj).valuation x) =
         registry.theory.normTerm ((σ x).eval tv)) :
-    ∀ x ∈ stepRecord (dt[j]'hj).lawfulRule σ d, x.holds registry dt tv iv := by
+    ∀ x ∈ stepRecord (dt[j]'hj).lawfulRule σ d, x.holds registry dt tv iv π := by
   subst hivd
   have hn : (Constraint.node d (Node.ofSubst (dt[iv d]'hj).lawfulRule σ)).holds
-      registry dt tv iv :=
+      registry dt tv iv π :=
     ⟨hj, rfl, fun x hx => by
       rw [Node.ofSubst_σ (lr := (dt[iv d]'hj).lawfulRule) hx]; exact hag x hx⟩
   intro x hx
@@ -72,11 +73,11 @@ below the context's ceilings. -/
 theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOutputs)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
     {u : Sig.GTermPattern} {s : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hmem : Constraint.factInState (.KD u) s ∈ ctx.expand) :
     ∃ tv' iv', (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
-      ∀ c ∈ kdSourceBranch ctx u s, c.holds registry dt tv' iv' := by
+      ∀ c ∈ kdSourceBranch ctx u s, c.holds registry dt tv' iv' π := by
   -- the `KD` in the state at `#s` ends a chain from a received output `o`, at the step `c₀`
   obtain ⟨st, hst, hkd⟩ := Ctx.expand_holds htr henv _ hmem
   rw [evalT_KD] at hkd
@@ -160,7 +161,7 @@ theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig)
     (hred : checkKdSourceReduction registry ctx u s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [checkKdSourceReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -170,7 +171,7 @@ theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig)
   subst hred
   obtain ⟨tv', iv', -, -, h⟩ :=
     kdSource_extends registry (E.kdFromOutputs_sound hg.1) htr henv hg.2
-  exact ⟨_, List.mem_singleton_self _, tv', iv', h⟩
+  exact ⟨_, List.mem_singleton_self _, tv', iv', π, hπ, h⟩
 
 /-! ## One step of a chain -/
 
@@ -265,11 +266,11 @@ steps are of deconstruction rules by what a chain is. -/
 theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {ctx : Ctx Sig} {t u : Sig.GTermPattern}
     {c s : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv) (hmem : Constraint.kdChain t c u s ∈ ctx) :
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (hmem : Constraint.kdChain t c u s ∈ ctx) :
     ∃ ctx' ∈ chainStepBranches registry ctx t c u s, ∃ tv' iv',
       (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
-      ∀ x ∈ ctx', x.holds registry dt tv' iv' := by
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π := by
   obtain ⟨k, hchain, hks⟩ := henv _ hmem
   simp only [GTermPattern.evalT] at hchain
   generalize hi : iv c = i at hchain
@@ -322,7 +323,7 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailed
           exact Nat.lt_irrefl _ hx
         rw [hiv']
         exact ite_eq_right hne
-      have henv' : ∀ x ∈ ctx, x.holds registry dt tv' iv' := fun x hx =>
+      have henv' : ∀ x ∈ ctx, x.holds registry dt tv' iv' π := fun x hx =>
         (Constraint.holds_congr registry dt iv' x
             (fun id hid => htv id (le_ctxTermCeil_of_mem hx hid))).mpr
           ((Constraint.holds_congr_iv registry dt tv x
@@ -399,7 +400,7 @@ theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig)
     (hred : checkChainStepReduction registry ctx t c u s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, henv⟩ := hreal
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [checkChainStepReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -408,6 +409,6 @@ theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig)
   simp only [Option.some.injEq] at hred
   subst hred
   obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr henv hg
-  exact ⟨ctx', hctx', tv', iv', h⟩
+  exact ⟨ctx', hctx', tv', iv', π, hπ, h⟩
 
 end Tamalean.Core.Refutation.Checker

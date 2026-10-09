@@ -17,6 +17,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 theorem unorderedPairs_mem {α : Type} {l : List α} {p : α × α}
     (h : p ∈ unorderedPairs l) : p.1 ∈ l ∧ p.2 ∈ l := by
@@ -89,7 +90,8 @@ theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkNodeEqReduction ctx s t = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   simp only [checkNodeEqReduction] at hred
   split_ifs at hred with hst
@@ -116,7 +118,7 @@ theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     rw [hps] at huniq
     simp only [nodeEqBranches]
     rw [ite_eq_left (List.all_eq_true.mpr fun q hq => decide_eq_true (huniq q hq).1)]
-    refine ⟨_, List.mem_singleton_self _, tv, iv, fun c hc => ?_⟩
+    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, fun c hc => ?_⟩
     rcases List.mem_append.mp hc with hc | hc
     · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
       obtain ⟨q, hq, he⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp he)

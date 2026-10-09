@@ -241,8 +241,9 @@ example : realizesB registry happyRun r.tv r.iv (Ctx.expand steps) = true := by 
 
 /-- The theorem: a context realized on a valid trace has its expansion realized. -/
 example : CtxRealized registry happyPath (Ctx.expand steps) :=
-  CtxRealized.expand (traces_of_replayD (by decide +kernel))
-    (ctxRealized_of_realizesB (tv := r.tv) (iv := r.iv) (by decide +kernel))
+  have htr : registry.DetailedTraces happyPath := traces_of_replayD (by decide +kernel)
+  CtxRealized.expand htr
+    (ctxRealized_of_realizesB (tv := r.tv) (iv := r.iv) htr (by decide +kernel))
 
 /-- A context without nodes is its own expansion. -/
 example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .ruleAt i1Send ⟨1⟩] : Ctx S) =

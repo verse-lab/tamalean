@@ -65,9 +65,9 @@ theorem seed (L : ReusableLemma registry) (hL : L.Holds) (offM offT : Nat)
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) {ctx : Ctx Sig}
     (h : CtxRealized registry dt (.formula (L.seeded offM offT) :: ctx) → False) :
     CtxRealized registry dt ctx → False := by
-  rintro ⟨tv, iv, henv⟩
+  rintro ⟨tv, iv, π, hπ, henv⟩
   apply h
-  refine ⟨tv, iv, ?_⟩
+  refine ⟨tv, iv, π, hπ, ?_⟩
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
   · exact (NNFFormula.evalT_shift_closed registry.theory dt L.closed offM offT tv iv).mpr

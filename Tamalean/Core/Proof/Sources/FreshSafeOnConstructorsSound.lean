@@ -271,7 +271,7 @@ theorem honestFreshKURefined_of_constructors_sound (registry : GRuleRegistry Sig
       rw [hslot] at hcases
       simp only [Option.some.injEq] at hcases
       subst cases
-      obtain ⟨tv, iv, henv⟩ := hreal
+      obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
       obtain ⟨state, hpre, hKU⟩ := henv _ hknow
       have huse := honestFreshUse_of_slot henv hslot
       have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
@@ -281,7 +281,7 @@ theorem honestFreshKURefined_of_constructors_sound (registry : GRuleRegistry Sig
         hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
                 ingredientFacts := [.KD t], derivation := some .lift }, by simp, ?_⟩
-      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv henv
+      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv
         (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
       simp only [List.mem_singleton] at hG
