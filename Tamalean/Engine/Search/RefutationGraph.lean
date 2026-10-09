@@ -333,6 +333,15 @@ private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPatt
         if headOfStr (toString A) == head then some A else none
     | _ => none
 
+/-- The observations whose action has the head `head`, with their slots, in the order the
+`origin` tactic numbers them. -/
+private def observationCandidates (ctx : Ctx Sig) (head : String) :
+    List (GActionPattern Sig × TimeMetaId) :=
+  ctx.expand.filterMap fun
+    | .formula (.atom true (.action A s)) =>
+        if headOfStr (toString A) == head then some (A, s) else none
+    | _ => none
+
 /-- The 1-based disambiguation index the named tactic needs (empty when the
 name alone is unambiguous). -/
 private def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
@@ -377,6 +386,13 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .chainUnique A n _ _ =>
       ("", s!"collide two {pr.act A} through the linear lineage down to Fr({pr.pat n})")
   | .actionOriginAt A slot => ("", s!"the step that emitted {pr.act A} at #{slot.val}")
+  | .solveAction s A =>
+      if ctx.any fun c => match c with | .node p _ => p == s | _ => false then
+        ("", s!"{pr.act A} at #{s.val} is an action of the step there")
+      else
+        let head := headOfStr (toString A)
+        (s!"origin {identOf head}{idxSuffix (observationCandidates ctx head) (A, s)}",
+         s!"the step that emitted {pr.act A}")
   | .splitEq a b =>
       -- on an equation the context has, the split only restates (the search's collisions)
       if ctx.contains (Constraint.eqTerm (.metaVar a) (.metaVar b))

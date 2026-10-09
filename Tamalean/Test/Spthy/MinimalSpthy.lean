@@ -204,32 +204,31 @@ error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #
   no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
   add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
   the leaf is not solved: attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step of the leaf concludes it, and no source case solved it
-attack extraction: no trace could be built from this leaf: the step at #5 (isend): KU(~9) is not explained: no source case of the leaf derives it
-path from the goal (8 steps):
+attack extraction: no trace could be built from this leaf: KU(senc(pair($1, ~4), ~9)) at #6: KU(~9) is not explained: no source case of the leaf derives it
+path from the goal (5 steps):
   1. decompose ((∀#1. ¬Fresh(?4) @ #1) ∧ (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0))))
   2. `origin Running` — the step that emitted Running($I, $R, pair($?2, pair($?3, ?4))) → case 2 of 2: B_2_send at #0
   3. `chase St_R_1` — case-split the sources of St_R_1($?3, ~?7, $?2, ~?9, ?4) → R_1_receive at #2
-  4. `chase Setup_R` — case-split the sources of Setup_R($?3, ~?7, $?2, ~?9) → Init_B at #3
-  5. `chase Psk` — case-split the sources of Psk($?2, $?3, ~?9) → Register_psk at #4
-  6. `chase In` — case-split the sources of In(senc(pair($1, ?4), ~?9)) → isend at #5
-  7. `chase Fr 1` — case-split the sources of Fr(~?9) → fr at #6
-  8. `chase Fr 2` — case-split the sources of Fr(~?7) → fr at #7
+  4. `chase Setup_R` — case-split the sources of Setup_R($?3, ~?7, $?2, ~?9) → Init_B at #7
+  5. `chase Psk` — case-split the sources of Psk($?2, $?3, ~?9) → Register_psk at #9
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
+■ #6  KU(senc(pair($1, ?4), ~?9))
+    ⤷ before #5  [KU(senc(pair($1, ?4), ~?9))]
+■ #8  fr
+    actions:  FreshBuiltin(~?7)
+    ⤷ before #7  [Fr(~?7)]
+■ #10  fr
+    actions:  FreshBuiltin(~?9)
+    ⤷ before #9  [Fr(~?9)]
 ■ #5  isend
     consumes: KU(senc(pair($1, ?4), ~?9))
     actions:  K(senc(pair($1, ?4), ~?9))
     ⤷ before #2  [In(senc(pair($1, ?4), ~?9))]
-■ #6  fr
-    actions:  FreshBuiltin(~?9)
-    ⤷ before #4  [Fr(~?9)]
-■ #7  fr
-    actions:  FreshBuiltin(~?7)
-    ⤷ before #3  [Fr(~?7)]
-■ #4  Register_psk
+■ #9  Register_psk
     consumes: Fr(~?9)
-    ⤷ before #3  [Psk($?2, $?3, ~?9)]
-■ #3  Init_B
+    ⤷ before #7  [Psk($?2, $?3, ~?9)]
+■ #7  Init_B
     consumes: Fr(~?7), Psk($?2, $?3, ~?9)
     ⤷ before #2  [Setup_R($?3, ~?7, $?2, ~?9)]
 ■ #2  R_1_receive

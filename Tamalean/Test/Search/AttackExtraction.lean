@@ -60,11 +60,11 @@ example : ModuloTheory.HoldsNonRedundant registry
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (6 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
-  1. registerPsk: [Fr(~6)] --[Register($A, $B, ~6)]-> [Psk($A, $B, ~6)]
-  2. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
-  3. initA: [Fr(~4), Psk($A, $B, ~6)] --[]-> [Setup_I($A, ~4, $B, ~6)]
-  4. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
+  2. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
+  3. registerPsk: [Fr(~6)] --[Register($A, $B, ~6)]-> [Psk($A, $B, ~6)]
+  4. initA: [Fr(~4), Psk($A, $B, ~6)] --[]-> [Setup_I($A, ~4, $B, ~6)]
   5. i1Send: [Setup_I($A, ~4, $B, ~6), Fr(~2)] --[Running($R, $I, pair(pair($A, $B), ~2)), Fresh(~2)]-> [St_I_1($A, ~4, $B, ~6, ~2), Out(senc(pair($1, ~2), ~6))]
 -/
 #guard_msgs in
@@ -75,11 +75,11 @@ example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @
 /--
 error: certify: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the built-in redundancy criteria (`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if these are the model's criteria: they are unless the model has an equational builtin or criteria of its own
 attack trace (6 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
-  1. registerPsk: [Fr(~6)] --[Register($A, $B, ~6)]-> [Psk($A, $B, ~6)]
-  2. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
-  3. initA: [Fr(~4), Psk($A, $B, ~6)] --[]-> [Setup_I($A, ~4, $B, ~6)]
-  4. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  1. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
+  2. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
+  3. registerPsk: [Fr(~6)] --[Register($A, $B, ~6)]-> [Psk($A, $B, ~6)]
+  4. initA: [Fr(~4), Psk($A, $B, ~6)] --[]-> [Setup_I($A, ~4, $B, ~6)]
   5. i1Send: [Setup_I($A, ~4, $B, ~6), Fr(~2)] --[Running($R, $I, pair(pair($A, $B), ~2)), Fresh(~2)]-> [St_I_1($A, ~4, $B, ~6, ~2), Out(senc(pair($1, ~2), ~6))]
 -/
 #guard_msgs in
@@ -294,15 +294,24 @@ initiator's setup is found. -/
 error: certify: no witness trace: the search for a proof of the formula's negation failed, and none of its open leaves gives a trace.  Its report:
 out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase Setup_I` — case-split the sources of Setup_I(?0, ?1, ?2, ?3)
   raise it (`certify 6`) or continue by hand
-  the leaf is not solved: supplies: no step supplies Setup_I(?0, ?1, ?2, ?3) at #2
-witness extraction: no trace could be built from this leaf: Setup_I(~0, ~1, ~2, ~3), needed at #2, is not in the state: no step of the leaf supplies it
+  the leaf is not solved: supplies: no step supplies Setup_I(?0, ?1, ?2, ?3) at #6
+witness extraction: no trace could be built from this leaf: KU(senc(pair($2, h(~4)), ~3)) at #5: KU(~4) is not explained: no source case of the leaf derives it
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
   2. `origin Finish` — the step that emitted Finish() → a2Receive at #1
-  3. `chase St_I_1` — case-split the sources of St_I_1(?0, ?1, ?2, ?3, ~?4) → i1Send at #2
+  3. `chase St_I_1` — case-split the sources of St_I_1(?0, ?1, ?2, ?3, ~?4) → i1Send at #6
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #2  i1Send
+■ #5  KU(senc(pair($2, h(~?4)), ?3))
+    ⤷ before #4  [KU(senc(pair($2, h(~?4)), ?3))]
+■ #9  fr
+    actions:  FreshBuiltin(~?4)
+    ⤷ before #6  [Fr(~?4)]
+■ #4  isend
+    consumes: KU(senc(pair($2, h(~?4)), ?3))
+    actions:  K(senc(pair($2, h(~?4)), ?3))
+    ⤷ before #1  [In(senc(pair($2, h(~?4)), ?3))]
+■ #6  i1Send
     consumes: Setup_I(?0, ?1, ?2, ?3), Fr(~?4)
     actions:  Running($R, $I, pair(pair(?0, ?2), ~?4)), Fresh(~?4)
     ⤷ before #1  [St_I_1(?0, ?1, ?2, ?3, ~?4)]
@@ -326,19 +335,19 @@ his own for the responder, who claims it secret, and sends it. -/
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (16 steps; ~n is a fresh name, $c a public name):
-   0. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
-   1. registerPsk: [Fr(~6)] --[Register($B, $A, ~6)]-> [Psk($B, $A, ~6)]
-   2. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
-   3. initB: [Fr(~4), Psk($B, $A, ~6)] --[]-> [Setup_R($A, ~4, $B, ~6)]
-   4. pub: [] --[KU($1)]-> [KU($1)]
-   5. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
-   6. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
-   7. ku_pair: [KU($1), KU(~2)] --[KU(pair($1, ~2))]-> [KU(pair($1, ~2))]
-   8. revealPsk: [Psk($B, $A, ~6)] --[Reveal($B), Reveal($A)]-> [Out(~6)]
-   9. irecv: [Out(~6)] --[]-> [KD(~6)]
-  10. coerce: [KD(~6)] --[KU(~6)]-> [KU(~6)]
-  11. ku_senc: [KU(pair($1, ~2)), KU(~6)] --[KU(senc(pair($1, ~2), ~6))]-> [KU(senc(pair($1, ~2), ~6))]
-  12. isend: [KU(senc(pair($1, ~2), ~6))] --[K(senc(pair($1, ~2), ~6))]-> [In(senc(pair($1, ~2), ~6))]
+   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+   1. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
+   2. pub: [] --[KU($1)]-> [KU($1)]
+   3. ku_pair: [KU($1), KU(~2)] --[KU(pair($1, ~2))]-> [KU(pair($1, ~2))]
+   4. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
+   5. registerPsk: [Fr(~6)] --[Register($B, $A, ~6)]-> [Psk($B, $A, ~6)]
+   6. revealPsk: [Psk($B, $A, ~6)] --[Reveal($B), Reveal($A)]-> [Out(~6)]
+   7. irecv: [Out(~6)] --[]-> [KD(~6)]
+   8. coerce: [KD(~6)] --[KU(~6)]-> [KU(~6)]
+   9. ku_senc: [KU(pair($1, ~2)), KU(~6)] --[KU(senc(pair($1, ~2), ~6))]-> [KU(senc(pair($1, ~2), ~6))]
+  10. isend: [KU(senc(pair($1, ~2), ~6))] --[K(senc(pair($1, ~2), ~6))]-> [In(senc(pair($1, ~2), ~6))]
+  11. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
+  12. initB: [Fr(~4), Psk($B, $A, ~6)] --[]-> [Setup_R($A, ~4, $B, ~6)]
   13. r1Receive: [Setup_R($A, ~4, $B, ~6), In(senc(pair($1, ~2), ~6))] --[]-> [St_R_1($A, ~4, $B, ~6, ~2)]
   14. b2Send: [St_R_1($A, ~4, $B, ~6, ~2)] --[Secret($A, $B, ~2), Running($I, $R, pair(pair($B, $A), ~2)), Commit($R, $I, pair(pair($B, $A), ~2)), Honest($A), Honest($B)]-> [St_R_2($A, ~4, $B, ~6, ~2), Out(senc(pair($2, h(~2)), ~6))]
   15. isend: [KU(~2)] --[K(~2)]-> [In(~2)]

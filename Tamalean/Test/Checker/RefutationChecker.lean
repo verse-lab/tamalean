@@ -113,8 +113,10 @@ example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (F : GFactPatter
   exact Or.inr (by rw [headArgwise, h]; rfl)
 
 /-! Focused producer computations: the step is a node, with its side conditions and its
-actions next to it; through the expansion, ordinary premises are `factInState`, and fresh
-premises additionally retain their linear view.  An attacker's step records no conclusion. -/
+actions next to it, and its premises exploited at the slots after it: a `KU` premise is logged
+before the step, an `Fr` premise gets an `fr` node and an edge.  Through the expansion, ordinary
+premises are `factInState`, and fresh premises additionally retain their linear view.  An
+attacker's step records no conclusion. -/
 
 example :
     let t : Sig.GTermPattern := .concrete (.const "m")
@@ -123,7 +125,8 @@ example :
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     producerBranches registry [] ctx F ⟨0⟩ =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.isend Sig, [t]⟩,
-        .observed (.K t) ⟨1⟩, .factInState F ⟨0⟩]] := by
+        .observed (.K t) ⟨1⟩, .observed (.KU t) ⟨2⟩, .ltIdx ⟨2⟩ ⟨1⟩,
+        .factInState F ⟨0⟩]] := by
   rfl
 
 example :
@@ -134,7 +137,8 @@ example :
     (producerBranches registry [] ctx F ⟨0⟩).map Ctx.expand =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.isend Sig) ⟨1⟩,
         .factInState (.KU t) ⟨1⟩, .premiseAt (.KU t) ⟨1⟩,
-        .observed (.K t) ⟨1⟩, .factInState F ⟨0⟩]] := by
+        .observed (.K t) ⟨1⟩, .observed (.KU t) ⟨2⟩, .ltIdx ⟨2⟩ ⟨1⟩,
+        .factInState F ⟨0⟩]] := by
   rfl
 
 example :
@@ -156,6 +160,8 @@ example :
     (producerBranches registry [] ctx F ⟨0⟩).map Ctx.expand =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
         .factInState (.Fr t) ⟨1⟩, .frPremise t ⟨1⟩, .observed (.KU t) ⟨1⟩,
+        .ruleAt (AttackerRules.fr Sig) ⟨2⟩, .termCondition (.isFresh t),
+        .observed (.Fresh t) ⟨2⟩, .edge ⟨2⟩ 0 ⟨1⟩ 0, .ltIdx ⟨2⟩ ⟨1⟩,
         .factInState F ⟨0⟩]] := by
   rfl
 

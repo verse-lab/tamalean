@@ -444,7 +444,8 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
 
 /-- The move, at the context `ctx`, works on what an instance led to. -/
 def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
-  | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ => memo.derivedObs A
+  | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ | .solveAction _ A =>
+      memo.derivedObs A
   | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with
@@ -1240,7 +1241,8 @@ def deferSplit (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) 
 
 /-- The pattern of an origin move on `KU`. -/
 def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
-  | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .kuFact p _ => some p
+  | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .solveAction _ (.KU p) | .kuFact p _ =>
+      some p
   | _ => none
 
 /-- `p` is, after substituting the definitions `defs`, a message variable that the fresh-sorted
@@ -1528,25 +1530,27 @@ def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     (findChainCollision registry A A off 8).map fun (mval, idxs) =>
       .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off
 
-/-- `consumes A L off` for each observed action and each premise of a
-registry rule whose action matches it; premises with hidden parameters are
-freshened past `off` and rejected by the checker's ceiling gate. -/
+/-- `consumes A L off` for each action observed at a slot with no step yet and each premise of a
+registry rule whose action matches it; premises with hidden parameters are freshened past `off`
+and rejected by the checker's ceiling gate.  At a slot with a step, the step's node has its
+premises. -/
 def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
-  (observedList (readCtx ctx)).flatMap fun (A, _) =>
+  let rc := readCtx ctx
+  ((observedList rc).filter fun (_, s) => !hasRuleAt rc s).flatMap fun (A, _) =>
     let off := max (metaCeil A.metas) (ctxTermCeil ctx)
     registry.rules.flatMap fun lr =>
       (lr.rule.actions.filterMap fun ap => matchActionPat ap A []).flatMap fun σ =>
         lr.rule.premises.map fun fp =>
           .consumes A (fp.subst (σ.toSubstOffset off)) off
 
-/-- The origin move `r` (`actionOrigin A`, or `actionOriginAt A s`) for the observation `A`
-at `s`, unless the step at `s` is known: a rule identity at `s` (the gate doubles as the
-anti-loop guard), or, for `KU t`, the reachable `KU t` its sources are chased through.  A `KU`
-the criteria settle otherwise (`settled t s`) has no origin move: its split, or the older logging
-it is merged into, solves it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`)
-has its origin taken: the rules that log it, whose `coerce` branch a forbidden pattern closes, as
-Tamarin solves such a `KU` goal by its construction rules alone. -/
+/-- The origin move `r` (`solveAction s A`) for the observation `A` at `s`, unless the step at
+`s` is known: a rule identity at `s` (the gate doubles as the anti-loop guard), or, for `KU t`,
+the reachable `KU t` its sources are chased through.  A `KU` the criteria settle otherwise
+(`settled t s`) has no origin move: its split, or the older logging it is merged into, solves
+it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`) has its origin taken: the
+rules that log it, whose `coerce` branch a forbidden pattern closes, as Tamarin solves such a
+`KU` goal by its construction rules alone. -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
     (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) : Option (Reduction Sig) :=
@@ -1565,19 +1569,18 @@ def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx 
       if memo.kuFacts.contains (t, s) || reached then none else some (Reduction.kuFact t s)
   | _ => some r
 
-/-- `actionOrigin A` for observed actions whose slot carries no rule identity
-yet (`originMove?`).  `actionOrigin A` reaches only the newest observation of `A`; an older
-observation of the same pattern at another slot gets `actionOriginAt A slot`. -/
+/-- `solveAction s A` for the observations `A` at `s` whose slot carries no rule identity yet
+(`originMove?`): the newest observation of each action first, then the older ones. -/
 def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
     (memo : Memo Sig := {}) (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) :
     List (Reduction Sig) :=
   let ctx := readCtx ctx
   let obs := observedList ctx
   let newest := dedupFirst obs
-  (newest.filterMap fun (A, s) => originMove? settled ctx memo A s (.actionOrigin A) kdForbidden)
+  (newest.filterMap fun (A, s) => originMove? settled ctx memo A s (.solveAction s A) kdForbidden)
   ++ (obs.filterMap fun (A, s) =>
     if newest.contains (A, s) then none
-    else originMove? settled ctx memo A s (.actionOriginAt A s) kdForbidden)
+    else originMove? settled ctx memo A s (.solveAction s A) kdForbidden)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -1809,7 +1812,7 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
 `In t` it sent, or the origin of its `K t`. -/
 def notSent (ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Bool
   | .producer (.In t) => !memo.inLogged.any (·.1 == t)
-  | .actionOriginAt (.K _) s => !memo.inLogSlots.contains s
+  | .actionOriginAt (.K _) s | .solveAction s (.K _) => !memo.inLogSlots.contains s
   | .actionOrigin (.K t) =>
       !(observedList (readCtx ctx)).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
   | _ => true
@@ -2182,9 +2185,10 @@ which Tamarin's constraint solving does:
   action goal at a node that has a rule by unifying it with an action of that node's instance
   (`solveAction`, `Theory/Constraint/Solver/Goals.hs`).  Here the action is equated with the
   one action of the instance it can be (`instanceEq`), or, when the rule has several it can be
-  or none, its origin is taken at the slot: the other rules close at once, and the same rule
-  gives the step a second instance, which the eager moves on two instances of one step merge
-  with the first (`conclusionEq`, `nodeEq`);
+  or none, `solveAction` takes it at the slot: at a node, one case per action of the node, with
+  their equations; at a step recorded loosely, one per rule, where the other rules close at once
+  and the same rule gives the step a second instance, which the eager moves merge with the
+  first (`conclusionEq`, `nodeEq`);
 * **a negated ordering `¬(#i < #j)` that the context leaves open** (`notBeforeMoves`): the
   trace's layout follows the orderings, and reads no negated one.  Tamarin splits it when it
   is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
@@ -2246,9 +2250,9 @@ def sameActionIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 /-- **The moves for an action observed at a step that is none of its instance's**: the
 observations at a slot with a rule that no action a rule instance brought to that step is
 (`ownActions`, `sameActionIn`).  First `instanceEq s s` at their slots, where it equates such
-an action with the one action of the instance it can be; then their origins at their slots
-(`actionOriginAt`); the instance an origin brings accounts for its action, so each is taken
-once.  An attacker's step has one action: an action its rule can log gets no origin there. -/
+an action with the one action of the instance it can be; then `solveAction` at their slots;
+the instance an origin brings accounts for its action, so each is taken once.  An attacker's
+step has one action: an action its rule can log gets no origin there. -/
 def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) × List (Reduction Sig) :=
   let own := ownActions ctx
@@ -2267,7 +2271,7 @@ def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     | some R =>
         if R.role matches .attacker
             && R.rule.actions.any (fun ap => !registry.theory.clashAction ap A) then none
-        else some (.actionOriginAt A s)
+        else some (.solveAction s A)
     | none => none
   (equations, origins)
 
@@ -2698,6 +2702,7 @@ def reductionTag : Reduction Sig → String
   | .chainStep _ _ _ _ => "chainStep"
   | .nodeEq _ _ => "nodeEq"
   | .solvePremise _ _ => "solvePremise"
+  | .solveAction _ _ => "solveAction"
   | .edgeUnique _ _ => "edgeUnique"
 
 mutual

@@ -40,7 +40,8 @@ example :
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     checkReduction registry [] ctx (.producerAt F ⟨3⟩) =
       some [[.ltIdx ⟨4⟩ ⟨3⟩, .node ⟨4⟩ ⟨AttackerRules.isend Sig, [t]⟩,
-        .observed (.K t) ⟨4⟩, .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
+        .observed (.K t) ⟨4⟩, .observed (.KU t) ⟨5⟩, .ltIdx ⟨5⟩ ⟨4⟩,
+        .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
   rfl
 
 example :
@@ -50,7 +51,8 @@ example :
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     checkReduction registry [] ctx (.producer F) =
       some [[.ltIdx ⟨4⟩ ⟨0⟩, .node ⟨4⟩ ⟨AttackerRules.isend Sig, [t]⟩,
-        .observed (.K t) ⟨4⟩, .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
+        .observed (.K t) ⟨4⟩, .observed (.KU t) ⟨5⟩, .ltIdx ⟨5⟩ ⟨4⟩,
+        .factInState F ⟨0⟩, .factInState F ⟨3⟩]] := by
   rfl
 
 /-- At the frontmost occurrence the two are one reduction. -/

@@ -957,8 +957,9 @@ What exists:
   the term is, a message variable too, and first logs that `KU` where the context
   has it in a state, or adds the step that sent the message where the context has
   it as an `In` premise (`Search.orderLogMoves`). On the first model, from the
-  context the hand plan has after the chain's step, the search's first three moves
-  are the plan's (`inLog`, `kuLog`, `kdBeforeKu`), and the leaf closes.
+  context the hand plan has after the chain's step, the search's first move is the
+  plan's (`kdBeforeKu`): the receiving step's node has had the step that sent the
+  message, and its `KU` logged, since it was added. The leaf closes.
 
 What does not exist:
 
@@ -1003,8 +1004,6 @@ Where the cases of `chainStep` differ from Tamarin's:
   deconstruction rule as a case;
 - Tamarin drops the case in which a chain ends at a `coerce` of a pair (N2). Here the
   case exists, and the forbidden pattern `illegalCoerce` closes it;
-- Tamarin turns the `KU` premises of the new node into `KU` actions before it at
-  once. Here they are facts in the state at the step, which `kuLog` logs;
 - Tamarin excludes some pairs of consecutive rules (two exponentiations, two steps of
   an xor rule), and computes the rules of a chain that starts at a multiset union
   from the term. Neither is done: over an equational builtin the reduction has one
@@ -1062,6 +1061,14 @@ Currently supported:
 - the origin of an older observation identical to a newer one
   (`actionOriginAt`), and the producer of a fact at a slot the plan names
   (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
+- an action solved at its slot (`solveAction`), Tamarin's two arms: at a slot
+  with no node, a case per action of a rule that can be it, as `actionOriginAt`;
+  at a node, a case per action of the node, with the equations of the arguments;
+- the premises of a step that a reduction adds, exploited at once, as Tamarin
+  inserts a node: a `KU` premise is logged before the step, an `In` premise gets
+  the `isend` step that sent it (its edge, and its own `KU` logged before it), and
+  an `Fr` premise the `fr` step that generated it (its edge), each under a fact
+  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`);
 - the premise of a node by its position (`solvePremise`): a node of the
   providing step at a fresh slot, and an edge from its conclusion to the
   premise (`Constraint.edge`), which names the trace's provider of the premise
@@ -1540,10 +1547,9 @@ Limitations:
     same lemma on a one-rule model is;
   - an action observed at a step that is none of the actions its rule instance
     brought: it is equated with the one action of the instance it can be
-    (`instanceEq`), or its origin is taken at the step (`actionOriginAt`),
-    where the other rules close at once and the same rule gives the step a
-    second instance, which is then merged with the first (`nodeEq`). Tamarin unifies such
-    an action with an action of the node's instance (`solveAction`);
+    (`instanceEq`), or it is solved at the step (`solveAction`): at a node, a
+    case per action of the node, with the equations of the arguments, as Tamarin
+    unifies such an action with an action of the node's instance;
   - a negated ordering `¬(#i < #j)` the context leaves open is split
     (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
     is inserted;
@@ -2199,9 +2205,10 @@ and, for a lemma over every trace, the bridge, whatever the plan uses. Which tra
 tactic and is never read off a plan. `certify` searches over those traces. Before any
 other move it merges two slots that log one `KU` (a younger one into the oldest), as
 Tamarin's simplifier does (`enforceNodeUniqueness`), and solves the younger logging
-by the older one's; to that end it logs a reachable `KU(t)` of a term the context
-logs, as Tamarin inserts the `KU` action of a `KU` premise at once (the constraint
-rule DG2_{2,u}, `exploitPrem`); it orders a logged `KU(t)`, for an application `t` of a symbol
+by the older one's; a step's `KU` premises are logged when its node is added, as Tamarin
+inserts the `KU` action of a `KU` premise at once (the constraint rule DG2_{2,u},
+`exploitPrem`), and it logs a reachable `KU(t)` of a term the context logs that no node's
+premise has logged; it orders a logged `KU(t)`, for an application `t` of a symbol
 that is no transparent head, after every `KD(t)` the context has in a state or as a
 recorded conclusion at another slot, so that its step is a `coerce`, as Tamarin's
 simplifier orders them (`exploitUniqueMsgOrder`), also at a slot whose step is

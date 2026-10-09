@@ -280,13 +280,14 @@ theorem ku_before_echo : ModuloTheory.HoldsNonRedundant registry kuBeforeEcho :=
   certify
 
 set_option maxRecDepth 8000 in
-/-- The search's plan, `consumes [producer [kuLog [kuUnique]]]`: the echo consumed `In`, which
-`isend` produced from the attacker's `KU`; that `KU` was logged before `isend`, and it is the
-lemma's, so the lemma's comes before the echo.  Tamarin's simplifier makes the same three steps
-(the constraint rules DG2_2 for `In`, DG2_{2,u} for the `KU` premise, and N5↑). -/
+/-- The search's plan, `solveAction [kuUnique]`: the echo's step consumed `In`, which `isend`
+produced from the attacker's `KU`, logged before `isend` (the step's premises are exploited when
+its node is added), and that `KU` is the lemma's, so the lemma's comes before the echo.
+Tamarin's simplifier makes the same steps (the constraint rules DG2_2 for `In`, DG2_{2,u} for
+the `KU` premise, and N5↑). -/
 example : ModuloTheory.HoldsNonRedundant registry kuBeforeEcho := by
   refute_enter
-  guard_plan_exactly "consumes" "producer" "kuLog" "kuUnique"
+  guard_plan_exactly "solveAction" "kuUnique"
   certify_leaf
 
 /-- The attacker builds `senc(~a, ~k)`, has it echoed, receives it and coerces it: a second

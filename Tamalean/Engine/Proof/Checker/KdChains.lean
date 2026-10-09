@@ -2,6 +2,7 @@ import Tamalean.Engine.Proof.Constraints.OpenEquality
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
 import Tamalean.Engine.Normalized.RegistryEvidence
+import Tamalean.Engine.Proof.Checker.Exploit
 
 /-!
 # Where a `KD` comes from: chains of deconstruction steps
@@ -92,10 +93,13 @@ def checkKdSourceReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence 
 parameters `σ` gives, at `#d`, after the step at `#prev` that concludes the `KD` it reads and
 before `#stop` (`stepRecord`).  Its `KD` premise, which the step at `#prev` supplies (Tamarin
 marks that premise goal solved, `extendAndMark`, `Goals.hs`), and each `KU` premise, a key, are
-premises of the step and facts in the state there. -/
-def chainNode (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
-    (prev d stop : TimeMetaId) : Ctx Sig :=
-  [Constraint.ltIdx prev d, Constraint.ltIdx d stop] ++ stepRecord lr σ d
+premises of the step and facts in the state there.  Each `KU` premise is also logged before the
+step, at the slots from `base` on (`withExploit`), as Tamarin does when it inserts the node. -/
+def chainNode (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern)
+    (prev d stop : TimeMetaId) (base : Nat) : Ctx Sig :=
+  [Constraint.ltIdx prev d, Constraint.ltIdx d stop] ++
+    withExploit registry (stepRecord lr σ d) base
 
 /-- The equations between parts that `l = r` comes to below the symbols at which the carrier
 normalizes argument-wise, to depth `n`: two applications of one such symbol are equal exactly
@@ -137,9 +141,10 @@ the context's definitions:
 Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's start to its end,
 and, for each deconstruction rule, a new node whose first premise the start is linked to, with
 the chain from its conclusion.  The rule's other premises are `KU` facts in the state at `#d`
-here; Tamarin turns each into a `KU` action before the node at once, which `kuLog` does. -/
-def chainStepBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern)
-    (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) : List (Ctx Sig) :=
+here, each logged before the node, as Tamarin does at once (`chainNode`). -/
+def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry] (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) :
+    List (Ctx Sig) :=
   let defs := ctxDefs registry.theory ctx
   let res := resolveN defs (defs.length + 1)
   let d : TimeMetaId := ⟨ctxSlotCeil ctx⟩
@@ -152,18 +157,21 @@ def chainStepBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GT
     | some (carrier, _, ρ) =>
         match unifyParts registry.theory (carrier.subst σ) (res t) with
         | some eqs =>
-            some (chainNode lr σ c d s ++ eqs.map (fun e => Constraint.eqTerm e.1 e.2)
+            some (chainNode registry lr σ c d s (ctxSlotCeil ctx + 1)
+              ++ eqs.map (fun e => Constraint.eqTerm e.1 e.2)
               ++ [.kdChain (ρ.subst σ) d u s] ++ ctx)
         | none => none
     | none => none
 
 /-- **The `chainStep t c u s` reduction**: the context has the chain from `KD t` at `#c` to `KD u`
 before `#s`; its cases are `chainStepBranches`.  It needs no fact about the registry: a chain's
-steps are of deconstruction rules by what a chain is.  It is accepted whatever `t` is after the
+steps are of deconstruction rules by what a chain is (the registry's evidence decides only
+whether a step's `KU` premises are logged).  It is accepted whatever `t` is after the
 definitions.  Tamarin does not extend a chain that starts at a message variable (`solveChain`,
 and `openGoals`): there every rule is a case, and the chain waits until the variable has a
 value. -/
-def checkChainStepReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def checkChainStepReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) :
     Option (List (Ctx Sig)) :=
   if ctx.contains (.kdChain t c u s) then

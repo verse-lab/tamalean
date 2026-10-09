@@ -30,7 +30,9 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
 * `producer F`     — `Sources.producer`: a reachable `F` was concluded by an
   earlier step firing one of `(resolveSources … F).rules`; case-split over them,
   surfacing rule identity, substituted side conditions, actions, and prior-state
-  premises. `Fr` premises additionally receive their linear `frPremise` view.
+  premises, which are exploited at once (`withExploit`: a `KU` premise logged before the
+  step, an `In` premise with its `isend` step, an `Fr` premise with its `fr` step).
+  `Fr` premises additionally receive their linear `frPremise` view.
   A selected `Sources` value may instead provide checked AND-OR source cases.
   Non-projectable conclusions retain conditional argument equations; producer
   ordering remains an extension.
@@ -39,6 +41,8 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
   linear `frPremise` representation for freshness uniqueness.
 * `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
+* `solveAction s A` — Tamarin's `solveAction`: at a slot without a node, as `actionOrigin`;
+  at a node, the action is one of the node's.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
@@ -322,6 +326,13 @@ inductive Reduction (Sig : GProtocolSignature) where
   slots.  Tamarin's `enforceEdgeUniqueness` (`Theory/Constraint/Solver/Simplify.hs`).  Sound on
   every trace. -/
   | edgeUnique (e₁ e₂ : TimeMetaId × Nat × TimeMetaId × Nat)
+  /-- **Solve an action** observed at `s`, Tamarin's `solveAction`
+  (`Theory/Constraint/Solver/Goals.hs`), with its two arms.  At a slot with no node: the step
+  there is one of a rule that can log `A`, one case per such action of a rule, as
+  `actionOriginAt A s` (its node, with its premises exploited).  At a slot with a node: the
+  action is one of the node's, one case per action of the node that can be `A`, with the
+  equations of their arguments.  Sound on every trace. -/
+  | solveAction (s : TimeMetaId) (A : GActionPattern Sig)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose

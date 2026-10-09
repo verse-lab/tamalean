@@ -293,7 +293,7 @@ theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
       refinedSourceBranches ctx querySlot cases := by
   simp [refinedSourceBranchesA, refinedSourceBranches]
 
-theorem explainedCases_ctx (registry : GRuleRegistry Sig)
+theorem explainedCases_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig)
     (slot : TimeMetaId) (brs : List (Explanation Sig × Ctx Sig))
     (h : explainedCases registry refs ctx F slot = some brs) :

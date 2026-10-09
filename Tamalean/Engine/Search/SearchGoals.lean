@@ -231,9 +231,8 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
       | none => (GoalKey.formula φ, GoalStatus.solved)
       | some r => (.formula φ, status r)
   let obs := observedList rc
-  let newest := dedupFirst obs
   let actions := obs.eraseDups.map fun (A, s) =>
-    let r := if newest.contains (A, s) then Reduction.actionOrigin A else .actionOriginAt A s
+    let r := Reduction.solveAction s A
     (GoalKey.action A s, match originMove? (kuSettled registry D ctx) ctx memo A s r
         (kdForbidden D) with
       | none => GoalStatus.solved
@@ -329,8 +328,8 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
         | none => []) ++ [.producerAt F s, .producer F]
   | .freshTwice n s t =>
       [.freshUnique n] ++ (if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s])
-  | .foreignAction A s => [.instanceEq s s, .actionOriginAt A s]
-  | .actionWithoutStep A s => [.actionOriginAt A s, .actionOrigin A]
+  | .foreignAction A s => [.instanceEq s s, .solveAction s A]
+  | .actionWithoutStep A s => [.solveAction s A]
   | .unexplained F s =>
       let logged := match F with
         | .KU t =>
@@ -367,7 +366,8 @@ def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
           | .producer F, .premise F' _ | .producerAt F _, .premise F' _ => F == F'
           | .solvePremise t _, .premise _ s => t == s
           | .actionOrigin A, .action A' _ => A == A'
-          | .actionOriginAt A s, .action A' s' => A == A' && s == s'
+          | .actionOriginAt A s, .action A' s' | .solveAction s A, .action A' s' =>
+              A == A' && s == s'
           | .kuFact t s, .action A' s' => A' == .KU t && s == s'
           | .instantiate .., .inst .. | .kuLog .., .log .. | .inLog .., .log .. => true
           | .decomposeFormula φ, .formula φ' | .openExistsAction φ, .formula φ'

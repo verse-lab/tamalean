@@ -1114,14 +1114,16 @@ private def kernelBool? (e : Expr) : MetaM (Option Bool) := do
 
 /-- **The registry's evidence** (`RegistryEvidence`): the facts about its rules that the checkers
 read, decided once here.  Each check (`GRuleRegistry.kdFromOutputsB`, `kuLoggedB`,
-`kuConcludedB`, `inOnlyFromSendB`, `frFromFreshB`) is evaluated by the kernel, and the instance
-`{registry}Evidence` records the results as literals (`RegistryEvidence.decided`), whose side
-condition `decide +kernel` checks again for the ones that are `true`.  A check the kernel cannot
+`kuConcludedB`, `inOnlyFromSendB`, `frFromFreshB`, `frOnlyFromFrB`) is evaluated by the kernel,
+and the instance `{registry}Evidence` records the results as literals
+(`RegistryEvidence.decided`), whose side condition `decide +kernel` checks again for the ones that
+are `true`.  A check the kernel cannot
 evaluate is recorded `false`, which only turns its reductions off.  So no reduction evaluates a
 check where a plan is checked, and both checkers, over every trace and over non-redundant traces,
 read the same facts. -/
 def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
-  let checks := ["kdFromOutputsB", "kuLoggedB", "kuConcludedB", "inOnlyFromSendB", "frFromFreshB"]
+  let checks := ["kdFromOutputsB", "kuLoggedB", "kuConcludedB", "inOnlyFromSendB", "frFromFreshB",
+    "frOnlyFromFrB"]
   let values ← checks.mapM fun c => do
     let v? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.{c}")
     pure (v? == some true)

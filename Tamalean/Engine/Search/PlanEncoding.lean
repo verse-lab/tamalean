@@ -134,6 +134,7 @@ inductive RedD where
   | nodeEq (s t : Nat)
   | solvePremise (t l : Nat)
   | edgeUnique (e₁ e₂ : Nat × Nat × Nat × Nat)
+  | solveAction (s : Nat) (A : ActD)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -260,6 +261,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
       let x ← encPat Sig t; let y ← encPat Sig u; some (.chainStep x c.val y s.val)
   | .nodeEq s t => some (.nodeEq s.val t.val)
   | .solvePremise t l => some (.solvePremise t.val l)
+  | .solveAction s A => (encAction registry A).map (.solveAction s.val ·)
   | .edgeUnique (s, k, t, l) (s', k', t', l') =>
       some (.edgeUnique (s.val, k, t.val, l) (s'.val, k', t'.val, l'))
   | .freshUnique n => (encPat Sig n).map .freshUnique
