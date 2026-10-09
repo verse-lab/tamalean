@@ -333,10 +333,10 @@ about 20 ms; on a leaf of `certify`'s MinimalPSK plans, `grind` takes about 24 m
 (`Tamalean/Test/Tactics/GrindLeaves.lean` times them). Since `certify`'s plans have an explicit
 leaf for every case (§3), the kernel no longer runs the syntactic closer on every case of every
 reduction, nor the chain of closers at a leaf: on `Examples/Minimal/CertifiedProofs.lean` its
-check takes 4.5 s instead of 15.5 to 20.8 s, and the file 151 to 153 G instructions instead of
-223 to 227 G; on `Examples/DH/Certified.lean` 6.3 to 6.7 s instead of 28 to 30 s, and 276 to 277 G
-instead of 406 G (against `main` at `168795b`; the seconds on a machine shared with other work,
-the instructions within 1%). The leaves closed in Lean's context cost `grind` about 23 ms each on
+check takes 3.9 to 4.3 s instead of 15.2 to 15.4 s, and the file 151 to 153 G instructions
+instead of 224 G; on `Examples/DH/Certified.lean` 5.6 to 6.6 s instead of 27.8 to 29.2 s, and 279
+to 283 G instead of 407 to 408 G (against `main` at `f9ef0ab`, three runs each; the seconds on a
+machine shared with other work, the instructions within 1%). The leaves closed in Lean's context cost `grind` about 23 ms each on
 MinimalPSK and 34 to 39 ms on DH, from the constraints a closer reads; with every leaf closed by
 its reflected closer instead the two files take 154 G and 211 G (`tamalean.certifyLeaves`, for
 measurements).
