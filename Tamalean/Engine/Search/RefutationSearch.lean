@@ -26,6 +26,12 @@ The solver contributes only *choice*:
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
+* **eager substitution of definitions**, for a model whose theory is switched over to it
+  (`CriteriaData.eagerSubstitution`: Diffie–Hellman's): a definition `?x = t` of the context is
+  substituted as soon as it is there, before any other move (`substitutionMove?`, the checker's
+  `substitute`), as Tamarin's simplifier applies the substitution of its equation store
+  (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
+  where the steps below it check without it, spelled as before (`respell`);
 * **eager collisions of fresh values**: two steps that consume one fresh name are identified as
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,

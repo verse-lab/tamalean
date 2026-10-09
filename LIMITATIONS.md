@@ -1096,6 +1096,21 @@ Currently supported:
   when a substituted side is a metavariable, the equation of the substituted
   sides is added, which then defines it. The decomposition is refused below a
   symbol at which the theory does not normalize argument-wise, as before;
+- substituting a definition (`substitute x t`): where the context has the
+  equation of the metavariable `?x` with `t`, in either orientation, as a
+  constraint or below symbols at which the theory normalizes argument-wise, and
+  `?x` does not occur in `t`, the context with `?x` replaced by `t` in every
+  other constraint, a node's instance included. The defining equation stays.
+  It is Tamarin's application of its substitution to the constraint system
+  (`substSystem`), for one definition, and is sound under every theory. It
+  replaces less than Tamarin does in two places, each sound because a
+  constraint left as it is holds as it did: a normal-form condition
+  (`Constraint.irreducible`) has `?x` replaced only when the instance of `t`
+  is a normal form whenever the values are (a metavariable, or an application
+  at argument-wise symbols: not `'g'^~x`), and a formula in which a binder
+  would capture a variable of `t` is left as it is, where Tamarin renames the
+  bound variable. An equation below a symbol that is not argument-wise
+  (`exp(?x, a) = exp(t, b)`) defines nothing, and is refused;
 - opening a positive time existential `∃ #i. ψ`, whatever its body, at a
   fresh slot (`openExistsFormula`), and a message existential `∃ x. ψ` at a
   fresh metavariable (`openExistsMsg`), as Tamarin's `S_∃` does;
@@ -1211,8 +1226,10 @@ Currently missing:
   does not order is not split into the two orders, as Tamarin splits it: the
   trace built from a leaf gives two such slots two positions, in either order;
 - congruence closure for message equalities: an equation is used one at a time
-  (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`) or substituted as the
-  definition of a metavariable (`openContra`). So the occurs check reads an
+  (`rewriteObserved`, `rewriteFact`, `decomposeTermEq`), substituted as the
+  definition of a metavariable by the closer that reads it (`openContra`), or
+  substituted into the context by a plan's step (`substitute`, one definition
+  at a time). So the occurs check reads an
   equation one side of which resolves to a metavariable: `?y = h(?x)` next to
   `?y = h(h(?x))` is closed only once a plan has decomposed the second on its
   substituted sides (`decomposeTermEq`), which gives `?x = h(?x)`;
@@ -1596,11 +1613,37 @@ Limitations:
   step has one: after `conclusionEq`, the search equates what is left apart of
   the two nodes, parameter by parameter (`nodeEq`), as part of the same eager
   moves, as Tamarin unifies two merged rule instances. The moves cost no fuel.
-  What differs from Tamarin: the equations are kept, not substituted, so the younger step's facts stay in the context under
+  What differs from Tamarin: the equations are kept, not substituted (except over Diffie–Hellman, next item), so the younger step's facts stay in the context under
   their own names, where a fact that is another fact under such a name gets no
   chase of its own; and a branch in which one `Fr` fact is consumed at two
   different premise positions is not closed. Two steps that consume one linear
   fact with no fresh name to identify them are not merged;
+- **substitution of definitions** is eager over Diffie–Hellman only. For a
+  model over `diffie-hellman` the search substitutes a definition `?x = t` of
+  the context as soon as it has one, before any other move (`substitute`,
+  `substitutionMove?`), as Tamarin's simplifier applies its substitution, and
+  its bookkeeping follows: a fact it has chased stays chased under the new
+  spelling, and a premise an edge solves stays solved. So it restates no fact
+  along such an equation (`rewriteFact`), and `forward_secrecy` of `dh.spthy`
+  takes 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
+  - **the other theories are not switched over.** Over xor, multiset union,
+    the free theory and destructor equations the search keeps the equations
+    and restates facts along them, as before; the flag is the theory's
+    (`Leaf.LeafTheory.eagerSubstitution`). The reduction itself is checked
+    under every theory;
+  - **a sorted metavariable defined as an application keeps its equation**:
+    `~x = 'g'^?y` is not substituted. Tamarin's sorted unification rejects the
+    pair for a term in normal form; here the closers decide it, and the ones
+    that compare a name with a term modulo the theory read a sorted
+    metavariable and its equation;
+  - **the plan keeps a substitution only where a step needs it.** The search
+    finds its steps on the substituted context. A substitution is dropped
+    from the plan when the steps below it check on the context as it was,
+    each spelled with `?x` for `t` again where the context then refuses it
+    (`respell`): the checker's readers resolve definitions themselves. On the
+    certified proofs of `dh.spthy` every substitution is dropped so. A plan
+    the kernel checks therefore mostly works on contexts with their equations
+    kept, as before; the substituted contexts are the search's;
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
   neither closed nor a trace. For four such things the search has a move,
