@@ -460,8 +460,9 @@ terms, the free message variables have normal values on the left and their image
 and the free time variables are at corresponding positions. -/
 theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
     (h : dt'.kuFreeLabels = dt.kuFreeLabels.map (Multiset.map (GAction.mapTerms β.ren))) :
-    ∀ (ψ : NNFFormula Sig) {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation},
-      ψ.kuFree = true → ψ.timeGuarded = true → ψ.constructorOnly = true →
+    ∀ (ψ : NNFFormula Sig) {blockA blockE : List TimeMetaId} {tv tv' : Sig.TermValuation}
+      {iv iv' : TimeValuation},
+      ψ.kuFree = true → ψ.timeGuardedIn blockA blockE = true → ψ.constructorOnly = true →
       ψ.quantifiesPub = false →
       (∀ t ∈ ψ.concretes, β.ren (T.normTerm t) = T.normTerm t) →
       (∀ x ∈ ψ.freeTermMetas, T.normTerm (tv x) = tv x ∧ tv' x = β.ren (tv x)) →
@@ -472,7 +473,7 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
   induction ψ with
   | tt | ff => intros; exact Iff.rfl
   | atom b a =>
-      intro tv tv' iv iv' hK _ hCO _ hfix htv hC
+      intro _ _ tv tv' iv iv' hK _ hCO _ hfix htv hC
       cases a with
       | action A j =>
           have hc := hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
@@ -515,8 +516,8 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
             simp only [GTheory.TermEq, ep, eq, β.injective.eq_iff]
           cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
   | and a c iha ihc | or a c iha ihc =>
-      intro tv tv' iv iv' hK hG hCO hP hfix htv hC
-      simp only [kuFree, timeGuarded, constructorOnly, Bool.and_eq_true] at hK hG hCO
+      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
+      simp only [kuFree, timeGuardedIn, constructorOnly, Bool.and_eq_true] at hK hG hCO
       simp only [quantifiesPub, Bool.or_eq_false_iff] at hP
       have ea := iha (tv := tv) (tv' := tv') (iv := iv) (iv' := iv') hK.1 hG.1 hCO.1 hP.1
         (fun t ht => hfix t (by simp [concretes, ht]))
@@ -528,8 +529,8 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
         (fun j hj => hC j (by simp [freeTimeMetas, hj]))
       simp only [NNFFormula.evalT, ea, ec]
   | allM s x body ih | exM s x body ih =>
-      intro tv tv' iv iv' hK hG hCO hP hfix htv hC
-      simp only [kuFree, timeGuarded, constructorOnly] at hK hG hCO
+      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
+      simp only [kuFree, timeGuardedIn, constructorOnly] at hK hG hCO
       simp only [quantifiesPub, Bool.or_eq_false_iff] at hP
       simp only [concretes] at hfix
       simp only [freeTimeMetas] at hC
@@ -573,9 +574,12 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
             rw [hn]
             exact (ihn hn (β.ren_ren _).symm).mpr hb'
   | allT i body ih =>
-      intro tv tv' iv iv' hK hG hCO hP hfix htv hC
+      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
       simp only [kuFree, constructorOnly, quantifiesPub, concretes] at hK hCO hP hfix
-      simp only [timeGuarded, Bool.and_eq_true] at hG
+      simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
+      -- the free time points of `∀ #i. body` are visible on both traces
+      have hv₁ := fun x hx => (hC x hx).visible
+      have hv₂ := fun x hx => (hC x hx).symm.visible
       simp only [freeTimeMetas] at hC
       simp only [freeTermMetas] at htv
       simp only [NNFFormula.evalT]
@@ -584,29 +588,29 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
         by_cases hv : dt'.Visible k'
         · obtain ⟨k, hk⟩ := GDetailedTrace.exists_corresponding_left_of_length hlen hv
           exact (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hk)).mp (hall k)
-        · exact evalT_of_negGuard body hK hG.1 (by simpa [TimeValuation.set] using hv)
+        · exact evalT_of_allT_guarded hK hG.1 hv₂ hv
       · intro hall k
         by_cases hv : dt.Visible k
         · obtain ⟨k', hk⟩ := GDetailedTrace.exists_corresponding_of_length hlen hv
           exact (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hk)).mpr (hall k')
-        · exact evalT_of_negGuard body hK hG.1 (by simpa [TimeValuation.set] using hv)
+        · exact evalT_of_allT_guarded hK hG.1 hv₁ hv
   | exT i body ih =>
-      intro tv tv' iv iv' hK hG hCO hP hfix htv hC
+      intro _ _ tv tv' iv iv' hK hG hCO hP hfix htv hC
       simp only [kuFree, constructorOnly, quantifiesPub, concretes] at hK hCO hP hfix
-      simp only [timeGuarded, Bool.and_eq_true] at hG
+      simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
+      have hv₁ := fun x hx => (hC x hx).visible
+      have hv₂ := fun x hx => (hC x hx).symm.visible
       simp only [freeTimeMetas] at hC
       simp only [freeTermMetas] at htv
       simp only [NNFFormula.evalT]
       constructor
       · rintro ⟨k, hk⟩
-        have hv : dt.Visible k := by
-          simpa [TimeValuation.set] using visible_of_posGuard body hK hG.1 hk
-        obtain ⟨k', hc⟩ := GDetailedTrace.exists_corresponding_of_length hlen hv
+        obtain ⟨k', hc⟩ := GDetailedTrace.exists_corresponding_of_length hlen
+          (visible_of_exT_guarded hK hG.1 hv₁ hk)
         exact ⟨k', (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hc)).mp hk⟩
       · rintro ⟨k', hk'⟩
-        have hv : dt'.Visible k' := by
-          simpa [TimeValuation.set] using visible_of_posGuard body hK hG.1 hk'
-        obtain ⟨k, hc⟩ := GDetailedTrace.exists_corresponding_left_of_length hlen hv
+        obtain ⟨k, hc⟩ := GDetailedTrace.exists_corresponding_left_of_length hlen
+          (visible_of_exT_guarded hK hG.1 hv₂ hk')
         exact ⟨k, (ih hK hG.2 hCO hP hfix htv (corresponding_set hC hc)).mpr hk'⟩
 
 end NNFFormula

@@ -113,9 +113,9 @@ whatever the plan uses. `certify` searches over
 those traces, merging repeated knowledge, ordering deconstruction before
 construction and splitting pairs eagerly as Tamarin does, and closing a leaf by a
 forbidden pattern of the criteria. Where the bridge does not apply (a lemma that
-mentions `KU`, has a time point no action guards, or is not closed), these
-tactics refuse the goal before any search, and name the reason and two ways
-forward: state the lemma over the model's non-redundant traces, which is
+mentions `KU`, has a time point that no action or equality with a guarded time
+point guards, or is not closed), these tactics refuse the goal before any search,
+and name the reason and two ways forward: state the lemma over the model's non-redundant traces, which is
 Tamarin's reading of it, or prove it over every trace with `certify_all_traces`.
 That tactic runs the same search without criteria and has the kernel check its
 plan with `checkLeafPlan` and no criteria (`checkLeafPlan_sound_all`); it only proves, and builds no trace. A lemma stated against

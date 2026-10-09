@@ -17,7 +17,7 @@ the full registry (`Inclusion.lean`); the converse fails, but not for the lemmas
 and the same modulo the registry's equations (`ModuloTheory.holds_withDestructorConstructions_iff`,
 `ModuloTheory.sat_withDestructorConstructions_iff`), the statements the frontend's lemmas make.
 Stuck-invariant (`TraceFormula.stuckInvariantB`, decided by the kernel): no `KU` action, time
-quantifiers guarded by actions, closed, every term pattern constructor-only, no message quantifier
+quantifiers guarded, closed, every term pattern constructor-only, no message quantifier
 over public names.  Tamarin's wellformedness check asks the last two of every lemma.
 
 The proof puts the two sides together (`DestructorConstructions.exists_simulating_trace`): a valid
