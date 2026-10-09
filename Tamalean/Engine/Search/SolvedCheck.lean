@@ -26,6 +26,11 @@ case that solved a fact.  So the conditions read the context **after its definit
 instances and the source cases from the leaf's **certificate** (`SolvedForm.Certificate`), which
 they validate against the context: a wrong certificate fails a condition.
 
+**Nodes.**  The conditions read a context through its expansion (`readCtx`, `Ctx.expand`), as the
+search does: a step a node records (`Constraint.node`) is read as a step recorded loosely, its
+rule, side conditions, actions, premises and conclusions, and its instance is the node's
+(`Certificate.withNodes`).
+
 **The instances of one step.**  Two steps a leaf identifies are one step of a trace, and Tamarin
 equates their rule instances, fact by fact in the rule's order (`solveRuleEqs`).  The search
 equates what the two record where the rule has a single pattern for a fact
@@ -713,12 +718,17 @@ def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
 /-- **The first condition of the solved check that the context `ctx` fails**, with its
 certificate `cert`, the criteria's data `D` and the seeded lemmas `lemmas` (as the context has
 them); `none` when it is solved.  The conditions are tested in the order of the module's
-description, on the context as the construction reads it: with the equations that make the
+description, on the context as the construction reads it: its expansion (`readCtx`), with the
+instances its nodes give (`Certificate.withNodes`), and with the equations that make the
 instances of one step agree (`instanceEquations`).  Those equations are not the leaf's, and
 the first condition does not test them: two instances they leave two fail the second. -/
 def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig) :
     Option (Failure Sig) :=
+  -- a node's instance is the certificate's, and every other fact of it is read off the
+  -- context's expansion
+  let cert := cert.withNodes ctx
+  let ctx := readCtx ctx
   -- the context as the construction reads it: the instances of one step are one
   let read := instanceEquations ctx cert ++ ctx
   let v := View.of registry read cert

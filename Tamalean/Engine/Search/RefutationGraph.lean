@@ -10,6 +10,10 @@ the earlier step supplies.  Slots identified by an equality constraint (`#a = #b
 as Tamarin shows one node per rule instance.  A reduction is rendered as the tactic that selects
 it and a description (`stepText`).
 
+A context is read through its expansion (`Ctx.expand`), as the search reads it: a node
+(`Constraint.node`) is drawn from its loose record, its rule, its premises, its actions, the
+facts in the state at it and its side conditions.
+
 This is the part of the visualizer (`RefutationVisualize`) that needs no widgets, in a namespace
 of its own: the visualizer draws the same graph as SVG and lists the applicable steps with it,
 and the search's dead-end reports (`SearchGoals`) print the leaf a failed search stopped at with
@@ -149,15 +153,9 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .kdChain t c u s =>
       { r with notes :=
           s!"KD({pr.pat t}) @ #{c.val} ~~> KD({pr.pat u}) before #{s.val}" :: r.notes }
-    -- a node: its rule, its premises and its actions, read off the rule's lists through its
-    -- instance; its side conditions as notes
-    | .node s n =>
-      let heads := n.rule.rule.conclusions.map fun c => headOfStr (toString c)
-      { r with
-          ruleAts := (s.val, n.rule.rule.name, heads) :: r.ruleAts
-          prems := n.premises.map (fun F => (s.val, pr.fact F)) ++ r.prems
-          acts := n.actions.map (fun A => (s.val, pr.act A)) ++ r.acts
-          notes := n.sides.map pr.cond ++ r.notes }
+    -- a node: none reaches here, `buildGraphWith` reads the context's expansion, in which a
+    -- node is its loose record
+    | .node _ _ => r
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }
@@ -198,9 +196,10 @@ private def layersOf : Nat → List Nat → List (Nat × Nat) → List (List Nat
           layersOf fuel (rem.filter (fun n => !ready.contains n))
             (es.filter (fun e => !ready.contains e.1))
 
-/-- Build the Tamarin-style graph from a constraint context, printing terms with `pr`. -/
+/-- Build the Tamarin-style graph from a constraint context, printing terms with `pr`.  The
+context is read through its expansion (`Ctx.expand`). -/
 def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
-  let r := collect pr ctx
+  let r := collect pr ctx.expand
   let slots :=
     (r.ruleAts.map (·.1)) ++ (r.prems.map (·.1)) ++ (r.facts.map (·.1)) ++
     (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
@@ -310,9 +309,11 @@ def identOf (s : String) : String :=
   if s.isEmpty || s.front.isDigit || !s.all ok then "«" ++ s ++ "»" else s
 
 /-- Candidate facts for `chase <head>`, in context order — mirrors `ctxFacts`
-+ `pickMatch`, which select by the registry's own name, exactly. -/
++ `pickMatch`, which select by the registry's own name, exactly.  Read through the context's
+expansion (`Ctx.expand`), as the search reads it; the step tactics read the context as it is, so
+they do not select a node's premise or action by name yet. -/
 private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern Sig) :=
-  ctx.filterMap fun
+  ctx.expand.filterMap fun
     | .factInState F _ => if headOfStr (toString F) == head then some F else none
     | _ => none
 
@@ -320,13 +321,13 @@ private def factCandidates (ctx : Ctx Sig) (head : String) : List (GFactPattern 
 with the slots. -/
 private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     List (GFactPattern Sig × TimeMetaId) :=
-  ctx.filterMap fun
+  ctx.expand.filterMap fun
     | .factInState F s => if headOfStr (toString F) == head then some (F, s) else none
     | _ => none
 
 /-- Candidate observed actions for `origin <head>`, in context order. -/
 private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
-  ctx.filterMap fun
+  ctx.expand.filterMap fun
     | .formula (.atom true (.action A _)) =>
         if headOfStr (toString A) == head then some A else none
     | _ => none

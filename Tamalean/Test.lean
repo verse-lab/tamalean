@@ -7,6 +7,7 @@ import Tamalean.Test.Checker.ClosureRegression
 import Tamalean.Test.Checker.KdChains
 import Tamalean.Test.Checker.LeafReductions
 import Tamalean.Test.Checker.MinimalPSKChecks
+import Tamalean.Test.Checker.NodeReaders
 import Tamalean.Test.Checker.Nodes
 import Tamalean.Test.Checker.OccursCheck
 import Tamalean.Test.Checker.OpenEquality
@@ -32,6 +33,7 @@ import Tamalean.Test.Redundancy.DeconstructionFirst
 import Tamalean.Test.Redundancy.FreshNames
 import Tamalean.Test.Redundancy.Merges
 import Tamalean.Test.Redundancy.NoIEquality
+import Tamalean.Test.Redundancy.NodeReaders
 import Tamalean.Test.Redundancy.NonRedundantTraces
 import Tamalean.Test.Redundancy.NormalConstruction
 import Tamalean.Test.Redundancy.Pairing
@@ -44,6 +46,7 @@ import Tamalean.Test.Reuse.LemmasXor
 import Tamalean.Test.Search.DeadEnds
 import Tamalean.Test.Search.DeadEndsXor
 import Tamalean.Test.Search.LeafMoves
+import Tamalean.Test.Search.NodeReaders
 import Tamalean.Test.Search.RefutationSearch
 import Tamalean.Test.Search.SolvedCheck
 import Tamalean.Test.Search.SolvedCheckHarness

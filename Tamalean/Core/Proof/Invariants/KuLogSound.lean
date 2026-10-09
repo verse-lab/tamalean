@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Invariants.KuLog
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
@@ -8,6 +9,8 @@ import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 
 The soundness of the `kuLog`, `kuFact` and `inLog` reductions, from the facts the registry's
 evidence records (`RegistryEvidence.kuLogged_sound`, `kuConcluded_sound`, `inOnlyFromSend_sound`).
+Each reads the context through its expansion (`Ctx.expand`), which a realized context realizes on
+a valid trace (`Ctx.expand_holds`).
 The code they are about is in `KuLog.lean`.
 -/
 
@@ -18,19 +21,21 @@ open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 variable {Sig : GProtocolSignature}
 
 theorem checkKuLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (s : TimeMetaId)
     (ctxs : List (Ctx Sig))
     (hred : checkKuLogReduction registry ctx t s = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
+  have hview := Ctx.expand_holds htr henv
   simp only [checkKuLogReduction] at hred
   split_ifs at hred with hg
   simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
   obtain ⟨hB, hmem⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨st, hpre, hKU⟩ := henv _ hmem
+  obtain ⟨st, hpre, hKU⟩ := hview _ hmem
   obtain ⟨j, hj, hjs, hconcl, hrule, -⟩ := fact_origin hpre hKU
   -- the producing rule's conclusion pattern is some `KU q`, which it also logs
   obtain ⟨fp, hfp, hev⟩ := GStep.mem_conclusion.mp hconcl
@@ -48,7 +53,10 @@ theorem checkKuLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
         have := slot_lt_ctxSlotCeil hc hu
         rw [hup] at this
         exact Nat.lt_irrefl _ this
-      have hsp : s ≠ p := hfresh _ hmem s (by simp [Constraint.timeMetas])
+      have hsp : s ≠ p := fun h => by
+        have := slot_lt_ctxSlotCeil_expand hmem (s := s) (by simp [Constraint.timeMetas])
+        rw [h] at this
+        exact Nat.lt_irrefl _ this
       intro c hc
       simp only [List.cons_append, List.nil_append, List.mem_cons] at hc
       rcases hc with rfl | rfl | hc
@@ -84,13 +92,14 @@ theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) [E : RegistryE
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
+  have hview := Ctx.expand_holds htr henv
   simp only [checkKuFactReduction] at hred
   split_ifs at hred with hg
   simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
   obtain ⟨hB, hmem⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
-  have hobs := henv _ hmem
+  have hobs := hview _ hmem
   simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
     evalT_actKU] at hobs
   obtain ⟨hj, hlab⟩ := hobs
@@ -110,11 +119,15 @@ theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) [E : RegistryE
         have := slot_lt_ctxSlotCeil hc hu
         rw [hup] at this
         exact Nat.lt_irrefl _ this
-      have hjp : j ≠ p := hfresh _ hmem j (by simp [Constraint.observed, Constraint.timeMetas,
-        NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
+      have hjp : j ≠ p := fun h => by
+        have := slot_lt_ctxSlotCeil_expand hmem (s := j) (by simp [Constraint.observed,
+          Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+          TraceFormula.timeMetas])
+        rw [h] at this
+        exact Nat.lt_irrefl _ this
       have hjk : j ≠ ⟨ctxSlotCeil ctx + 1⟩ := by
         intro h
-        have := slot_lt_ctxSlotCeil hmem (s := j) (by simp [Constraint.observed,
+        have := slot_lt_ctxSlotCeil_expand hmem (s := j) (by simp [Constraint.observed,
           Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.timeMetas])
         rw [h] at this
@@ -149,13 +162,14 @@ theorem checkInLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
     (hreal : CtxRealized registry dt ctx) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   obtain ⟨tv, iv, henv⟩ := hreal
+  have hview := Ctx.expand_holds htr henv
   simp only [checkInLogReduction] at hred
   split_ifs at hred with hg
   simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
   obtain ⟨hB, hmem⟩ := hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨st, hpre, hIn⟩ := henv _ hmem
+  obtain ⟨st, hpre, hIn⟩ := hview _ hmem
   obtain ⟨j, hj, hjs, hconcl, hrule, -⟩ := fact_origin hpre hIn
   obtain ⟨fp, hfp, hev⟩ := GStep.mem_conclusion.mp hconcl
   cases fp with
@@ -188,7 +202,10 @@ theorem checkInLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEv
         have := slot_lt_ctxSlotCeil hc hu
         rw [hup] at this
         exact Nat.lt_irrefl _ this
-      have hsp : s ≠ p := hfresh _ hmem s (by simp [Constraint.timeMetas])
+      have hsp : s ≠ p := fun h => by
+        have := slot_lt_ctxSlotCeil_expand hmem (s := s) (by simp [Constraint.timeMetas])
+        rw [h] at this
+        exact Nat.lt_irrefl _ this
       refine ⟨_, List.mem_singleton_self _, tv, TimeValuation.set iv p j, ?_⟩
       intro c hc
       simp only [List.cons_append, List.nil_append, List.mem_cons] at hc

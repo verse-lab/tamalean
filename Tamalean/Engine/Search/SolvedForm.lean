@@ -45,6 +45,10 @@ A step is added only if it fires in the state built so far, so a failure names t
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
 case explains, a case that records no derivation, a fresh name two steps consume.
 
+**Nodes.**  The construction reads a context through its expansion (`readCtx`, `Ctx.expand`), as
+the search does: a step a node records is read as one recorded loosely, with the node's instance
+as its instance (`Certificate.withNodes`).
+
 **The realization.**  `buildRealized` returns, with the witness of `build`, how it realizes the
 leaf's context, as data (`Witness.Realization`): the value the valuation gives each metavariable
 of the context, and the **time point** of each of its slots, which is that of the slot's class,
@@ -245,6 +249,16 @@ def paramPatterns (lr : GLawfulProtocolRule Sig) (subst : TermMetaId → Sig.GTe
     List Sig.GTermPattern :=
   (List.range (metaCeil (lr.rule.params ++ lr.rule.metas))).map fun k => subst ⟨k⟩
 
+/-- **The certificate with the instances the context's nodes give**: a node (`Constraint.node`)
+is a step's rule and its instance, so each is a node of the certificate, after those its path
+recorded.  The conditions of the solved check and the construction read every other fact of a
+node through the context's expansion (`readCtx`), and its instance from here. -/
+def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate Sig :=
+  { cert with
+    nodes := cert.nodes ++ ctx.filterMap fun c => match c with
+      | .node s n => some ⟨s, n.rule, paramPatterns n.rule n.σ⟩
+      | _ => none }
+
 /-- `producerBranches`, each branch with the instance of its rule. -/
 def producerBranchesA (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
@@ -283,40 +297,44 @@ def refinedSourceBranchesA (ctx : Ctx Sig) (F : GFactPattern Sig) (querySlot : T
     (cases : List (FactSourceCase Sig)) : List (Annotation Sig × Ctx Sig) :=
   cases.map fun c => (.explained ⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot ctx)
 
+/-- `producerCases`, each branch with the instance of its rule or the source case it takes. -/
+def producerCasesA (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Annotation Sig × Ctx Sig) :=
+  match (registry.resolveSources refs F).refined with
+  | some refined =>
+      match refined.alternatives ctx with
+      | some cases => refinedSourceBranchesA ctx F slot cases
+      | none => producerBranchesA registry refs ctx F slot
+  | none => producerBranchesA registry refs ctx F slot
+
 /-- **The branches of a reduction that introduces a step or takes a source case, annotated**:
 `checkReduction`'s branches for `producer`, `producerAt`, `actionOrigin` and `actionOriginAt`,
-each with what it adds to the certificate; `none` for every other reduction, which adds nothing
-to it. -/
+each with what it adds to the certificate, its query read as the checker reads it, through the
+context's expansion; `none` for every other reduction, which adds nothing to it. -/
 def annotatedBranches (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Annotation Sig × Ctx Sig))
   | .producer F =>
       match consumedSlot? F ctx with
-      | some slot =>
-        match (registry.resolveSources refs F).refined with
-        | some refined =>
-            match refined.alternatives ctx with
-            | some cases => some (refinedSourceBranchesA ctx F slot cases)
-            | none => some (producerBranchesA registry refs ctx F slot)
-        | none => some (producerBranchesA registry refs ctx F slot)
-      | none => none
+      | some slot => some (producerCasesA registry refs ctx F slot)
+      | none =>
+          match consumedSlot? F ctx.expand with
+          | some slot => some (producerCasesA registry refs (.factInState F slot :: ctx) F slot)
+          | none => none
   | .producerAt F slot =>
       if ctx.contains (Constraint.factInState F slot) then
-        match (registry.resolveSources refs F).refined with
-        | some refined =>
-            match refined.alternatives ctx with
-            | some cases => some (refinedSourceBranchesA ctx F slot cases)
-            | none => some (producerBranchesA registry refs ctx F slot)
-        | none => some (producerBranchesA registry refs ctx F slot)
+        some (producerCasesA registry refs ctx F slot)
+      else if ctx.expand.contains (Constraint.factInState F slot) then
+        some (producerCasesA registry refs (.factInState F slot :: ctx) F slot)
       else none
   | .actionOrigin A =>
-      match (ctx.filterMap fun c => match c with
+      match (ctx.expand.filterMap fun c => match c with
               | .formula (.atom true (.action A' slot)) =>
                   if A' = A then some slot else none
               | _ => none).head? with
       | none => none
       | some slot => some (actionOriginBranchesA registry ctx A slot)
   | .actionOriginAt A slot =>
-      if ctx.contains (Constraint.observed A slot) then
+      if ctx.expand.contains (Constraint.observed A slot) then
         some (actionOriginBranchesA registry ctx A slot)
       else none
   | _ => none
@@ -350,6 +368,20 @@ theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
       refinedSourceBranches ctx querySlot cases := by
   simp [refinedSourceBranchesA, refinedSourceBranches]
 
+theorem producerCasesA_ctx (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (slot : TimeMetaId) :
+    (producerCasesA registry refs ctx F slot).map (·.2) =
+      producerCases registry refs ctx F slot := by
+  unfold producerCasesA producerCases
+  cases (registry.resolveSources refs F).refined with
+  | none => simp only [producerBranchesA_ctx]
+  | some refined =>
+      simp only
+      split
+      · next cases h => simp only [h, refinedSourceBranchesA_ctx]
+      · next h => simp only [h, producerBranchesA_ctx]
+
 /-- **The annotated branches are the checker's**: without the annotations, they are the branches
 `checkReduction` computes.  This pins the copies above to `producerBranches`,
 `actionOriginBranches` and `refinedSourceBranches`: a change to one of them that the copy does
@@ -362,48 +394,34 @@ theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence r
   cases r <;> simp only [annotatedBranches, reduceCtorEq] at h
   case producer F =>
     simp only [checkReduction, checkProducerReduction]
-    cases hs : consumedSlot? F ctx with
-    | none => simp only [hs, reduceCtorEq] at h
-    | some slot =>
-      simp only [hs] at h ⊢
-      cases hr : (registry.resolveSources refs F).refined with
-      | none =>
-          simp only [hr] at h ⊢
-          cases h
-          simp only [producerBranchesA_ctx]
-      | some refined =>
-          simp only [hr] at h ⊢
-          cases ha : refined.alternatives ctx with
-          | none =>
-              simp only [ha] at h ⊢
-              cases h
-              simp only [producerBranchesA_ctx]
-          | some cases =>
-              simp only [ha] at h ⊢
-              cases h
-              simp only [refinedSourceBranchesA_ctx]
+    split at h
+    · rename_i slot hs
+      simp only [hs]
+      cases h
+      rw [producerCasesA_ctx]
+    · rename_i hs
+      simp only [hs]
+      split at h
+      · rename_i slot hs'
+        simp only [hs']
+        cases h
+        rw [producerCasesA_ctx]
+      · cases h
   case producerAt F slot =>
     simp only [checkReduction, checkProducerAtReduction]
     split at h
-    · next hc =>
-        simp only [hc, ↓reduceIte]
-        cases hr : (registry.resolveSources refs F).refined with
-        | none =>
-            simp only [hr] at h ⊢
-            cases h
-            simp only [producerBranchesA_ctx]
-        | some refined =>
-            simp only [hr] at h ⊢
-            cases ha : refined.alternatives ctx with
-            | none =>
-                simp only [ha] at h ⊢
-                cases h
-                simp only [producerBranchesA_ctx]
-            | some cases =>
-                simp only [ha] at h ⊢
-                cases h
-                simp only [refinedSourceBranchesA_ctx]
-    · cases h
+    · rename_i hc
+      simp only [hc, ↓reduceIte]
+      cases h
+      rw [producerCasesA_ctx]
+    · rename_i hc
+      simp only [hc, Bool.false_eq_true, ↓reduceIte]
+      split at h
+      · rename_i hc'
+        simp only [hc', ↓reduceIte]
+        cases h
+        rw [producerCasesA_ctx]
+      · cases h
   case actionOrigin A =>
     simp only [checkReduction, checkActionOriginReduction]
     split at h
@@ -425,15 +443,14 @@ theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence r
     · cases h
 
 /-- What the step `st` of a path adds to the certificate, `child` being the context its case
-leads to: the annotation of the `st.case`-th of the branches that pruning leaves
-(`checkReductionPruned`). -/
+leads to: the annotation of the `st.case`-th of the branches that the search's pruning leaves
+(`prunedCase`, as `prunedCases` prunes). -/
 def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Annotation Sig)) :=
   match annotatedBranches registry refs st.ctx st.move with
   | none => .ok none
   | some brs =>
-      let kept := brs.filter fun br =>
-        !checkCloserF registry.theory.freshSafe br.2 .contra registry.theory.constructorStructural
+      let kept := brs.filter fun br => !prunedCase registry br.2
       match kept[st.case]? with
       | some (a, c) =>
           if c.length == child.length then .ok (some a)
@@ -1032,10 +1049,13 @@ def Built.realization (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValuation) :
 
 /-- **The construction, run on a context with its certificate**: the trace under construction
 when the layout ends, with the time points of the classes it assembled, or the first constraint
-of the context it cannot meet.  The context is read with the equations that make the instances
-of one step agree (`instanceEquations`). -/
+of the context it cannot meet.  The context is read through its expansion (`readCtx`), with the
+instances its nodes give (`Certificate.withNodes`), and with the equations that make the
+instances of one step agree (`instanceEquations`). -/
 def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) : Except String (Built Sig) := do
+  let cert := cert.withNodes ctx
+  let ctx := readCtx ctx
   let ctx := instanceEquations ctx cert ++ ctx
   let T := registry.theory
   let tv := valuation registry ctx
@@ -1066,11 +1086,15 @@ def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
 and the realization read off the same run of the construction (`Built.realization`).  The
 values of the metavariables are computed here, and not by `buildFrom`: each is a call of the
 valuation, which only a reader of the realization pays for.  The valuation is the
-construction's: that of the context with the equations between the instances of one step. -/
+construction's: that of the context's expansion with the equations between the instances of one
+step.  The realization is of the context as it is: of the metavariables and the slots of its
+nodes too, which `Witness.realizesB` reads. -/
 def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) :=
+  let read := readCtx ctx
+  let cert' := cert.withNodes ctx
   (constructFrom registry D ctx cert).map fun s =>
-    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations ctx cert ++ ctx)))
+    (s.steps.reverse, s.realization ctx (valuation registry (instanceEquations read cert' ++ read)))
 
 /-- **A trace from an open leaf**: the witness the construction gives for its context, with the
 certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot

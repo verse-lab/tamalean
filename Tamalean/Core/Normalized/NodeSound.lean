@@ -286,6 +286,27 @@ theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
       hrule, hT]
     exact ⟨C, hC, rfl⟩
 
+/-- **The expansion, constraint by constraint**: a node's record in place of the node, every other
+constraint itself.  The test for a node in `Ctx.expand` only avoids the copy. -/
+theorem Ctx.expand_eq_flatMap (ctx : Ctx Sig) :
+    ctx.expand = ctx.flatMap fun c => match c with
+      | .node s n => n.record s
+      | c => [c] := by
+  unfold Ctx.expand
+  split
+  · rfl
+  · rename_i h
+    simp only [List.any_eq_true, not_exists, not_and] at h
+    induction ctx with
+    | nil => rfl
+    | cons c cs ih =>
+        rw [List.flatMap_cons, ← ih fun d hd => h d (List.mem_cons_of_mem _ hd)]
+        have hc := h c (List.mem_cons_self ..)
+        cases c with
+        | node s n => exact absurd rfl hc
+        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => rfl
+
 /-- **A realized context realizes its expansion**, on a valid trace, under the same valuations:
 every node's loose record holds (`Node.record_holds`). -/
 theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
@@ -293,7 +314,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv) :
     ∀ c ∈ ctx.expand, c.holds registry dt tv iv := by
   intro c hc
-  simp only [Ctx.expand, List.mem_flatMap] at hc
+  simp only [Ctx.expand_eq_flatMap, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
   cases d with
   | node s n => exact Node.record_holds htr (henv _ hd) c hc
@@ -317,7 +338,7 @@ theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false)
   | cons c cs ih =>
       have hc := h c (List.mem_cons_self ..)
       have hcs := ih fun d hd => h d (List.mem_cons_of_mem _ hd)
-      simp only [Ctx.expand, List.flatMap_cons] at hcs ⊢
+      simp only [Ctx.expand_eq_flatMap, List.flatMap_cons] at hcs ⊢
       rw [hcs]
       cases c with
       | node s n => simp [Constraint.isNode] at hc

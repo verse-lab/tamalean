@@ -37,7 +37,7 @@ variable {Sig : GProtocolSignature}
 action `KU t` at a fresh slot before `#s`, when every rule concluding `KU p` logs `KU p`. -/
 def checkKuLogReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if E.kuLogged && ctx.contains (.factInState (.KU t) s) then
+  if E.kuLogged && ctx.expand.contains (.factInState (.KU t) s) then
     let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
     some [[Constraint.observed (.KU t) p, Constraint.ltIdx p s] ++ ctx]
   else none
@@ -61,7 +61,7 @@ in `Theory/Constraint/Solver/Goals.hs`), whose premises lie before `#j` (`DG2_{2
 reasoning (`before`) the same consequences for everything that step needs. -/
 def checkKuFactReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if E.kuConcluded && ctx.contains (Constraint.observed (.KU t) j) then
+  if E.kuConcluded && ctx.expand.contains (Constraint.observed (.KU t) j) then
     let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
     some [[Constraint.factInState (.KU t) p, Constraint.ltIdx j p,
       Constraint.adjacent j p ⟨ctxSlotCeil ctx + 1⟩] ++ ctx]
@@ -75,7 +75,7 @@ slot `#p` before `#s`, which logged `K t` and had `KU t` available, when every r
 appears. -/
 def checkInLogReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if E.inOnlyFromSend && ctx.contains (.factInState (.In t) s) then
+  if E.inOnlyFromSend && ctx.expand.contains (.factInState (.In t) s) then
     let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
     some [[Constraint.observed (.K t) p, Constraint.factInState (.KU t) p,
       Constraint.ltIdx p s] ++ ctx]

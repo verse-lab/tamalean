@@ -2,6 +2,7 @@ import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # Where a `KD` comes from: the proofs
@@ -19,7 +20,8 @@ rest of the context, under the one valuation.
 
 * `stepRecord_holds`: the record of a step holds at a step of its rule, under a valuation that
   gives the instance;
-* `kdSource_extends`: a `KD` in a state is the end of a chain from a received output
+* `kdSource_extends`: a `KD` in a state (in the context, or in the loose record of one of its
+  nodes, `Ctx.expand`) is the end of a chain from a received output
   (`kdChain_of_inState`, which needs that only `irecv` and deconstruction rules conclude `KD`,
   `GRuleRegistry.kdFromOutputs`, which the registry's evidence records); the new slot is the
   receiving step's position and the new metavariable the output;
@@ -93,12 +95,12 @@ theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOut
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
     {u : Sig.GTermPattern} {s : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv)
-    (hmem : Constraint.factInState (.KD u) s ∈ ctx) :
+    (hmem : Constraint.factInState (.KD u) s ∈ ctx.expand) :
     ∃ tv' iv', (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
       ∀ c ∈ kdSourceBranch ctx u s, c.holds registry dt tv' iv' := by
   -- the `KD` in the state at `#s` ends a chain from a received output `o`, at the step `c₀`
-  obtain ⟨st, hst, hkd⟩ := henv _ hmem
+  obtain ⟨st, hst, hkd⟩ := Ctx.expand_holds htr henv _ hmem
   rw [evalT_KD] at hkd
   obtain ⟨c₀, o, k, hc₀, hks, hir, hout, hchain⟩ := kdChain_of_inState hB htr _ hst hkd
   have htheory := registry.step_theory htr hc₀
@@ -138,10 +140,11 @@ theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOut
     rw [hiv']
     exact ite_eq_right hne
   refine ⟨tv', iv', htv, hiv, ?_⟩
-  have hivs : iv' s = iv s := hiv s (slot_lt_ctxSlotCeil hmem (by simp [Constraint.timeMetas]))
+  have hivs : iv' s = iv s :=
+    hiv s (slot_lt_ctxSlotCeil_expand hmem (by simp [Constraint.timeMetas]))
   have hu : registry.theory.normTerm (u.eval tv') = registry.theory.normTerm (u.eval tv) := by
     rw [GTermPattern.eval_congr u fun id hid =>
-      htv id (le_ctxTermCeil_of_mem hmem (by simpa [Constraint.termMetas] using hid))]
+      htv id (le_ctxTermCeil_of_mem_expand hmem (by simpa [Constraint.termMetas] using hid))]
   obtain ⟨_, hsteps⟩ := htr
   obtain ⟨s₁, _, hpre, htrans⟩ := hsteps.decompose hc₀
   intro x hx

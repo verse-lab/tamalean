@@ -35,15 +35,19 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- **The named reflected closer**, on `ctx` (`pattern k` the `k`-th forbidden pattern of the
-criteria, false when there is none). -/
+criteria, false when there is none), read through the context's expansion (`Ctx.expand`): a
+closer sees the steps that nodes record as the loose constraints it reads.  Every closer is
+given the expansion, a forbidden pattern too, although it expands what it is given itself
+(`ForbiddenPattern`; an expansion has no node left to expand): so the kernel's closer is, on
+every context, the test of the search that names it (`Search.SearchCloser.holds_named`). -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
-  | .clashEquation => clashEquation registry ctx
-  | .openContra => openContra registry ctx
-  | .atomDistinct => atomDistinctClash registry ctx
+  | .clashEquation => clashEquation registry ctx.expand
+  | .openContra => openContra registry ctx.expand
+  | .atomDistinct => atomDistinctClash registry ctx.expand
   | .pattern k =>
       match D.patterns[k]? with
-      | some p => p ctx
+      | some p => p ctx.expand
       | none => false
 
 mutual

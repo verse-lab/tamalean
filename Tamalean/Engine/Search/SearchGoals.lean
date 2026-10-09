@@ -38,7 +38,8 @@ the reports only: nothing is proved about it, and it decides no move.
 
 **The goal table.**  Like Tamarin, which classifies a constraint system by its open goals
 (`openGoals`, `Theory/Constraint/Solver/Goals.hs`), `openGoals` reads the goals of a leaf off
-its context and its path's bookkeeping.  It is not a second implementation of the search: it
+its context and its path's bookkeeping.  It reads the context, as everything here does, through
+its expansion (`readCtx`), as the search reads it.  It is not a second implementation of the search: it
 runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
 `formulaMove?`, `notSent`, `saturationMove?`) and records what they decide instead of dropping
 the goals they withhold.  A goal is `open` when a generator proposes a move for it that the
@@ -188,7 +189,7 @@ def firstBest (rank : α → Nat) : List α → Option α
 hold, `blocked` when it refuses it. -/
 def moveStatus (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (r : Reduction Sig) : GoalStatus Sig :=
-  match checkReductionPruned registry refs ctx r with
+  match prunedCases registry refs ctx r with
   | none => .blocked (.notAccepted r)
   | some [] => .open [r]
   | some ctxs => if progresses ctx ctxs then .open [r] else .solved
@@ -201,7 +202,8 @@ def declinedBy (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
   | none => []
   | some (r, i) =>
       let why := match (registry.resolveSources refs F).refined with
-        | some rs => if (rs.alternatives ctx).isSome then none else some "declines this context"
+        | some rs => if (rs.alternatives (readCtx ctx)).isSome then none
+            else some "declines this context"
         | none => some "has no refinement"
       why.toList.map fun why =>
         s!"the source refinement for {r.pattern} (#{i + 1} of the {refs.length} in use) \
@@ -213,20 +215,22 @@ move solves, each with its status as the move generators' gates decide it. -/
 def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (GoalKey Sig × GoalStatus Sig) :=
+  -- the checker's cases are those of the context as it is; the goals are read off its expansion
   let status := moveStatus registry refs ctx
-  let defs := ctxDefs registry.theory ctx
+  let rc := readCtx ctx
+  let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
-  let fresh := freshMetasR defs n ctx
+  let fresh := freshMetasR defs n rc
   -- Tamarin's trivial `KU` goals: a message variable nothing constrains, or a public name
   let trivialKU := fun (t : Sig.GTermPattern) => unconstrainedMeta defs n fresh t ||
     match resolveN defs n t with
     | .concrete (.const _) => true
     | _ => false
-  let formulas := (formulaList ctx).eraseDups.filterMap fun φ =>
-    (formulaMove? ctx memo φ).map fun m => match m with
+  let formulas := (formulaList rc).eraseDups.filterMap fun φ =>
+    (formulaMove? rc memo φ).map fun m => match m with
       | none => (GoalKey.formula φ, GoalStatus.solved)
       | some r => (.formula φ, status r)
-  let obs := observedList ctx
+  let obs := observedList rc
   let newest := dedupFirst obs
   let actions := obs.eraseDups.map fun (A, s) =>
     let r := if newest.contains (A, s) then Reduction.actionOrigin A else .actionOriginAt A s
@@ -326,7 +330,8 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .actionWithoutStep A s => [.actionOriginAt A s, .actionOrigin A]
   | .unexplained F s =>
       let logged := match F with
-        | .KU t => if ctx.contains (Constraint.observed (.KU t) s) then [Reduction.kuFact t s]
+        | .KU t =>
+            if (readCtx ctx).contains (Constraint.observed (.KU t) s) then [Reduction.kuFact t s]
             else []
         | _ => []
       logged ++ [.producerAt F s, .producer F]
@@ -344,7 +349,7 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
 it closes every case, or adds a constraint the context does not hold. -/
 def acceptsMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
-  match checkReductionPrunedR registry refs D ctx r with
+  match prunedCasesR registry refs D ctx r with
   | some [] => true
   | some ctxs => progresses ctx ctxs
   | none => false
@@ -470,6 +475,7 @@ end Sorted
 definitions, and every pattern as it stands (for the steps that solve equations, which the
 resolution would print as trivial), both with the metavariables marked with their sorts. -/
 def leafPrinters (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig × Printer Sig :=
+  let ctx := readCtx ctx
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let sorted := fun (fresh : Bool) => ctx.filterMap fun c =>
@@ -505,9 +511,11 @@ def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"
 
-/-- The leaf as a report draws it: without the equations that define a metavariable (the
-printer substitutes them) and without the sort conditions on metavariables (it marks them). -/
+/-- The leaf as a report draws it: its expansion (`readCtx`), without the equations that define a
+metavariable (the printer substitutes them) and without the sort conditions on metavariables (it
+marks them). -/
 def displayCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig :=
+  let ctx := readCtx ctx
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   ctx.filter fun c => match c with
@@ -534,7 +542,7 @@ def GoalKey.render (pr : Printer Sig) : GoalKey Sig → String
 
 /-- The rule instance at `slot`, if the context has one. -/
 def ruleAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRule Sig) :=
-  ctx.findSome? fun c => match c with
+  (readCtx ctx).findSome? fun c => match c with
     | .ruleAt R q => if q == slot then some R else none
     | _ => none
 
@@ -543,7 +551,7 @@ a rule while the steps are the attacker's, at most `fuel` edges. -/
 def feedsFrom (ctx : Ctx Sig) : Nat → TimeMetaId → List String
   | 0, _ => []
   | fuel + 1, slot =>
-      let next := ctx.findSome? fun c => match c with
+      let next := (readCtx ctx).findSome? fun c => match c with
         | .formula (.atom true (.tLt a b)) =>
             if a == slot then (ruleAtSlot ctx b).map (b, ·) else none
         | _ => none
@@ -558,6 +566,7 @@ the steps its conclusion feeds; or, at a slot without a step (an ingredient of a
 the steps it is needed before. -/
 def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : TimeMetaId) :
     Option String :=
+  let ctx := readCtx ctx
   let feeds := fun (xs : List String) => String.join (xs.map (", which feeds " ++ ·))
   match ruleAtSlot ctx s with
   | some R =>
@@ -642,6 +651,7 @@ def constraintSlot? : Constraint Sig → Option TimeMetaId
 fails it.  `pr` prints a pattern after the leaf's definitions and `raw` as it stands (for an
 equation, which the definitions would print as trivial). -/
 def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure Sig) : String :=
+  let ctx := readCtx ctx
   let detail := match f with
     | .noCertificate why => why
     | .equation l r => s!"the equation {raw.pat l} = {raw.pat r} does not hold once the leaf's \
@@ -713,7 +723,7 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
       a single pattern that either can be an instance of: the context does not record which of \
       a rule's patterns a fact is"
   | .twoRules _ _ s t =>
-      if ctx.contains (Constraint.eqIdx s t) then none
+      if (readCtx ctx).contains (Constraint.eqIdx s t) then none
       else some "a known gap: the closer for two rules at one step reads a single equality of \
         slots, and these two are identified through a third"
   | .freshTwice _ s t =>
@@ -742,6 +752,7 @@ consumers, through the one edge that leaves a linear conclusion; a context has n
 counting argument closes the branch. -/
 def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
     (s : TimeMetaId) : Bool :=
+  let ctx := readCtx ctx
   F.isLinear && ctx.contains (.premiseAt F s) &&
     let defs := ctxDefs registry.theory ctx
     let n := defs.length + 1
@@ -921,6 +932,7 @@ def pickFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 /-- What a case of a step added, in a few words: the rule instance it introduces, else the
 facts a source case needs, else the formula it adds. -/
 def caseSummary (pr : Printer Sig) (added : Ctx Sig) : String :=
+  let added := readCtx added
   match added.findSome? (fun c => match c with
       | .ruleAt R s => some s!"{R.rule.name} at #{s.val}"
       | _ => none) with

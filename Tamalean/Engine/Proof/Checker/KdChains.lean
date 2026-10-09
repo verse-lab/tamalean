@@ -93,7 +93,8 @@ Here that split is the next reduction, `producer (.Out ?t)`, whose cases define 
 output's pattern. -/
 def checkKdSourceReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
-  if E.kdFromOutputs && ctx.contains (.factInState (.KD u) s) then some [kdSourceBranch ctx u s]
+  if E.kdFromOutputs && ctx.expand.contains (.factInState (.KD u) s) then
+    some [kdSourceBranch ctx u s]
   else none
 
 /-! ## One step of a chain -/
