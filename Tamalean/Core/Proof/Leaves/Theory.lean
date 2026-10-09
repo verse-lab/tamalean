@@ -20,6 +20,10 @@ for every model over a builtin that has a lemma set):
 * `attrs`, the names of the `grind` attributes of the theory's lemmas, which the closer adds to
   `tamalean_leaf`.
 
+The instance also says whether the search substitutes definitions over the theory
+(`eagerSubstitution`): a switch of the search, not a fact about the carrier, kept with the one
+thing a theory hands the tactics until every theory is switched over.
+
 Each of the theory's lemmas takes the fact as a hypothesis and starts its pattern with it, so it
 fires only on a leaf whose prelude states it.
 -/
@@ -39,5 +43,11 @@ class LeafTheory (registry : GRuleRegistry Sig) where
   proof : fact
   /-- The `grind` attributes of the theory's lemmas, by name. -/
   attrs : List String
+  /-- The search substitutes a context's definitions as soon as it has them
+  (`Refutation.Reduction.substitute`, `CriteriaData.eagerSubstitution`), over this theory.  The
+  reduction is sound for every carrier and a plan may use it under any; the search is switched
+  over to it theory by theory, Diffie–Hellman first, and the tactics read here whether a model's
+  theory is. -/
+  eagerSubstitution : Bool := false
 
 end Tamalean.Core.Refutation.Leaf

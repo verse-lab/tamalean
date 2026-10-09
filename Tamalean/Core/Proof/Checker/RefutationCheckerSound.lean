@@ -3,6 +3,7 @@ import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Proof.Checker.EdgesSound
 import Tamalean.Core.Proof.Checker.ExploitSound
 import Tamalean.Core.Proof.Checker.NodeBindingSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -2287,6 +2288,8 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       exact checkVariantsReduction_sound registry ctx l r ctxs hred tv iv hπ henv
   | irreducibleEq l r p q =>
       exact checkIrreducibleEqReduction_sound registry ctx l r p q ctxs hred tv iv hπ henv
+  | substitute x t =>
+      exact checkSubstituteReduction_sound registry ctx x t ctxs hred tv iv hπ henv
   | splitNotBefore i j =>
       exact splitNotBefore_sound registry refs ctx i j ctxs hred tv iv hπ henv
   | actionOrigin A =>
