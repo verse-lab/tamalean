@@ -1,0 +1,87 @@
+import Tamalean.Core
+import Tamalean.Test.Semantics.RenamingInvariance
+import Tamalean.Test.Frontend.Builtins
+import Tamalean.Test.Frontend.GroundEquations
+import Tamalean.Theories.DHGroup
+import Tamalean.Examples.DH
+
+/-!
+# The bridge to the full attacker over Diffie-Hellman
+
+The group cancels (`(g^a)^(a⁻¹) = g`).  A model over Diffie-Hellman meets the bridge's
+requirements (`DestructorConstructions.Requirements`), with or without ground equations: its
+carrier reads the destructor equations and has the group's equations and the ground ones at
+constructors, whose normalization commutes with the swap
+(`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…_withGround`), and the attacker's knowledge
+comes from the normal-construction evidence the frontend emits
+(`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case study meets
+them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
+-/
+
+namespace Tamalean.Test.FullAttacker.DH
+
+open Tamalean.Core
+
+/-! ## Models over Diffie-Hellman
+
+The group cancels (`(g^a)^(a⁻¹) = g`), as xor does, and where the attacker's knowledge comes from
+is the normal-construction evidence the frontend emits for the model: `d_exp` gives him the `KD`
+of what cancelled (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier reads
+the destructor equations, and its only equations at constructors are the group's and the ground
+ones (`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…destructorNormal_withGround`): a
+canonical group expression is determined by the coefficients of its atoms, so normalizing at the
+group's symbols commutes with the swap. -/
+
+section DH
+
+/-- **The frontend's Diffie-Hellman test model meets the requirements.** -/
+def dhgRequirements :
+    DestructorConstructions.Requirements Tamalean.Test.Frontend.Builtins.FbDHG.registry where
+  destructors := Tamalean.Test.Frontend.Builtins.FbDHG.destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
+    Tamalean.Test.Frontend.Builtins.FbDHG.registryNormalConstruction
+
+/-- **So does a Diffie-Hellman model with a ground equation**: the ground layer over the group. -/
+def grdhRequirements :
+    DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEquations.GrDH.registry where
+  destructors := Tamalean.Test.Frontend.GroundEquations.GrDH.destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_withGround _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
+    (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
+    Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction
+
+open Tamalean.Examples.DH.DH in
+/-- **The Diffie-Hellman case study meets the requirements**: `dh.spthy` over Tamarin's full
+Diffie-Hellman theory, with its signature check as a ground equation. -/
+def dhRequirements : DestructorConstructions.Requirements registry where
+  destructors := destructors
+  ok := by decide +kernel
+  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_withGround _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
+    (by decide)
+  origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
+
+/-- **`dh.spthy`'s `ni_agreement_init` holds against the full attacker**, from its proof against
+the registry's, through the bridge. -/
+theorem dh_ni_agreement_init_full :
+    ModuloTheory.Holds Tamalean.Examples.DH.DH.registry.withDestructorConstructions
+      Tamalean.Examples.DH.Properties.niAgreementInitFormula :=
+  ModuloTheory.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
+    Tamalean.Examples.DH.Lemmas.ni_agreement_init
+
+end DH
+
+/-! ## Axioms -/
+
+/--
+info: 'Tamalean.Test.FullAttacker.DH.dh_ni_agreement_init_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms dh_ni_agreement_init_full
+
+end Tamalean.Test.FullAttacker.DH
