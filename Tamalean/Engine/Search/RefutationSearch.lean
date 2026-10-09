@@ -3216,8 +3216,8 @@ def dropStep (registry : GRuleRegistry Sig)
     Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
   -- before the substitution where they have to be (`respell`)
-  | .reduce (.substitute x t) [sub] =>
-      (respell registry refs D x t ctx sub).getD (.reduce (.substitute x t) [sub])
+  -- EXPERIMENT: every substitution the search takes stays in the plan
+  | .reduce (.substitute x t) [sub] => .reduce (.substitute x t) [sub]
   | .reduce r [sub] =>
       if planChecksR registry refs D ctx sub then sub else .reduce r [sub]
   | p => p
