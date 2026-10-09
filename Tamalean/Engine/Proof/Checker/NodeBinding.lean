@@ -16,6 +16,11 @@ it is valid for every carrier, in three kinds of step:
   value at the parameter is the pattern's, up to the normalizer; and a pattern in which a
   metavariable is replaced by a pattern of the same value up to the normalizer keeps its value up
   to the normalizer, for every carrier (`GTheory.normFunc_congr`).
+  One exception, which is a choice and not a need of the proof: a parameter with a sort (`~x`,
+  `$A`, one a side condition of the rule mentions) that faces an application of a function symbol
+  keeps its equation.  Tamarin's sorted unification rejects that pair for a term in normal form;
+  here the closers decide it, and the ones that compare a name with a term modulo the theory
+  read a sorted metavariable and its equation, not a sort condition on an application.
 * **Decomposition.**  The equation of two applications of one symbol is the equations of their
   arguments only where the carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`).
   Modulo Diffie-Hellman, `exp(?y, ?z) = exp('g', ~a)` does not give `?y = 'g'`: such an equation
@@ -60,18 +65,32 @@ a pattern of the goal. -/
 abbrev Unified (Sig : GProtocolSignature) :=
   Bindings Sig × List (Sig.GTermPattern × Sig.GTermPattern)
 
+/-- The pattern is an application of a function symbol. -/
+def isApplication : Sig.GTermPattern → Bool
+  | .func _ _ => true
+  | .metaVar _ | .concrete _ => false
+
+/-- **The parameters of a rule that have a sort**: those a side condition of the rule mentions
+(`~x` is fresh, `$A` is public). -/
+def sortedParams (lr : GLawfulProtocolRule Sig) : List TermMetaId :=
+  lr.rule.sideConditions.flatMap (·.metas)
+
 mutual
 
 /-- **Unify a pattern of a rule with a pattern of the goal**, from what was found so far; `none`
-when the two cannot be equal.  A parameter is bound to the pattern it faces; one already bound
-must be bound to that pattern, or the two patterns are kept as an equation, unless the theory
-tells them apart.  Two applications of one symbol the carrier normalizes argument-wise at are
-unified argument by argument.  Any other pair is kept as an equation. -/
-def unifyTerm (T : GTheory Sig) :
+when the two cannot be equal.  A parameter is bound to the pattern it faces, unless it is one of
+the rule's parameters with a sort (`sorted`) and faces an application, which is kept as an
+equation; one already bound must be bound to that pattern, or the two patterns are kept as an
+equation, unless the theory tells them apart.  Two applications of one symbol the carrier
+normalizes argument-wise at are unified argument by argument.  Any other pair is kept as an
+equation. -/
+def unifyTerm (T : GTheory Sig) (sorted : List TermMetaId) :
     Sig.GTermPattern → Sig.GTermPattern → Unified Sig → Option (Unified Sig)
   | .metaVar x, q, u =>
       match u.1.lookup x with
-      | none => some ((x, q) :: u.1, u.2)
+      | none =>
+          if sorted.contains x && isApplication q then some (u.1, (.metaVar x, q) :: u.2)
+          else some ((x, q) :: u.1, u.2)
       | some old =>
           if old = q then some u
           else if T.clashTerm old q then none
@@ -79,34 +98,36 @@ def unifyTerm (T : GTheory Sig) :
   | .concrete s, .concrete t, u =>
       if s = t then some u else some (u.1, (.concrete s, .concrete t) :: u.2)
   | .func f xs, .func g ys, u =>
-      if f = g ∧ T.splitsAt f = true then unifyTermList T xs ys u
+      if f = g ∧ T.splitsAt f = true then unifyTermList T sorted xs ys u
       else some (u.1, (.func f xs, .func g ys) :: u.2)
   | l, r, u => some (u.1, (l, r) :: u.2)
 
 /-- `unifyTerm`, argument by argument; `none` for two lists of different lengths. -/
-def unifyTermList (T : GTheory Sig) :
+def unifyTermList (T : GTheory Sig) (sorted : List TermMetaId) :
     List Sig.GTermPattern → List Sig.GTermPattern → Unified Sig → Option (Unified Sig)
   | [], [], u => some u
-  | x :: xs, y :: ys, u => (unifyTerm T x y u).bind (unifyTermList T xs ys)
+  | x :: xs, y :: ys, u => (unifyTerm T sorted x y u).bind (unifyTermList T sorted xs ys)
   | _, _, _ => none
 
 end
 
 /-- **Unify a fact pattern of a rule with a fact of the goal**: two facts of one kind are equal
 exactly when their arguments are, for every carrier (`GTheory.normFact_eq`). -/
-def unifyFact (T : GTheory Sig) : GFactPattern Sig → GFactPattern Sig → Option (Unified Sig)
+def unifyFact (T : GTheory Sig) (sorted : List TermMetaId) :
+    GFactPattern Sig → GFactPattern Sig → Option (Unified Sig)
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b => unifyTerm T a b ([], [])
-  | .ProtoFact s as, .ProtoFact t bs => if s = t then unifyTermList T as bs ([], []) else none
+  | .KD a, .KD b | .KU a, .KU b => unifyTerm T sorted a b ([], [])
+  | .ProtoFact s as, .ProtoFact t bs =>
+      if s = t then unifyTermList T sorted as bs ([], []) else none
   | _, _ => none
 
 /-- **Unify an action pattern of a rule with an action of the goal** (`unifyFact`, for
 actions). -/
-def unifyAction (T : GTheory Sig) :
+def unifyAction (T : GTheory Sig) (sorted : List TermMetaId) :
     GActionPattern Sig → GActionPattern Sig → Option (Unified Sig)
-  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => unifyTerm T a b ([], [])
+  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => unifyTerm T sorted a b ([], [])
   | .ProtoAction s as, .ProtoAction t bs =>
-      if s = t then unifyTermList T as bs ([], []) else none
+      if s = t then unifyTermList T sorted as bs ([], []) else none
   | _, _ => none
 
 /-- **The equations a unification leaves**, in the order of the rule's pattern: each equation

@@ -250,7 +250,7 @@ def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
   registry.rules.flatMap fun lr =>
     lr.rule.actions.filterMap fun ap =>
       if registry.theory.clashAction ap A then none
-      else (unifyAction registry.theory ap A).map fun u =>
+      else (unifyAction registry.theory (sortedParams lr) ap A).map fun u =>
         withExploit registry (unifiedRuleBody lr u off slot) (ctxSlotCeil ctx) ++ ctx
 
 /-- The `actionOrigin A` reduction: needs an `observed A slot`; branches over the
@@ -318,7 +318,7 @@ def producerBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   (registry.resolveSources refs F).rules.flatMap fun lr =>
     lr.rule.conclusions.filterMap fun fp =>
       if registry.theory.clashFact fp F then none
-      else (unifyFact registry.theory fp F).map fun u =>
+      else (unifyFact registry.theory (sortedParams lr) fp F).map fun u =>
         Constraint.ltIdx p slot ::
         withExploit registry (unifiedRuleBody lr u off p) (ctxSlotCeil ctx + 1) ++ ctx
 
@@ -381,7 +381,7 @@ def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
   registry.rules.flatMap fun lr =>
     lr.rule.conclusions.zipIdx.filterMap fun (fp, k) =>
       if registry.theory.clashFact fp P then none
-      else (unifyFact registry.theory fp P).map fun u =>
+      else (unifyFact registry.theory (sortedParams lr) fp P).map fun u =>
         Constraint.edge p k t l ::
         withExploit registry (unifiedRuleBody lr u off p) (ctxSlotCeil ctx + 1) ++ ctx
 

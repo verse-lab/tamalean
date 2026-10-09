@@ -339,7 +339,8 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) [RegistryEviden
         by_contra hcl
         simp only [Bool.not_eq_false] at hcl
         exact registry.theory.clashTerm_sound hcl _ _ heq
-      obtain ⟨found, hfound, hholds⟩ := unifyTerm_sound registry.theory (dt[j]'hj).valuation tv'
+      obtain ⟨found, hfound, hholds⟩ := unifyTerm_sound registry.theory
+        (sortedParams (dt[j]'hj).lawfulRule) (dt[j]'hj).valuation tv'
         carrier _ ([], []) (Unified.holds_nil _ _ _) heq
       rw [htv'] at hholds
       -- a pattern of the rule, its parameters replaced by what the unification bound them to or

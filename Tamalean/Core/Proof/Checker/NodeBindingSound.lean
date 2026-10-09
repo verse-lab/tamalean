@@ -15,7 +15,9 @@ holds (`Unified.Holds`): each parameter it bound has, under `ρ`, the value of i
 `v`, and each equation it kept holds, its left side under `ρ` and its right side under `v`, all
 up to the normalizer.  The three kinds of step need:
 
-* *binding*: nothing.  The equation of the parameter with the pattern is the hypothesis;
+* *binding*: nothing.  The equation of the parameter with the pattern is the hypothesis; a
+  parameter with a sort that faces an application keeps that equation instead, which holds for
+  the same reason;
 * *decomposition*: that the carrier normalizes argument-wise at the symbol
   (`GTheory.splitsAt_sound`), so that two equal normal forms have equal arguments;
 * *clash*: the theory's own test (`GTheory.clashTerm_sound`), on two patterns of the goal that
@@ -82,22 +84,29 @@ mutual
 /-- **`unifyTerm` loses no case and finds only what holds**: a pattern of the rule and a pattern
 of the goal with one value up to the normalizer, the first under `ρ` and the second under `v`,
 unify, and what the unification finds holds under `ρ` and `v` when what it started from does. -/
-theorem unifyTerm_sound (T : GTheory Sig) (ρ v : Sig.TermValuation) :
+theorem unifyTerm_sound (T : GTheory Sig) (sorted : List TermMetaId)
+    (ρ v : Sig.TermValuation) :
     ∀ (l r : Sig.GTermPattern) (u : Unified Sig), u.Holds T ρ v →
       T.normTerm (l.eval ρ) = T.normTerm (r.eval v) →
-      ∃ u', unifyTerm T l r u = some u' ∧ u'.Holds T ρ v
+      ∃ u', unifyTerm T sorted l r u = some u' ∧ u'.Holds T ρ v
   | .metaVar x, q, u, hu, h => by
       rw [GTermPattern.eval_metaVar] at h
       cases hl : u.1.lookup x with
       | none =>
-          refine ⟨((x, q) :: u.1, u.2), by simp only [unifyTerm, hl], fun y q' hy => ?_, hu.2⟩
-          rw [Bindings.lookup_cons] at hy
-          split at hy
-          · rename_i hxy
-            cases hy
-            rw [← hxy]
-            exact h
-          · exact hu.1 y q' hy
+          by_cases hs : (sorted.contains x && isApplication q) = true
+          · exact ⟨(u.1, (.metaVar x, q) :: u.2), by simp only [unifyTerm, hl, hs, ↓reduceIte],
+              hu.keep (by rw [GTermPattern.eval_metaVar]; exact h)⟩
+          · rw [Bool.not_eq_true] at hs
+            refine ⟨((x, q) :: u.1, u.2),
+              by simp only [unifyTerm, hl, hs, Bool.false_eq_true, ↓reduceIte],
+              fun y q' hy => ?_, hu.2⟩
+            rw [Bindings.lookup_cons] at hy
+            split at hy
+            · rename_i hxy
+              cases hy
+              rw [← hxy]
+              exact h
+            · exact hu.1 y q' hy
       | some old =>
           have hold := hu.1 x old hl
           by_cases he : old = q
@@ -121,7 +130,7 @@ theorem unifyTerm_sound (T : GTheory Sig) (ρ v : Sig.TermValuation) :
           rw [GTermPattern.eval_func, GTermPattern.eval_func, T.splitsAt_sound hs,
             T.splitsAt_sound hs] at h
           simpa [List.map_map, Function.comp_def] using (GTerm.func.inj h).2
-        obtain ⟨u', hu', hh⟩ := unifyTermList_sound T ρ v xs ys u hu hargs
+        obtain ⟨u', hu', hh⟩ := unifyTermList_sound T sorted ρ v xs ys u hu hargs
         exact ⟨u', by simp only [unifyTerm, hs, and_self, ↓reduceIte, hu'], hh⟩
       · exact ⟨_, by simp only [unifyTerm, hc, ↓reduceIte], hu.keep h⟩
   | .concrete s, .metaVar y, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
@@ -131,15 +140,16 @@ theorem unifyTerm_sound (T : GTheory Sig) (ρ v : Sig.TermValuation) :
 
 /-- `unifyTerm_sound`, argument by argument: two lists of patterns with the same values, in
 order. -/
-theorem unifyTermList_sound (T : GTheory Sig) (ρ v : Sig.TermValuation) :
+theorem unifyTermList_sound (T : GTheory Sig) (sorted : List TermMetaId)
+    (ρ v : Sig.TermValuation) :
     ∀ (xs ys : List Sig.GTermPattern) (u : Unified Sig), u.Holds T ρ v →
       xs.map (fun p => T.normTerm (p.eval ρ)) = ys.map (fun q => T.normTerm (q.eval v)) →
-      ∃ u', unifyTermList T xs ys u = some u' ∧ u'.Holds T ρ v
+      ∃ u', unifyTermList T sorted xs ys u = some u' ∧ u'.Holds T ρ v
   | [], [], u, hu, _ => ⟨u, by simp only [unifyTermList], hu⟩
   | x :: xs, y :: ys, u, hu, h => by
       simp only [List.map_cons, List.cons.injEq] at h
-      obtain ⟨u₁, hu₁, hh₁⟩ := unifyTerm_sound T ρ v x y u hu h.1
-      obtain ⟨u₂, hu₂, hh₂⟩ := unifyTermList_sound T ρ v xs ys u₁ hh₁ h.2
+      obtain ⟨u₁, hu₁, hh₁⟩ := unifyTerm_sound T sorted ρ v x y u hu h.1
+      obtain ⟨u₂, hu₂, hh₂⟩ := unifyTermList_sound T sorted ρ v xs ys u₁ hh₁ h.2
       exact ⟨u₂, by simp only [unifyTermList, hu₁, Option.bind_some, hu₂], hh₂⟩
   | [], _ :: _, _, _, h => by simp at h
   | _ :: _, [], _, _, h => by simp at h
@@ -149,9 +159,9 @@ end
 /-- **`unifyFact` loses no case and finds only what holds**: a fact pattern of the rule and a
 fact of the goal with one value, the first under `ρ` and the second under `v`, unify, and what
 the unification finds holds under `ρ` and `v`. -/
-theorem unifyFact_sound (T : GTheory Sig) {ρ v : Sig.TermValuation} {fp F : GFactPattern Sig}
-    (h : fp.evalT T ρ = F.evalT T v) :
-    ∃ u, unifyFact T fp F = some u ∧ u.Holds T ρ v := by
+theorem unifyFact_sound (T : GTheory Sig) (sorted : List TermMetaId)
+    {ρ v : Sig.TermValuation} {fp F : GFactPattern Sig} (h : fp.evalT T ρ = F.evalT T v) :
+    ∃ u, unifyFact T sorted fp F = some u ∧ u.Holds T ρ v := by
   unfold GFactPattern.evalT at h
   rw [T.normFact_eq, T.normFact_eq] at h
   cases fp <;> cases F <;> simp only [GFactPattern.eval, GFact.mapTerms] at h
@@ -160,17 +170,18 @@ theorem unifyFact_sound (T : GTheory Sig) {ρ v : Sig.TermValuation} {fp F : GFa
     injection h with hst hargs
     subst hst
     simp only [List.map_map, Function.comp_def] at hargs
-    obtain ⟨u, hu, hh⟩ := unifyTermList_sound T ρ v as bs _ (Unified.holds_nil T ρ v) hargs
+    obtain ⟨u, hu, hh⟩ :=
+      unifyTermList_sound T sorted ρ v as bs _ (Unified.holds_nil T ρ v) hargs
     exact ⟨u, by simp only [unifyFact, ↓reduceIte, hu], hh⟩
   all_goals
     injection h with h
-    exact unifyTerm_sound T ρ v _ _ _ (Unified.holds_nil T ρ v) h
+    exact unifyTerm_sound T sorted ρ v _ _ _ (Unified.holds_nil T ρ v) h
 
 /-- **`unifyAction` loses no case and finds only what holds** (`unifyFact_sound`, for
 actions). -/
-theorem unifyAction_sound (T : GTheory Sig) {ρ v : Sig.TermValuation}
-    {ap A : GActionPattern Sig} (h : ap.evalT T ρ = A.evalT T v) :
-    ∃ u, unifyAction T ap A = some u ∧ u.Holds T ρ v := by
+theorem unifyAction_sound (T : GTheory Sig) (sorted : List TermMetaId)
+    {ρ v : Sig.TermValuation} {ap A : GActionPattern Sig} (h : ap.evalT T ρ = A.evalT T v) :
+    ∃ u, unifyAction T sorted ap A = some u ∧ u.Holds T ρ v := by
   unfold GActionPattern.evalT at h
   rw [T.normAction_eq, T.normAction_eq] at h
   cases ap <;> cases A <;> simp only [GActionPattern.eval, GAction.mapTerms] at h
@@ -179,11 +190,12 @@ theorem unifyAction_sound (T : GTheory Sig) {ρ v : Sig.TermValuation}
     injection h with hst hargs
     subst hst
     simp only [List.map_map, Function.comp_def] at hargs
-    obtain ⟨u, hu, hh⟩ := unifyTermList_sound T ρ v as bs _ (Unified.holds_nil T ρ v) hargs
+    obtain ⟨u, hu, hh⟩ :=
+      unifyTermList_sound T sorted ρ v as bs _ (Unified.holds_nil T ρ v) hargs
     exact ⟨u, by simp only [unifyAction, ↓reduceIte, hu], hh⟩
   all_goals
     injection h with h
-    exact unifyTerm_sound T ρ v _ _ _ (Unified.holds_nil T ρ v) h
+    exact unifyTerm_sound T sorted ρ v _ _ _ (Unified.holds_nil T ρ v) h
 
 /-! ## The binding lemma -/
 

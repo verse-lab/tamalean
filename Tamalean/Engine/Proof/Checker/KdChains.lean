@@ -158,7 +158,8 @@ def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     match DeconstructionFirst.destruction? lr.rule with
     | some (carrier, _, ρ) =>
         if registry.theory.clashTerm carrier (res t) then none
-        else (unifyTerm registry.theory carrier (res t) ([], [])).map fun found =>
+        else (unifyTerm registry.theory (sortedParams lr) carrier (res t) ([], [])).map
+          fun found =>
           let σ := found.1.toSubstOffset (ctxTermCeil ctx)
           chainNode registry lr σ c d s (ctxSlotCeil ctx + 1)
             ++ found.equations (ctxTermCeil ctx)

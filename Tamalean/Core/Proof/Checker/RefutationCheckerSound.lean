@@ -1016,7 +1016,8 @@ theorem actionOriginBranches_sound (registry : GRuleRegistry Sig) [RegistryEvide
       simp only [Bool.not_eq_false] at hcl
       exact registry.theory.clashAction_sound hcl dt[iv slot].valuation tv haevT
     -- and its action unifies with `A`
-    obtain ⟨u, hu, hholds⟩ := unifyAction_sound registry.theory (haevT.trans hAfresh.symm)
+    obtain ⟨u, hu, hholds⟩ :=
+      unifyAction_sound registry.theory (sortedParams R₀) (haevT.trans hAfresh.symm)
     have hbranch : (withExploit registry (unifiedRuleBody R₀ u off slot) (ctxSlotCeil ctx)
         ++ ctx) ∈ actionOriginBranches registry ctx A slot := by
       rw [actionOriginBranches]
@@ -1664,7 +1665,7 @@ private theorem producerCase_holds (registry : GRuleRegistry Sig) [RegistryEvide
       F.evalT registry.theory tv)
     (hsidej : (dt[j]'hjlen).sideConditionsHold) :
     registry.theory.clashFact fp F = false ∧
-    ∃ u, unifyFact registry.theory fp F = some u ∧
+    ∃ u, unifyFact registry.theory (sortedParams (dt[j]'hjlen).lawfulRule) fp F = some u ∧
     ∃ tv' iv', iv' ⟨ctxSlotCeil ctx⟩ = j ∧
       (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
       ∀ c ∈ withExploit registry
@@ -1691,7 +1692,8 @@ private theorem producerCase_holds (registry : GRuleRegistry Sig) [RegistryEvide
     simp only [Bool.not_eq_false] at hcl
     exact registry.theory.clashFact_sound hcl dt[j].valuation tv hcevT
   -- the conclusion unifies with `F`
-  obtain ⟨u, hu, hholds⟩ := unifyFact_sound registry.theory (hcevT.trans hFfresh.symm)
+  obtain ⟨u, hu, hholds⟩ :=
+    unifyFact_sound registry.theory (sortedParams R₀) (hcevT.trans hFfresh.symm)
   have hivp : iv' p = j := by simp [iv']
   have hivold : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x := fun x hx => by
     simp only [iv']
