@@ -4,6 +4,7 @@ import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Proof.Checker.ExploitSound
+import Tamalean.Core.Proof.Checker.NodeBindingSound
 
 /-!
 # Where a `KD` comes from: the proofs
@@ -28,8 +29,10 @@ rest of the context, under the one valuation.
   receiving step's position and the new metavariable the output;
 * `chainStepBranches_extends`: by cases on the chain.  It ends at its start, and the equations
   between the parts of its two ends hold (`unifyParts_sound`); or its first step is a step of a
-  deconstruction rule of the registry, whose record holds there with the rule's parameters
-  renamed above the context's metavariables, and the step's `KU` premises are logged before it
+  deconstruction rule of the registry, whose `KD` premise unifies with the chain's start
+  (`unifyTerm_sound`): its record holds there with the rule's parameters as the unification
+  bound them, or renamed above the context's metavariables (the binding lemma,
+  `Unified.subst_term`), and the step's `KU` premises are logged before it
   (`withExploit_extends`, at the slots after the step's).  It needs no fact about the registry.
 -/
 
@@ -240,24 +243,6 @@ theorem unifyParts_sound (T : GTheory Sig) (tv : Sig.TermValuation) {l r : Sig.G
   exact ⟨unifyPartsN T.argwise alignDepth l r, by simp [unifyParts, hno],
     unifyPartsN_sound T tv alignDepth l r h⟩
 
-/-- A rule's fact with its parameters renamed above `off` has, under the valuation that reads a
-step's values there, the value it has under the step's valuation. -/
-theorem evalT_renamed (T : GTheory Sig) (off : Nat) (qv val : Sig.TermValuation)
-    (P : GFactPattern Sig) :
-    (P.subst (Bindings.toSubstOffset ([] : Bindings Sig) off)).evalT T (freshVal off qv val) =
-      P.evalT T val := by
-  unfold GFactPattern.evalT
-  rw [toSubstOffset_eval ([] : Bindings Sig) off qv val P
-    (fun _ _ hsome => by simp [Bindings.lookup] at hsome)]
-
-/-- A parameter, renamed above `off`, has under the extended valuation the value it has at the
-step. -/
-theorem toSubstOffset_eval_meta (off : Nat) (qv val : Sig.TermValuation) (y : TermMetaId) :
-    ((Bindings.toSubstOffset ([] : Bindings Sig) off) y).eval (freshVal off qv val) = val y := by
-  simp only [Bindings.toSubstOffset, Bindings.lookup, List.find?_nil, Option.map_none,
-    Option.getD_none, GTermPattern.eval_metaVar]
-  exact freshVal_offset y
-
 /-- **`chainStep`, extending the valuation**: on a trace of the registry, a valuation under which
 the context holds, with the chain from `KD t` at `#c` to `KD u` before `#s`, extends to one
 under which one of the cases holds.  Either the chain ends at its start, its two ends have one
@@ -341,37 +326,39 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) [RegistryEviden
       have hu' : registry.theory.normTerm (u.eval tv') = U := by
         rw [GTermPattern.eval_congr u fun id hid =>
           htv id (le_ctxTermCeil_of_mem hmem (by simp [Constraint.termMetas, hid])), hU]
-      -- a pattern of the rule, renamed, has under `tv'` the value it has at the step
-      have hren : ∀ P : GFactPattern Sig,
-          (P.subst (Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx))).evalT
-              registry.theory tv' = P.evalT registry.theory (dt[j]'hj).valuation := fun P => by
-        rw [htv']
-        exact evalT_renamed registry.theory _ tv _ P
-      have hrenT : ∀ p : Sig.GTermPattern,
-          registry.theory.normTerm
-              ((p.subst (Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx))).eval
-                tv') =
-            registry.theory.normTerm (p.eval (dt[j]'hj).valuation) := fun p => by
-        have h := hren (.KD p)
-        simp only [GFactPattern.subst, evalT_KD] at h
-        exact GFact.KD.inj h
-      -- the rule's `KD` premise, renamed, has the value of the chain's start
-      have heq : registry.theory.normTerm
-            ((carrier.subst (Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx))).eval
-              tv') =
+      -- the rule's `KD` premise has, at the step, the value of the chain's start: the two do not
+      -- clash, and unify
+      have heq : registry.theory.normTerm (carrier.eval (dt[j]'hj).valuation) =
           registry.theory.normTerm
             ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
               t).eval tv') := by
-        rw [resolveN_sound registry.theory tv' (ctxDefs_sound registry henv'), ht', hrenT,
-          hcarrier]
-      obtain ⟨eqs, heqs, hsound⟩ := unifyParts_sound registry.theory tv' heq
+        rw [resolveN_sound registry.theory tv' (ctxDefs_sound registry henv'), ht', hcarrier]
+      have hno : registry.theory.clashTerm carrier
+          (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) t) =
+            false := by
+        by_contra hcl
+        simp only [Bool.not_eq_false] at hcl
+        exact registry.theory.clashTerm_sound hcl _ _ heq
+      obtain ⟨found, hfound, hholds⟩ := unifyTerm_sound registry.theory
+        (sortedParams (dt[j]'hj).lawfulRule) (dt[j]'hj).valuation tv'
+        carrier _ ([], []) (Unified.holds_nil _ _ _) heq
+      rw [htv'] at hholds
+      -- a pattern of the rule, its parameters replaced by what the unification bound them to or
+      -- renamed, has under `tv'` the value it has at the step (the binding lemma)
+      have hrenT : ∀ p : Sig.GTermPattern,
+          registry.theory.normTerm
+              ((p.subst (found.1.toSubstOffset (ctxTermCeil ctx))).eval tv') =
+            registry.theory.normTerm (p.eval (dt[j]'hj).valuation) := fun p => by
+        rw [htv']
+        exact Unified.subst_term registry.theory hholds p
       obtain ⟨_, hsteps⟩ := id htr
       obtain ⟨s₁, _, hpre, htrans⟩ := hsteps.decompose hj
       -- the step's record, with its `KU` premises logged before it at the slots after `#d`
-      have hrec := stepRecord_holds (π := π) registry htr _ _ tv' iv' hj hivd (fun y _ => by
-          rw [htv', toSubstOffset_eval_meta])
+      have hrec := stepRecord_holds (π := π) registry htr
+        (found.1.toSubstOffset (ctxTermCeil ctx)) _ tv' iv' hj hivd (fun y _ => by
+          simpa using (hrenT (.metaVar y)).symm)
       have hrecSlots : ∀ x ∈ stepRecord (dt[j]'hj).lawfulRule
-          (Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩,
+          (found.1.toSubstOffset (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩,
           ∀ y ∈ x.timeMetas, y.val < ctxSlotCeil ctx + 1 := by
         intro x hx y hy
         simp only [stepRecord, List.mem_cons, List.mem_map] at hx
@@ -389,12 +376,12 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) [RegistryEviden
         fun x hy h => (Constraint.holds_congr_iv registry dt tv' x fun y hy' => hagree y (by
           rcases hy y hy' with rfl | h | rfl <;> omega)).mpr h
       refine ⟨_, List.mem_append_right _ (List.mem_filterMap.mpr
-        ⟨(dt[j]'hj).lawfulRule, htrans.rule_mem, by simp only [hdes, heqs]; rfl⟩), tv', iv'',
-        htv, fun x hx => by rw [hagree x (by omega)]; exact hiv x hx, ?_⟩
+        ⟨(dt[j]'hj).lawfulRule, htrans.rule_mem, by
+          simp only [hdes, hno, hfound, Bool.false_eq_true, ↓reduceIte, Option.map_some]; rfl⟩),
+        tv', iv'', htv, fun x hx => by rw [hagree x (by omega)]; exact hiv x hx, ?_⟩
       intro x hx
-      simp only [chainNode, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
-        List.mem_map] at hx
-      rcases hx with ((((rfl | rfl) | hx) | ⟨e, he, rfl⟩) | rfl) | hx
+      simp only [chainNode, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with ((((rfl | rfl) | hx) | hx) | rfl) | hx
       · -- the chain's start comes before the step
         refine hmove _ (fun y hy => ?_) ?_
         · simp [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
@@ -417,11 +404,9 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) [RegistryEviden
         exact Nat.lt_of_le_of_lt rest.le hks
       · -- the step's record, and its `KU` premises logged before it
         exact hex x hx
-      · refine hmove _ (fun y hy => ?_) ?_
-        · simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-            FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
-        simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
-        exact hsound e he
+      · -- the equations the unification kept
+        rw [htv']
+        exact Unified.equations_holds registry hholds x hx
       · -- the chain goes on from the step's conclusion
         refine hmove _ (fun y hy => ?_) ?_
         · simp only [Constraint.timeMetas, List.mem_cons, List.not_mem_nil, or_false] at hy

@@ -31,8 +31,7 @@ pattern-local condition along `argwise` (query and same-head registry conclusion
 `argwiseNormal`).  The first branch is cashed in through the identity law above; the
 second through `GFactPattern.evalT_eq_eval_norm_of_argwiseNormal`, whose carrier-side
 obligation is the theory's own `argwise_sound` (`GTheory.argwiseFuncs_self`), so the plain
-forms below grow no hypothesis.  The reduction checker's `sharpFactGate` is the very same
-function, so these lemmas serve both checkers. -/
+forms below grow no hypothesis. -/
 
 /-- One lineage link, as a registry check: at most one conclusion can produce
 `Lm` (`prod≤1`), and any such conclusion matches `Lm` while the rule consumes the

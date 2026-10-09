@@ -473,15 +473,15 @@ single `Start`, two `Use` steps would consume the one `St` it concludes.  No fre
 identifies the two `Use` steps.  Each `St` premise is solved by an edge from a `Start`
 (`solvePremise`), the lemma's restriction identifies the two `Start` steps, and the two edges
 out of the one linear conclusion go to one premise (`edgeUnique`): the two `Use` steps are one,
-against `#i ≠ #j`.  With fuel 9 the search runs out before the second premise: the leaf is not
+against `#i ≠ #j`.  With fuel 7 the search runs out before the second premise: the leaf is not
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 9 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
-  raise it (`certify 18`) or continue by hand
+error: certify: out of fuel: this path used up the fuel bound of 7 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
+  raise it (`certify 14`) or continue by hand
   the leaf is not solved: supplies: no step supplies St($?0) at #0
 attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the state: no step of the leaf supplies it
-path from the goal (13 steps):
+path from the goal (11 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. Used($?0) consumes St($?0) from the state → St($?0) at #0
   3. Started(~?1) consumes Fr(~?1) from the state
@@ -493,8 +493,6 @@ path from the goal (13 steps):
   9. #5 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
   10. #2 and #5 are one step: its nodes have one rule, and equal parameters
   11. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
-  12. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #5
-  13. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #7
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  Use
@@ -502,10 +500,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Used($?0)
 ■ #4 = #6  fr
     actions:  FreshBuiltin(~?1)
-    ⤷ before #2  [Fr(~?1) ?]
-■ #7  fr
-    actions:  FreshBuiltin(~?1)
-    ⤷ before #2  [Fr(~?1) ?]
+    ⤷ before #2  [Fr(~?1)]
 ■ #2 = #5  Start
     consumes: Fr(~?1)
     actions:  Started(~?1)
@@ -519,7 +514,7 @@ constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
-  certify 9
+  certify 7
 
 /-- With the default fuel the search finds the plan. -/
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
@@ -599,12 +594,12 @@ end Raw
 whose cases record derivations through xor: `certify` finds the attack there.  The rule has
 three `Fr` premises and two outputs, so two steps of it that the search identifies are merged
 parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
-instances.  The search leaves 103 leaves open, so the table is the summary of the sweep at the
+instances.  The search leaves 75 leaves open, so the table is the summary of the sweep at the
 default fuel: one leaf is solved, the one with the attack. -/
 
 /--
-error:   fuel 26: 103 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 103 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+error:   fuel 26: 75 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 75 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1073,7 +1068,7 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
-attack trace (10 steps; ~n is a fresh name, $c a public name):
+attack trace (8 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
   2. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
@@ -1081,9 +1076,7 @@ attack trace (10 steps; ~n is a fresh name, $c a public name):
   4. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
   5. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
   6. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
-  7. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
-  8. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
-  9. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
+  7. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
 -/
 #guard_msgs in
 example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by

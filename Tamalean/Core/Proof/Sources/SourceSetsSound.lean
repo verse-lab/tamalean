@@ -298,12 +298,14 @@ theorem GRuleRegistry.rawSources_dite_sound (registry : GRuleRegistry Sig) (F : 
   · rw [dite_eq_right h]
     exact registry.rawSources_sound F
 
-/-! ## Conditional producer equations
+/-! ## The argument equations of two facts
 
-Directional projection matching cannot instantiate an open query such as
-`Out ?m` from a structured producer conclusion such as `Out (senc psk body)`.
-The source is still possible.  In that case the checker freshens the producer
-parameters and retains the equality between the source and query arguments.
+Two fact patterns that denote one ground fact have equal arguments, position by position.
+The reductions that identify two facts a context records add these equations (`conclusionEq`,
+`instanceEq`).  A producer's conclusion against the fact it produces is another matter: there
+the rule's pattern is unified with the fact (`unifyFact`, `NodeBinding.lean`), which binds the
+rule's parameters where it can and keeps an equation only where it cannot, as for an open
+query `Out ?m` facing a structured conclusion `Out (senc psk body)`.
 -/
 
 theorem zip_eval_eq_of_map_eval_eq

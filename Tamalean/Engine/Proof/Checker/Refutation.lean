@@ -34,8 +34,9 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   step, an `In` premise with its `isend` step, an `Fr` premise with its `fr` step).
   `Fr` premises additionally receive their linear `frPremise` view.
   A selected `Sources` value may instead provide checked AND-OR source cases.
-  Non-projectable conclusions retain conditional argument equations; producer
-  ordering remains an extension.
+  The rule's conclusion is unified with `F` (`unifyFact`, `NodeBinding.lean`): its
+  parameters that face a part of `F` are bound to it, and the equations the unification
+  keeps are constraints of the case.  The producer is ordered before the consumer.
 * `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
   prior state. The structural checker records ordinary facts there as
   `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised

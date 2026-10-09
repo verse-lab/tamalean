@@ -48,8 +48,8 @@ def actionConsumesScan (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
 
 /-- **Action→premise bridge**, gated on the *conditional* law: the carrier is structural at
 constructors ∧ the registry is variable-originating ∧ the query is constructor-built, **or**
-the pattern-local condition along `argwise` — the gate `certActionGate`/`sharpActionGate`
-already use.  A carrier with destructor equations passes, and so does a carrier that
+the pattern-local condition along `argwise` — the gate `certActionGate`.  A carrier with
+destructor equations passes, and so does a carrier that
 genuinely normalizes whenever the query and the same-head rule actions mention no symbol it
 normalizes at — `Gen(?0, ?1)` consuming `Fr(?1)` over the DH carrier.  The trailing
 `argwise` defaults to the carrier's own `argwise`, which is where the reduction checker

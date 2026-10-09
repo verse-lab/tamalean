@@ -35,14 +35,14 @@ example :
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
-/-- A theory that certifies neither carrier-wide law, and is argument-wise nowhere, keeps
-an emitter's freshened parameter explicit and relates it to the observed query with a
-checked argument equation — as soon as the query mentions a function symbol, which such a
-carrier's `argwise` does not admit. -/
+/-- **Binding needs nothing of the theory.**  A theory that certifies neither carrier-wide law,
+and is argument-wise nowhere, still binds an emitter's parameter to the pattern of the query it
+faces: the node's instance has the query's term, and no equation is recorded.  (`pub`'s parameter
+has a sort, and the term is an application; with a sort it keeps its equation only where the
+closer for names needs it, below.) -/
 example (f : Sig.FunSym) :
     let t : Sig.GTermPattern := .func f [.concrete (.const "m")]
-    let x : Sig.GTermPattern := .metaVar ⟨0⟩
-    let A : GActionPattern Sig := .KU t
+    let A : GActionPattern Sig := .K t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let theory : GTheory Sig :=
       { GTheory.free Sig with
@@ -51,18 +51,30 @@ example (f : Sig.FunSym) :
         argwise := fun _ => false
         argwise_sound := by simp }
     let registry : GRuleRegistry Sig :=
-      { rules := [AttackerRules.pub Sig], theory := theory }
+      { rules := [AttackerRules.isend Sig], theory := theory }
+    actionOriginBranches registry ctx A ⟨0⟩ =
+      [[.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed A ⟨0⟩,
+        .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩, .observed A ⟨0⟩]] := by
+  rfl
+
+/-- **A parameter with a sort that faces an application keeps its equation**, for every carrier:
+`pub`'s parameter is public, and the query's term is an application, so the parameter is renamed
+and the equation of the two is recorded, where the closers that compare a name with a term read
+it. -/
+example (f : Sig.FunSym) :
+    let t : Sig.GTermPattern := .func f [.concrete (.const "m")]
+    let x : Sig.GTermPattern := .metaVar ⟨0⟩
+    let A : GActionPattern Sig := .KU t
+    let ctx : Ctx Sig := [.observed A ⟨0⟩]
+    let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
     actionOriginBranches registry ctx A ⟨0⟩ =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [x]⟩,
         .termCondition (.isConst x), .observed (.KU x) ⟨0⟩,
         .eqTerm x t, .observed A ⟨0⟩]] := by
   rfl
 
-/-- **The pattern-local capability.**  The same theory — neither carrier-wide law, and
-argument-wise nowhere — gets the **sharp** branch body for a query that mentions no
-function symbol: the class `argwiseNormal` at an empty `argwise` is the
-metavariable-and-normal-atom patterns, and `pub`'s action `KU x` is in it.  This is the
-`Gen(?0, ?1)`/`K(?1)` case over a genuinely normalizing carrier. -/
+/-- **A parameter with a sort that faces a name is bound to it**, under a theory with neither
+carrier-wide law that is argument-wise nowhere too. -/
 example :
     let t : Sig.GTermPattern := .concrete (.const "m")
     let A : GActionPattern Sig := .KU t
@@ -80,35 +92,15 @@ example :
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
-/-- **The new capability.**  A carrier that is the identity only on *destructor-free*
-terms (`constructorStructural`, the first gate disjunct) gets the **sharp** branch body —
-the same one the free theory gets — where before it fell back to freshened rule
-parameters plus argument equations. -/
-example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
-    let A : GActionPattern Sig := .KU t
-    let ctx : Ctx Sig := [.observed A ⟨0⟩]
-    let theory : GTheory Sig :=
-      { GTheory.free Sig with
-        argwise := fun _ => false
-        argwise_sound := by simp }
-    let registry : GRuleRegistry Sig :=
-      { rules := [AttackerRules.pub Sig], theory := theory }
-    actionOriginBranches registry ctx A ⟨0⟩ =
-      [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
-        .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
-  rfl
-
-/-- **Behaviour is preserved.**  The free carrier — whose normalizer is the identity and
-which is argument-wise at every symbol — satisfies every gate outright, whatever the
-registry and the query, so the shipped models keep exactly the branch bodies they had.
-This is what the deleted identity-normalizing carrier flag used to assert. -/
-example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (F : GFactPattern Sig)
-    (f : Sig.FunSym) (as : List Sig.GTermPattern)
+/-- **The free carrier decomposes everywhere.**  Its normalizer is the identity and it is
+argument-wise at every symbol: the reductions that add a node decompose the equation of the
+node's pattern with its goal at every symbol (`GTheory.splitsAt`), and `decomposeTermEq` applies
+to every application (`sharpTermGate`).  So the models without an equational builtin keep the
+branch bodies they had. -/
+example (registry : GRuleRegistry Sig) (f : Sig.FunSym) (as : List Sig.GTermPattern)
     (h : registry.theory = GTheory.free Sig) :
-    sharpActionGate registry A = true ∧ sharpFactGate registry F = true
-      ∧ sharpTermGate registry (.func f as) = true := by
-  refine ⟨certActionGate_free registry h A, certFactGate_free registry h F, ?_⟩
+    registry.theory.splitsAt f = true ∧ sharpTermGate registry (.func f as) = true := by
+  refine ⟨by rw [h]; rfl, ?_⟩
   rw [sharpTermGate, Bool.or_eq_true]
   exact Or.inr (by rw [headArgwise, h]; rfl)
 

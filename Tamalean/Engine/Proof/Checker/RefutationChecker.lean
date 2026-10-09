@@ -16,6 +16,7 @@ import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Proof.Checker.Edges
 import Tamalean.Engine.Proof.Checker.Exploit
 import Tamalean.Engine.Proof.Checker.KdChains
+import Tamalean.Engine.Proof.Checker.NodeBinding
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Engine.Syntax.Formula
@@ -83,56 +84,13 @@ def copyAssigned (A : List (TermMetaId × TermMetaId)) : Constraint Sig → Opti
       then some (.premiseAt (F.subst (assignSubst A)) s) else none
   | _ => none
 
-/-! ## The sharp-branch gates
+/-! ## Decomposing an equation
 
-A branch that projects the matcher's bindings into the rule body — instead of freshening
-every rule parameter and carrying per-argument equations — is sound as soon as evaluation
-and *normalized* evaluation agree on the two patterns involved.  That does not need the
-normalizer to be the identity everywhere; it needs
-
-* the carrier to be the identity on **destructor-free** terms (`constructorStructural`);
-* the registry to be **variable-originating and constructor-only** (`groundedB`), so a step's
-  normalized valuation is destructor-free at every meta a conclusion or an action can mention; and
-* the **query** to be constructor-built, so its occurrence in the trace pins its own
-  metavariables to destructor-free normal forms;
-
-**or**, pattern-locally (`CertCheck`'s third disjunct — the route the anchored `KD` source
-takes with `DerivedSources.anchoredGateAlong`): the query and the registry patterns with
-its head are built from symbols the carrier is argument-wise at, with normal-form concrete
-subterms (`argwiseNormal`).  On a carrier that genuinely normalizes
-(`constructorStructural = false`) the first two disjuncts refuse *every* query; the third
-admits `Gen(?0, ?1)`, `K(?1)`, `!Exp(?6, ?3)` — every pattern that mentions no symbol the
-carrier normalizes at — already at the default `argwise`, the carrier's own, which is where
-the reduction checker evaluates the gates and whose law is the theory's `argwise_sound`
-field (`GTheory.argwiseFuncs_self`).
-
-Everything the soundness proofs need is *derived* from the gate being `true`; the one
-hypothesis a theorem below grows is the carrier law at the chosen `argwise`, trivial at
-the default. -/
-
-/-- The sharp-branch gate for an action query.  Definitionally `certActionGate`
-(`certActionGate_eq`). -/
-def sharpActionGate (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
-    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
-  (registry.theory.constructorStructural && registry.groundedB && A.constructorOnly)
-    || (A.argwiseNormal registry.theory.normTerm argwise
-          && registry.actionsArgwiseNormal argwise A)
-
-/-- The sharp-branch gate for a fact query.  Definitionally `certFactGate`
-(`sharpFactGate_eq`), which `lineageCoverCheck` also consumes. -/
-def sharpFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
-    (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
-  (registry.theory.constructorStructural && registry.groundedB && F.constructorOnly)
-    || (F.argwiseNormal registry.theory.normTerm argwise
-          && registry.conclusionsArgwiseNormal argwise F)
-
-end Tamalean.Core.Refutation.Checker
-
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
-variable {Sig : GProtocolSignature}
+The equation of two applications of one symbol is the equations of their arguments where the
+carrier normalizes argument-wise at that symbol.  `decomposeTermEq` asks it of the equation it
+decomposes (`sharpTermGate`); the reductions that add a node ask it of every symbol at which they
+decompose the equation of the node's pattern with its goal (`GTheory.splitsAt`, in `unifyTerm`,
+`NodeBinding.lean`).  Neither asks anything of the patterns as wholes, nor of the registry. -/
 
 /-- The head symbol of a pattern is one `argwise` admits.  A metavariable or a concrete
 term has no head to decompose an equation at. -/
@@ -248,8 +206,8 @@ def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEviden
         (fun p => Constraint.eqIdx p.1 p.2) ++ ctx]
   else none
 
-/-- **The record of one matched rule firing at `p`**: the step as a node, the instance of `lr`
-the bindings `σ` give, with the parameters they leave unbound renamed above `off`
+/-- **The record of one rule firing at `p`**: the step as a node, the instance of `lr` the
+bindings `σ` give, with the parameters they leave unbound renamed above `off`
 (`Node.ofSubst`), followed by its side conditions and its actions, in the rule's order.  Its
 premises and conclusions are the node's: a reader reads them, its rule too, through the
 context's expansion (`Ctx.expand`), where they stand as the reductions recorded them before
@@ -261,6 +219,17 @@ def matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     (lr.rule.sideConditions.map (fun c => .termCondition (c.subst (σ.toSubstOffset off))) ++
       lr.rule.actions.map (fun ap => Constraint.observed (ap.subst (σ.toSubstOffset off)) p))
 
+/-- **The record of the node a reduction adds for a goal**, from the unification `u` of the
+rule's pattern with the goal (`unifyFact`, `unifyAction`): the node of the instance the
+unification found, with its side conditions and actions (`matchedRuleBody`), and the equations
+the unification kept (`Unified.equations`).  A parameter the unification bound stands in the
+instance as the goal's pattern; only an equation it could not turn into a binding is recorded:
+one that defines a metavariable of the context, or one below a symbol the carrier does not
+normalize argument-wise at. -/
+def unifiedRuleBody (lr : GLawfulProtocolRule Sig) (u : Unified Sig)
+    (off : Nat) (p : TimeMetaId) : Ctx Sig :=
+  matchedRuleBody lr u.1 off p ++ u.equations off
+
 /-- The per-argument equations imposed when two action patterns denote the same
 ground action.  The action analogue of `sourceFactEquations`. -/
 def actionArgEquations : GActionPattern Sig → GActionPattern Sig →
@@ -270,22 +239,10 @@ def actionArgEquations : GActionPattern Sig → GActionPattern Sig →
       if s = t && as.length = bs.length then some (as.zip bs) else none
   | _, _ => none
 
-/-- Conditional evidence for an emitter that cannot be projected by the
-directional matcher.  Rule parameters are shifted into a fresh namespace and
-argument equations retain the relation between the emitted action and query. -/
-def actionConditionalBody (lr : GLawfulProtocolRule Sig)
-    (source query : GActionPattern Sig) (off : Nat) (slot : TimeMetaId) : Ctx Sig :=
-  let empty : Bindings Sig := []
-  let shiftedSource := source.subst (empty.toSubstOffset off)
-  let equations := (actionArgEquations shiftedSource query).getD []
-  matchedRuleBody lr empty off slot ++
-    equations.map (fun equation => Constraint.eqTerm equation.1 equation.2)
-
 /-- The candidate **emitter** branches for `actionOrigin A` reusing the observed
-`slot`.  Each non-clashing action `ap` contributes a branch.  When syntactic
-projection matching is valid, its bindings instantiate the rule evidence;
-otherwise the rule parameters are freshened and per-argument equations relate
-`ap` to `A`.  The actual emitter cannot clash with `A`, so it is among these
+`slot`.  Each action `ap` of a rule that does not clash with `A` contributes a branch: the
+rule's node at `slot`, from the unification of `ap` with `A` (`unifiedRuleBody`).  The actual
+emitter's action is `A`, so it does not clash with `A` and unifies with it: it is among these
 candidates. -/
 def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
@@ -293,12 +250,8 @@ def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
   registry.rules.flatMap fun lr =>
     lr.rule.actions.filterMap fun ap =>
       if registry.theory.clashAction ap A then none
-      else some <|
-        withExploit registry
-          (match if sharpActionGate registry A then matchActionPat ap A [] else none with
-            | some σ => matchedRuleBody lr σ off slot
-            | none => actionConditionalBody lr ap A off slot) (ctxSlotCeil ctx)
-        ++ ctx
+      else (unifyAction registry.theory (sortedParams lr) ap A).map fun u =>
+        withExploit registry (unifiedRuleBody lr u off slot) (ctxSlotCeil ctx) ++ ctx
 
 /-- The `actionOrigin A` reduction: needs an `observed A slot`; branches over the
 emitter rules (`actionOriginBranches`). -/
@@ -342,17 +295,6 @@ def checkSolveActionReduction (registry : GRuleRegistry Sig) [RegistryEvidence r
     | none => some (actionOriginBranches registry ctx A s)
   else none
 
-/-- Conditional evidence for a non-projectable producer.  Every source-rule
-parameter is shifted into a fresh namespace, and equalities retain the relation
-between its structured conclusion and the open query. -/
-def producerConditionalBody (lr : GLawfulProtocolRule Sig)
-    (source query : GFactPattern Sig) (off : Nat) (p : TimeMetaId) : Ctx Sig :=
-  let empty : Bindings Sig := []
-  let shiftedSource := source.subst (empty.toSubstOffset off)
-  let equations := (sourceFactEquations shiftedSource query).getD []
-  matchedRuleBody lr empty off p ++
-    equations.map (fun equation => Constraint.eqTerm equation.1 equation.2)
-
 /-- The consuming slot of a `producer F` query: the first `factInState F slot`
 in the context.  Deterministic, so the soundness proof can destruct the same
 occurrence the checker selected. -/
@@ -362,15 +304,12 @@ def consumedSlot? (F : GFactPattern Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
     | _ => none).head?
 
 /-- The candidate **producer** branches for `producer F` consuming a `factInState
-F slot`. Each rule in the resolved source set with a conclusion
-`fp` matching `F` (bindings `σ`) becomes one branch: a fresh slot `p`
-(`ctxSlotCeil ctx`) names the producing step, which `Sources.producer` places
-strictly before the consuming step (`ltIdx p slot`).  The rule's substituted
-actions are surfaced as observations, and its substituted premises as facts
-available before `p`, following the rule identity and side conditions (with an
-additional linear view for `Fr`).  If directional projection matching fails, the
-rule parameters are freshened and argument equations relate the structured
-conclusion to the open query. -/
+F slot`. Each rule in the resolved source set with a conclusion `fp` that does not clash with
+`F` becomes one branch: a fresh slot `p` (`ctxSlotCeil ctx`) names the producing step, which
+`Sources.producer` places strictly before the consuming step (`ltIdx p slot`), and the step is
+the rule's node, from the unification of `fp` with `F` (`unifiedRuleBody`).  The node's actions
+are surfaced as observations, and its premises as facts available before `p`, following the
+rule identity and side conditions (with an additional linear view for `Fr`). -/
 def producerBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
@@ -379,13 +318,9 @@ def producerBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   (registry.resolveSources refs F).rules.flatMap fun lr =>
     lr.rule.conclusions.filterMap fun fp =>
       if registry.theory.clashFact fp F then none
-      else some <|
+      else (unifyFact registry.theory (sortedParams lr) fp F).map fun u =>
         Constraint.ltIdx p slot ::
-        withExploit registry
-          (match if sharpFactGate registry F then matchFactPat fp F [] else none with
-            | some σ => matchedRuleBody lr σ off p
-            | none => producerConditionalBody lr fp F off p) (ctxSlotCeil ctx + 1)
-        ++ ctx
+        withExploit registry (unifiedRuleBody lr u off p) (ctxSlotCeil ctx + 1) ++ ctx
 
 /-! Focused producer computations: ordinary premises become `factInState`, and
 fresh premises additionally retain their linear view. -/
@@ -436,10 +371,9 @@ def checkProducerAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence re
 /-- **The cases of `solvePremise t l`**, for the premise `P` at position `l` of the node at `t`:
 one per rule of the registry and conclusion `fp` of it, at position `k`, that does not clash with
 `P`.  A fresh slot `p` (`ctxSlotCeil ctx`) names the providing step, which concludes `fp` at
-position `k`; the case records its node, side conditions and actions as `producer`'s cases do
-(`matchedRuleBody` where `fp` matches onto `P`, else `producerConditionalBody` with the equations
-of the two), and the edge from conclusion `k` of `#p` to premise `l` of `#t`, which orders `#p`
-before `#t`. -/
+position `k`; the case records its node, side conditions and actions as `producer`'s cases do,
+from the unification of `fp` with `P` (`unifiedRuleBody`), and the edge from conclusion `k` of
+`#p` to premise `l` of `#t`, which orders `#p` before `#t`. -/
 def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ctx : Ctx Sig) (P : GFactPattern Sig) (t : TimeMetaId) (l : Nat) : List (Ctx Sig) :=
   let off := max (metaCeil P.metas) (ctxTermCeil ctx)
@@ -447,13 +381,9 @@ def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
   registry.rules.flatMap fun lr =>
     lr.rule.conclusions.zipIdx.filterMap fun (fp, k) =>
       if registry.theory.clashFact fp P then none
-      else some <|
+      else (unifyFact registry.theory (sortedParams lr) fp P).map fun u =>
         Constraint.edge p k t l ::
-        withExploit registry
-          (match if sharpFactGate registry P then matchFactPat fp P [] else none with
-            | some σ => matchedRuleBody lr σ off p
-            | none => producerConditionalBody lr fp P off p) (ctxSlotCeil ctx + 1)
-        ++ ctx
+        withExploit registry (unifiedRuleBody lr u off p) (ctxSlotCeil ctx + 1) ++ ctx
 
 /-- **The `solvePremise t l` reduction**: the first node the context records at `t` has a
 premise at position `l`; its cases are `solvePremiseBranches`. -/

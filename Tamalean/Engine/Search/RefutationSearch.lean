@@ -44,6 +44,12 @@ The solver contributes only *choice*:
   its components' `KU`, and a logged `KU` of a union (`CriteriaData.unions`) into its elements'
   (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a reachable `KU` of
   such a term is ever solved as a goal;
+* **restating a fact along an equation** (`rewriteFactMoves`): the checker keeps equations and
+  does not substitute them, so a fact in a state is restated under the term an equation of the
+  context defines its metavariable as, and the chase works on that term (`KU(?m)` as
+  `KU(exp('g', ~x))`, which the source refinements match).  A fact the path has explained, one
+  it chased or a premise that an edge of the context ends at (`Memo.explained`), is not
+  restated: the copy would be the premise the fact already is, and would be chased again;
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
   that is none of its instance's, a negated ordering left open, and an occurrence of a fact
@@ -434,6 +440,14 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | _ => memo
+
+/-- **The facts the path has explained**: those it chased (`Memo.chased`), and the premises of
+the context's nodes that an edge of the context ends at.  The search does not restate such a
+fact along an equation (`rewriteFactMoves`). -/
+def Memo.explained (memo : Memo Sig) (ctx : Ctx Sig) : List (GFactPattern Sig) :=
+  memo.chased ++ ctx.filterMap fun c => match c with
+    | .edge _ _ t l => ((nodesAt ctx t).head?).bind (·.premise? l)
+    | _ => none
 
 /-- Is an observation of `A` one that an instance led to? -/
 def Memo.derivedObs (memo : Memo Sig) (A : GActionPattern Sig) : Bool :=
@@ -1498,17 +1512,21 @@ structured term (or toward the lower id for two metavariables).  This is the
 bridge from a theory-aware origin equation such as `?m = exp(g,x)` to the
 canonical fact query `KU(exp(g,x))`, on which source refinements operate.
 
-A fact is not renamed along an equation between two names the renaming `ρ` of the context's
-merges identifies (`mergeRenaming`): the copy would be the premise the fact already is, of the
-same step, and would be chased again.  (Tamarin substitutes such an equation, and the premise
-keeps the edge that solved it.) -/
+A fact the path has explained (`explained`, `Memo.explained`: one it chased, or a premise that
+an edge of the context ends at) is not restated: the copy would be the premise the fact already
+is, a fact in the state at the same step, and it would be chased again.  Nor is a fact renamed
+along an equation between two names the renaming `ρ` of the context's merges identifies
+(`mergeRenaming`): that copy would be the same premise of the same step too.  (Tamarin
+substitutes such an equation, and the premise keeps the edge that solved it.) -/
 def rewriteFactMoves (ctx : Ctx Sig) (renames : Bool := true)
-    (ρ : List (TermMetaId × TermMetaId) := []) : List (Reduction Sig) :=
+    (ρ : List (TermMetaId × TermMetaId) := []) (explained : List (GFactPattern Sig) := []) :
+    List (Reduction Sig) :=
   let ctx := readCtx ctx
   let facts := factInStateList ctx
   let eqs := eqTermList ctx
   let name := fun (m : TermMetaId) => (ρ.lookup m).getD m
   facts.flatMap fun (F, _) =>
+    if explained.contains F then [] else
     eqs.filterMap fun (a, b) =>
       let oriented : Option (Sig.GTermPattern × Sig.GTermPattern) :=
         match a, b with
@@ -1902,9 +1920,10 @@ def chaseMoves (registry : GRuleRegistry Sig)
     ++ freshKU
     -- under a carrier with equations the leaf closers substitute equations themselves, so a
     -- renaming copy of a fact would only be chased again; so would one along the two names of a
-    -- merged step's parameter
+    -- merged step's parameter, and so would the copy of a fact the path has explained
     ++ rewriteFactMoves ctx (renames := registry.theory.constructorStructural)
       (ρ := if registry.theory.constructorStructural then mergeRenaming registry ctx else [])
+      (explained := memo.explained ctx)
     ++ producerMoves registry refs D ctx memo
   let main := main.filter (notSent ctx memo)
   -- moves on what an instance led to come after the goal's own

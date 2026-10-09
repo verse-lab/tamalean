@@ -30,9 +30,9 @@ discipline over smart constructors with a live escape hatch — `Dh.SubF.pack` i
 
 `GTermPattern.eval_determines` — "equal evaluations agree on the pattern's metas" — is
 the only bridge from *the matcher matched* to *the trace step's valuation agrees*
-(`ValuationsBridge`, and through it `ConsumeBridge` and
-`RefutationChecker.matchedRuleBody_holds`).  Normalizing the trace does not repair it,
-and `eval_determines_fails` below is the counterexample **at the case study's own
+(`ValuationsBridge`, and through it `ConsumeBridge` and the lineage checks; the node a
+reduction adds for a goal does not go through it, below).  Normalizing the trace does not
+repair it, and `eval_determines_fails` below is the counterexample **at the case study's own
 shape**: `Alice_recvAndSend` computes `key = Y^x` with `Y` and `x` both variables, and
 
     Y := g^~1, x := ~0        and        Y := g^~0, x := ~1
@@ -52,9 +52,15 @@ below, at the key's shape).
 
 The general refutation checker does not assume that normalized pattern evaluation
 determines a unique valuation.  Its action-origin and fact-producer reductions branch
-over every non-clashing registered source, freshen the source parameters, and retain
-the connection to the query as checked equality-of-normal-form constraints.  That is
-sound and complete for retaining the actual source branch without solving E-matching.
+over every non-clashing registered source and unify the source's pattern with the query
+(`unifyTerm`, `Tamalean/Engine/Proof/Checker/NodeBinding.lean`).  A parameter of the source
+that faces a part of the query is bound to it, which holds for every carrier: the equation
+of the parameter with that part is the hypothesis itself.  An equation of two applications
+of one symbol is decomposed only where the carrier normalizes argument-wise at the symbol,
+so the key `Y^x` against a key of the query binds neither `Y` nor `x`: the equation is
+retained whole, as a checked equality-of-normal-forms constraint
+(`Tamalean/Test/Checker/NodeBinding.lean`).  That is sound and complete for retaining the
+actual source branch without solving E-matching.
 
 Some older certificate and convenience reductions genuinely require a projected
 substitution.  They remain guarded by the carrier gates (`certActionGate`/`certFactGate`),

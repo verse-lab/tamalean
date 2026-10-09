@@ -85,11 +85,59 @@ reusable. It does not currently solve or constrain query metavariables.
 
 ### 1.2 Matching is syntactic; comparison is modulo the theory
 
-Matching operates in the free term algebra: the projection matcher, refinement
-selection, and the reductions that project matcher bindings. There is no
-matching modulo associativity/commutativity, Diffie-Hellman, XOR, multisets,
-or user rewrite equations, and no unification modulo them beyond the first
-step for Diffie-Hellman below. No finite-variant preprocessing is implemented.
+Matching operates in the free term algebra: the projection matcher and
+refinement selection. There is no matching modulo associativity/commutativity,
+Diffie-Hellman, XOR, multisets, or user rewrite equations, and no unification
+modulo them beyond the two things below: the unification of a new node with its
+goal, which is the part of unification that is valid for every carrier, and the
+first step for Diffie-Hellman. No finite-variant preprocessing is implemented.
+
+**Unification of a new node with its goal: what every carrier allows, and no
+more.** A reduction that adds a node for a goal (`producer`, `producerAt`,
+`actionOrigin`, `actionOriginAt`, `solveAction`, `solvePremise`, `chainStep`)
+unifies the rule's pattern with the goal
+(`Engine/Proof/Checker/NodeBinding.lean`), as Tamarin does when it inserts a
+node:
+
+- a parameter of the rule that faces a pattern of the goal is **bound** to it:
+  the node's instance has that pattern, and no equation is recorded. This needs
+  nothing of the theory;
+- the equation of two applications of one symbol is **decomposed** into the
+  equations of their arguments where the carrier normalizes argument-wise at
+  that symbol (`GTheory.splitsAt`), and only there;
+- every other pair is **kept as an equation** of the case.
+
+What this is not:
+
+- it is no unification modulo the theory. An equation of two applications of
+  a symbol of the theory is kept whole and binds nothing: modulo
+  Diffie-Hellman, `exp(?y, ?z) = exp('g', ~a)` does not give `?y = 'g'`. The
+  closers decide such an equation, or the moves on equations solve it (below);
+- **nothing is substituted in the rest of the context.** A metavariable of the
+  context that faces a pattern of the rule stays in an equation, which the
+  context's definitions read as its definition (`ctxDefs`). Tamarin applies
+  the unifier to the whole constraint system. Here a fact recorded earlier
+  under that metavariable keeps its spelling, and the search restates it along
+  the equation where it still has to chase it (`rewriteFact`, §6), a search
+  step each;
+- it is not sorted. A parameter with a sort (`~x`, `$A`) is bound to a
+  metavariable or a name of the goal whatever the context says of that one's
+  sort, and one that faces an application of a function symbol keeps its
+  equation, where Tamarin's sorted unification rejects the pair for a term in
+  normal form. The closers that compare a name with a term decide these
+  (`sortedClash`, `atomDistinctClash`), and a case in which one name is sorted
+  both fresh and public is closed in Lean's context (§3.2);
+- a concrete term is compared as a whole: a pattern-level application of the
+  rule against a concrete term of the goal is kept as an equation;
+- it does not shorten the plans of the corpus. Of the 158 plans `certify`
+  finds in it, 152 have the size they had: every plan over xor and over
+  multiset union, and every plan over a model without an equational builtin
+  but one lemma's, which loses a node. Four plans over Diffie-Hellman gain a
+  node: in `forward_secrecy`, the attacker's knowledge of the key `?9^?8` is
+  restated along the equation that defines the received `?9` as `'g'^~x`
+  before it is chased (§6), where the equation was part of a whole equation of
+  two signatures before, which no step restated along. What changes is the
+  node a case records, and which equations a later step has to read.
 
 **Unification modulo Diffie-Hellman: the first step only.** An equation whose
 side is an application of a symbol with a table of variants in the carrier is
@@ -163,11 +211,10 @@ constraints hold of normalized evaluations (`Constraint.holds`), message
 equality is equality of normal forms (`GTheory.TermEq`), and clash checking uses
 the theory's own clash test (`GTheory.clashTerm`: syntactic for the free theory,
 gated by what the normalizer preserves for the AC and rewrite carriers,
-`ClashGated.lean`, and closed terms only for a bare normalizer). Where
-projection would not determine the valuation modulo the theory, the reductions
-freshen the rule parameters and keep the argument equations as constraints
-(`sharpActionGate`/`sharpFactGate`), and the closer decides them modulo the
-theory (`checkCloserT`, §4).
+`ClashGated.lean`, and closed terms only for a bare normalizer). The equations
+that the unification of a new node with its goal keeps (above) are constraints
+of the case, and the closer decides them modulo the theory (`checkCloserT`,
+§4).
 
 ### 1.3 Refinement selection is first-match
 
@@ -438,8 +485,9 @@ attacker and constructor-only protocol rules pass
 (`GRuleRegistry.constructorOnly_of_default`) and which the destructor-freeness of
 traces rests on. A registry records it in a flag with its proof
 (`GRuleRegistry.constructorOnly`, `constructorOnly_sound`), which the frontend sets
-once where it defines the model and the checker's gates read, so no proof checks
-the rules' patterns again (the flag defaults to the check itself).
+once where it defines the model and the gates of syntactic matching read
+(`CertCheck.lean`), so no proof checks the rules' patterns again (the flag
+defaults to the check itself).
 
 The attacker with those rules exists as a registry: the *full registry* of a
 registry, `GRuleRegistry.withDestructorConstructions`
@@ -639,8 +687,9 @@ The structural refutation checker's attacker-deduction chase has these pieces:
   recursion and freshness collisions are expressible;
 - matched producer and action-origin branches expose rule identity and
   substituted side conditions, in addition to actions and premises;
-- a projection-matcher failure now freshens the producer parameters and exposes
-  conditional conclusion equations;
+- a producer's conclusion is unified with the fact (§1.2): its parameters that
+  face a part of the fact are bound to it, the others are renamed above the
+  context's metavariables, and the equations the unification keeps are exposed;
 - producer branches record that the producer came strictly before the consumer
   (`ltIdx`), and refined source cases place each ingredient fact before the
   query the same way (`FactSourceCase.materializeFrom`).
@@ -857,10 +906,9 @@ and what it does not say:
   step at the instance, and the kernel checks the trace built from them.
 
 Producer and action-origin reductions also use exact syntactic constraint
-lookup. Non-projectable producer conclusions retain argument equalities;
-non-projectable action-origin emitters now surface fully freshened rule bodies
-(identity, side conditions, sibling actions, premises), with the argument
-equations recovered in-plan via `stepActionEq` and `decomposeTermEq`. Multiple
+lookup. The rule's conclusion, or its action, is unified with the fact or the
+action looked up (§1.2): a case has the rule's node (identity, side conditions,
+sibling actions, premises) and the equations the unification kept. Multiple
 matching conclusions/actions may also create duplicate branches.
 
 `freshUnique` equates every pair of slots whose fresh premise names the same
@@ -1601,6 +1649,20 @@ Limitations:
   chase of its own; and a branch in which one `Fr` fact is consumed at two
   different premise positions is not closed. Two steps that consume one linear
   fact with no fresh name to identify them are not merged;
+- **equations are kept, not substituted**, the one a new node's unification
+  with its goal leaves too (§1.2): where a part of the rule's pattern faces a
+  metavariable of the context, the equation defines that metavariable, and the
+  facts recorded under it keep their spelling. The search restates a fact in a
+  state along such an equation (`rewriteFact`), which gives the chase its
+  query under the defined term (`KU(?m)` as `KU(exp('g', ~x))`, the form the
+  source refinements match), one search step per fact. It does not restate a
+  fact the path has explained, one it chased or a premise an edge of the
+  context ends at (`Memo.explained`): the copy would be the premise the fact
+  already is, and would be chased again. A restating the proof does not need
+  is dropped from the plan, and costs search time only: in `dh.spthy`'s
+  `i_agreement_resp` two are taken and dropped, for the `KU` of a received
+  message that the equation makes `'g'^~x`. Tamarin has none of these steps:
+  it substitutes;
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
   neither closed nor a trace. For four such things the search has a move,
