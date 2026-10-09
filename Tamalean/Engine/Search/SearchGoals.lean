@@ -1044,7 +1044,7 @@ it closes at once, else take the first accepted move. -/
 def nodeStep (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Except String NodeStep :=
-  match closingPlan? registry refs ctx with
+  match closingPlan? registry refs ctx D.eagerSubstitution with
   | some p =>
       match leafPlanData registry refs D ctx p with
       | .ok d => .ok (.closes d)

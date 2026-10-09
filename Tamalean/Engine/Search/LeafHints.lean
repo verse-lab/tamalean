@@ -379,7 +379,7 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
 def closingPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Except String (Option LeafPlanData) :=
-  match closingPlan? registry refs ctx with
+  match closingPlan? registry refs ctx D.eagerSubstitution with
   | none => .ok none
   | some p =>
       match leafPlanData registry refs D ctx p with
