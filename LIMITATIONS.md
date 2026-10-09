@@ -113,13 +113,15 @@ What this is not:
   a symbol of the theory is kept whole and binds nothing: modulo
   Diffie-Hellman, `exp(?y, ?z) = exp('g', ~a)` does not give `?y = 'g'`. The
   closers decide such an equation, or the moves on equations solve it (below);
-- **nothing is substituted in the rest of the context.** A metavariable of the
-  context that faces a pattern of the rule stays in an equation, which the
-  context's definitions read as its definition (`ctxDefs`). Tamarin applies
-  the unifier to the whole constraint system. Here a fact recorded earlier
-  under that metavariable keeps its spelling, and the search restates it along
-  the equation where it still has to chase it (`rewriteFact`, §6), a search
-  step each;
+- **the reduction substitutes nothing in the rest of the context.** A
+  metavariable of the context that faces a pattern of the rule stays in an
+  equation, which the context's definitions read as its definition
+  (`ctxDefs`). Tamarin applies the unifier to the whole constraint system.
+  Here that is a reduction of its own (`substitute`, §4), which the search
+  takes at once over Diffie-Hellman and not yet over the other theories (§6).
+  Where it is not taken, a fact recorded earlier under that metavariable keeps
+  its spelling, and the search restates it along the equation where it still
+  has to chase it (`rewriteFact`, §6), a search step each;
 - it is not sorted. A parameter with a sort (`~x`, `$A`) is bound to a
   metavariable or a name of the goal whatever the context says of that one's
   sort, and one that faces an application of a function symbol keeps its
@@ -129,15 +131,19 @@ What this is not:
   both fresh and public is closed in Lean's context (§3.2);
 - a concrete term is compared as a whole: a pattern-level application of the
   rule against a concrete term of the goal is kept as an equation;
-- it does not shorten the plans of the corpus. Of the 158 plans `certify`
-  finds in it, 152 have the size they had: every plan over xor and over
-  multiset union, and every plan over a model without an equational builtin
-  but one lemma's, which loses a node. Four plans over Diffie-Hellman gain a
-  node: in `forward_secrecy`, the attacker's knowledge of the key `?9^?8` is
-  restated along the equation that defines the received `?9` as `'g'^~x`
-  before it is chased (§6), where the equation was part of a whole equation of
-  two signatures before, which no step restated along. What changes is the
-  node a case records, and which equations a later step has to read.
+- on its own it does not shorten the plans of the corpus. Of the 158 plans
+  `certify` finds in it, 152 have the size they had: every plan over xor and
+  over multiset union, and every plan over a model without an equational
+  builtin but one lemma's, which loses a node. Four plans over Diffie-Hellman
+  would gain a node: in `forward_secrecy`, the attacker's knowledge of the key
+  `?9^?8` would be restated along the equation that defines the received `?9`
+  as `'g'^~x` before it is chased, where the equation was part of a whole
+  equation of two signatures before, which no step restated along. Over
+  Diffie-Hellman the search substitutes that definition instead (§6), and
+  those four plans take 44, 44, 43 and 22 nodes, where they took 46, 46, 45
+  and 22 before the unification and would take 47, 47, 46 and 23 with it
+  alone. What changes is the node a case records, and which equations a later
+  step has to read.
 
 **Unification modulo Diffie-Hellman: the first step only.** An equation whose
 side is an application of a symbol with a table of variants in the carrier is
