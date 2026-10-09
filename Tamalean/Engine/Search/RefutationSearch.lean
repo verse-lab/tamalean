@@ -50,10 +50,12 @@ The solver contributes only *choice*:
   its components' `KU`, and a logged `KU` of a union (`CriteriaData.unions`) into its elements'
   (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a reachable `KU` of
   such a term is ever solved as a goal;
-* **restating a fact along an equation** (`rewriteFactMoves`): the checker keeps equations and
-  does not substitute them, so a fact in a state is restated under the term an equation of the
-  context defines its metavariable as, and the chase works on that term (`KU(?m)` as
-  `KU(exp('g', ~x))`, which the source refinements match).  A fact the path has explained, one
+* **restating a fact along an equation** (`rewriteFactMoves`): where the search does not
+  substitute a definition (a theory not switched over, or a sorted metavariable defined as an
+  application), the context keeps the equation and the facts recorded under its metavariable, so
+  a fact in a state is restated under the term the equation defines the metavariable as, and
+  the chase works on that term (`KU(?m)` as `KU(exp('g', ~x))`, which the source refinements
+  match).  A fact the path has explained, one
   it chased or a premise that an edge of the context ends at (`Memo.explained`), is not
   restated: the copy would be the premise the fact already is, and would be chased again;
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
@@ -307,8 +309,8 @@ structure Memo (Sig : GProtocolSignature) where
   /-- The equations `l = r` whose side `l` this path split on its variants
   (`variantEquationMoves`): one split per side and path. -/
   variantSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
-  /-- Substitutions of definitions taken on this path; the first `freeSubstitution` cost no
-  fuel. -/
+  /-- Substitutions of definitions taken on this path.  One costs no fuel while the path has
+  taken fewer than its context has metavariables (`Memo.freeStep`). -/
   substitutions : Nat := 0
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
@@ -1200,11 +1202,6 @@ def reuseChainBound : Nat := 2
 
 /-- Saturation steps a path takes without spending search fuel. -/
 def freeSaturation : Nat := 16
-
-/-- Substitutions of definitions a path takes without spending search fuel.  A path substitutes
-each definition of its context once, far fewer than this; the bound makes a path that kept
-substituting run out of fuel. -/
-def freeSubstitution : Nat := 512
 
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
@@ -2321,8 +2318,9 @@ def restates (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : TermMetaId) :
 The checker keeps the equations of a context, and every reader resolves the definitions among
 them when it looks (`ctxDefs`).  A context with the definition `?X = 'g'^~x` still mentions `?X`
 in its facts, its nodes and its formulas.  Without substitution the search restates a fact or an
-observation along such an equation, one at a time (`rewriteFactMoves`, `equationMoves`), and a
-restated copy is a fact of its own: an occurrence in a state that no edge solves, to chase again.
+observation along such an equation, one at a time (`rewriteFactMoves`, `equationMoves`): a
+search step each, and a restated copy is a fact of its own, an occurrence in a state that no edge
+solves, which is why a fact the path has explained is not restated (`Memo.explained`).
 
 Tamarin applies the substitution of its equation store to the whole constraint system, in its
 simplifier, before every proof step (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`;
@@ -2343,10 +2341,13 @@ that compare a name with a term modulo the theory read a sorted metavariable and
 not a sort condition on an application (`atomMetas`, `freshMetas`).  The reductions that add a
 node keep that equation for the same reason (`unifyTerm`, `NodeBinding.lean`).
 
-The steps cost no fuel (`Memo.freeStep`) and end: a substitution adds no metavariable and leaves
-its own in its defining equation only (or in a constraint the checker leaves as it is, a formula
-that would capture it or a normal-form condition, where the search does not take it again:
-`substitutionMove?` takes a substitution only when it changes the context).
+The steps end: a substitution adds no metavariable and leaves its own in its defining equation
+only (or in a constraint the checker leaves as it is, a formula that would capture it or a
+normal-form condition, where the search does not take it again: `substitutionMove?` takes a
+substitution only when it changes the context).  So a path substitutes each metavariable of its
+context once at most, and a substitution costs no fuel while the path has taken fewer than the
+context has metavariable names (`Memo.freeStep`); the paths of the Diffie–Hellman corpus take
+seven at most.
 
 **Collisions through a lineage.**  A lineage certificate reads a fact or an action below
 argument-wise symbols only (`certFactGate`), and a substituted context has `'g'^~x` where the
@@ -2928,10 +2929,11 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   | .instanceEq _ _ | .nodeEq _ _ => true
   -- and edge uniqueness: it equates two slots the context has, or closes the branch
   | .edgeUnique _ _ => true
-  -- and the substitution of a definition (`substitutionMove?`), which ends: it leaves `?x` in
-  -- its defining equation only, and adds no metavariable (the first `freeSubstitution` of a
-  -- path, a bound no path of the corpus comes near)
-  | .substitute _ _ => memo.substitutions < freeSubstitution
+  -- and the substitution of a definition (`substitutionMove?`): it leaves `?x` in its defining
+  -- equation only and adds no metavariable, so a path needs one per metavariable of its
+  -- context at most.  It is free while the path has taken fewer than the context has
+  -- metavariable names (`ctxTermCeil`), so a path that kept substituting would run out of fuel
+  | .substitute _ _ => memo.substitutions < ctxTermCeil ctx
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
