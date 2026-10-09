@@ -11,8 +11,8 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
 * **The prelude** (`realizeLeaf`, the tactic `realize`) applies the realization lemma
   `Leaf.ctxRealized_elim` of the proof library and *states* the leaf's constraints as hypotheses
   `h₀ … hₙ`, each the unfolding of `Leaf.realC` on its literal constraint over a valuation `nv` of
-  normal forms (`hnv`), a valuation `iv` of time points and a provider assignment `π`, which no
-  constraint reads yet.  It computes the statements here, as
+  normal forms (`hnv`), a valuation `iv` of time points and a provider assignment `π` of the
+  trace (`hπ`), which the edges read.  It computes the statements here, as
   terms; nothing checks them in the elaborator, and the kernel checks that they are the unfolding
   when it checks the proof (a definitional equality it decides by computing `Leaf.realC` on the
   literal).  No `simp` runs.  It then adds what the automation cannot compute by itself, each
@@ -182,6 +182,8 @@ private structure Builder where
   nv : Expr
   /-- The valuation of time points. -/
   iv : Expr
+  /-- The provider assignment. -/
+  pi : Expr
   /-- The rules the leaf places, for their names. -/
   rules : IO.Ref (Array Expr)
 
@@ -353,7 +355,7 @@ private partial def bFormula (b : Builder) (env : Env) (φ : Expr) : MetaM Expr 
           #[← mkLambdaFVars #[k] (← bFormula b { env with times := (n, k) :: env.times } body)]
   | _ => throwError "realize: expected a literal formula{indentExpr φ}"
 
-/-- `Leaf.realC registry dt nv iv π c`, unfolded: no arm reads `π`. -/
+/-- `Leaf.realC registry dt nv iv π c`, unfolded: an edge reads `π`. -/
 private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
   let env : Env := {}
   let c ← literal c
@@ -410,6 +412,11 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       withLocalDeclD `k (mkConst ``Nat) fun k => do
         let chain := mkAppN (mkConst `Tamalean.Core.DeconChain) #[b.sig, b.dt, src, t, k, u]
         mkAppM ``Exists #[← mkLambdaFVars #[k] (mkAnd chain (← mkAppM ``LT.lt #[k, stop]))]
+  | Constraint.edge _ s k t l =>
+      let s ← bTime b env s
+      let t ← bTime b env t
+      return mkAnd (← mkAppM ``LT.lt #[s, t])
+        (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.EdgeAt) #[b.sig, b.dt, b.pi, s, k, t, l])
   | _ => throwError "realize: expected a literal constraint{indentExpr c}"
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/
@@ -487,7 +494,7 @@ private def traceHypOf? (head : Name) : MetaM (Option Expr) := do
 
 /-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
 `ctx = [c₀, …, cₙ]`: the goal `False`, with the valuations `nv` (of normal forms, `hnv`) and
-`iv`, the provider assignment `π`, the constraints as hypotheses `h₀ … hₙ`
+`iv`, the provider assignment `π` (of the trace, `hπ`), the constraints as hypotheses `h₀ … hₙ`
 (`hₖ : Leaf.realC registry dt nv iv π cₖ`, unfolded)
 and the facts the automation needs besides (`hrule…`, `hadj…`, `registryFacts`).
 
@@ -509,12 +516,16 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
   let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
   if hasNode then
     if let some htr ← traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces then
-      -- the expansion, literal: every node by its record, computed once per cache
+      -- the expansion, literal: every node by its record, computed once per cache, and every
+      -- edge followed by the ordering of its two slots
       let mut out : Array Expr := #[]
       for c in cons do
         let c' ← literal c
-        out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c' else
-          pure #[c])
+        out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c'
+          else if c'.isAppOfArity ``Constraint.edge 5 then
+            let args := c'.getAppArgs
+            pure #[c, mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!]
+          else pure #[c])
       let expanded ← mkListLit (← mkAppM ``Constraint #[sig]) out.toList
       let realized := fun (l : Expr) =>
         mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
@@ -534,17 +545,18 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
       let hnvTy ← withLocalDeclD `x (mkConst ``TermMetaId) fun x => do
         let nx := mkApp nv x
         mkForallFVars #[x] (← mkEq (mkApp3 (mkConst ``GTheory.normTerm) sig theory nx) nx)
+      let hπTy := mkApp3 (mkConst `Tamalean.Core.Providers) sig dt π
       let imp := mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
         #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
-      mkForallFVars #[nv, iv, π] (← mkArrow hnvTy imp)
+      mkForallFVars #[nv, iv, π] (← mkArrow hπTy (← mkArrow hnvTy imp))
   let m ← mkFreshExprSyntheticOpaqueMVar mTy
   g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
     #[sig, registry, dt, lit, m])
-  let (fvs, g1) ← m.mvarId!.introN 4 [`nv, `iv, `π, `hnv]
+  let (fvs, g1) ← m.mvarId!.introN 5 [`nv, `iv, `π, `hπ, `hnv]
   g1.withContext do
     let b : Builder := {
       cache, sig, registry, theory, dt, nv := .fvar fvs[0]!, iv := .fvar fvs[1]!
-      rules := ← IO.mkRef #[] }
+      pi := .fvar fvs[2]!, rules := ← IO.mkRef #[] }
     -- the constraints, unfolded
     let mut props : Array Expr := #[]
     for c in cons do

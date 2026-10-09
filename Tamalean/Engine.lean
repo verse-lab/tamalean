@@ -23,6 +23,7 @@ import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Engine.Proof.Checker.LemmaReuse
 import Tamalean.Engine.Proof.Checker.NodeEq
+import Tamalean.Engine.Proof.Checker.Edges
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Checker.RedundancyFresh
 import Tamalean.Engine.Proof.Checker.RedundancyPairing

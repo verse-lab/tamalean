@@ -134,41 +134,58 @@ theorem Node.record_termMetas {n : Node Sig} {s : TimeMetaId} {c : Constraint Si
 
 /-! ## The expansion -/
 
-/-- A constraint of the expansion is one of the context, or one of the record of a node of
-it. -/
+/-- A constraint of the expansion is one of the context, one of the record of a node of it, or
+the ordering of an edge of it. -/
 theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand) :
-    c ∈ ctx ∨ ∃ s n, Constraint.node s n ∈ ctx ∧ c ∈ n.record s := by
-  simp only [Ctx.expand_eq_flatMap, List.mem_flatMap] at hc
+    c ∈ ctx ∨ (∃ s n, Constraint.node s n ∈ ctx ∧ c ∈ n.record s) ∨
+      ∃ s k t l, Constraint.edge s k t l ∈ ctx ∧ c = Constraint.ltIdx s t := by
+  rcases Ctx.expand_eq_flatMap_or ctx with he | he
+  swap
+  · rw [he] at hc; exact .inl hc
+  rw [he, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
   cases d with
-  | node s n => exact .inr ⟨s, n, hd, hc⟩
+  | node s n => exact .inr (.inl ⟨s, n, hd, hc⟩)
+  | edge s k t l =>
+      simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl
+      · exact .inl hd
+      · exact .inr (.inr ⟨s, k, t, l, hd, rfl⟩)
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
   | conclusionAt _ _ | kdChain _ _ _ _ =>
       rw [List.mem_singleton.mp hc]
       exact .inl hd
 
-/-- **A slot of the expansion is a slot of the context**: the record of a node is at its slot. -/
+/-- **A slot of the expansion is a slot of the context**: the record of a node is at its slot,
+and an edge's ordering is between its slots. -/
 theorem Ctx.slot_of_mem_expand {ctx : Ctx Sig} {x : Constraint Sig} {j : TimeMetaId}
     (hx : x ∈ ctx.expand) (hj : j ∈ x.timeMetas) : ∃ y ∈ ctx, j ∈ y.timeMetas := by
-  rcases Ctx.mem_expand hx with hx | ⟨s, n, hn, hx⟩
+  rcases Ctx.mem_expand hx with hx | ⟨s, n, hn, hx⟩ | ⟨s, k, t, l, he, rfl⟩
   · exact ⟨x, hx, hj⟩
   · exact ⟨_, hn, by rw [Node.record_timeMetas hx hj]; simp [Constraint.timeMetas]⟩
+  · refine ⟨_, he, ?_⟩
+    simp only [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
+      or_false] at hj ⊢
+    exact hj
 
 /-- **A slot of the expansion is below the context's slot ceiling.** -/
 theorem slot_lt_ctxSlotCeil_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)
     {s : TimeMetaId} (hs : s ∈ c.timeMetas) : s.val < ctxSlotCeil ctx := by
-  rcases Ctx.mem_expand hc with hc | ⟨u, n, hn, hc⟩
-  · exact slot_lt_ctxSlotCeil hc hs
-  · rw [Node.record_timeMetas hc hs]
-    exact slot_lt_ctxSlotCeil hn (by simp [Constraint.timeMetas])
+  obtain ⟨y, hy, hs⟩ := Ctx.slot_of_mem_expand hc hs
+  exact slot_lt_ctxSlotCeil hy hs
 
 /-- A constraint of the context that is no node is one of its expansion. -/
 theorem Ctx.mem_expand_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx)
     (hn : c.isNode = false) : c ∈ ctx.expand := by
-  rw [Ctx.expand_eq_flatMap, List.mem_flatMap]
+  rcases Ctx.expand_eq_flatMap_or ctx with he | he
+  swap
+  · rw [he]; exact hc
+  rw [he, List.mem_flatMap]
   refine ⟨c, hc, ?_⟩
   cases c with
   | node s n => simp [Constraint.isNode] at hn
+  | edge s k t l => exact List.mem_cons_self ..
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
   | conclusionAt _ _ | kdChain _ _ _ _ => exact List.mem_singleton_self _
 
@@ -250,9 +267,11 @@ theorem ctxSlotCeil_sourceView (ctx : Ctx Sig) :
 /-- **A metavariable of the expansion is below the context's term ceiling.** -/
 theorem le_ctxTermCeil_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)
     {id : TermMetaId} (hid : id ∈ c.termMetas) : id.val < ctxTermCeil ctx := by
-  rcases Ctx.mem_expand hc with hc | ⟨u, n, hn, hc⟩
+  rcases Ctx.mem_expand hc with hc | ⟨u, n, hn, hc⟩ | ⟨s, k, t, l, _, rfl⟩
   · exact le_ctxTermCeil_of_mem hc hid
   · have hm := Node.record_termMetas hc hid
     exact le_ctxTermCeil_of_mem hn (by simpa [Constraint.termMetas] using hm)
+  · simp [Constraint.ltIdx, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.termMetas] at hid
 
 end Tamalean.Core.Refutation.Checker

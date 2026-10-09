@@ -58,6 +58,13 @@ inductive Constraint (Sig : GProtocolSignature) where
   actions and side conditions are read off the rule's lists through the instance (`Node`).
   Tamarin's node of a constraint system (`sNodes`), with its rule instance. -/
   | node (slot : TimeMetaId) (n : Node Sig)
+  /-- **An edge**: conclusion `k` of the step at `src` supplies premise `l` of the step at `tgt`,
+  as the trace's provider assignment says (`Providers`): the two facts are one, and the source is
+  earlier.  Positions are those of the rules' own lists, so the facts are read off the nodes at
+  the two slots.  Tamarin's edge (`Edge`, `sEdges`).  `Reduction.solvePremise` adds one with the
+  node of the providing step, and `Reduction.edgeUnique` merges what two edges make one: two into
+  one premise come from one conclusion, and two out of one linear conclusion go to one premise. -/
+  | edge (src : TimeMetaId) (k : Nat) (tgt : TimeMetaId) (l : Nat)
   deriving DecidableEq
 
 namespace Constraint
@@ -101,6 +108,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .conclusionAt F _ => F.metas
   | .kdChain t _ u _ => t.metas ++ u.metas
   | .node _ n => n.metas
+  | .edge _ _ _ _ => []
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -110,6 +118,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .conclusionAt _ s => [s]
   | .kdChain _ c _ s => [c, s]
   | .node s _ => [s]
+  | .edge s _ t _ => [s, t]
 
 end Constraint
 
@@ -158,16 +167,23 @@ def Constraint.isNode : Constraint Sig → Bool
   | .node _ _ => true
   | _ => false
 
+/-- The loose reading of a constraint (`Ctx.expand`): a node is its loose record, an edge is
+itself and the ordering of its two steps, which every reader of orderings reads, and every other
+constraint is itself. -/
+def Constraint.expandOne : Constraint Sig → Ctx Sig
+  | .node s n => n.record s
+  | .edge s k t l => [.edge s k t l, .ltIdx s t]
+  | c => [c]
+
 /-- **The expansion of a context**: every node replaced by its loose record (`Node.record`), every
-other constraint kept (`Ctx.expand_eq_flatMap`).  A context without nodes is its own expansion,
-and is returned as it is, not copied: the checker's readers read every context through it, and
-the test is one pass over the context where the copy is one pass and a list. -/
+edge followed by the ordering it implies, every other constraint kept (`Ctx.expand_eq_flatMap`).
+A context without nodes is its own expansion, and is returned as it is, not copied: the
+checker's readers read every context through it, and the test is one pass over the context where
+the copy is one pass and a list.  So the expansion of an expansion is itself: it has no node.  A
+reduction adds an edge only with a node (`solvePremise`), so every context with an edge has a
+node. -/
 def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
-  if ctx.any Constraint.isNode then
-    ctx.flatMap fun c => match c with
-      | .node s n => n.record s
-      | c => [c]
-  else ctx
+  if ctx.any Constraint.isNode then ctx.flatMap Constraint.expandOne else ctx
 
 /-- **The context a source refinement reads** (`RefinedSources.alternatives`): its expansion,
 followed by its nodes.  A refinement reads loose records, a step's rule and its premises, so it

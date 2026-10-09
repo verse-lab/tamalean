@@ -12,6 +12,7 @@ import Tamalean.Engine.Normalized.Freshness
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Proof.Checker.Refutation
 import Tamalean.Engine.Proof.Checker.NodeEq
+import Tamalean.Engine.Proof.Checker.Edges
 import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.RegistryEvidence
@@ -402,6 +403,38 @@ def checkProducerAtReduction (registry : GRuleRegistry Sig)
   if ctx.expand.contains (Constraint.factInState F slot) then
     some (producerCases registry refs ctx F slot)
   else none
+
+/-- **The cases of `solvePremise t l`**, for the premise `P` at position `l` of the node at `t`:
+one per rule of the registry and conclusion `fp` of it, at position `k`, that does not clash with
+`P`.  A fresh slot `p` (`ctxSlotCeil ctx`) names the providing step, which concludes `fp` at
+position `k`; the case records its node, side conditions and actions as `producer`'s cases do
+(`matchedRuleBody` where `fp` matches onto `P`, else `producerConditionalBody` with the equations
+of the two), and the edge from conclusion `k` of `#p` to premise `l` of `#t`, which orders `#p`
+before `#t`. -/
+def solvePremiseBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (P : GFactPattern Sig)
+    (t : TimeMetaId) (l : Nat) : List (Ctx Sig) :=
+  let off := max (metaCeil P.metas) (ctxTermCeil ctx)
+  let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  registry.rules.flatMap fun lr =>
+    lr.rule.conclusions.zipIdx.filterMap fun (fp, k) =>
+      if registry.theory.clashFact fp P then none
+      else some <|
+        Constraint.edge p k t l ::
+        (match if sharpFactGate registry P then matchFactPat fp P [] else none with
+          | some σ => matchedRuleBody lr σ off p
+          | none => producerConditionalBody lr fp P off p)
+        ++ ctx
+
+/-- **The `solvePremise t l` reduction**: the first node the context records at `t` has a
+premise at position `l`; its cases are `solvePremiseBranches`. -/
+def checkSolvePremiseReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : TimeMetaId)
+    (l : Nat) : Option (List (Ctx Sig)) :=
+  match (nodesAt ctx t).head? with
+  | some n =>
+      match n.premise? l with
+      | some P => some (solvePremiseBranches registry ctx P t l)
+      | none => none
+  | none => none
 
 /-- Open a positive existential action at a fresh time slot.  Only the canonical
 NNF shape `exT bound (atom true (action A bound))` is accepted.  The original
@@ -835,6 +868,8 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   | .producerAt F slot => checkProducerAtReduction registry refs ctx F slot
   | .instanceEq s t => checkInstanceEqReduction registry ctx s t
   | .nodeEq s t => checkNodeEqReduction ctx s t
+  | .solvePremise t l => checkSolvePremiseReduction registry ctx t l
+  | .edgeUnique e₁ e₂ => checkEdgeUniqueReduction ctx e₁ e₂
   | .splitNotBefore i j => checkSplitNotBeforeReduction ctx i j
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
@@ -1177,7 +1212,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hc0eq
 
 /-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
 theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
@@ -1195,7 +1230,7 @@ theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ => simp at hc0eq
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hc0eq
   | ruleAt r' u' =>
     have hc0eq' : (if u' = s ∨ u' = t then
         some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=

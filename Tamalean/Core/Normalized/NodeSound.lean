@@ -315,38 +315,50 @@ theorem Node.record_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
       hrule, hT]
     exact ⟨C, hC, rfl⟩
 
-/-- **The expansion, constraint by constraint**: a node's record in place of the node, every other
-constraint itself.  The test for a node in `Ctx.expand` only avoids the copy. -/
-theorem Ctx.expand_eq_flatMap (ctx : Ctx Sig) :
-    ctx.expand = ctx.flatMap fun c => match c with
-      | .node s n => n.record s
-      | c => [c] := by
+/-- **The expansion, constraint by constraint**: a node's record in place of the node, an edge
+followed by its ordering, every other constraint itself (`Constraint.expandOne`); or, for a
+context without nodes, the context. -/
+theorem Ctx.expand_eq_flatMap_or (ctx : Ctx Sig) :
+    ctx.expand = ctx.flatMap Constraint.expandOne ∨ ctx.expand = ctx := by
   unfold Ctx.expand
   split
-  · rfl
-  · rename_i h
-    simp only [List.any_eq_true, not_exists, not_and] at h
-    induction ctx with
-    | nil => rfl
-    | cons c cs ih =>
-        rw [List.flatMap_cons, ← ih fun d hd => h d (List.mem_cons_of_mem _ hd)]
-        have hc := h c (List.mem_cons_self ..)
-        cases c with
-        | node s n => exact absurd rfl hc
-        | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => rfl
+  · exact .inl rfl
+  · exact .inr rfl
+
+/-- The expansion of a context with a node, constraint by constraint. -/
+theorem Ctx.expand_eq_flatMap {ctx : Ctx Sig} (h : ctx.any Constraint.isNode = true) :
+    ctx.expand = ctx.flatMap Constraint.expandOne := by
+  unfold Ctx.expand
+  simp only [h, ↓reduceIte]
+
+/-- **An edge orders its two steps.** -/
+theorem edge_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+    {iv : TimeValuation} {s t : TimeMetaId} {k l : Nat}
+    (h : (Constraint.edge s k t l).holds registry dt tv iv π) :
+    (Constraint.ltIdx s t : Constraint Sig).holds registry dt tv iv π := by
+  obtain ⟨_, hlt, _⟩ := h
+  simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
 
 /-- **A realized context realizes its expansion**, on a valid trace, under the same valuations:
-every node's loose record holds (`Node.record_holds`). -/
+every node's loose record holds (`Node.record_holds`), and every edge's ordering
+(`edge_lt`). -/
 theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := by
   intro c hc
-  simp only [Ctx.expand_eq_flatMap, List.mem_flatMap] at hc
+  rcases Ctx.expand_eq_flatMap_or ctx with he | he
+  swap
+  · rw [he] at hc; exact henv c hc
+  rw [he, List.mem_flatMap] at hc
   obtain ⟨d, hd, hc⟩ := hc
   cases d with
   | node s n => exact Node.record_holds htr (henv _ hd) c hc
+  | edge s k t l =>
+      simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl
+      · exact henv _ hd
+      · exact edge_lt (henv _ hd)
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
   | conclusionAt _ _ | kdChain _ _ _ _ =>
       rw [List.mem_singleton.mp hc]
@@ -362,16 +374,12 @@ theorem CtxRealized.expand {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
 /-- The expansion of a context without nodes is the context. -/
 theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false) :
     ctx.expand = ctx := by
-  induction ctx with
-  | nil => rfl
-  | cons c cs ih =>
-      have hc := h c (List.mem_cons_self ..)
-      have hcs := ih fun d hd => h d (List.mem_cons_of_mem _ hd)
-      simp only [Ctx.expand_eq_flatMap, List.flatMap_cons] at hcs ⊢
-      rw [hcs]
-      cases c with
-      | node s n => simp [Constraint.isNode] at hc
-      | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-      | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ => rfl
+  unfold Ctx.expand
+  split
+  · rename_i hn
+    obtain ⟨c, hc, hcn⟩ := List.any_eq_true.mp hn
+    rw [h c hc] at hcn
+    cases hcn
+  · rfl
 
 end Tamalean.Core.Refutation.Checker

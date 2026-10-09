@@ -72,9 +72,10 @@ session `~1`; `#0` the key's registration (step 1), `#1` the initiator's send (s
 attacker's `coerce` of the first message (step 9). -/
 private def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
-    times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)] }
+    times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
+    providers := Tamalean.Core.Refutation.SolvedForm.providersD registry happyRun [] }
 
-private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv
+private abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
 
 /-- The key's registration: `registerPsk` has the parameters `psk`, `A`, `B`. -/
 private def register : Node S := ⟨registerPsk, [mv 0, constP "A", constP "B"]⟩
@@ -236,14 +237,14 @@ example : send.record ⟨1⟩ =
      .conclusionAt (.Out m1) ⟨1⟩] := by decide +kernel
 
 /-- The happy path realizes the nodes, and their expansion. -/
-example : realizesB registry happyRun r.tv r.iv steps = true := by decide +kernel
-example : realizesB registry happyRun r.tv r.iv (Ctx.expand steps) = true := by decide +kernel
+example : realizesB registry happyRun r.tv r.iv r.π steps = true := by decide +kernel
+example : realizesB registry happyRun r.tv r.iv r.π (Ctx.expand steps) = true := by decide +kernel
 
 /-- The theorem: a context realized on a valid trace has its expansion realized. -/
 example : CtxRealized registry happyPath (Ctx.expand steps) :=
-  have htr : registry.DetailedTraces happyPath := traces_of_replayD (by decide +kernel)
-  CtxRealized.expand htr
-    (ctxRealized_of_realizesB (tv := r.tv) (iv := r.iv) htr (by decide +kernel))
+  CtxRealized.expand (traces_of_replayD (by decide +kernel))
+    (ctxRealized_of_realizesB (tv := r.tv) (iv := r.iv) (π := r.π) (by decide +kernel)
+      (by decide +kernel))
 
 /-- A context without nodes is its own expansion. -/
 example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .ruleAt i1Send ⟨1⟩] : Ctx S) =

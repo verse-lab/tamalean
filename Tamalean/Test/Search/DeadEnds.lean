@@ -192,13 +192,13 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 constraints: (∃#1. K(?2) @ #1)
 8 other open leaves, in the search's order:
   - the chase bound withholds Psk(?10, ?11, ~?6) at #14: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds Psk($?13, $?15, ?12) at #17: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Fr(~?14) at #17: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?13, ?14, ~?6) at #18: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?10, ?11, ~?6) at #16: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?10, ?11, ~?6) at #16: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - the chase bound withholds Psk($?18, $?16, ~?6) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - the chase bound withholds Psk($?18, $?16, ?15) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Fr(~?17) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+  - the chase bound withholds Fr(~?17) at #21: facts of its shape were chased 2 times on this path already (chaseBound = 2)
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
