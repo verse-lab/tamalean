@@ -240,7 +240,8 @@ logged before the step, an `In` premise gets the `isend` step that sent it, with
 own `KU` logged before it, and an `Fr` premise the `fr` step that generated it, with its edge,
 under the registry's evidence (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`). What a node records, a step's rule, premises and conclusions, each reads off the context's
 expansion (`Ctx.expand`, every node replaced by its loose record; sound by `Ctx.expand_holds`),
-and every case extends the context itself. The search judges a leaf closed by
+and every case extends the context itself (that of `substitute` is the context with a
+metavariable replaced). The search judges a leaf closed by
 its closers, run compiled and untrusted: `checkCloser` recognises a
 small set of contradictory shapes (complementary atoms, universal-negative vs
 observation, rule mismatch at equal slots, fresh = function, the or-escape);

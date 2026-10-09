@@ -1625,7 +1625,7 @@ Limitations:
   its bookkeeping follows: a fact it has chased stays chased under the new
   spelling, and a premise an edge solves stays solved. So it restates no fact
   along such an equation (`rewriteFact`), and `forward_secrecy` of `dh.spthy`
-  takes 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
+  takes 44 plan nodes, against 47 without the substitution. Four things differ from Tamarin:
   - **the other theories are not switched over.** Over xor, multiset union,
     the free theory and destructor equations the search keeps the equations
     and restates facts along them, as before; the flag is the theory's
@@ -1644,6 +1644,14 @@ Limitations:
     certified proofs of `dh.spthy` every substitution is dropped so. A plan
     the kernel checks therefore mostly works on contexts with their equations
     kept, as before; the substituted contexts are the search's;
+  - **a collision through a lineage of two observations of one action**
+    (`chainUnique`) is not proposed for an action that has an application of
+    a symbol of the theory inside once a definition is substituted
+    (`Commit(…, 'g'^~x)` where the step had `Commit(…, ?X)`): the lineage
+    certificate does not read below such a symbol, and the reduction names the
+    action as the context has it. Two consumers of one linear fact are found
+    all the same, the lineage being taken of the fact with such arguments as
+    metavariables. No proof of the corpus uses the first;
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
   neither closed nor a trace. For four such things the search has a move,

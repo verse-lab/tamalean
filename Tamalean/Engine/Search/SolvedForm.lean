@@ -19,7 +19,10 @@ which source case solved an attacker fact.  That is recovered from the leaf's pa
 (`OpenLeaf.path`), which is replayed with an annotated copy of the branch builder of the
 reduction that takes a source case (`refinedSourceBranchesA`), pinned to the checker's builder by
 a theorem (`annotatedBranches_ctx`).  A path step counts its case among the branches left after
-pruning, so the replay prunes too.
+pruning, so the replay prunes too.  An explanation is given as the later steps of the path leave
+it: where one substitutes a definition (`Reduction.substitute`), the leaf records the fact and
+the case's ingredients under the new spelling, and so does the explanation
+(`Explanation.after`).
 
 **The construction** (`build`):
 
@@ -349,8 +352,31 @@ def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
             follows it"
       | none => .error "the leaf's path does not replay: a step has no such case"
 
-/-- The certificate of the path `path` to the leaf `leaf`: the explanations of its steps.  Its
-instances are the leaf's nodes (`Certificate.withNodes`). -/
+/-- **The explanation with `?x` replaced by `t`**, as the checker replaces it in what the
+explanation's step recorded (`Constraint.substitute`): the fact, the case's ingredient facts, and
+its equations, the defining equation staying. -/
+def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanation Sig) :
+    Explanation Sig :=
+  let θ := substAt x t
+  { e with
+    fact := e.fact.subst θ
+    case := { e.case with
+      ingredientFacts := e.case.ingredientFacts.map (·.subst θ)
+      equations := e.case.equations.map fun (a, b) =>
+        if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ) } }
+
+/-- The explanation as the steps `later` of the path leave it: with each definition they
+substitute (`Reduction.substitute`) substituted in it, in their order.  The leaf records the
+explanation's fact and ingredients under the spelling those steps gave them
+(`Explanation.recordedIn`). -/
+def Explanation.after (e : Explanation Sig) (later : List (PathStep Sig)) : Explanation Sig :=
+  later.foldl (fun e st => match st.move with
+    | .substitute x t => e.substitute x t
+    | _ => e) e
+
+/-- The certificate of the path `path` to the leaf `leaf`: the explanations of its steps, each
+as the later steps of the path leave it (`Explanation.after`).  Its instances are the leaf's
+nodes (`Certificate.withNodes`). -/
 def certificateOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (leaf : Ctx Sig) : List (PathStep Sig) → Except String (Certificate Sig)
   | [] => .ok {}
@@ -359,7 +385,8 @@ def certificateOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
         | next :: _ => next.ctx
         | [] => leaf
       match certificateOf registry refs leaf rest, annotationOf registry refs st child with
-      | .ok cert, .ok (some e) => .ok { cert with explanations := e :: cert.explanations }
+      | .ok cert, .ok (some e) =>
+          .ok { cert with explanations := e.after rest :: cert.explanations }
       | .ok cert, .ok none => .ok cert
       | .error e, _ | _, .error e => .error e
 

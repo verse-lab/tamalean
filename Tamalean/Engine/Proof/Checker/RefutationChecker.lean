@@ -49,7 +49,9 @@ its loose record) wherever it reads what a node records: a step's rule (`ruleAt`
 (observations) and its side conditions (sort conditions).  What a node never records (equations,
 orderings, the formulas the reductions open or instantiate, chains) it reads off the context
 itself, which the expansion leaves as it is.  Every case extends the context itself, with fresh
-slots and metavariables above its ceilings, so a node stays a node.  The soundness of reading
+slots and metavariables above its ceilings, so a node stays a node; the case of `substitute` is
+the context itself with a metavariable replaced, a node's instance included
+(`Substitute.lean`).  The soundness of reading
 through the expansion is the expansion's (`Ctx.expand_holds`).  `nodeEq` reads nodes, and reads
 the context.
 
