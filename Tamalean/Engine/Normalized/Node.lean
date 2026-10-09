@@ -80,6 +80,12 @@ all its meaning reads. -/
 def metas (n : Node Sig) : List TermMetaId :=
   n.rule.rule.params.flatMap fun x => (n.σ x).metas
 
+/-- **The node with `θ` applied to its instance**: the pattern of each parameter, substituted.
+The rule and the positions stay, so a premise or a conclusion of the node is the same position
+of the same rule, under the substituted instance. -/
+def subst (θ : TermMetaId → Sig.GTermPattern) (n : Node Sig) : Node Sig :=
+  { n with inst := n.inst.map (·.subst θ) }
+
 /-- The equations of two instances of one rule, parameter by parameter: for each parameter of
 the first node's rule at which the two patterns differ, the pair of them. -/
 def paramEquations (n₁ n₂ : Node Sig) : List (Sig.GTermPattern × Sig.GTermPattern) :=

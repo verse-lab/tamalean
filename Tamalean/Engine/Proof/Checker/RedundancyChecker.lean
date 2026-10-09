@@ -113,6 +113,13 @@ structure CriteriaData (Sig : GProtocolSignature) where
   the search's oracle sends the leaves only a closer of the theory closes there.  No checker
   reads it: the tactics set it on the search's copy (`Search.leafHint`). -/
   theoryLeaves : Bool := false
+  /-- The search substitutes a definition of the context as soon as it has one
+  (`Reduction.substitute`, `Search.substitutionMove?`), as Tamarin applies the substitution of
+  its equation store, where it would otherwise restate facts and observations along the
+  equation.  No checker reads it, and the reduction is a plan's to use under any theory: the
+  tactics set it on the search's copy, for the models whose theory is switched over
+  (`Leaf.LeafTheory.eagerSubstitution`). -/
+  eagerSubstitution : Bool := false
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -123,6 +130,11 @@ def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
 has a lemma set for Lean's context. -/
 def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with theoryLeaves := true }
+
+/-- The same data with `eagerSubstitution` set: what the search runs with on a registry whose
+theory is switched over to substituting definitions. -/
+def CriteriaData.withEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
+  { D with eagerSubstitution := true }
 
 /-! ## Reading a context after its definitions
 

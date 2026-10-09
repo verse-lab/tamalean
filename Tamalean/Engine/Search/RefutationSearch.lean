@@ -399,6 +399,34 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
       | .formula (.atom true (.action _ s)) => s == b.2
       | _ => false
 
+/-- **The memo under a substitution**: what the path's bookkeeping says, said of the context
+with `?x` replaced by `t` (`Reduction.substitute`).  Every pattern it records is replaced as the
+checker replaces it in the context (`Constraint.substitute`, `substFormula`): a fact this path
+has chased, an occurrence it has chased, a `KU` it has logged, a formula it has opened, an
+instance it has taken (its formula and what its binders are bound to), what instances added.  So
+what the path has explained stays explained under the new spelling, and gets no second chase.
+Tamarin substitutes its goals with the rest of the constraint system, and a goal keeps its status
+(`substGoals`, `Theory/Constraint/Solver/Reduction.hs`). -/
+def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (memo : Memo Sig) :
+    Memo Sig :=
+  let θ := substAt x t
+  let fml := substFormula x t
+  let term := fun (p : Sig.GTermPattern × TimeMetaId) => (p.1.subst θ, p.2)
+  { memo with
+    chased := memo.chased.map (·.subst θ)
+    opened := memo.opened.map fml
+    residuals := memo.residuals.map fml
+    applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
+    kuLogged := memo.kuLogged.map term
+    inLogged := memo.inLogged.map term
+    kuFacts := memo.kuFacts.map term
+    derived := memo.derived.map (Constraint.substitute T x t)
+    chasedAt := memo.chasedAt.map fun (F, s) => (F.subst θ, s)
+    -- an equation split on its variants is replaced as the context's is: the defining equation
+    -- stays
+    variantSplit := memo.variantSplit.map fun (l, r) =>
+      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (l.subst θ, r.subst θ) }
+
 def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Reduction Sig → Memo Sig
   | .producer F =>
@@ -433,6 +461,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
         inLogSlots := ⟨ctxSlotCeil ctx⟩ :: memo.inLogSlots }
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
+  | .substitute x t => memo.substitute registry.theory x t
   | .rewriteFact F src dst =>
       -- A fact this path has explained, by a chase or by an edge into the premise it is, stays
       -- explained when it is restated along an equation of the context: the copy is the premise
@@ -2251,6 +2280,126 @@ def restates (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : TermMetaId) :
   let k := defs.length + 1
   resolveN defs k (.metaVar a) == resolveN defs k (.metaVar b)
 
+/-! ## Substituting definitions before any other move
+
+The checker keeps the equations of a context, and every reader resolves the definitions among
+them when it looks (`ctxDefs`).  A context with the definition `?X = 'g'^~x` still mentions `?X`
+in its facts, its nodes and its formulas.  Without substitution the search restates a fact or an
+observation along such an equation, one at a time (`rewriteFactMoves`, `equationMoves`), and a
+restated copy is a fact of its own: an occurrence in a state that no edge solves, to chase again.
+
+Tamarin applies the substitution of its equation store to the whole constraint system, in its
+simplifier, before every proof step (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`;
+`simplifySystem`, `Simplify.hs`): to the nodes, the edges, the formulas and the goals, and a goal
+keeps its status (`substGoals`).  With `CriteriaData.eagerSubstitution` the search does the same
+at every node, before any other move (`substitutionMove?`): it substitutes the first definition
+of the context (`ctxDefs`, oldest first) whose metavariable the context still mentions outside the
+defining equation, with the checker's reduction (`Reduction.substitute`).  A node's premise is
+then the same position of the same rule under the substituted instance, so the edge that solves
+it still does; and the path's bookkeeping follows (`Memo.substitute`), so what it has explained
+stays explained under the new spelling.  The moves that restate along an equation propose
+nothing for a definition so substituted: no fact or observation mentions its metavariable.
+
+**One exception.**  A metavariable with a sort condition (`~x`, `$A`) whose definition is an
+application of a function symbol keeps its equation (`substitutable`).  Tamarin's sorted
+unification rejects that pair for a term in normal form; here the closers decide it, and the ones
+that compare a name with a term modulo the theory read a sorted metavariable and its equation,
+not a sort condition on an application (`atomMetas`, `freshMetas`).  The reductions that add a
+node keep that equation for the same reason (`unifyTerm`, `NodeBinding.lean`).
+
+The steps cost no fuel (`Memo.freeStep`) and end: a substitution adds no metavariable and leaves
+its own in its defining equation only (or in a constraint the checker leaves as it is, a formula
+that would capture it or a normal-form condition, where the search does not take it again:
+`substitutionMove?` takes a substitution only when it changes the context).
+
+The flag is set model by model, by the theory (`Leaf.LeafTheory.eagerSubstitution`):
+Diffie–Hellman's models first.  Without it the search takes the steps it took before. -/
+
+mutual
+/-- Some metavariable of the pattern satisfies `p`. -/
+def patAnyMeta (p : TermMetaId → Bool) : Sig.GTermPattern → Bool
+  | .metaVar m => p m
+  | .concrete _ => false
+  | .func _ args => patAnyMetaList p args
+/-- `patAnyMeta`, on one of the patterns. -/
+def patAnyMetaList (p : TermMetaId → Bool) : List Sig.GTermPattern → Bool
+  | [] => false
+  | q :: qs => patAnyMeta p q || patAnyMetaList p qs
+end
+
+/-- Some metavariable of the formula, bound ones included, satisfies `p`. -/
+def formulaAnyMeta (p : TermMetaId → Bool) : NNFFormula Sig → Bool
+  | .tt | .ff => false
+  | .atom _ (.action (.Fresh a) _) | .atom _ (.action (.K a) _) | .atom _ (.action (.KU a) _) =>
+      patAnyMeta p a
+  | .atom _ (.action (.ProtoAction _ as) _) => patAnyMetaList p as
+  | .atom _ (.mEq a b) => patAnyMeta p a || patAnyMeta p b
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => false
+  | .and l r | .or l r => formulaAnyMeta p l || formulaAnyMeta p r
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => formulaAnyMeta p b
+
+/-- Some metavariable of the constraint's patterns satisfies `p`. -/
+def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
+  | .formula φ => formulaAnyMeta p φ
+  | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a)
+  | .irreducible a => patAnyMeta p a
+  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ =>
+      match F with
+      | .In a | .Out a | .Fr a | .KD a | .KU a => patAnyMeta p a
+      | .ProtoFact _ as => patAnyMetaList p as
+  | .kdChain a _ b _ => patAnyMeta p a || patAnyMeta p b
+  | .node _ n => patAnyMetaList p n.inst
+  | .ruleAt _ _ | .edge _ _ _ _ => false
+
+/-- The pattern is an application of a function symbol, as a pattern or as a ground term. -/
+def appliesSymbol : Sig.GTermPattern → Bool
+  | .func _ _ | .concrete (.func _ _) => true
+  | _ => false
+
+/-- **The definitions of `ctx` the search substitutes** (`ctxDefs`, newest first): all but that
+of a metavariable with a sort condition whose definition is an application of a function symbol,
+which the closers read as a sorted metavariable and its equation. -/
+def substitutable (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    List (TermMetaId × Sig.GTermPattern) :=
+  match ctxDefs registry.theory ctx with
+  | [] => []
+  | defs =>
+      let sorted := atomMetas ctx
+      defs.filter fun (x, t) => !(appliesSymbol t && sorted.contains x)
+
+/-- The constraint is the equation of `?x` with `t`, in either orientation. -/
+def definesIn (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Bool
+  | .formula φ => definesAt x t φ
+  | _ => false
+
+/-- **The substitution move**, with its cases, when the criteria's data asks for eager
+substitution (`CriteriaData.eagerSubstitution`): `substitute x t` for the oldest definition
+`?x = t` of the context (`substitutable`) whose metavariable the context mentions outside the
+defining equation, and whose substitution changes the context.  A case the syntactic closer
+closes is pruned, as every reduction's is (`prunedCase`).
+
+Most nodes have no such definition: one pass over the context finds that no metavariable with a
+definition occurs outside it, and nothing is substituted or compared. -/
+def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    Option (Reduction Sig × List (Ctx Sig)) :=
+  if !D.eagerSubstitution then none else
+  match substitutable registry ctx with
+  | [] => none
+  | defs =>
+      -- a metavariable with a definition, in a constraint that is not its defining equation
+      let pending := fun (c : Constraint Sig) (m : TermMetaId) =>
+        match defs.find? (·.1 == m) with
+        | some (x, t) => !definesIn x t c
+        | none => false
+      if !ctx.any (fun c => constraintAnyMeta (pending c) c) then none else
+      defs.reverse.findSome? fun (x, t) =>
+        if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
+        match checkSubstituteReduction registry ctx x t with
+        | some [next] =>
+            if next == ctx then none
+            else some (.substitute x t, if prunedCase registry next then [] else [next])
+        | _ => none
+
 /-! ## Moves for a leaf that is not yet a trace
 
 A leaf without a move is a candidate attack, and `certify` builds a trace from it
@@ -2611,8 +2760,10 @@ structure OpenLeaf (Sig : GProtocolSignature) where
   path : List (PathStep Sig) := []
 
 /-- Accepted chase moves at `ctx`: those `checkReduction` admits with
-progress, paired with their successor contexts, in ranking order.  A collision of fresh values
-(`collisionMoves`) is returned first and alone; then a merge or an eager split the
+progress, paired with their successor contexts, in ranking order.  The substitution of a
+definition (`substitutionMove?`, where the criteria's data `D` asks for it) is returned first
+and alone; then a collision of fresh values
+(`collisionMoves`), alone; then a merge or an eager split the
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
@@ -2623,9 +2774,14 @@ either. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
+  -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
+  -- substitution of its equation store before anything else
+  match substitutionMove? registry D ctx with
+  | some m => [m]
+  | none =>
   -- the context's expansion, which the progress test reads, computed once
   let rc := readCtx ctx
-  -- collisions of fresh values first, and alone: Tamarin's simplifier merges the steps that
+  -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
   -- take one fresh name before every proof step
   let collided := (collisionMoves registry ctx).findSome? fun r =>
     (collisionCases registry refs D ctx r rc).map fun ctxs => [(r, ctxs)]
@@ -2727,6 +2883,9 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   | .instanceEq _ _ | .nodeEq _ _ => true
   -- and edge uniqueness: it equates two slots the context has, or closes the branch
   | .edgeUnique _ _ => true
+  -- and the substitution of a definition (`substitutionMove?`), which ends: it leaves `?x` in
+  -- its defining equation only, and adds no metavariable
+  | .substitute _ _ => true
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
@@ -2793,6 +2952,7 @@ def reductionTag : Reduction Sig → String
   | .edgeUnique _ _ => "edgeUnique"
   | .variants _ _ => "variants"
   | .irreducibleEq _ _ _ _ => "irreducibleEq"
+  | .substitute _ _ => "substitute"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/

@@ -177,13 +177,15 @@ theorem theory_dhCarrier (S : Symbols Sig.toGTermSignature) :
 /-- **The DH group's facts for the leaf tactics**, for a registry whose carrier is a carrier of
 the DH group: the carrier fact, `ACAt` at `mult` and the AC instances of `mult`'s normal form,
 with this lemma set and `tamalean_ac`.  The frontend emits it for every model over
-`diffie-hellman`. -/
+`diffie-hellman`.  Over Diffie–Hellman the search substitutes a context's definitions
+(`eagerSubstitution`): the theory is the first switched over. -/
 @[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (e m i o n : Sig.FunSym)
     (h : DHCarrier registry.theory e m i o n) : LeafTheory registry where
   fact := DHCarrier registry.theory e m i o n ∧ ACAt registry.theory m ∧
     Std.Associative (opN registry.theory m) ∧ Std.Commutative (opN registry.theory m)
   proof := ⟨h, h.acAt, opN_assoc h.acAt, opN_comm h.acAt⟩
   attrs := ["tamalean_dh", "tamalean_ac"]
+  eagerSubstitution := true
 
 /-! ## Equal modulo the theory -/
 
