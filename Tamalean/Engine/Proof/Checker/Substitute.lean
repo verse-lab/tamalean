@@ -88,6 +88,50 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .irreducible p =>
       if evalNormal T t then .irreducible (p.subst (substAt x t)) else .irreducible p
 
+/-! ### EXPERIMENT: a constraint that does not mention `?x` is left as the term it is -/
+
+mutual
+/-- `?x` occurs in the pattern. -/
+def patMentions (x : TermMetaId) : Sig.GTermPattern → Bool
+  | .metaVar m => m == x
+  | .concrete _ => false
+  | .func _ args => patMentionsList x args
+/-- `patMentions`, in one of the patterns. -/
+def patMentionsList (x : TermMetaId) : List Sig.GTermPattern → Bool
+  | [] => false
+  | p :: ps => patMentions x p || patMentionsList x ps
+end
+
+/-- `?x` occurs in the formula, bound or free. -/
+def formulaMentions (x : TermMetaId) : NNFFormula Sig → Bool
+  | .tt | .ff => false
+  | .atom _ (.action (.Fresh a) _) | .atom _ (.action (.K a) _) | .atom _ (.action (.KU a) _) =>
+      patMentions x a
+  | .atom _ (.action (.ProtoAction _ as) _) => patMentionsList x as
+  | .atom _ (.mEq a b) => patMentions x a || patMentions x b
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => false
+  | .and l r | .or l r => formulaMentions x l || formulaMentions x r
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => formulaMentions x b
+
+/-- `?x` occurs in a pattern of the constraint. -/
+def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
+  | .formula φ => formulaMentions x φ
+  | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a)
+  | .irreducible a => patMentions x a
+  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ =>
+      match F with
+      | .In a | .Out a | .Fr a | .KD a | .KU a => patMentions x a
+      | .ProtoFact _ as => patMentionsList x as
+  | .kdChain a _ b _ => patMentions x a || patMentions x b
+  | .node _ n => patMentionsList x n.inst
+  | .ruleAt _ _ | .edge _ _ _ _ => false
+
+/-- A constraint with `?x` replaced by `t` if it mentions `?x`, and the constraint itself, not a
+copy of it, otherwise. -/
+def Constraint.substituteShared (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : Constraint Sig :=
+  if c.mentions x then c.substitute T x t else c
+
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by
 `t` in every other constraint (`Constraint.substitute`).  The equation is one the context
@@ -98,10 +142,11 @@ def checkSubstituteReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x :
   if t.metas.contains x then none
   else if ctx.contains (Constraint.eqTerm (.metaVar x) t)
       || ctx.contains (Constraint.eqTerm t (.metaVar x)) then
-    some [ctx.map (Constraint.substitute registry.theory x t)]
+    some [ctx.map (Constraint.substituteShared registry.theory x t)]
   else if (ctxEqPairs registry.theory ctx).any fun e =>
       decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x)) then
-    some [Constraint.eqTerm (.metaVar x) t :: ctx.map (Constraint.substitute registry.theory x t)]
+    some [Constraint.eqTerm (.metaVar x) t ::
+      ctx.map (Constraint.substituteShared registry.theory x t)]
   else none
 
 end Tamalean.Core.Refutation.Checker

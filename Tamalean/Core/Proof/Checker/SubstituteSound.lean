@@ -198,6 +198,33 @@ theorem Constraint.substitute_definition (T : GTheory Sig) (x : TermMetaId)
       (Constraint.eqTerm t (.metaVar x)).substitute T x t = Constraint.eqTerm t (.metaVar x) := by
   constructor <;> simp [Constraint.substitute, Constraint.eqTerm, substFormula, definesAt]
 
+/-- EXPERIMENT: the shared form holds exactly when the constraint does. -/
+theorem Constraint.substituteShared_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    {tv : Sig.TermValuation} {x : TermMetaId} {t : Sig.GTermPattern}
+    (h : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x))
+    (iv : TimeValuation) (c : Constraint Sig) :
+    (c.substituteShared registry.theory x t).holds registry dt tv iv π ↔
+      c.holds registry dt tv iv π := by
+  unfold Constraint.substituteShared
+  split
+  · exact Constraint.substitute_holds registry dt h iv c
+  · exact Iff.rfl
+
+/-- EXPERIMENT: the shared form leaves the defining equation as it is. -/
+theorem Constraint.substituteShared_definition (T : GTheory Sig) (x : TermMetaId)
+    (t : Sig.GTermPattern) :
+    (Constraint.eqTerm (.metaVar x) t).substituteShared T x t = Constraint.eqTerm (.metaVar x) t ∧
+      (Constraint.eqTerm t (.metaVar x)).substituteShared T x t =
+        Constraint.eqTerm t (.metaVar x) := by
+  have h := Constraint.substitute_definition T x t
+  constructor
+  · unfold Constraint.substituteShared; split
+    · exact h.1
+    · rfl
+  · unfold Constraint.substituteShared; split
+    · exact h.2
+    · rfl
+
 /-- **The two shapes of the reduction's case**: for an equation the context records, the context
 with `?x` replaced by `t` in every constraint (`Constraint.substitute`, which leaves the defining
 equation as it is); for an equation the context has below argument-wise symbols (`ctxEqPairs`),
@@ -205,10 +232,10 @@ the same behind the equation of `?x` with `t`. -/
 theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {ctxs : List (Ctx Sig)}
     (hred : checkSubstituteReduction registry ctx x t = some ctxs) :
-    (ctxs = [ctx.map (Constraint.substitute registry.theory x t)] ∧
+    (ctxs = [ctx.map (Constraint.substituteShared registry.theory x t)] ∧
         (Constraint.eqTerm (.metaVar x) t ∈ ctx ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx)) ∨
       (ctxs = [Constraint.eqTerm (.metaVar x) t ::
-          ctx.map (Constraint.substitute registry.theory x t)] ∧
+          ctx.map (Constraint.substituteShared registry.theory x t)] ∧
         ((GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
           (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx)) := by
   unfold checkSubstituteReduction at hred
@@ -235,17 +262,17 @@ theorem checkSubstituteReduction_iff (registry : GRuleRegistry Sig) {dt : GDetai
       ((∀ c ∈ ctx', c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
   -- under a valuation of the equation, the mapped context holds exactly when the context does
   have hmap : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) →
-      ((∀ c ∈ ctx.map (Constraint.substitute registry.theory x t),
+      ((∀ c ∈ ctx.map (Constraint.substituteShared registry.theory x t),
           c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
     intro h
     constructor
     · intro hall c hc
-      exact (Constraint.substitute_holds registry dt h iv c).mp
+      exact (Constraint.substituteShared_holds registry dt h iv c).mp
         (hall _ (List.mem_map_of_mem hc))
     · intro hall c hc
       obtain ⟨c0, hc0, rfl⟩ := List.mem_map.mp hc
-      exact (Constraint.substitute_holds registry dt h iv c0).mpr (hall c0 hc0)
-  have hself := Constraint.substitute_definition registry.theory x t
+      exact (Constraint.substituteShared_holds registry dt h iv c0).mpr (hall c0 hc0)
+  have hself := Constraint.substituteShared_definition registry.theory x t
   rcases checkSubstituteReduction_cases hred with ⟨rfl, hm⟩ | ⟨rfl, hm⟩
   · -- an equation the context records: it is in the case too, as it is
     refine ⟨_, rfl, fun hall => ?_, fun hall => ?_⟩
