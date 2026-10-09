@@ -57,11 +57,11 @@ example : ([.node ⟨1⟩ send, .node ⟨6⟩ sendB] : Ctx S).all
 /-- The setup the send consumes, a premise of the node. -/
 private def setupI : GFactPattern S := .ProtoFact .Setup_I [constP "A", mv 2, constP "B", mv 0]
 
-/-- `producerAt` on the node's premise: one case, the producer `initA`, a node too, which extends
-the context. -/
+/-- `producerAt` on the node's premise: one case, the producer `initA`, a node too, with the `fr`
+node of its fresh name (its `Fr` premise, exploited), which extends the context. -/
 example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
     (·.map fun br => (br.countP Constraint.isNode, br.getLast?)) =
-      some [(2, some (.node ⟨1⟩ send))] := by decide +kernel
+      some [(3, some (.node ⟨1⟩ send))] := by decide +kernel
 
 example : (checkReduction registry [] [.node ⟨1⟩ send] (.producerAt setupI ⟨1⟩)).map
     (·.all fun br => br.expand.contains (.factInState setupI ⟨1⟩)) = some true := by

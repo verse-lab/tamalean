@@ -35,7 +35,8 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 /-- Every fact of a record holds. -/
 def allFacts {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
     (E : RegistryEvidence registry) : Bool :=
-  E.kdFromOutputs && E.kuLogged && E.kuConcluded && E.inOnlyFromSend && E.frFromFresh
+  E.kdFromOutputs && E.kuLogged && E.kuConcluded && E.inOnlyFromSend && E.frFromFresh &&
+    E.frOnlyFromFr
 
 /-! ## Three models -/
 
@@ -46,7 +47,7 @@ open Tamalean.Examples.Minimal.MinimalPSK
 checks once, where the model is defined. -/
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
 example : registryEvidence =
-    RegistryEvidence.decided registry true true true true true (by decide +kernel) := rfl
+    RegistryEvidence.decided registry true true true true true true (by decide +kernel) := rfl
 example : allFacts registryEvidence = true := rfl
 
 /-- The facts, as propositions. -/
@@ -63,7 +64,7 @@ open Tamalean.Examples.DH.DH
 
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
 example : registryEvidence =
-    RegistryEvidence.decided registry true true true true true (by decide +kernel) := rfl
+    RegistryEvidence.decided registry true true true true true true (by decide +kernel) := rfl
 example : registry.inOnlyFromSend := RegistryEvidence.inOnlyFromSend_sound rfl
 
 end DH
@@ -73,7 +74,7 @@ open Tamalean.Examples.Xor.LAK06
 
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
 example : registryEvidence =
-    RegistryEvidence.decided registry true true true true true (by decide +kernel) := rfl
+    RegistryEvidence.decided registry true true true true true true (by decide +kernel) := rfl
 example : registry.inOnlyFromSend := RegistryEvidence.inOnlyFromSend_sound rfl
 
 end Xor

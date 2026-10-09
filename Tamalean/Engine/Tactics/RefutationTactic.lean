@@ -59,8 +59,8 @@ partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
   | _ => throwError "check: expected a concrete list{indentExpr e}"
 
 /-- Pre-order collect the *observation* action patterns of a plan — the `A` of
-each `consumes`, `actionOrigin` and `actionOriginAt` reduction.  These are matched against the
-antecedent conjuncts to recover the valuation `qv`. -/
+each `consumes`, `actionOrigin`, `actionOriginAt` and `solveAction` reduction.  These are matched
+against the antecedent conjuncts to recover the valuation `qv`. -/
 partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
     MetaM (Array Expr) := do
   match (← whnf e).getAppFnArgs with
@@ -74,6 +74,8 @@ partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
         pure (acc.push (← reduce ra[ra.size - 1]!))
       | (``Refutation.Reduction.actionOriginAt, ra) =>
         pure (acc.push (← reduce ra[ra.size - 2]!))
+      | (``Refutation.Reduction.solveAction, ra) =>
+        pure (acc.push (← reduce ra[ra.size - 1]!))
       | _ => pure acc
     let mut acc := acc
     for s in ← getListExprs cases do

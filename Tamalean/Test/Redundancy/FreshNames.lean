@@ -156,18 +156,18 @@ private def hcPat : S.GTermPattern := .func .h [.concrete c]
 private def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
 
 /-- **Where `KU(h('c'))` came from**: the rules that log a `KU`, each a node at `#0`, with its
-side conditions and its action: a `coerce` of `KD(h('c'))`, `pub` (of a term that is no
-constant), `gen_fresh` (from `Fr(h('c'))`), or `ku_h` from `KU('c')`. -/
+side conditions, its action and its premises exploited: a `coerce` of `KD(h('c'))`, `pub` (of a
+term that is no constant), or `ku_h` from `KU('c')`, logged before it.  `gen_fresh` is no case:
+the `fr` node of its premise `Fr(h('c'))` sorts `h('c')` fresh, and the pruning closes it. -/
 example : checkReductionPruned registry [] goalCtx (.actionOrigin (.KU hcPat)) =
     some [
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.pub S) fun _ => hcPat),
         .termCondition (.isConst hcPat), .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
-      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.genFresh S) fun _ => hcPat),
-        .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => .concrete c),
-        .observed (.KU hcPat) ⟨0⟩] ++ goalCtx] :=
+        .observed (.KU hcPat) ⟨0⟩, .observed (.KU (.concrete c)) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] ++
+        goalCtx] :=
   rfl
 
 /-- The `coerce` branch, `KD(h('c'))` in the state before it. -/
@@ -274,18 +274,17 @@ set_option maxRecDepth 8000 in
 /-- **`KU(h('c'))` follows `KU('c')`, over non-redundant traces**: Tamarin's reading of the lemma,
 where no message without a fresh name is deconstructed.  `certify` solves `KU(h('c'))` by the rules
 that log it: the `coerce` branch is closed by `kdFresh`, `pub` and `gen_fresh` by the checker
-(`h('c')` is no constant, and no fresh name), and `ku_h` by the negated consequent, once its
-premise `KU('c')` is logged. -/
+(`h('c')` is no constant, and no fresh name), and `ku_h` by the negated consequent: its premise
+`KU('c')` is logged before it. -/
 theorem ku_h_c : ModuloTheory.HoldsNonRedundant registry kuHc := by
   certify
 
 set_option maxRecDepth 8000 in
-/-- The search's plan, `actionOrigin [• | • | producer [] | kuLog → •]`: where `KU(h('c'))` came
-from; in the `gen_fresh` branch where `Fr(h('c'))` came from (nothing: `fr` makes fresh names);
-in the `ku_h` branch, `KU('c')` logged. -/
+/-- The search's plan, `solveAction [• | • | •]`: where `KU(h('c'))` came from, each case closed
+at once, the `ku_h` one by its premise `KU('c')`, logged before it when its node is added. -/
 example : ModuloTheory.HoldsNonRedundant registry kuHc := by
   refute_enter
-  guard_plan_exactly "actionOrigin" "producer" "kuLog"
+  guard_plan_exactly "solveAction"
   certify_leaf
 
 /-- **Over every trace the lemma is false**: on the concrete trace, the attacker logs `KU(h('c'))`

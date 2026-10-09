@@ -375,22 +375,14 @@ example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @
 
 /--
 error: 7 open leaves
-  1. not solved (supplies: no step supplies Psk(?10, ?11, ~?6) at #14): builds no (Psk(~10, ~11,
-~6), needed at #14, is not in the state: no step of the leaf supplies it)
+  1. not solved (supplies: no step supplies Psk(?10, ?11, ~?6) at #25): builds no (Out(~6), needed at #3, is not in the state: no step of the leaf supplies it)
   2. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  3. not solved (supplies: no step supplies Psk(?13, ?14, ~?6) at #18): builds no (Psk(~13, ~14,
-~6), needed at #18, is not in the state: no step of the leaf supplies it)
-  4. not solved (supplies: no step supplies Psk(?10, ?11, ~?6) at #20): builds no (Out(~6), needed
-at #17, is not in the state: no step of the leaf supplies it)
+  3. not solved (supplies: no step supplies Psk(?13, ?14, ~?6) at #35): builds no (Out(~6), needed at #3, is not in the state: no step of the leaf supplies it)
+  4. not solved (supplies: no step supplies Psk(?10, ?11, ~?6) at #33): builds no (Out(senc(pair($2, h(~2)), ~6)), needed at #7, is not in the state: no step of the leaf supplies it)
   5. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  6. not solved (supplies: no step supplies Psk($?18, $?16, ~?6) at #26): builds no
-(Out(senc(pair($2, h(~2)), ~6)), needed at #11, is not in the state: no step of the leaf supplies
-it)
-  7. not solved (supplies: no step supplies Psk($?18, $?16, ?15) at #26): builds no
-(Out(senc(pair($2, h(~2)), ~15)), needed at #11, is not in the state: no step of the leaf supplies
-it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  6. not solved (supplies: no step supplies Psk($?18, $?16, ~?6) at #41): builds no (Out(senc(pair($2, h(~2)), ~6)), needed at #7, is not in the state: no step of the leaf supplies it)
+  7. not solved (supplies: no step supplies Psk($?18, $?16, ?15) at #41): builds no (Out(senc(pair($2, h(~2)), ~15)), needed at #7, is not in the state: no step of the leaf supplies it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
@@ -399,17 +391,11 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 /--
 error: 5 open leaves
   1. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  2. not solved (supplies: no step supplies Psk(?11, ?12, ~?3) at #23): builds no (Out(~3), needed
-at #16, is not in the state: no step of the leaf supplies it)
+  2. not solved (supplies: no step supplies Psk(?11, ?12, ~?3) at #39): builds no (Out(senc(pair($2, h(~4)), ~3)), needed at #5, is not in the state: no step of the leaf supplies it)
   3. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  4. not solved (supplies: no step supplies Psk($?13, $?11, ~?3) at #22): builds no
-(Out(senc(pair($2, h(~4)), ~3)), needed at #10, is not in the state: no step of the leaf supplies
-it)
-  5. not solved (supplies: no step supplies Psk($?13, $?11, ?10) at #22): builds no
-(Out(senc(pair($2, h(~4)), ~10)), needed at #10, is not in the state: no step of the leaf supplies
-it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  4. not solved (supplies: no step supplies Psk($?13, $?11, ~?3) at #33): builds no (Out(senc(pair($2, h(~4)), ~3)), needed at #5, is not in the state: no step of the leaf supplies it)
+  5. not solved (supplies: no step supplies Psk($?13, $?11, ?10) at #33): builds no (Out(senc(pair($2, h(~4)), ~10)), needed at #5, is not in the state: no step of the leaf supplies it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry
@@ -449,10 +435,8 @@ example :
 
 /--
 error: 1 open leaf
-  1. not solved (supplies: no step supplies Setup_I(?0, ?1, ?2, ?3) at #2), out of fuel: builds no
-(Setup_I(~0, ~1, ~2, ~3), needed at #2, is not in the state: no step of the leaf supplies it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (supplies: no step supplies Setup_I(?0, ?1, ?2, ?3) at #6), out of fuel: builds no (KU(senc(pair($2, h(~4)), ~3)) at #5: KU(~4) is not explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry
@@ -489,42 +473,40 @@ single `Start`, two `Use` steps would consume the one `St` it concludes.  No fre
 identifies the two `Use` steps.  Each `St` premise is solved by an edge from a `Start`
 (`solvePremise`), the lemma's restriction identifies the two `Start` steps, and the two edges
 out of the one linear conclusion go to one premise (`edgeUnique`): the two `Use` steps are one,
-against `#i ≠ #j`.  With fuel 10 the search runs out before the second premise: the leaf is not
+against `#i ≠ #j`.  With fuel 9 the search runs out before the second premise: the leaf is not
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 10 proof steps; the search's next
-move there: `chase St 2` — case-split the sources of St($?0) at #0
-  raise it (`certify 20`) or continue by hand
+error: certify: out of fuel: this path used up the fuel bound of 9 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
+  raise it (`certify 18`) or continue by hand
   the leaf is not solved: supplies: no step supplies St($?0) at #0
-attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the
-state: no step of the leaf supplies it
+attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the state: no step of the leaf supplies it
 path from the goal (13 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. Used($?0) consumes St($?0) from the state → St($?0) at #0
   3. Started(~?1) consumes Fr(~?1) from the state
   4. `origin Used 1` — the step that emitted Used($?0) → Use at #0
   5. `origin Started` — the step that emitted Started(~?1) → Start at #2
-  6. the step that emitted Used($?0) at #1 → Use at #1
-  7. `chase St 1` — case-split the sources of St($?0) → Start at #4
-  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #4 → #2 = #4
-  9. #4 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
-  10. #2 and #4 are one step: its nodes have one rule, and equal parameters
-  11. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #4
-  12. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #5
-  13. `chase Fr 2` — case-split the sources of Fr(~?1) → fr at #6
+  6. `origin Used 3` — the step that emitted Used($?0) → Use at #1
+  7. `chase St 1` — case-split the sources of St($?0) → Start at #5
+  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
+  9. #5 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
+  10. #2 and #5 are one step: its nodes have one rule, and equal parameters
+  11. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
+  12. rewrite Fr(~?5) along ~?5 = ~?1 → Fr(~?1) at #5
+  13. `chase Fr 1` — case-split the sources of Fr(~?1) → fr at #7
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  Use
     consumes: St($?0)
     actions:  Used($?0)
-■ #5  fr
+■ #4 = #6  fr
     actions:  FreshBuiltin(~?1)
     ⤷ before #2  [Fr(~?1) ?]
-■ #6  fr
+■ #7  fr
     actions:  FreshBuiltin(~?1)
     ⤷ before #2  [Fr(~?1) ?]
-■ #2 = #4  Start
+■ #2 = #5  Start
     consumes: Fr(~?1)
     actions:  Started(~?1)
     ⤷ before #1  [St($?0)]
@@ -532,13 +514,12 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St($?0)
     actions:  Used($?0)
 constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
-<n>`/`close_suffix`, or `refute`.)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
-  certify 10
+  certify 9
 
 /-- With the default fuel the search finds the plan. -/
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
@@ -604,11 +585,8 @@ local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]�
 
 /--
 error: 1 open leaf
-  1. not solved (attacker facts: nothing explains KU(~?0), needed at #2: no step of the leaf
-concludes it, and no source case solved it): builds no (the step at #2 (isend): KU(~0) is not
-explained: no source case of the leaf derives it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (attacker facts: nothing explains KU(~?0), needed at #2: no step of the leaf concludes it, and no source case solved it): builds no (KU(~0) at #3: KU(~0) is not explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : XorPairGap.secret_s := by
@@ -640,11 +618,8 @@ explains his knowledge of a hash. -/
 
 /--
 error: 1 open leaf
-  1. not solved (attacker facts: nothing explains KU(h(xor(xor(~?2, ?3), ~?1))), needed at #10: no
-step of the leaf concludes it, and no source case solved it): builds no (KU(h(xor(xor(~1, ~2), ~3)))
-at #7: KU(~1) is not explained: no source case of the leaf derives it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (attacker facts: nothing explains KU(h(xor(xor(~?2, ?3), ~?1))), needed at #14: no step of the leaf concludes it, and no source case solved it): builds no (KU(h(xor(xor(~1, ~2), ~3))) at #7: KU(~1) is not explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : Properties.noninjectiveagreementREADER := by
@@ -666,11 +641,8 @@ local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.
 
 /--
 error: 1 open leaf
-  1. not solved (attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step
-of the leaf concludes it, and no source case solved it): builds no (the step at #5 (isend): KU(~9)
-is not explained: no source case of the leaf derives it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step of the leaf concludes it, and no source case solved it): builds no (KU(senc(pair($1, ~4), ~9)) at #6: KU(~9) is not explained: no source case of the leaf derives it)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
@@ -695,16 +667,14 @@ open Tamalean.Core
 set_option maxRecDepth 8000
 
 /-! `secret_s` of the union gap, which Tamarin falsifies: the search identifies the two steps of
-`R` that take the name and chases the `Fr` premise of each, and the two `fr` steps that generate
-the name are not identified. -/
+`R` that take the name, and with them the `fr` steps that generate it (one provider for one
+premise).  The leaf is not solved: the attacker's `KU(~s)` is solved there only by a source case
+that records no derivation. -/
 
 /--
 error: 1 open leaf
-  1. not solved (supplies: the steps at #6 and #5 both take the fresh name ~?0): builds no (the
-step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which
-records no derivation)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (attacker facts: KU(~?0) at #2 was solved by the source case "R outputs it", which records no derivation): builds no (KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
@@ -748,11 +718,8 @@ solved only by an exposure case without a derivation.  And the model's `key_secr
 
 /--
 error: 1 open leaf
-  1. not solved (attacker facts: KU(~?0) at #2 was solved by the source case "Send outputs it",
-which records no derivation): builds no (the step at #2 (isend): unverifiable: KU(~0) at #2 was
-solved by the source case "Send outputs it", which records no derivation)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (attacker facts: KU(~?0) at #2 was solved by the source case "Send outputs it", which records no derivation): builds no (KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "Send outputs it", which records no derivation)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s := by
@@ -792,14 +759,14 @@ set_option maxHeartbeats 2000000
 
 /--
 error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5 to 9: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10 to 11: 4 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 12 to 13: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 14: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 15 to 18: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 19: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 20 to 26: the search finds a plan
-in all: 39 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+  fuel 5 to 8: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9 to 10: 4 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 11 to 12: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 13 to 14: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 15 to 16: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 17: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 18 to 26: the search finds a plan
+in all: 36 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -821,11 +788,11 @@ example : nonceSecrecyProperty := by
 /--
 error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 9: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 11 to 26: the search finds a plan
-in all: 14 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+  fuel 3 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 8: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10 to 26: the search finds a plan
+in all: 13 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -840,17 +807,15 @@ example :
 
 /--
 error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 8: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 9 to 11: 4 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 12: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 13: 6 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 14: 4 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 15 to 16: 5 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 17: 6 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 18: 7 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 19 to 22: 6 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 23 to 26: 7 open, 2 solved, 2 with a trace, 0 of them rejected
-in all: 115 open leaves, 29 solved, 29 with a trace, 0 of them rejected by the check
+  fuel 4 to 7: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 8 to 10: 4 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 11: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 12: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 13 to 14: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 15 to 16: 7 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 17 to 18: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 19 to 26: 7 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 126 open leaves, 31 solved, 31 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -858,16 +823,15 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7 to 12: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 13: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 14: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 15: 6 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 16 to 18: 4 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 19 to 20: 5 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 21: 6 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 22 to 26: 5 open, 2 solved, 2 with a trace, 0 of them rejected
-in all: 85 open leaves, 26 solved, 26 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 10: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 11: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 12 to 13: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 14: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 15 to 16: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 17: 6 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 18 to 26: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 95 open leaves, 31 solved, 31 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -925,21 +889,19 @@ projects.  Nor is the hash of the second, which he builds from it. -/
 /--
 error: 2 open leaves
   1. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  2. not solved (supplies: the step at #6 takes the fresh name ~?0 twice): builds no (the step at #6
-(Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  2. not solved (supplies: the step at #13 takes the fresh name ~?0 twice): builds no (the step at #13 (Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(m) @ #j) := by
   solved_table
 
 /--
-error:   fuel 0 to 10: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 11: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 12 to 13: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 14 to 26: 2 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 44 open leaves, 13 solved, 13 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 8: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10 to 11: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12 to 26: 2 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 46 open leaves, 15 solved, 15 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -983,26 +945,19 @@ search has no move for it, and the report of `certify` says that it is stuck the
 
 /--
 error: 2 open leaves
-  1. not solved (attacker facts: nothing explains KU(~?1), needed at #6: no step of the leaf
-concludes it, and no source case solved it): builds no (KU(~1) at #4: KU(~1) is not explained: no
-source case of the leaf derives it)
-  2. not solved (supplies: the step at #12 takes the fresh name ~?0 twice): builds no (the step at
-#12 (Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (attacker facts: nothing explains KU(~?1), needed at #12: no step of the leaf concludes it, and no source case solved it): builds no (KU(~1) at #4: KU(~1) is not explained: no source case of the leaf derives it)
+  2. not solved (supplies: the step at #18 takes the fresh name ~?0 twice): builds no (the step at #18 (Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j) := by
   solved_table
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails
-(supplies: the step at #12 takes the fresh name ~?0 twice)
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (supplies: the step at #18 takes the fresh name ~?0 twice)
   a known gap: no closer sees one `Fr` fact consumed at two premises of one step
-attack extraction: no trace could be built from this leaf: the step at #12 (Send): Send cannot fire:
-it consumes Fr(~0) 2 times, and the state has it 1 times (and none of the other 1 open leaf gives
-one)
-path from the goal (20 steps):
+attack extraction: no trace could be built from this leaf: the step at #18 (Send): Send cannot fire: it consumes Fr(~0) 2 times, and the state has it 1 times (and none of the other 1 open leaf gives one)
+path from the goal (21 steps):
   1. open the witness of (∃#1. K(pair(~?0, ~?0)) @ #1) → K(pair(~?0, ~?0)) @ #2
   2. K(pair(~?0, ~?0)) consumes KU(pair(~?0, ~?0)) from the state → KU(pair(~?0, ~?0)) at #2
   3. KU(pair(~?0, ~?0)) at #2 was logged earlier
@@ -1010,70 +965,69 @@ path from the goal (20 steps):
   5. Sent(~?0, ~?0) consumes Fr(~?0) from the state
   6. Sent(~?0, ~?0) consumes Fr(~?0) from the state
   7. `origin K` — the step that emitted K(pair(~?0, ~?0)) → isend at #2
-  8. `origin Sent` — the step that emitted Sent(~?0, ~?0) → Send at #0
-  9. KU(~?0) logged at #4 is known after it → KU(~?0) at #6
-  10. KU(~?0) logged at #5 is known after it → KU(~?0) at #8
-  11. `chase KU 1` — case-split the sources of KU(~?0) → case 2 of 3: Out(senc(pair(~?0, ~?0), ~?2))
-at #10, KU(~?2) at #11
-  12. `chase Out` — case-split the sources of Out(senc(pair(~?0, ~?0), ~?2)) → case 1 of 2: Send at
-#12
-  13. `collide 0` — the two consumers of Fr(~?0) coincide
-  14. #12 and #0 are one step: Out(senc(pair(~?4, ~?0), ~?2)) = Out(senc(pair(~?0, ~?1), ~?2)) →
-senc(pair(~?0, ~?0), ~?2) = senc(pair(~?0, ~?0), ~?2)
-  15. KU(~?0) logged at #4 and #5: one step, #4 = #5 → #4 = #5
-  16. `chase Key 1` — case-split the sources of Key(~?2) → Key at #13
-  17. `chase KU 1` — case-split the sources of KU(~?2) → Out(~?2) at #14
-  18. `chase Out 1` — case-split the sources of Out(~?2) → Leak at #15
-  19. `chase Fr 1` — case-split the sources of Fr(~?2) → fr at #16
-  20. `chase Fr 3` — case-split the sources of Fr(~?0) → fr at #17
+  8. KU(pair(~?0, ~?0)) logged at #3 and #6: one step, #3 = #6 → #3 = #6
+  9. `origin Sent` — the step that emitted Sent(~?0, ~?0) → Send at #0
+  10. KU(~?0) logged at #4 is known after it → KU(~?0) at #12
+  11. KU(~?0) logged at #5 is known after it → KU(~?0) at #14
+  12. `chase KU 1` — case-split the sources of KU(~?0) → case 2 of 3: Out(senc(pair(~?0, ~?0), ~?2)) at #16, KU(~?2) at #17
+  13. `chase Out` — case-split the sources of Out(senc(pair(~?0, ~?0), ~?2)) → case 1 of 2: Send at #18
+  14. `collide 0` — the two consumers of Fr(~?0) coincide
+  15. #18 and #0 are one step: Out(senc(pair(~?4, ~?0), ~?2)) = Out(senc(pair(~?0, ~?1), ~?2)) → senc(pair(~?0, ~?0), ~?2) = senc(pair(~?0, ~?0), ~?2)
+  16. the edges #21.0 → #18.1 and #9.0 → #0.1 are one edge: one provider for a premise, one consumer for a linear conclusion → #9 = #21
+  17. the edges #23.0 → #18.2 and #11.0 → #0.2 are one edge: one provider for a premise, one consumer for a linear conclusion → #11 = #23
+  18. KU(~?0) logged at #4 and #5: one step, #4 = #5 → #4 = #5
+  19. `chase Key 1` — case-split the sources of Key(~?2) → Key at #24
+  20. `chase KU 1` — case-split the sources of KU(~?2) → Out(~?2) at #26
+  21. `chase Out 1` — case-split the sources of Out(~?2) → Leak at #27
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #4 = #5  KU(~?0)
-    ⤷ before #8  [KU(~?0) ?]
-    ⤷ before #6  [KU(~?0)]
+    ⤷ before #14  [KU(~?0) ?]
+    ⤷ before #12  [KU(~?0)]
     ⤷ before #3
-■ #15  Leak
+■ #9 = #21  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0) ?]
+■ #11 = #23  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0) ?]
+■ #25  fr
+    actions:  FreshBuiltin(~?2)
+    ⤷ before #24  [Fr(~?2)]
+■ #27  Leak
     consumes: Key(~?2)
     actions:  Leaked(~?2)
-    ⤷ before #14  [Out(~?2)]
-■ #16  fr
-    actions:  FreshBuiltin(~?2)
-    ⤷ before #13  [Fr(~?2)]
-■ #17  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #0  [Fr(~?0)]
-■ #3  KU(pair(~?0, ~?0))
+    ⤷ before #26  [Out(~?2)]
+■ #3 = #6  KU(pair(~?0, ~?0))
     ⤷ before #2  [KU(pair(~?0, ~?0))]
-■ #6  ?
+■ #12  ?
     in state: KU(~?0)
-■ #13  Key
+■ #24  Key
     consumes: Fr(~?2)
     actions:  Key(~?2)
     ⤷ before #0  [Key(~?2)]
-■ #14  ?
+■ #26  ?
     in state: Out(~?2)
-    ⤷ before #11  [KU(~?2)]
-■ #0 = #12  Send
+    ⤷ before #17  [KU(~?2)]
+■ #0 = #18  Send
     consumes: Key(~?2), Fr(~?0)
     actions:  Sent(~?0, ~?0)
-    ⤷ before #10  [Out(senc(pair(~?0, ~?0), ~?2))]
+    ⤷ before #16  [Out(senc(pair(~?0, ~?0), ~?2))]
 ■ #2  isend
     consumes: KU(pair(~?0, ~?0))
     actions:  K(pair(~?0, ~?0))
-■ #11  ?
+■ #17  ?
     in state: KU(~?2)
-    ⤷ before #8  [KU(~?0) ?]
-■ #10  ?
+    ⤷ before #14  [KU(~?0) ?]
+■ #16  ?
     in state: Out(senc(pair(~?0, ~?0), ~?2))
-    ⤷ before #8  [KU(~?0) ?]
-■ #8  ?
+    ⤷ before #14  [KU(~?0) ?]
+■ #14  ?
     in state: KU(~?0)
-constraints: (∀#9. (#5 ≮ #9 ∨ #9 ≮ #8)); (∀#7. (#4 ≮ #7 ∨ #7 ≮ #6)); (∃#1. K(pair(~?0, ~?0)) @ #1)
+constraints: (∀#15. (#5 ≮ #15 ∨ #15 ≮ #14)); (∀#13. (#4 ≮ #13 ∨ #13 ≮ #12)); (∃#1. K(pair(~?0, ~?0)) @ #1)
 1 other open leaf, in the search's order:
-  - the chase bound withholds KU(~?1) at #6: facts of its shape were chased 2 times on this path
-already (chaseBound = 2)
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
-<n>`/`close_suffix`, or `refute`.)
+  - the chase bound withholds KU(~?1) at #12: facts of its shape were chased 2 times on this path already (chaseBound = 2)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
 example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j) := by
@@ -1118,17 +1072,18 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
   solved_table
 
 /--
-error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a
-trace of the model that violates the lemma
-attack trace (8 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
-  1. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
-  2. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
-  3. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
-  4. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
-  5. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
-  6. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  7. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (10 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  2. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
+  3. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  4. fr: [] --[FreshBuiltin(~3)]-> [Fr(~3)]
+  5. gen_fresh: [Fr(~3)] --[KU(~3)]-> [KU(~3)]
+  6. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
+  7. isend: [KU(~3)] --[K(~3)]-> [In(~3)]
+  8. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  9. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
 -/
 #guard_msgs in
 example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by

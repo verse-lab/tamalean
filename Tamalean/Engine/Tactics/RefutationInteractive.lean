@@ -537,6 +537,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
   | .solvePremise t l =>
       return mkAppN (mkConst ``Reduction.solvePremise) #[sc.sig, timeE t, natE l]
+  | .solveAction s A => do
+      return mkAppN (mkConst ``Reduction.solveAction) #[sc.sig, timeE s, ← actE sc A]
   | .edgeUnique e₁ e₂ =>
       let edgeE := fun (e : Nat × Nat × Nat × Nat) =>
         mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TimeMetaId)
@@ -1254,7 +1256,7 @@ def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax)
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr))
 
-/-- Targeted `origin`: `actionOrigin` on the observed action named `a`. -/
+/-- Targeted `origin`: `solveAction` on the observed action named `a`, at its slot. -/
 def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
@@ -1262,8 +1264,8 @@ def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let refsExpr ← elabRefs registry refsStx?
-    let (A, _) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
-    let rExpr ← mkAppM ``Reduction.actionOrigin #[A]
+    let (A, slot) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
+    let rExpr := mkAppN (mkConst ``Reduction.solveAction) #[sig, slot, A]
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr))
 
@@ -1872,7 +1874,7 @@ syntax (name := chaseStx)
   "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
 
 /-- `origin A [n] [using refs]` — find the step that emitted the observed action named `A` (the
-`n`-th such action, when there are several) (`actionOrigin`). -/
+`n`-th such action, when there are several) (`solveAction`). -/
 syntax (name := originStx)
   "origin " colGt ident (ppSpace colGt num)? (" using " term)? : tactic
 

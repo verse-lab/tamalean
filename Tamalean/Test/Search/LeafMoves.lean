@@ -20,8 +20,8 @@ each, a lemma on a small model whose search needs it, and the move on a small co
 * **a negated ordering the context leaves open** (`splitNotBefore`): the trace's layout reads
   the orderings, and no negated one.  On `Apart` one lemma is false, with an attack in the
   order the split gives, and one holds, by the split;
-* **an action observed at a step that is none of its instance's** (`actionOriginAt` at a slot
-  that has a rule, which gives the step a second instance, merged with the first):
+* **an action observed at a step that is none of its instance's** (`solveAction` at a slot
+  that has a node: a case per action of the node, with the equations of their arguments):
   MinimalPSK's `b2Send` logs `Honest` twice, and an `Honest(C)` observed there is one of the
   two;
 * **an equation whose sides differ once the definitions are substituted** (`decomposeTermEq`
@@ -301,11 +301,11 @@ parameters, and the leaf is the trace with one `R` step. -/
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (6 steps; ~n is a fresh name, $c a public name):
-  0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
-  1. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
-  2. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+  2. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
   3. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
-  4. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  4. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
   5. R: [Fr(~0), In(~2)] --[Act(~0)]-> []
 -/
 #guard_msgs in
@@ -359,17 +359,16 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 set_option maxHeartbeats 400000 in
 set_option maxRecDepth 8000 in
 /-- `Honest(C)` is observed at the step that logs `Secret(A, B, s)`.  That step is a `b2Send`
-or an `a2Receive`, which log `Honest` of both agents: `C` is `A` or `B`.  The origin of
-`Honest(C)` at the step gives it a second instance for each of the two, which the eager merge
-of the instances of one step identifies with the first (`conclusionEq` here, since the rule's
-conclusions have every parameter), and each case closes on one of the two negated equations.
-Without that origin the search ends with nothing left to do, at a leaf that leaves `C` open
+or an `a2Receive`, which log `Honest` of both agents: `C` is `A` or `B`.  `solveAction` on
+`Honest(C)` at the step, a node, has a case for each of the two `Honest` actions of the node,
+with the equation of `C` and its agent, and each case closes on one of the two negated
+equations.  Without it the search ends with nothing left to do, at a leaf that leaves `C` open
 and whose trace is no attack. -/
 theorem honest_one_of_two :
     tamarinProperty All A B s C #i. Secret(A, B, s) @ #i & Honest(C) @ #i
       ==> (C = A) | (C = B) := by
   refute_enter
-  guard_plan_steps "actionOriginAt"
+  guard_plan_steps "solveAction"
   certify_leaf
 
 /-! On a small context: the actions an instance brought are its node's (`ownActions`). -/
@@ -389,13 +388,14 @@ private def stepTags (ctx : Ctx S) : List String × List String :=
   (equations.map reductionTag, origins.map reductionTag)
 
 /-! An action of the instance has no move.  `Honest(?9)`, observed at the step, is none of its
-actions: the rule logs `Honest` twice, so its origin is taken at the step.  `Secret(?7, ?8, ?9)`
-can only be the one `Secret` the instance logs, and is equated with it. -/
+actions: the rule logs `Honest` twice, so it is solved at the step (`solveAction`, a case per
+action of the node).  `Secret(?7, ?8, ?9)` can only be the one `Secret` the instance logs, and is
+equated with it. -/
 #guard stepTags responder == ([], [])
 #guard stepTags (.observed (.ProtoAction .Honest [mv 9]) ⟨0⟩ :: responder) ==
-  ([], ["actionOriginAt"])
+  ([], ["solveAction"])
 #guard stepTags (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ :: responder) ==
-  (["instanceEq"], ["actionOriginAt"])
+  (["instanceEq"], ["solveAction"])
 
 end Tamalean.Test.Search.LeafMoves.Minimal
 

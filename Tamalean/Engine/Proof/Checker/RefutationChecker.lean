@@ -13,6 +13,7 @@ import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Proof.Checker.Refutation
 import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Proof.Checker.Edges
+import Tamalean.Engine.Proof.Checker.Exploit
 import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.RegistryEvidence
@@ -285,21 +286,23 @@ projection matching is valid, its bindings instantiate the rule evidence;
 otherwise the rule parameters are freshened and per-argument equations relate
 `ap` to `A`.  The actual emitter cannot clash with `A`, so it is among these
 candidates. -/
-def actionOriginBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
+def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   let off := max (metaCeil A.metas) (ctxTermCeil ctx)
   registry.rules.flatMap fun lr =>
     lr.rule.actions.filterMap fun ap =>
       if registry.theory.clashAction ap A then none
       else some <|
-        (match if sharpActionGate registry A then matchActionPat ap A [] else none with
-          | some σ => matchedRuleBody lr σ off slot
-          | none => actionConditionalBody lr ap A off slot)
+        withExploit registry
+          (match if sharpActionGate registry A then matchActionPat ap A [] else none with
+            | some σ => matchedRuleBody lr σ off slot
+            | none => actionConditionalBody lr ap A off slot) (ctxSlotCeil ctx)
         ++ ctx
 
 /-- The `actionOrigin A` reduction: needs an `observed A slot`; branches over the
 emitter rules (`actionOriginBranches`). -/
-def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def checkActionOriginReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig)
     (A : GActionPattern Sig) : Option (List (Ctx Sig)) :=
   match (ctx.expand.filterMap fun c => match c with
           | .formula (.atom true (.action A' slot)) =>
@@ -309,10 +312,33 @@ def checkActionOriginReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   | some slot => some (actionOriginBranches registry ctx A slot)
 
 /-- The `actionOriginAt A slot` reduction: needs `observed A slot` in the context. -/
-def checkActionOriginAtReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def checkActionOriginAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig)
     (A : GActionPattern Sig) (slot : TimeMetaId) : Option (List (Ctx Sig)) :=
   if ctx.expand.contains (Constraint.observed A slot) then
     some (actionOriginBranches registry ctx A slot)
+  else none
+
+/-- **The cases of `solveAction s A` at a slot with the node `n`**: one per action of the node
+that does not clash with `A`, with the equations of the two's arguments that are not trivial.
+Tamarin unifies an action goal at a node with a rule with one of the node's actions
+(`solveAction`, `Theory/Constraint/Solver/Goals.hs`). -/
+def nodeActionBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Node Sig)
+    (A : GActionPattern Sig) : List (Ctx Sig) :=
+  n.actions.filterMap fun a =>
+    if registry.theory.clashAction a A then none
+    else (actionArgEquations a A).map fun eqs =>
+      (eqs.filter fun e => e.1 != e.2).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx
+
+/-- **The `solveAction s A` reduction**: needs `observed A s` in the context's expansion.  At a
+slot where the context records a node, the cases are the node's actions that can be `A`
+(`nodeActionBranches`); at a slot without one, the rules' (`actionOriginBranches`). -/
+def checkSolveActionReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig) (s : TimeMetaId) (A : GActionPattern Sig) : Option (List (Ctx Sig)) :=
+  if ctx.expand.contains (Constraint.observed A s) then
+    match (nodesAt ctx s).head? with
+    | some n => some (nodeActionBranches registry ctx n A)
+    | none => some (actionOriginBranches registry ctx A s)
   else none
 
 /-- Conditional evidence for a non-projectable producer.  Every source-rule
@@ -344,7 +370,7 @@ available before `p`, following the rule identity and side conditions (with an
 additional linear view for `Fr`).  If directional projection matching fails, the
 rule parameters are freshened and argument equations relate the structured
 conclusion to the open query. -/
-def producerBranches (registry : GRuleRegistry Sig)
+def producerBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   let off := max (metaCeil F.metas) (ctxTermCeil ctx)
@@ -354,9 +380,10 @@ def producerBranches (registry : GRuleRegistry Sig)
       if registry.theory.clashFact fp F then none
       else some <|
         Constraint.ltIdx p slot ::
-        (match if sharpFactGate registry F then matchFactPat fp F [] else none with
-          | some σ => matchedRuleBody lr σ off p
-          | none => producerConditionalBody lr fp F off p)
+        withExploit registry
+          (match if sharpFactGate registry F then matchFactPat fp F [] else none with
+            | some σ => matchedRuleBody lr σ off p
+            | none => producerConditionalBody lr fp F off p) (ctxSlotCeil ctx + 1)
         ++ ctx
 
 /-! Focused producer computations: ordinary premises become `factInState`, and
@@ -374,7 +401,8 @@ def refinedSourceBranches (ctx : Ctx Sig) (querySlot : TimeMetaId)
 refinement's finite source cases, when it gives some for `ctx`, read through its expansion
 (`Ctx.sourceView`); otherwise the immediate rules selected by `resolveSources refs F`
 (`producerBranches`). -/
-def producerCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+def producerCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   match (registry.resolveSources refs F).refined with
   | some refined =>
@@ -386,7 +414,7 @@ def producerCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
 /-- The `producer F` reduction needs an exact `factInState F slot`, the first of the context's
 expansion (`Ctx.expand`): one of the context, or of the loose record of one of its nodes.  Its
 cases are `producerCases`. -/
-def checkProducerReduction (registry : GRuleRegistry Sig)
+def checkProducerReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) : Option (List (Ctx Sig)) :=
   match consumedSlot? F ctx.expand with
@@ -397,7 +425,7 @@ def checkProducerReduction (registry : GRuleRegistry Sig)
 the context's expansion, whichever of the occurrences of `F` it is.  The cases are those of
 `checkProducerReduction`, with `slot` as the consuming slot: every fact the context places in a
 state has them. -/
-def checkProducerAtReduction (registry : GRuleRegistry Sig)
+def checkProducerAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : Option (List (Ctx Sig)) :=
   if ctx.expand.contains (Constraint.factInState F slot) then
@@ -411,8 +439,8 @@ position `k`; the case records its node, side conditions and actions as `produce
 (`matchedRuleBody` where `fp` matches onto `P`, else `producerConditionalBody` with the equations
 of the two), and the edge from conclusion `k` of `#p` to premise `l` of `#t`, which orders `#p`
 before `#t`. -/
-def solvePremiseBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (P : GFactPattern Sig)
-    (t : TimeMetaId) (l : Nat) : List (Ctx Sig) :=
+def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig) (P : GFactPattern Sig) (t : TimeMetaId) (l : Nat) : List (Ctx Sig) :=
   let off := max (metaCeil P.metas) (ctxTermCeil ctx)
   let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
   registry.rules.flatMap fun lr =>
@@ -420,15 +448,16 @@ def solvePremiseBranches (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (P : GFa
       if registry.theory.clashFact fp P then none
       else some <|
         Constraint.edge p k t l ::
-        (match if sharpFactGate registry P then matchFactPat fp P [] else none with
-          | some σ => matchedRuleBody lr σ off p
-          | none => producerConditionalBody lr fp P off p)
+        withExploit registry
+          (match if sharpFactGate registry P then matchFactPat fp P [] else none with
+            | some σ => matchedRuleBody lr σ off p
+            | none => producerConditionalBody lr fp P off p) (ctxSlotCeil ctx + 1)
         ++ ctx
 
 /-- **The `solvePremise t l` reduction**: the first node the context records at `t` has a
 premise at position `l`; its cases are `solvePremiseBranches`. -/
-def checkSolvePremiseReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : TimeMetaId)
-    (l : Nat) : Option (List (Ctx Sig)) :=
+def checkSolvePremiseReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Option (List (Ctx Sig)) :=
   match (nodesAt ctx t).head? with
   | some n =>
       match n.premise? l with
@@ -870,6 +899,7 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   | .nodeEq s t => checkNodeEqReduction ctx s t
   | .solvePremise t l => checkSolvePremiseReduction registry ctx t l
   | .edgeUnique e₁ e₂ => checkEdgeUniqueReduction ctx e₁ e₂
+  | .solveAction s A => checkSolveActionReduction registry ctx s A
   | .splitNotBefore i j => checkSplitNotBeforeReduction ctx i j
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none

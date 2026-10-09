@@ -293,19 +293,17 @@ example (h : Lemmas.secret_s) : False := secret_s_attack h
 /-!
 `certify` does not prove it either.  The model's default sources are the exposure analysis's
 (below), whose one case for the attacker's `KU(~s)` is that `R` sent `~s ++ 'a'`.  That is what
-happens in the attack, and nothing contradicts it: the search ends with no move left.  The leaf
-it ends at is not solved: the search identifies the two steps of `R` that take the name, and
-chases the `Fr` premise of each, so two `fr` steps generate the name, which it does not identify
-(the solved check's condition on supplies); the report says that it is stuck there.  It reports
-no attack: a trace is built from the derivations the source cases record, and this case records
-none (the derivation is the union deconstruction and a `coerce`).  The attack above is supplied
-by hand.
+happens in the attack, and nothing contradicts it: the search ends with no move left.  It
+identifies the two steps of `R` that take the name, and with them the `fr` steps that generate it
+for each (one provider for one premise).  It reports no attack: a trace is built from the
+derivations the source cases record, and this case records none (the derivation is the union
+deconstruction and a `coerce`); the report says so.  The attack above is supplied by hand.
 -/
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (supplies: the steps at #6 and #5 both take the fresh name ~?0)
-  outside the fragment the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
-attack extraction: no trace could be built from this leaf: the step at #2 (isend): unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
+error: certify: unverifiable: KU(~?0) at #2 was solved by the case "R outputs it" of the source refinement for KU(?0) (#1 of the 1 in use), which records no derivation
+  no trace can be built from this leaf, and it is no attack
+attack extraction: no trace could be built from this leaf: KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in
 set_option maxRecDepth 8000 in

@@ -3,6 +3,7 @@ import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Checker.ExploitSound
 
 /-!
 # Where a `KD` comes from: the proofs
@@ -28,7 +29,8 @@ rest of the context, under the one valuation.
 * `chainStepBranches_extends`: by cases on the chain.  It ends at its start, and the equations
   between the parts of its two ends hold (`unifyParts_sound`); or its first step is a step of a
   deconstruction rule of the registry, whose record holds there with the rule's parameters
-  renamed above the context's metavariables.  It needs no fact about the registry.
+  renamed above the context's metavariables, and the step's `KU` premises are logged before it
+  (`withExploit_extends`, at the slots after the step's).  It needs no fact about the registry.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -263,8 +265,9 @@ value, and the valuation is the same; or its first step is an instance of a deco
 of the registry, the new slot is that step and the new metavariables its parameters.  The two
 valuations agree below the context's ceilings.  No fact about the registry is needed: a chain's
 steps are of deconstruction rules by what a chain is. -/
-theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {ctx : Ctx Sig} {t u : Sig.GTermPattern}
+theorem chainStepBranches_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    {ctx : Ctx Sig} {t u : Sig.GTermPattern}
     {c s : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (hmem : Constraint.kdChain t c u s ∈ ctx) :
     ∃ ctx' ∈ chainStepBranches registry ctx t c u s, ∃ tv' iv',
@@ -364,36 +367,77 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) {dt : GDetailed
       obtain ⟨eqs, heqs, hsound⟩ := unifyParts_sound registry.theory tv' heq
       obtain ⟨_, hsteps⟩ := id htr
       obtain ⟨s₁, _, hpre, htrans⟩ := hsteps.decompose hj
+      -- the step's record, with its `KU` premises logged before it at the slots after `#d`
+      have hrec := stepRecord_holds (π := π) registry htr _ _ tv' iv' hj hivd (fun y _ => by
+          rw [htv', toSubstOffset_eval_meta])
+      have hrecSlots : ∀ x ∈ stepRecord (dt[j]'hj).lawfulRule
+          (Bindings.toSubstOffset ([] : Bindings Sig) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩,
+          ∀ y ∈ x.timeMetas, y.val < ctxSlotCeil ctx + 1 := by
+        intro x hx y hy
+        simp only [stepRecord, List.mem_cons, List.mem_map] at hx
+        rcases hx with rfl | ⟨_, _, rfl⟩ <;>
+          simp only [Constraint.timeMetas, List.mem_singleton] at hy <;> subst hy <;>
+          exact Nat.lt_succ_self _
+      obtain ⟨iv'', hagree, hex⟩ := withExploit_extends registry htr hπ hrec hrecSlots
+      -- the slots of the branch other than the exploitation's are below `#d + 1`
+      have hcl : c.val < ctxSlotCeil ctx :=
+        slot_lt_ctxSlotCeil hmem (by simp [Constraint.timeMetas])
+      have hsl : s.val < ctxSlotCeil ctx :=
+        slot_lt_ctxSlotCeil hmem (by simp [Constraint.timeMetas])
+      have hmove : ∀ x : Constraint Sig, (∀ y ∈ x.timeMetas, y = c ∨ y.val = ctxSlotCeil ctx ∨
+          y = s) → x.holds registry dt tv' iv' π → x.holds registry dt tv' iv'' π :=
+        fun x hy h => (Constraint.holds_congr_iv registry dt tv' x fun y hy' => hagree y (by
+          rcases hy y hy' with rfl | h | rfl <;> omega)).mpr h
       refine ⟨_, List.mem_append_right _ (List.mem_filterMap.mpr
-        ⟨(dt[j]'hj).lawfulRule, htrans.rule_mem, by simp only [hdes, heqs]; rfl⟩), tv', iv',
-        htv, hiv, ?_⟩
+        ⟨(dt[j]'hj).lawfulRule, htrans.rule_mem, by simp only [hdes, heqs]; rfl⟩), tv', iv'',
+        htv, fun x hx => by rw [hagree x (by omega)]; exact hiv x hx, ?_⟩
       intro x hx
       simp only [chainNode, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
         List.mem_map] at hx
       rcases hx with ((((rfl | rfl) | hx) | ⟨e, he, rfl⟩) | rfl) | hx
       · -- the chain's start comes before the step
+        refine hmove _ (fun y hy => ?_) ?_
+        · simp [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
+          rcases hy with rfl | rfl
+          · exact .inl rfl
+          · exact .inr (.inl rfl)
         simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
         rw [hivc, hivd, hi]
         exact hij
       · -- and the step before the stop
+        refine hmove _ (fun y hy => ?_) ?_
+        · simp [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
+          rcases hy with rfl | rfl
+          · exact .inr (.inl rfl)
+          · exact .inr (.inr rfl)
         simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
         rw [hivd, hivs]
         exact Nat.lt_of_le_of_lt rest.le hks
-      · -- the step's record
-        exact stepRecord_holds registry htr _ _ tv' iv' hj hivd (fun y _ => by
-          rw [htv', toSubstOffset_eval_meta]) x hx
-      · simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+      · -- the step's record, and its `KU` premises logged before it
+        exact hex x hx
+      · refine hmove _ (fun y hy => ?_) ?_
+        · simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
+        simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
         exact hsound e he
       · -- the chain goes on from the step's conclusion
+        refine hmove _ (fun y hy => ?_) ?_
+        · simp only [Constraint.timeMetas, List.mem_cons, List.not_mem_nil, or_false] at hy
+          rcases hy with rfl | rfl
+          · exact .inr (.inl rfl)
+          · exact .inr (.inr rfl)
         simp only [Constraint.holds, GTermPattern.evalT, hrenT, hconcl, hu', hivs]
         rw [hivd]
         exact ⟨k, rest, hks⟩
-      · exact henv' x hx
+      · exact (Constraint.holds_congr_iv registry dt tv' x fun y hy => hagree y
+          (Nat.lt_succ_of_lt (slot_lt_ctxSlotCeil hx hy))).mpr (henv' x hx)
 
 /-- **`chainStep` is sound on every trace of the registry**: a context realized on it, with a
 chain, stays realized in one of the cases of the chain's first step
 (`chainStepBranches_extends`). -/
-theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig)
+theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
     (ctxs : List (Ctx Sig))
@@ -408,7 +452,7 @@ theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig)
   simp only [List.contains_iff_mem] at hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr henv hg
+  obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr hπ henv hg
   exact ⟨ctx', hctx', tv', iv', π, hπ, h⟩
 
 end Tamalean.Core.Refutation.Checker

@@ -9,10 +9,11 @@ the second kind may leave out the cases the criteria rule out, and only the tact
 over non-redundant traces may use it.  What is checked here, in the model whose one rule sends
 `h('c')` (`FreshNames`):
 
-* the lemma `K(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j`, over non-redundant traces.  With the model's
-  derived sources `certify` fails on it: they are sound over every trace, so `KU(h('c'))` has the
-  case that the attacker received `h('c')`, which the fresh-names criterion rules out and nothing
-  in the leaf contradicts;
+* the lemma `K(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j`, over non-redundant traces.  The model's
+  derived sources are sound over every trace, so `KU(h('c'))` has the case that the attacker
+  received `h('c')`, which the fresh-names criterion rules out.  `certify` proves the lemma with
+  them: the `KU(h('c'))` that the sending step logs before it is solved by the rules that log it,
+  and the forbidden pattern closes the `coerce`;
 * the source `hcByConstruction`: the attacker's knowledge of `h('c')` comes from its
   construction, from `KU('c')`.  Tamarin solves the `KU` goal by `c_h` alone.  Its certificate
   over the traces the model's criteria keep (`hcByConstruction_soundOn`), from the fresh-names
@@ -24,7 +25,7 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
   hypothesis of `checkLeafPlan_sound_all` stands between the check and a false theorem;
   `checkLeafPlan_sound` applies, with the certificate above;
 * registered as the model's `DefaultSourcesUnderCriteria`, it is used by bare `certify`, which
-  now proves the lemma, and by the step tactics; a `using` clause takes it too;
+  proves the lemma by it, and by the step tactics; a `using` clause takes it too;
 * `certify_all_traces` does not use it, and refuses it in a `using` clause, by name; the lemma is
   false over every trace, with a trace the kernel checks;
 * a trace built from a leaf the source's case explains: the case's recorded derivation runs as
@@ -58,43 +59,26 @@ private abbrev sentHc : TraceFormula S :=
 
 The model's derived sources are sound over every trace, so `KU(h('c'))` has two cases: the
 attacker received `h('c')` from the protocol, or built it.  The first is what the fresh-names
-criterion rules out, and the search over non-redundant traces has nothing to close it by: the
-case names no `KD(h('c'))`, which the forbidden pattern `kdFresh` reads.  The trace built from
-the leaf, a non-redundant one, builds `h('c')` from `'c'` and is no attack.  The report says
-that the search is stuck: the negated lemma's universal is guarded by `KU`, which the solved
-check does not decide, and the search has no move for it. -/
+criterion rules out, and the case names no `KD(h('c'))`, which the forbidden pattern `kdFresh`
+reads.  But the sending step has logged `KU(h('c'))` before it since its node was added (the
+exploitation of its premise), and the search solves that logging by the rules that log a `KU`
+(`solveAction`), as Tamarin solves a `KU` goal whose deconstruction the criteria forbid: the
+`coerce` reads `KD(h('c'))`, which `kdFresh` closes, `pub` and `gen_fresh` a name, and `ku_h`
+has `KU('c')` logged before it, against the negated consequent.  So `certify` proves the lemma
+with the derived sources. -/
 
-/--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails
-(formulas: (∀#1. ¬KU($c) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's
-construction adds log such actions, and the leaf does not record them)
-  outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU`
-(or the built-in `Fresh`)
-attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the
-formula: no step satisfies (∃#0. (K(h($c)) @ #0 ∧ (∀#1. ¬KU($c) @ #1)))
-path from the goal (4 steps):
-  1. K(h($c)) consumes KU(h($c)) from the state → KU(h($c)) at #0
-  2. `origin K` — the step that emitted K(h($c)) → isend at #0
-  3. `chase KU 1` — case-split the sources of KU(h($c)) → case 1 of 2: Out(h($c)) at #2
-  4. `chase Out` — case-split the sources of Out(h($c)) → Publish at #3
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #3  Publish
-    ⤷ before #2  [Out(h($c))]
-■ #2  ?
-    in state: Out(h($c))
-    ⤷ before #0  [KU(h($c))]
-■ #0  isend
-    consumes: KU(h($c))
-    actions:  K(h($c))
-constraints: (∀#1. ¬KU($c) @ #1)
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
-<n>`/`close_suffix`, or `refute`.)
--/
-#guard_msgs in
 set_option maxRecDepth 8000 in
-example : ModuloTheory.HoldsNonRedundant registry sentHc := by
+theorem sent_hc_derived : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify
+
+set_option maxRecDepth 8000 in
+/-- Its plan: the sending step (`solveAction`), the derived sources' cases of its `KU(h('c'))`
+(`producer`), one closed by solving the logging by the rules (`solveAction`), the other by
+`KU('c')` logged (`kuLog`). -/
+example : ModuloTheory.HoldsNonRedundant registry sentHc := by
+  refute_enter
+  guard_plan_exactly "solveAction" "producer" "solveAction" "kuLog"
+  certify_leaf
 
 /-! ## The source -/
 
@@ -367,8 +351,8 @@ theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
     [("Publish", []), ("irecv", [hc]), ("coerce", [hc]), ("isend", [hc])]
 
 set_option maxRecDepth 8000 in
-/-- Without a `using` clause, `certify_all_traces` searches in the `DefaultSources`, and fails as
-`certify` failed above. -/
+/-- Without a `using` clause, `certify_all_traces` searches in the `DefaultSources`, and fails: the
+lemma is false over every trace. -/
 example : True := by
   fail_if_success
     have : ModuloTheory.Holds registry sentHc := by
@@ -450,9 +434,9 @@ that violates the lemma's formula and passes the built-in redundancy criteria
 these are the model's criteria: they are unless the model has an equational builtin or criteria of
 its own
 attack trace (4 steps; ~n is a fresh name, $c a public name):
-  0. Publish: [] --[]-> [Out(h($c))]
-  1. pub: [] --[KU($c)]-> [KU($c)]
-  2. ku_h: [KU($c)] --[KU(h($c))]-> [KU(h($c))]
+  0. pub: [] --[KU($c)]-> [KU($c)]
+  1. ku_h: [KU($c)] --[KU(h($c))]-> [KU(h($c))]
+  2. Publish: [] --[]-> [Out(h($c))]
   3. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
 -/
 #guard_msgs in

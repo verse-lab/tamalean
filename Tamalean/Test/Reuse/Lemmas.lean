@@ -298,8 +298,9 @@ theorem noninjective_agreement_B_by_reuse :
   certify with [firstMessageKU]
 
 set_option maxRecDepth 8000 in
-/-- The same proof, checked to send the responder's received first message (`inLog`) once the
-lemma is seeded, and not before: the sent message's `KU` is what the lemma's guard matches. -/
+/-- The same proof, with no step that sends the responder's received first message (`inLog`),
+the lemma seeded or not: its sending step and the `KU` the lemma's guard matches are there from
+the moment the responder's node is added (the exploitation of its `In` premise). -/
 example :
     tamarinProperty
       All A B t #i.
@@ -309,7 +310,7 @@ example :
   refute_enter
   guard_plan_lacks "inLog"
   reuse [firstMessageKU]
-  guard_plan_steps "inLog"
+  guard_plan_lacks "inLog"
   certify_leaf
 
 #print axioms leak_needs_reveal
