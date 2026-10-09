@@ -290,8 +290,11 @@ private def elementFormula : TraceFormula S :=
   tamarinFormula All a b #k #i.
     Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i
 
-/-- The file's lemma, as the reader states it: over every trace. -/
-example : Lemmas.element_before_union = ModuloTheory.Holds registry elementFormula := rfl
+/-- The file's lemma, as the reader states it: over every trace, against the full attacker, as it
+states every lemma.  The traces below are traces of the registry's attacker, and so of the full
+one. -/
+example : Lemmas.element_before_union =
+    ModuloTheory.Holds registry.withDestructorConstructions elementFormula := rfl
 
 /-- **Over every trace the lemma is false**, although Tamarin verifies it: the attacker coerces
 the union he received. -/
@@ -342,7 +345,8 @@ private def publicFormula : TraceFormula S :=
   tamarinFormula All a b #k #i.
     Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i
 
-example : Lemmas.public_element_before_union = ModuloTheory.Holds registry publicFormula := rfl
+example : Lemmas.public_element_before_union =
+    ModuloTheory.Holds registry.withDestructorConstructions publicFormula := rfl
 
 set_option maxRecDepth 8000 in
 /-- The public element too, which needs no sort from the rule: the first split gives it. -/
@@ -459,13 +463,15 @@ private def instanceFormula : TraceFormula S :=
       (.action (.KU (.func .mun [.concrete (.const "x"), .concrete (.const "y")])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩))))
 
-example : Lemmas.part_before_union_instance = ModuloTheory.Holds registry instanceFormula := rfl
+example : Lemmas.part_before_union_instance =
+    ModuloTheory.Holds registry.withDestructorConstructions instanceFormula := rfl
 
 /-- The formula of `part_before_union`. -/
 private def partFormula : TraceFormula S :=
   tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i
 
-example : Lemmas.part_before_union = ModuloTheory.Holds registry partFormula := rfl
+example : Lemmas.part_before_union =
+    ModuloTheory.Holds registry.withDestructorConstructions partFormula := rfl
 
 /-- The instance is false over every trace, as Tamarin finds. -/
 theorem part_before_union_instance : ¬ Lemmas.part_before_union_instance := by
@@ -495,8 +501,10 @@ private theorem instance_of_part {dt : GDetailedTrace S}
 
 /-- **The lemma Tamarin verifies is false**, over every trace… -/
 theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>
-  part_before_union_instance ((ModuloTheory.holds_iff registry _).mpr fun dt htr hfu =>
-    instance_of_part ((ModuloTheory.holds_iff registry _).mp h dt htr hfu))
+  part_before_union_instance
+    ((ModuloTheory.holds_iff registry.withDestructorConstructions _).mpr fun dt htr hfu =>
+      instance_of_part
+        ((ModuloTheory.holds_iff registry.withDestructorConstructions _).mp h dt htr hfu))
 
 /-- …and over the non-redundant ones. -/
 theorem part_before_union_nonRedundant :

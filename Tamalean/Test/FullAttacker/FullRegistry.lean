@@ -63,13 +63,18 @@ example : ¬ registry.withDestructorConstructions.ConstructorOnly :=
 example : ModuloTheory.equations registry.withDestructorConstructions =
     ModuloTheory.equations registry := rfl
 
+/-- `executable` against the registry's attacker, by the trace `certify` builds. -/
+theorem executable_registry :
+    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+  certify
+
 /-- **`executable` holds against the full attacker**: the trace `certify` built for the registry is
-a trace of the full registry. -/
+a trace of the full registry.  The inclusion is applied by hand here; on the lemma stated against
+the full attacker, `certify` applies it itself (`CertifiedProofs.executable`). -/
 theorem executable_full :
     ModuloTheory.Sat registry.withDestructorConstructions
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
-  ModuloTheory.sat_withDestructorConstructions_of_sat
-    Tamalean.Examples.Minimal.CertifiedProofs.executable
+  ModuloTheory.sat_withDestructorConstructions_of_sat executable_registry
 
 end MinimalPSK
 

@@ -55,7 +55,9 @@ def secretFormula : TraceFormula protocolSig :=
   .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Secret [.metaVar ⟨0⟩]) ⟨0⟩)
     (.neg (.exT ⟨1⟩ (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)))))
 
-example : Lemmas.secret_s = ModuloTheory.Holds registry secretFormula := rfl
+/-- The reader states it against the full attacker of the model. -/
+example : Lemmas.secret_s =
+    ModuloTheory.Holds registry.withDestructorConstructions secretFormula := rfl
 
 /-! ## The invariant -/
 
@@ -231,8 +233,11 @@ model's equations, the lemma that Tamarin falsifies holds. -/
 theorem secret_s_before : ModuloTheory.Holds registry₀ secretFormula :=
   ModuloTheory.holds_of_checker registry₀ secret_s_checker
 
-/-- With the rule it is false (`UnionGap.secret_s_attack`). -/
-example : ¬ ModuloTheory.Holds registry secretFormula := secret_s_attack
+/-- With the rule it is false (`UnionGap.secret_s_attack`): against the model's full attacker, as
+the reader states it, and so against the model's attacker, by the bridge. -/
+example : ¬ ModuloTheory.Holds registry secretFormula :=
+  ModuloTheory.not_holds_of_not_holds_withDestructorConstructions registryFullAttacker
+    (by decide) secret_s_attack
 
 /--
 info: 'Tamalean.Test.Attacker.UnionGap.Before.secret_s_before' depends on axioms: [propext, Classical.choice, Quot.sound]

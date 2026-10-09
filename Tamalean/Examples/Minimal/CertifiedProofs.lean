@@ -20,11 +20,22 @@ in the proof term; only its *result* — a plan — reaches the kernel, which
 re-derives and checks every step with `checkPlanR`.  A plan is untrusted data, so
 a wrong one cannot yield a theorem, only a failure.
 
-`certify` searches and checks over the model's non-redundant traces, and takes a lemma
-stated over every trace there through the bridge.  The three lemmas on the attacker's
-knowledge at the end mention `KU`, which the bridge does not take, and are proved over
-every trace as they are stated, by `certify_all_traces`: the same search without the
-redundancy criteria, and the checker over every trace, `checkPlan`.
+The lemmas are stated against the full attacker, which applies every function symbol,
+destructors included, as Tamarin's does (`tamarinProperty`:
+`ModuloTheory.Holds registry.withDestructorConstructions φ`).  `certify` searches and checks over
+the non-redundant traces of the registry's attacker, and takes a lemma there through the two
+bridges: from the full attacker to the registry's, and from every trace to the non-redundant
+ones.
+
+The three lemmas on the attacker's knowledge at the end mention `KU`, the action of the steps
+that conclude the attacker's knowledge fact, which neither bridge takes: the two attackers do
+not log it alike, and a redundant step logs it too.  They are stated explicitly against the
+registry's attacker, over every trace (`ModuloTheory.Holds registry (tamarinFormula …)`), and
+proved there as they are stated, by `certify_all_traces`: the same search without the redundancy
+criteria, and the checker over every trace.  Stated over `K` instead, the action of the attacker
+sending a message, they would be other lemmas, and false: their consequent says that the
+attacker knows the payload, not that he sends it
+(`Tamalean/Test/FullAttacker/Frontend.lean` has the attacks).
 
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
 agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
@@ -130,30 +141,34 @@ set_option maxRecDepth 8000 in
 /-- The payload of a first-message ciphertext the attacker knows is an initiator's nonce, or
 known to him.  Constructing the ciphertext leaves `KU(<'1', x>)`, which is split as Tamarin
 splits it, into `KU('1')` and `KU(x)`, or was coerced from the pair decrypted out of an
-initiator's first message (`compoundKUSchemas`, among the derived default sources). -/
+initiator's first message (`compoundKUSchemas`, among the derived default sources).
+
+It is about `KU`, so it is stated against the registry's attacker, over every trace: see the
+module documentation. -/
 theorem first_message_payload :
-    tamarinProperty
+    ModuloTheory.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
-        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j) := by
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j)) := by
   certify_all_traces
 
 set_option maxRecDepth 8000 in
 /-- A first-message payload the attacker knows as a pair: he built it from the nonce, or took it
 out of an initiator's first message.  The antecedent's `KU(<'1', x>)` is split directly by the
-constructor source. -/
+constructor source.  Against the registry's attacker, as `first_message_payload`. -/
 theorem first_payload_pair :
-    tamarinProperty
+    ModuloTheory.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
 
 set_option maxRecDepth 8000 in
 /-- The same for the reply's payload: built from the hash, or taken out of a responder's reply,
-whose `Running` carries the hashed nonce. -/
+whose `Running` carries the hashed nonce.  Against the registry's attacker, as
+`first_message_payload`. -/
 theorem reply_payload_pair :
-    tamarinProperty
+    ModuloTheory.Holds registry (tamarinFormula
       All y #i. KU(⟨"2", h(y)⟩) @ #i
-        ==> (Ex #j. KU(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j) := by
+        ==> (Ex #j. KU(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j)) := by
   certify_all_traces
 
 set_option maxHeartbeats 1000000 in
@@ -171,12 +186,14 @@ theorem nonce_secrecy_wo_honesty : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
   certify
 
-/-- `minimal.spthy`'s `executable`: `exists-trace "Ex #i. Finish() @ i"`, modulo the model's
-equations (`ModuloTheory.Sat`, the statement the `.spthy` reader emits for it).  The witness is
-the trace `certify` builds: key registration, both session setups, the two messages, each
+/-- `minimal.spthy`'s `executable`: `exists-trace "Ex #i. Finish() @ i"`, against the full
+attacker and modulo the model's equations (`ModuloTheory.Sat`, the statement the `.spthy` reader
+emits for it).  The witness is the trace `certify` builds against the registry's attacker, which
+is one of the full attacker's: key registration, both session setups, the two messages, each
 relayed by the attacker, and the initiator's `Finish`. -/
 theorem executable :
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+    ModuloTheory.Sat registry.withDestructorConstructions
+      (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 
 -- All depend on Lean's axioms alone: no `ofReduceBool`, no `trustCompiler`.

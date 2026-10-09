@@ -9,10 +9,25 @@ command.  The command emits everything `tamarin_theory NAME … end` emits for t
 (the file's `theory NAME`), through the same elaborator (`Tamalean.Core.Frontend.elabTheory`),
 and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
 
-* an all-traces lemma `lemma l: "φ"` becomes `abbrev l : Prop := ModuloTheory.Holds registry φ'`,
-  the shape `tamarinProperty` produces, so a proof reads
-  `theorem l : NAME.Lemmas.l := by certify`;
-* an exists-trace lemma `lemma l: exists-trace "φ"` becomes `ModuloTheory.Sat registry φ'`.
+* an all-traces lemma `lemma l: "φ"` becomes
+  `abbrev l : Prop := ModuloTheory.Holds registry.withDestructorConstructions φ'`, the shape
+  `tamarinProperty` produces, so a proof reads `theorem l : NAME.Lemmas.l := by certify`;
+* an exists-trace lemma `lemma l: exists-trace "φ"` becomes
+  `ModuloTheory.Sat registry.withDestructorConstructions φ'`.
+
+Both are **against the full attacker**, which applies every function symbol, destructors
+included, as Tamarin's attacker does (`registry.withDestructorConstructions`: the registry's
+rules followed by a construction rule for every destructor symbol,
+`Tamalean/Core/FullAttacker/Registry.lean`), and modulo the theory's equations.  The tactics
+search and check against the registry's attacker, and take a lemma there through the bridge
+(`ModuloTheory.holds_withDestructorConstructions_iff`), which applies to a formula whose value
+a stuck term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks
+below leave two open: the lemma must not mention `KU`, and an action must guard each of its
+time points.  A lemma against the full attacker mentions the attacker through `K` only; one on
+`KU` is read and stated as any other, and the tactics refuse it, with the ways to state it by
+hand against the registry's attacker (over its non-redundant traces, which is Tamarin's reading
+of it, or over every trace).  An exists-trace lemma, and the negation of a lemma, are proved by
+a trace of the registry's attacker, which is one of the full attacker's, whatever they mention.
 
 `φ'` is the formula as a `TraceFormula`, built exactly as `tamarinProperty` builds it: the
 binders of a quantifier block take the next free message and timepoint identifiers (counted
@@ -940,9 +955,12 @@ elab_rules : command
         let φ ← genFml {} 0 0 l.formula
         let (kind, stmt) := if l.existsTrace then ("exists-trace", "ModuloTheory.Sat")
           else ("all-traces", "ModuloTheory.Holds")
-        return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}):\n\n" ++
+        -- against the full attacker, as `tamarinProperty` states a lemma
+        return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), against the full \
+            attacker:\n\n" ++
           s!"{docText l.source}\n-/\n" ++
-          s!"abbrev {ctorId l.name} : Prop :=\n  {stmt} registry\n    {φ}"
+          s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    " ++
+          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {φ}"
       let (defs, _) ← withRef .missing do
         try stmts.run tables catch ex => throw (← relocate rel cs cmd ex)
       unless defs.isEmpty do

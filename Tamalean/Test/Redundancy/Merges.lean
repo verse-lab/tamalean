@@ -335,7 +335,11 @@ trace with `certify_all_traces`.
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in
-example : tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j := by
+-- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
+-- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
+-- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
+example : ModuloTheory.Holds registry
+    (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   certify
 
 /-!
@@ -373,7 +377,11 @@ traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in
-example : tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j := by
+-- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
+-- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
+-- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
+example : ModuloTheory.Holds registry
+    (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   certify_all_traces
 
 /-- The counterexample over every trace: `pub` twice. -/

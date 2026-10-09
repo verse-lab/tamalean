@@ -40,14 +40,16 @@ example : tag1Rule.params.length = 3 ∧ acceptreaderRule.params.length = 3 ∧
 
 /-! ## The statements are the modulo-`E` ones
 
-A `tamarinProperty` is `ModuloTheory.Holds registry φ`, with `φ` the formula as written. -/
+A `tamarinProperty` is `ModuloTheory.Holds registry.withDestructorConstructions φ`, against the
+full attacker, with `φ` the formula as written. -/
 
-example : Properties.helpingSecrecy = ModuloTheory.Holds registry
+example : Properties.helpingSecrecy = ModuloTheory.Holds registry.withDestructorConstructions
     (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
       .imp (.action (.ProtoAction .Create [.metaVar ⟨0⟩]) ⟨0⟩)
            (.neg (.exT ⟨1⟩ (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)))) := rfl
 
-example : Properties.noninjectiveagreementREADER = ModuloTheory.Holds registry
+example : Properties.noninjectiveagreementREADER =
+    ModuloTheory.Holds registry.withDestructorConstructions
     (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
       .imp (.action (.ProtoAction .Commit [.func .pair [.concrete (.const "R"),
               .func .pair [.concrete (.const "T"), .metaVar ⟨0⟩]]]) ⟨0⟩)

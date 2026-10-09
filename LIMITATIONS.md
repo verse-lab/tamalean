@@ -468,12 +468,107 @@ MinimalPSK, `minimal.spthy` and a model with `builtins: signing` meet the
 requirements, and their lemmas hold against the full attacker
 (`Tamalean/Test/FullAttacker/Bridge.lean`).
 
-What is not covered: a model over an equational builtin whose law for the swap is
-not proved; models over xor and Diffie-Hellman pass the decided check, and their
-knowledge's origin is given (`KUOrigin.of_normalConstruction`). A lemma that mentions `KU` is not stuck-invariant (the simulation
-logs `KU` differently; §8). And no tactic states a lemma over the full registry:
-lemmas, those read from a `.spthy` file included, are stated over the registry, and
-the bridge carries the stuck-invariant ones over.
+What is not covered: a lemma that mentions `KU` is not stuck-invariant (the simulation logs
+`KU` differently; §8).
+
+**The tactics take a lemma stated against the full attacker**
+(`ModuloTheory.Holds registry.withDestructorConstructions φ`, or `TraceFormula.Holds`
+over it). `certify`, `certify_all_traces`, `check`, `check_open`, `refute_enter` and
+the step tactics carry it to the registry's attacker through the bridge first, and
+go on from there as with a lemma over the registry (§8). They find the model's
+requirements as an instance, `FullAttackerRequirements`
+(`Tamalean/Core/FullAttacker/Instance.lean`), which the frontend declares for every
+model it generates: without an equational builtin, over multiset union, over xor and
+over Diffie-Hellman, with ground equations or without (for a model with ground
+equations, for it and for `baseRegistry`, the model without them). Most of the check
+holds of every registry built the standard way, the default attacker's rules and then
+protocol rules (`okB_of_default`), so the kernel decides only what reads the model's
+protocol rules and destructor equations; a model with ground equations decides it once,
+for `baseRegistry`, and carries it over to the model, whose rules are the same
+(`okB_of_sameRules`). The declaration costs, in instructions retired by `lean` on the
+model's file, 0.5–1.1·10⁹ on `dh.spthy`'s (+2 to 3 %, for its two registries; 0.05 s of
+kernel time), and nothing that three runs tell from their own spread on MinimalPSK's and
+LAK06's. The side condition is decided by the kernel when
+the goal is entered. A lemma the bridge does not take is refused before any search,
+naming the part that fails: `KU`, a time point no action guards, a formula that is
+not closed, a destructor in a term (by name), a quantifier over public names, or the
+model. A model without the instance is one that failed the requirements, whose reason
+the frontend records as a `FullAttackerDiagnostic`, with the parts of `okB` that fail
+(`DestructorConstructions.checks`; no model the frontend accepts fails them so far), or
+a registry built by hand without the instance. The
+refusal points to the statement against the registry's attacker, and, for a formula
+the bridge to non-redundant traces does not take either, to `certify_all_traces` or
+to the statement over non-redundant traces. An exists-trace lemma against the full
+attacker, and the negation of a lemma, need no condition: `certify` builds the trace
+against the registry's attacker and lifts it by the inclusion. Where its search shows
+that the registry's attacker has no such trace, it says that this says nothing about
+the full attacker unless the bridge takes the formula, and `witness` checks a trace
+written against the full registry directly, stuck terms included.
+`Tamalean/Test/FullAttacker/Tactics.lean` proves this way, against the full attacker,
+MinimalPSK's lemmas, two of the signing model, one of a multiset model, LAK06's
+`helpingSecrecy`, one of a model over xor with `builtins: signing`, `dh.spthy`'s
+`ni_agreement_init` and `forward_secrecy`, and one of `minimal.spthy`, and pins every
+refusal.
+
+**The frontend states a model's lemmas against the full attacker.** `tamarinProperty`
+elaborates to `ModuloTheory.Holds registry.withDestructorConstructions φ`, and the
+`.spthy` reader states the same for a lemma over every trace, and `ModuloTheory.Sat`
+over the same registry for an exists-trace lemma. So a theorem stated with either is
+about the attacker that applies every function symbol, as Tamarin's lemma is, and the
+tactics cross the bridge to the registry's attacker, where the search and the checker
+work, themselves: a proof script is what it was. What follows from that:
+
+- **`K` only.** A lemma against the full attacker mentions the attacker through `K`,
+  the action of his sending a message, which both attackers log alike. `KU`, the
+  action of the steps that conclude his knowledge fact, they do not log alike, so the
+  bridge takes no lemma that mentions it (§8). The frontend still elaborates such a
+  lemma, and the tactics refuse it; a lemma on `KU` is stated explicitly against the
+  registry's attacker, with the formula from `tamarinFormula`
+  (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` for `certify`,
+  `ModuloTheory.Holds registry (tamarinFormula …)` for `certify_all_traces`). The
+  lemmas on `KU` of the examples and the tests are so stated: MinimalPSK's three on
+  the payloads the attacker knows (`CertifiedProofs.lean`), the reused ones
+  (`secrecy_KU` and the others of `Tamalean/Test/Reuse/Lemmas.lean`), and `dh.spthy`'s
+  sources lemma `types`. Restated over `K`, a lemma on `KU` that has it in its
+  antecedent alone is a lemma against the full attacker, which says of the attacker's
+  sending a message what the other says of his knowing it, and which `certify` proves
+  (`secrecy_K`, `secrecy_K_ordered`, `secrecy_K_ordered_honest`, `secrecy_K_eq`). Where
+  the consequent of a lemma on `KU` says that the attacker knows a message, the
+  restatement says that he sends it, which is another lemma, and false: `types` is of
+  that kind, and so are MinimalPSK's three, `first_message_KU` and
+  `chain_origin.spthy`'s `got_origin`, and each restatement is refuted by an attack the
+  kernel checks (`first_payload_pair_over_K_false`, …, `types_over_K_false`; all in
+  `Tamalean/Test/FullAttacker/Frontend.lean`).
+- **A lemma on `KU` read from a `.spthy` file** is stated against the full attacker
+  as every other, over every trace. That is not Tamarin's reading of it, which is
+  over its normal dependency graphs (§8), and no tactic proves it there: it is
+  restated by hand against the registry's attacker. An attack on it, and a witness of
+  an exists-trace lemma on it, are traces of the registry's attacker, which `certify`
+  and `witness` take as they are (`Tamalean/Test/Redundancy/UnionElements.lean`).
+- **A time point that an equality alone fixes** (§8) fails the side condition of
+  this bridge as of the one to non-redundant traces: stated with `tamarinProperty`,
+  such a lemma is refused by every tactic, and it is proved, by `certify_all_traces`,
+  as a statement against the registry's attacker
+  (`Tamalean/Test/DSL/Equalities.lean`, `secret_step_honest`).
+- **Reuse.** The tactics seed lemmas that hold on every trace of the registry's
+  attacker. A lemma proved against the full attacker is one
+  (`ReusableLemma.ofFullAttacker`, by the inclusion).
+- **Proofs by hand** against the registry's attacker (an induction over its traces,
+  as LAK06's `noninjectiveagreementTAG` and the transfer of `dh.spthy`'s lemmas from
+  the model without its ground equation) end with the bridge, applied to the model's
+  requirements and to the formula's side condition, by `decide`
+  (`ModuloTheory.holds_withDestructorConstructions_of_holds`,
+  `Modulo.holds_full_of_base`).
+- **Cost.** A proof through the bridge has one application of it and the side
+  condition's evaluation more; the plan and its check are the ones of the lemma
+  against the registry's attacker. Measured with nothing else running on the machine,
+  three runs each, before and after the statements moved: on MinimalPSK's
+  `CertifiedProofs.lean` the kernel takes 3.9–4.2 s before and 3.8–4.0 s after, the
+  search 1.5–1.7 s and 1.5–1.6 s, and `lean` retires 152.0–153.6·10⁹ instructions
+  before and 152.7–154.1·10⁹ after; on `dh.spthy`'s `Certified.lean`, whose plans are
+  checked over the model without its ground equation, the kernel takes 5.8–6.1 s and
+  5.9–6.2 s, the search 4.7–4.9 s and 4.8–4.9 s, with 279.1–280.3·10⁹ and
+  280.5–281.1·10⁹ instructions.
 
 Several soundness ingredients also exist, including rule-outs for public terms,
 attacker-generated fresh values, and constructor applications producing a fresh
@@ -1241,8 +1336,10 @@ Known limitations include:
 - only `GTerm` and `Nat` quantified domains are reflected;
 - an unused Lean universal binder is treated as implication rather than as an
   `allM`/`allT` quantifier;
-- the tactics expect a lemma stated by its formula: `ModuloTheory.Holds registry φ`
-  (what `tamarinProperty` states), `TraceFormula.Holds registry φ` over
+- the tactics expect a lemma stated by its formula:
+  `ModuloTheory.Holds registry.withDestructorConstructions φ` against the full
+  attacker (what `tamarinProperty` states, §3), `ModuloTheory.Holds registry φ`
+  against the registry's, `TraceFormula.Holds` of either over
   normalized traces, or a statement over non-redundant traces
   (`ModuloTheory.HoldsNonRedundant registry φ` or `TraceFormula.HoldsNonRedundant`,
   §8). They are not a general `Prop` reflection procedure, and none enters a
@@ -1713,13 +1810,17 @@ criteria keep are its *non-redundant* traces: Tamarin's normal-form conditions
 dependency graphs are the non-redundant traces.
 
 A lemma written with `tamarinProperty` or read from a `.spthy` file is stated
-over every trace (`ModuloTheory.Holds`). For a formula that mentions no `KU`
+over every trace of the full attacker (`ModuloTheory.Holds
+registry.withDestructorConstructions φ`, §3), and one written out against the
+registry's attacker over every trace of that (`ModuloTheory.Holds registry φ`).
+For a formula that mentions no `KU`
 action, whose time quantifiers are all
 guarded by an action, and that is closed (`TraceFormula.bridgeableB`), that is
 Tamarin's reading: a redundancy elimination only adds and drops `KU` labels and
 silent steps, which such a formula cannot see (Tamarin's Lemma 19; the bridge is
 proved for all criteria, see below). For a lemma that mentions `KU` the
-readings may differ:
+readings may differ, against either attacker; the examples below are against the
+registry's, where such a lemma is stated explicitly (§3):
 
 - an all-traces lemma with `KU` is at least as strong as Tamarin's, and can be
   false although Tamarin proves it: `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j`
@@ -1735,7 +1836,8 @@ readings may differ:
 hand (`check`, `check_open`, `check_open_partial`, `refute_enter` and the step
 tactics) search and check over non-redundant traces only. A statement over
 non-redundant traces is entered as it is, and a lemma over every trace is taken
-there through the bridge. Where the bridge does not apply (the formula mentions
+there through the bridge; a lemma against the full attacker is taken to the
+registry's attacker first, through the bridge to it (§3). Where the bridge does not apply (the formula mentions
 `KU`, has a time point no action guards, or is not closed; or the model
 declares no criteria), the tactic refuses the goal at once, before any search,
 and names the reason and two ways forward:
@@ -1744,7 +1846,8 @@ and names the reason and two ways forward:
   `ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` (`Redundancy.lean`;
   `Tamalean/Test/Redundancy/NonRedundantTraces.lean` has examples), which is
   Tamarin's reading of it. There is no DSL or `.spthy` syntax for it: a lemma
-  with `KU` read from a file stays a statement over every trace, and its
+  with `KU` read from a file stays a statement over every trace of the full
+  attacker, which no tactic takes, and its
   statement over non-redundant traces is written by hand. It refers to the
   criteria of the `HasRedundancyCriteria` instance in scope, so what such a
   theorem means depends on the criteria the model declares; a lemma stated over
@@ -1763,16 +1866,20 @@ Limits of this split:
 - a lemma stated over non-redundant traces cannot yet be reused by another
   search (`with [...]`): a reusable lemma has to hold on every valid trace
   (`ReusableLemma.Holds`). A lemma proved over every trace can, whether `certify`
-  proved it through the bridge or `certify_all_traces` proved it there. So the
+  proved it through the bridge or `certify_all_traces` proved it there, and so can
+  one proved against the full attacker (`ReusableLemma.ofFullAttacker`, §3). So the
   lemmas on `KU` that are reused (`secrecy_KU`, `first_message_KU`, …) keep their
-  statements over every trace and are proved by `certify_all_traces`. A source
+  statements over every trace of the registry's attacker, written out, and are
+  proved by `certify_all_traces`. A source
   can be certified over non-redundant traces alone (§1.3); a lemma cannot yet;
 - the bridge's side condition asks for an action at every time point. A time
   point that an equality alone fixes
   (`Secret(A, B, s) @ i & j = i ⇒ Honest(A) @ j`), which the property DSL accepts
   as Tamarin's guardedness does, is not bridgeable: `certify` refuses that lemma,
   which it proved before it worked over non-redundant traces alone, and
-  `certify_all_traces` proves it. The side condition stays as it is on purpose:
+  `certify_all_traces` proves it, stated against the registry's attacker (the
+  bridge from the full attacker has the same side condition, so as
+  `tamarinProperty` states it no tactic takes it). The side condition stays as it is on purpose:
   it is to be widened only when a lemma of a practical model needs it;
 - there are no step tactics over every trace: a proof by hand is over
   non-redundant traces;
@@ -2204,6 +2311,7 @@ In `Tamalean.Examples.Minimal`:
 - every trace lemma of `minimal.spthy` that holds — the full `nonce_secrecy`
   (with the `Reveal ∧ Honest` escape), both noninjective agreement lemmas,
   injective agreement, and the full running/fresh-or-reveal statement — is
+  stated against the full attacker (§3) and
   proved by `certify` over the registered derived sources
   (`CertifiedProofs.lean`, collected in `SpthyLemmas.lean`), and so is every
   all-traces lemma of the model read from the file itself
@@ -2217,8 +2325,9 @@ In `Tamalean.Examples.Minimal`:
   (`nonceSecrecyWoHonestyProperty`) is proved by `certify` too;
 - three lemmas on the attacker's knowledge of the messages' payloads
   (`first_message_payload`, `first_payload_pair`, `reply_payload_pair`) mention
-  `KU`, which the bridge of §8 does not take to non-redundant traces: they are
-  proved over every trace, as stated, by `certify_all_traces`;
+  `KU`, which neither the bridge of §3 from the full attacker nor the bridge of
+  §8 to non-redundant traces takes: they are stated against the registry's
+  attacker and proved over every trace, as stated, by `certify_all_traces`;
 - MinimalPSK has no hand-written sources and no stored plans: no proof in
   `CertifiedProofs.lean` has a `using` clause, so that file is the regression of
   the derived sources. The plan-taking tactics (`check`, `check_open`,

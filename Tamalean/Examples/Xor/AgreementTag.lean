@@ -644,9 +644,13 @@ theorem noninjectiveagreementTAG_checker :
     simp only [nrm_pair, nrm_const, nrm_nrm, hmem, hkn, hrn, nrm_fresh, target]
   exact ⟨j, by rw [e]; exact hj⟩
 
-/-- **`lemma noninjectiveagreementTAG[use_induction]` of `LAK06.spthy`, modulo xor and the
-pair projections.** -/
+/-- **`lemma noninjectiveagreementTAG[use_induction]` of `LAK06.spthy`, against the full
+attacker and modulo xor and the pair projections.**  The invariant above is over the traces of the
+registry's attacker; the bridge to the full attacker, which also applies the pair projections,
+carries the lemma over, with the model's requirements (`registryFullAttacker`, which the frontend
+declared) and the formula's side condition, by `decide`. -/
 theorem noninjectiveagreementTAG_proved : Properties.noninjectiveagreementTAG :=
-  ModuloTheory.holds_of_checker registry noninjectiveagreementTAG_checker
+  ModuloTheory.holds_withDestructorConstructions_of_holds registryFullAttacker (by decide)
+    (ModuloTheory.holds_of_checker registry noninjectiveagreementTAG_checker)
 
 end Tamalean.Examples.Xor.LAK06

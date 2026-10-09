@@ -8,12 +8,14 @@ One `def … : Prop` per `lemma` of `LAK06.spthy`, in source order, each the ups
 as written.  `Lemmas.lean` proves the first three, and the **negation** of the fourth, which
 Tamarin falsifies.
 
-The trace lemmas are `tamarinProperty`s, i.e. `ModuloTheory.Holds registry φ`: statements
-over equivalence classes modulo the model's equations (xor and the two pair projections), in
-which no normalizer appears.  `executable` is an exists-trace lemma with a message universal
-nested under `&`, which the property DSL cannot express.  So it is built as a `TraceFormula`
-by hand and stated with `ModuloTheory.Sat`, the exists-trace statement modulo the same
-equations.
+The trace lemmas are `tamarinProperty`s, i.e.
+`ModuloTheory.Holds registry.withDestructorConstructions φ`: statements against the full
+attacker, which applies every function symbol, destructors included (here the two pair
+projections), as Tamarin's does, and over equivalence classes modulo the model's equations (xor
+and the two pair projections), in which no normalizer appears.  `executable` is an exists-trace
+lemma with a message universal nested under `&`, which the property DSL cannot express.  So it
+is built as a `TraceFormula` by hand and stated with `ModuloTheory.Sat`, the exists-trace
+statement against the same attacker and modulo the same equations.
 
 Lexical correspondence of the property DSL: `'T'` is `"T"`, and Tamarin's `<'T','R',t>` is
 the right-nested pair `⟨"T", ⟨"R", t⟩⟩` (the property DSL has binary `⟨_, _⟩` only; the rule
@@ -84,7 +86,8 @@ def executableFormula : TraceFormula protocolSig :=
   " (Ex #i. FinTag()@i)
   & (All x #i1 #i2. OnlyOnce(x)@i1 & OnlyOnce(x)@i2 ==> #i1 = #i2)"`,
 modulo the model's equations. -/
-def executable : Prop := ModuloTheory.Sat registry executableFormula
+def executable : Prop :=
+  ModuloTheory.Sat registry.withDestructorConstructions executableFormula
 
 /-- `lemma helpingSecrecy[reuse]: "All k #i. Create(k)@i ==> not(Ex #j. K(k)@j)"`. -/
 def helpingSecrecy : Prop :=
@@ -102,7 +105,7 @@ abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
 /-- `lemma noninjectiveagreementTAG[use_induction]:
   "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
 def noninjectiveagreementTAG : Prop :=
-  ModuloTheory.Holds registry noninjectiveagreementTAGFormula
+  ModuloTheory.Holds registry.withDestructorConstructions noninjectiveagreementTAGFormula
 
 /-- `lemma noninjectiveagreementREADER[use_induction]:
   "All t #i. Commit(<'R','T',t>) @i ==> (Ex #j. Running(<'R','T',t>) @j)"`, the property as

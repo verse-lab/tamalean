@@ -124,9 +124,11 @@ example : Lemmas.runningImpliesFreshLemma =
       All S1 S2 I R n #i. Running(S1, S2, ⟨I, ⟨R, n⟩⟩) @ #i
         ==> (Ex #j. Fresh(n) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := rfl
 
-/-- `executable` is an exists-trace lemma: `ModuloTheory.Sat`. -/
+/-- `executable` is an exists-trace lemma: `ModuloTheory.Sat`, against the full attacker as the
+all-traces lemmas are. -/
 example : Lemmas.executable =
-    ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := rfl
+    ModuloTheory.Sat registry.withDestructorConstructions
+      (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := rfl
 
 end MinimalExample
 

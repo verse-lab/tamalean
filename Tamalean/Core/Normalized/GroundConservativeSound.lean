@@ -527,8 +527,8 @@ theorem holds {φ : TraceFormula Sig} (hφ : φ.forallAvoids X.ground.hasRule = 
       rw [X.normV_eq]; rfl)
     (h dt htr (GDetailedTrace.freshUnique_of_toTrace hlab hfu'))
 
-/-- …and so do the statements **modulo the equations** (`tamarinProperty`), through the two
-registries' faithfulness certificates. -/
+/-- …and so do the statements **modulo the equations**, through the two registries'
+faithfulness certificates. -/
 theorem moduloHolds [ModuloTheory regB] [ModuloTheory regV] {φ : TraceFormula Sig}
     (hφ : φ.forallAvoids X.ground.hasRule = true) (h : ModuloTheory.Holds regB φ) :
     ModuloTheory.Holds regV φ :=

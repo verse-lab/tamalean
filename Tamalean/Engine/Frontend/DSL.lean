@@ -19,18 +19,45 @@ theorem running_implies_fresh :
 `minimal.spthy`, not the framework's built-in `GAction.Fresh`, which the attacker's `fr`
 rule logs and which has no spelling in this DSL.)
 
-The statement it elaborates to is the property **modulo the registry's equational
-theory** — `ModuloTheory.Holds registry φ`, where `φ` is the surface property reflected
-as a `TraceFormula`.  That semantics quantifies over `E`-classes of traces
-(`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem
-says does not depend on how the theory is decided.  It needs a `ModuloTheory registry`
-instance, which names the equations and proves the registry's normalizer faithful to
-them; a model with no instance cannot state a modulo-`E` property at all.
+The statement it elaborates to is the property **against the full attacker, modulo the
+registry's equational theory** — `ModuloTheory.Holds registry.withDestructorConstructions φ`,
+where `φ` is the surface property reflected as a `TraceFormula`.
 
-`ModuloTheory.holds_iff` bridges that statement to the checker's own reading over
-normalized traces, and this is the one place faithfulness is spent.  The tactic
-front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive ones)
-cross the bridge themselves, so a proof script sees exactly the goal it saw before.
+* **The full attacker** applies every function symbol, destructors included, as Tamarin's
+  attacker does (`c_sdec`, `c_fst`, …): `registry.withDestructorConstructions` is the registry's
+  rules followed by a construction rule for every destructor symbol
+  (`Tamalean/Core/FullAttacker/Registry.lean`).  The registry's own attacker has none, so its
+  traces hold no application of a destructor that its equation does not reduce.
+* **Modulo the equations**: the semantics quantifies over `E`-classes of traces
+  (`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem says does
+  not depend on how the theory is decided.  It needs a `ModuloTheory registry` instance, which
+  names the equations and proves the registry's normalizer faithful to them; a model with no
+  instance cannot state a modulo-`E` property at all.
+
+The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive
+ones) search and check against the registry's attacker, and cross the bridges to it themselves,
+so a proof script sees the goal it saw before:
+
+* `ModuloTheory.holds_withDestructorConstructions_iff` takes the lemma from the full attacker to
+  the registry's.  It applies when the model has the bridge's requirements, which the frontend
+  declares for every model it generates that meets them (`FullAttackerRequirements`), and the
+  formula is one whose value a stuck term cannot change (`TraceFormula.stuckInvariantB`: no
+  `KU`, every time point guarded by an action, closed, no destructor in a term, no quantifier
+  over public names).  Where it does not apply, the tactics refuse the lemma and say why.
+* `ModuloTheory.holds_iff` takes it on to the checker's own reading over normalized traces,
+  and this is the one place faithfulness is spent.
+
+**A lemma against the full attacker mentions the attacker through `K` only.**  `K(t) @ #i` is
+the action of the attacker sending `t`, which both attackers log alike.  `KU(t) @ #i` is the
+action of the steps that conclude the attacker's knowledge fact, and the two attackers do not
+log it alike (the full attacker's destructor constructions log it too), so the bridge takes no
+lemma that mentions it.  `tamarinProperty` elaborates such a lemma as any other, and the tactics
+refuse it, with the two ways to state it explicitly against the registry's attacker, the formula
+alone coming from `tamarinFormula`: over its non-redundant traces
+(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, Tamarin's reading of it, for
+`certify`), or over every trace (`ModuloTheory.Holds registry (tamarinFormula …)`, for
+`certify_all_traces`).  An attack on it, or a witness of an exists-trace lemma, needs neither:
+a trace of the registry's attacker is one of the full attacker's.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -167,12 +194,13 @@ def checkGuarded (vars times : List (TSyntax `ident)) (hyp : Syntax) : MacroM Un
       occur in an action of the antecedent, or be fixed by an equality of the antecedent whose \
       other side is guarded"
 
-/-! # Stated modulo the registry's equations
+/-! # Stated against the full attacker, modulo the registry's equations
 
 The surface grammar, elaborated into a `TraceFormula` and stated as
-`ModuloTheory.Holds registry φ` — the semantics over `E`-classes, in which no normalizer
-occurs.  `ModuloTheory.holds_iff` bridges it to the checker's statement, and the tactic
-front-ends take this shape. -/
+`ModuloTheory.Holds registry.withDestructorConstructions φ` — against the attacker that applies
+every function symbol, in the semantics over `E`-classes, in which no normalizer occurs.
+`ModuloTheory.holds_withDestructorConstructions_iff` and `ModuloTheory.holds_iff` bridge it to
+the checker's statement, and the tactic front-ends take this shape. -/
 
 /-! ## Terms and actions, as patterns -/
 
@@ -312,9 +340,13 @@ syntax (name := tamarinFormulaTerm)
   tamHyp " ==> "
   tamConseq : term
 
-/-- `tamarinProperty …` — the property **modulo the registry's equations**, stated as
-`ModuloTheory.Holds registry φ`: quantified over `E`-classes of traces, with no normalizer
-anywhere in it.  This is what a protocol's security lemmas say. -/
+/-- `tamarinProperty …` — the property **against the full attacker, modulo the registry's
+equations**, stated as `ModuloTheory.Holds registry.withDestructorConstructions φ`: against the
+attacker that applies every function symbol, destructors included, as Tamarin's does, and
+quantified over `E`-classes of traces, with no normalizer anywhere in it.  This is what a
+protocol's security lemmas say.  Such a lemma mentions the attacker through `K` only: one on
+`KU` is stated against the registry's attacker, with `tamarinFormula` (see the module
+documentation). -/
 syntax (name := tamarinPropertyTerm)
   "tamarinProperty "
   "All " ident+ ("#" ident)+ ". "
@@ -345,7 +377,9 @@ macro_rules (kind := tamarinFormulaTerm)
 macro_rules (kind := tamarinPropertyTerm)
   | `(tamarinProperty All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
     let φ ← buildFormula vars times hyp conseq
-    `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds) $(mkIdent `registry) $φ)
+    `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds)
+        ($(mkCIdent `Tamalean.Core.GRuleRegistry.withDestructorConstructions)
+          $(mkIdent `registry)) $φ)
 
 
 end Tamalean.Core

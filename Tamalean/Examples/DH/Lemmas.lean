@@ -25,16 +25,21 @@ the kernel (`Certified.lean`): `certify`, with no protocol-specific proof.  Wher
 a sources lemma, proved by hand by induction over the trace (Tamarin proves it by induction
 too).
 
-The six trace lemmas are `ModuloTheory.Holds DH.registry φ` for their formulas `φ` (what
-`tamarinProperty` abbreviates), i.e. statements **modulo the equations**.  They
-are over equivalence classes and consult no normalizer (`ModuloTheory.Holds`).  Each is proved
-in the checker's normalized reading over the base model `DH.baseRegistry`, which has the same
-rules and every equation except the verify equation.  The proof is then transferred by
-`Modulo.holds_of_base`: the conservativity of the ground layer (`GroundExtension.holds`)
-followed by the faithfulness of `DH.registry`'s carrier (`Modulo.registry_faithful`).  `exec`
-is an exists-trace lemma, and `Properties.exec` is its statement modulo the same equations
+The five security lemmas are `ModuloTheory.Holds DH.registry.withDestructorConstructions φ` for
+their formulas `φ` (what `tamarinProperty` abbreviates), i.e. statements **against the full
+attacker**, which applies every function symbol, destructors included, as Tamarin's does, and
+**modulo the equations**.  They are over equivalence classes and consult no normalizer
+(`ModuloTheory.Holds`).  Each is proved in the checker's normalized reading over the base model
+`DH.baseRegistry`, which has the same rules and every equation except the verify equation.  The
+proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of the ground layer
+(`GroundExtension.holds`), the faithfulness of `DH.registry`'s carrier
+(`Modulo.registry_faithful`), and the bridge from the registry's attacker to the full one
+(`ModuloTheory.holds_withDestructorConstructions_of_holds`).  `types`, the sources lemma, is about
+`KU`, which that bridge does not take: it is `ModuloTheory.Holds DH.registry φ`, against the
+registry's attacker (`Properties.types` says why).  `exec` is an exists-trace lemma, and
+`Properties.exec` is its statement against the full attacker, modulo the same equations
 (`ModuloTheory.Sat`).  Its witness, the honest run, is checked by `witness` over `DH.registry`
-itself (`Modulo.exec`).
+itself, and is a trace of the full attacker by the inclusion (`Modulo.exec`).
 
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
@@ -46,6 +51,8 @@ equation makes the carrier identify strictly more terms.
 `c_f` rules) and theory symbols have KD-side deconstruction rules (as Tamarin's `d_exp`).
 Without the latter the attacker was strictly weaker than Tamarin's
 (`Tamalean/Test/Attacker/XorGap.lean` replays an attack Tamarin finds that it could not).
+The security lemmas and `exec` are against the attacker that also has a construction rule for
+every destructor symbol, as Tamarin's has (`c_fst`, `c_extract`, …).
 
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/
