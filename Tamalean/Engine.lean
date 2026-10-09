@@ -20,6 +20,7 @@ import Tamalean.Engine.Normalized.TraceEval
 import Tamalean.Engine.Normalized.Witness
 import Tamalean.Engine.Proof.Checker.Instantiate
 import Tamalean.Engine.Proof.Checker.KdChains
+import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Engine.Proof.Checker.LemmaReuse
 import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
@@ -63,6 +64,7 @@ import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.TheoryExtraction
 import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.MatchModulo
 import Tamalean.Engine.Search.PlanEncoding
 import Tamalean.Engine.Search.RefutationGraph
