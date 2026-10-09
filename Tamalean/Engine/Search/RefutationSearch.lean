@@ -433,6 +433,25 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
         inLogSlots := ⟨ctxSlotCeil ctx⟩ :: memo.inLogSlots }
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
+  | .rewriteFact F src dst =>
+      -- A fact this path has explained, by a chase or by an edge into the premise it is, stays
+      -- explained when it is restated along an equation of the context: the copy is the premise
+      -- the fact already is, and gets no chase of its own.  (Tamarin substitutes the equation,
+      -- and the premise keeps the edge that solved it.)
+      let explained := memo.chased.contains F || ctx.any fun c => match c with
+        | .edge _ _ t l =>
+            (match ((nodesAt ctx t).head?).bind (·.premise? l) with
+              | some P => P == F
+              | none => false)
+        | _ => false
+      if explained then
+        let F' := F.replaceP src dst
+        { memo with
+          chased := F' :: memo.chased
+          chasedAt := match consumedSlot? F (readCtx ctx) with
+            | some s => (F', s) :: memo.chasedAt
+            | none => memo.chasedAt }
+      else memo
   | _ => memo
 
 /-- Is an observation of `A` one that an instance led to? -/
