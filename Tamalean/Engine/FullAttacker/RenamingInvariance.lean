@@ -13,8 +13,9 @@ normal forms, `NormalRenaming` in `RenamingInvarianceSound.lean`).  A formula ha
 the two traces when it is *stuck-invariant* (`TraceFormula.stuckInvariantB`):
 
 * it is bridgeable (`TraceFormula.bridgeableB`): no `KU` action, every time quantifier guarded by
-  an action, closed.  The simulation adds and drops attacker steps, which log `KU` only, so the
-  positions shift and the `KU` labels change, as for a redundancy elimination;
+  an action or by an equality with a guarded time point, closed.  The simulation adds and drops
+  attacker steps, which log `KU` only, so the positions shift and the `KU` labels change, as for a
+  redundancy elimination;
 * every term pattern in it is constructor-only (`TraceFormula.constructorOnly`), the concrete terms
   it holds included.  A pattern such as `sdec('a', 'b')` names a stuck term, and on the other trace
   its stand-in stands where it stood;
@@ -58,7 +59,7 @@ def TraceFormula.quantifiesPub : TraceFormula Sig → Bool
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.quantifiesPub || ψ.quantifiesPub
 
 /-- **The side condition of the bridge to the full attacker**: the formula is bridgeable (no `KU`
-action, time quantifiers guarded by actions, closed), its term patterns are constructor-only, and
+action, time quantifiers guarded, closed), its term patterns are constructor-only, and
 no message quantifier ranges over public names.  Such a formula has the same value on two traces
 whose labels without `KU` actions correspond under a renaming of normal forms
 (`TraceFormula.evalT_congr_renaming`), such as the swap of a trace's stuck terms with their

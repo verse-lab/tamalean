@@ -754,7 +754,8 @@ private def notBridgeable (φ : Expr) : MetaM String := do
   if ← isTrue (← mkAppM ``TraceFormula.mentionsKU #[φ]) then return "its formula mentions `KU`"
   let nnf ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]
   unless ← isTrue (← mkAppM ``NNFFormula.timeGuarded #[nnf]) do
-    return "its formula has a time point that no action guards"
+    return "its formula has a time point that no action or equality with a guarded time point \
+      guards"
   return "its formula is not closed"
 
 /-- **The gate of the bridge**, for a lemma over every trace of `registry` with formula `φ`: the

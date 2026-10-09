@@ -130,14 +130,13 @@ theorem running_implies_fresh_eq :
 
 set_option maxRecDepth 8000 in
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
-honest.  No action guards `#j`, which the equality alone fixes: the property DSL accepts that, as
-Tamarin does, but the bridge to non-redundant traces asks for an action at every time point
-(`TraceFormula.bridgeableB`), so `certify` refuses the lemma, and it is proved over every trace
-as it stands. -/
+honest.  No action guards `#j`, which the equality with the guarded `#i` fixes: the property DSL
+accepts that, as Tamarin does, and so does the bridge to non-redundant traces
+(`TraceFormula.bridgeableB`), which guards time points as Tamarin does
+(`Tamalean.Test.Semantics.GuardedEqualities`). -/
 theorem secret_step_honest :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
-  fail_if_success certify
-  certify_all_traces
+  certify
 
 set_option maxRecDepth 8000 in
 /-- Two `Running` claims of one step are one claim. -/

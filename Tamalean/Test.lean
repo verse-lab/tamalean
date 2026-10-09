@@ -51,6 +51,7 @@ import Tamalean.Test.Semantics.DHNormalization
 import Tamalean.Test.Semantics.FrStep
 import Tamalean.Test.Semantics.FreshLabel
 import Tamalean.Test.Semantics.FreshLabelDH
+import Tamalean.Test.Semantics.GuardedEqualities
 import Tamalean.Test.Semantics.GuardedInvariance
 import Tamalean.Test.Semantics.Lineage
 import Tamalean.Test.Semantics.Patterns

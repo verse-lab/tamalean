@@ -22,7 +22,7 @@ and keeps the labels that are not `KU` actions, in order (`GDetailedTrace.kuFree
 formula appears.
 
 For a *bridgeable* formula (`TraceFormula.bridgeableB`: no `KU` action, every time quantifier
-guarded by an action, closed) this is enough to make holding on every trace and holding on every
+guarded, as in Tamarin, closed) this is enough to make holding on every trace and holding on every
 non-redundant trace the same, for all criteria (`RedundancyCriteria.holds_iff`, and
 `RedundancyCriteria.sat_iff` for witnesses): such a formula sees only the labels an elimination
 keeps (`TraceFormula.evalT_congr_kuFreeLabels`, CSF'12, Lemma 19).  The bridge serves both

@@ -8,6 +8,13 @@ That a guarded formula's value depends only on a trace's labels without `KU` act
 Lemma 19, `TraceFormula.evalT_congr_kuFreeLabels`), which the bridge to non-redundant traces rests
 on, and that `bridgeableB` decides the side condition.  The code they are about is in
 `GuardedInvariance.lean`.
+
+The proof is an induction over the negation normal form, with the free time points at
+corresponding visible positions of the two traces.  A guarded quantifier needs only the visible
+positions: off them, a universal's guard is false and an existential's cannot hold.  For a guard
+by actions and equalities this is Tamarin's `remainingUnguarded` read semantically
+(`remainingUnguarded_sound`): an action marks a visible position, a time point bound further out
+is at one by the induction, and a time point equal to a visible one is visible.
 -/
 
 namespace Tamalean.Core
@@ -94,6 +101,45 @@ theorem exists_rank_eq : ∀ {l : List α} {m : Nat}, m < (l.filter p).length �
 end GuardedInvariance
 
 open GuardedInvariance
+
+/-! ## Tamarin's `remainingUnguarded` is sound -/
+
+/-- **What `remainingUnguarded` guards has the property the guard's atoms give**: when every
+variable of `S` outside `ug` has `V`, the two sides of each equality have `V` together, and
+their variables are in `S`, then so does every variable of `S` that the equalities, read in
+order, leave guarded.  For the time points of a guard, `V` is visibility: a time point equal to a
+visible one is visible. -/
+theorem remainingUnguarded_sound {α : Type} [BEq α] [LawfulBEq α] (V S : α → Prop) :
+    ∀ (eqs : List (List α × List α)) (ug : List α),
+      (∀ e ∈ eqs, (∀ x ∈ e.1, S x) ∧ ∀ x ∈ e.2, S x) →
+      (∀ e ∈ eqs, (∀ x ∈ e.1, V x) ↔ ∀ x ∈ e.2, V x) →
+      (∀ x, S x → x ∉ ug → V x) →
+      ∀ x, S x → x ∉ remainingUnguarded ug eqs → V x
+  | [], _, _, _, h => h
+  | (s, t) :: eqs, ug, hS, hV, h => by
+      have hS₀ := hS (s, t) List.mem_cons_self
+      have hV₀ := hV (s, t) List.mem_cons_self
+      -- a side with no unguarded variable has `V` at every variable
+      have cov : ∀ vs : List α, (∀ y ∈ vs, S y) → vs.any ug.contains = false →
+          ∀ y ∈ vs, V y := by
+        intro vs hvs hc y hy
+        refine h y (hvs y hy) fun hyu => ?_
+        have := List.any_eq_false.mp hc y hy
+        simp [hyu] at this
+      refine remainingUnguarded_sound V S eqs _ (fun e he => hS e (List.mem_cons_of_mem _ he))
+        (fun e he => hV e (List.mem_cons_of_mem _ he)) ?_
+      intro x hx hxu
+      split at hxu
+      · rename_i hc
+        by_cases hxt : x ∈ t
+        · exact hV₀.mp (cov s hS₀.1 (by simpa using hc)) x hxt
+        · exact h x hx fun hm => hxu (List.mem_filter.mpr ⟨hm, by simpa using hxt⟩)
+      · split at hxu
+        · rename_i hc
+          by_cases hxs : x ∈ s
+          · exact hV₀.mpr (cov t hS₀.2 (by simpa using hc)) x hxs
+          · exact h x hx fun hm => hxu (List.mem_filter.mpr ⟨hm, by simpa using hxs⟩)
+        · exact h x hx hxu
 
 /-! ## Positions a guarded formula can see -/
 
@@ -305,6 +351,237 @@ theorem evalT_of_negGuard {i : TimeMetaId} :
   | .atom false (.mEq _ _), _, _, _, hG, _ | .and _ _, _, _, _, hG, _
   | .exM _ _ _, _, _, _, hG, _ | .exT _ _, _, _, _, hG, _ => by simp [negGuard] at hG
 
+/-! ### Tamarin's guards: actions, then equalities -/
+
+/-- When `φ` is false, the atoms its negative guard negates hold: its actions mark visible
+positions, and the two sides of each of its equalities are visible together. -/
+theorem negGuard_of_not_evalT {tv : Sig.TermValuation} {iv : TimeValuation} :
+    ∀ (φ : NNFFormula Sig), φ.kuFree = true → ¬ φ.evalT T dt tv iv →
+      (∀ j ∈ φ.negGuardActs, dt.Visible (iv j)) ∧
+        ∀ e ∈ φ.negGuardEqs, (∀ x ∈ e.1, dt.Visible (iv x)) ↔ ∀ x ∈ e.2, dt.Visible (iv x)
+  | .atom false (.action A j), hK, h => by
+      refine ⟨fun j' hj' => ?_, fun e he => by simp [negGuardEqs] at he⟩
+      simp only [negGuardActs, List.mem_singleton] at hj'
+      subst hj'
+      simp only [NNFFormula.evalT, FormulaAtom.evalT, not_not] at h
+      exact GDetailedTrace.visible_of_actionAtIdx (by simpa [kuFree] using hK) h
+  | .atom false (.tEq a b), _, h => by
+      refine ⟨fun j hj => by simp [negGuardActs] at hj, fun e he => ?_⟩
+      simp only [negGuardEqs, List.mem_singleton] at he
+      subst he
+      simp only [NNFFormula.evalT, FormulaAtom.evalT, not_not] at h
+      simp [h]
+  | .or a b, hK, h => by
+      simp only [kuFree, Bool.and_eq_true] at hK
+      simp only [NNFFormula.evalT, not_or] at h
+      obtain ⟨ha₁, ha₂⟩ := negGuard_of_not_evalT a hK.1 h.1
+      obtain ⟨hb₁, hb₂⟩ := negGuard_of_not_evalT b hK.2 h.2
+      refine ⟨fun j hj => ?_, fun e he => ?_⟩
+      · simp only [negGuardActs, List.mem_append] at hj
+        exact hj.elim (ha₁ j) (hb₁ j)
+      · simp only [negGuardEqs, List.mem_append] at he
+        exact he.elim (ha₂ e) (hb₂ e)
+  | .tt, _, _ | .ff, _, _ | .atom true _, _, _ | .atom false (.tLt _ _), _, _
+  | .atom false (.mEq _ _), _, _ | .and _ _, _, _ | .allM _ _ _, _, _ | .exM _ _ _, _, _
+  | .allT _ _, _, _ | .exT _ _, _, _ =>
+      ⟨fun _ hj => by simp [negGuardActs] at hj, fun _ he => by simp [negGuardEqs] at he⟩
+
+/-- When `φ` holds, the atoms of its positive guard hold. -/
+theorem posGuard_of_evalT {tv : Sig.TermValuation} {iv : TimeValuation} :
+    ∀ (φ : NNFFormula Sig), φ.kuFree = true → φ.evalT T dt tv iv →
+      (∀ j ∈ φ.posGuardActs, dt.Visible (iv j)) ∧
+        ∀ e ∈ φ.posGuardEqs, (∀ x ∈ e.1, dt.Visible (iv x)) ↔ ∀ x ∈ e.2, dt.Visible (iv x)
+  | .atom true (.action A j), hK, h => by
+      refine ⟨fun j' hj' => ?_, fun e he => by simp [posGuardEqs] at he⟩
+      simp only [posGuardActs, List.mem_singleton] at hj'
+      subst hj'
+      exact GDetailedTrace.visible_of_actionAtIdx (by simpa [kuFree] using hK) h
+  | .atom true (.tEq a b), _, h => by
+      refine ⟨fun j hj => by simp [posGuardActs] at hj, fun e he => ?_⟩
+      simp only [posGuardEqs, List.mem_singleton] at he
+      subst he
+      simp only [NNFFormula.evalT, FormulaAtom.evalT] at h
+      simp [h]
+  | .and a b, hK, h => by
+      simp only [kuFree, Bool.and_eq_true] at hK
+      obtain ⟨ha₁, ha₂⟩ := posGuard_of_evalT a hK.1 h.1
+      obtain ⟨hb₁, hb₂⟩ := posGuard_of_evalT b hK.2 h.2
+      refine ⟨fun j hj => ?_, fun e he => ?_⟩
+      · simp only [posGuardActs, List.mem_append] at hj
+        exact hj.elim (ha₁ j) (hb₁ j)
+      · simp only [posGuardEqs, List.mem_append] at he
+        exact he.elim (ha₂ e) (hb₂ e)
+  | .tt, _, _ | .ff, _, _ | .atom false _, _, _ | .atom true (.tLt _ _), _, _
+  | .atom true (.mEq _ _), _, _ | .or _ _, _, _ | .allM _ _ _, _, _ | .exM _ _ _, _, _
+  | .allT _ _, _, _ | .exT _ _, _, _ =>
+      ⟨fun _ hj => by simp [posGuardActs] at hj, fun _ he => by simp [posGuardEqs] at he⟩
+
+/-- The time points of a guard's equalities are free in the formula. -/
+theorem negGuardEqs_free : ∀ (φ : NNFFormula Sig), ∀ e ∈ φ.negGuardEqs,
+    (∀ x ∈ e.1, x ∈ φ.freeTimeMetas) ∧ ∀ x ∈ e.2, x ∈ φ.freeTimeMetas
+  | .atom false (.tEq a b), e, he => by
+      simp only [negGuardEqs, List.mem_singleton] at he
+      subst he
+      simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]
+  | .or a b, e, he => by
+      simp only [negGuardEqs, List.mem_append] at he
+      rcases he with he | he
+      · have := negGuardEqs_free a e he
+        exact ⟨fun x hx => by simp [freeTimeMetas, this.1 x hx],
+          fun x hx => by simp [freeTimeMetas, this.2 x hx]⟩
+      · have := negGuardEqs_free b e he
+        exact ⟨fun x hx => by simp [freeTimeMetas, this.1 x hx],
+          fun x hx => by simp [freeTimeMetas, this.2 x hx]⟩
+  | .tt, _, he | .ff, _, he | .atom true _, _, he | .atom false (.action _ _), _, he
+  | .atom false (.tLt _ _), _, he | .atom false (.mEq _ _), _, he | .and _ _, _, he
+  | .allM _ _ _, _, he | .exM _ _ _, _, he | .allT _ _, _, he | .exT _ _, _, he => by
+      simp [negGuardEqs] at he
+
+theorem posGuardEqs_free : ∀ (φ : NNFFormula Sig), ∀ e ∈ φ.posGuardEqs,
+    (∀ x ∈ e.1, x ∈ φ.freeTimeMetas) ∧ ∀ x ∈ e.2, x ∈ φ.freeTimeMetas
+  | .atom true (.tEq a b), e, he => by
+      simp only [posGuardEqs, List.mem_singleton] at he
+      subst he
+      simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]
+  | .and a b, e, he => by
+      simp only [posGuardEqs, List.mem_append] at he
+      rcases he with he | he
+      · have := posGuardEqs_free a e he
+        exact ⟨fun x hx => by simp [freeTimeMetas, this.1 x hx],
+          fun x hx => by simp [freeTimeMetas, this.2 x hx]⟩
+      · have := posGuardEqs_free b e he
+        exact ⟨fun x hx => by simp [freeTimeMetas, this.1 x hx],
+          fun x hx => by simp [freeTimeMetas, this.2 x hx]⟩
+  | .tt, _, he | .ff, _, he | .atom false _, _, he | .atom true (.action _ _), _, he
+  | .atom true (.tLt _ _), _, he | .atom true (.mEq _ _), _, he | .or _ _, _, he
+  | .allM _ _ _, _, he | .exM _ _ _, _, he | .allT _ _, _, he | .exT _ _, _, he => by
+      simp [posGuardEqs] at he
+
+/-- What a guard leaves guarded is visible, Tamarin's way: when the guard's actions mark visible
+positions, the two sides of each of its equalities are visible together, and every time point
+outside `ug` that the formula mentions is visible, so is every time point of `ug` the guard
+guards (`remainingUnguarded_sound`). -/
+private theorem visible_of_unguarded {φ : NNFFormula Sig} {iv : TimeValuation}
+    {ug acts : List TimeMetaId} {eqs : List (List TimeMetaId × List TimeMetaId)} {i : TimeMetaId}
+    (hacts : ∀ j ∈ acts, dt.Visible (iv j))
+    (heqs : ∀ e ∈ eqs, (∀ x ∈ e.1, dt.Visible (iv x)) ↔ ∀ x ∈ e.2, dt.Visible (iv x))
+    (hfreeEqs : ∀ e ∈ eqs, (∀ x ∈ e.1, x ∈ φ.freeTimeMetas) ∧ ∀ x ∈ e.2, x ∈ φ.freeTimeMetas)
+    (hfree : ∀ x ∈ φ.freeTimeMetas, x ∉ ug → dt.Visible (iv x)) (hi : i ∈ ug)
+    (hG : (!(remainingUnguarded (ug.filter (!acts.contains ·)) eqs).contains i) = true) :
+    dt.Visible (iv i) := by
+  refine remainingUnguarded_sound (fun x => dt.Visible (iv x))
+    (fun x => x ∈ ug ∨ x ∈ φ.freeTimeMetas) eqs (ug.filter (!acts.contains ·))
+    (fun e he => ⟨fun x hx => .inr ((hfreeEqs e he).1 x hx),
+      fun x hx => .inr ((hfreeEqs e he).2 x hx)⟩) heqs ?_ i (.inl hi) (by simpa using hG)
+  intro x hx hxu
+  by_cases ha : x ∈ acts
+  · exact hacts x ha
+  · rcases hx with hx | hx
+    · exact absurd (List.mem_filter.mpr ⟨hx, by simpa using ha⟩) hxu
+    · exact hfree x hx fun hm => hxu (List.mem_filter.mpr ⟨hm, by simpa using ha⟩)
+
+/-- **A universal block's guard, off the visible positions**: when the guard of the matrix `φ`
+leaves `i` guarded (`negUnguarded`), every time point `φ` mentions outside `ug` is visible and `i`
+is not, `φ` holds, through the negation of one of its guard's atoms. -/
+theorem evalT_of_negUnguarded {i : TimeMetaId} {ug : List TimeMetaId} (φ : NNFFormula Sig)
+    {tv : Sig.TermValuation} {iv : TimeValuation} (hK : φ.kuFree = true)
+    (hG : (!(φ.negUnguarded ug).contains i) = true) (hi : i ∈ ug)
+    (hfree : ∀ x ∈ φ.freeTimeMetas, x ∉ ug → dt.Visible (iv x))
+    (hv : ¬ dt.Visible (iv i)) : φ.evalT T dt tv iv := by
+  refine Classical.byContradiction fun h => hv ?_
+  obtain ⟨hacts, heqs⟩ := negGuard_of_not_evalT φ hK h
+  exact visible_of_unguarded hacts heqs (negGuardEqs_free φ) hfree hi hG
+
+/-- **An existential block's guard marks a visible position**: when `φ` holds, the guard of the
+matrix `φ` leaves `i` guarded, and every time point `φ` mentions outside `ug` is visible, so is
+`i`. -/
+theorem visible_of_posUnguarded {i : TimeMetaId} {ug : List TimeMetaId} (φ : NNFFormula Sig)
+    {tv : Sig.TermValuation} {iv : TimeValuation} (hK : φ.kuFree = true)
+    (hG : (!(φ.posUnguarded ug).contains i) = true) (hi : i ∈ ug)
+    (hfree : ∀ x ∈ φ.freeTimeMetas, x ∉ ug → dt.Visible (iv x))
+    (h : φ.evalT T dt tv iv) : dt.Visible (iv i) := by
+  obtain ⟨hacts, heqs⟩ := posGuard_of_evalT φ hK h
+  exact visible_of_unguarded hacts heqs (posGuardEqs_free φ) hfree hi hG
+
+/-- **A guarded universal block, off the visible positions**: below `∀ #i`, with `ug` the
+block's time points bound so far, `i` among them, the block's guard makes the formula true at
+every valuation where `i` is not visible and every free time point outside `ug` is. -/
+theorem evalT_of_negBlockGuards {i : TimeMetaId} :
+    ∀ (φ : NNFFormula Sig) {ug : List TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation},
+      φ.kuFree = true → φ.negBlockGuards i ug = true → i ∈ ug →
+      (∀ x ∈ φ.freeTimeMetas, x ∉ ug → dt.Visible (iv x)) → ¬ dt.Visible (iv i) →
+      φ.evalT T dt tv iv
+  | .allT j body, ug, tv, iv, hK, hG, hi, hfree, hv => by
+      simp only [negBlockGuards, Bool.and_eq_true, bne_iff_ne, ne_eq] at hG
+      intro k
+      refine evalT_of_negBlockGuards body hK hG.2 (List.mem_append_left _ hi)
+        (fun x hx hxu => ?_) (by simpa [TimeValuation.set, Ne.symm hG.1] using hv)
+      have hxj : x ≠ j := fun e => hxu (List.mem_append_right _ (by simp [e]))
+      simpa [TimeValuation.set, hxj] using
+        hfree x (by simp [freeTimeMetas, hx, hxj]) fun hm => hxu (List.mem_append_left _ hm)
+  | .allM _ _ body, ug, tv, iv, hK, hG, hi, hfree, hv => fun _ _ =>
+      evalT_of_negBlockGuards body hK hG hi hfree hv
+  | .tt, _, _, _, hK, hG, hi, hfree, hv | .ff, _, _, _, hK, hG, hi, hfree, hv
+  | .atom _ _, _, _, _, hK, hG, hi, hfree, hv | .and _ _, _, _, _, hK, hG, hi, hfree, hv
+  | .or _ _, _, _, _, hK, hG, hi, hfree, hv | .exM _ _ _, _, _, _, hK, hG, hi, hfree, hv
+  | .exT _ _, _, _, _, hK, hG, hi, hfree, hv => evalT_of_negUnguarded _ hK hG hi hfree hv
+
+/-- **A guarded existential block marks a visible position**: below `∃ #i`, with `ug` the block's
+time points bound so far, `i` among them, `i` is visible wherever the formula holds and every free
+time point outside `ug` is visible. -/
+theorem visible_of_posBlockGuards {i : TimeMetaId} :
+    ∀ (φ : NNFFormula Sig) {ug : List TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation},
+      φ.kuFree = true → φ.posBlockGuards i ug = true → i ∈ ug →
+      (∀ x ∈ φ.freeTimeMetas, x ∉ ug → dt.Visible (iv x)) → φ.evalT T dt tv iv →
+      dt.Visible (iv i)
+  | .exT j body, ug, tv, iv, hK, hG, hi, hfree, h => by
+      simp only [posBlockGuards, Bool.and_eq_true, bne_iff_ne, ne_eq] at hG
+      obtain ⟨k, hk⟩ := h
+      have := visible_of_posBlockGuards body hK hG.2 (List.mem_append_left _ hi)
+        (fun x hx hxu => by
+          have hxj : x ≠ j := fun e => hxu (List.mem_append_right _ (by simp [e]))
+          simpa [TimeValuation.set, hxj] using
+            hfree x (by simp [freeTimeMetas, hx, hxj]) fun hm => hxu (List.mem_append_left _ hm))
+        hk
+      simpa [TimeValuation.set, Ne.symm hG.1] using this
+  | .exM _ _ body, ug, tv, iv, hK, hG, hi, hfree, h => by
+      obtain ⟨_, _, h⟩ := h
+      exact visible_of_posBlockGuards body hK hG hi hfree h
+  | .tt, _, _, _, hK, hG, hi, hfree, h | .ff, _, _, _, hK, hG, hi, hfree, h
+  | .atom _ _, _, _, _, hK, hG, hi, hfree, h | .and _ _, _, _, _, hK, hG, hi, hfree, h
+  | .or _ _, _, _, _, hK, hG, hi, hfree, h | .allM _ _ _, _, _, _, hK, hG, hi, hfree, h
+  | .allT _ _, _, _, _, hK, hG, hi, hfree, h => visible_of_posUnguarded _ hK hG hi hfree h
+
+/-- **Off the visible positions, the body of a guarded universal holds**, when the free time
+points of `∀ #i. body` are visible: by the action at `i` (`negGuard`), or by its block's guard
+(`negBlockGuards`). -/
+theorem evalT_of_allT_guarded {i : TimeMetaId} {blockA : List TimeMetaId} {body : NNFFormula Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {k : Nat} (hK : body.kuFree = true)
+    (hG : body.negGuard i = true ∨ body.negBlockGuards i (blockA ++ [i]) = true)
+    (hfree : ∀ x ∈ (NNFFormula.allT i body).freeTimeMetas, dt.Visible (iv x))
+    (hv : ¬ dt.Visible k) : body.evalT T dt tv (iv.set i k) := by
+  have hvi : ¬ dt.Visible ((iv.set i k) i) := by simpa [TimeValuation.set] using hv
+  rcases hG with hG | hG
+  · exact evalT_of_negGuard body hK hG hvi
+  · refine evalT_of_negBlockGuards body hK hG (by simp) (fun x hx hxu => ?_) hvi
+    have hxi : x ≠ i := fun e => hxu (by simp [e])
+    simpa [TimeValuation.set, hxi] using hfree x (by simp [freeTimeMetas, hx, hxi])
+
+/-- **The witness of a guarded existential is visible**, when the free time points of
+`∃ #i. body` are: by the action at `i` (`posGuard`), or by its block's guard
+(`posBlockGuards`). -/
+theorem visible_of_exT_guarded {i : TimeMetaId} {blockE : List TimeMetaId} {body : NNFFormula Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {k : Nat} (hK : body.kuFree = true)
+    (hG : body.posGuard i = true ∨ body.posBlockGuards i (blockE ++ [i]) = true)
+    (hfree : ∀ x ∈ (NNFFormula.exT i body).freeTimeMetas, dt.Visible (iv x))
+    (h : body.evalT T dt tv (iv.set i k)) : dt.Visible k := by
+  rcases hG with hG | hG
+  · simpa [TimeValuation.set] using visible_of_posGuard body hK hG h
+  · have := visible_of_posBlockGuards body hK hG (by simp) (fun x hx hxu => by
+      have hxi : x ≠ i := fun e => hxu (by simp [e])
+      simpa [TimeValuation.set, hxi] using hfree x (by simp [freeTimeMetas, hx, hxi])) h
+    simpa [TimeValuation.set] using this
+
 /-- Valuations that correspond at every free time variable still do once a bound variable is
 set to corresponding positions. -/
 theorem corresponding_set {dt' : GDetailedTrace Sig} {vars : List TimeMetaId} {i : TimeMetaId}
@@ -320,18 +597,20 @@ theorem corresponding_set {dt' : GDetailedTrace Sig} {vars : List TimeMetaId} {i
 /-- **Tamarin's Lemma 19, for formulas in negation normal form.**  A formula without `KU`
 atoms whose time quantifiers are guarded reads a trace only through its `kuFreeLabels`: on two
 traces with the same `kuFreeLabels`, it has the same value under valuations whose free time
-variables are at corresponding positions. -/
+variables are at corresponding positions.  The formula may continue a block of quantifiers
+(`timeGuardedIn`): the free time points are at corresponding positions all the same. -/
 theorem evalT_congr_kuFreeLabels {dt' : GDetailedTrace Sig}
     (h : dt.kuFreeLabels = dt'.kuFreeLabels) :
-    ∀ (ψ : NNFFormula Sig) {tv : Sig.TermValuation} {iv iv' : TimeValuation},
-      ψ.kuFree = true → ψ.timeGuarded = true →
+    ∀ (ψ : NNFFormula Sig) {blockA blockE : List TimeMetaId} {tv : Sig.TermValuation}
+      {iv iv' : TimeValuation},
+      ψ.kuFree = true → ψ.timeGuardedIn blockA blockE = true →
       (∀ j ∈ ψ.freeTimeMetas, dt.Corresponding dt' (iv j) (iv' j)) →
       (ψ.evalT T dt tv iv ↔ ψ.evalT T dt' tv iv') := by
   intro ψ
   induction ψ with
   | tt | ff => intros; exact Iff.rfl
   | atom b a =>
-      intro tv iv iv' hK _ hC
+      intro _ _ tv iv iv' hK _ hC
       cases a with
       | action A j =>
           have hc := hC j (by simp [freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
@@ -350,22 +629,25 @@ theorem evalT_congr_kuFreeLabels {dt' : GDetailedTrace Sig}
           cases b <;> simp only [NNFFormula.evalT, FormulaAtom.evalT, e]
       | mEq _ _ => cases b <;> exact Iff.rfl
   | and a c iha ihc | or a c iha ihc =>
-      intro tv iv iv' hK hG hC
-      simp only [kuFree, timeGuarded, Bool.and_eq_true] at hK hG
+      intro _ _ tv iv iv' hK hG hC
+      simp only [kuFree, timeGuardedIn, Bool.and_eq_true] at hK hG
       have ea := iha (tv := tv) hK.1 hG.1 fun j hj => hC j (by simp [freeTimeMetas, hj])
       have ec := ihc (tv := tv) hK.2 hG.2 fun j hj => hC j (by simp [freeTimeMetas, hj])
       simp only [NNFFormula.evalT, ea, ec]
   | allM s x body ih | exM s x body ih =>
-      intro tv iv iv' hK hG hC
-      simp only [kuFree, timeGuarded] at hK hG
+      intro _ _ tv iv iv' hK hG hC
+      simp only [kuFree, timeGuardedIn] at hK hG
       simp only [NNFFormula.evalT]
       first
         | exact forall_congr' fun t => imp_congr_right fun _ => ih hK hG hC
         | exact exists_congr fun t => and_congr_right fun _ => ih hK hG hC
   | allT i body ih =>
-      intro tv iv iv' hK hG hC
+      intro _ _ tv iv iv' hK hG hC
       simp only [kuFree] at hK
-      simp only [timeGuarded, Bool.and_eq_true] at hG
+      simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
+      -- the free time points of `∀ #i. body` are visible on both traces
+      have hv₁ := fun x hx => (hC x hx).visible
+      have hv₂ := fun x hx => (hC x hx).symm.visible
       simp only [freeTimeMetas] at hC
       simp only [NNFFormula.evalT]
       constructor
@@ -373,28 +655,28 @@ theorem evalT_congr_kuFreeLabels {dt' : GDetailedTrace Sig}
         by_cases hv : dt'.Visible k'
         · obtain ⟨k, hk⟩ := GDetailedTrace.exists_corresponding_left h hv
           exact (ih hK hG.2 (corresponding_set hC hk)).mp (hall k)
-        · exact evalT_of_negGuard body hK hG.1 (by simpa [TimeValuation.set] using hv)
+        · exact evalT_of_allT_guarded hK hG.1 hv₂ hv
       · intro hall k
         by_cases hv : dt.Visible k
         · obtain ⟨k', hk⟩ := GDetailedTrace.exists_corresponding h hv
           exact (ih hK hG.2 (corresponding_set hC hk)).mpr (hall k')
-        · exact evalT_of_negGuard body hK hG.1 (by simpa [TimeValuation.set] using hv)
+        · exact evalT_of_allT_guarded hK hG.1 hv₁ hv
   | exT i body ih =>
-      intro tv iv iv' hK hG hC
+      intro _ _ tv iv iv' hK hG hC
       simp only [kuFree] at hK
-      simp only [timeGuarded, Bool.and_eq_true] at hG
+      simp only [timeGuardedIn, Bool.and_eq_true, Bool.or_eq_true] at hG
+      have hv₁ := fun x hx => (hC x hx).visible
+      have hv₂ := fun x hx => (hC x hx).symm.visible
       simp only [freeTimeMetas] at hC
       simp only [NNFFormula.evalT]
       constructor
       · rintro ⟨k, hk⟩
-        have hv : dt.Visible k := by
-          simpa [TimeValuation.set] using visible_of_posGuard body hK hG.1 hk
-        obtain ⟨k', hc⟩ := GDetailedTrace.exists_corresponding h hv
+        obtain ⟨k', hc⟩ :=
+          GDetailedTrace.exists_corresponding h (visible_of_exT_guarded hK hG.1 hv₁ hk)
         exact ⟨k', (ih hK hG.2 (corresponding_set hC hc)).mp hk⟩
       · rintro ⟨k', hk'⟩
-        have hv : dt'.Visible k' := by
-          simpa [TimeValuation.set] using visible_of_posGuard body hK hG.1 hk'
-        obtain ⟨k, hc⟩ := GDetailedTrace.exists_corresponding_left h hv
+        obtain ⟨k, hc⟩ :=
+          GDetailedTrace.exists_corresponding_left h (visible_of_exT_guarded hK hG.1 hv₂ hk')
         exact ⟨k, (ih hK hG.2 (corresponding_set hC hc)).mpr hk'⟩
 
 end NNFFormula
@@ -432,25 +714,93 @@ theorem posGuard_toNNF_not (i : TimeMetaId) :
   | allM _ _ φ ih | exM _ _ φ ih | allT _ φ ih | exT _ φ ih =>
       intro b; cases b <;> simp [toNNF, NNFFormula.posGuard, NNFFormula.negGuard, ih]
 
-/-- A formula and its negation are time-guarded together. -/
-theorem timeGuarded_toNNF_not :
-    ∀ (φ : TraceFormula Sig) (b : Bool), (φ.toNNF b).timeGuarded = (φ.toNNF !b).timeGuarded := by
+/-- The actions of a positive guard are those of the negation's negative guard. -/
+theorem posGuardActs_toNNF_not :
+    ∀ (φ : TraceFormula Sig) (b : Bool),
+      (φ.toNNF b).posGuardActs = (φ.toNNF !b).negGuardActs := by
   intro φ
   induction φ with
   | tt | ff | action _ _ | tLt _ _ | tEq _ _ | mEq _ _ => intro b; cases b <;> rfl
   | neg φ ih => intro b; simpa [toNNF] using ih (!b)
   | and a c iha ihc | or a c iha ihc | imp a c iha ihc =>
       intro b
-      cases b <;> simp only [toNNF, NNFFormula.timeGuarded, ↓reduceIte, Bool.false_eq_true, Bool.not_true, Bool.not_false] <;>
-        rw [iha, ihc] <;> rfl
+      cases b <;> simp [toNNF, NNFFormula.posGuardActs, NNFFormula.negGuardActs, iha, ihc]
+  | allM _ _ _ _ | exM _ _ _ _ | allT _ _ _ | exT _ _ _ => intro b; cases b <;> rfl
+
+/-- The equalities of a positive guard are those of the negation's negative guard. -/
+theorem posGuardEqs_toNNF_not :
+    ∀ (φ : TraceFormula Sig) (b : Bool),
+      (φ.toNNF b).posGuardEqs = (φ.toNNF !b).negGuardEqs := by
+  intro φ
+  induction φ with
+  | tt | ff | action _ _ | tLt _ _ | tEq _ _ | mEq _ _ => intro b; cases b <;> rfl
+  | neg φ ih => intro b; simpa [toNNF] using ih (!b)
+  | and a c iha ihc | or a c iha ihc | imp a c iha ihc =>
+      intro b
+      cases b <;> simp [toNNF, NNFFormula.posGuardEqs, NNFFormula.negGuardEqs, iha, ihc]
+  | allM _ _ _ _ | exM _ _ _ _ | allT _ _ _ | exT _ _ _ => intro b; cases b <;> rfl
+
+/-- What a positive guard leaves unguarded, its negation's negative guard does. -/
+theorem posUnguarded_toNNF_not (φ : TraceFormula Sig) (b : Bool) (ug : List TimeMetaId) :
+    (φ.toNNF b).posUnguarded ug = (φ.toNNF !b).negUnguarded ug := by
+  simp only [NNFFormula.posUnguarded, NNFFormula.negUnguarded, posGuardActs_toNNF_not,
+    posGuardEqs_toNNF_not]
+
+/-- An existential block of a formula guards its time points as its negation's universal block
+does. -/
+theorem posBlockGuards_toNNF_not (i : TimeMetaId) :
+    ∀ (φ : TraceFormula Sig) (b : Bool) (ug : List TimeMetaId),
+      (φ.toNNF b).posBlockGuards i ug = (φ.toNNF !b).negBlockGuards i ug := by
+  intro φ
+  induction φ with
+  | tt | ff | action _ _ | tLt _ _ | tEq _ _ | mEq _ _ => intro b ug; cases b <;> rfl
+  | neg φ ih => intro b ug; simpa [toNNF] using ih (!b) ug
+  | and a c _ _ =>
+      intro b ug
+      cases b
+      · exact congrArg (fun l => !l.contains i) (posUnguarded_toNNF_not (.and a c) false ug)
+      · exact congrArg (fun l => !l.contains i) (posUnguarded_toNNF_not (.and a c) true ug)
+  | or a c _ _ =>
+      intro b ug
+      cases b
+      · exact congrArg (fun l => !l.contains i) (posUnguarded_toNNF_not (.or a c) false ug)
+      · exact congrArg (fun l => !l.contains i) (posUnguarded_toNNF_not (.or a c) true ug)
+  | imp a c _ _ =>
+      intro b ug
+      cases b
+      · exact congrArg (fun l => !l.contains i) (posUnguarded_toNNF_not (.imp a c) false ug)
+      · exact congrArg (fun l => !l.contains i) (posUnguarded_toNNF_not (.imp a c) true ug)
+  | allM _ _ φ ih => intro b ug; cases b; exacts [ih false ug, rfl]
+  | exM _ _ φ ih => intro b ug; cases b; exacts [rfl, ih true ug]
+  | allT j φ ih => intro b ug; cases b; exacts [congrArg (j != i && ·) (ih false _), rfl]
+  | exT j φ ih => intro b ug; cases b; exacts [rfl, congrArg (j != i && ·) (ih true _)]
+
+/-- A formula and its negation are time-guarded together, the blocks they continue swapped. -/
+theorem timeGuardedIn_toNNF_not :
+    ∀ (φ : TraceFormula Sig) (b : Bool) (blockA blockE : List TimeMetaId),
+      (φ.toNNF b).timeGuardedIn blockA blockE = (φ.toNNF !b).timeGuardedIn blockE blockA := by
+  intro φ
+  induction φ with
+  | tt | ff | action _ _ | tLt _ _ | tEq _ _ | mEq _ _ => intro b _ _; cases b <;> rfl
+  | neg φ ih => intro b A E; simpa [toNNF] using ih (!b) A E
+  | and a c iha ihc | or a c iha ihc | imp a c iha ihc =>
+      intro b _ _
+      cases b <;> simp only [toNNF, NNFFormula.timeGuardedIn, ↓reduceIte, Bool.false_eq_true,
+        Bool.not_true, Bool.not_false] <;> rw [iha, ihc] <;> rfl
   | allM _ _ φ ih | exM _ _ φ ih =>
-      intro b
-      cases b <;> simp only [toNNF, NNFFormula.timeGuarded, ↓reduceIte, Bool.false_eq_true, Bool.not_true, Bool.not_false] <;>
-        rw [ih] <;> rfl
+      intro b _ _
+      cases b <;> simp only [toNNF, NNFFormula.timeGuardedIn, ↓reduceIte, Bool.false_eq_true,
+        Bool.not_true, Bool.not_false] <;> rw [ih] <;> rfl
   | allT i φ ih | exT i φ ih =>
-      intro b
-      cases b <;> simp only [toNNF, NNFFormula.timeGuarded, ↓reduceIte, Bool.false_eq_true, Bool.not_true, Bool.not_false] <;>
-        rw [posGuard_toNNF_not, ih] <;> rfl
+      intro b _ _
+      cases b <;> simp only [toNNF, NNFFormula.timeGuardedIn, ↓reduceIte, Bool.false_eq_true,
+        Bool.not_true, Bool.not_false] <;>
+        rw [posGuard_toNNF_not, posBlockGuards_toNNF_not, ih] <;> rfl
+
+/-- A formula and its negation are time-guarded together. -/
+theorem timeGuarded_toNNF_not (φ : TraceFormula Sig) (b : Bool) :
+    (φ.toNNF b).timeGuarded = (φ.toNNF !b).timeGuarded :=
+  timeGuardedIn_toNNF_not φ b [] []
 
 /-- A formula and its negation have the same free time variables. -/
 theorem freeTimeMetas_toNNF_not :

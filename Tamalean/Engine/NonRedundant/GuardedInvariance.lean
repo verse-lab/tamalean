@@ -11,10 +11,12 @@ apart when it is *bridgeable* (`TraceFormula.bridgeableB`):
 
 * it has no `KU` action atom (`TraceFormula.mentionsKU`), so it reads a label only through its
   other actions;
-* every time quantifier is guarded by an action atom at its variable (`NNFFormula.timeGuarded`),
-  so it ranges only over the positions whose label has an action other than `KU`, the *visible*
-  positions (`GDetailedTrace.Visible`).  Time points range over all of `Nat`, and an unguarded
-  quantifier would also see the silent steps and the positions past the end of the trace;
+* every time quantifier is guarded (`NNFFormula.timeGuarded`): by an action atom at its variable,
+  or by an equality with a time point that is guarded or bound further out, as Tamarin's guarded
+  fragment allows.  So it ranges only over the positions whose label has an action other than
+  `KU`, the *visible* positions (`GDetailedTrace.Visible`).  Time points range over all of `Nat`,
+  and an unguarded quantifier would also see the silent steps and the positions past the end of
+  the trace;
 * it is closed, so no free time variable is fixed at a position outside that range.
 
 Positions shift from one trace to the other, but the visible positions of the two correspond in
@@ -89,16 +91,97 @@ def negGuard (i : TimeMetaId) : NNFFormula Sig → Bool
   | .allT j body => j != i && body.negGuard i
   | _ => false
 
-/-- Every time quantifier is guarded by an action atom at its variable: `∃ #i. φ` by a positive
-one among `φ`'s conjuncts (`posGuard`), `∀ #i. φ` by a negative one among its disjuncts
-(`negGuard`).  Time quantifiers range over all of `Nat` (`TraceFormula.evalT`); a guarded one
-ranges only over the positions whose label has the guard's action. -/
-def timeGuarded : NNFFormula Sig → Bool
+/-! ### Tamarin's guards: actions, then equalities between time points
+
+Tamarin (`formulaToGuarded`, `Theory/Constraint/System/Guarded.hs`) reads a block of quantifiers
+of one kind at once, `∀ x⃗ #i⃗.` or `∃ x⃗ #i⃗.`, and its guard: the atoms among the conjuncts of the
+antecedent of `∀`'s implication, or of `∃`'s body, that are actions or equalities.  A variable of
+the block is guarded when an action of the guard mentions it, or when it is on one side of an
+equality of the guard whose other side has no variable of the block that is still unguarded: the
+actions first, then the equalities once each, in order (`remainingUnguarded`).  A variable bound
+outside the block counts as guarded.  In negation normal form a universal block is a chain of
+`allT`/`allM` whose matrix has the guard's atoms negated among its disjuncts, `∀ #i #j. ¬ A @ i ∨
+¬ (#j = #i) ∨ ψ`, and an existential block a chain of `exT`/`exM` whose matrix has them among its
+conjuncts.  Only the time points matter here: a message equality relates no time point, so the
+time points a guard leaves unguarded do not depend on its message equalities. -/
+
+/-- The time points of the negative actions among the disjuncts of `φ`: the actions of a
+universal block's guard. -/
+def negGuardActs : NNFFormula Sig → List TimeMetaId
+  | .atom false (.action _ j) => [j]
+  | .or a b => a.negGuardActs ++ b.negGuardActs
+  | _ => []
+
+/-- The negative equalities between time points among the disjuncts of `φ`, in order, each as
+the variables of its two sides: the time equalities of a universal block's guard. -/
+def negGuardEqs : NNFFormula Sig → List (List TimeMetaId × List TimeMetaId)
+  | .atom false (.tEq a b) => [([a], [b])]
+  | .or a b => a.negGuardEqs ++ b.negGuardEqs
+  | _ => []
+
+/-- The time points of the positive actions among the conjuncts of `φ`: the actions of an
+existential block's guard. -/
+def posGuardActs : NNFFormula Sig → List TimeMetaId
+  | .atom true (.action _ j) => [j]
+  | .and a b => a.posGuardActs ++ b.posGuardActs
+  | _ => []
+
+/-- The positive equalities between time points among the conjuncts of `φ`, in order: the time
+equalities of an existential block's guard. -/
+def posGuardEqs : NNFFormula Sig → List (List TimeMetaId × List TimeMetaId)
+  | .atom true (.tEq a b) => [([a], [b])]
+  | .and a b => a.posGuardEqs ++ b.posGuardEqs
+  | _ => []
+
+/-- The time points of `ug`, a universal block's, that its matrix `φ` leaves unguarded, as
+Tamarin's `remainingUnguarded` computes them: the guard's actions guard their time points, then
+each equality, in order, guards one side when the other has no time point still unguarded. -/
+def negUnguarded (ug : List TimeMetaId) (φ : NNFFormula Sig) : List TimeMetaId :=
+  remainingUnguarded (ug.filter (!φ.negGuardActs.contains ·)) φ.negGuardEqs
+
+/-- The same for an existential block. -/
+def posUnguarded (ug : List TimeMetaId) (φ : NNFFormula Sig) : List TimeMetaId :=
+  remainingUnguarded (ug.filter (!φ.posGuardActs.contains ·)) φ.posGuardEqs
+
+/-- The universal block that continues below `∀ #i` guards `i`: `ug` holds the block's time
+points bound so far, the further universal quantifiers of `φ` add theirs, and their matrix's
+guard leaves `i` guarded (`negUnguarded`).  A quantifier that binds `i` again hides it from the
+matrix. -/
+def negBlockGuards (i : TimeMetaId) (ug : List TimeMetaId) : NNFFormula Sig → Bool
+  | .allT j body => j != i && body.negBlockGuards i (ug ++ [j])
+  | .allM _ _ body => body.negBlockGuards i ug
+  | φ => !(φ.negUnguarded ug).contains i
+
+/-- The existential block that continues below `∃ #i` guards `i`. -/
+def posBlockGuards (i : TimeMetaId) (ug : List TimeMetaId) : NNFFormula Sig → Bool
+  | .exT j body => j != i && body.posBlockGuards i (ug ++ [j])
+  | .exM _ _ body => body.posBlockGuards i ug
+  | φ => !(φ.posUnguarded ug).contains i
+
+/-- Every time quantifier of `φ` is guarded, where `φ` continues a universal block whose time
+points so far are `blockA`, or an existential one whose time points so far are `blockE` (the
+other list is empty).  `∀ #i. φ` is guarded by a negative action at `i` among its disjuncts,
+looking through further universal quantifiers (`negGuard`), or as Tamarin guards it, by its
+block's guard (`negBlockGuards`), and dually for `∃ #i. φ`.  Time quantifiers range over all of
+`Nat` (`TraceFormula.evalT`); a guarded one ranges only over the positions a guard's action
+marks, and those equal to such a position or to the position of a time point further out. -/
+def timeGuardedIn (blockA blockE : List TimeMetaId) : NNFFormula Sig → Bool
   | .tt | .ff | .atom _ _ => true
-  | .and a b | .or a b => a.timeGuarded && b.timeGuarded
-  | .allM _ _ body | .exM _ _ body => body.timeGuarded
-  | .allT i body => body.negGuard i && body.timeGuarded
-  | .exT i body => body.posGuard i && body.timeGuarded
+  | .and a b | .or a b => a.timeGuardedIn [] [] && b.timeGuardedIn [] []
+  | .allM _ _ body => body.timeGuardedIn blockA []
+  | .exM _ _ body => body.timeGuardedIn [] blockE
+  | .allT i body => (body.negGuard i || body.negBlockGuards i (blockA ++ [i])) &&
+      body.timeGuardedIn (blockA ++ [i]) []
+  | .exT i body => (body.posGuard i || body.posBlockGuards i (blockE ++ [i])) &&
+      body.timeGuardedIn [] (blockE ++ [i])
+
+/-- Every time quantifier is guarded (`timeGuardedIn`): by an action at its variable, or by an
+equality with a time point that is guarded or bound further out, as in Tamarin's guarded
+fragment.  Every formula whose time points Tamarin guards passes, with the same reading of the
+equalities, once and in order; so do a few that Tamarin rejects, soundly: a guard among the
+negated atoms of `∀`'s consequent, or an action under a further quantifier of its block's kind
+(`negGuard`, `posGuard`). -/
+def timeGuarded (φ : NNFFormula Sig) : Bool := φ.timeGuardedIn [] []
 
 end NNFFormula
 

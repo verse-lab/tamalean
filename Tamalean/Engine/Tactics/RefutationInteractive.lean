@@ -1769,11 +1769,12 @@ with an explicit leaf for every case; the leaves `omega` and `grind` close (with
 lemmas `tamalean_leaf`) are closed in Lean's context, the others (contradictions modulo an
 equational theory, forbidden patterns) by the reflected closer the search names.  A lemma
 stated over every trace (a `tamarinProperty`) is taken there through the bridge.  Where
-the bridge does not apply (the formula mentions `KU`, has a time point no action guards, or is
-not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
-(`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with
-`certify_all_traces`.  With `set_option tamalean.nativeCheck true` (development mode) compiled
-code checks the plan instead, and the proof relies on the Lean compiler; see
+the bridge does not apply (the formula mentions `KU`, has a time point that no action or
+equality with a guarded time point guards, or is not closed), `certify` refuses the goal at
+once: state the lemma over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`),
+or prove it over every trace with `certify_all_traces`.  With
+`set_option tamalean.nativeCheck true` (development mode) compiled code checks the plan instead,
+and the proof relies on the Lean compiler; see
 `tamalean.nativeCheck`.  When the search fails, `certify` builds a trace from its open leaves and
 reports one the kernel accepts as an attack.  An exists-trace goal, or the negation of a lemma,
 is proved by such a trace, which the kernel checks as it checks the trace of `witness w`; such a
