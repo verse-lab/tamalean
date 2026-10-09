@@ -970,22 +970,29 @@ with the translation lemmas of the attribute `tamalean_leaf` only
 (`Leaves/Lemmas.lean`: one rule per step, a step's premises and conclusions in
 the states around it, sorts, the uniqueness of fresh names, the criteria's
 merges and ordering, the carrier's alien-head and weak freshness laws over
-atoms, sizes) and its limits pinned. The tactics may fail; what they produce,
-the kernel checks.
+atoms, sizes), and the lemma set of the registry's theory when the model has
+one (`Leaf.LeafTheory`, which the frontend emits for a model over
+`diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
+node over an atom and the coefficients of the exponent group,
+`Tamalean/Theories/DHGroup/Leaves.lean`), with its limits pinned. The tactics
+may fail; what they produce, the kernel checks.
 
 `certify` does not use them yet: the closers above close its leaves. Made
 Lean goals, all 80 leaves of the plans `certify` finds for MinimalPSK's lemmas,
 the branches its reductions prune included, are closed by the leaf tactics alone
-(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`), and 83 of the 87 of the five
+(`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`), and all 87 of the five
 Diffie–Hellman lemmas of `Tamalean/Examples/DH/Certified.lean`, among them the
 11 the closer `atomDistinctClash` closes (a DH term over a nonce said to be a
-fresh name, which the weak freshness law refutes). What they do not close:
+fresh name, which the weak freshness law refutes) and the 4 `openContra`
+closes (`(g^x)^y` against `(g^y)^x`, by the tower law and the AC module;
+`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins 22 of them). What they do not
+close:
 
-- a contradiction that needs the equations of a theory: two open terms equal by
-  the algebra, such as `(g^x)^y` and `(g^y)^x` (`openContra` under DH, the 4
-  Diffie–Hellman leaves left). `grind` sees `T.normTerm` as an uninterpreted
-  function and no lemma states a theory's equations for it. 1 of the 22 leaves
-  of two DH lemmas is of this kind (`Tamalean/Test/Tactics/GrindLeavesDH.lean`);
+- a contradiction that needs the equations of a theory without a lemma set
+  (xor, multiset union): `grind` sees `T.normTerm` as an uninterpreted function.
+  The DH group's set covers the tower law, AC, an `exp` node over an atom and
+  the coefficients of fresh names in a product; an `exp` over another base, or
+  an exponent over other atoms, it does not describe;
 - a criterion's forbidden pattern: no lemma states a criterion as a fact about
   steps. The fresh-names criterion's (`kdFresh`) is the one `certify` relies on;
 - what a plan's reductions add: where a fact or an action comes from is a case

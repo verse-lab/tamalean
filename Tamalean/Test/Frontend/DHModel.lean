@@ -54,6 +54,16 @@ example : axioms.drop 6 = [fstAxiom, sndAxiom] := rfl
 example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
 
+/- The leaf tactics get the DH group's lemma set on both registries: the carrier is a carrier
+of the DH group through the destructor layer, and through the ground layer on top of it. -/
+example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory baseRegistry).fact =
+    (Tamalean.Theories.DHGroup.DHCarrier baseRegistry.theory Fun.exp Fun.mult Fun.inv Fun.one
+        Fun.DH_neutral ∧ Tamalean.Core.Refutation.Leaf.ACAt baseRegistry.theory Fun.mult ∧
+      Std.Associative (Tamalean.Core.Refutation.Leaf.opN baseRegistry.theory Fun.mult) ∧
+      Std.Commutative (Tamalean.Core.Refutation.Leaf.opN baseRegistry.theory Fun.mult)) := rfl
+example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory registry).attrs =
+    ["tamalean_dh", "tamalean_ac"] := rfl
+
 /-! ## The equations the statements are modulo
 
 `Modulo.dhE`, which `Tamalean/Examples/DH/Modulo.lean` names: the registry's own equations. -/
