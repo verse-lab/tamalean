@@ -120,8 +120,7 @@ soundness: when the Boolean is `true`, the fact holds.
 * `kuConcluded`: every rule logging `KU p` concludes it (`Reduction.kuFact`);
 * `inOnlyFromSend`: every rule concluding an `In` is `isend` (`Reduction.inLog`);
 * `frFromFresh`: only copies of the attacker's `fr` rule conclude `Fr` or log `Fresh`, so a fresh
-  name is consumed once (`Reduction.freshUnique`, `Reduction.chainUnique`,
-  `Reduction.consumerCollide`).
+  name is consumed once (`Reduction.freshUnique`).
 
 A model registers an instance whose Booleans the kernel decided once (`RegistryEvidence.decided`,
 which the frontend emits); every other registry has `RegistryEvidence.ofChecks`. -/

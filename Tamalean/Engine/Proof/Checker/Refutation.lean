@@ -173,23 +173,14 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Open a positive time existential whose body is a conjunction of signed
   atoms, introducing every atom at a fresh witness slot. -/
   | openExistsFormula (formula : NNFFormula Sig)
-  /-- Two observations of `A` collide through a certified linear lineage
-  bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
-  | chainUnique (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
-      (chain : List (GFactPattern Sig)) (off : Nat)
   /-- `actionAtIdx_origin` at a named slot: like `actionOrigin`, for the observation of `A`
   at `slot`.  `actionOrigin` always takes the newest observation of `A`; this reaches an
   older, identical one (two `Commit`s with the same data, say). -/
   | actionOriginAt (A : GActionPattern Sig) (slot : TimeMetaId)
   /-- Case split on whether two metavariables denote equal terms (modulo the theory).  The
   equal branch also restates the consumption constraints that mention `a` with `a` replaced
-  by `b`, so that syntactic reductions (`freshUnique`, `consumerCollide`) see the
-  identification. -/
+  by `b`, so that syntactic reductions (`freshUnique`) see the identification. -/
   | splitEq (a b : TermMetaId)
-  /-- Two steps consuming the top of a certified linear lineage chain that bottoms at
-  `Fr nPat` coincide (`chainConsumersCollide`), read off two `premiseAt` constraints that
-  are instances of the chain top agreeing below `off` — *adds* their `eqIdx`. -/
-  | consumerCollide (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
   /-- Split the equation `l = r` of the context, whose metavariables all denote fresh names,
   on the ways to identify them: one case per identification under which the two sides are
   equal modulo the theory (none: the equation is contradictory).  Each case adds the

@@ -19,7 +19,7 @@ The injective proofs add the counterpart of Tamarin's split on the unifiers of t
 sessions' keys `(g^y₁)^x₁ = (g^y₂)^x₂`: one case per way of identifying the nonces under
 which the two sides are equal modulo the theory (`Reduction.splitAtoms`; the others are
 dropped by the checker), each closed by nonce uniqueness and the linear session state
-(`freshUnique`, `consumerCollide`).
+(`freshUnique`, and edge uniqueness on the session's state facts, `edgeUnique`).
 
 All five lemmas use only the model's default sources (`PossibilityLaw.lean`): the signature
 source (`SignatureCheck.sources`, derived by `Tamalean.Core.KeyedOrigin`, the counterpart of

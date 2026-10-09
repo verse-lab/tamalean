@@ -39,7 +39,6 @@ import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 import Tamalean.Core.Proof.Uniqueness.Lineage
 import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
 import Tamalean.Core.Proof.Sources.KeyedExtractionSound
-import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
 import Tamalean.Core.Normalized.LinearitySound
 import Tamalean.Core.Proof.Matching.MatchDom
 import Tamalean.Core.Normalized.ModuloTheorySound

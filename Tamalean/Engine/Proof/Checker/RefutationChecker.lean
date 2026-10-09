@@ -9,8 +9,8 @@ import Tamalean.Engine.Proof.Invariants.KuLog
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
 import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Proof.Checker.Refutation
+import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Proof.Checker.Edges
 import Tamalean.Engine.Proof.Checker.KdChains
@@ -599,28 +599,6 @@ def checkOpenExistsFormula (ctx : Ctx Sig) (phi : NNFFormula Sig) :
     | _ => none
   else none
 
-/-- The `chainUnique A nPat chain off` reduction: two observations of `A`
-collide through a certified linear lineage bottoming at `Fr nPat`
-(`chainCollision_sound`) — adds their `eqIdx`. -/
-def checkChainUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (ctx : Ctx Sig) (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
-    (chain : List (GFactPattern Sig)) (off : Nat) : Option (List (Ctx Sig)) :=
-  if E.frFromFresh
-      && decide (metaCeil A.metas ≤ off)
-      && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-      && chainLinks registry nPat chain
-      && actionConsumesFactCheckCS registry A (chainTop nPat chain) off then
-    match (ctx.expand.filterMap fun c => match c with
-            | .formula (.atom true (.action A' slot)) =>
-                if A' = A then some slot else none
-            | _ => none) with
-    | s :: rest =>
-      match (rest.filter (· ≠ s)).head? with
-      | none => none
-      | some t => some [Constraint.eqIdx s t :: ctx]
-    | [] => none
-  else none
-
 /-- The `splitEq a b` reduction: `?a = ?b` (with the restated facts), or `?a ≠ ?b`. -/
 def checkSplitEqReduction (ctx : Ctx Sig) (a b : TermMetaId) : Option (List (Ctx Sig)) :=
   if a = b then none
@@ -803,32 +781,6 @@ def checkOpenExistsMsg (ctx : Ctx Sig) (φ : NNFFormula Sig) : Option (List (Ctx
     | _ => none
   else none
 
-/-- Premise slots whose consumed fact is an instance of `top` that fixes every metavariable
-of `top` below `off`. -/
-def collideSlots (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) : List TimeMetaId :=
-  ctx.filterMap fun c => match c with
-    | .premiseAt F s =>
-        match matchFactPat top F [] with
-        | some σ =>
-            if top.metas.all (fun m => decide (off ≤ m.val) || decide (σ.toSubst m = .metaVar m))
-            then some s else none
-        | none => none
-    | _ => none
-
-/-- The `consumerCollide nPat chain off` reduction. -/
-def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat) :
-    Option (List (Ctx Sig)) :=
-  if E.frFromFresh && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-      && chainLinks registry nPat chain then
-    match collideSlots (chainTop nPat chain) off ctx.expand with
-    | s :: rest =>
-        match (rest.filter (· ≠ s)).head? with
-        | some t => some [Constraint.eqIdx s t :: ctx]
-        | none => none
-    | [] => none
-  else none
-
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**.  Each
 arm produces one refined context per case, or `none` (rejecting — sound, as
 rejection carries no obligation).  The per-kind soundness lemmas
@@ -837,7 +789,7 @@ rejection carries no obligation).  The per-kind soundness lemmas
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
 (`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, `inLog`, the uniqueness of
-fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` comes from
+fresh names (`freshUnique`) and where a `KD` comes from
 (`kdSource`). -/
 def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) :
@@ -847,7 +799,6 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   | .actionOrigin A => checkActionOriginReduction registry ctx A
   | .actionOriginAt A slot => checkActionOriginAtReduction registry ctx A slot
   | .splitEq a b => checkSplitEqReduction ctx a b
-  | .consumerCollide nPat chain off => checkConsumerCollideReduction registry ctx nPat chain off
   | .splitAtoms l r => checkSplitAtomsReduction registry ctx l r
   | .conclusionEq F G s t => checkConclusionEqReduction ctx F G s t
   | .instantiate φ σ ρ => checkInstantiateReduction registry ctx φ σ ρ
@@ -863,8 +814,6 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   | .rewriteFact F src dst => checkRewriteFactReduction ctx F src dst
   | .decomposeTermEq lhs rhs => checkDecomposeTermEqReduction registry ctx lhs rhs
   | .openExistsFormula phi => checkOpenExistsFormula ctx phi
-  | .chainUnique A nPat chain off =>
-      checkChainUniqueReduction registry ctx A nPat chain off
   | .producerAt F slot => checkProducerAtReduction registry refs ctx F slot
   | .instanceEq s t => checkInstanceEqReduction registry ctx s t
   | .nodeEq s t => checkNodeEqReduction ctx s t

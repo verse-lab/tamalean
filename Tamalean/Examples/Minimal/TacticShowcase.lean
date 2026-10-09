@@ -36,8 +36,7 @@ The guided proofs demonstrate the intended workflow:
 * `steps?` prints Tamarin's applicable-proof-methods list — every accepted move in
   the order the automation tries them (bare `chase` applies the first) — and offers
   each named step as a clickable "try this" suggestion;
-* `saturate` runs the closing suffix (collisions, step equations, rewriting — including
-  the `chainUnique` lineage collision that discharges injective agreement's uniqueness);
+* `saturate` runs the closing suffix (collisions, step equations, rewriting);
 * `certify_leaf` finishes a branch the way `certify` finishes a property: compiled,
   untrusted search emits a plan, then the kernel accepts it through the verified
   checker — the fast, axiom-clean hand-off once the interesting steps are done.
@@ -124,9 +123,10 @@ set_option maxHeartbeats 2000000 in
 set_option maxRecDepth 8000 in
 /-- **Guided**: the negated consequent splits into "no `Running` witness" and "a second
 `Commit` at a different time".  The witness branch is the agreement chase (certified
-finisher); the uniqueness branch opens the second `Commit` and `saturate` collides the
-two commits through the certified linear lineage `St_I_1 ← Fr n` — the `chainUnique`
-close, fueled and kernel-checked. -/
+finisher); the uniqueness branch opens the second `Commit`, and `certify_leaf` follows the
+two commits back through the linear lineage `St_I_1 ← Fr n`: the steps that take `n` are
+one, and the edges out of each linear state fact go to one consumer (`edgeUnique`), so the two
+commits are one step. -/
 theorem injective_agreement_A_guided :
     tamarinProperty
       All A B t #i.
@@ -141,8 +141,8 @@ theorem injective_agreement_A_guided :
     certify_leaf
   · -- a second `Commit` at `#ii ≠ #i`
     chase    -- open it at a fresh slot
-    saturate -- both commits consume the same `St_I_1 ← Fr n`:
-             -- `chainUnique` forces `#i = #ii` — contradiction
+    certify_leaf -- both commits consume the same `St_I_1 ← Fr n`:
+                 -- edge uniqueness forces `#i = #ii` — contradiction
 
 -- Trust: every named/manual step runs through the verified checker and adds nothing.
 -- `certify` and `certify_leaf` run only their untrusted search natively; their emitted plans

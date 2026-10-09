@@ -12,10 +12,9 @@ premises.  `L` need not be fully determined by `A` — a premise's hidden parame
 
 The core `actionConsumes_premiseCS` (proved in `RefutationChecker`, which is where the
 carrier gate is cashed in) lands the consumed fact in the (full) premise multiset;
-linearity (`filterLinear`) and prior-state placement are *optional* corollaries.  This is
-shared infrastructure: the linear-fact collision (`LinearCollision`) uses the linear
-corollary; message deduction (`Sources` / `Covered_sound`) uses the state corollary
-(`K(s) ⇒ KU(s)`, with `KU` persistent).
+linearity (`filterLinear`) and prior-state placement are *optional* corollaries.  Message
+deduction (`Sources` / `Covered_sound`) uses the state corollary (`K(s) ⇒ KU(s)`, with `KU`
+persistent).
 
 The proofs about these definitions are in `ConsumeBridgeSound.lean`.
 -/

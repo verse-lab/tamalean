@@ -1,6 +1,5 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.PlanEncoding
 import Tamalean.Engine.Search.MatchModulo
 
@@ -1516,18 +1515,6 @@ def rewriteFactMoves (ctx : Ctx Sig) (renames : Bool := true)
           if F.replaceP src dst ≠ F then some (.rewriteFact F src dst) else none
       | none => none
 
-/-- `chainUnique` for an action observed at two distinct slots: the chain
-certificate comes from the existing untrusted lineage search. -/
-def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
-  let obs := observedList (readCtx ctx)
-  let collidable := (obs.filterMap fun (A, s) =>
-    if obs.any fun (A', t) => A' == A && t ≠ s then some A else none).eraseDups
-  collidable.filterMap fun A =>
-    let off := max (metaCeil A.metas) (ctxTermCeil ctx)
-    (findChainCollision registry A A off 8).map fun (mval, idxs) =>
-      .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off
-
 /-- `consumes A L off` for each observed action and each premise of a
 registry rule whose action matches it; premises with hidden parameters are
 freshened past `off` and rejected by the checker's ceiling gate. -/
@@ -1720,44 +1707,6 @@ def lastResortMoves (registry : GRuleRegistry Sig)
     chasedLast refs F && lastResortGate registry refs D ctx memo worth F matches .chase).map
       fun (F, _) => .producer F
 
-/-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
-chain top that `consumerCollide` matches consumed facts against. -/
-def generalizeExcept (keep : TermMetaId) (off : Nat) (F : GFactPattern Sig) : GFactPattern Sig :=
-  let others := (F.metas.filter (· ≠ keep)).eraseDups
-  F.subst fun m =>
-    if m = keep then .metaVar m
-    else match others.findIdx? (· == m) with
-      | some i => .metaVar ⟨off + i⟩
-      | none => .metaVar m
-
-/-- `consumerCollide` for two consumed (`premiseAt`) instances of one linear fact, at
-distinct slots, whose lineage bottoms at a fresh name they share.  Skipped for
-constructor-structural carriers (free, or destructor equations only), where `chainUnique`
-reads the nonce off the actions directly. -/
-def consumerCollideMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
-  if registry.theory.constructorStructural then [] else
-  let prems := (readCtx ctx).filterMap fun c => match c with
-    | .premiseAt F s => if F.isLinear then some (F, s) else none
-    | _ => none
-  let off := ctxTermCeil ctx
-  -- the two consumed facts must already share a metavariable at one argument position:
-  -- the collision needs a common nonce, and this keeps the chain search off most nodes
-  let args : GFactPattern Sig → List Sig.GTermPattern := fun F => match F with
-    | .ProtoFact _ as => as
-    | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
-  let sharesMeta := fun (F G : GFactPattern Sig) =>
-    (List.zip (args F) (args G)).any fun (p, q) => match p, q with
-      | .metaVar a, .metaVar b => a == b
-      | _, _ => false
-  let found := prems.filterMap fun (F, s) =>
-    if prems.any (fun (G, t) => t ≠ s && G.sameHead F && sharesMeta F G) then
-      (factChainToFr registry F off 8).map fun (mval, tail) =>
-        let top := generalizeExcept ⟨mval⟩ off F
-        ((mval, top), Reduction.consumerCollide (.metaVar ⟨mval⟩)
-          (top :: buildChainF registry off top tail) off)
-    else none
-  (dedupFirst found).map (·.2)
-
 /-- `splitEq a b` for two fresh-sorted metavariables of an equation the open comparison
 cannot settle, not yet known equal or distinct: a binary counterpart of Tamarin's split on
 the unifiers of an equation between terms over nonces (used when `splitAtoms` has too
@@ -1816,7 +1765,7 @@ def notSent (ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Bool
 
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families
-(`freshUnique`/`chainUnique`/`stepActionEq`/`decomposeTermEq`/
+(`freshUnique`/`stepActionEq`/`decomposeTermEq`/
 `rewriteObserved`) are NOT chase moves: applied blindly they feed each other
 (each rewrite spawns new pair-equations spawning new rewrites), so they live
 in the closing-suffix pipeline below, mirroring the hand plans'
@@ -1953,10 +1902,11 @@ them, and it keeps one node of the two: the merged node has one set of premises.
 The search does the same at every node, before any other move (`collisionMoves`).  A collision
 is pending when two fresh premises of the context have one nonce, compared after the context's
 definitions are substituted, at steps the context does not identify (`pendingFresh`).  It is
-taken with the checker's reductions: `freshUnique` identifies the steps; `chainUnique` and
-`consumerCollide` identify two steps that consume one linear fact whose lineage ends at a fresh
-name; and `conclusionEq` equates the recorded conclusions of two steps so identified, which
-gives the equations between their instances.  Under a constructor-structural carrier the
+taken with the checker's reductions: `freshUnique` identifies the steps; and `conclusionEq`
+equates the recorded conclusions of two steps so identified, which gives the equations between
+their instances.  Two steps that consume one linear fact whose lineage ends at a fresh name are
+identified step by step down the lineage, as Tamarin does: the steps that take the name are one,
+and the two edges out of each linear conclusion go to one premise (`edgeUnique`).  Under a constructor-structural carrier the
 checker's `freshUnique` compares the recorded patterns as they stand, so a fresh premise whose
 metavariable those equations define as another is restated under that one first (`splitEq`,
 whose other case the context's equations close).
@@ -2121,15 +2071,13 @@ fresh values (`pendingFresh`): `freshUnique` on its nonce; before it, under a
 constructor-structural carrier, where the checker compares the recorded patterns as they stand,
 `splitEq a b` for a premise recorded under `?a` that the context's definitions define as `?b`,
 and that is not yet restated under `?b` (one definition at a time, so that the equation the
-split adds is one the context has).  Then the collisions through a linear lineage
-(`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
+split adds is one the context has).  Then `conclusionEq` on the recorded conclusions of
 steps the context identifies (`identifiedConclusions`), unless its definitions already equate
 their arguments.  Then `nodeEq` on two nodes of one step, or `instanceEq` on two rule instances
 of one step recorded loosely, for what the recorded conclusions leave apart (`instanceEqMoves`).
 Last, edge uniqueness (`edgeUniqueMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
-  -- the context as it is read; the collisions through a lineage take the context as it is, for
-  -- the ceiling above which they name their chain's metavariables
+  -- the context as it is read
   let rc := readCtx ctx
   let fresh := (pendingFresh registry rc).flatMap fun (r, members) =>
     if registry.theory.constructorStructural then
@@ -2156,7 +2104,7 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduct
           if ((sourceFactEquations F G).getD []).any fun (a, b) =>
               resolveN defs k a != resolveN defs k b
           then some (Reduction.conclusionEq F G s t) else none
-  fresh ++ chainUniqueMoves registry ctx ++ consumerCollideMoves registry ctx ++ merged
+  fresh ++ merged
     ++ instanceEqMoves registry ctx ++ edgeUniqueMoves ctx
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
@@ -2630,7 +2578,7 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- so are the collisions of fresh values (`collisionMoves`), the only moves of these kinds a
   -- search takes, and they end too: each equates two slots, or two arguments of recorded
   -- conclusions, that the context has
-  | .freshUnique _ | .chainUnique _ _ _ _ | .consumerCollide _ _ _ | .conclusionEq _ _ _ _ => true
+  | .freshUnique _ | .conclusionEq _ _ _ _ => true
   -- and the equations between what the context records of one step, at two slots or twice at
   -- one: each equates arguments of facts, or parameters of nodes, the context has
   | .instanceEq _ _ | .nodeEq _ _ => true
@@ -2676,10 +2624,8 @@ def reductionTag : Reduction Sig → String
   | .rewriteFact _ _ _ => "rewriteFact"
   | .decomposeTermEq _ _ => "decomposeTermEq"
   | .openExistsFormula _ => "openExistsFormula"
-  | .chainUnique _ _ _ _ => "chainUnique"
   | .actionOriginAt _ _ => "actionOriginAt"
   | .splitEq _ _ => "splitEq"
-  | .consumerCollide _ _ _ => "consumerCollide"
   | .splitAtoms _ _ => "splitAtoms"
   | .conclusionEq _ _ _ _ => "conclusionEq"
   | .instantiate _ _ _ => "instantiate"
@@ -2770,8 +2716,7 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
   let (ctx0, ms0) := applyPhase registry refs ctx
     (producerMoves registry refs {} ctx {})
   let (ctx1a, ms1a) := applyPhase registry refs ctx0
-    (freshUniqueMovesE registry ctx0 ++ chainUniqueMoves registry ctx0
-      ++ consumerCollideMoves registry ctx0)
+    (freshUniqueMovesE registry ctx0)
   -- steps the collisions identified are merged: their recorded conclusions are one fact
   let (ctx1, ms1b) := applyPhase registry refs ctx1a (conclusionEqMoves ctx1a)
   let ms1 := ms1a ++ ms1b

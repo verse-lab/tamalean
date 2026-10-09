@@ -374,8 +374,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .rewriteFact F src dst => ("", s!"rewrite {pr.fact F} along {pr.pat src} = {pr.pat dst}")
   | .decomposeTermEq l r => ("", s!"split the equation {pr.pat l} = {pr.pat r}")
   | .openExistsFormula phi => ("", s!"open {pr.formula phi}")
-  | .chainUnique A n _ _ =>
-      ("", s!"collide two {pr.act A} through the linear lineage down to Fr({pr.pat n})")
   | .actionOriginAt A slot => ("", s!"the step that emitted {pr.act A} at #{slot.val}")
   | .splitEq a b =>
       -- on an equation the context has, the split only restates (the search's collisions)
@@ -384,8 +382,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
         ("", s!"restate the consumed facts that mention {pr.pat (.metaVar a)} with \
           {pr.pat (.metaVar b)}, which equals it")
       else ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
-  | .consumerCollide n _ _ =>
-      ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
   | .splitAtoms l r =>
       ("", s!"split {pr.pat l} = {pr.pat r} on the ways to identify its nonces")
   | .conclusionEq F G s t =>

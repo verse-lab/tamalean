@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Proof.Checker.EdgesSound
+import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -13,7 +14,6 @@ import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
 import Tamalean.Core.Normalized.TraceFormula
 import Tamalean.Core.Normalized.ConstructorLaws
 
@@ -458,7 +458,7 @@ rules pins (`GStep.normValuation_destructorFree`; `CollapseCounterexample` shows
 valuation genuinely fails).  The carrier law `hfun` is the one hypothesis the `_along`
 forms take; the plain forms are their instances at the default `argwise`, the carrier's
 own, where the law is its `argwise_sound` field (`GTheory.argwiseFuncs_self`) — those are
-what the reduction checker's `consumes`/`freshUnique`/`chainUnique` arms consume.
+what the reduction checker's `consumes`/`freshUnique` arms consume.
 
 These belong beside `actionConsumesScan` in `ConsumeBridge.lean` but cannot live
 there: `sharpActionGate_source`/`_query` (just above) are downstream of that file. -/
@@ -612,53 +612,6 @@ theorem actionConsumes_stateCS (registry : GRuleRegistry Sig) {A : GActionPatter
             (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
         ∈ s₀ :=
   actionConsumes_stateCS_along registry registry.theory.argwiseFuncs_self hoff hchk htr qv hobs
-
-/-- **Depth-`k` collision, modulo the theory.**  The theory-aware counterpart of
-`chainCollision_sound`: two actions consuming the top of a well-formed chain coincide,
-with the observations read as the checker reads them (`evalT`) and the whole chain
-argument run on the normalized valuations. -/
-theorem chainCollisionCS_sound_along (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
-    {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
-    {A B : GActionPattern Sig} {nPat : Sig.GTermPattern} {off : Nat}
-    {chain : List (GFactPattern Sig)}
-    (hoffA : metaCeil A.metas ≤ off) (hoffB : metaCeil B.metas ≤ off)
-    (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-    (hlinks : chainLinks registry nPat chain = true)
-    (hca : actionConsumesFactCheckCS registry A (chainTop nPat chain) off argwise = true)
-    (hcb : actionConsumesFactCheckCS registry B (chainTop nPat chain) off argwise = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (qv : Sig.TermValuation) {i j : Nat}
-    (hoa : dt.actionAtIdx (A.evalT registry.theory qv) i)
-    (hob : dt.actionAtIdx (B.evalT registry.theory qv) j) :
-    i = j :=
-  chainConsumersCollide registry hwf hnoff htr hfu
-    (fun m => registry.theory.normTerm (qv m)) chain hlinks
-    (freshVal off (fun m => registry.theory.normTerm (qv m))
-      (fun m => registry.theory.normTerm ((dt[i]'hoa.1).valuation m)))
-    (freshVal off (fun m => registry.theory.normTerm (qv m))
-      (fun m => registry.theory.normTerm ((dt[j]'hob.1).valuation m)))
-    (fun _ h => freshVal_lt h) (fun _ h => freshVal_lt h) hoa.1 hob.1
-    (actionConsumesFactCS_sound_along registry hfun hoffA (chainTop_isLinear registry hlinks)
-      hca htr qv hoa)
-    (actionConsumesFactCS_sound_along registry hfun hoffB (chainTop_isLinear registry hlinks)
-      hcb htr qv hob)
-
-/-- `chainCollisionCS_sound_along` at the default `argwise`. -/
-theorem chainCollisionCS_sound (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
-    {A B : GActionPattern Sig} {nPat : Sig.GTermPattern} {off : Nat}
-    {chain : List (GFactPattern Sig)}
-    (hoffA : metaCeil A.metas ≤ off) (hoffB : metaCeil B.metas ≤ off)
-    (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-    (hlinks : chainLinks registry nPat chain = true)
-    (hca : actionConsumesFactCheckCS registry A (chainTop nPat chain) off = true)
-    (hcb : actionConsumesFactCheckCS registry B (chainTop nPat chain) off = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (qv : Sig.TermValuation) {i j : Nat}
-    (hoa : dt.actionAtIdx (A.evalT registry.theory qv) i)
-    (hob : dt.actionAtIdx (B.evalT registry.theory qv) j) :
-    i = j :=
-  chainCollisionCS_sound_along registry hwf registry.theory.argwiseFuncs_self hoffA hoffB hnoff
-    hlinks hca hcb htr hfu qv hoa hob
 
 end Tamalean.Core
 
@@ -1698,97 +1651,6 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
       simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
     · exact henv c hc
 
-/-- A slot `collideSlots` returns carries a consumed instance of the chain top, read at a
-valuation that agrees with `tv` below `off`. -/
-private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {top : GFactPattern Sig} {off : Nat}
-    (hlin : top.isLinear = true) {s : TimeMetaId} (hs : s ∈ collideSlots top off ctx) :
-    ∃ v : Sig.TermValuation, (∀ id : TermMetaId, id.val < off → v id = tv id) ∧
-      ∃ h : iv s < dt.length, top.evalT registry.theory v ∈ filterLinear (dt[iv s]'h).premise := by
-  simp only [collideSlots, List.mem_filterMap] at hs
-  obtain ⟨c, hc, hcs⟩ := hs
-  split at hcs
-  · rename_i F s'
-    split at hcs
-    · rename_i σ hm
-      split_ifs at hcs with hfix
-      cases hcs
-      have hF := henv _ hc
-      simp only [Constraint.holds] at hF
-      obtain ⟨hlt, hmem⟩ := hF
-      let v : Sig.TermValuation := fun m => if m.val < off then tv m else (σ.toSubst m).eval tv
-      refine ⟨v, fun id hid => by simp [v, hid], hlt, ?_⟩
-      have hpat : top.subst σ.toSubst = F := GFactPattern.matchFactPat_sound hm
-      have heval : top.eval v = F.eval tv := by
-        rw [← hpat, GFactPattern.eval_subst]
-        apply GFactPattern.eval_congr
-        intro id hid
-        simp only [v]
-        split
-        · rename_i hlt'
-          have := (List.all_eq_true.mp hfix) id hid
-          simp only [Bool.or_eq_true, decide_eq_true_eq] at this
-          rcases this with h | h
-          · omega
-          · rw [h]; rfl
-        · rfl
-      have hT : top.evalT registry.theory v = F.evalT registry.theory tv := by
-        unfold GFactPattern.evalT; rw [heval]
-      rw [hT]
-      exact Multiset.mem_filter.mpr ⟨hmem, by
-        rw [← hT]; exact GFactPattern.isPersistent_evalT_eq_false registry.theory hlin v⟩
-    · simp at hcs
-  · simp at hcs
-
-/-- **`consumerCollide` soundness**: two steps consuming instances of a certified chain top
-that agree below `off` coincide (`chainConsumersCollide`). -/
-theorem consumerCollide_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
-    (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.consumerCollide nPat chain off) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  simp only [checkReduction, checkConsumerCollideReduction] at hred
-  split_ifs at hred with hgate
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
-  obtain ⟨⟨hwfB, hnoff⟩, hlinks⟩ := hgate
-  have hlin := chainTop_isLinear registry hlinks
-  generalize hsl : collideSlots (chainTop nPat chain) off ctx.expand = sl at hred
-  match sl, hsl, hred with
-  | [], _, hred => exact absurd hred (by simp)
-  | s :: rest, hsl, hred =>
-    simp only at hred
-    cases hht : (rest.filter (· ≠ s)).head? with
-    | none => rw [hht] at hred; exact absurd hred (by simp)
-    | some t =>
-      rw [hht] at hred
-      simp only [Option.some.injEq] at hred
-      subst hred
-      have htin : t ∈ rest.filter (· ≠ s) := List.mem_of_mem_head? hht
-      obtain ⟨vs, hvs, hs, hsmem⟩ := collideSlots_sound registry hview hlin
-        (s := s) (by rw [hsl]; exact List.mem_cons_self)
-      obtain ⟨vt, hvt, ht, htmem⟩ := collideSlots_sound registry hview hlin
-        (s := t) (by rw [hsl]; exact List.mem_cons_of_mem _ (List.mem_of_mem_filter htin))
-      have heq : iv s = iv t :=
-        chainConsumersCollide registry (RegistryEvidence.frFromFresh_sound hwfB) hnoff htr hfu tv
-          chain hlinks vs vt hvs hvt hs ht hsmem htmem
-      refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
-      intro c hc'
-      rcases List.mem_cons.mp hc' with h | h
-      · subst h
-        by_cases hst : s.val ≤ t.val
-        · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
-            FormulaAtom.evalT] using heq
-        · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
-            FormulaAtom.evalT] using heq.symm
-      · exact henv c h
-
 /-- **A producer's case holds**: on a valid trace, with a realised context and a fact `F` (under
 `tv`) in some state, an earlier step `j` that concludes `F` by its conclusion pattern `fp` and
 whose side conditions and premises hold gives the case that a fresh slot `p` (`ctxSlotCeil ctx`)
@@ -2581,9 +2443,6 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
               simp [TermValuation.set, hk c hc y hy]
       | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | allT _ _ | exT _ _ =>
           simp at hred
-  | consumerCollide nPat chain off =>
-      exact consumerCollide_sound registry refs htr hfu ctx nPat chain off ctxs hred tv iv hπ henv
-        hview
   | consumes A L off =>
     cases L with
     | In t =>
@@ -2981,89 +2840,6 @@ theorem checkReduction_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence 
       | allT _ _ => simp at hred
     · rw [ite_eq_right (by simpa using hm)] at hred
       simp at hred
-  | chainUnique A nPat chain off =>
-    simp only [checkReduction, checkChainUniqueReduction] at hred
-    by_cases hgate : (RegistryEvidence.frFromFresh (registry := registry)
-        && decide (metaCeil A.metas ≤ off)
-        && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-        && chainLinks registry nPat chain
-        && actionConsumesFactCheckCS registry A (chainTop nPat chain) off) = true
-    · rw [ite_eq_left hgate] at hred
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
-      obtain ⟨⟨⟨⟨hwfB, hoffA⟩, hnoff⟩, hlinks⟩, hca⟩ := hgate
-      have hoslots : ∀ u, u ∈ (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A then some slot else none
-          | _ => none) → Constraint.observed A u ∈ ctx.expand := by
-        intro u hu
-        rw [List.mem_filterMap] at hu
-        obtain ⟨c0, hc0mem, hc0eq⟩ := hu
-        cases c0 with
-        | frPremise _ _ => simp at hc0eq
-        | factInState _ _ => simp at hc0eq
-        | premiseAt _ _ => simp at hc0eq
-        | termCondition _ => simp at hc0eq
-        | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ => simp at hc0eq
-        | formula phi =>
-          cases phi with
-          | atom pol a =>
-            cases pol with
-            | false => simp at hc0eq
-            | true =>
-              cases a with
-              | tLt _ _ => simp at hc0eq
-              | tEq _ _ => simp at hc0eq
-              | mEq _ _ => simp at hc0eq
-              | action A' s' =>
-                by_cases hA : A' = A
-                · subst hA
-                  simp only [ite_true, Option.some.injEq] at hc0eq
-                  subst hc0eq
-                  exact hc0mem
-                · simp only [ite_eq_right hA] at hc0eq
-                  exact absurd hc0eq (by simp)
-          | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _
-          | exT _ _ => simp at hc0eq
-      generalize hfs : (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A then some slot else none
-          | _ => none) = fl at hred ⊢
-      match fl, hfs, hred with
-      | [], _, hred => exact absurd hred (by simp)
-      | s :: rest, hfs, hred =>
-        simp only at hred
-        cases hht : (rest.filter (· ≠ s)).head? with
-        | none => rw [hht] at hred; exact absurd hred (by simp)
-        | some t =>
-          rw [hht] at hred
-          simp only [Option.some.injEq] at hred
-          subst hred
-          have hsmem : Constraint.observed A s ∈ ctx.expand :=
-            hoslots s (by rw [hfs]; exact List.mem_cons_self)
-          have htin : t ∈ rest.filter (· ≠ s) := List.mem_of_mem_head? hht
-          have htmem : Constraint.observed A t ∈ ctx.expand :=
-            hoslots t (by
-              rw [hfs]
-              exact List.mem_cons_of_mem _ (List.mem_of_mem_filter htin))
-          have hoaT : dt.actionAtIdx (A.evalT registry.theory tv) (iv s) :=
-            hview _ hsmem
-          have hobT : dt.actionAtIdx (A.evalT registry.theory tv) (iv t) :=
-            hview _ htmem
-          have heq : iv s = iv t :=
-            chainCollisionCS_sound registry (RegistryEvidence.frFromFresh_sound hwfB)
-              hoffA hoffA hnoff hlinks hca hca htr hfu tv hoaT hobT
-          refine ⟨_, List.mem_singleton.mpr rfl, tv, iv, π, hπ, ?_⟩
-          intro c hc'
-          rcases List.mem_cons.mp hc' with h | h
-          · subst h
-            by_cases hst : s.val ≤ t.val
-            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
-                FormulaAtom.evalT] using heq
-            · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
-                FormulaAtom.evalT] using heq.symm
-          · exact henv c h
-    · rw [ite_eq_right hgate] at hred
-      exact absurd hred (by simp)
 
 /-- **Reduction soundness over every trace**, for sources certified over every trace:
 `checkReduction_soundOn` for the predicate that keeps every trace. -/

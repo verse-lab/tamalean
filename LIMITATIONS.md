@@ -997,9 +997,6 @@ Currently supported:
   (`inLog`), each under a fact about the registry's rules that the frontend decides
   once per model and both checkers read (`RegistryEvidence`), as the uniqueness of
   fresh names reads that only `fr` concludes `Fr`;
-- equality introduced by the certified linear-lineage collision
-  (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
-  lineage (`consumerCollide`);
 - the origin of an older observation identical to a newer one
   (`actionOriginAt`), and the producer of a fact at a slot the plan names
   (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
@@ -1408,12 +1405,14 @@ Limitations:
   is tried;
 - **collisions of fresh values** are taken eagerly: two steps that consume one
   fresh name are identified as soon as both are there, at every node and before
-  any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
-  `consumerCollide`, then `conclusionEq` for the equations between the two rule
-  instances), the names compared after the context's definitions are
-  substituted. This is what Tamarin's simplifier does for `Fr` facts
-  (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules DG4
-  and DG3). Two steps so identified each came with a rule instance, and the
+  any other move, with the checker's reductions (`freshUnique`, then
+  `conclusionEq` for the equations between the two rule instances), the names
+  compared after the context's definitions are substituted; and two edges into
+  one premise, or out of one linear conclusion, are made one (`edgeUnique`), so
+  two steps that consume one linear fact whose lineage ends at a fresh name are
+  identified step by step down the lineage. This is what Tamarin's simplifier
+  does (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules
+  DG4, DG2₁ and DG3). Two steps so identified each came with a rule instance, and the
   step has one: after `conclusionEq`, the search equates what is left apart of
   the two nodes, parameter by parameter (`nodeEq`), as part of the same eager
   moves, as Tamarin unifies two merged rule instances. The moves cost no fuel.

@@ -470,8 +470,8 @@ theorem linProduces_le_linConsumes_of_lineageCover_mem (registry : GRuleRegistry
 /-- **One lineage link, decidably.**  If `Lprev` is uniquely produced and the
 `lineageCoverCheck` for `(Lm, Lprev)` holds, then `Lm` is uniquely produced.
 Chained from `produced_Fr_le_one`, a list of these checks establishes
-`uniquelyProduced L_k` for the fact an action consumes — the uniqueness
-`chainUniquelyProduced` folds along a chain, no hand-supplied covers. -/
+`uniquelyProduced L_k` for the fact an action consumes, folded along a chain, with no
+hand-supplied covers. -/
 theorem uniquelyProduced_link_check (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {Lm Lprev : GFactPattern Sig} (qv : Sig.TermValuation) (hlinPrev : Lprev.isLinear = true)

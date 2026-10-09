@@ -431,11 +431,10 @@ example : ModuloTheory.HoldsNonRedundant registry
 steps. -/
 
 /--
-error: 1 open leaf
-  1. not solved (supplies: no step supplies St_I_1(?0, ?5, ?1, ?7, ~?2) at #0), out of fuel: builds
-no (St_I_1(~0, ~5, ~1, ~7, ~2), needed at #0, is not in the state: no step of the leaf supplies it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+error: 2 open leaves
+  1. not solved (supplies: no step supplies St_I_1(?0, ?5, ?1, ?7, ~?2) at #0), out of fuel: builds no (St_I_1(~0, ~5, ~1, ~7, ~2), needed at #0, is not in the state: no step of the leaf supplies it)
+  2. not solved (observed actions: Commit($I, $R, pair(pair(?0, ?1), ?2)) is observed at #2, which has no step), out of fuel: builds no (Commit($I, $R, pair(pair(~0, ~1), ~2)) at #0: the action has no step (its origin is not solved))
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example :
@@ -820,12 +819,14 @@ example : nonceSecrecyProperty := by
 
 /--
 error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 9: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 11 to 26: the search finds a plan
-in all: 14 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+  fuel 2 to 7: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 8 to 10: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 11: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12 to 15: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 16 to 18: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 19 to 20: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 21 to 26: the search finds a plan
+in all: 37 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

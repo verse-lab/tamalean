@@ -111,10 +111,8 @@ inductive RedD where
   | rewriteFact (F : FactD) (src dst : PatD)
   | decomposeTermEq (a b : PatD)
   | openExistsFormula (f : FmlD)
-  | chainUnique (A : ActD) (n : PatD) (chain : List FactD) (off : Nat)
   | actionOriginAt (A : ActD) (slot : Nat)
   | splitEq (a b : Nat)
-  | consumerCollide (n : PatD) (chain : List FactD) (off : Nat)
   | splitAtoms (l r : PatD)
   | conclusionEq (F G : FactD) (s t : Nat)
   | instantiate (φ : FmlD) (σ : List (Nat × PatD)) (ρ : List (Nat × Nat))
@@ -233,9 +231,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .actionOrigin A => (encAction registry A).map .actionOrigin
   | .actionOriginAt A slot => (encAction registry A).map (.actionOriginAt · slot.val)
   | .splitEq a b => some (.splitEq a.val b.val)
-  | .consumerCollide n chain off => do
-      let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)
-      some (.consumerCollide x cs off)
   | .splitAtoms l r => do
       let x ← encPat Sig l; let y ← encPat Sig r; some (.splitAtoms x y)
   | .conclusionEq F G s t => do
@@ -276,10 +271,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .decomposeTermEq a b => do
       let x ← encPat Sig a; let y ← encPat Sig b; some (.decomposeTermEq x y)
   | .openExistsFormula f => (encFml registry f).map .openExistsFormula
-  | .chainUnique A n chain off => do
-      let a ← encAction registry A; let x ← encPat Sig n
-      let cs ← encFactList registry chain
-      some (.chainUnique a x cs off)
 
 mutual
 def encodePlan (registry : GRuleRegistry Sig) : Plan Sig → Option PlanD

@@ -189,10 +189,9 @@ same object the kernel will check.
 `Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
 `producer`/`producerAt` (source case-split, of the frontmost occurrence of a
 fact or of the one at a named slot), `consumes`, `actionOrigin`/`actionOriginAt`,
-`freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
-(linear-lineage collision), `solvePremise`/`edgeUnique` (a premise solved by an
-edge from the step that supplies it; two edges into one premise, or out of one
-linear conclusion, made one), `splitEq`/`splitAtoms` (case splits on equality
+`freshUnique` (fresh-value uniqueness), `solvePremise`/`edgeUnique` (a
+premise solved by an edge from the step that supplies it; two edges into one
+premise, or out of one linear conclusion, made one), `splitEq`/`splitAtoms` (case splits on equality
 modulo the theory), `conclusionEq`/`nodeEq`/`instanceEq` (two rule instances
 that are one step: their conclusions; two nodes, parameter by parameter; and, for
 steps recorded loosely, fact by fact their premises, actions and conclusions), `splitNotBefore` (the case split of a negated ordering),
