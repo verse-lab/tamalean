@@ -16,6 +16,8 @@ import Tamalean.Test.Spthy.MinimalSpthy
   is proved by `certify` from its generated statement;
 * `nested_comments.spthy` — a block comment inside a block comment, which comments out a
   whole rule, as in Tamarin;
+* `lemma_comments.spthy` — comments in every position Tamarin allows in a lemma, among them
+  comments inside the formula that hold a `"`;
 * `delims.spthy`, in a directory named `-comment-` — a path holding both Lean comment
   delimiters, which the lemmas' doc comments quote;
 * `minimal_saved.spthy` — `minimal.spthy` as `tamarin-prover --prove` saves it: rules printed
@@ -132,6 +134,21 @@ tamarin_theory_file "spthy/nested_comments.spthy"
 example : SpthyNested.registry.names.getLast? = some "New" := rfl
 example : (SpthyNested.registry.names.filter (· == "Old")).length = 0 := rfl
 
+tamarin_theory_file "spthy/lemma_comments.spthy"
+
+namespace SpthyLemmaComments
+
+/-- The comments, the `"` in them included, are whitespace: the formula is the one without
+them. -/
+example : Lemmas.once =
+    tamarinProperty All n #i #j. Start(n) @ #i & Start(n) @ #j ==> #i = #j := rfl
+
+example : Lemmas.started =
+    ModuloTheory.Sat registry.withDestructorConstructions
+      (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩))) := rfl
+
+end SpthyLemmaComments
+
 /-! The path of a file goes into the doc comment of each of its lemmas, escaped like the
 formula: this one's directory, `-comment-`, puts both comment delimiters in the path. -/
 
@@ -229,6 +246,18 @@ error: spthy/err_special.spthy:4:14: tamarin_theory: `Out` in a rule's premise; 
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/err_special.spthy"
+
+/--
+error: spthy/err_comment_formula.spthy:5:37: tamarin_theory_file: unterminated comment `/* … */`
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_comment_formula.spthy"
+
+/--
+error: spthy/err_trace_word.spthy:5:16: tamarin_theory_file: expected `exists-trace` written as one word
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_trace_word.spthy"
 
 /-! ## Models without derived sources
 

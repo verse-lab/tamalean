@@ -38,9 +38,10 @@ the `tamarinProperty` grammar can state, the two statements are the same term.
 ## What is read
 
 The file is read with Tamarin's own lexical conventions: `//` and `/* … */` comments (block
-comments nest, as in Tamarin), `'…'` public names, `~x` fresh and `$x` public variables,
-indexed variables `x.1`, `<a, b, c>` tuples, the rule arrows `-->` and `--[ … ]->`,
-`let … in` blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
+comments nest, as in Tamarin) between any two tokens, inside a lemma's formula too, where a
+`"` in a comment does not end the formula; `'…'` public names, `~x` fresh and `$x` public
+variables, indexed variables `x.1`, `<a, b, c>` tuples, the rule arrows `-->` and
+`--[ … ]->`, `let … in` blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
 `functions:`, `equations:`, `rule` (also `rule (modulo E)`/`(modulo AC)`, as `tamarin-prover`
 saves it) and `lemma`, and `section{* … *}` / `text{* … *}` blocks, which are documentation.
 What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
@@ -135,6 +136,22 @@ partial def scanPast (cs : Array Char) (stop : Nat) (s : String) (i : Nat) : Opt
   else if spellsAt cs i s then some (i + s.length)
   else scanPast cs stop s (i + 1)
 
+/-- The offset of the `"` that closes a string, scanning from `i` inside it.  A string holds
+a lemma's formula, which Tamarin reads token by token, so comments and public names inside it
+are skipped whole: a `"` in them does not close the string (as in `/* "not clean" */`).  An
+error names the comment that does not end. -/
+partial def scanString (cs : Array Char) (stop i : Nat) : Except ReadError (Option Nat) :=
+  if i ≥ stop then .ok none
+  else if cs[i]! == '"' then .ok (some i)
+  else if spellsAt cs i "//" then scanString cs stop (scanWhile cs stop (· != '\n') i)
+  else if spellsAt cs i "/*" then
+    match skipComment cs stop 1 (i + 2) with
+    | some j => scanString cs stop j
+    | none => .error (i, "unterminated comment `/* … */`")
+  else if cs[i]! == '\'' then
+    scanString cs stop (scanWhile cs stop (fun d => d != '\'' && d != '\n') (i + 1) + 1)
+  else scanString cs stop (i + 1)
+
 def mkTok (cs : Array Char) (kind : TokKind) (i j : Nat) : Token :=
   { kind, val := String.ofList (cs.extract i j).toList, pos := i, stop := j }
 
@@ -173,9 +190,10 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
         lexFrom cs stop (j + 1) (acc.push (mkTok cs .quoted (i + 1) j))
       else .error (i, "unterminated public name `'…'`")
     else if c == '"' then
-      let j := scanWhile cs stop (· != '"') (i + 1)
-      if j < stop then lexFrom cs stop (j + 1) (acc.push (mkTok cs .str (i + 1) j))
-      else .error (i, "unterminated string `\"…\"`")
+      match scanString cs stop (i + 1) with
+      | .ok (some j) => lexFrom cs stop (j + 1) (acc.push (mkTok cs .str (i + 1) j))
+      | .ok none => .error (i, "unterminated string `\"…\"`")
+      | .error e => .error e
     else match multiSyms.find? (spellsAt cs i ·) with
       | some s => lexFrom cs stop (i + s.length) (acc.push (mkTok cs .sym i (i + s.length)))
       | none => lexFrom cs stop (i + 1) (acc.push (mkTok cs .sym i (i + 1)))
@@ -708,11 +726,12 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
   let q ← peek
   if isKw q "all" || isKw q "exists" then
     discard advance
-    discard (expectSym "-")
-    if isKw q "all" then discard (expectKw "traces")
-    else
-      discard (expectKw "trace")
-      existsTrace := true
+    let d ← expectSym "-"
+    let w ← if isKw q "all" then expectKw "traces" else expectKw "trace"
+    existsTrace := isKw q "exists"
+    -- one word, as in Tamarin: no space or comment inside `all-traces`, `exists-trace`
+    unless q.stop == d.pos && d.stop == w.pos do
+      failAt q s!"expected `{q.val}-{w.val}` written as one word"
   let s ← peek
   unless s.kind == .str do failAt s s!"expected the lemma's formula `\"…\"`, found {describe s}"
   discard advance

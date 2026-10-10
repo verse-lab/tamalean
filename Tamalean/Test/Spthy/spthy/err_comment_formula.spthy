@@ -1,0 +1,6 @@
+theory ErrCommentFormula
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ Out(~n) ]
+// the comment inside the formula does not end, so neither does the formula
+lemma once: "All n #i. Start(n) @ i /* a comment "quoted" ==> F"
+end
