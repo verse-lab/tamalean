@@ -318,7 +318,7 @@ Three distinct shallow roles, none of which is the "real" proof search:
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
    splits branch, nothing is undone and nothing is retried. Over a theory
-   switched over to it (Diffie–Hellman, xor), it first substitutes a definition the
+   switched over to it (Diffie–Hellman, xor, multiset union), it first substitutes a definition the
    context has (`substitutionMove?`, the reduction `substitute`), as Tamarin's
    simplifier applies its substitution before anything else, with its
    bookkeeping following (`Memo.substitute`): what a path has chased stays
