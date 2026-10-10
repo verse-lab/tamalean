@@ -23,8 +23,8 @@ records the group of exponents:
    sorted, or for a coefficient `2`; the move is taken first where nothing else is, alone, and
    costs no fuel;
 4. **in a proof**: a refutation the kernel checks, by a plan with the solution; and leaves without
-   a solution, closed in Lean's context by the degrees and coefficients of the Diffie–Hellman
-   group's lemma set: a fresh name equal to a product of two names, or to the inverse of one, and
+   a solution, closed in Lean's context by the coefficients of the Diffie–Hellman group's lemma
+   set: a fresh name equal to a product of two names, or to the inverse of one, and
    `~x·~y = ~x·~z` for distinct `~y`, `~z`;
 5. the axioms of the soundness theorems and of the group's law.
 -/
@@ -90,7 +90,8 @@ example : checkReduction registry [] keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨0⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 1))))) = some
       [[eq (mv 0) (multP (mv 3) (multP (mv 2) (invP (mv 1)))),
-        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by decide +kernel
+        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
 
 /-- **Coefficient `-1`**: `?3` has coefficient `-1` in `?0·~1·(?3·~2)⁻¹`, and is solved from the
 equation named the other way round, `?3·~2 = ?0·~1`. -/
@@ -98,7 +99,8 @@ example : checkReduction registry [] keys
     (.solveFor (multP (mv 3) (mv 2)) (multP (mv 0) (mv 1)) ⟨3⟩
       (multP (mv 0) (multP (mv 1) (invP (mv 2))))) = some
       [[eq (mv 3) (multP (mv 0) (multP (mv 1) (invP (mv 2)))),
-        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by decide +kernel
+        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
 
 /-- …and named as the context has it, the same solution is rejected: its coefficient there is
 `-1`. -/
@@ -152,7 +154,8 @@ example : checkReduction registry [] keys
     (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 2)) ⟨1⟩
       (multP (mv 3) (multP (mv 2) (invP (mv 0))))) = some
       [[eq (mv 1) (multP (mv 3) (multP (mv 2) (invP (mv 0)))),
-        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by decide +kernel
+        .factInState (.Out (expP g (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
 
 end Reduction
 
@@ -235,10 +238,11 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       subst hl
       grind_leaf)
 
-/-- **A fresh name is no product of two names**, by their degrees. -/
+/-- **A fresh name is no product of two names**, by the coefficients of the two. -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
-      [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), eq (mv 0) (multP (mv 1) (mv 2))] → False := by
+      [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), eq (mv 0) (multP (mv 1) (mv 2))] →
+      False := by
   grind_leaf
 
 /-- **…nor the inverse of one.** -/

@@ -147,7 +147,8 @@ What this is not:
 
 **Unification modulo Diffie-Hellman: the first steps only.** An equation whose
 side is an application of a symbol with a table of variants in the carrier, or
-an equation in a group the carrier records, is solved by checked reductions (`Engine/Proof/Constraints/Irreducible.lean`,
+an equation in a group the carrier records, is solved by checked reductions
+(`Engine/Proof/Constraints/Irreducible.lean`,
 `Engine/Proof/Checker/SolveFor.lean`), not by a unification algorithm:
 
 - the split on the variants of the application (`variants`): one case per
@@ -187,7 +188,7 @@ What this is, and is not:
   (`~x`, `$A`), nor one the definitions identify with such a variable: a fresh
   name is no product. An equation whose only variables of coefficient `±1` are
   sorted stays as it is; where it has no solution (`~z = ~x·~y`, `~z = ~x⁻¹`),
-  the degrees and coefficients of the exponents refute it in Lean's context
+  the coefficients of the exponents refute it in Lean's context
   (§4.1). Nothing is proved about progress: a leaf with an equation between
   exponents is not solved, and no trace is built from it. The exists-trace
   lemma `exec` of `dh.spthy` is still proved by a trace written by hand:
@@ -1355,7 +1356,7 @@ merges and ordering, the carrier's alien-head and weak freshness laws over
 atoms, sizes), and the lemma set of the registry's theory when the model has
 one (`Leaf.LeafTheory`, which the frontend emits for a model over
 `diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
-node over an atom, and the coefficients and degrees of the exponent group,
+node over an atom, and the coefficients of the exponent group,
 `Tamalean/Theories/DHGroup/Leaves.lean`; over `multiset`: the union through
 the AC module, a union no atom nor other constructor, and the multiplicities
 and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`; and over

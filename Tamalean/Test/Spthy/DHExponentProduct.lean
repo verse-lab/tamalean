@@ -18,8 +18,8 @@ equation again.  It now solves it for `?e` (`Reduction.solveFor`, in the group o
 carrier records): `?e = ~x·~r·~r⁻¹`, which is `~x` modulo the theory, and the lemmas follow.  For
 `Check`, `~z = ~x·~y` has no solution: `~z` is a fresh name, which the search does not solve for,
 and the leaf is closed as it stands.  The leaves in Lean's context include ones without a solution,
-such as a fresh name equal to the inverse of another, which the degrees of the Diffie–Hellman
-group's lemma set refute.
+such as a fresh name equal to the inverse of another, which the coefficients of the
+Diffie–Hellman group's lemma set refute.
 -/
 
 namespace Tamalean.Test.Spthy
@@ -30,7 +30,10 @@ namespace DHExponentProduct
 
 open Tamalean.Core Tamalean.Core.Refutation
 
-/-- **The exponent a blinded key is read with is the registered one.** -/
+set_option maxHeartbeats 1000000 in
+/-- **The exponent a blinded key is read with is the registered one.**  One leaf, the case of the
+variants in which the base is `DH-neutral` (`'g'^~x = DH-neutral`), costs most of the time: `grind`
+closes it at once, and the auxiliary theorem of its proof takes some 500000 heartbeats. -/
 theorem unblinded_registered : Lemmas.unblinded_registered := by
   certify
 

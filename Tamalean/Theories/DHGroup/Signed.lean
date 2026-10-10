@@ -505,63 +505,6 @@ theorem atoms_swap_gflat (a : GTerm TSig) :
 @[simp] theorem coef_one (x : GTerm TSig) : coef mult inv one x (.func one []) = 0 := by
   rw [coef, gflat_one, gcoef_nil]
 
-/-- The degree of a signed bag: the number of its numerator atoms less that of its denominator
-atoms, which is the sum of its coefficients. -/
-def gdeg (X : SBag TSig) : Int := (X.1.length : Int) - (X.2.length : Int)
-
-@[simp] theorem gdeg_gadd (X Y : SBag TSig) : gdeg (gadd X Y) = gdeg X + gdeg Y := by
-  simp only [gdeg, gadd_fst, gadd_snd, List.length_append]
-  omega
-
-@[simp] theorem gdeg_swap (X : SBag TSig) : gdeg X.swap = - gdeg X := by
-  simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
-  omega
-
-/-- Cancelling common atoms takes as many from each side. -/
-theorem gdeg_cancelCommon : ∀ P Q : List (GTerm TSig),
-    gdeg (cancelCommon P Q) = (P.length : Int) - (Q.length : Int)
-  | [], Q => by simp [cancelCommon, gdeg]
-  | p :: ps, Q => by
-      by_cases hp : p ∈ Q
-      · have ih := gdeg_cancelCommon ps (Q.erase p)
-        have hl := List.length_erase_of_mem hp
-        have hpos := List.length_pos_of_mem hp
-        simp only [cancelCommon, ite_eq_left hp, ih, hl, List.length_cons]
-        omega
-      · have ih := gdeg_cancelCommon ps Q
-        simp only [gdeg] at ih
-        simp only [cancelCommon, ite_eq_right hp, gdeg, List.length_cons]
-        omega
-
-theorem gdeg_nfPair (X : SBag TSig) : gdeg (nfPair X) = gdeg X := by
-  have h := gdeg_cancelCommon X.1 X.2
-  simp only [gdeg] at h ⊢
-  simp only [nfPair, (perm_insertAll_nil _).length_eq]
-  exact h
-
-variable (mult inv one) in
-/-- **The degree of a group expression**: the sum of the coefficients of its atoms.  A fresh name
-has degree `1`, a product the sum of its factors' degrees, an inverse the negated degree. -/
-def deg (t : GTerm TSig) : Int := gdeg (gflat mult inv one t)
-
-theorem deg_gNF {X : SBag TSig} (hX : ∀ v, InBag v X → IsGAtom mult inv one v) :
-    deg mult inv one (gNF mult inv one X) = gdeg X := by
-  rw [deg, gflat_gNF hX, gdeg_nfPair]
-
-@[simp] theorem deg_gmul (a b : GTerm TSig) :
-    deg mult inv one (gmul mult inv one a b) = deg mult inv one a + deg mult inv one b := by
-  rw [gmul, deg_gNF (atoms_gadd_gflat a b), gdeg_gadd]; rfl
-
-@[simp] theorem deg_ginv (a : GTerm TSig) :
-    deg mult inv one (ginv mult inv one a) = - deg mult inv one a := by
-  rw [ginv, deg_gNF (atoms_swap_gflat a), gdeg_swap]; rfl
-
-@[simp] theorem deg_one : deg mult inv one (.func one [] : GTerm TSig) = 0 := by
-  simp [deg, gflat_one, gdeg]
-
-@[simp] theorem deg_fresh (n : Nat) : deg mult inv one (GTerm.fresh n : GTerm TSig) = 1 := by
-  simp [deg, gflat, gdeg]
-
 theorem gmul_comm (a b : GTerm TSig) : gmul mult inv one a b = gmul mult inv one b a := by
   unfold gmul
   exact gNF_congr (fun x => by simp only [gcoef_gadd]; omega)

@@ -2103,13 +2103,14 @@ already a definition of an unsorted metavariable; the metavariable solved for is
 one.
 
 **Sorted metavariables.**  A metavariable with a sort condition (`~x`, `$A`), or one the
-context's definitions identify with such a metavariable, is never solved for:
-it would be defined as a product, which a fresh or public name is not, as `unifyTerm` keeps a
-sorted parameter's equation with an application and `substitutable` keeps such a definition
-unsubstituted; that equation, `~z = ?e·~y`, is solved for `?e` instead.  An equation whose only
-metavariables of coefficient `±1` are sorted stays as it is, for the closers and the leaf tactics (`~z = ~x·~y` has no solution, which the degrees of
-the Diffie–Hellman group's lemma set show), or for the split on the ways to identify its
-nonces (`splitAtoms`) when every metavariable in it is a fresh name.
+context's definitions identify with such a metavariable, is never solved for: it would be defined
+as a product, which a fresh or public name is not, as `unifyTerm` keeps a sorted parameter's
+equation with an application and `substitutable` keeps such a definition unsubstituted; that
+equation, `~z = ?e·~y`, is solved for `?e` instead.  An equation whose only metavariables of
+coefficient `±1` are sorted stays as it is, for the closers and the leaf tactics (`~z = ~x·~y`
+has no solution, which the coefficients of the Diffie–Hellman group's lemma set show), or for the
+split on the ways to identify its nonces (`splitAtoms`) when every metavariable in it is a fresh
+name.
 
 The case replaces an equation of the context, so it is not `newStuff ++ ctx` and the progress test
 does not apply: the move is taken by a test of its own, that the case differs from the context.
