@@ -9,7 +9,9 @@ open Tamalean.Core
 `xorTop_cert : NormalizerCert (xorEqs xr zr) (xorTop xr zr)` — and with it the three extra
 obligations of an `RTheory`: the weak freshness law (`xorTop_fresh_occurs`), AC-normal
 output (`xorTop_acNormal`), and sound clash gates (`xorGatedShape`).  `xorTheory xr zr`
-packages them.
+packages them, with the group of xor (`xorGroup`: `⊕`, every element its own inverse, `zero`)
+and its law (`xorGroup_law`), by which the plan checker solves an equation between sums for a
+metavariable (`Reduction.solveFor`).
 
 * **`output_normal`** — the canonical terms (`Canon`: every node a fixed point of `xorTop`)
   are exactly those whose `xr`-atom lists are sorted, duplicate-free, `zero`-free, and
@@ -539,8 +541,24 @@ theorem xorGatedShape :
     rw [norm_func, xorTop_id f _ (fun h => hf' h.1)]
   opaque_shape f hf := by simp at hf ⊢; exact hf.1
 
+/-! ### The group of xor -/
+
 variable (xr zr) in
-/-- **xor as a rewrite theory modulo AC.** -/
+/-- **The group of xor**: `⊕`, with the unit `zero`; every element is its own inverse. -/
+def xorGroup : SymbolGroup TSig := ⟨xr, none, zr⟩
+
+/-- **The law of the group of xor**: the normal forms of `a ⊕ a` and `zero`, of `(a ⊕ b) ⊕ b`
+and `a`, and of `zero ⊕ a` and `a` agree, by the equations (nilpotence, associativity, the
+unit). -/
+theorem xorGroup_law : (xorGroup xr zr).Law (norm (xorTop xr zr)) where
+  inv_right a := (xorNorm_isNormalizingFor _ _).mp (eq_nil a)
+  cancel a b := (xorNorm_isNormalizingFor _ _).mp
+    (((eq_assoc' a b b).symm.trans (congr2 (.refl a) (eq_nil b))).trans (eq_unit a))
+  unit_left a := (xorNorm_isNormalizingFor _ _).mp (eq_unit_left a)
+
+variable (xr zr) in
+/-- **xor as a rewrite theory modulo AC.**  It records the group of xor (`RTheory.groups`,
+`xorGroup`), with its law. -/
 def xorTheory : RTheory TSig where
   ac := AC.acSpec₁ xr
   rules := xorRules xr zr
@@ -551,6 +569,11 @@ def xorTheory : RTheory TSig where
   isOpaque := fun f => !decide (f = xr) && !decide (f = zr)
   shapeSafe := fun f => !decide (f = xr)
   gated := xorGatedShape
+  groups := [xorGroup xr zr]
+  groups_sound _ h := by
+    rw [List.mem_singleton] at h
+    subst h
+    exact xorGroup_law
 
 theorem xorTheory_rNorm (xr zr : TSig.FunSym) : (xorTheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
 
