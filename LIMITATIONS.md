@@ -187,6 +187,14 @@ What this is, and is not:
   variant property. Every move adds a constraint its context did not have, or
   replaces an equation by a definition, and a search that does not finish
   ends out of fuel. The search splits each side of an equation once per path;
+- **the case of `solveFor` may lack a metavariable of its context**: one that
+  occurs only in the equation and cancels there (`?0·?9 = ?1·?9` gives
+  `?0 = ?1`). The case says what the context says of the same valuation, which
+  is what a refutation needs. But a later reduction takes its new
+  metavariables from the case's ceiling, and may take `?9` again: the case is
+  in the form that extends the valuation only where it keeps the term ceiling
+  (`solveFor_extends`), and the plan checker's theorem in that form is about
+  the plans with no `solveFor` (`checkLeafPlan_extends`);
 - **equations between exponents are solved only for a variable of
   coefficient `1` or `-1`**. The other linear moves over the integers (a
   change of variables for other coefficients, a root `z^g = d^g`) are not

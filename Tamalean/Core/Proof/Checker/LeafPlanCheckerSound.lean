@@ -35,8 +35,9 @@ leaf has the root's ceilings at least (`checkLeafPlan_caseExtends`).
 form asks more: of the sources, that their refinements are certified in it
 (`SourceRefinement.ExtendsOn`); and of the plan, that it has no `solveFor`
 (`LeafPlan.noSolveFor`).  The case of `solveFor` drops the equation it solves, and with it a
-metavariable that occurs nowhere else; a reduction after it would take that metavariable for a
-new one, and a leaf would not hold under valuations that agree with the root's.
+metavariable that occurs nowhere else; a reduction after it takes its new metavariables from the
+case's ceiling and may take that one again, and a leaf would not hold under valuations that agree
+with the root's.
 
 The module imports the leaf tactics' lemma set (`Leaves/Lemmas.lean`): a file that can state a
 proof by `checkLeafPlan_sound` has what the tactics close its obligations with.  The code it is

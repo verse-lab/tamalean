@@ -21,8 +21,8 @@ The case is in the form that extends the valuation under a hypothesis (`solveFor
 holds under the context's valuations and has the context's slots, but not always its
 metavariables: the equation it drops may be the only constraint with one, which cancels in
 `l · r⁻¹` and so is not in the definition either.  From `?0·?9 = ?1·?9` the case is `?0 = ?1`.  A
-later reduction would take `?9` for a new metavariable, so the hypothesis is that the case has
-the context's term ceiling at least.
+later reduction takes its new metavariables from the case's ceiling, and may take `?9` again; so
+the hypothesis is that the case has the context's term ceiling at least.
 
 The code they are about is in `SolveFor.lean`.
 -/
