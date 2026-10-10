@@ -1,5 +1,4 @@
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerExtends
 
 /-!
 # The plan checker in the extending form

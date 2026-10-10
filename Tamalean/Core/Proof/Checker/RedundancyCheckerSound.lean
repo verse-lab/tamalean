@@ -12,6 +12,15 @@ The evidence of the reductions that need non-redundant traces (`ReductionEvidenc
 (`checkReductionR_sound`), which the plan checker's soundness takes (`checkLeafPlan_sound`,
 `LeafPlanCheckerSound.lean`).  The code they are about is in `RedundancyChecker.lean`.
 
+The reductions that need non-redundant traces are proved in the form that extends the valuation
+(`Extending.lean`), as every reduction is: eager splitting (`kuImplicit`, of a transparent
+application or of a union) logs the arguments' `KU` at new slots from the context's ceiling; the
+merges (`kuUnique`, `kdUnique`) and the ordering (`kdBeforeKu`) add what holds under the
+context's valuations.  So one reduction over non-redundant traces has a case in that form
+(`checkReductionR_caseExtends`, `checkReductionR_extends`), under the hypotheses of
+`checkReduction_caseExtendsOn` for the sources and for `solveFor`; that a realized context has a
+realized case (`checkReductionR_sound`) needs neither.
+
 The soundness theorems take sources certified over the traces the criteria keep
 (`SourceRefinement.SoundOn R.NonRedundant`): sources certified over every trace are
 (`SourceRefinement.Sound.soundOn`), and so is a source that leaves out the cases the criteria rule
@@ -323,16 +332,15 @@ theorem mem_kuImplicitAdded {c : Nat} {j : TimeMetaId} :
         have hcm : c + (k + 1) + m = c + k + (m + 1) := by omega
         simpa [hcm] using hx
 
-/-- **The context with the logged `KU` of `as` at fresh slots before `#j` is realized**, when each
+/-- **The logged `KU` of `as` at fresh slots before `#j`, extending the valuation**, when each
 was logged before the step of `#j`: the fresh slots take the positions of those steps. -/
-theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem kuImplicitAdded_extends {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-    (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {j : TimeMetaId} {x : Constraint Sig}
     (hx : x ∈ ctx) (hjx : j ∈ x.timeMetas) (as : List Sig.GTermPattern)
     (hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
       GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label) :
-    CtxRealized registry dt (kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx) := by
+    CaseExtends registry dt π ctx tv iv (kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx) := by
   let w : Nat → Nat := fun m => if h : m < as.length then Classical.choose (hw m h) else 0
   have hwspec : ∀ m (hm : m < as.length), ∃ hk : w m < dt.length, w m < iv j ∧
       GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[w m]'hk).label := by
@@ -341,31 +349,39 @@ theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedT
     exact Classical.choose_spec (hw m hm)
   let c := ctxSlotCeil ctx
   let iv' : TimeValuation := fun s => if c ≤ s.val then w (s.val - c) else iv s
-  have hold : ∀ x ∈ ctx, ∀ u ∈ x.timeMetas, iv' u = iv u := by
-    intro x hx u hu
-    have := slot_lt_ctxSlotCeil hx hu
+  have hold : ∀ s : TimeMetaId, s.val < ctxSlotCeil ctx → iv' s = iv s := by
+    intro s hs
     simp only [iv', c]
     rw [ite_eq_right (by omega)]
-  have hjv : iv' j = iv j := hold _ hx j hjx
-  refine ⟨tv, iv', π, hπ, ?_⟩
-  intro x hx
-  rcases List.mem_append.mp hx with hx | hx
-  · obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded hx
-    have hiv' : iv' ⟨c + 0 + m⟩ = w m := by
-      simp only [iv']
-      rw [ite_eq_left (by simp)]
-      congr 1
-      omega
-    obtain ⟨hk, hlt, hl⟩ := hwspec m hm
-    rcases hx with rfl | rfl
-    · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-        evalT_actKU]
-      rw [hiv']
-      exact ⟨hk, hl⟩
-    · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
-      rw [hiv', hjv]
-      exact hlt
-  · exact (Constraint.holds_congr_iv registry dt tv x (hold x hx)).mpr (henv x hx)
+  have hjv : iv' j = iv j := hold j (slot_lt_ctxSlotCeil hx hjx)
+  refine .append_agree henv (fun _ _ => rfl) hold fun x hx => ?_
+  obtain ⟨m, hm, hx⟩ := mem_kuImplicitAdded hx
+  have hiv' : iv' ⟨c + 0 + m⟩ = w m := by
+    simp only [iv']
+    rw [ite_eq_left (by simp)]
+    congr 1
+    omega
+  obtain ⟨hk, hlt, hl⟩ := hwspec m hm
+  rcases hx with rfl | rfl
+  · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+      evalT_actKU]
+    rw [hiv']
+    exact ⟨hk, hl⟩
+  · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+    rw [hiv', hjv]
+    exact hlt
+
+/-- **The context with the logged `KU` of `as` at fresh slots before `#j` is realized**, when each
+was logged before the step of `#j` (`kuImplicitAdded_extends`). -/
+theorem realized_kuImplicitAdded {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {j : TimeMetaId} {x : Constraint Sig}
+    (hx : x ∈ ctx) (hjx : j ∈ x.timeMetas) (as : List Sig.GTermPattern)
+    (hw : ∀ m (hm : m < as.length), ∃ k, ∃ hk : k < dt.length, k < iv j ∧
+      GAction.KU (registry.theory.normTerm ((as[m]).eval tv)) ∈ (dt[k]'hk).label) :
+    CtxRealized registry dt (kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx) :=
+  (kuImplicitAdded_extends henv hx hjx as hw).realized hπ
 
 /-- The slot of an observation occurs in it. -/
 theorem mem_timeMetas_observed (A : GActionPattern Sig) (j : TimeMetaId) :
@@ -373,18 +389,18 @@ theorem mem_timeMetas_observed (A : GActionPattern Sig) (j : TimeMetaId) :
   simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
     FormulaAtom.toTrace, TraceFormula.timeMetas]
 
-/-- **Eager splitting is sound on the traces the evidence covers**: a context realized on a valid
-trace meeting `NR` stays realized with the arguments' logged `KU`, when every head of
-`transparent` splits on those traces (`TransparentSplit`). -/
-theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
+/-- **Eager splitting, extending the valuation**, on the traces the evidence covers: the case of
+a context that holds on a valid trace meeting `NR` holds with the arguments' logged `KU` at the
+new slots, when every head of `transparent` splits on those traces (`TransparentSplit`). -/
+theorem kuImplicit_extends (registry : GRuleRegistry Sig)
     (transparent : List (Sig.FunSym × Nat)) {NR : GDetailedTrace Sig → Prop}
     (hev : ∀ p ∈ transparent, TransparentSplit registry NR p.1 p.2)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) (ctxs : List (Ctx Sig))
+    {ctx : Ctx Sig} {t : Sig.GTermPattern} {j : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkKuImplicitReduction registry transparent ctx t j = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   cases t with
   | metaVar _ => simp [checkKuImplicitReduction] at hred
   | concrete _ => simp [checkKuImplicitReduction] at hred
@@ -428,8 +444,21 @@ theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
     have hsplit := hev p hp dt hv hn (iv j) hj _ (by simp [hpn]) hlab
     -- a slot for every argument
     obtain ⟨x, hx, hjx⟩ := hslot
-    exact ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded hπ henv hx hjx as fun m hm =>
+    exact ⟨_, List.mem_singleton_self _, kuImplicitAdded_extends henv hx hjx as fun m hm =>
       hsplit _ (List.mem_map.mpr ⟨as[m], List.getElem_mem hm, rfl⟩)⟩
+
+/-- **Eager splitting is sound on the traces the evidence covers**: a realized context has a
+realized case (`kuImplicit_extends`). -/
+theorem checkKuImplicitReduction_sound (registry : GRuleRegistry Sig)
+    (transparent : List (Sig.FunSym × Nat)) {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ p ∈ transparent, TransparentSplit registry NR p.1 p.2)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKuImplicitReduction registry transparent ctx t j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kuImplicit_extends registry transparent hev hv hn hred henv)
 
 /-! ## Eager splitting of a union -/
 
@@ -524,17 +553,18 @@ theorem not_isApp_of_elementPattern {registry : GRuleRegistry Sig} {u : Sig.FunS
         injection heq with hf _
         exact h.1 hf
 
-/-- **Eager splitting of a union is sound on the traces the evidence covers**: a context realized
-on a valid trace meeting `NR` stays realized with the logged `KU` of the parts of the union that
-denote elements, when every symbol of `unions` splits on those traces (`UnionSplit`). -/
-theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
+/-- **Eager splitting of a union, extending the valuation**, on the traces the evidence covers:
+the case of a context that holds on a valid trace meeting `NR` holds with the logged `KU` of the
+parts of the union that denote elements at the new slots, when every symbol of `unions` splits on
+those traces (`UnionSplit`). -/
+theorem kuUnion_extends (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
     {NR : GDetailedTrace Sig → Prop} (hev : ∀ u ∈ unions, UnionSplit registry NR u)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) (ctxs : List (Ctx Sig))
+    {ctx : Ctx Sig} {t : Sig.GTermPattern} {j : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkKuUnionReduction registry unions ctx t j = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   unfold checkKuUnionReduction at hred
   split at hred
   case h_2 => simp at hred
@@ -572,13 +602,25 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
   have hfirst := hsplit dt hv hn (iv j) hj _ hlab
   rw [unionElements_of_isApp happ] at hfirst
   obtain ⟨x, hx, hjx⟩ := hslot
-  refine ⟨_, List.mem_singleton_self _, realized_kuImplicitAdded hπ henv hx hjx _ fun m hm =>
+  refine ⟨_, List.mem_singleton_self _, kuImplicitAdded_extends henv hx hjx _ fun m hm =>
     hfirst _ ?_⟩
   -- a part that denotes an element is its own one element, and an element of the union
   obtain ⟨hpart, hel⟩ := List.mem_filter.mp (List.getElem_mem hm)
   refine mem_bag_of_unionPatternParts hcar tv _ _ hpart _ ?_
   rw [AC.bag_of_not_app u (not_isApp_of_elementPattern hel hex)]
   exact List.mem_singleton_self _
+
+/-- **Eager splitting of a union is sound on the traces the evidence covers**: a realized context
+has a realized case (`kuUnion_extends`). -/
+theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
+    {NR : GDetailedTrace Sig → Prop} (hev : ∀ u ∈ unions, UnionSplit registry NR u)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKuUnionReduction registry unions ctx t j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kuUnion_extends registry unions hev hv hn hred henv)
 
 /-! ## The merges of repeated knowledge -/
 
@@ -589,17 +631,18 @@ theorem Constraint.eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTra
   unfold Constraint.eqIdx
   split <;> simp [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, h]
 
-/-- **The merge of two logged `KU` is sound on the traces the evidence covers** (`KUUnique`),
-for two loggings the context records under the reduction's pattern or under patterns that are it
-after the context's definitions. -/
-theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+/-- **The merge of two logged `KU`, extending the valuation**, on the traces the evidence covers
+(`KUUnique`), for two loggings the context records under the reduction's pattern or under
+patterns that are it after the context's definitions: the two slots are one time point under the
+context's valuations. -/
+theorem kuUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
     {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KUUnique registry NR)
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
-    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {ctx : Ctx Sig}
+    {t : Sig.GTermPattern} {i j : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkKuUniqueReduction registry enabled ctx t i j = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkKuUniqueReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -625,23 +668,32 @@ theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
         logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hli⟩, hj', hlj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hli hlj
-  refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
-  intro c hc
-  rcases List.mem_cons.mp hc with rfl | hc
-  · exact Constraint.eqIdx_holds heq
-  · exact henv c hc
+  exact ⟨_, List.mem_singleton_self _, .cons henv (Constraint.eqIdx_holds heq)⟩
 
-/-- **The merge of two conclusions `KD` is sound on the traces the evidence covers**
-(`KDUnique`), for two conclusions the context records under the reduction's pattern or under
-patterns that are it after the context's definitions. -/
-theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
-    {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KDUnique registry NR)
+/-- **The merge of two logged `KU` is sound on the traces the evidence covers**: a realized
+context has a realized case (`kuUnique_extends`). -/
+theorem checkKuUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+    {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KUUnique registry NR)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkKdUniqueReduction registry enabled ctx t i j = some ctxs)
+    (hred : checkKuUniqueReduction registry enabled ctx t i j = some ctxs)
     (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kuUnique_extends registry hev hv hn hred henv)
+
+/-- **The merge of two conclusions `KD`, extending the valuation**, on the traces the evidence
+covers (`KDUnique`), for two conclusions the context records under the reduction's pattern or
+under patterns that are it after the context's definitions: the two steps are one under the
+context's valuations. -/
+theorem kdUnique_extends (registry : GRuleRegistry Sig) {enabled : Bool}
+    {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KDUnique registry NR)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {ctx : Ctx Sig}
+    {t : Sig.GTermPattern} {i j : TimeMetaId} {ctxs : List (Ctx Sig)}
+    (hred : checkKdUniqueReduction registry enabled ctx t i j = some ctxs)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkKdUniqueReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -666,11 +718,19 @@ theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : B
         concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hj⟩
   obtain ⟨⟨hi', hki⟩, hj', hkj⟩ := hboth
   have heq := hev hen dt hv hn _ _ hi' hj' _ hki hkj
-  refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
-  intro c hc
-  rcases List.mem_cons.mp hc with rfl | hc
-  · exact Constraint.eqIdx_holds heq
-  · exact henv c hc
+  exact ⟨_, List.mem_singleton_self _, .cons henv (Constraint.eqIdx_holds heq)⟩
+
+/-- **The merge of two conclusions `KD` is sound on the traces the evidence covers**: a realized
+context has a realized case (`kdUnique_extends`). -/
+theorem checkKdUniqueReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+    {NR : GDetailedTrace Sig → Prop} (hev : enabled = true → KDUnique registry NR)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKdUniqueReduction registry enabled ctx t i j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kdUnique_extends registry hev hv hn hred henv)
 
 /-! ## Deconstruction before construction -/
 
@@ -789,18 +849,19 @@ theorem kdBeforeKu_inState (hord : KDBeforeKU registry NR heads) (hv : registry.
 
 end Ordering
 
-/-- **The ordering of a deconstruction before a construction is sound on the traces the evidence
-covers** (`KDBeforeKU`), for a `KU` and a `KD` the context records under the reduction's pattern
-or under patterns that are it after the context's definitions. -/
-theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+/-- **The ordering of a deconstruction before a construction, extending the valuation**, on the
+traces the evidence covers (`KDBeforeKU`), for a `KU` and a `KD` the context records under the
+reduction's pattern or under patterns that are it after the context's definitions: its case holds
+under the context's valuations (`kdBeforeKu_concluded`, `kdBeforeKu_inState`). -/
+theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
     {heads : List (Sig.FunSym × Nat)} {NR : GDetailedTrace Sig → Prop}
     (hev : enabled = true → KDBeforeKU registry NR heads)
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
-    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {ctx : Ctx Sig}
+    {t : Sig.GTermPattern} {i j : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkKdBeforeKuReduction registry enabled heads ctx t i j = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkKdBeforeKuReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -808,9 +869,13 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
   have hord := hev hen
   -- the reduction reads the context's expansion
   have hex := Ctx.expand_holds hv.1 henv
+  -- a case that holds under the context's valuations, with every constraint of the context
+  have hcase : ∀ new : Ctx Sig, (∀ c ∈ new ++ ctx, c.holds registry dt tv iv π) →
+      ∃ ctx' ∈ [new ++ ctx], CaseExtends registry dt π ctx tv iv ctx' := fun new h =>
+    ⟨_, List.mem_singleton_self _, .of_holds (fun _ hc => List.mem_append_right _ hc) h⟩
   -- the `KU` and the `KD` read after the definitions
   have hafter : ∀ ctxs, kdBeforeKuAfter registry heads ctx t i j = some ctxs →
-      ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+      ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
     intro ctxs h
     simp only [kdBeforeKuAfter] at h
     split at h
@@ -821,14 +886,14 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
     · rename_i hkd
       simp only [Option.some.injEq] at h
       subst h
-      exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, kdBeforeKu_concluded hord hv hn henv hku'
-        (concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd)⟩
+      exact hcase _ (kdBeforeKu_concluded hord hv hn henv hku'
+        (concludesKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd))
     · split at h
       · rename_i hkd
         simp only [Option.some.injEq] at h
         subst h
-        exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, kdBeforeKu_inState hord hv hn henv hku'
-          (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd)⟩
+        exact hcase _ (kdBeforeKu_inState hord hv hn henv hku'
+          (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd))
       · simp at h
   split at hred
   · -- the `KU` as recorded
@@ -843,8 +908,7 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
       subst hred
       have hc := hex _ (List.contains_iff_mem.mp hci)
       simp only [Constraint.holds, evalT_KD] at hc
-      exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ,
-        kdBeforeKu_concluded hord hv hn henv ho hc⟩
+      exact hcase _ (kdBeforeKu_concluded hord hv hn henv ho hc)
     · split at hred
       · -- `KD t` in the state at `#i`
         rename_i hfi
@@ -852,10 +916,22 @@ theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled :
         subst hred
         have hf := hex _ (List.contains_iff_mem.mp hfi)
         simp only [Constraint.holds, evalT_KD] at hf
-        exact ⟨_, List.mem_singleton_self _, tv, iv, π, hπ,
-          kdBeforeKu_inState hord hv hn henv ho hf⟩
+        exact hcase _ (kdBeforeKu_inState hord hv hn henv ho hf)
       · exact hafter _ hred
   · exact hafter _ hred
+
+/-- **The ordering of a deconstruction before a construction is sound on the traces the evidence
+covers**: a realized context has a realized case (`kdBeforeKu_extends`). -/
+theorem checkKdBeforeKuReduction_sound (registry : GRuleRegistry Sig) {enabled : Bool}
+    {heads : List (Sig.FunSym × Nat)} {NR : GDetailedTrace Sig → Prop}
+    (hev : enabled = true → KDBeforeKU registry NR heads)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKdBeforeKuReduction registry enabled heads ctx t i j = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kdBeforeKu_extends registry hev hv hn hred henv)
 
 /-! ## A reduction that needs no non-redundant traces is checked as over every trace -/
 
@@ -880,46 +956,116 @@ variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   (R : RedundancyCriteria registry) (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
   [ReductionEvidence R] [ReductionEvidenceSound R]
 
+/-- **A reduction that needs non-redundant traces has a case in the extending form**, on a valid
+trace the criteria keep, by the criteria's evidence for it. -/
+theorem checkReductionR_caseExtends_of_needs {dt : GDetailedTrace Sig}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {ctx : Ctx Sig} {r : Reduction Sig}
+    {ctxs : List (Ctx Sig)} (hk : r.needsNonRedundant = true)
+    (hred : checkReductionR registry refs R.checkerData ctx r = some ctxs)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+  cases r with
+  | kuImplicit t j =>
+      -- a transparent head first, a union otherwise
+      cases hki : checkKuImplicitReduction registry (ReductionEvidence.transparent (R := R)) ctx
+          t j with
+      | some cs =>
+          have hred' : (some cs : Option (List (Ctx Sig))) = some ctxs := by
+            simpa [checkReductionR, RedundancyCriteria.checkerData, hki] using hred
+          exact kuImplicit_extends registry (ReductionEvidence.transparent (R := R))
+            ReductionEvidenceSound.transparent_sound hv hn (hki.trans hred') henv
+      | none =>
+          have hred' : checkKuUnionReduction registry (ReductionEvidence.unions (R := R)) ctx
+              t j = some ctxs := by
+            simpa [checkReductionR, RedundancyCriteria.checkerData, hki] using hred
+          exact kuUnion_extends registry (ReductionEvidence.unions (R := R))
+            ReductionEvidenceSound.unions_sound hv hn hred' henv
+  | kuUnique t i j =>
+      exact kuUnique_extends registry ReductionEvidenceSound.kuUnique_sound hv hn hred henv
+  | kdUnique t i j =>
+      exact kdUnique_extends registry ReductionEvidenceSound.kdUnique_sound hv hn hred henv
+  | kdBeforeKu t i j =>
+      exact kdBeforeKu_extends registry ReductionEvidenceSound.kdBeforeKu_sound hv hn hred henv
+  | _ => simp [Reduction.needsNonRedundant] at hk
+
 include hrefs
 
+/-- **A reduction over non-redundant traces has a case in the extending form**: on a valid trace
+the criteria keep, from valuations under which the context holds with a provider assignment of
+the trace, one of its cases has the context's ceilings at least and holds under valuations that
+agree with them below the context's ceilings (`CaseExtends`).  The sources are certified over the
+traces the criteria keep, in the extending form too, and a `solveFor` is asked to keep the term
+ceiling (`checkReduction_caseExtendsOn`). -/
+theorem checkReductionR_caseExtends (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (hπ : Providers dt π) {ctx : Ctx Sig} {r : Reduction Sig}
+    {ctxs : List (Ctx Sig)} (hred : checkReductionR registry refs R.checkerData ctx r = some ctxs)
+    (hceil : ∀ l r' x t, r = .solveFor l r' x t →
+      ∀ ctx' ∈ ctxs, ctxTermCeil ctx ≤ ctxTermCeil ctx')
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+  by_cases hk : r.needsNonRedundant = true
+  · exact checkReductionR_caseExtends_of_needs registry refs R hv hn hk hred henv
+  · rw [checkReductionR_eq registry refs R.checkerData (by simpa using hk)] at hred
+    exact checkReduction_caseExtendsOn registry refs hrefs hext hv.1 hv.2 hn hπ hred hceil henv
+
+/-- **Reduction soundness over non-redundant traces in the extending form**: on a valid trace the
+criteria keep, valuations under which the context holds, with a provider assignment of the trace,
+extend to valuations under which one of the cases holds, with the same provider assignment; the
+two agree below the context's ceilings. -/
+theorem checkReductionR_extends (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (hπ : Providers dt π) {ctx : Ctx Sig} {r : Reduction Sig}
+    {ctxs : List (Ctx Sig)} (hred : checkReductionR registry refs R.checkerData ctx r = some ctxs)
+    (hceil : ∀ l r' x t, r = .solveFor l r' x t →
+      ∀ ctx' ∈ ctxs, ctxTermCeil ctx ≤ ctxTermCeil ctx')
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, ∃ tv' iv',
+      (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π :=
+  let ⟨ctx', hmem, _, _, h⟩ :=
+    checkReductionR_caseExtends registry refs R hrefs hext hv hn hπ hred hceil henv
+  ⟨ctx', hmem, h⟩
+
 /-- A reduction over non-redundant traces keeps a context realized on a valid non-redundant trace
-realized: some case is.  An arm for a reduction that needs non-redundant traces uses `hn` with
-the criteria's evidence for it; `producer` and `producerAt` use it with the sources' certificate
-(`checkReduction_soundOn`). -/
+realized: some case is.  A reduction that needs non-redundant traces has a case in the extending
+form, by `hn` with the criteria's evidence for it (`checkReductionR_caseExtends_of_needs`);
+`producer` and `producerAt` use `hn` with the sources' certificate (`checkReduction_soundOn`). -/
 theorem checkReductionR_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (ctx : Ctx Sig) (r : Reduction Sig)
     (ctxs : List (Ctx Sig)) (hred : checkReductionR registry refs R.checkerData ctx r = some ctxs)
     (hreal : CtxRealized registry dt ctx) : ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
   by_cases hk : r.needsNonRedundant = true
-  · cases r with
-    | kuImplicit t j =>
-        -- a transparent head first, a union otherwise
-        cases hk : checkKuImplicitReduction registry (ReductionEvidence.transparent (R := R)) ctx
-            t j with
-        | some cs =>
-            have hred' : (some cs : Option (List (Ctx Sig))) = some ctxs := by
-              simpa [checkReductionR, RedundancyCriteria.checkerData, hk] using hred
-            exact checkKuImplicitReduction_sound registry (ReductionEvidence.transparent (R := R))
-              ReductionEvidenceSound.transparent_sound hv hn ctx t j ctxs (hk.trans hred') hreal
-        | none =>
-            have hred' : checkKuUnionReduction registry (ReductionEvidence.unions (R := R)) ctx
-                t j = some ctxs := by
-              simpa [checkReductionR, RedundancyCriteria.checkerData, hk] using hred
-            exact checkKuUnionReduction_sound registry (ReductionEvidence.unions (R := R))
-              ReductionEvidenceSound.unions_sound hv hn ctx t j ctxs hred' hreal
-    | kuUnique t i j =>
-        exact checkKuUniqueReduction_sound registry ReductionEvidenceSound.kuUnique_sound hv hn
-          ctx t i j ctxs hred hreal
-    | kdUnique t i j =>
-        exact checkKdUniqueReduction_sound registry ReductionEvidenceSound.kdUnique_sound hv hn
-          ctx t i j ctxs hred hreal
-    | kdBeforeKu t i j =>
-        exact checkKdBeforeKuReduction_sound registry ReductionEvidenceSound.kdBeforeKu_sound hv
-          hn ctx t i j ctxs hred hreal
-    | _ => simp [Reduction.needsNonRedundant] at hk
+  · obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    exact realized_of_caseExtends hπ
+      (checkReductionR_caseExtends_of_needs registry refs R hv hn hk hred henv)
   · rw [checkReductionR_eq registry refs R.checkerData (by simpa using hk)] at hred
     exact checkReduction_soundOn registry refs hrefs hv.1 hv.2 hn ctx r ctxs hred hreal
 
 end Sound
+
+/-- **Reduction soundness over every trace in the extending form**: with the data of no criteria,
+for sources certified over every trace, in the extending form over every trace too. -/
+theorem checkReductionR_extends_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    (hext : ∀ r ∈ refs, r.ExtendsOn fun _ => True)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hπ : Providers dt π)
+    {ctx : Ctx Sig} {r : Reduction Sig} {ctxs : List (Ctx Sig)}
+    (hred : checkReductionR registry refs
+      (RedundancyCriteria.none (registry := registry)).checkerData ctx r = some ctxs)
+    (hceil : ∀ l r' x t, r = .solveFor l r' x t →
+      ∀ ctx' ∈ ctxs, ctxTermCeil ctx ≤ ctxTermCeil ctx')
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, ∃ tv' iv',
+      (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π :=
+  checkReductionR_extends registry refs RedundancyCriteria.none
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext hv trivial hπ hred hceil henv
 
 end Tamalean.Core.Refutation.Checker
