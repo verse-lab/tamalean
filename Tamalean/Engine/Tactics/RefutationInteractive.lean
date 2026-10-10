@@ -92,8 +92,8 @@ register_option tamalean.certifyTheoryLeaves : Bool := {
 
 /-- Whether the search substitutes a context's definitions as soon as it has them
 (`Reduction.substitute`) for a model whose theory is switched over to it
-(`Leaf.LeafTheory.eagerSubstitution`: Diffie–Hellman's and xor's).  `false` keeps the search
-that restates facts along an equation, for measurements. -/
+(`Leaf.LeafTheory.eagerSubstitution`: those of the equational builtins).  `false` keeps the
+search that restates facts along an equation, for measurements. -/
 register_option tamalean.certifySubstitution : Bool := {
   defValue := true
   descr := "certify substitutes a context's definitions when the model's theory is switched \

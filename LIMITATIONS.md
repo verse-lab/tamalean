@@ -1672,8 +1672,8 @@ Limitations:
   chase of its own; and a branch in which one `Fr` fact is consumed at two
   different premise positions is not closed. Two steps that consume one linear
   fact with no fresh name to identify them are not merged;
-- **equations are kept, not substituted**, except by the search over
-  Diffie–Hellman and xor (next item). The one a new node's unification
+- **equations are kept, not substituted**, except by the search over an
+  equational builtin (next item). The one a new node's unification
   with its goal leaves is kept too (§1.2): where a part of the rule's pattern faces a
   metavariable of the context, the equation defines that metavariable, and the
   facts recorded under it keep their spelling. Over a theory not switched over
@@ -1686,15 +1686,15 @@ Limitations:
   already is, and would be chased again. A restating the proof does not need
   is dropped from the plan, and costs search time only. Tamarin has none of
   these steps: it substitutes;
-- **substitution of definitions** is eager over Diffie–Hellman and xor only. For a
-  model over `diffie-hellman` or `xor` the search substitutes a definition `?x = t` of
+- **substitution of definitions** is eager over the equational builtins only. For a
+  model over `diffie-hellman`, `xor` or `multiset` the search substitutes a definition `?x = t` of
   the context as soon as it has one, before any other move (`substitute`,
   `substitutionMove?`), as Tamarin's simplifier applies its substitution, and
   its bookkeeping follows: a fact it has chased stays chased under the new
   spelling, and a premise an edge solves stays solved. So it restates no fact
   along such an equation (`rewriteFact`), and `forward_secrecy` of `dh.spthy`
   takes 44 plan nodes, against 47 without the substitution. Four things differ from Tamarin:
-  - **the other theories are not switched over.** Over multiset union,
+  - **the other theories are not switched over.** Over
     the free theory and destructor equations the search keeps the equations
     and restates facts along them, as before; the flag is the theory's
     (`Leaf.LeafTheory.eagerSubstitution`). The reduction itself is checked
