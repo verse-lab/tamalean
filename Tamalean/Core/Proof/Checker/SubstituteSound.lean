@@ -2,11 +2,14 @@ import Tamalean.Engine.Proof.Checker.Substitute
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Normalized.FormulaInstSound
 import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Substituting a definition: the proofs
 
-The soundness of `Reduction.substitute` (`checkSubstituteReduction_sound`), for every carrier.
+The soundness of `Reduction.substitute`, for every carrier, in the form that extends the valuation
+(`substitute_extends`); that a realized context has a realized case follows
+(`checkSubstituteReduction_sound`).
 
 Take a valuation under which the metavariable `?x` and the pattern `t` have one value up to the
 normalizer: what a context's equation of the two says.  Then the substitution of `t` for `?x`
@@ -28,6 +31,10 @@ normalizer, so each holds exactly when it does with `?x` replaced
 The realization keeps its valuations and its provider assignment.  The case of the reduction
 says exactly what the context says (`checkSubstituteReduction_iff`): the same valuations realize
 both, since the defining equation stays.
+
+The case is not the context with constraints added, so that its ceilings are at least the
+context's is proved of it (`substitute_ceil`): a constraint with `?x` replaced keeps its slots,
+and its metavariables but `?x`, which stays in the defining equation.
 
 The code they are about is in `Substitute.lean`.
 -/
@@ -277,16 +284,275 @@ theorem checkSubstituteReduction_iff (registry : GRuleRegistry Sig) {dt : GDetai
       · exact (eqTerm_holds_iff registry dt tv iv _ _).mpr hdef.symm
       · exact (hmap hdef).mpr hall c hc
 
-/-- **`substitute` soundness**: the valuations that realize the context realize its one case,
-with the same provider assignment. -/
+/-! ## The ceilings of the case -/
+
+/-- A metavariable of a pattern that the substitution keeps is one of the substituted pattern. -/
+theorem mem_metas_subst_self {σ : TermMetaId → Sig.GTermPattern} {m : TermMetaId}
+    (hσ : m ∈ (σ m).metas) : ∀ p : Sig.GTermPattern, m ∈ p.metas → m ∈ (p.subst σ).metas := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro h
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at h
+      subst h
+      simpa using hσ
+  | concrete t => intro h; simp at h
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at h
+      obtain ⟨a, ha, hm⟩ := h
+      simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap, List.mem_map]
+      exact ⟨_, ⟨a, ha, rfl⟩, ih a ha hm⟩
+
+theorem fact_mem_metas_subst_self {σ : TermMetaId → Sig.GTermPattern} {m : TermMetaId}
+    (hσ : m ∈ (σ m).metas) (F : GFactPattern Sig) (h : m ∈ F.metas) :
+    m ∈ (F.subst σ).metas := by
+  cases F with
+  | In p | Out p | Fr p | KD p | KU p =>
+      simp only [GFactPattern.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
+        GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU] at h ⊢
+      exact mem_metas_subst_self hσ p h
+  | ProtoFact s args =>
+      simp only [GFactPattern.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
+        List.mem_map] at h ⊢
+      obtain ⟨a, ha, hm⟩ := h
+      exact ⟨_, ⟨a, ha, rfl⟩, mem_metas_subst_self hσ a hm⟩
+
+theorem action_mem_metas_subst_self {σ : TermMetaId → Sig.GTermPattern} {m : TermMetaId}
+    (hσ : m ∈ (σ m).metas) (A : GActionPattern Sig) (h : m ∈ A.metas) :
+    m ∈ (A.subst σ).metas := by
+  cases A with
+  | Fresh p | K p | KU p =>
+      simp only [GActionPattern.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
+        GActionPattern.metas_KU] at h ⊢
+      exact mem_metas_subst_self hσ p h
+  | ProtoAction s args =>
+      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
+        List.mem_map] at h ⊢
+      obtain ⟨a, ha, hm⟩ := h
+      exact ⟨_, ⟨a, ha, rfl⟩, mem_metas_subst_self hσ a hm⟩
+
+/-- A metavariable of a formula that the substitution keeps, and every binder's shadowing of it
+keeps, is one of the substituted formula. -/
+theorem formula_mem_termMetas_subst_self {m : TermMetaId} :
+    ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId),
+      m ∈ (σ m).metas → m ∈ φ.termMetas → m ∈ (φ.subst σ ρ).termMetas
+  | .tt, _, _, _, h | .ff, _, _, _, h => by
+      simp [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas] at h
+  | .atom b a, σ, ρ, hσ, h => by
+      have hatom : m ∈ a.toTrace.termMetas → m ∈ (a.subst σ ρ).toTrace.termMetas := by
+        intro h
+        cases a with
+        | action A i =>
+            simp only [FormulaAtom.toTrace, TraceFormula.termMetas, FormulaAtom.subst] at h ⊢
+            exact action_mem_metas_subst_self hσ A h
+        | tLt i j | tEq i j =>
+            simp [FormulaAtom.toTrace, TraceFormula.termMetas] at h
+        | mEq p q =>
+            simp only [FormulaAtom.toTrace, TraceFormula.termMetas, FormulaAtom.subst,
+              List.mem_append] at h ⊢
+            exact h.imp (mem_metas_subst_self hσ p) (mem_metas_subst_self hσ q)
+      cases b <;>
+        simpa [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+          NNFFormula.subst] using hatom (by
+            simpa [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas] using h)
+  | .and l r, σ, ρ, hσ, h | .or l r, σ, ρ, hσ, h => by
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        List.mem_append, NNFFormula.subst] at h ⊢
+      exact h.imp (formula_mem_termMetas_subst_self l σ ρ hσ)
+        (formula_mem_termMetas_subst_self r σ ρ hσ)
+  | .allM s x b, σ, ρ, hσ, h | .exM s x b, σ, ρ, hσ, h => by
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        NNFFormula.subst] at h ⊢
+      refine formula_mem_termMetas_subst_self b (shadowT σ x) ρ ?_ h
+      unfold shadowT
+      split
+      · rename_i hmx
+        subst hmx
+        simp
+      · exact hσ
+  | .allT i b, σ, ρ, hσ, h | .exT i b, σ, ρ, hσ, h => by
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        NNFFormula.subst] at h ⊢
+      exact formula_mem_termMetas_subst_self b σ (shadowI ρ i) hσ h
+
+/-- A slot of a formula that the renaming keeps, and every binder's shadowing of it keeps, is one
+of the substituted formula. -/
+theorem formula_mem_timeMetas_subst_self {y : TimeMetaId} :
+    ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId),
+      ρ y = y → y ∈ φ.timeMetas → y ∈ (φ.subst σ ρ).timeMetas
+  | .tt, _, _, _, h | .ff, _, _, _, h => by
+      simp [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] at h
+  | .atom b a, σ, ρ, hρ, h => by
+      have hatom : y ∈ a.toTrace.timeMetas → y ∈ (a.subst σ ρ).toTrace.timeMetas := by
+        intro h
+        cases a with
+        | action A i =>
+            simp only [FormulaAtom.toTrace, TraceFormula.timeMetas, FormulaAtom.subst,
+              List.mem_singleton] at h ⊢
+            subst h
+            exact hρ.symm
+        | tLt i j | tEq i j =>
+            simp only [FormulaAtom.toTrace, TraceFormula.timeMetas, FormulaAtom.subst,
+              List.mem_cons, List.not_mem_nil, or_false] at h ⊢
+            rcases h with rfl | rfl
+            · exact .inl hρ.symm
+            · exact .inr hρ.symm
+        | mEq p q => simp [FormulaAtom.toTrace, TraceFormula.timeMetas] at h
+      cases b <;>
+        simpa [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+          NNFFormula.subst] using hatom (by
+            simpa [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] using h)
+  | .and l r, σ, ρ, hρ, h | .or l r, σ, ρ, hρ, h => by
+      simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+        List.mem_append, NNFFormula.subst] at h ⊢
+      exact h.imp (formula_mem_timeMetas_subst_self l σ ρ hρ)
+        (formula_mem_timeMetas_subst_self r σ ρ hρ)
+  | .allM s x b, σ, ρ, hρ, h | .exM s x b, σ, ρ, hρ, h => by
+      simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+        NNFFormula.subst] at h ⊢
+      exact formula_mem_timeMetas_subst_self b (shadowT σ x) ρ hρ h
+  | .allT i b, σ, ρ, hρ, h | .exT i b, σ, ρ, hρ, h => by
+      simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+        NNFFormula.subst] at h ⊢
+      refine formula_mem_timeMetas_subst_self b σ (shadowI ρ i) ?_ h
+      unfold shadowI
+      split
+      · rename_i hyi
+        exact hyi.symm
+      · exact hρ
+
+/-- `substAt x t` keeps every metavariable but `?x`. -/
+theorem mem_metas_substAt {x m : TermMetaId} {t : Sig.GTermPattern} (hmx : m ≠ x) :
+    m ∈ (substAt x t m).metas := by
+  simp [substAt, hmx]
+
+/-- **A metavariable of a constraint other than `?x` is one of the constraint with `?x`
+replaced.** -/
+theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
+    {t : Sig.GTermPattern} {c : Constraint Sig} {m : TermMetaId} (hm : m ∈ c.termMetas)
+    (hmx : m ≠ x) : m ∈ (c.substitute T x t).termMetas := by
+  have hσ := mem_metas_substAt (t := t) hmx
+  cases c with
+  | formula φ =>
+      simp only [Constraint.substitute, Constraint.termMetas, substFormula] at hm ⊢
+      split_ifs
+      · exact hm
+      · exact formula_mem_termMetas_subst_self φ _ id hσ hm
+      · exact hm
+  | frPremise n s =>
+      simp only [Constraint.substitute, Constraint.termMetas] at hm ⊢
+      exact mem_metas_subst_self hσ n hm
+  | factInState F s | premiseAt F s | conclusionAt F s =>
+      simp only [Constraint.substitute, Constraint.termMetas] at hm ⊢
+      exact fact_mem_metas_subst_self hσ F hm
+  | termCondition cond =>
+      cases cond <;>
+        simp only [Constraint.substitute, Constraint.termMetas, GTermCondition.subst,
+          GTermCondition.metas] at hm ⊢ <;>
+        exact mem_metas_subst_self hσ _ hm
+  | ruleAt r s => simp [Constraint.termMetas] at hm
+  | kdChain a c b s =>
+      simp only [Constraint.substitute, Constraint.termMetas, List.mem_append] at hm ⊢
+      exact hm.imp (mem_metas_subst_self hσ a) (mem_metas_subst_self hσ b)
+  | node s n =>
+      simp only [Constraint.substitute, Constraint.termMetas, Node.metas, List.mem_flatMap]
+        at hm ⊢
+      obtain ⟨p, hp, hmp⟩ := hm
+      refine ⟨p, hp, ?_⟩
+      simp only [Node.σ, Node.subst, List.getD_eq_getElem?_getD, List.getElem?_map] at hmp ⊢
+      cases h : n.inst[p.val]? with
+      | none => rw [h] at hmp; simpa using hmp
+      | some q => rw [h] at hmp; simpa using mem_metas_subst_self hσ q hmp
+  | edge s k u l | chain s k u l => simp [Constraint.termMetas] at hm
+  | irreducible p =>
+      simp only [Constraint.substitute]
+      split
+      · simp only [Constraint.termMetas] at hm ⊢
+        exact mem_metas_subst_self hσ p hm
+      · exact hm
+
+/-- **A slot of a constraint is one of the constraint with `?x` replaced.** -/
+theorem Constraint.mem_timeMetas_substitute (T : GTheory Sig) {x : TermMetaId}
+    {t : Sig.GTermPattern} {c : Constraint Sig} {y : TimeMetaId} (hy : y ∈ c.timeMetas) :
+    y ∈ (c.substitute T x t).timeMetas := by
+  cases c with
+  | formula φ =>
+      simp only [Constraint.substitute, Constraint.timeMetas, substFormula] at hy ⊢
+      split_ifs
+      · exact hy
+      · exact formula_mem_timeMetas_subst_self φ _ id rfl hy
+      · exact hy
+  | irreducible p =>
+      simp only [Constraint.substitute]
+      split <;> exact hy
+  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ => exact hy
+
+/-- **The case of `substitute` has the context's ceilings at least**: every constraint of the
+context is in it with `?x` replaced, which keeps its slots and its metavariables but `?x`, and
+`?x` stays in the defining equation. -/
+theorem substitute_ceil {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {ctxs : List (Ctx Sig)}
+    (hred : checkSubstituteReduction registry ctx x t = some ctxs) :
+    ∀ ctx' ∈ ctxs, ctxTermCeil ctx ≤ ctxTermCeil ctx' ∧ ctxSlotCeil ctx ≤ ctxSlotCeil ctx' := by
+  have key : ∀ ctx' : Ctx Sig, (∀ c ∈ ctx, c.substitute registry.theory x t ∈ ctx') →
+      (Constraint.eqTerm (.metaVar x) t ∈ ctx' ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx') →
+      ctxTermCeil ctx ≤ ctxTermCeil ctx' ∧ ctxSlotCeil ctx ≤ ctxSlotCeil ctx' := by
+    intro ctx' hmap hdef
+    refine ⟨ctxTermCeil_le_of fun c hc m hm => ?_, ctxSlotCeil_le_of fun c hc y hy =>
+      slot_lt_ctxSlotCeil (hmap c hc) (Constraint.mem_timeMetas_substitute _ hy)⟩
+    by_cases hmx : m = x
+    · subst hmx
+      rcases hdef with h | h
+      · exact le_ctxTermCeil_of_mem h (by
+          simp [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.termMetas])
+      · exact le_ctxTermCeil_of_mem h (by
+          simp [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+            FormulaAtom.toTrace, TraceFormula.termMetas])
+    · exact le_ctxTermCeil_of_mem (hmap c hc) (Constraint.mem_termMetas_substitute _ hm hmx)
+  have hself := Constraint.substitute_definition registry.theory x t
+  intro ctx' hctx'
+  rcases checkSubstituteReduction_cases hred with ⟨rfl, hm⟩ | ⟨rfl, _⟩
+  · rw [List.mem_singleton] at hctx'
+    subst hctx'
+    refine key _ (fun c hc => List.mem_map_of_mem hc) ?_
+    rcases hm with hm | hm
+    · have := List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hm
+      rw [hself.1] at this
+      exact .inl this
+    · have := List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hm
+      rw [hself.2] at this
+      exact .inr this
+  · rw [List.mem_singleton] at hctx'
+    subst hctx'
+    exact key _ (fun c hc => List.mem_cons_of_mem _ (List.mem_map_of_mem hc))
+      (.inl List.mem_cons_self)
+
+/-- **`substitute`, extending the valuation**: the valuations under which the context holds are
+those under which its one case does, with the same provider assignment
+(`checkSubstituteReduction_iff`), and the case has the context's ceilings at least
+(`substitute_ceil`). -/
+theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {ctxs : List (Ctx Sig)}
+    (hred : checkSubstituteReduction registry ctx x t = some ctxs)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+  obtain ⟨ctx', rfl, hiff⟩ := checkSubstituteReduction_iff (π := π) (dt := dt) registry hred tv iv
+  obtain ⟨hT, hS⟩ := substitute_ceil hred ctx' (List.mem_singleton_self _)
+  exact ⟨ctx', List.mem_singleton_self _, hT, hS, extends_of_holds (hiff.mpr henv)⟩
+
+/-- **`substitute` soundness**: a realized context has a realized case
+(`substitute_extends`). -/
 theorem checkSubstituteReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (x : TermMetaId) (t : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : checkSubstituteReduction registry ctx x t = some ctxs)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨ctx', rfl, hiff⟩ := checkSubstituteReduction_iff (π := π) registry hred tv iv
-  exact ⟨ctx', List.mem_singleton_self _, tv, iv, π, hπ, hiff.mpr henv⟩
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  realized_of_caseExtends hπ (substitute_extends registry hred henv)
 
 end Tamalean.Core.Refutation.Checker

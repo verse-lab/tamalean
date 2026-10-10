@@ -257,55 +257,6 @@ theorem decomposeTermEq_extends {lhs rhs : Sig.GTermPattern}
       .append henv (decompose_args_holds hgate (eqTerm_mem_sound registry henv hcontains))⟩
   · exact decomposeResolved_extends hred henv
 
-/-- **`irreducibleEq`, extending the valuation**: the arguments of two irreducible applications
-with one value agree. -/
-theorem irreducibleEq_extends {l r p q : Sig.GTermPattern}
-    (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
-    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
-  unfold checkIrreducibleEqReduction at hred
-  split_ifs at hred with hg
-  simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem]
-    at hg
-  obtain ⟨⟨⟨hs, ⟨_, he, rfl⟩⟩, hpmem⟩, hqmem⟩ := hg
-  have hdefs := ctxDefs_sound registry henv
-  have hres := resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
-  have hlr := ctxEqPairs_sound registry henv _ he
-  match p, q, hred, hpmem, hqmem with
-  | .func f as, .func g bs, hred, hpmem, hqmem =>
-    simp only at hred
-    split_ifs at hred with hc
-    simp only [Option.some.injEq] at hred
-    subst hred
-    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
-    obtain ⟨⟨⟨rfl, -⟩, hlp⟩, hrq⟩ := hc
-    have hpi : Irreducible registry.theory (.func f as) tv := henv _ hpmem
-    have hqi : Irreducible registry.theory (.func f bs) tv := henv _ hqmem
-    have hpq : (GTermPattern.func f as).eval (normVal registry.theory tv) =
-        (GTermPattern.func f bs).eval (normVal registry.theory tv) := by
-      rw [← hpi.normTerm_eval, ← hqi.normTerm_eval, ← hres (.func f as), ← hres (.func f bs),
-        ← sameValue_sound registry.theory hs hlp tv, ← sameValue_sound registry.theory hs hrq tv,
-        hres, hres]
-      exact hlr
-    simp only [GTermPattern.eval_func, GTerm.func.injEq, true_and] at hpq
-    refine ⟨_, List.mem_singleton_self _, .append henv fun c hc => ?_⟩
-    obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
-    have := eq_of_mem_zip_of_map_eq (·.eval (normVal registry.theory tv)) hpq hab
-    rw [eqTerm_holds_iff, ← normTerm_eval_normVal registry.theory tv a,
-      ← normTerm_eval_normVal registry.theory tv b]
-    exact congrArg registry.theory.normTerm this
-
-/-- **`substitute`, extending the valuation**: its one case holds under the context's valuations
-(`checkSubstituteReduction_iff`), and keeps the context's ceilings: a metavariable that leaves a
-constraint is the substituted one, which stays in the defining equation.  The ceilings are
-`substitute_ceil`'s, in `RefutationCheckerExtendsNodes.lean`. -/
-theorem substitute_holds {x : TermMetaId} {t : Sig.GTermPattern}
-    (hred : checkSubstituteReduction registry ctx x t = some ctxs)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, ∀ c ∈ ctx', c.holds registry dt tv iv π := by
-  obtain ⟨ctx', rfl, hiff⟩ := checkSubstituteReduction_iff (π := π) (dt := dt) registry hred tv iv
-  exact ⟨ctx', List.mem_singleton_self _, hiff.mpr henv⟩
-
 /-! ## What the context records of one step -/
 
 /-- **`stepActionEq`, extending the valuation**: two observed actions at one step of a rule with
