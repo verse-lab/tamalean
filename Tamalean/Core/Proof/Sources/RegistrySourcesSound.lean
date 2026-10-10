@@ -59,7 +59,7 @@ def anchoredKDRefined (registry : GRuleRegistry Sig) (_hstd : registry.Standard)
     (_hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt t) :
     RefinedSources registry (.KD t) where
-  alternatives := fun _ => some (anchoredKDCases t)
+  alternatives := fun _ _ => some (anchoredKDCases t)
 
 /-- The certificate of `anchoredKDRefined`. -/
 theorem anchoredKDRefined_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
@@ -68,8 +68,8 @@ theorem anchoredKDRefined_sound (registry : GRuleRegistry Sig) (hstd : registry.
     (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt t) :
     (anchoredKDRefined registry hstd hal t hgate hmax).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
-  exact anchoredReceived_sound_along registry hstd hal t hgate htr hfu (hmax htr) hcases
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
+  exact anchoredReceived_sound_along registry hstd hal t hgate htr hfu (hmax htr) hnext hcases
     hknow hreal
 
 /-- The anchored `KD` schema of one output `f(args)` whose every `f`-headed instance is

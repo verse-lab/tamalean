@@ -31,7 +31,7 @@ variable {Sig : GProtocolSignature}
 modulo the equations. -/
 theorem compoundKDCases_recorded (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (t : Sig.GTermPattern)
-    (ctx : Ctx Sig) : ∀ c ∈ compoundKDCases registry axioms t ctx,
+    (next : Supply) : ∀ c ∈ compoundKDCases registry axioms t next,
       ∃ d, c.derivation = some d ∧ d.modulo = false := by
   intro c hc
   simp only [compoundKDCases, List.mem_flatMap] at hc
@@ -50,21 +50,21 @@ theorem compoundKDCases_recorded (registry : GRuleRegistry Sig)
 /-- Every case of `KU` of a constructor application records its derivation. -/
 theorem compoundKUCases_recorded (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (f : Sig.FunSym)
-    (args : List Sig.GTermPattern) (ctx : Ctx Sig) :
-    ∀ c ∈ compoundKUCases registry axioms f args ctx,
+    (args : List Sig.GTermPattern) (next : Supply) :
+    ∀ c ∈ compoundKUCases registry axioms f args next,
       ∃ d, c.derivation = some d ∧ d.modulo = false := by
   intro c hc
   rcases List.mem_cons.mp hc with rfl | hc
   · exact ⟨_, rfl, rfl⟩
-  · exact compoundKDCases_recorded registry axioms _ ctx c hc
+  · exact compoundKDCases_recorded registry axioms _ next c hc
 
 /-- Every derived case of an honest fresh name records its derivation, which is no extraction
 modulo the equations when `shape` gives none. -/
 theorem freshKDCases_recorded (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (t : Sig.GTermPattern)
-    (R : GLawfulProtocolRule Sig) (slot : TimeMetaId) (ctx : Ctx Sig)
+    (R : GLawfulProtocolRule Sig) (slot : TimeMetaId) (next : Supply) (ctx : Ctx Sig)
     (shape : List (Nat × Nat) → DerivationShape) (hshape : ∀ p, (shape p).modulo = false) :
-    ∀ c ∈ freshKDCases registry axioms t R slot ctx shape,
+    ∀ c ∈ freshKDCases registry axioms t R slot next ctx shape,
       ∃ d, c.derivation = some d ∧ d.modulo = false := by
   intro c hc
   simp only [freshKDCases, List.mem_flatMap] at hc
@@ -107,12 +107,12 @@ theorem compoundKUFlat_along_exact (hatomOK : subAtomicOK registry axioms atomic
     (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
     (compoundKUFlat_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
       hatomOK horacle t hokt).Exact := by
-  refine RefinedSources.exact_of_recorded hs fun ctx cases h c hc => ?_
+  refine RefinedSources.exact_of_recorded hs fun next ctx cases h c hc => ?_
   cases t with
   | func f args =>
-      have h' : some (compoundKUCases registry axioms f args ctx) = some cases := h
+      have h' : some (compoundKUCases registry axioms f args next) = some cases := h
       cases h'
-      exact compoundKUCases_recorded registry axioms f args ctx c hc
+      exact compoundKUCases_recorded registry axioms f args next c hc
   | metaVar _ => exact nomatch h
   | concrete _ => exact nomatch h
 
@@ -131,15 +131,15 @@ theorem derivedFreshKD_along_exact (hatomOK : collectAtomicOK registry axioms at
     (hwf : registry.frFromFresh) (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
     (derivedFreshKD_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
       hatomOK horacle hwf t hokt).Exact := by
-  refine RefinedSources.exact_of_recorded hs fun ctx cases h c hc => ?_
+  refine RefinedSources.exact_of_recorded hs fun next ctx cases h c hc => ?_
   have h' : ((honestFreshSlotRule? t ctx).bind fun sr =>
       if pinPatternOK (GTermPattern.argwiseAlong argwise) sr.2 sr.1 ctx then
-        some (freshKDCases registry axioms t sr.2 sr.1 ctx)
+        some (freshKDCases registry axioms t sr.2 sr.1 next ctx)
       else none) = some cases := h
   obtain ⟨sr, -, hsr⟩ := Option.bind_eq_some_iff.mp h'
   split at hsr
   · cases hsr
-    exact freshKDCases_recorded registry axioms t _ _ ctx _ (fun _ => rfl) c hc
+    exact freshKDCases_recorded registry axioms t _ _ next ctx _ (fun _ => rfl) c hc
   · cases hsr
 
 /-- The flattened atomic `KU` source is exact. -/
@@ -147,15 +147,15 @@ theorem derivedFreshKUFlat_along_exact (hatomOK : collectAtomicOK registry axiom
     (hwf : registry.frFromFresh) (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
     (derivedFreshKUFlat_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout
       atomic hatomOK horacle hwf t hokt).Exact := by
-  refine RefinedSources.exact_of_recorded hs fun ctx cases h c hc => ?_
+  refine RefinedSources.exact_of_recorded hs fun next ctx cases h c hc => ?_
   have h' : ((honestFreshSlotRule? t ctx).bind fun sr =>
       if pinPatternOK (GTermPattern.argwiseAlong argwise) sr.2 sr.1 ctx then
-        some (freshKDCases registry axioms t sr.2 sr.1 ctx .extractLift)
+        some (freshKDCases registry axioms t sr.2 sr.1 next ctx .extractLift)
       else none) = some cases := h
   obtain ⟨sr, -, hsr⟩ := Option.bind_eq_some_iff.mp h'
   split at hsr
   · cases hsr
-    exact freshKDCases_recorded registry axioms t _ _ ctx _ (fun _ => rfl) c hc
+    exact freshKDCases_recorded registry axioms t _ _ next ctx _ (fun _ => rfl) c hc
   · cases hsr
 
 end Refinements
@@ -169,7 +169,7 @@ theorem anchoredKUFlat_along_exact (registry : GRuleRegistry Sig) (hstd : regist
       SelfAnchored registry dt (.func f args))
     (hs : registry.theory.ConstructorStructural) :
     (anchoredKUFlat_along registry hstd hal f args hgate hmax).Exact := by
-  refine RefinedSources.exact_of_recorded hs fun ctx cases h c hc => ?_
+  refine RefinedSources.exact_of_recorded hs fun next ctx cases h c hc => ?_
   have h' : some [({ description := "received (anchored, flat)",
                      ingredientFacts := [.Out (.func f args)],
                      derivation := some (.extractLift []) } : FactSourceCase Sig),
@@ -198,7 +198,7 @@ theorem anchoredKDRefined_exact (registry : GRuleRegistry Sig) (hstd : registry.
       SelfAnchored registry dt t)
     (hs : registry.theory.ConstructorStructural) :
     (anchoredKDRefined registry hstd hal t hgate hmax).Exact := by
-  refine RefinedSources.exact_of_recorded hs fun ctx cases h c hc => ?_
+  refine RefinedSources.exact_of_recorded hs fun next ctx cases h c hc => ?_
   have h' : some (anchoredKDCases t) = some cases := h
   cases h'
   simp only [anchoredKDCases, List.mem_singleton] at hc

@@ -20,8 +20,8 @@ deconstruction rules; here the "super" disjunct is the accounting for it.
 ## How the second disjunct becomes a source case
 
 The superterm `u` is existential — nothing in the context names it — so its case carries
-one ingredient fact `KU ?u` at a **fresh metavariable** allocated above the context's
-ceiling (`ctxTermCeil ctx`), exactly as the "collapsed out of an earlier-known term" case
+one ingredient fact `KU ?u` at a **fresh metavariable**, the next of the context's supply
+(`Supply.term`), exactly as the "collapsed out of an earlier-known term" case
 of `Tamalean.Examples.DH.SourcesGroup.nonExpKUAlternatives` does.  The subterm relation
 `t ⊑ ?u` is *not* recorded: the constraint vocabulary (`Constraint`: `formula`,
 `frPremise`, `factInState`, `premiseAt`, `termCondition` with `isFresh`/`isConst`, and
@@ -72,19 +72,19 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.DerivedSources
 variable {Sig : GProtocolSignature}
 
 /-- The two surviving cases: coerced from `KD`, or collapsed out of an earlier-known term
-named by one fresh metavariable above the context's ceiling. -/
-def honestFreshKUWeakCases (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+named by one fresh metavariable, the next of the supply `next`. -/
+def honestFreshKUWeakCases (t : Sig.GTermPattern) (next : Supply) :
     List (FactSourceCase Sig) :=
   [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t] },
    { description := "honest fresh value collapsed out of an earlier-known term",
-     ingredientFacts := [.KU (.metaVar ⟨ctxTermCeil ctx⟩)] }]
+     ingredientFacts := [.KU (.metaVar ⟨next.term⟩)] }]
 
 /-- The two cases, guarded by the context guard. -/
-def honestFreshKUWeakAlternatives (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+def honestFreshKUWeakAlternatives (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) :
     Option (List (FactSourceCase Sig)) :=
   match honestFreshSlot? t ctx with
   | none => none
-  | some _ => some (honestFreshKUWeakCases t ctx)
+  | some _ => some (honestFreshKUWeakCases t next)
 
 /-! ## The weak refinement -/
 
@@ -113,20 +113,20 @@ the guard, the `Standard`/`frFromFresh` hypotheses, the fresh-metavariable alloc
 is exactly as in the weak refinement above. -/
 
 /-- The two chased cases: coerced from `KD t` itself, or collapsed out of an earlier-known
-term `u ⊒ t` — recorded as **downward** knowledge `KD ?u` at one fresh metavariable above
-the context's ceiling. -/
-def honestFreshKUChasedCases (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+term `u ⊒ t` — recorded as **downward** knowledge `KD ?u` at one fresh metavariable, the
+next of the supply `next`. -/
+def honestFreshKUChasedCases (t : Sig.GTermPattern) (next : Supply) :
     List (FactSourceCase Sig) :=
   [{ description := "honest fresh value learned via KD", ingredientFacts := [.KD t] },
    { description := "honest fresh value collapsed out of an earlier-known term",
-     ingredientFacts := [.KD (.metaVar ⟨ctxTermCeil ctx⟩)] }]
+     ingredientFacts := [.KD (.metaVar ⟨next.term⟩)] }]
 
 /-- The two chased cases, guarded by the context guard. -/
-def honestFreshKUChasedAlternatives (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+def honestFreshKUChasedAlternatives (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) :
     Option (List (FactSourceCase Sig)) :=
   match honestFreshSlot? t ctx with
   | none => none
-  | some _ => some (honestFreshKUChasedCases t ctx)
+  | some _ => some (honestFreshKUChasedCases t next)
 
 /-- The derived chased refinement for an atomic `KU` query. -/
 def honestFreshKURefinedChased (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)

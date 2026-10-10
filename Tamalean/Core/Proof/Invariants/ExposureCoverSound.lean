@@ -406,15 +406,16 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    {t : Sig.GTermPattern} {ctx : Ctx Sig} {s : TimeMetaId} {Rs : GLawfulProtocolRule Sig}
+    {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {s : TimeMetaId} {Rs : GLawfulProtocolRule Sig}
     (hslot : AtomicSources.honestFreshSlot? t ctx = some s)
     (hRs : ruleAtSlot? ctx s = some Rs) {P : List (Sig.FactSym × Nat)}
     (hcheck : coverCheck registry.theory.argwise opn unions P Rs registry.rules = true)
     {querySlot : TimeMetaId} (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (hreal : CtxRealized registry dt ctx) :
     ∃ sourceCase ∈ (terminalSites registry.theory.argwise opn unions P Rs registry.rules).map
-        (siteCase t (ctxTermCeil ctx)),
-      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+        (siteCase t next.term),
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   -- the queried name
   have huse := AtomicSources.honestFreshUse_of_slot henv hslot
@@ -508,16 +509,16 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
               GFactPattern.eval] at hF'eq
     -- the case, realized with the site's valuation above the context
     set ρ := (dt[p]'hp).valuation
-    set off := ctxTermCeil ctx
+    set off := next.term
     let tv' : Sig.TermValuation := fun x => if off ≤ x.val then ρ ⟨x.val - off⟩ else tv x
     refine ⟨siteCase t off (R', q0, m'), List.mem_map.mpr ⟨_, hsite, rfl⟩, ?_⟩
     have hq : querySlot.val < ctxSlotCeil ctx :=
       slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
     have hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id := by
       intro c hc id hid
-      have := le_ctxTermCeil_of_mem hc hid
+      have := hnext.term_lt hc hid
       simp only [tv', show ¬ off ≤ id.val by omega, ↓reduceIte]
-    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq tv' hagree ?_ rfl
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hnext hq tv' hagree ?_ rfl
     intro F hFmem
     simp only [siteCase, List.mem_singleton] at hFmem
     subst hFmem
@@ -565,11 +566,13 @@ theorem exposureAlternatives_sound (registry : GRuleRegistry Sig) (opn : OpenTab
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    {t : Sig.GTermPattern} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}
-    (hcases : exposureAlternatives registry opn unions t ctx = some cases)
+    {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {cases : List (FactSourceCase Sig)}
+    (hcases : exposureAlternatives registry opn unions t next ctx = some cases)
     {querySlot : TimeMetaId} (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (hreal : CtxRealized registry dt ctx) :
-    ∃ sourceCase ∈ cases, CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ cases,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   simp only [exposureAlternatives] at hcases
   split at hcases
   · simp at hcases
@@ -580,8 +583,8 @@ theorem exposureAlternatives_sound (registry : GRuleRegistry Sig) (opn : OpenTab
   split_ifs at hcases with hcheck
   simp only [Option.some.injEq] at hcases
   subst hcases
-  exact sites_realized registry opn hlaw hunion hconst hpayload hwf htr hfu hslot hRs hcheck hknow
-    hreal
+  exact sites_realized registry opn hlaw hunion hconst hpayload hwf htr hfu hnext hslot hRs hcheck
+    hknow hreal
 
 /-! ## Precomputed analyses
 
@@ -596,11 +599,13 @@ theorem tableAlternatives_sound (registry : GRuleRegistry Sig) (opn : OpenTable 
     {table : List (ExposureEntry Sig)}
     (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    {t : Sig.GTermPattern} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}
-    (hcases : tableAlternatives table t ctx = some cases)
+    {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {cases : List (FactSourceCase Sig)}
+    (hcases : tableAlternatives table t next ctx = some cases)
     {querySlot : TimeMetaId} (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (hreal : CtxRealized registry dt ctx) :
-    ∃ sourceCase ∈ cases, CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ cases,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   simp only [tableAlternatives] at hcases
   split at hcases
   · simp at hcases
@@ -623,8 +628,8 @@ theorem tableAlternatives_sound (registry : GRuleRegistry Sig) (opn : OpenTable 
   obtain ⟨hcheck, hsites⟩ := hvalid
   rw [hrule] at hcheck hsites
   rw [hsites]
-  exact sites_realized registry opn hlaw hunion hconst hpayload hwf htr hfu hslot hRs hcheck hknow
-    hreal
+  exact sites_realized registry opn hlaw hunion hconst hpayload hwf htr hfu hnext hslot hRs hcheck
+    hknow hreal
 
 /-- The certificate of `tableRefined`. -/
 theorem tableRefined_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
@@ -635,9 +640,9 @@ theorem tableRefined_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
     (t : Sig.GTermPattern) :
     (tableRefined registry opn hlaw hunion hconst hpayload hwf table htable t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   exact tableAlternatives_sound registry opn hlaw hunion hconst hpayload hwf htable htr hfu
-    hcases hknow hreal
+    hnext hcases hknow hreal
 
 /-- The certificate of `exposureRefined`. -/
 theorem exposureRefined_sound (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
@@ -646,21 +651,21 @@ theorem exposureRefined_sound (registry : GRuleRegistry Sig) (opn : OpenTable Si
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) :
     (exposureRefined registry opn hlaw hunion hconst hpayload hwf t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
-  exact exposureAlternatives_sound registry opn hlaw hunion hconst hpayload hwf htr hfu hcases
-    hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
+  exact exposureAlternatives_sound registry opn hlaw hunion hconst hpayload hwf htr hfu hnext
+    hcases hknow hreal
 
 /-- The certificate of `RefinedSources.orElse`: two sound refinements make a sound one. -/
 theorem _root_.Tamalean.Core.RefinedSources.orElse_sound {registry : GRuleRegistry Sig}
     {F : GFactPattern Sig} {r₁ r₂ : RefinedSources registry F} (h₁ : r₁.Sound)
     (h₂ : r₂.Sound) : (r₁.orElse r₂).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   dsimp only at hcases
   split at hcases
   · rename_i cases' h
     cases hcases
-    exact h₁ htr hfu h hknow hreal
-  · exact h₂ htr hfu hcases hknow hreal
+    exact h₁ htr hfu hnext h hknow hreal
+  · exact h₂ htr hfu hnext hcases hknow hreal
 
 /-- The certificate of `kuSources`, for refinements that are all sound. -/
 theorem kuSources_sound (registry : GRuleRegistry Sig)

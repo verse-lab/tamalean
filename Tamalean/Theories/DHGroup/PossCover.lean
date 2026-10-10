@@ -640,7 +640,7 @@ def keyRefined (registry : GRuleRegistry Sig) (V : View Sig)
     (_hcheck : coverCheck (domain V) names P registry.rules = true)
     (_hpayload : registry.freshPayloadCheck = true) (_hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
-  alternatives := fun ctx => if keyGuard registry V.S names ctx t then some [] else none
+  alternatives := fun _ ctx => if keyGuard registry V.S names ctx t then some [] else none
 
 /-- The certificate of `keyRefined`. -/
 theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
@@ -650,7 +650,7 @@ theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) :
     (keyRefined registry V hcar hargw names P hcheck hpayload hwf t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   dsimp only at hcases
   split_ifs at hcases with hg
   simp only [Option.some.injEq] at hcases

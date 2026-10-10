@@ -20,7 +20,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 which `KU t` is known at `querySlot`, and an honest-freshness witness for the value of
 `t`, one of the two weak cases is realized — by `honestFresh_KU_source_KD_or_super`, with
 no hypothesis on the theory.  In the "super" case the fresh metavariable is valued at the
-earlier-known superterm; every context metavariable lies below the ceiling, so the
+earlier-known superterm; every context metavariable lies below the supply, so the
 context's own valuation is undisturbed. -/
 theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
     {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
@@ -28,11 +28,12 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {next : Supply} (hnext : next.Bounds ctx)
     {t : Sig.GTermPattern} {querySlot : TimeMetaId}
     (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (huse : HonestFreshUse dt (registry.theory.normTerm (t.eval tv))) :
-    ∃ sourceCase ∈ honestFreshKUWeakCases t ctx,
-      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ honestFreshKUWeakCases t next,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   obtain ⟨state, hpre, hKU⟩ := henv _ hknow
   have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
     simpa [GFactPattern.evalT, registry.theory.normFact_eq,
@@ -44,7 +45,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
   · -- coerced from `KD`: the query's own valuation realizes the case
     refine ⟨{ description := "honest fresh value learned via KD",
               ingredientFacts := [.KD t] }, by simp [honestFreshKUWeakCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -52,12 +53,12 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
       GFactPattern.eval, GFact.mapTerms] using hKD
   · -- collapsed out of `u`: one fresh metavariable, valued `u`
     refine ⟨{ description := "honest fresh value collapsed out of an earlier-known term",
-              ingredientFacts := [.KU (.metaVar ⟨ctxTermCeil ctx⟩)] },
+              ingredientFacts := [.KU (.metaVar ⟨next.term⟩)] },
       by simp [honestFreshKUWeakCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq
-      (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_ rfl
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hnext hq
+      (tv.set ⟨next.term⟩ u) ?_ ?_ rfl
     · intro c hc id hid
-      have hlt := le_ctxTermCeil_of_mem hc hid
+      have hlt := hnext.term_lt hc hid
       simp only [TermValuation.set]
       rw [ite_eq_right]
       intro h; subst h; simp at hlt
@@ -73,7 +74,7 @@ theorem honestFreshKUWeakCases_realized {registry : GRuleRegistry Sig}
 theorem honestFreshKURefinedWeak_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (t : Sig.GTermPattern) :
     (honestFreshKURefinedWeak registry hstd hwf t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   simp only [honestFreshKUWeakAlternatives] at hcases
   cases hslot : honestFreshSlot? t ctx with
   | none => rw [hslot] at hcases; simp at hcases
@@ -82,7 +83,7 @@ theorem honestFreshKURefinedWeak_sound (registry : GRuleRegistry Sig) {thys : Li
       simp only [Option.some.injEq] at hcases
       subst cases
       obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-      exact honestFreshKUWeakCases_realized hstd hwf htr hfu hπ henv hknow
+      exact honestFreshKUWeakCases_realized hstd hwf htr hfu hπ henv hnext hknow
         (honestFreshUse_of_slot henv hslot)
 
 /-- The certificate of `honestFreshKUSourcesWeak`. -/
@@ -102,7 +103,7 @@ is exactly as in the weak refinement above. -/
 `FreshChase.honestFresh_KU_source_KD_chased'` the query's value `t` sits inside some `u`
 with `KD u` reachable strictly before the query slot.  If `u` is `t` itself the first case
 is realized at the context's own valuation; otherwise the second, with the fresh
-metavariable valued at `u` — every context metavariable lies below the ceiling, so the
+metavariable valued at `u` — every context metavariable lies below the supply, so the
 context's own valuation is undisturbed. -/
 theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh)
@@ -111,11 +112,12 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {next : Supply} (hnext : next.Bounds ctx)
     {t : Sig.GTermPattern} {querySlot : TimeMetaId}
     (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (huse : HonestFreshUse dt (registry.theory.normTerm (t.eval tv))) :
-    ∃ sourceCase ∈ honestFreshKUChasedCases t ctx,
-      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ honestFreshKUChasedCases t next,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   obtain ⟨state, hpre, hKU⟩ := henv _ hknow
   have hKU' : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state := by
     simpa [GFactPattern.evalT, registry.theory.normFact_eq,
@@ -129,7 +131,7 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
     subst hut
     refine ⟨{ description := "honest fresh value learned via KD",
               ingredientFacts := [.KD t] }, by simp [honestFreshKUChasedCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -137,12 +139,12 @@ theorem honestFreshKUChasedCases_realized {registry : GRuleRegistry Sig}
       GFactPattern.eval, GFact.mapTerms] using hKD
   · -- collapsed out of `u`: one fresh metavariable, valued `u`
     refine ⟨{ description := "honest fresh value collapsed out of an earlier-known term",
-              ingredientFacts := [.KD (.metaVar ⟨ctxTermCeil ctx⟩)] },
+              ingredientFacts := [.KD (.metaVar ⟨next.term⟩)] },
       by simp [honestFreshKUChasedCases], ?_⟩
-    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq
-      (tv.set ⟨ctxTermCeil ctx⟩ u) ?_ ?_ rfl
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hnext hq
+      (tv.set ⟨next.term⟩ u) ?_ ?_ rfl
     · intro c hc id hid
-      have hlt := le_ctxTermCeil_of_mem hc hid
+      have hlt := hnext.term_lt hc hid
       simp only [TermValuation.set]
       rw [ite_eq_right]
       intro h; subst h; simp at hlt
@@ -157,7 +159,7 @@ theorem honestFreshKURefinedChased_sound (registry : GRuleRegistry Sig) {thys : 
     (hwf : registry.frFromFresh) (hsub : NormFreshSubterm registry.theory.normTerm)
     (t : Sig.GTermPattern) :
     (honestFreshKURefinedChased registry hstd hwf hsub t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   simp only [honestFreshKUChasedAlternatives] at hcases
   cases hslot : honestFreshSlot? t ctx with
   | none => rw [hslot] at hcases; simp at hcases
@@ -166,7 +168,7 @@ theorem honestFreshKURefinedChased_sound (registry : GRuleRegistry Sig) {thys : 
       simp only [Option.some.injEq] at hcases
       subst cases
       obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-      exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu hπ henv hknow
+      exact honestFreshKUChasedCases_realized hstd hwf hsub htr hfu hπ henv hnext hknow
         (honestFreshUse_of_slot henv hslot)
 
 /-- The certificate of `honestFreshKUSourcesChased`. -/

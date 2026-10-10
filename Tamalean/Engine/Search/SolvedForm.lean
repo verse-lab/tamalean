@@ -262,7 +262,8 @@ def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate
 /-- `refinedSourceBranches`, each branch with its case, as the explanation of the query `F`. -/
 def refinedSourceBranchesA (ctx : Ctx Sig) (F : GFactPattern Sig) (querySlot : TimeMetaId)
     (cases : List (FactSourceCase Sig)) : List (Explanation Sig × Ctx Sig) :=
-  cases.map fun c => (⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot ctx)
+  cases.map fun c =>
+    (⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot (ctxSlotCeil ctx) ctx)
 
 /-- `producerCases` where a source refinement's cases solve the query, each branch with its
 case; `none` where its branches are those of the rules that produce the query, which add nothing
@@ -271,7 +272,9 @@ def explainedCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
     Option (List (Explanation Sig × Ctx Sig)) :=
   match (registry.resolveSources refs F).refined with
-  | some refined => (refined.alternatives ctx.sourceView).map (refinedSourceBranchesA ctx F slot)
+  | some refined =>
+      (refined.alternatives (Supply.ofCtx ctx.sourceView) ctx.sourceView).map
+        (refinedSourceBranchesA ctx F slot)
   | none => none
 
 /-- **The branches of a reduction that takes a source case, annotated**: `checkReduction`'s
@@ -306,7 +309,7 @@ theorem explainedCases_ctx (registry : GRuleRegistry Sig) [RegistryEvidence regi
   split at h
   · next refined hr =>
       rw [hr]
-      cases ha : refined.alternatives ctx.sourceView with
+      cases ha : refined.alternatives (Supply.ofCtx ctx.sourceView) ctx.sourceView with
       | none => simp [ha] at h
       | some cases =>
           simp only [ha, Option.map_some, Option.some.injEq] at h

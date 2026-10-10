@@ -2030,20 +2030,17 @@ theorem solvePremise_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
   realized_of_caseExtends hπ (solvePremise_extends registry htr hπ hred henv)
 
-/-- **A case read on the context's source view, realized there, is realized on the context**:
-the source view has every constraint of the context (`Ctx.mem_sourceView_of_mem`), and its slot
-ceiling (`ctxSlotCeil_sourceView`), above which the case places its ingredients. -/
+/-- **A case read on the context's source view, realized there, is realized on the context**,
+with its ingredients at the same slots: the source view has every constraint of the context
+(`Ctx.mem_sourceView_of_mem`). -/
 theorem CtxRealized.of_sourceView {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    {c : FactSourceCase Sig} {slot : TimeMetaId} {ctx : Ctx Sig}
-    (h : CtxRealized registry dt (c.materialize slot ctx.sourceView)) :
-    CtxRealized registry dt (c.materialize slot ctx) := by
+    {c : FactSourceCase Sig} {slot : TimeMetaId} {k : Nat} {ctx : Ctx Sig}
+    (h : CtxRealized registry dt (c.materialize slot k ctx.sourceView)) :
+    CtxRealized registry dt (c.materialize slot k ctx) := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := h
   refine ⟨tv, iv, π, hπ, fun x hx => henv x ?_⟩
-  simp only [FactSourceCase.materialize, ctxSlotCeil_sourceView, List.mem_append] at hx ⊢
-  rcases hx with hx | hx | hx
-  · exact .inl hx
-  · exact .inr (.inl hx)
-  · exact .inr (.inr (Ctx.mem_sourceView_of_mem hx))
+  simp only [FactSourceCase.materialize, List.mem_append] at hx ⊢
+  exact hx.imp_right Ctx.mem_sourceView_of_mem
 
 /-- **The cases of `producer F`, extending the valuation**, for a query of the context's expansion,
 on a trace `NR` keeps: a refinement's cases by its certificate in the extending form
@@ -2065,7 +2062,8 @@ theorem producerCases_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence
       exact producerBranches_extendsOn registry refs hrefs htr hn ctx F slot hfismem tv iv hπ henv
   | some refined =>
       simp only
-      cases halternatives : refined.alternatives ctx.sourceView with
+      cases halternatives : refined.alternatives (Supply.ofCtx ctx.sourceView)
+          ctx.sourceView with
       | none =>
           exact producerBranches_extendsOn registry refs hrefs htr hn ctx F slot hfismem tv iv hπ
             henv
@@ -2074,24 +2072,23 @@ theorem producerCases_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence
           have hcert : RefinedSources.ExtendsOn NR (⟨alternatives⟩ : RefinedSources registry F) :=
             registry.resolveSources_extendsOn hext F _ hrefined
           obtain ⟨sourceCase, hcase, tv', iv', htv, hiv, hholds⟩ :=
-            hcert htr hfu hn halternatives (Ctx.mem_sourceView_of_mem_expand hfismem) hπ
-              (Ctx.sourceView_holds htr henv)
+            hcert htr hfu hn (Supply.ofCtx_bounds _) halternatives
+              (Ctx.mem_sourceView_of_mem_expand hfismem) hπ (Ctx.sourceView_holds htr henv)
           have hsub : ∀ c ∈ ctx, c ∈ ctx.sourceView := fun _ hc => Ctx.mem_sourceView_of_mem hc
+          have hslot : (Supply.ofCtx ctx.sourceView).slot = ctxSlotCeil ctx :=
+            ctxSlotCeil_sourceView ctx
+          rw [hslot] at hiv hholds
           -- the case on the context is within the case on its source view
-          have hmat : ∀ c ∈ sourceCase.materialize slot ctx,
-              c ∈ sourceCase.materialize slot ctx.sourceView := by
+          have hmat : ∀ c ∈ sourceCase.materialize slot (ctxSlotCeil ctx) ctx,
+              c ∈ sourceCase.materialize slot (ctxSlotCeil ctx) ctx.sourceView := by
             intro c hc
-            simp only [FactSourceCase.materialize, ctxSlotCeil_sourceView, List.mem_append]
-              at hc ⊢
-            rcases hc with hc | hc | hc
-            · exact .inl hc
-            · exact .inr (.inl hc)
-            · exact .inr (.inr (hsub c hc))
-          refine ⟨sourceCase.materialize slot ctx, List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩,
+            simp only [FactSourceCase.materialize, List.mem_append] at hc ⊢
+            exact hc.imp_right (hsub c)
+          refine ⟨sourceCase.materialize slot (ctxSlotCeil ctx) ctx,
+            List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩,
             .of_subset (fun c hc => by simp [FactSourceCase.materialize, hc])
               ⟨tv', iv', fun m hm => htv m (Nat.lt_of_lt_of_le hm
-                (ctxTermCeil_le_of_subset hsub)), fun x hx => hiv x (by
-                  rw [ctxSlotCeil_sourceView]; exact hx), fun c hc => hholds c (hmat c hc)⟩⟩
+                (ctxTermCeil_le_of_subset hsub)), hiv, fun c hc => hholds c (hmat c hc)⟩⟩
 
 /-- **The cases of `producer F` are sound** for a query of the context's expansion, on a trace
 `NR` keeps: a refinement's cases by its certificate, the immediate rules' by
@@ -2113,15 +2110,19 @@ theorem producerCases_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence r
       exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv hπ henv
   | some refined =>
       simp only
-      cases halternatives : refined.alternatives ctx.sourceView with
+      cases halternatives : refined.alternatives (Supply.ofCtx ctx.sourceView)
+          ctx.sourceView with
       | none =>
           exact producerBranches_soundOn registry refs hrefs htr hn ctx F slot hfismem tv iv hπ henv
       | some cases =>
           obtain ⟨sourceCase, hcase, hreal⟩ :=
             (registry.resolveSources_soundOn hrefs F).refined refined hrefined htr hfu hn
-              halternatives (Ctx.mem_sourceView_of_mem_expand hfismem)
+              (Supply.ofCtx_bounds _) halternatives (Ctx.mem_sourceView_of_mem_expand hfismem)
               ⟨tv, iv, π, hπ, Ctx.sourceView_holds htr henv⟩
-          refine ⟨sourceCase.materialize slot ctx, ?_, hreal.of_sourceView⟩
+          have hslot : (Supply.ofCtx ctx.sourceView).slot = ctxSlotCeil ctx :=
+            ctxSlotCeil_sourceView ctx
+          rw [hslot] at hreal
+          refine ⟨sourceCase.materialize slot (ctxSlotCeil ctx) ctx, ?_, hreal.of_sourceView⟩
           exact List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩
 
 /-- **`producer`, extending the valuation**, on a trace `NR` keeps, for sources certified over the

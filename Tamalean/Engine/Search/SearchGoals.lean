@@ -208,7 +208,8 @@ def declinedBy (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
   | none => []
   | some (r, i) =>
       let why := match (registry.resolveSources refs F).refined with
-        | some rs => if (rs.alternatives (readCtx ctx)).isSome then none
+        | some rs =>
+            if (rs.alternatives (Supply.ofCtx (readCtx ctx)) (readCtx ctx)).isSome then none
             else some "declines this context"
         | none => some "has no refinement"
       why.toList.map fun why =>

@@ -111,12 +111,14 @@ private def pskKDCtx : Ctx protocolSig :=
   [.frPremise (mv 7) ⟨5⟩, .ruleAt registerPsk ⟨5⟩,
    .factInState (.KD (mv 7)) ⟨6⟩]
 
-example : (freshKDCases registry axioms (mv 2) i1Send ⟨3⟩ nonceKDCtx).map
+example : (freshKDCases registry axioms (mv 2) i1Send ⟨3⟩ (Supply.ofCtx nonceKDCtx)
+    nonceKDCtx).map
     FactSourceCase.ingredientFacts
   = [[.Out (mv 2)],
      [.Out (firstCipherP (mv 2) (mv 7)), .KU (mv 7)]] := by decide +kernel
 
-example : (freshKDCases registry axioms (mv 7) registerPsk ⟨5⟩ pskKDCtx).map
+example : (freshKDCases registry axioms (mv 7) registerPsk ⟨5⟩ (Supply.ofCtx pskKDCtx)
+    pskKDCtx).map
     FactSourceCase.ingredientFacts
   = [[.Out (mv 7)]] := by decide +kernel
 
@@ -140,21 +142,24 @@ private def pair3KUCtx : Ctx protocolSig :=
   [.factInState (.KU (pairP (constP "3") (mv 2))) ⟨4⟩]
 private def pairAnyKUCtx : Ctx protocolSig := [.factInState (.KU (pairP (mv 1) (mv 2))) ⟨4⟩]
 
-example : (compoundKUCases registry axioms .pair [constP "1", mv 2] pairKUCtx).map
+example : (compoundKUCases registry axioms .pair [constP "1", mv 2]
+    (Supply.ofCtx pairKUCtx)).map
     FactSourceCase.ingredientFacts
   = [[.KU (constP "1"), .KU (mv 2)],
      [.Out (firstCipherP (mv 2) (mv 6)), .KU (mv 6)]] := by decide +kernel
 
-example : (compoundKUCases registry axioms .h [mv 2] hashKUCtx).map
+example : (compoundKUCases registry axioms .h [mv 2] (Supply.ofCtx hashKUCtx)).map
     FactSourceCase.ingredientFacts
   = [[.KU (mv 2)],
      [.Out (secondCipherP (mv 2) (mv 6)), .KU (mv 6)]] := by decide +kernel
 
-example : (compoundKUCases registry axioms .pair [constP "3", mv 2] pair3KUCtx).map
+example : (compoundKUCases registry axioms .pair [constP "3", mv 2]
+    (Supply.ofCtx pair3KUCtx)).map
     FactSourceCase.ingredientFacts
   = [[.KU (constP "3"), .KU (mv 2)]] := by decide +kernel
 
-example : (compoundKUCases registry axioms .pair [mv 1, mv 2] pairAnyKUCtx).map
+example : (compoundKUCases registry axioms .pair [mv 1, mv 2]
+    (Supply.ofCtx pairAnyKUCtx)).map
     FactSourceCase.ingredientFacts
   = [[.KU (mv 1), .KU (mv 2)],
      [.Out (firstCipherP (mv 2) (mv 6)), .KU (mv 6)],

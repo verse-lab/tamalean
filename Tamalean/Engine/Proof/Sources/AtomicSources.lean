@@ -72,7 +72,7 @@ def honestFreshKUAlternatives (t : Sig.GTermPattern) (ctx : Ctx Sig) :
 def honestFreshKURefined (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys)
     (_hwf : registry.frFromFresh) (_hfs : registry.theory.FreshSafe) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
-  alternatives := honestFreshKUAlternatives t
+  alternatives := fun _ => honestFreshKUAlternatives t
 
 /-- **The plug-in refinement.**  Matches any `KU` query; declines (falls back to raw sources)
 unless the context pins the term to an honest freshness consumption. -/

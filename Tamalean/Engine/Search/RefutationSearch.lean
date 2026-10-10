@@ -565,7 +565,7 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
         match F with
         | .KU _ =>
             let refined := match (registry.resolveSources refs F).refined with
-              | some rs => (rs.alternatives (readCtx ctx)).isSome
+              | some rs => (rs.alternatives (Supply.ofCtx (readCtx ctx)) (readCtx ctx)).isSome
               | none => false
             if refined then memo' else { memo' with rawChases := memo'.rawChases + 1 }
         | _ => memo'
@@ -1698,7 +1698,7 @@ def hasRefinement (registry : GRuleRegistry Sig)
     Bool :=
   let ctx := readCtx ctx
   match (registry.resolveSources refs F).refined with
-  | some r => (r.alternatives ctx).isSome
+  | some r => (r.alternatives (Supply.ofCtx ctx) ctx).isSome
   | none => false
 
 /-- Does the context already pin a rule instance that could produce the fact
@@ -3538,7 +3538,7 @@ def rawMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regist
   | .producer F | .producerAt F _ =>
       (match F with | .KU _ | .KD _ => true | _ => false) &&
         match (registry.resolveSources refs F).refined with
-        | some rs => (rs.alternatives (readCtx ctx)).isNone
+        | some rs => (rs.alternatives (Supply.ofCtx (readCtx ctx)) (readCtx ctx)).isNone
         | none => true
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with

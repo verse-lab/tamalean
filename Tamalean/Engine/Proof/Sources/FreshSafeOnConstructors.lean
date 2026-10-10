@@ -77,7 +77,7 @@ def honestFreshKURefined_of_constructors (registry : GRuleRegistry Sig)
     {thys : List Sig.FunSym} (_hstd : registry.StandardWith thys) (_hwf : registry.frFromFresh)
     (_hfs : registry.theory.FreshSafeOnConstructors) (t : Sig.GTermPattern) :
     RefinedSources registry (.KU t) where
-  alternatives := honestFreshKUAlternatives t
+  alternatives := fun _ => honestFreshKUAlternatives t
 
 /-- **The plug-in refinement**, under the conditional law. -/
 def honestFreshKUSources_of_constructors (registry : GRuleRegistry Sig)

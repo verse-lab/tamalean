@@ -88,7 +88,7 @@ def constructed : FactSourceCase S :=
     derivation := some .construct }
 
 /-- The refined query of `KU(h('c'))`: `constructed`, in every context. -/
-def hcRefined : RefinedSources registry (.KU hcPat) := ⟨fun _ => some [constructed]⟩
+def hcRefined : RefinedSources registry (.KU hcPat) := ⟨fun _ _ => some [constructed]⟩
 
 /-- **The attacker's knowledge of `h('c')` comes from its construction.** -/
 def hcByConstruction : SourceRefinement registry where
@@ -155,12 +155,12 @@ theorem ku_c_before {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
 
 /-- **The certificate of `hcRefined` over the traces the model's criteria keep.** -/
 theorem hcRefined_soundOn : hcRefined.SoundOn criteria.NonRedundant := by
-  intro dt htr _ hn ctx cases hcases querySlot hknow hreal
+  intro dt htr _ hn next ctx cases hnext hcases querySlot hknow hreal
   cases hcases
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   obtain ⟨state, hpre, hKU⟩ := henv _ hknow
   refine ⟨constructed, List.mem_singleton_self _, ?_⟩
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv
+  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext
     (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
   intro G hG
   simp only [constructed, List.mem_singleton] at hG
@@ -209,8 +209,8 @@ theorem hcByConstruction_not_sound : ¬ hcByConstruction.Sound := by
     obtain rfl := List.mem_singleton.mp hx
     exact ⟨s, hs, hcPat_evalT _ ▸ hmem⟩
   obtain ⟨sc, hsc, tv, iv, π, -, henv⟩ :=
-    hR dt_valid.1 dt_valid.2 (ctx := knownCtx) rfl (querySlot := ⟨0⟩) (List.mem_singleton_self _)
-      hreal
+    hR dt_valid.1 dt_valid.2 (Supply.ofCtx_bounds knownCtx) rfl (querySlot := ⟨0⟩)
+      (List.mem_singleton_self _) hreal
   obtain rfl := List.mem_singleton.mp hsc
   obtain ⟨state, hpre, hmem⟩ := henv (Constraint.factInState (.KU (.concrete c)) ⟨1⟩) (by decide)
   rw [evalT_KU, GTermPattern.eval_concrete, norm_c] at hmem

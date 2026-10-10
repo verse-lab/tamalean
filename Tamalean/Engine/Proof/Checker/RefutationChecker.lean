@@ -335,7 +335,7 @@ reachable ingredient facts — each placed strictly before the consuming
 `querySlot` via an `ltIdx` edge. -/
 def refinedSourceBranches (ctx : Ctx Sig) (querySlot : TimeMetaId)
     (cases : List (FactSourceCase Sig)) : List (Ctx Sig) :=
-  cases.map (fun sourceCase => sourceCase.materialize querySlot ctx)
+  cases.map (fun sourceCase => sourceCase.materialize querySlot (ctxSlotCeil ctx) ctx)
 
 /-- **The cases of `producer F`** for the query `factInState F slot` of `ctx`: a resolved AND-OR
 refinement's finite source cases, when it gives some for `ctx`, read through its expansion
@@ -346,7 +346,7 @@ def producerCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : List (Ctx Sig) :=
   match (registry.resolveSources refs F).refined with
   | some refined =>
-      match refined.alternatives ctx.sourceView with
+      match refined.alternatives (Supply.ofCtx ctx.sourceView) ctx.sourceView with
       | some cases => refinedSourceBranches ctx slot cases
       | none => producerBranches registry refs ctx F slot
   | none => producerBranches registry refs ctx F slot
