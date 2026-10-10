@@ -32,10 +32,7 @@ namespace DHExponentProduct
 
 open Tamalean.Core Tamalean.Core.Refutation
 
-set_option maxHeartbeats 1000000 in
-/-- **The exponent a blinded key is read with is the registered one.**  One leaf, the case of the
-variants in which the base is `DH-neutral` (`'g'^~x = DH-neutral`), costs most of the time: `grind`
-closes it at once, and the auxiliary theorem of its proof takes some 500000 heartbeats. -/
+/-- **The exponent a blinded key is read with is the registered one.** -/
 theorem unblinded_registered : Lemmas.unblinded_registered := by
   certify
 
