@@ -13,7 +13,9 @@ open Tamalean.Core Tamalean.Examples.Xor
 
 /-! ## What `certify` says on `noninjectiveagreementREADER`
 
-The search does not find the attack.  It splits the attacker's knowledge of the pair the reader
+The search does not find the attack.  It substitutes the lemma's `t` by the triple the reader's
+step defines it as (over xor the search substitutes a context's definitions, as over
+Diffie–Hellman), splits the attacker's knowledge of the pair the reader
 receives, `<r1, h(~r0 ⊕ r1 ⊕ ~k)>`, into its components' (eager splitting, which the model has
 through normal construction: no construction at `⊕` cancels to a pair), and stops at the
 attacker's knowledge of the hash `h(~r0 ⊕ r1 ⊕ ~k)`.  The model's one source, the exposure
@@ -26,12 +28,13 @@ error: certify: no source for the attacker fact KU(h(xor(xor(~?2, ?3), ~?1))) at
   add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
   the leaf is not solved: attacker facts: nothing explains KU(h(xor(xor(~?2, ?3), ~?1))), needed at #14: no step of the leaf concludes it, and no source case solved it
 attack extraction: no trace could be built from this leaf: KU(h(xor(xor(~1, ~2), ~3))) at #7: KU(~1) is not explained: no source case of the leaf derives it
-path from the goal (5 steps):
+path from the goal (6 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0
-  2. split KU(pair(?3, h(xor(xor(~?2, ?3), ~?1)))) at #5 into its components' KU, earlier
-  3. `chase ReaderState1` — case-split the sources of ReaderState1(~?1, ~?2) → initiatereader at #8
-  4. `chase Reader` — case-split the sources of Reader(~?1) → setup at #12
-  5. KU(h(xor(xor(~?2, ?3), ~?1))) logged at #7 is known after it → KU(h(xor(xor(~?2, ?3), ~?1))) at #14
+  2. substitute pair(~?1, pair(~?2, ?3)) for ?0, which the context defines so
+  3. split KU(pair(?3, h(xor(xor(~?2, ?3), ~?1)))) at #5 into its components' KU, earlier
+  4. `chase ReaderState1` — case-split the sources of ReaderState1(~?1, ~?2) → initiatereader at #8
+  5. `chase Reader` — case-split the sources of Reader(~?1) → setup at #12
+  6. KU(h(xor(xor(~?2, ?3), ~?1))) logged at #7 is known after it → KU(h(xor(xor(~?2, ?3), ~?1))) at #14
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #6  KU(?3)

@@ -594,12 +594,12 @@ end Raw
 whose cases record derivations through xor: `certify` finds the attack there.  The rule has
 three `Fr` premises and two outputs, so two steps of it that the search identifies are merged
 parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
-instances.  The search leaves 75 leaves open, so the table is the summary of the sweep at the
+instances.  The search leaves 55 leaves open, so the table is the summary of the sweep at the
 default fuel: one leaf is solved, the one with the attack. -/
 
 /--
-error:   fuel 26: 75 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 75 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+error:   fuel 26: 55 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 55 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

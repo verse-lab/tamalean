@@ -73,13 +73,15 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
 
 /-- **xor's facts for the leaf tactics**, for a registry whose carrier has xor at `xr`, `zr`: the
 carrier fact, `ACAt` at `xr` and the AC instances of `⊕`'s normal form, with this lemma set and
-`tamalean_ac`.  The frontend emits it for every model over `xor`. -/
+`tamalean_ac`.  The frontend emits it for every model over `xor`.  Over xor the search
+substitutes a context's definitions (`eagerSubstitution`), as over Diffie–Hellman. -/
 @[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym)
     (h : XorCarrier registry.theory xr zr) : LeafTheory registry where
   fact := XorCarrier registry.theory xr zr ∧ ACAt registry.theory xr ∧
     Std.Associative (opN registry.theory xr) ∧ Std.Commutative (opN registry.theory xr)
   proof := ⟨h, h.ac, opN_assoc h.ac, opN_comm h.ac⟩
   attrs := ["tamalean_xor", "tamalean_ac"]
+  eagerSubstitution := true
 
 /-- The multiplicity of the summand `u` in `t`. -/
 def xcount (xr zr : Sig.FunSym) (u t : Sig.GTerm) : Nat := (xflat xr zr t).count u

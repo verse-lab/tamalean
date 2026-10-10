@@ -27,7 +27,7 @@ The solver contributes only *choice*:
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
 * **eager substitution of definitions**, for a model whose theory is switched over to it
-  (`CriteriaData.eagerSubstitution`: Diffie–Hellman's): a definition `?x = t` of the context is
+  (`CriteriaData.eagerSubstitution`: Diffie–Hellman's and xor's): a definition `?x = t` of the context is
   substituted as soon as it is there, before any other move (`substitutionMove?`, the checker's
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
   (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
@@ -2358,7 +2358,8 @@ context has it: an action with an application of a symbol of the theory inside g
 collision under substitution, where it had one while a metavariable stood there.
 
 The flag is set model by model, by the theory (`Leaf.LeafTheory.eagerSubstitution`):
-Diffie–Hellman's models first.  Without it the search takes the steps it took before. -/
+Diffie–Hellman's models first, then xor's.  Without it the search takes the steps it took
+before. -/
 
 mutual
 /-- Some metavariable of the pattern satisfies `p`. -/
