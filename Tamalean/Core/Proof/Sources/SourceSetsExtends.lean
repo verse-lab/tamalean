@@ -55,6 +55,12 @@ theorem GRuleRegistry.rawSources_extendsOn (registry : GRuleRegistry Sig) (F : G
     (registry.rawSources F).ExtendsOn NR :=
   fun _ h => nomatch h
 
+/-- A schema whose source sets have no refinement is in the extending form. -/
+theorem SourceRefinement.extendsOn_of_unrefined {r : SourceRefinement registry}
+    (h : ∀ σ, (r.sourcesFor σ).refined = none) : r.ExtendsOn NR := fun σ R hR => by
+  rw [h σ] at hR
+  cases hR
+
 theorem SourceRefinement.resolve?_extendsOn {r : SourceRefinement registry}
     (hr : r.ExtendsOn NR) {S : Sources registry F} (h : r.resolve? F = some S) :
     S.ExtendsOn NR := by
