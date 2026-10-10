@@ -9,7 +9,8 @@ The reductions whose cases name what the context does not: a witness slot (`open
 `openExistsFormula`, `kuLog`, `kuFact`, `inLog`), a witness metavariable (`openExistsMsg`), the
 hidden parameters of a consuming step (`consumes`), the metavariables of a variant (`variants`),
 and a node, with its premises exploited (`actionOrigin`, `actionOriginAt`, `solveAction`,
-`producer`, `producerAt`, and `kdSource`, `chainStep` of `KdChainsSound.lean`).
+`producer`, `producerAt`, `solvePremise`, and `kdSource`, `kdChainStep`, `chainStep` of
+`KdChainsSound.lean`).
 Each takes its new slots and metavariables from the context's ceilings up, so the valuations of
 the case extend the context's there and agree with them below.
 
@@ -18,6 +19,11 @@ extending form when the refinement is certified so (`SourceRefinement.ExtendsOn`
 
 The one case of `substitute` holds under the context's valuations, and has the context's ceilings
 at least: the substituted metavariable stays in the defining equation (`substitute_ceil`).
+
+The one case of `solveFor` holds under the context's valuations too, but it drops the equation it
+solves: a metavariable that occurs nowhere else leaves the context with it, and the case then
+has a lower term ceiling.  It is in the extending form when it has the context's term ceiling at
+least (`solveFor_extends`).
 
 `checkReduction_extendsOn` is the dispatch over every reduction of `checkReduction`.
 -/
@@ -855,6 +861,80 @@ theorem producerAt_extendsOn [RegistryEvidence registry]
   subst ctxs
   exact producerCases_extendsOn refs hrefs hext htr hfu hn hπ (List.contains_iff_mem.mp hmem) henv
 
+/-- **`solvePremise`, extending the valuation**: the provider of the premise, which the trace's
+provider assignment names, is a step of a rule of the registry; its case holds
+(`producerCase_extends`) with the edge from its conclusion to the premise.  A `KD` premise, when
+the registry's evidence records that only `irecv` and deconstruction rules conclude `KD`, has the
+one case of a chain from a received output (`kdPremiseBranch_extends`), which keeps the
+context. -/
+theorem solvePremise_extends [RegistryEvidence registry] (htr : registry.DetailedTraces dt)
+    (hπ : Providers dt π) {t : TimeMetaId} {l : Nat}
+    (hred : checkSolvePremiseReduction registry ctx t l = some ctxs)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+  simp only [checkSolvePremiseReduction] at hred
+  split at hred
+  · rename_i n hn
+    split at hred
+    · rename_i P hP
+      have hnmem : Constraint.node t n ∈ ctx := mem_nodesAt (List.mem_of_mem_head? hn)
+      split at hred
+      · -- a `KD` premise: the chain from a received output
+        rename_i hkd
+        simp only [Bool.and_eq_true] at hkd
+        obtain ⟨u, hu⟩ := Option.isSome_iff_exists.mp hkd.2
+        rw [DeconstructionFirst.kdArg?_eq_some.mp hu] at hP
+        simp only [Option.some.injEq] at hred
+        subst hred
+        exact ⟨_, List.mem_singleton_self _,
+          .of_subset (fun c hc => by simp [kdPremiseBranch, hc])
+            (kdPremiseBranch_extends registry (RegistryEvidence.kdFromOutputs_sound hkd.1) htr hπ
+              henv hnmem hP)⟩
+      simp only [Option.some.injEq] at hred
+      subst hred
+      have hnode := henv _ hnmem
+      obtain ⟨ht, _, hprem⟩ := node_premise? hnode
+      have htheory := registry.step_theory htr ht
+      have hpl : dt.premise? (iv t) l = some (P.evalT registry.theory tv) := by
+        refine GDetailedTrace.premise?_eq_some.mpr ⟨ht, ?_⟩
+        have := hprem l
+        rw [hP] at this
+        simpa [GStep.premise?, htheory] using this
+      obtain ⟨j, k, hπjk, hjt, hconc⟩ := hπ.supplies hpl
+      obtain ⟨hjlen, hcj⟩ := GDetailedTrace.conclusion?_eq_some.mp hconc
+      simp only [GStep.conclusion?, Option.map_eq_some_iff] at hcj
+      obtain ⟨fp, hfpk, hcev⟩ := hcj
+      obtain ⟨_, hsteps⟩ := htr
+      obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hjlen
+      obtain ⟨hnoclash, u, hu, tv', iv', hivp, htv, hivold, hbody⟩ :=
+        producerCase_extends ⟨_, hsteps⟩ hπ P henv hjlen hcev htrans.side
+      have hbranch : (Constraint.edge ⟨ctxSlotCeil ctx⟩ k t l ::
+          withExploit registry
+            (unifiedRuleBody (dt[j]'hjlen).lawfulRule u
+              (max (metaCeil P.metas) (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩)
+            (ctxSlotCeil ctx + 1) ++ ctx)
+          ∈ solvePremiseBranches registry ctx P t l := by
+        rw [solvePremiseBranches]
+        simp only [List.mem_flatMap]
+        refine ⟨_, htrans.rule_mem, ?_⟩
+        rw [List.mem_filterMap]
+        refine ⟨(fp, k), List.mk_mem_zipIdx_iff_getElem?.mpr hfpk, ?_⟩
+        simp only [hnoclash, hu]
+        rfl
+      refine ⟨_, hbranch, .of_subset (fun c hc => by simp [hc]) ⟨tv', iv', htv, hivold, ?_⟩⟩
+      intro c hc
+      rcases List.mem_cons.mp hc with rfl | hc
+      · have hivt : iv' t = iv t :=
+          hivold t (slot_lt_ctxSlotCeil hnmem (by simp [Constraint.timeMetas]))
+        refine ⟨P.evalT registry.theory tv, ?_, ?_, ?_, ?_⟩
+        · rw [hivp, hivt]; exact hjt
+        · rw [hivp]; exact hconc
+        · rw [hivt]; exact hpl
+        · rw [hivp, hivt]; exact hπjk
+      · exact hbody c hc
+    · simp at hred
+  · simp at hred
+
 /-! ## Chains -/
 
 /-- **`kdSource`, extending the valuation, with its ceilings** (`kdSource_extends`). -/
@@ -892,8 +972,9 @@ theorem chainStepBranches_subset [RegistryEvidence registry] {t u : Sig.GTermPat
         exact List.mem_append_right _ hx
     · simp at h
 
-/-- **`chainStep`, extending the valuation, with its ceilings** (`chainStepBranches_extends`). -/
-theorem chainStep_caseExtends [RegistryEvidence registry] (htr : registry.DetailedTraces dt)
+/-- **`kdChainStep`, extending the valuation, with its ceilings**
+(`chainStepBranches_extends`). -/
+theorem kdChainStep_caseExtends [RegistryEvidence registry] (htr : registry.DetailedTraces dt)
     (hπ : Providers dt π) {t u : Sig.GTermPattern} {c s : TimeMetaId}
     (hred : checkChainStepReduction registry ctx t c u s = some ctxs)
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
@@ -907,6 +988,78 @@ theorem chainStep_caseExtends [RegistryEvidence registry] (htr : registry.Detail
   subst hred
   obtain ⟨ctx', hctx', h⟩ := chainStepBranches_extends registry htr hπ henv hg
   exact ⟨ctx', hctx', .of_subset (chainStepBranches_subset hctx') h⟩
+
+/-- Every case of a link of a chain between two positions keeps the context. -/
+theorem chainStepAtBranches_subset [RegistryEvidence registry] {s t : TimeMetaId} {k l : Nat}
+    {a u : Sig.GTermPattern} {ctx' : Ctx Sig}
+    (h : ctx' ∈ chainStepAtBranches registry ctx s k t l a u) : ∀ x ∈ ctx, x ∈ ctx' := by
+  intro x hx
+  simp only [chainStepAtBranches, List.mem_append, List.mem_flatMap] at h
+  rcases h with h | ⟨lr, -, h⟩
+  · split at h
+    · rw [List.mem_singleton] at h
+      subst h
+      exact List.mem_cons_of_mem _ (List.mem_append_right _ hx)
+    · simp at h
+  · split at h
+    · obtain ⟨⟨P, kd⟩, -, h⟩ := List.mem_filterMap.mp h
+      split at h
+      · split at h
+        · simp at h
+        · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp h
+          exact List.mem_cons_of_mem _ (List.mem_append_right _ hx)
+      · simp at h
+    · simp at h
+
+/-- **`chainStep`, extending the valuation, with its ceilings**
+(`chainStepAtBranches_extends`). -/
+theorem chainStep_caseExtends [RegistryEvidence registry] (htr : registry.DetailedTraces dt)
+    (hπ : Providers dt π) {s t : TimeMetaId} {k l : Nat}
+    (hred : checkChainStepAtReduction registry ctx s k t l = some ctxs)
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+  simp only [checkChainStepAtReduction] at hred
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [List.contains_iff_mem] at hg
+  split at hred
+  · rename_i a u ha hu
+    simp only [Option.some.injEq] at hred
+    subst hred
+    obtain ⟨ns, hns, ha'⟩ := Option.bind_eq_some_iff.mp ha
+    obtain ⟨nt, hnt, hu'⟩ := Option.bind_eq_some_iff.mp hu
+    obtain ⟨ctx', hctx', h⟩ := chainStepAtBranches_extends registry htr hπ henv hg
+      (mem_nodesAt (List.mem_of_mem_head? hns)) ha' (mem_nodesAt (List.mem_of_mem_head? hnt)) hu'
+    exact ⟨ctx', hctx', .of_subset (chainStepAtBranches_subset hctx') h⟩
+  · simp at hred
+
+/-! ## An equation solved for a metavariable -/
+
+/-- **`solveFor`, extending the valuation**: its one case holds under the context's valuations
+(`checkSolveForReduction_iff`), and has the context's slots: the constraints it drops are
+equations.  It drops the equation it solves, and with it a metavariable that occurs in no other
+constraint and not in the definition: the case is in the extending form when it has the
+context's term ceiling at least. -/
+theorem solveFor_extends {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
+    (hred : checkSolveForReduction registry ctx l r x t = some ctxs)
+    (hceil : ∀ ctx' ∈ ctxs, ctxTermCeil ctx ≤ ctxTermCeil ctx')
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+  obtain ⟨ctx', hctxs, hiff⟩ := checkSolveForReduction_iff (π := π) (dt := dt) registry hred tv iv
+  have hctx' := (checkSolveForReduction_cases hred).1.symm.trans hctxs
+  rw [List.cons.injEq] at hctx'
+  subst hctxs
+  refine ⟨ctx', List.mem_singleton_self _, hceil _ (List.mem_singleton_self _),
+    ctxSlotCeil_le_of fun c hc y hy => ?_, extends_of_holds (hiff.mpr henv)⟩
+  rw [← hctx'.1]
+  by_cases he : isEquationOf l r c = true
+  · simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq] at he
+    rcases he with rfl | rfl <;>
+      simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+        FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
+  · exact slot_lt_ctxSlotCeil
+      (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hc, by simpa using he⟩)) hy
 
 end New
 
