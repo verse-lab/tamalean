@@ -46,9 +46,10 @@ reductions, and with the data of no criteria the checker rejects them:
 
 The reductions take the registry's evidence (`RegistryEvidence`): the facts about the registry's
 rules that a model decides once, and that reductions sound on every trace need.  Among those
-reductions are where a `KD` comes from (`Reduction.kdSource`) and one step of a chain
-(`Reduction.chainStep`); what closes a chain's branches is often the criteria, whose merges and
-ordering read the steps a chain adds.
+reductions are where a `KD` comes from (`Reduction.kdSource`, and `Reduction.solvePremise` on a
+`KD` premise) and one step of a chain (`Reduction.chainStep`, `Reduction.kdChainStep`); what
+closes a chain's branches is often the criteria, whose merges and ordering read the steps a chain
+adds.
 
 **The search's judgement.**  `checkReductionPrunedR`, `checkCloserR` and `checkPlanR` are the
 search's: it builds its plans with them, run compiled, dropping the cases the syntactic closer

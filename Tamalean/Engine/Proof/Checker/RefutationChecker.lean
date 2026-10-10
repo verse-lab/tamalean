@@ -390,13 +390,19 @@ def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
         withExploit registry (unifiedRuleBody lr u off p) (ctxSlotCeil ctx + 1) ++ ctx
 
 /-- **The `solvePremise t l` reduction**: the first node the context records at `t` has a
-premise at position `l`; its cases are `solvePremiseBranches`. -/
-def checkSolvePremiseReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+premise at position `l`; its cases are `solvePremiseBranches`.  A `KD` premise has one case
+instead when only `irecv` and deconstruction rules conclude `KD`
+(`RegistryEvidence.kdFromOutputs`): the step that received an output, and the chain from its
+`KD` conclusion to the premise (`kdPremiseBranch`). -/
+def checkSolvePremiseReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Option (List (Ctx Sig)) :=
   match (nodesAt ctx t).head? with
   | some n =>
       match n.premise? l with
-      | some P => some (solvePremiseBranches registry ctx P t l)
+      | some P =>
+          if E.kdFromOutputs && (DeconstructionFirst.kdArg? P).isSome then
+            some [kdPremiseBranch ctx t l]
+          else some (solvePremiseBranches registry ctx P t l)
       | none => none
   | none => none
 
@@ -843,7 +849,8 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   | .kdBeforeKu _ _ _ => none
   -- where a `KD` comes from, and one step of a chain (`KdChains.lean`)
   | .kdSource u s => checkKdSourceReduction registry ctx u s
-  | .chainStep t c u s => checkChainStepReduction registry ctx t c u s
+  | .kdChainStep t c u s => checkChainStepReduction registry ctx t c u s
+  | .chainStep s k t l => checkChainStepAtReduction registry ctx s k t l
   -- the variants of an application, and decomposition under irreducibility (`Irreducible.lean`)
   | .variants l r => checkVariantsReduction registry ctx l r
   | .irreducibleEq l r p q => checkIrreducibleEqReduction registry ctx l r p q
@@ -1188,7 +1195,8 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | irreducible _ => simp at hc0eq
+  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
 
 /-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
 theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
@@ -1206,7 +1214,8 @@ theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | irreducible _ => simp at hc0eq
+  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
   | ruleAt r' u' =>
     have hc0eq' : (if u' = s ∨ u' = t then
         some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=

@@ -50,7 +50,8 @@ inductive Constraint (Sig : GProtocolSignature) where
   it concluded, the last of them before `stop` (`DeconChain`); with no such step, `goal` is
   `start` and `src` is before `stop`.  Tamarin's chain goal (`ChainG`), which relates a `KD`
   conclusion to a `KD` premise.  The reduction `Reduction.kdSource` introduces one for a `KD` in
-  a state, and `Reduction.chainStep` unfolds its first step. -/
+  a state, and `Reduction.kdChainStep` unfolds its first step.  The chain between two positions
+  of nodes is `chain`. -/
   | kdChain (start : Sig.GTermPattern) (src : TimeMetaId) (goal : Sig.GTermPattern)
       (stop : TimeMetaId)
   /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
@@ -65,6 +66,15 @@ inductive Constraint (Sig : GProtocolSignature) where
   node of the providing step, and `Reduction.edgeUnique` merges what two edges make one: two into
   one premise come from one conclusion, and two out of one linear conclusion go to one premise. -/
   | edge (src : TimeMetaId) (k : Nat) (tgt : TimeMetaId) (l : Nat)
+  /-- **A chain of deconstruction steps, by positions**: the `KD` conclusion `k` of the step at
+  `src` reaches the `KD` premise `l` of the step at `tgt` through edges and deconstruction steps:
+  it supplies that premise, or it supplies the `KD` premise of a later deconstruction step, from
+  whose conclusion the chain goes on (`DeconPath`).  Every link is an edge, as the trace's
+  provider assignment says.  Tamarin's chain goal (`ChainG`), between a conclusion and a premise
+  of two nodes.  `Reduction.solvePremise` adds one for a `KD` premise, from the conclusion of a
+  new step that receives an output, and `Reduction.chainStep` unfolds its first link: an edge
+  that ends it, or a deconstruction step. -/
+  | chain (src : TimeMetaId) (k : Nat) (tgt : TimeMetaId) (l : Nat)
   /-- **The normal-form condition**: the instance of `p`, under the valuation with its values
   normalized first, is already a normal form of the registry's theory.  Tamarin's condition N1,
   that every rule instance of a constraint system is in normal form, as a constraint of the
@@ -120,6 +130,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .kdChain t _ u _ => t.metas ++ u.metas
   | .node _ n => n.metas
   | .edge _ _ _ _ => []
+  | .chain _ _ _ _ => []
   | .irreducible p => p.metas
 
 def timeMetas : Constraint Sig → List TimeMetaId
@@ -131,6 +142,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .kdChain _ c _ s => [c, s]
   | .node s _ => [s]
   | .edge s _ t _ => [s, t]
+  | .chain s _ t _ => [s, t]
   | .irreducible _ => []
 
 end Constraint
@@ -180,21 +192,23 @@ def Constraint.isNode : Constraint Sig → Bool
   | .node _ _ => true
   | _ => false
 
-/-- The loose reading of a constraint (`Ctx.expand`): a node is its loose record, an edge is
-itself and the ordering of its two steps, which every reader of orderings reads, and every other
-constraint is itself. -/
+/-- The loose reading of a constraint (`Ctx.expand`): a node is its loose record, an edge or a
+chain is itself and the ordering of its two steps, which every reader of orderings reads (Tamarin
+orders the two ends of a chain as those of an edge, `rawEdgeRel`), and every other constraint is
+itself. -/
 def Constraint.expandOne : Constraint Sig → Ctx Sig
   | .node s n => n.record s
   | .edge s k t l => [.edge s k t l, .ltIdx s t]
+  | .chain s k t l => [.chain s k t l, .ltIdx s t]
   | c => [c]
 
 /-- **The expansion of a context**: every node replaced by its loose record (`Node.record`), every
-edge followed by the ordering it implies, every other constraint kept (`Ctx.expand_eq_flatMap`).
-A context without nodes is its own expansion, and is returned as it is, not copied: the
-checker's readers read every context through it, and the test is one pass over the context where
-the copy is one pass and a list.  So the expansion of an expansion is itself: it has no node.  A
-reduction adds an edge only with a node (`solvePremise`), so every context with an edge has a
-node. -/
+edge and every chain followed by the ordering it implies, every other constraint kept
+(`Ctx.expand_eq_flatMap`).  A context without nodes is its own expansion, and is returned as it
+is, not copied: the checker's readers read every context through it, and the test is one pass
+over the context where the copy is one pass and a list.  So the expansion of an expansion is
+itself: it has no node.  A reduction adds an edge or a chain only with a node (`solvePremise`,
+`chainStep`), so every context with one has a node. -/
 def Ctx.expand (ctx : Ctx Sig) : Ctx Sig :=
   if ctx.any Constraint.isNode then ctx.flatMap Constraint.expandOne else ctx
 

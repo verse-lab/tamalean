@@ -346,7 +346,8 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
       | .exM _ _ _ => [.openExistsMsg φ]
       | _ => []
   | .uninstantiated r | .unsplit r | .unmerged r | .unordered r => [r]
-  | .openChain t c u s => [.chainStep t c u s]
+  | .openChain t c u s => [.kdChainStep t c u s]
+  | .openChainAt s k t l => [.chainStep s k t l]
   | _ => []
 
 /-- The checker over the traces the criteria keep accepts the move `r` at `ctx`, with progress:
@@ -647,6 +648,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
       s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
   | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
+  | .chain s k t l => s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
   | .irreducible p => s!"{pr.pat p} is irreducible"
 
 /-- The slot of a constraint that is at one. -/
@@ -705,6 +707,8 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         which records no derivation"
     | .openChain t c u s => s!"{constraintText pr (.kdChain t c u s)} is not solved: no \
         condition says yet when a chain is"
+    | .openChainAt s k t l => s!"{constraintText pr (.chain s k t l)} is not solved: no \
+        condition says yet when a chain is"
     | .unopened φ => s!"{pr.formula φ} is not opened"
     | .uninstantiated r => s!"a guarded universal has an instance the leaf lacks \
         ({(stepText pr ctx r).2})"
@@ -741,7 +745,7 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
       else none
   | .kdOfVariable .. => some "a known gap: no closer for a deconstruction chain from a message \
       variable (it waits for chain goals)"
-  | .openChain .. => some "a known gap: the search does not unfold chains"
+  | .openChain .. | .openChainAt .. => some "a known gap: the search does not unfold chains"
   | .unmerged _ =>
       if D.kuUnique then none
       else some "the criteria do not merge two loggings of one `KU`, and the trace's \

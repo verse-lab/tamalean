@@ -24,7 +24,8 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
     (hchk : clashEqConstraint registry.theory c = true) : False := by
   cases c with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | irreducible _ =>
+      | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+      | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
       simp [clashEqConstraint] at hchk
   | formula phi =>
       cases phi with

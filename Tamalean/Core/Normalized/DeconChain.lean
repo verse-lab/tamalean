@@ -2,6 +2,7 @@ import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
 import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Core.Normalized.Origination
+import Tamalean.Core.Normalized.Providers
 
 /-!
 # Chains of deconstruction steps
@@ -21,6 +22,11 @@ that the step before it concluded, down to the `KD` asked for (`ChainG`, and `so
   is the end of a chain that starts at the reception of an output.  The walk back from the fact
   that Tamarin's solver never makes (it does not end as a search) is made here once, in the
   proof, by induction on the position.
+* `DeconPath dt π i k j l` is the chain by positions, under the trace's provider assignment `π`
+  (`Providers`): conclusion `k` of the step at `i` reaches premise `l` of the step at `j` through
+  edges and deconstruction steps.  It is what the constraint `Constraint.chain` means, and
+  `deconPath_of_premise` is its consequence of `kdFromOutputs`: a `KD` premise is reached so from
+  the conclusion of a step of `irecv`, walking back along `π`.
 
 The lemmas on the destruction shape of a rule (`DeconstructionFirst.destruction?`,
 `Deconstruction.lean`) are here too.
@@ -219,5 +225,104 @@ theorem kdChain_of_inState {registry : GRuleRegistry Sig}
       obtain ⟨c₀, o, k, hc₀, hkj, hir, hout, hchain⟩ :=
         ih j hjs hpre (htrans.premise_avail _ hprem)
       exact ⟨c₀, o, j, hc₀, hjs, hir, hout, hchain.snoc hkj hj hdec hprem hcj⟩
+
+/-! ## The chain, by positions -/
+
+/-- **A chain of deconstruction steps, by positions**, on the trace `dt` under its provider
+assignment `π`: conclusion `k` of the step at `i` reaches premise `l` of the step at `j` through
+edges, each as `π` says, and deconstruction steps.  It supplies that premise (`here`: an edge),
+or it supplies the `KD` premise `kd` of a later step `d` of a deconstruction rule, and the chain
+goes on from that step's one conclusion (`step`).  Tamarin's chain goal `(i, k) ~~> (j, l)`,
+solved: a path of edges through deconstruction nodes. -/
+inductive DeconPath (dt : GDetailedTrace Sig) (π : Nat → Nat → Option (Nat × Nat)) :
+    Nat → Nat → Nat → Nat → Prop
+  | here {i k j l : Nat} {f : GFact Sig} (hlt : i < j) (hπ : π j l = some (i, k))
+      (hc : dt.conclusion? i k = some f) (hp : dt.premise? j l = some f) :
+      DeconPath dt π i k j l
+  | step {i k d kd j l : Nat} {m : Sig.GTerm} (hlt : i < d) (hπ : π d kd = some (i, k))
+      (hc : dt.conclusion? i k = some (.KD m)) (hp : dt.premise? d kd = some (.KD m))
+      (hd : d < dt.length) (hdec : (dt[d]'hd).lawfulRule.rule.isDeconstruction = true)
+      (rest : DeconPath dt π d 0 j l) : DeconPath dt π i k j l
+
+namespace DeconPath
+
+variable {dt : GDetailedTrace Sig} {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat}
+
+/-- A chain orders its two ends. -/
+theorem lt (h : DeconPath dt π i k j l) : i < j := by
+  induction h with
+  | here hlt => exact hlt
+  | step hlt _ _ _ _ _ _ ih => exact Nat.lt_trans hlt ih
+
+/-- **A chain is extended at its end** by a later deconstruction step, the end being that step's
+`KD` premise: the edge from the step's conclusion to a premise of a later step. -/
+theorem snoc (h : DeconPath dt π i k j l) {m : Sig.GTerm}
+    (hpj : dt.premise? j l = some (.KD m)) (hj : j < dt.length)
+    (hdec : (dt[j]'hj).lawfulRule.rule.isDeconstruction = true) {j' l' : Nat} {f : GFact Sig}
+    (hlt : j < j') (hπ : π j' l' = some (j, 0)) (hc : dt.conclusion? j 0 = some f)
+    (hp : dt.premise? j' l' = some f) : DeconPath dt π i k j' l' := by
+  induction h with
+  | here hlt' hπ' hc' hp' =>
+      rw [hpj] at hp'
+      cases hp'
+      exact .step hlt' hπ' hc' hpj hj hdec (.here hlt hπ hc hp)
+  | step hlt' hπ' hc' hp' hd' hdec' _ ih =>
+      exact .step hlt' hπ' hc' hp' hd' hdec' (ih hpj hj hdec hlt hπ hc)
+
+end DeconPath
+
+/-- **A `KD` premise is reached from a received output**: on a trace of a registry in which only
+`irecv` and deconstruction rules conclude `KD` (`kdFromOutputs`), with a provider assignment `π`,
+a `KD` premise of a step is the end of a chain, by positions, from the one conclusion of an
+earlier step of `irecv`.  The walk follows `π` back: the premise's provider concludes `KD`, so it
+is a step of `irecv`, where the walk stops, or of a deconstruction rule, whose `KD` premise has a
+provider in turn. -/
+theorem deconPath_of_premise {registry : GRuleRegistry Sig} (hB : registry.kdFromOutputs)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π) :
+    ∀ (j : Nat) {l : Nat} {u : Sig.GTerm}, dt.premise? j l = some (.KD u) →
+      ∃ r, ∃ hr : r < dt.length, (dt[r]'hr).lawfulRule = AttackerRules.irecv Sig ∧
+        DeconPath dt π r 0 j l := by
+  intro j
+  induction j using Nat.strong_induction_on with
+  | _ j ih =>
+    intro l u hp
+    -- the premise's provider
+    obtain ⟨i, k, hπik, hij, hc⟩ := hπ.supplies hp
+    obtain ⟨hi, hck⟩ := GDetailedTrace.conclusion?_eq_some.mp hc
+    simp only [GStep.conclusion?, Option.map_eq_some_iff] at hck
+    obtain ⟨C, hCk, hev⟩ := hck
+    obtain ⟨p, rfl, -⟩ := GFactPattern.eq_KD_of_evalT hev
+    have hkd : DeconstructionFirst.concludesKD (dt[i]'hi).lawfulRule.rule = true :=
+      List.any_eq_true.mpr ⟨_, List.mem_of_getElem? hCk, rfl⟩
+    obtain ⟨_, hsteps⟩ := id htr
+    obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hi
+    rcases hB _ htrans.rule_mem hkd with hir | hdec
+    · -- a step of `irecv`, whose one conclusion it is
+      have hk : k = 0 := by
+        rw [hir] at hCk
+        simp only [AttackerRules.irecv] at hCk
+        cases k with
+        | zero => rfl
+        | succ k => simp at hCk
+      subst hk
+      exact ⟨i, hi, hir, .here hij hπik hc hp⟩
+    · -- a deconstruction step, whose `KD` premise has a provider in turn
+      obtain ⟨⟨c, keys, ρ⟩, hd⟩ := Option.isSome_iff_exists.mp hdec
+      obtain ⟨-, -, hconc, hmem, -, -⟩ := DeconstructionFirst.destruction?_spec hd
+      have hk : k = 0 := by
+        rw [hconc] at hCk
+        cases k with
+        | zero => rfl
+        | succ k => simp at hCk
+      subst hk
+      obtain ⟨kd, hkd⟩ := List.mem_iff_getElem?.mp hmem
+      have hpkd : dt.premise? i kd =
+          some (.KD ((dt[i]'hi).theory.normTerm (c.eval (dt[i]'hi).valuation))) := by
+        refine GDetailedTrace.premise?_eq_some.mpr ⟨hi, ?_⟩
+        simp [GStep.premise?, hkd, GFactPattern.evalT, (dt[i]'hi).theory.normFact_eq,
+          GFactPattern.eval, GFact.mapTerms]
+      obtain ⟨r, hr, hirr, hpath⟩ := ih i hij hpkd
+      exact ⟨r, hr, hirr, hpath.snoc hpkd hi hdec hij hπik hc hp⟩
 
 end Tamalean.Core

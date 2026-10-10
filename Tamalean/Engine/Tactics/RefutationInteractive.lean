@@ -554,9 +554,11 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
   | .kdSource u s => do
       return mkAppN (mkConst ``Reduction.kdSource) #[sc.sig, ← patE sc u, timeE s]
-  | .chainStep t c u s => do
-      return mkAppN (mkConst ``Reduction.chainStep)
+  | .kdChainStep t c u s => do
+      return mkAppN (mkConst ``Reduction.kdChainStep)
         #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
+  | .chainStep s k t l =>
+      return mkAppN (mkConst ``Reduction.chainStep) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
   | .solvePremise t l =>
       return mkAppN (mkConst ``Reduction.solvePremise) #[sc.sig, timeE t, natE l]
@@ -663,6 +665,8 @@ private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD �
       return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
   | .edge s k t l =>
       return mkAppN (mkConst ``Constraint.edge) #[sc.sig, timeE s, natE k, timeE t, natE l]
+  | .chain s k t l =>
+      return mkAppN (mkConst ``Constraint.chain) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .irreducible p => do
       return mkAppN (mkConst ``Constraint.irreducible) #[sc.sig, ← patE sc p]
 

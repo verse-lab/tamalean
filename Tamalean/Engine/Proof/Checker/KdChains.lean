@@ -14,23 +14,31 @@ deconstruction rule has a `KD` premise of a larger term.  It solves it from the 
 premise is the end of a *chain* that starts at the `KD` a received output gives, and the chain
 is unfolded forward, one deconstruction rule at a time, each step reading a smaller term.
 
-The two reductions here are those two steps, on the chain constraint `Constraint.kdChain`:
+The reductions here are those two steps, twice: on the chain between two positions of nodes,
+`Constraint.chain`, and on the chain between two terms, `Constraint.kdChain`, which hand-written
+plans use and which stays until the loose constraints go.
 
+* `kdPremiseBranch`, the case of `Reduction.solvePremise` on a `KD` premise of a node: a node of
+  `irecv` at a fresh slot, and the chain from its conclusion to the premise;
+* `checkChainStepAtReduction` (`Reduction.chainStep s k t l`): the chain ends, an edge from its
+  start to its end; or its first link goes into the `KD` premise of a step of one of the
+  registry's deconstruction rules, unified with the chain's start (`unifyTerm`,
+  `NodeBinding.lean`), and the chain goes on from that step's conclusion;
 * `checkKdSourceReduction` (`Reduction.kdSource`): a `KD` in a state comes from a received
   output through a chain;
-* `checkChainStepReduction` (`Reduction.chainStep`): a chain ends at its start, or its first
+* `checkChainStepReduction` (`Reduction.kdChainStep`): a chain ends at its start, or its first
   step is an instance of one of the registry's deconstruction rules, unified with the chain's
-  start (`unifyTerm`, `NodeBinding.lean`).
+  start.
 
 Each step they add is a step of the context: a node, with its place in the order, recorded as
-any step's is (`stepRecord`, from the rule's instance), so
-the reductions and closers that read steps (the merges, the ordering of a deconstruction before
-a construction, the cycle closer) read a chain's steps.
+any step's is (`stepRecord`, from the rule's instance), so the reductions and closers that read
+steps (the merges, the ordering of a deconstruction before a construction, the cycle closer) read
+a chain's steps.
 
-Both are sound on every trace of the registry, and both checkers accept them (`checkReduction`).
-`kdSource` needs that only `irecv` and deconstruction rules conclude `KD`
+All are sound on every trace of the registry, and both checkers accept them (`checkReduction`).
+Where a `KD` comes from needs that only `irecv` and deconstruction rules conclude `KD`
 (`GRuleRegistry.kdFromOutputs`), which the registry's evidence records
-(`RegistryEvidence.kdFromOutputs`); `chainStep` needs no fact about the registry.
+(`RegistryEvidence.kdFromOutputs`); a chain's step needs no fact about the registry.
 
 The proofs about these definitions are in `KdChainsSound.lean`.
 -/
@@ -166,7 +174,7 @@ def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
             ++ [.kdChain (ρ.subst σ) d u s] ++ ctx
     | none => none
 
-/-- **The `chainStep t c u s` reduction**: the context has the chain from `KD t` at `#c` to `KD u`
+/-- **The `kdChainStep t c u s` reduction**: the context has the chain from `KD t` at `#c` to `KD u`
 before `#s`; its cases are `chainStepBranches`.  It needs no fact about the registry: a chain's
 steps are of deconstruction rules by what a chain is (the registry's evidence decides only
 whether a step's `KU` premises are logged).  It is accepted whatever `t` is after the
@@ -179,6 +187,76 @@ def checkChainStepReduction (registry : GRuleRegistry Sig) [RegistryEvidence reg
     Option (List (Ctx Sig)) :=
   if ctx.contains (.kdChain t c u s) then
     some (chainStepBranches registry ctx t c u s)
+  else none
+
+/-! ## Chains by positions -/
+
+/-- **The case of `solvePremise t l` on a `KD` premise**: a step of `irecv` at a fresh slot `#r`,
+which receives a fresh message `?o` (`stepRecord`: its node, whose premise `Out ?o` is left a
+goal, and its conclusion `KD ?o`), and the chain from that conclusion to premise `l` of the node
+at `#t`, which orders `#r` before `#t`.  Tamarin's `solvePremise` for a `KD` premise (`Goals.hs`)
+adds the same node and chain goal, and solves the node's `Out` premise at once; here that is the
+next reduction, `solvePremise #r 0`. -/
+def kdPremiseBranch (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Ctx Sig :=
+  let r : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  let o : Sig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
+  stepRecord (AttackerRules.irecv Sig) (fun _ => o) r ++ [.chain r 0 t l] ++ ctx
+
+/-- **The cases of one link of the chain** from the conclusion `k` of `#s`, `KD a`, to the premise
+`l` of `#t`, `KD u`, read after the context's definitions:
+
+* the chain ends: the edge from conclusion `k` of `#s` to premise `l` of `#t`, and the equations
+  between the parts of `a` and `u` (`unifyParts`; no case when the theory tells them apart);
+* or its first link goes into the `KD` premise, at position `kd`, of a step of a deconstruction
+  rule of the registry (`GProtocolRule.isDeconstruction`), one case per rule and `KD` premise
+  whose pattern the theory does not tell apart from `a`: the rule's node at a fresh slot `#d`,
+  from the unification of that premise with `a` (`unifyTerm`: the rule's parameters that face a
+  part of `a` are that part in the instance, and only the equations the unification kept are
+  recorded), its conclusions next to it (`stepRecord`) and its `KU` premises logged before it
+  (`withExploit`), the edge from conclusion `k` of `#s` to premise `kd` of `#d`, and the chain
+  from its conclusion to premise `l` of `#t`.
+
+Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's start to its end,
+and, for each deconstruction rule, a new node whose `KD` premise the start is linked to, with the
+chain from its conclusion; its `KU` premises are logged as it is inserted.  The edge and the
+chain order `#s` before `#d` and `#d` before `#t`. -/
+def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+    (a u : Sig.GTermPattern) : List (Ctx Sig) :=
+  let defs := ctxDefs registry.theory ctx
+  let res := resolveN defs (defs.length + 1)
+  let d : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  (match unifyParts registry.theory (res a) (res u) with
+    | some eqs => [Constraint.edge s k t l :: (eqs.map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx)]
+    | none => []) ++
+  registry.rules.flatMap fun lr =>
+    if lr.rule.isDeconstruction then
+      lr.rule.premises.zipIdx.filterMap fun (P, kd) =>
+        match P with
+        | .KD carrier =>
+            if registry.theory.clashTerm carrier (res a) then none
+            else (unifyTerm registry.theory (sortedParams lr) carrier (res a) ([], [])).map
+              fun found =>
+              Constraint.edge s k d kd ::
+                (withExploit registry (stepRecord lr (found.1.toSubstOffset (ctxTermCeil ctx)) d)
+                    (ctxSlotCeil ctx + 1)
+                  ++ found.equations (ctxTermCeil ctx) ++ [.chain d 0 t l] ++ ctx)
+        | _ => none
+    else []
+
+/-- **The `chainStep s k t l` reduction**: the context has the chain from conclusion `k` of `#s`
+to premise `l` of `#t`, the first node it records at `#s` has the conclusion `KD a` there, and
+the first node at `#t` the premise `KD u`; its cases are `chainStepAtBranches`.  It needs no
+fact about the registry.  It is accepted whatever `a` is after the definitions; Tamarin does not
+extend a chain that starts at a message variable (`solveChain`, and `openGoals`). -/
+def checkChainStepAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    Option (List (Ctx Sig)) :=
+  if ctx.contains (.chain s k t l) then
+    match ((nodesAt ctx s).head?).bind (·.conclusion? k),
+        ((nodesAt ctx t).head?).bind (·.premise? l) with
+    | some (.KD a), some (.KD u) => some (chainStepAtBranches registry ctx s k t l a u)
+    | _, _ => none
   else none
 
 end Tamalean.Core.Refutation.Checker

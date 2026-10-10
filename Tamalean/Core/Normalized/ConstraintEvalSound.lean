@@ -282,6 +282,78 @@ theorem evalT_of_formulaB {T : GTheory Sig} {dt : GDetailedTrace Sig} {φ : NNFF
       exact (evalG_sound T dt φ tv iv true heval).mpr rfl
     · cases h
 
+/-! ## Edges and chains by positions -/
+
+/-- **What `edgeB` finds true is an edge of the witness's trace**: the first time point is before
+the second, the two facts are one, and `π` names the conclusion as the premise's provider. -/
+theorem edge_of_edgeB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+    {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat}
+    (h : edgeB registry w π i k j l = true) :
+    ∃ f, i < j ∧ (traceOfD registry w).conclusion? i k = some f ∧
+      (traceOfD registry w).premise? j l = some f ∧ π j l = some (i, k) := by
+  simp only [edgeB, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hlt, hπ⟩, hs⟩ := h
+  obtain ⟨r, ρ, hks, hsts, ht⟩ := stepB_spec hs
+  obtain ⟨r', ρ', hkt, hstt, hm⟩ := stepB_spec ht
+  split at hm
+  · rename_i f g hf hg
+    have hfg : f = g := of_decide_eq_true hm
+    subst hfg
+    refine ⟨f, hlt, ?_, ?_, hπ⟩
+    · refine GDetailedTrace.conclusion?_eq_some.mpr ⟨hks, ?_⟩
+      rw [hsts]
+      simpa [GStep.conclusion?, conclusionsOf, GRuleRegistry.stepOf] using hf
+    · refine GDetailedTrace.premise?_eq_some.mpr ⟨hkt, ?_⟩
+      rw [hstt]
+      simpa [GStep.premise?, premisesOf, GRuleRegistry.stepOf] using hg
+  · cases hm
+
+/-- What `deconKdAt?` finds: the step is one of a deconstruction rule, and its premise at that
+position is a `KD` fact. -/
+theorem deconKdAt?_spec {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {d kd : Nat}
+    (h : deconKdAt? registry w d = some kd) :
+    ∃ hd : d < (traceOfD registry w).length,
+      ((traceOfD registry w)[d]'hd).lawfulRule.rule.isDeconstruction = true ∧
+      ∃ m, (traceOfD registry w).premise? d kd = some (.KD m) := by
+  unfold deconKdAt? at h
+  obtain ⟨p, hp, hb⟩ := Option.bind_eq_some_iff.mp h
+  split at hb
+  · rename_i hdec
+    obtain ⟨hd, hst⟩ := getElem_traceOfD hp
+    obtain ⟨hkd, hP, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hb
+    obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp hP
+    have hPc := DeconstructionFirst.kdArg?_eq_some.mp hc
+    refine ⟨hd, by rw [hst]; exact hdec, registry.theory.normTerm (c.eval p.2),
+      GDetailedTrace.premise?_eq_some.mpr ⟨hd, ?_⟩⟩
+    rw [hst]
+    simp [GStep.premise?, GRuleRegistry.stepOf, List.getElem?_eq_getElem hkd, hPc,
+      GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  · cases hb
+
+/-- **What `pathB` finds true is a chain by positions of the witness's trace** (`DeconPath`): an
+edge, or the walk back through the conclusion of a deconstruction step to its `KD` premise. -/
+theorem deconPath_of_pathB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+    {π : Nat → Nat → Option (Nat × Nat)} {i k : Nat} :
+    ∀ (n j l : Nat), pathB registry w π i k n j l = true →
+      DeconPath (traceOfD registry w) π i k j l
+  | 0, _, _, h => by simp [pathB] at h
+  | n + 1, j, l, h => by
+      simp only [pathB, Bool.or_eq_true] at h
+      rcases h with h | h
+      · obtain ⟨f, hlt, hc, hp, hπ⟩ := edge_of_edgeB h
+        exact .here hlt hπ hc hp
+      · split at h
+        · rename_i d _
+          simp only [Bool.and_eq_true] at h
+          obtain ⟨he, hrest⟩ := h
+          split at hrest
+          · rename_i kd hkd
+            obtain ⟨f, hlt, hc, hp, hπ⟩ := edge_of_edgeB he
+            obtain ⟨hd, hdec, m, hpm⟩ := deconKdAt?_spec hkd
+            exact (deconPath_of_pathB n d kd hrest).snoc hpm hd hdec hlt hπ hc hp
+          · cases hrest
+        · cases h
+
 end Tamalean.Core.Witness
 
 namespace Tamalean.Core.Refutation.Checker
@@ -349,23 +421,8 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
       · intro x hx
         rw [hst]
         exact hall x hx
-  | edge s k t l =>
-      simp only [Constraint.holdsB, Bool.and_eq_true, decide_eq_true_eq] at h
-      obtain ⟨⟨hlt, hπ⟩, hs⟩ := h
-      obtain ⟨r, ρ, hks, hsts, ht⟩ := stepB_spec hs
-      obtain ⟨r', ρ', hkt, hstt, hm⟩ := stepB_spec ht
-      split at hm
-      · rename_i f g hf hg
-        have hfg : f = g := of_decide_eq_true hm
-        subst hfg
-        refine ⟨f, hlt, ?_, ?_, hπ⟩
-        · refine GDetailedTrace.conclusion?_eq_some.mpr ⟨hks, ?_⟩
-          rw [hsts]
-          simpa [GStep.conclusion?, conclusionsOf, GRuleRegistry.stepOf] using hf
-        · refine GDetailedTrace.premise?_eq_some.mpr ⟨hkt, ?_⟩
-          rw [hstt]
-          simpa [GStep.premise?, premisesOf, GRuleRegistry.stepOf] using hg
-      · cases hm
+  | edge s k t l => exact edge_of_edgeB h
+  | chain s k t l => exact deconPath_of_pathB _ _ _ h
   | irreducible p =>
       simp only [Constraint.holdsB, decide_eq_true_eq] at h
       exact h

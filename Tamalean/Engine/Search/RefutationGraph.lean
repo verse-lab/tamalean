@@ -158,6 +158,10 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .node _ _ => r
     -- an edge: its ordering follows it in the expansion, which draws it
     | .edge _ _ _ _ => r
+    -- a chain between two positions: a note, as Tamarin prints it; its ordering follows it in
+    -- the expansion
+    | .chain s k t l =>
+      { r with notes := s!"(#{s.val}, {k}) ~~> (#{t.val}, {l})" :: r.notes }
     -- the normal-form condition: a note
     | .irreducible p => { r with notes := s!"irreducible {pr.pat p}" :: r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
@@ -436,9 +440,12 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .kdSource u s =>
       ("", s!"KD({pr.pat u}) at #{s.val} was extracted from a received output, through a chain \
         of deconstruction steps")
-  | .chainStep t c u s =>
+  | .kdChainStep t c u s =>
       ("", s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val} ends \
         at its start, or takes a deconstruction step")
+  | .chainStep s k t l =>
+      ("", s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l}) ends there, or takes a \
+        deconstruction step")
   | .nodeEq s t =>
       if s == t then
         ("", s!"the nodes at #{s.val} are one instance: equate their parameters")

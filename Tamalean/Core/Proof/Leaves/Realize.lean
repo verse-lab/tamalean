@@ -23,7 +23,9 @@ function the automation cannot see through, and two patterns of one message look
   realized values of its parameters, each paired with the parameter; a chain of deconstruction
   steps (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound; an
   edge is the ordering of its two time points and `EdgeAt`, the provider assignment's word that
-  the one conclusion supplies the other's premise;
+  the one conclusion supplies the other's premise; a chain between two positions
+  (`Constraint.chain`) is the ordering of its two time points and `DeconPath`, the path of such
+  edges through deconstruction steps;
 * an irreducible pattern (`Constraint.irreducible`) is the equation that its instance under the
   valuation, a constructor tree at every symbol, is its own normal form;
 * time points are `Nat`s: an ordering is `<` and an equation `=` of two of them;
@@ -306,6 +308,7 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       NodeAt registry.theory dt n.rule
         (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
   | .edge s k t l => iv s < iv t ∧ EdgeAt dt π (iv s) k (iv t) l
+  | .chain s k t l => iv s < iv t ∧ DeconPath dt π (iv s) k (iv t) l
   | .irreducible p => registry.theory.normTerm (p.eval nv) = p.eval nv
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -330,6 +333,9 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       simp only [realC, Constraint.holds, EdgeAt]
       exact ⟨fun ⟨hlt, hπ, f, hc, hp⟩ => ⟨f, hlt, hc, hp, hπ⟩,
         fun ⟨f, hlt, hc, hp, hπ⟩ => ⟨hlt, hπ, f, hc, hp⟩⟩
+  | chain s k t l =>
+      simp only [realC, Constraint.holds]
+      exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨h.lt, h⟩⟩
   | irreducible p => rfl
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/

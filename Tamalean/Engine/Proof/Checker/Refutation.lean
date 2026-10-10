@@ -301,8 +301,9 @@ inductive Reduction (Sig : GProtocolSignature) where
   step's rule, its `KD` premise, its `KU` premises (each also a fact in the state at `#d`), its
   `KD` conclusion, the orderings `#c < #d < #s`, the equations of its `KD` premise with `t`, and
   the remaining chain.  Tamarin's `solveChain` (`Theory/Constraint/Solver/Goals.hs`).  It holds
-  on every valid trace, with no fact about the registry, and both checkers accept it. -/
-  | chainStep (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
+  on every valid trace, with no fact about the registry, and both checkers accept it.  The chain
+  by positions has `chainStep`. -/
+  | kdChainStep (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each
   (`Constraint.node`).  A step fires one instance of one rule, so every node at `s` and every
@@ -317,8 +318,11 @@ inductive Reduction (Sig : GProtocolSignature) where
   premise: a node of the rule at a fresh slot `#p`, with its side conditions and actions, the
   edge from conclusion `k` of `#p` to premise `l` of `#t` (`Constraint.edge`), and, where the
   conclusion is not matched onto the premise, the equations of the two.  Tamarin's
-  `solvePremise` (`Theory/Constraint/Solver/Goals.hs`) for a premise goal (`PremiseG`).  Sound
-  on every trace. -/
+  `solvePremise` (`Theory/Constraint/Solver/Goals.hs`) for a premise goal (`PremiseG`).  A `KD`
+  premise has one case instead, when only `irecv` and deconstruction rules conclude `KD`
+  (`RegistryEvidence.kdFromOutputs`), as in Tamarin: a node of `irecv` at a fresh slot, which
+  receives a fresh message, its `Out` premise a goal, and the chain from its `KD` conclusion to
+  the premise (`Constraint.chain`).  Sound on every trace. -/
   | solvePremise (t : TimeMetaId) (l : Nat)
   /-- **Edge uniqueness**, on two edges of the context, each given by its source slot and
   conclusion index and its target slot and premise index: two edges into one premise come from
@@ -368,6 +372,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   exponents modulo AC after its variants; in a group the unifier is this one definition.  Sound
   on every trace, for every carrier and every group it records with its law. -/
   | solveFor (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern)
+  /-- **One link of a chain, by positions**: the context's chain from the `KD` conclusion `k` of
+  the node at `s` to the `KD` premise `l` of the node at `t` (`Constraint.chain`) ends there, an
+  edge between the two, with the equations of their terms; or its first link goes into the `KD`
+  premise of a step of one of the registry's deconstruction rules, at a fresh slot, from whose
+  conclusion the chain goes on.  One case for the first, and one per deconstruction rule whose
+  `KD` premise the theory does not tell apart from the chain's start: the step's node, unified
+  with the start, its `KU` premises logged before it, the edge into its `KD` premise and the
+  remaining chain.  Tamarin's `solveChain` (`Theory/Constraint/Solver/Goals.hs`).  Sound on
+  every trace, with no fact about the registry. -/
+  | chainStep (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose

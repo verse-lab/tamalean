@@ -184,6 +184,7 @@ theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetail
       rw [subst_substAt_eval registry.theory h a, subst_substAt_eval registry.theory h b]
   | node s n => exact node_subst_holds registry dt h iv s n
   | edge s k u l => exact Iff.rfl
+  | chain s k u l => exact Iff.rfl
   | irreducible p =>
       simp only [Constraint.substitute]
       split

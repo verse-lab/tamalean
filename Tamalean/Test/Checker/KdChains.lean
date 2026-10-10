@@ -14,7 +14,7 @@ Tamarin solves a `KD` premise by a chain goal: the premise is the end of a path 
 deconstruction steps that starts at the `KD` a received output gives (`solvePremise` and
 `solveChain`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`).  Both checkers, over every
 trace and over non-redundant traces, have the constraint (`Constraint.kdChain`) and the two
-reductions (`Reduction.kdSource`, `Reduction.chainStep`,
+reductions (`Reduction.kdSource`, `Reduction.kdChainStep`,
 `Tamalean/Engine/Proof/Checker/KdChains.lean`).  The search proposes neither: here they are
 applied by hand.
 
@@ -37,14 +37,14 @@ What is checked here:
 * **the constraint on a trace** (`Witness.chainB`, the arm of `Constraint.holdsB`): on the
   attack on `secret_no_escape`, a chain of one step, chains that end at their start, and chains
   the trace does not have;
-* **the two reductions' cases**, pinned: the receiving step of `kdSource`; for `chainStep`, the
+* **the two reductions' cases**, pinned: the receiving step of `kdSource`; for `kdChainStep`, the
   case in which the chain ends and the case of the one rule that applies, with the step's node,
   whose parameters are bound to the parts of the chain's start (no equation), its premises,
   conclusion and orderings; that the start is read after the context's definitions; that every
   rule is a case when the chain starts at a message variable, each with the equation of its
   `KD` premise with that variable; that both checkers accept both with the same cases, and that
   `kdSource` needs the registry fact;
-* **the cases against the trace**: the context `kdSource` and then `chainStep` leave is realized
+* **the cases against the trace**: the context `kdSource` and then `kdChainStep` leave is realized
   by the attack, under valuations written by hand (`Witness.realizesB`, by the kernel);
 * **the criteria on a chain's steps**: the merge of two steps that conclude one `KD`
   (`kdUnique`), the ordering of such a step before a logging of the term's `KU` (`kdBeforeKu`)
@@ -183,7 +183,7 @@ example : @checkReduction S registry noFact [] kdCtx (.kdSource (mv 0) ⟨0⟩) 
 /-- A chain from `KD(senc(?0, ?1))` at `#0` to `KD(?2)` before `#1`. -/
 private def chainCtx : Ctx S := [.kdChain (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩]
 
-/-- **`chainStep`'s cases** for it: the chain ends at its start, with the equation of its two
+/-- **`kdChainStep`'s cases** for it: the chain ends at its start, with the equation of its two
 ends; or its first step is `kd_sdec` at the fresh slot `#2`, between `#0` and `#1`, a node whose
 instance the unification of the rule's `KD` premise with the chain's start gives: the rule's two
 parameters are bound to the parts of the start they face, the message to `?0` and the key to
@@ -192,7 +192,7 @@ its key's `KU(?1)` before it, at `#5` (the exploitation of its premises), and th
 from `KD(?0)`.  The projections `kd_fst` and `kd_snd` are no case: their `KD` premise is a
 pair. -/
 example : checkReductionR registry [] D chainCtx
-    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
+    (.kdChainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
     some [Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2) :: chainCtx,
       [Constraint.ltIdx ⟨0⟩ ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨1⟩, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩,
         .conclusionAt (.KD (mv 0)) ⟨2⟩, .observed (.KU (mv 1)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩,
@@ -202,7 +202,7 @@ example : checkReductionR registry [] D chainCtx
 /-- Through the expansion: the rule, its `KD` premise, which is the chain's start as it stands,
 and its key `KU(?1)`, each as a premise and as a fact in the state there, and its conclusion. -/
 example : (checkReductionR registry [] D chainCtx
-    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩)).map (·.map Ctx.expand) =
+    (.kdChainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩)).map (·.map Ctx.expand) =
     some [Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2) :: chainCtx,
       [Constraint.ltIdx ⟨0⟩ ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨1⟩, .ruleAt kdSdec ⟨2⟩,
         .factInState (.KD (sencP (mv 0) (mv 1))) ⟨2⟩, .premiseAt (.KD (sencP (mv 0) (mv 1))) ⟨2⟩,
@@ -218,7 +218,7 @@ private def definedChainCtx : Ctx S :=
 /-- **A chain from a metavariable the context defines**: the step reads the chain's start after
 the context's definitions, so the cases are those of the chain from `KD(senc(?0, ?1))`, and the
 node of `kd_sdec` is the same: its parameters are bound to the parts of what `?3` is. -/
-example : checkReductionR registry [] D definedChainCtx (.chainStep (mv 3) ⟨0⟩ (mv 2) ⟨1⟩) =
+example : checkReductionR registry [] D definedChainCtx (.kdChainStep (mv 3) ⟨0⟩ (mv 2) ⟨1⟩) =
     some [Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2) :: definedChainCtx,
       [Constraint.ltIdx ⟨0⟩ ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨1⟩, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩,
         .conclusionAt (.KD (mv 0)) ⟨2⟩, .observed (.KU (mv 1)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩,
@@ -229,7 +229,7 @@ example : checkReductionR registry [] D definedChainCtx (.chainStep (mv 3) ⟨0�
 rule as a case next to the one in which the chain ends.  Tamarin does not extend such a chain:
 it waits until the variable has a value. -/
 example : (checkReductionR registry [] D [.kdChain (mv 0) ⟨0⟩ (mv 1) ⟨1⟩]
-    (.chainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.length) = some 4 := by
+    (.kdChainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.length) = some 4 := by
   decide +kernel
 
 /-- Of these, the case of `kd_sdec`: no parameter of the rule faces a part of the start, so none
@@ -237,7 +237,7 @@ is bound.  The rule's parameters are renamed above the context's metavariables, 
 and the equation of the rule's `KD` premise with the start is recorded, `senc(?2, ?3) = ?0`,
 which the context's definitions read as the definition of `?0`. -/
 example : (checkReductionR registry [] D [.kdChain (mv 0) ⟨0⟩ (mv 1) ⟨1⟩]
-    (.chainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.getD 1 []) =
+    (.kdChainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.getD 1 []) =
     some [Constraint.ltIdx ⟨0⟩ ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨1⟩, .node ⟨2⟩ ⟨kdSdec, [mv 2, mv 3]⟩,
       .conclusionAt (.KD (mv 2)) ⟨2⟩, .observed (.KU (mv 3)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩,
       Constraint.eqTerm (sencP (mv 2) (mv 3)) (mv 0),
@@ -248,17 +248,17 @@ example : (checkReductionR registry [] D [.kdChain (mv 0) ⟨0⟩ (mv 1) ⟨1⟩
 of the rules are closed as they are built (a fresh name is no application). -/
 example : (checkReductionPrunedR registry [] D
     [.kdChain (mv 0) ⟨0⟩ (mv 1) ⟨1⟩, .termCondition (.isFresh (mv 0))]
-    (.chainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.length) = some 1 := by
+    (.kdChainStep (mv 0) ⟨0⟩ (mv 1) ⟨1⟩)).map (·.length) = some 1 := by
   decide +kernel
 
 /-- The checker over every trace takes the step with the same cases, and the step needs no fact
 about the registry. -/
-example : checkReduction registry [] chainCtx (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
-    checkReductionR registry [] D chainCtx (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) := by
+example : checkReduction registry [] chainCtx (.kdChainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
+    checkReductionR registry [] D chainCtx (.kdChainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) := by
   decide +kernel
 example : @checkReduction S registry noFact [] chainCtx
-    (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
-    checkReduction registry [] chainCtx (.chainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) := by
+    (.kdChainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) =
+    checkReduction registry [] chainCtx (.kdChainStep (sencP (mv 0) (mv 1)) ⟨0⟩ (mv 2) ⟨1⟩) := by
   decide +kernel
 
 /-! ### The equation of two patterns -/
@@ -278,7 +278,7 @@ example : unifyParts registry.theory (sencP (mv 0) (mv 1)) (.func .pair [mv 2, m
 
 /-! ## The criteria on a chain's steps
 
-A step that `chainStep` adds is a step of the context, with its `KD` conclusion recorded.  What
+A step that `kdChainStep` adds is a step of the context, with its `KD` conclusion recorded.  What
 reads a `KD` conclusion reads it: the merge of two steps that conclude one `KD` (`kdUnique`,
 Tamarin's N5), the ordering of such a step before a logging of the term's `KU` (`kdBeforeKu`,
 N6), and the fresh-names pattern (`kdFresh`, Tamarin's forbidden `KD`).  A chain's step concludes
@@ -288,11 +288,11 @@ the three reads the term after the context's definitions.  Each is checked here 
 conclusion that is the term as recorded, and on one that is the term only after the definitions,
 with the equation put into the context after the step. -/
 
-/-- The case of `kd_sdec` of the reduction `chainStep t c u s` at `ctx`: the first after the
+/-- The case of `kd_sdec` of the reduction `kdChainStep t c u s` at `ctx`: the first after the
 case in which the chain ends. -/
 private def sdecCase (ctx : Ctx S) (t : S.GTermPattern) (c : TimeMetaId) (u : S.GTermPattern)
     (s : TimeMetaId) : Ctx S :=
-  ((checkReductionR registry [] D ctx (.chainStep t c u s)).getD []).getD 1 []
+  ((checkReductionR registry [] D ctx (.kdChainStep t c u s)).getD []).getD 1 []
 
 /-- **Two chains**, from the ciphertexts `senc(?0, ?1)` and `senc(m, ?1)`, which the steps at `#0`
 and at `#2` conclude, each unfolded by its case of `kd_sdec`: the steps at `#4` and at `#8`
@@ -446,7 +446,7 @@ fresh-names criterion's, the second of the model's). -/
 example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 example : (checkLeafPlan registry [] D [.kdChain (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩]
-    (.reduce (.chainStep (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩)
+    (.reduce (.kdChainStep (sencP cP (mv 0)) ⟨0⟩ (mv 1) ⟨1⟩)
       [.leaf .lean, .leaf (.closer (.pattern 1))])).map (·.length) = some 1 := by
   decide +kernel
 
@@ -471,10 +471,10 @@ example : ∀ ctx ∈ [constStep, constStepDefined],
 
 * `coerce`: its `KD(~s)` was extracted from an output (`kdSource`), sent by `Setup` or by `Wrap`
   (`producer` on the `Out` of the receiving step).
-  - `Setup` sent a fresh key.  The chain from it can only end there (`chainStep`, one case), so
+  - `Setup` sent a fresh key.  The chain from it can only end there (`kdChainStep`, one case), so
     the key is `~s`: two rules take one fresh name (`splitEq`, `freshUnique`).  Tamarin:
     `case Setup  by solve( (#vl, 0) ~~> (#vk, 0) )`.
-  - `Wrap` sent `senc(x, k)`.  The chain takes one step, `kd_sdec` (`chainStep`, one case),
+  - `Wrap` sent `senc(x, k)`.  The chain takes one step, `kd_sdec` (`kdChainStep`, one case),
     which concludes `KD(x)`.  `Wrap` received `x`, so the attacker had `KU(x)` logged before: the
     step that sent it and that logging are there since `Wrap`'s node was added (the exploitation
     of its premises).  The step that concludes `KD(x)` comes before that logging (`kdBeforeKu`),
@@ -491,11 +491,11 @@ def secretPlan : Plan S :=
     .reduce (.kdSource (mv 0) ⟨4⟩) [
     .reduce (.producer (.Out (mv 1))) [
       -- `Setup`
-      .reduce (.chainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩) [
+      .reduce (.kdChainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩) [
       .reduce (.splitEq ⟨1⟩ ⟨0⟩) [
       .reduce (.freshUnique (mv 0)) []]],
       -- `Wrap`
-      .reduce (.chainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩) [
+      .reduce (.kdChainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩) [
       .reduce (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) [
       .close .contra]]]],
     -- `pub`
@@ -520,8 +520,8 @@ example : True := by
 
 /-- The plan's shape: fourteen nodes, two of them chain steps. -/
 example : Search.planRender secretPlan =
-    "openExistsAction → consumes → actionOrigin → producer [kdSource → producer [chainStep → \
-      splitEq → freshUnique [] | chainStep → kdBeforeKu → •] | • | freshUnique []]" := by
+    "openExistsAction → consumes → actionOrigin → producer [kdSource → producer [kdChainStep → \
+      splitEq → freshUnique [] | kdChainStep → kdBeforeKu → •] | • | freshUnique []]" := by
   decide +kernel
 
 set_option maxRecDepth 8000 in
@@ -537,7 +537,7 @@ example : True := by
 
 /-! ### The branch of `Wrap`, by the search's moves
 
-The search proposes neither `kdSource` nor `chainStep`, so it does not reach the branch.  From
+The search proposes neither `kdSource` nor `kdChainStep`, so it does not reach the branch.  From
 the context the plan has there, after the chain's step, its move is the plan's: the step
 concludes `KD(?2)`, of the message variable `Wrap` received, whose sending step and `KU` action
 `Wrap`'s node has had since it was added (the exploitation of its premises, as in Tamarin), and
@@ -568,7 +568,7 @@ private def wrapBranch : Ctx S :=
   ([(.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩))), 0),
     (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
     (.producer (.KU (mv 0)), 0), (.kdSource (mv 0) ⟨4⟩, 0), (.producer (.Out (mv 1)), 1),
-    (.chainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩, 0)] : List (Reduction S × Nat)).foldl
+    (.kdChainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩, 0)] : List (Reduction S × Nat)).foldl
     (fun ctx rk => caseOf ctx rk.1 rk.2) seed
 
 -- the chain's step: `Wrap` sent `senc(?2, ?3)`, which is what the message received, `?1`, is
@@ -683,12 +683,12 @@ example : chain n 8 n 8 = false := by decide +kernel
 /-- `KD(?0)` in the state at `#0`: on the attack, the secret before the `coerce` at step 9. -/
 private def kdCtx : Ctx S := [.factInState (.KD (mv 0)) ⟨0⟩]
 
-/-- The case of `kdSource`, and of it the case of `chainStep` for `kd_adec` (the first after the
+/-- The case of `kdSource`, and of it the case of `kdChainStep` for `kd_adec` (the first after the
 one in which the chain ends). -/
 private def sourced : Ctx S :=
   ((checkReductionR registry [] D kdCtx (.kdSource (mv 0) ⟨0⟩)).getD []).headD []
 private def stepped : Ctx S :=
-  ((checkReductionR registry [] D sourced (.chainStep (mv 1) ⟨1⟩ (mv 0) ⟨0⟩)).getD []).getD 1 []
+  ((checkReductionR registry [] D sourced (.kdChainStep (mv 1) ⟨1⟩ (mv 0) ⟨0⟩)).getD []).getD 1 []
 
 /-- The valuations: the secret; then the ciphertext received (the new metavariable of
 `kdSource`) at step 7 (its new slot); then the parameters of `kd_adec`, the secret and the key,
@@ -704,7 +704,7 @@ chain… -/
 example : sourced.length = 5 ∧ sourced.expand.length = 7 := by decide +kernel
 example : realizesB registry attack r.tv r.iv r.π sourced = true := by decide +kernel
 
-/-- **…and the case of `chainStep`**: the decryption step with its key, logged before it, and the
+/-- **…and the case of `kdChainStep`**: the decryption step with its key, logged before it, and the
 chain from its conclusion, which ends there. -/
 example : stepped.expand.contains (.ruleAt kdAdec ⟨2⟩) = true := by decide +kernel
 example : stepped.contains (.kdChain (mv 2) ⟨2⟩ (mv 0) ⟨0⟩) = true := by decide +kernel
@@ -721,13 +721,13 @@ example : realizesB registry attack r.tv (fun s => if s = ⟨1⟩ then 5 else r.
 (`producer` on `!Pk`), and the attacker's `KU(~n)` comes from a `coerce`, from `pub` or from his
 own fresh name.  The `KD(~n)` of the `coerce` was extracted from an output (`kdSource`):
 
-* of `Register`, a public key: no deconstruction applies, and it is no fresh name (`chainStep`,
+* of `Register`, a public key: no deconstruction applies, and it is no fresh name (`kdChainStep`,
   no case).  Tamarin: `case Register  by solve( (#vl, 0) ~~> (#vk, 0) )`;
 * of `Reveal`, a long-term key, which `Register` made fresh (`producer` on `!Ltk`): the chain
-  ends there (`chainStep`), so the key is `~n`, and two rules take one fresh name.  Tamarin:
+  ends there (`kdChainStep`), so the key is `~n`, and two rules take one fresh name.  Tamarin:
   `case Reveal  by solve( … )`;
-* of `Send`, `aenc(n', pkB')`: the chain takes `kd_adec` (`chainStep`), with a key `KU(sk)`, and
-  then ends (`chainStep`): `n'` is `~n`, so the two `Send` are one step (`splitEq`,
+* of `Send`, `aenc(n', pkB')`: the chain takes `kd_adec` (`kdChainStep`), with a key `KU(sk)`, and
+  then ends (`kdChainStep`): `n'` is `~n`, so the two `Send` are one step (`splitEq`,
   `freshUnique`, `instanceEq`), and `sk` is the long-term key of the `Secret`'s agent
   (`decomposeTermEq`).  Tamarin: `case d_0_adec`, `case Var_fresh_1_n`.  That key is fresh, so
   its `KU` comes from a `coerce`, `pub` or the attacker's own fresh name again, and the `KD` of
@@ -750,15 +750,15 @@ def secretPlan : Plan S :=
     .reduce (.kdSource (mv 1) ⟨6⟩) [
     .reduce (.producer (.Out (mv 6))) [
       -- `Register`
-      .reduce (.chainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [],
+      .reduce (.kdChainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [],
       -- `Reveal`
       .reduce (.producer (.ProtoFact .Ltk [mv 7, mv 6])) [
-      .reduce (.chainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [
+      .reduce (.kdChainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [
       .reduce (.splitEq ⟨6⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) []]]],
       -- `Send`
-      .reduce (.chainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [
-      .reduce (.chainStep (mv 7) ⟨10⟩ (mv 1) ⟨6⟩) [
+      .reduce (.kdChainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [
+      .reduce (.kdChainStep (mv 7) ⟨10⟩ (mv 1) ⟨6⟩) [
       .reduce (.splitEq ⟨7⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) [
       .reduce (.instanceEq ⟨0⟩ ⟨8⟩) [
@@ -769,17 +769,17 @@ def secretPlan : Plan S :=
         .reduce (.kdSource (mv 5) ⟨14⟩) [
         .reduce (.producer (.Out (mv 12))) [
           -- `Register`
-          .reduce (.chainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [],
+          .reduce (.kdChainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [],
           -- `Reveal`
           .reduce (.producer (.ProtoFact .Ltk [mv 13, mv 12])) [
-          .reduce (.chainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [
+          .reduce (.kdChainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [
           .reduce (.splitEq ⟨12⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) [
           .reduce (.instanceEq ⟨4⟩ ⟨17⟩) [
           .close .contra]]]]],
           -- `Send`
-          .reduce (.chainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [
-          .reduce (.chainStep (mv 13) ⟨18⟩ (mv 5) ⟨14⟩) [
+          .reduce (.kdChainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [
+          .reduce (.kdChainStep (mv 13) ⟨18⟩ (mv 5) ⟨14⟩) [
           .reduce (.splitEq ⟨13⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) []]]]]],
         -- `pub`
@@ -835,9 +835,9 @@ from `pub`, from his own fresh name, or from hashing (`producer`, over the rules
 
 * `coerce`: its `KD(h(?0))` was extracted from an output (`kdSource`), of `Setup` or of `Send`
   (`producer` on the `Out` of the receiving step).
-  - `Setup` sent a fresh key, from which no chain leads to a hash (`chainStep`, no case);
-  - `Send` sent `senc(h(~s), k)`: the chain takes `kd_sdec` (`chainStep`, one case), whose key
-    the attacker has from `Setup`, and ends at `h(~s)` (`chainStep`), so `~s` is `?0`, sent
+  - `Setup` sent a fresh key, from which no chain leads to a hash (`kdChainStep`, no case);
+  - `Send` sent `senc(h(~s), k)`: the chain takes `kd_sdec` (`kdChainStep`, one case), whose key
+    the attacker has from `Setup`, and ends at `h(~s)` (`kdChainStep`), so `~s` is `?0`, sent
     before.  Tamarin: `case Send`, `case d_0_sdec`, `case h  by contradiction`.
 * `pub`: a hash is no public name.
 * his own fresh name: a hash is no fresh name either (the `fr` step of its `Fr` premise sorts it
@@ -856,10 +856,10 @@ def gotOriginPlan : Plan S :=
     .reduce (.kdSource (hP (mv 0)) ⟨4⟩) [
     .reduce (.producer (.Out (mv 1))) [
       -- `Setup`
-      .reduce (.chainStep (mv 1) ⟨5⟩ (hP (mv 0)) ⟨4⟩) [],
+      .reduce (.kdChainStep (mv 1) ⟨5⟩ (hP (mv 0)) ⟨4⟩) [],
       -- `Send`
-      .reduce (.chainStep (mv 1) ⟨5⟩ (hP (mv 0)) ⟨4⟩) [
-      .reduce (.chainStep (hP (mv 2)) ⟨8⟩ (hP (mv 0)) ⟨4⟩) [
+      .reduce (.kdChainStep (mv 1) ⟨5⟩ (hP (mv 0)) ⟨4⟩) [
+      .reduce (.kdChainStep (hP (mv 2)) ⟨8⟩ (hP (mv 0)) ⟨4⟩) [
       .close .contra]]]],
     -- `pub`
     .close .contra,
@@ -913,8 +913,8 @@ theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
 
 /-- The plan's shape: two chain steps after the source of the `KD`. -/
 example : Search.planRender gotOriginPlan =
-    "decomposeFormula → actionOrigin → producer [kdSource → producer [chainStep [] | \
-      chainStep → chainStep → •] | • | •]" := by
+    "decomposeFormula → actionOrigin → producer [kdSource → producer [kdChainStep [] | \
+      kdChainStep → kdChainStep → •] | • | •]" := by
   decide +kernel
 
 /-- **`certify_all_traces` does not prove it**: its search proposes no chain reduction. -/

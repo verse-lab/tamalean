@@ -8,7 +8,8 @@ import Tamalean.Core.Normalized.Providers
 
 The meaning of a refutation constraint on a trace (`Constraint.holds`) and of a context
 (`CtxRealized`, a trace realizes a context), with their congruence lemmas.  A chain constraint
-means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`).  A node
+means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`), and a
+chain between two positions a path of edges through deconstruction steps (`DeconPath`).  A node
 means that the step at its slot fires its rule with a valuation that agrees with its instance,
 up to the normalizer; what follows from that is in `NodeSound.lean`.  The normal-form condition
 on a pattern (`Constraint.irreducible`) means that its instance under the normal forms of the
@@ -19,7 +20,8 @@ A constraint's meaning takes the trace's provider assignment `π` (`Providers`, 
 `Providers.lean`), which says which earlier conclusion supplies each premise.  A realization picks
 one with the valuations; it is fixed by the trace, and no reduction changes it.  An edge reads it:
 conclusion `k` of the step at `#s` supplies premise `l` of the step at `#t` when the two facts are
-one, `#s` is before `#t`, and `π` names that conclusion as the premise's provider.
+one, `#s` is before `#t`, and `π` names that conclusion as the premise's provider; a chain
+between two positions reads it at each of its links.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -80,6 +82,7 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .edge s k t l =>
       ∃ f, iv s < iv t ∧ dt.conclusion? (iv s) k = some f ∧ dt.premise? (iv t) l = some f ∧
         π (iv t) l = some (iv s, k)
+  | .chain s k t l => DeconPath dt π (iv s) k (iv t) l
   | .irreducible p => Irreducible registry.theory p tv
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -99,6 +102,9 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       rw [h c (by simp [timeMetas]), h s (by simp [timeMetas])]
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | edge s k t l =>
+      simp only [holds]
+      rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
+  | chain s k t l =>
       simp only [holds]
       rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
   | irreducible _ => simp [holds]
@@ -133,6 +139,7 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       rw [GTermPattern.eval_congr (n.σ x) fun id hid =>
         h id (by simp only [termMetas, Node.metas, List.mem_flatMap]; exact ⟨x, hx, hid⟩)]
   | edge _ _ _ _ => simp [holds]
+  | chain _ _ _ _ => simp [holds]
   | irreducible p =>
       exact Irreducible.congr_norm registry.theory p fun id hid => by
         rw [h id (by simpa [termMetas] using hid)]
