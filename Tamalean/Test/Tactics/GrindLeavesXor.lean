@@ -33,8 +33,10 @@ total: 2 leaves; 2 in Lean's context, all closed; 0 by a reflected closer, of wh
 #grind_leaves certify [Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component,
   Tamalean.Test.Reuse.LemmasXor.create_unique]
 
-/- The frontend's instance, on LAK06's model. -/
+/- The frontend's instance, on LAK06's model; over xor the search substitutes a context's
+definitions. -/
 example : (inferInstance : LeafTheory registry).attrs = ["tamalean_xor", "tamalean_ac"] := rfl
+example : (inferInstance : LeafTheory registry).eagerSubstitution = true := rfl
 
 /-- The normal form, as a realized leaf writes it. -/
 local notation "N" => registry.theory.normTerm
