@@ -134,7 +134,7 @@ theorem GRuleRegistry.frOnlyFromFr_of_B {registry : GRuleRegistry Sig}
 soundness: when the Boolean is `true`, the fact holds.
 
 * `kdFromOutputs`: only `irecv` and the deconstruction rules conclude `KD`.  Where a `KD` comes
-  from (`Reduction.kdSource`) needs it;
+  from (`Reduction.kdSource`, and `Reduction.solvePremise` on a `KD` premise) needs it;
 * `kuLogged`: every rule concluding `KU p` logs `KU p` (`Reduction.kuLog`);
 * `kuConcluded`: every rule logging `KU p` concludes it (`Reduction.kuFact`);
 * `inOnlyFromSend`: every rule concluding an `In` is `isend` (`Reduction.inLog`);

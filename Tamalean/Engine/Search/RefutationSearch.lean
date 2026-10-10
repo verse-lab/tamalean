@@ -2490,7 +2490,7 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
       | .ProtoFact _ as => patAnyMetaList p as
   | .kdChain a _ b _ => patAnyMeta p a || patAnyMeta p b
   | .node _ n => patAnyMetaList p n.inst
-  | .ruleAt _ _ | .edge _ _ _ _ => false
+  | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
 
 /-- The pattern is an application of a function symbol, as a pattern or as a ground term. -/
 def appliesSymbol : Sig.GTermPattern → Bool
@@ -3098,6 +3098,7 @@ def reductionTag : Reduction Sig → String
   | .instanceEq _ _ => "instanceEq"
   | .splitNotBefore _ _ => "splitNotBefore"
   | .kdSource _ _ => "kdSource"
+  | .kdChainStep _ _ _ _ => "kdChainStep"
   | .chainStep _ _ _ _ => "chainStep"
   | .nodeEq _ _ => "nodeEq"
   | .solvePremise _ _ => "solvePremise"
@@ -3262,7 +3263,8 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .kdBeforeKu p i j => .kdBeforeKu (rp p) i j
   | .producerAt F s => .producerAt (rf F) s
   | .kdSource u s => .kdSource (rp u) s
-  | .chainStep a c u s => .chainStep (rp a) c (rp u) s
+  | .kdChainStep a c u s => .kdChainStep (rp a) c (rp u) s
+  | .chainStep s k u l => .chainStep s k u l
   | .solveAction s A => .solveAction s (ra A)
   | .variants l r => .variants (rp l) (rp r)
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)

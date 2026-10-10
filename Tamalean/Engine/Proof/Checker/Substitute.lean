@@ -38,8 +38,8 @@ as it did.  Three kinds of constraint are, or may be, left as they are:
   `?x` in every fact and node of the context.  The defining equation stays, so a reader that
   resolves definitions still reads such a formula as it did.
 
-Constraints that name no term (`edge`, `ruleAt`) are untouched: an edge is two positions of two
-nodes' rules, and a premise it solves is that position under the substituted instance
+Constraints that name no term (`edge`, `chain`, `ruleAt`) are untouched: an edge or a chain is
+two positions of two nodes' rules, and a premise it solves is that position under the substituted instance
 (`Node.subst`).
 
 The proofs about these definitions are in `SubstituteSound.lean`.
@@ -72,7 +72,7 @@ def substFormula (x : TermMetaId) (t : Sig.GTermPattern) (φ : NNFFormula Sig) :
 condition's, a chain's two terms, a node's instance, and a formula's (`substFormula`, which
 leaves the defining equation and a capturing formula as they are).  A normal-form condition has
 `?x` replaced only when the instance of `t` under normal forms is a normal form (`evalNormal`).
-An edge and a step's rule name no term. -/
+An edge, a chain by positions and a step's rule name no term. -/
 def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Constraint Sig → Constraint Sig
   | .formula φ => .formula (substFormula x t φ)
@@ -85,6 +85,7 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .kdChain a c b s => .kdChain (a.subst (substAt x t)) c (b.subst (substAt x t)) s
   | .node s n => .node s (n.subst (substAt x t))
   | .edge s k u l => .edge s k u l
+  | .chain s k u l => .chain s k u l
   | .irreducible p =>
       if evalNormal T t then .irreducible (p.subst (substAt x t)) else .irreducible p
 

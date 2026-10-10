@@ -437,7 +437,7 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .ruleAt _ _ => []
   | .kdChain t _ u _ => [t, u]
   | .node _ n => n.rule.rule.params.map n.σ
-  | .edge _ _ _ _ => []
+  | .edge _ _ _ _ | .chain _ _ _ _ => []
   | .irreducible p => [p]
 
 /-- The term patterns of a rule. -/
@@ -494,7 +494,7 @@ def constraintSlots : Constraint Sig → List Nat
   | .termCondition _ => []
   | .kdChain _ c _ s => [c.val, s.val]
   | .node s _ => [s.val]
-  | .edge s _ t _ => [s.val, t.val]
+  | .edge s _ t _ | .chain s _ t _ => [s.val, t.val]
   | .irreducible _ => []
 
 /-- **The equations that make the instances of one step agree.**  Two nodes of the certificate

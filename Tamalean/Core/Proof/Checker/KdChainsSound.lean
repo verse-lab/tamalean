@@ -5,12 +5,13 @@ import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Proof.Checker.ExploitSound
 import Tamalean.Core.Proof.Checker.NodeBindingSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
 
 /-!
 # Where a `KD` comes from: the proofs
 
-The soundness of the two reductions on chains of deconstruction steps (`KdChains.lean`), on
-every trace of the registry: no hypothesis on fresh names, and none on redundancy.
+The soundness of the reductions on chains of deconstruction steps (`KdChains.lean`), on every
+trace of the registry: no hypothesis on fresh names, and none on redundancy.
 
 Each is proved in the form that **extends the valuation**: from a valuation under which the
 context holds, a valuation that agrees with it below the context's ceilings (`ctxTermCeil`,
@@ -34,6 +35,15 @@ rest of the context, under the one valuation.
   bound them, or renamed above the context's metavariables (the binding lemma,
   `Unified.subst_term`), and the step's `KU` premises are logged before it
   (`withExploit_extends`, at the slots after the step's).  It needs no fact about the registry.
+* `kdPremiseBranch_extends`: a `KD` premise of a node is reached by a chain from the conclusion
+  of a step of `irecv` (`deconPath_of_premise`, which follows the trace's provider assignment
+  back and needs `kdFromOutputs`); the new slot is that step, the new metavariable the output it
+  received;
+* `chainStepAtBranches_extends`: by cases on the chain between two positions (`DeconPath`).  Its
+  first link is an edge into its end, and the equations of the two `KD` terms hold; or an edge
+  into the `KD` premise of a step of a deconstruction rule of the registry, whose node, unified
+  with the chain's start, holds there, with its `KU` premises logged before it, and the chain goes
+  on from its conclusion.  It needs no fact about the registry.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -439,5 +449,321 @@ theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) [RegistryEv
   subst hred
   obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr hπ henv hg
   exact ⟨ctx', hctx', tv', iv', π, hπ, h⟩
+
+/-! ## Chains by positions -/
+
+/-- The premise of a node at a position is, under the valuation, the step's premise there. -/
+theorem node_premise_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} {l : Nat} {P : GFactPattern Sig}
+    (hn : (Constraint.node slot n).holds registry dt tv iv π) (hP : n.premise? l = some P) :
+    dt.premise? (iv slot) l = some (P.evalT registry.theory tv) := by
+  obtain ⟨ht, _, hprem⟩ := node_premise? hn
+  have htheory := registry.step_theory htr ht
+  refine GDetailedTrace.premise?_eq_some.mpr ⟨ht, ?_⟩
+  have := hprem l
+  rw [hP] at this
+  simpa [GStep.premise?, htheory] using this
+
+/-- The conclusion of a node at a position is, under the valuation, the step's conclusion
+there. -/
+theorem node_conclusion_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} {k : Nat} {C : GFactPattern Sig}
+    (hn : (Constraint.node slot n).holds registry dt tv iv π) (hC : n.conclusion? k = some C) :
+    dt.conclusion? (iv slot) k = some (C.evalT registry.theory tv) := by
+  obtain ⟨ht, _, hconc⟩ := node_conclusion? hn
+  have htheory := registry.step_theory htr ht
+  refine GDetailedTrace.conclusion?_eq_some.mpr ⟨ht, ?_⟩
+  have := hconc k
+  rw [hC] at this
+  simpa [GStep.conclusion?, htheory] using this
+
+/-- **The case of `solvePremise` on a `KD` premise, extending the valuation**: on a trace of a
+registry in which only `irecv` and deconstruction rules conclude `KD` (`kdFromOutputs`), with a
+provider assignment `π`, a valuation under which the context holds, with a node at `#t` whose
+premise `l` is a `KD`, extends to one under which the case holds: the new slot is the step of
+`irecv` from whose conclusion a chain reaches the premise (`deconPath_of_premise`), the new
+metavariable the output it received.  The two agree below the context's ceilings. -/
+theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOutputs)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat} {n : Node Sig} {u : Sig.GTermPattern}
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) (hn : Constraint.node t n ∈ ctx)
+    (hP : n.premise? l = some (.KD u)) :
+    ∃ tv' iv', (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ c ∈ kdPremiseBranch ctx t l, c.holds registry dt tv' iv' π := by
+  -- the premise is reached by a chain from the conclusion of a step `r` of `irecv`
+  have hpl := node_premise_eq registry htr (henv _ hn) hP
+  rw [evalT_KD] at hpl
+  obtain ⟨r, hr, hir, hpath⟩ := deconPath_of_premise hB htr hπ _ hpl
+  -- the output it received, as a normal form
+  obtain ⟨o, ho⟩ : ∃ o : Sig.GTerm,
+      o = registry.theory.normTerm ((dt[r]'hr).valuation AttackerRules.x_id) := ⟨_, rfl⟩
+  have hon : registry.theory.normTerm o = o := by
+    rw [ho, registry.theory.normTerm_idempotent]
+  -- the new metavariable is the output, the new slot the receiving step
+  obtain ⟨tv', htv'⟩ : ∃ tv' : Sig.TermValuation,
+      tv' = fun id => if id = ⟨ctxTermCeil ctx⟩ then o else tv id := ⟨_, rfl⟩
+  obtain ⟨iv', hiv'⟩ : ∃ iv' : TimeValuation,
+      iv' = fun x => if x = ⟨ctxSlotCeil ctx⟩ then r else iv x := ⟨_, rfl⟩
+  have htvm : tv' ⟨ctxTermCeil ctx⟩ = o := by
+    rw [htv']
+    exact ite_eq_left rfl
+  have hivr : iv' ⟨ctxSlotCeil ctx⟩ = r := by
+    rw [hiv']
+    exact ite_eq_left rfl
+  have htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m := by
+    intro m hm
+    have hne : m ≠ ⟨ctxTermCeil ctx⟩ := fun heq => by
+      rw [heq] at hm
+      exact Nat.lt_irrefl _ hm
+    rw [htv']
+    exact ite_eq_right hne
+  have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x := by
+    intro x hx
+    have hne : x ≠ ⟨ctxSlotCeil ctx⟩ := fun heq => by
+      rw [heq] at hx
+      exact Nat.lt_irrefl _ hx
+    rw [hiv']
+    exact ite_eq_right hne
+  refine ⟨tv', iv', htv, hiv, ?_⟩
+  have hivt : iv' t = iv t :=
+    hiv t (slot_lt_ctxSlotCeil hn (by simp [Constraint.timeMetas]))
+  intro x hx
+  simp only [kdPremiseBranch, List.mem_append, List.mem_singleton] at hx
+  rcases hx with (hx | rfl) | hx
+  · -- the receiving step's node and conclusion: its parameter is the output
+    rw [← hir] at hx
+    refine stepRecord_holds registry htr _ _ tv' iv' hr hivr (fun y hy => ?_) x hx
+    rw [hir] at hy
+    simp only [AttackerRules.irecv, List.mem_singleton] at hy
+    subst hy
+    rw [GTermPattern.eval_metaVar, htvm, hon, ho]
+  · -- the chain from its conclusion to the premise
+    simp only [Constraint.holds]
+    rw [hivr, hivt]
+    exact hpath
+  · exact (Constraint.holds_congr registry dt iv' x
+        (fun id hid => htv id (le_ctxTermCeil_of_mem hx hid))).mpr
+      ((Constraint.holds_congr_iv registry dt tv x
+        (fun y hy => hiv y (slot_lt_ctxSlotCeil hx hy))).mpr (henv x hx))
+
+/-- **One link of a chain between two positions, extending the valuation**: on a trace of the
+registry, with a provider assignment `π`, a valuation under which the context holds, with the
+chain from conclusion `k` of the node `ns` at `#s`, `KD a`, to premise `l` of the node `nt` at
+`#t`, `KD u`, extends to one under which one of the cases holds.  Either the chain's first link
+is an edge into its end: the edge holds, the two `KD` terms have one value, and the valuation is
+the same; or it is an edge into the `KD` premise of a step of a deconstruction rule of the
+registry: the new slot is that step and the new metavariables its parameters, renamed.  The two
+valuations agree below the context's ceilings.  No fact about the registry is needed. -/
+theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    {ctx : Ctx Sig} {s t : TimeMetaId} {k l : Nat} {ns nt : Node Sig} {a u : Sig.GTermPattern}
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (hmem : Constraint.chain s k t l ∈ ctx)
+    (hns : Constraint.node s ns ∈ ctx) (ha : ns.conclusion? k = some (.KD a))
+    (hnt : Constraint.node t nt ∈ ctx) (hu : nt.premise? l = some (.KD u)) :
+    ∃ ctx' ∈ chainStepAtBranches registry ctx s k t l a u, ∃ tv' iv',
+      (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π := by
+  have hpath : DeconPath dt π (iv s) k (iv t) l := henv _ hmem
+  have hca := node_conclusion_eq registry htr (henv _ hns) ha
+  have hpu := node_premise_eq registry htr (henv _ hnt) hu
+  rw [evalT_KD] at hca hpu
+  have hsl : s.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hmem (by simp [Constraint.timeMetas])
+  have htl : t.val < ctxSlotCeil ctx := slot_lt_ctxSlotCeil hmem (by simp [Constraint.timeMetas])
+  generalize hi : iv s = i at hpath hca
+  generalize hj : iv t = j at hpath hpu
+  cases hpath with
+  | here hlt hπ' hc hp =>
+      -- the chain ends: the two `KD` terms have one value
+      rw [hca] at hc
+      cases hc
+      rw [hpu] at hp
+      have hAU : registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (u.eval tv) :=
+        (GFact.KD.inj (Option.some.inj hp)).symm
+      have heq : registry.theory.normTerm
+            ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+              a).eval tv) =
+          registry.theory.normTerm
+            ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+              u).eval tv) := by
+        rw [resolveN_sound registry.theory tv (ctxDefs_sound registry henv),
+          resolveN_sound registry.theory tv (ctxDefs_sound registry henv), hAU]
+      obtain ⟨eqs, heqs, hsound⟩ := unifyParts_sound registry.theory tv heq
+      refine ⟨Constraint.edge s k t l :: (eqs.map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx),
+        ?_, tv, iv, fun _ _ => rfl, fun _ _ => rfl, ?_⟩
+      · simp only [chainStepAtBranches, heqs, List.mem_append, List.mem_singleton, true_or]
+      · intro x hx
+        rcases List.mem_cons.mp hx with rfl | hx
+        · -- the edge from the chain's start to its end
+          refine ⟨GFact.KD (registry.theory.normTerm (a.eval tv)), ?_, ?_, ?_, ?_⟩
+          · rw [hi, hj]; exact hlt
+          · rw [hi]; exact hca
+          · rw [hj, hpu, hAU]
+          · rw [hi, hj]; exact hπ'
+        rcases List.mem_append.mp hx with hx | hx
+        · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
+          simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+          exact hsound e he
+        · exact henv x hx
+  | @step _ _ d kd _ _ m hlt hπ' hc hp hd hdec rest =>
+      -- its first link goes into the `KD` premise `kd` of the step at `d`, of a deconstruction rule
+      rw [hca] at hc
+      cases hc
+      obtain ⟨⟨carrier, keys, ρ⟩, hdes⟩ := Option.isSome_iff_exists.mp hdec
+      obtain ⟨-, -, hconcs, -, hprems, -⟩ := DeconstructionFirst.destruction?_spec hdes
+      have htheory := registry.step_theory htr hd
+      -- the premise at `kd` is the rule's `KD` premise, with the value of the chain's start
+      obtain ⟨_, hpd⟩ := GDetailedTrace.premise?_eq_some.mp hp
+      simp only [GStep.premise?, Option.map_eq_some_iff] at hpd
+      obtain ⟨P, hPkd, hPev⟩ := hpd
+      obtain ⟨p, rfl, hpv⟩ := GFactPattern.eq_KD_of_evalT hPev
+      have hpc : p = carrier := by
+        rcases hprems _ (List.mem_of_getElem? hPkd) with h | ⟨_, -, h⟩
+        · exact GFactPattern.KD.inj h
+        · cases h
+      rw [hpc] at hPkd hpv
+      rw [htheory] at hpv
+      -- the step's conclusion
+      have hcd : dt.conclusion? d 0 =
+          some (.KD (registry.theory.normTerm (ρ.eval (dt[d]'hd).valuation))) := by
+        refine GDetailedTrace.conclusion?_eq_some.mpr ⟨hd, ?_⟩
+        simp [GStep.conclusion?, hconcs, htheory]
+      -- the new slot is the step, the new metavariables the step's parameters
+      obtain ⟨tv', htv'⟩ : ∃ tv' : Sig.TermValuation,
+          tv' = freshVal (ctxTermCeil ctx) tv (dt[d]'hd).valuation := ⟨_, rfl⟩
+      obtain ⟨iv', hiv'⟩ : ∃ iv' : TimeValuation,
+          iv' = fun x => if x = ⟨ctxSlotCeil ctx⟩ then d else iv x := ⟨_, rfl⟩
+      have hivd : iv' ⟨ctxSlotCeil ctx⟩ = d := by
+        rw [hiv']
+        exact ite_eq_left rfl
+      have htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m := by
+        intro m hm
+        rw [htv']
+        exact freshVal_lt hm
+      have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x := by
+        intro x hx
+        have hne : x ≠ ⟨ctxSlotCeil ctx⟩ := fun heq => by
+          rw [heq] at hx
+          exact Nat.lt_irrefl _ hx
+        rw [hiv']
+        exact ite_eq_right hne
+      have henv' : ∀ x ∈ ctx, x.holds registry dt tv' iv' π := fun x hx =>
+        (Constraint.holds_congr registry dt iv' x
+            (fun id hid => htv id (le_ctxTermCeil_of_mem hx hid))).mpr
+          ((Constraint.holds_congr_iv registry dt tv x
+            (fun y hy => hiv y (slot_lt_ctxSlotCeil hx hy))).mpr (henv x hx))
+      have hivs : iv' s = i := by rw [hiv s hsl, hi]
+      have hivt : iv' t = j := by rw [hiv t htl, hj]
+      -- under the new valuation the chain's start has the value it has at the step's premise
+      have hca' := node_conclusion_eq registry htr (henv' _ hns) ha
+      rw [evalT_KD, hivs, hca] at hca'
+      have ha' : registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (a.eval tv') :=
+        GFact.KD.inj (Option.some.inj hca')
+      have heq : registry.theory.normTerm (carrier.eval (dt[d]'hd).valuation) =
+          registry.theory.normTerm
+            ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+              a).eval tv') := by
+        rw [resolveN_sound registry.theory tv' (ctxDefs_sound registry henv'), ← ha', hpv]
+      have hno : registry.theory.clashTerm carrier
+          (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a) =
+            false := by
+        by_contra hcl
+        simp only [Bool.not_eq_false] at hcl
+        exact registry.theory.clashTerm_sound hcl _ _ heq
+      obtain ⟨found, hfound, hholds⟩ := unifyTerm_sound registry.theory
+        (sortedParams (dt[d]'hd).lawfulRule) (dt[d]'hd).valuation tv'
+        carrier _ ([], []) (Unified.holds_nil _ _ _) heq
+      rw [htv'] at hholds
+      -- a pattern of the rule, its parameters replaced by what the unification bound them to or
+      -- renamed, has under `tv'` the value it has at the step (the binding lemma)
+      have hrenT : ∀ q : Sig.GTermPattern,
+          registry.theory.normTerm
+              ((q.subst (found.1.toSubstOffset (ctxTermCeil ctx))).eval tv') =
+            registry.theory.normTerm (q.eval (dt[d]'hd).valuation) := fun q => by
+        rw [htv']
+        exact Unified.subst_term registry.theory hholds q
+      obtain ⟨_, hsteps⟩ := id htr
+      obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hd
+      -- the step's record, with its `KU` premises logged before it at the slots after `#d`
+      have hrec := stepRecord_holds (π := π) registry htr
+        (found.1.toSubstOffset (ctxTermCeil ctx)) _ tv' iv' hd hivd (fun y _ => by
+          simpa using (hrenT (.metaVar y)).symm)
+      have hrecSlots : ∀ x ∈ stepRecord (dt[d]'hd).lawfulRule
+          (found.1.toSubstOffset (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩,
+          ∀ y ∈ x.timeMetas, y.val < ctxSlotCeil ctx + 1 := by
+        intro x hx y hy
+        simp only [stepRecord, List.mem_cons, List.mem_map] at hx
+        rcases hx with rfl | ⟨_, _, rfl⟩ <;>
+          simp only [Constraint.timeMetas, List.mem_singleton] at hy <;> subst hy <;>
+          exact Nat.lt_succ_self _
+      obtain ⟨iv'', hagree, hex⟩ := withExploit_extends registry htr hπ hrec hrecSlots
+      have hivs' : iv'' s = i := by rw [hagree s (by omega), hivs]
+      have hivt' : iv'' t = j := by rw [hagree t (by omega), hivt]
+      have hivd' : iv'' ⟨ctxSlotCeil ctx⟩ = d := by
+        rw [hagree ⟨ctxSlotCeil ctx⟩ (Nat.lt_succ_self _), hivd]
+      refine ⟨Constraint.edge s k ⟨ctxSlotCeil ctx⟩ kd ::
+          (withExploit registry (stepRecord (dt[d]'hd).lawfulRule
+              (found.1.toSubstOffset (ctxTermCeil ctx)) ⟨ctxSlotCeil ctx⟩) (ctxSlotCeil ctx + 1)
+            ++ found.equations (ctxTermCeil ctx) ++ [.chain ⟨ctxSlotCeil ctx⟩ 0 t l] ++ ctx),
+        List.mem_append_right _ (List.mem_flatMap.mpr ⟨(dt[d]'hd).lawfulRule,
+          htrans.rule_mem, ?_⟩), tv', iv'', htv,
+        fun x hx => by rw [hagree x (by omega)]; exact hiv x hx, ?_⟩
+      · simp only [hdec, ↓reduceIte]
+        refine List.mem_filterMap.mpr ⟨(.KD carrier, kd), List.mk_mem_zipIdx_iff_getElem?.mpr hPkd,
+          ?_⟩
+        simp only [hno, hfound, Bool.false_eq_true, ↓reduceIte, Option.map_some]
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx
+      · -- the edge from the chain's start into the step's `KD` premise
+        refine ⟨GFact.KD (registry.theory.normTerm (a.eval tv)), ?_, ?_, ?_, ?_⟩
+        · rw [hivs', hivd']; exact hlt
+        · rw [hivs']; exact hca
+        · rw [hivd']; exact hp
+        · rw [hivs', hivd']; exact hπ'
+      simp only [List.mem_append, List.mem_singleton] at hx
+      rcases hx with ((hx | hx) | rfl) | hx
+      · -- the step's record, and its `KU` premises logged before it
+        exact hex x hx
+      · -- the equations the unification kept
+        rw [htv']
+        exact Unified.equations_holds registry hholds x hx
+      · -- the chain goes on from the step's conclusion
+        simp only [Constraint.holds]
+        rw [hivd', hivt']
+        exact rest
+      · exact (Constraint.holds_congr_iv registry dt tv' x fun y hy => hagree y
+          (Nat.lt_succ_of_lt (slot_lt_ctxSlotCeil hx hy))).mpr (henv' x hx)
+
+/-- **`chainStep` on a chain between two positions is sound on every trace of the registry**: a
+context realized on it, with the chain, stays realized in one of the cases of the chain's first
+link (`chainStepAtBranches_extends`). -/
+theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (ctxs : List (Ctx Sig))
+    (hred : checkChainStepAtReduction registry ctx s k t l = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+  simp only [checkChainStepAtReduction] at hred
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [List.contains_iff_mem] at hg
+  split at hred
+  · rename_i a u ha hu
+    simp only [Option.some.injEq] at hred
+    subst hred
+    obtain ⟨ns, hns, ha'⟩ := Option.bind_eq_some_iff.mp ha
+    obtain ⟨nt, hnt, hu'⟩ := Option.bind_eq_some_iff.mp hu
+    obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepAtBranches_extends registry htr hπ henv hg
+      (mem_nodesAt (List.mem_of_mem_head? hns)) ha' (mem_nodesAt (List.mem_of_mem_head? hnt)) hu'
+    exact ⟨ctx', hctx', tv', iv', π, hπ, h⟩
+  · simp at hred
 
 end Tamalean.Core.Refutation.Checker

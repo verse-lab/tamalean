@@ -339,9 +339,17 @@ theorem edge_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : S
   obtain ⟨_, hlt, _⟩ := h
   simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
 
+/-- **A chain orders its two ends.** -/
+theorem chain_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {s t : TimeMetaId} {k l : Nat}
+    (h : (Constraint.chain s k t l).holds registry dt tv iv π) :
+    (Constraint.ltIdx s t : Constraint Sig).holds registry dt tv iv π := by
+  simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
+    DeconPath.lt h
+
 /-- **A realized context realizes its expansion**, on a valid trace, under the same valuations:
-every node's loose record holds (`Node.record_holds`), and every edge's ordering
-(`edge_lt`). -/
+every node's loose record holds (`Node.record_holds`), and the ordering of every edge and every
+chain (`edge_lt`, `chain_lt`). -/
 theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
@@ -359,6 +367,11 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       rcases hc with rfl | rfl
       · exact henv _ hd
       · exact edge_lt (henv _ hd)
+  | chain s k t l =>
+      simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl
+      · exact henv _ hd
+      · exact chain_lt (henv _ hd)
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
   | conclusionAt _ _ | kdChain _ _ _ _ | irreducible _ =>
       rw [List.mem_singleton.mp hc]

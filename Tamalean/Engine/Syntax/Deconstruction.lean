@@ -12,9 +12,10 @@ which read the deconstruction knowledge of a *carrier* `c` and the construction 
 (`destructionRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`; here
 `AttackerRules.kdRulesOf`).  `DeconstructionFirst.destruction?` reads that shape off a rule.  Two
 users need it as data: the requirements of deconstruction before construction
-(`DeconstructionFirst.okB`), which walk down a rule's carrier, and the chain constraint
-(`Constraint.kdChain`), whose steps are instances of such rules and whose reduction
-(`Reduction.chainStep`) has one case per rule of this shape.
+(`DeconstructionFirst.okB`), which walk down a rule's carrier, and the chain constraints
+(`Constraint.chain`, by positions, and `Constraint.kdChain`, by terms), whose steps are instances
+of such rules and whose reductions (`Reduction.chainStep`, `Reduction.kdChainStep`) have one case
+per rule of this shape.
 -/
 
 namespace Tamalean.Core

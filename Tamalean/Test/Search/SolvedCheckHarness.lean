@@ -73,6 +73,8 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
         | .node s n =>
             s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
         | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
+        | .chain s k t l =>
+            s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
         | .irreducible p => s!"{pr.pat p} is irreducible"
       let slots := match c with
         | .formula φ => φ.freeTimeMetas

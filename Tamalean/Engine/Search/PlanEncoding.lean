@@ -130,7 +130,7 @@ inductive RedD where
   | instanceEq (s t : Nat)
   | splitNotBefore (i j : Nat)
   | kdSource (u : PatD) (s : Nat)
-  | chainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
+  | kdChainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
   | nodeEq (s t : Nat)
   | solvePremise (t l : Nat)
   | edgeUnique (e₁ e₂ : Nat × Nat × Nat × Nat)
@@ -139,6 +139,7 @@ inductive RedD where
   | irreducibleEq (l r p q : PatD)
   | substitute (x : Nat) (t : PatD)
   | solveFor (l r : PatD) (x : Nat) (t : PatD)
+  | chainStep (s k t l : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -261,8 +262,9 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .instanceEq s t => some (.instanceEq s.val t.val)
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
   | .kdSource u s => (encPat Sig u).map (.kdSource · s.val)
-  | .chainStep t c u s => do
-      let x ← encPat Sig t; let y ← encPat Sig u; some (.chainStep x c.val y s.val)
+  | .kdChainStep t c u s => do
+      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChainStep x c.val y s.val)
+  | .chainStep s k t l => some (.chainStep s.val k t.val l)
   | .nodeEq s t => some (.nodeEq s.val t.val)
   | .solvePremise t l => some (.solvePremise t.val l)
   | .solveAction s A => (encAction registry A).map (.solveAction s.val ·)
@@ -325,6 +327,7 @@ inductive ConstraintD where
   | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
   | edge (src k tgt l : Nat)
+  | chain (src k tgt l : Nat)
   | irreducible (p : PatD)
   deriving Inhabited, Repr
 
@@ -344,6 +347,7 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
       let ps ← encPatList Sig n.inst
       some (.node s.val r ps)
   | .edge s k t l => some (.edge s.val k t.val l)
+  | .chain s k t l => some (.chain s.val k t.val l)
   | .irreducible p => (encPat Sig p).map .irreducible
 
 /-- Encode a context. -/

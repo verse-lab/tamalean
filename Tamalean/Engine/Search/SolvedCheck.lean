@@ -86,8 +86,9 @@ Tamarin's counterpart:
    constructor other than a pair is an open goal there until a rule instance solves it, and here
    its construction rule is taken for granted where the arguments are derived.  A fact solved
    only by a case without a derivation is `inexact`: the leaf is unverifiable there.  A chain
-   of the context (`Constraint.kdChain`) fails the condition as it stands (`openChain`): the
-   search does not unfold chains, and the condition under which one is solved is not stated yet.
+   of the context (`Constraint.kdChain`, `Constraint.chain`) fails the condition as it stands
+   (`openChain`, `openChainAt`): the search does not unfold chains, and the condition under which
+   one is solved is not stated yet.
 8. **Formulas.**  A conjunction has both parts in the context, a disjunction one, an
    existential an instance; and no guarded universal has a new instance at a match of its guards
    (`Search.saturationMove?`, from an empty path).  The seeded lemmas are exempt: they hold on
@@ -203,6 +204,9 @@ inductive Failure (Sig : GProtocolSignature) where
   /-- Attacker facts: the context has the chain from `KD t` at `#c` to `KD u` before `#s`.  No
   condition says yet when a chain is solved, so a leaf with one is not. -/
   | openChain (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
+  /-- Attacker facts: the context has the chain from conclusion `k` of `#s` to premise `l` of
+  `#t`.  No condition says yet when a chain is solved, so a leaf with one is not. -/
+  | openChainAt (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
   /-- Formulas: `φ` is a conjunction, a disjunction or an existential that is not opened, or
   `⊥`. -/
   | unopened (φ : NNFFormula Sig)
@@ -241,7 +245,7 @@ def Failure.condition : Failure Sig → String
   | .noInstance .. | .notOfStep _ | .unrecorded .. => "the steps' instances"
   | .unsupplied .. | .freshTwice .. => "supplies"
   | .foreignAction .. | .actionWithoutStep .. | .negatedLogged .. => "observed actions"
-  | .unexplained .. | .inexact .. | .openChain .. => "attacker facts"
+  | .unexplained .. | .inexact .. | .openChain .. | .openChainAt .. => "attacker facts"
   | .unopened _ | .uninstantiated _ | .unrecordedGuard _ | .unguarded _ => "formulas"
   | .coerceOfTransparent .. | .unsplit _ => "pairing"
   | .kdWithoutFreshName .. => "fresh names"
@@ -601,6 +605,7 @@ def explainedFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Si
         if (v.stepAt s).isSome then none else fail (.KU t) s (ku t)
     -- a chain is an open goal: nothing says yet when one is solved
     | .kdChain t c u s => some (.openChain t c u s)
+    | .chain s k t l => some (.openChainAt s k t l)
     | _ => none).orElse fun _ =>
   -- the premises of the steps
   v.distinctSteps.findSome? fun (s, R, n) =>

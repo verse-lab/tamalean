@@ -430,6 +430,11 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       let t ← bTime b env t
       return mkAnd (← mkAppM ``LT.lt #[s, t])
         (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.EdgeAt) #[b.sig, b.dt, b.pi, s, k, t, l])
+  | Constraint.chain _ s k t l =>
+      let s ← bTime b env s
+      let t ← bTime b env t
+      return mkAnd (← mkAppM ``LT.lt #[s, t])
+        (mkAppN (mkConst `Tamalean.Core.DeconPath) #[b.sig, b.dt, b.pi, s, k, t, l])
   | Constraint.irreducible _ p =>
       -- the instance of `p` under the normal forms is its own normal form
       let t ← bEval b p
@@ -534,12 +539,13 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
   if hasNode then
     if let some htr ← traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces then
       -- the expansion, literal: every node by its record, computed once per cache, and every
-      -- edge followed by the ordering of its two slots
+      -- edge and every chain followed by the ordering of its two slots
       let mut out : Array Expr := #[]
       for c in cons do
         let c' ← literal c
         out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c'
-          else if c'.isAppOfArity ``Constraint.edge 5 then
+          else if c'.isAppOfArity ``Constraint.edge 5
+              || c'.isAppOfArity ``Constraint.chain 5 then
             let args := c'.getAppArgs
             pure #[c, mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!]
           else pure #[c])

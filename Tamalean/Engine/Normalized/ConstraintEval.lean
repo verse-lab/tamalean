@@ -31,6 +31,9 @@ Each constraint is decided as `Constraint.holds` states it:
   each parameter of the rule against the node's pattern there;
 * **an edge**, on the steps at its two time points: the first is before the second, its conclusion
   at the edge's index is the second's premise there, and the provider assignment says so;
+* **a chain by positions**, by a walk back from its end along the provider assignment
+  (`pathB`): the end's provider is the chain's start, or the conclusion of a step of a
+  deconstruction rule whose `KD` premise the chain reaches in turn;
 * **a chain of deconstruction steps**, by one pass over the steps strictly between its two time
   points (`chainReach`): the pass keeps the terms whose `KD` ends a chain from the start, and a
   step of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
@@ -129,6 +132,43 @@ def chainB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (start : Sig.GT
     (chainReach registry.theory (((instances registry w).take j).drop (i + 1)) [start]).contains
       goal
 
+/-- **An edge, decided on a witness** under the provider assignment `π`: the time point `i` is
+before `j`, `π` names conclusion `k` of the step at `i` as the provider of premise `l` of the step
+at `j`, and the two facts are one. -/
+def edgeB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+    (π : Nat → Nat → Option (Nat × Nat)) (i k j l : Nat) : Bool :=
+  decide (i < j) && decide (π j l = some (i, k)) &&
+    stepB registry w i fun r ρ => stepB registry w j fun r' ρ' =>
+      match (conclusionsOf registry.theory r ρ)[k]?, (premisesOf registry.theory r' ρ')[l]? with
+      | some f, some g => decide (f = g)
+      | _, _ => false
+
+/-- The position of the `KD` premise of the step at `d` of a witness, when that step is one of a
+deconstruction rule. -/
+def deconKdAt? (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (d : Nat) : Option Nat :=
+  ((instances registry w)[d]?).bind fun p =>
+    if p.1.rule.isDeconstruction then
+      p.1.rule.premises.findIdx? fun P => (DeconstructionFirst.kdArg? P).isSome
+    else none
+
+/-- **A chain by positions, decided on a witness** under the provider assignment `π`, walking
+back from its end along `π`, for at most `n` links: conclusion `k` of the step at `i` supplies
+premise `l` of the step at `j` (`edgeB`); or the provider of that premise is the conclusion of a
+step `d` of a deconstruction rule, and the chain reaches that step's `KD` premise.  Each link
+goes to an earlier step, so `j + 1` links are enough. -/
+def pathB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+    (π : Nat → Nat → Option (Nat × Nat)) (i k : Nat) : Nat → Nat → Nat → Bool
+  | 0, _, _ => false
+  | n + 1, j, l =>
+      edgeB registry w π i k j l ||
+        match π j l with
+        | some (d, 0) =>
+            edgeB registry w π d 0 j l &&
+              match deconKdAt? registry w d with
+              | some kd => pathB registry w π i k n d kd
+              | none => false
+        | _ => false
+
 end Tamalean.Core.Witness
 
 namespace Tamalean.Core.Refutation.Checker
@@ -162,12 +202,8 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .node s n => stepB registry w (iv s) fun r ρ =>
       decide (r = n.rule) && n.rule.rule.params.all fun x =>
         decide (registry.theory.normTerm (ρ x) = registry.theory.normTerm ((n.σ x).eval tv))
-  | .edge s k t l =>
-      decide (iv s < iv t) && decide (π (iv t) l = some (iv s, k)) &&
-        stepB registry w (iv s) fun r ρ => stepB registry w (iv t) fun r' ρ' =>
-          match (conclusionsOf registry.theory r ρ)[k]?, (premisesOf registry.theory r' ρ')[l]? with
-          | some f, some g => decide (f = g)
-          | _, _ => false
+  | .edge s k t l => edgeB registry w π (iv s) k (iv t) l
+  | .chain s k t l => pathB registry w π (iv s) k (iv t + 1) (iv t) l
   | .irreducible p =>
       decide (registry.theory.normTerm (p.eval fun x => registry.theory.normTerm (tv x)) =
         p.eval fun x => registry.theory.normTerm (tv x))

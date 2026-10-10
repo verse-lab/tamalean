@@ -1033,56 +1033,86 @@ Tamarin solves a `KD` premise by a chain goal: it adds the node that receives so
 output, and a chain from that node's `KD` to the premise (`solvePremise`), and it
 unfolds the chain forward, one deconstruction rule at a time (`solveChain`, both in
 `lib/theory/src/Theory/Constraint/Solver/Goals.hs`). Both checkers have the mechanism,
-the one over every trace and the one over non-redundant traces. The search does not use
-it.
+the one over every trace and the one over non-redundant traces, twice: on the chain
+between two positions of nodes, as Tamarin has it, and on the older chain between two
+terms, which hand-written plans use and which stays until the loose constraints go.
+The search uses neither.
 
-What exists:
+What exists, on positions:
+
+- the constraint `Constraint.chain s k t l`: the `KD` conclusion `k` of the step at
+  `#s` reaches the `KD` premise `l` of the step at `#t` through edges and
+  deconstruction steps. It means a path of the trace (`DeconPath`,
+  `Tamalean/Core/Normalized/DeconChain.lean`): conclusion `k` of `#s` supplies the
+  premise, or it supplies the `KD` premise of a later step of a deconstruction rule,
+  from whose conclusion the path goes on, every link an edge as the trace's provider
+  assignment says. Reading the provider assignment is what makes the case "the chain
+  ends" an edge: a meaning that only asked for some chain of deconstruction steps from
+  the one `KD` to the other would not say that the premise's provider is the chain's
+  last step. A chain orders its two ends, which every reader of orderings reads in the
+  expansion; `Constraint.holdsB` decides it on a concrete trace by walking back from
+  its end along the provider assignment (`Witness.pathB`, proved sound); a leaf in
+  Lean's context states it as its ordering and `DeconPath`;
+- `Reduction.solvePremise t l` on a `KD` premise of a node, when the registry's
+  evidence records that only `irecv` and deconstruction rules conclude `KD`
+  (`RegistryEvidence.kdFromOutputs`): one case, a node of `irecv` at a new slot, which
+  receives a new message variable, and the chain from its conclusion to the premise.
+  The node's `Out` premise is a goal, solved next by `solvePremise` on it (Tamarin
+  solves it in the same step). Without the evidence the premise has the cases of
+  every rule that concludes `KD`, as any premise;
+- `Reduction.chainStep s k t l`: the chain ends, an edge from its start to its end,
+  with the equations between the parts of the two `KD` terms; or its first link goes
+  into the `KD` premise of a step of one of the registry's deconstruction rules, one
+  case per rule whose `KD` premise the theory does not tell apart from the chain's
+  start: the rule's node at a new slot, unified with the start (`NodeBinding.lean`),
+  its conclusion recorded next to it, its `KU` premises logged before it, the edge into
+  its `KD` premise and the chain from its conclusion. The merge of two `KD`
+  conclusions, the ordering of a deconstruction before a construction, the fresh-names
+  pattern and the cycle closer read such a step, each on the term after the context's
+  definitions;
+- both are sound on every valid trace, proved in the form that extends the context's
+  valuation (`kdPremiseBranch_extends`, from `deconPath_of_premise`, which walks the
+  provider assignment back from the premise to an `irecv` step;
+  `chainStepAtBranches_extends`; `Tamalean/Core/Proof/Checker/KdChainsSound.lean`).
+  `chainStep` needs no fact about the registry;
+- `Tamalean/Test/Checker/Chains.lean` restates the three hand plans below on positions,
+  with the same cases and the same open leaves, and pins the cases of both reductions,
+  where they are refused, and a trace that realizes them under a provider assignment
+  written by hand.
+
+What exists, on terms (`Tamalean/Test/Checker/KdChains.lean`):
 
 - the constraint `Constraint.kdChain start src goal stop`: `KD goal` is obtained from
   the `KD start` that the step at `src` concludes, by deconstruction steps, the last
-  of them before `stop`. It means a chain of steps of the trace (`DeconChain`,
-  `Tamalean/Core/Normalized/DeconChain.lean`), and `Constraint.holdsB` decides it on a
-  concrete trace by one pass over the steps between the two time points
-  (`Witness.chainB`, proved sound; that it finds every chain is by construction, and
-  not proved);
+  of them before `stop`. It means a chain of steps of the trace (`DeconChain`), and
+  `Constraint.holdsB` decides it on a concrete trace by one pass over the steps between
+  the two time points (`Witness.chainB`, proved sound; that it finds every chain is by
+  construction, and not proved);
 - `Reduction.kdSource u s`: a `KD u` in the state at `#s` was extracted from a
   received output. One case: a step of `irecv` at a new slot before `#s`, with a new
-  message variable for what it receives, and the chain from its `KD`. The output is
-  solved next, by `producer` on the step's `Out` premise, where Tamarin solves it in
-  the same step;
-- `Reduction.chainStep t c u s`: the chain ends at its start, with the equations
+  message variable for what it receives, and the chain from its `KD`;
+- `Reduction.kdChainStep t c u s`: the chain ends at its start, with the equations
   between the parts of its two ends, or its first step is an instance of one of the
-  registry's deconstruction rules, one case per rule whose `KD` premise the theory
-  does not tell apart from the chain's start. A chain's step is a step of the
-  context, with its rule, its `KD` premise, its `KU` premises, its `KD` conclusion and
-  its place in the order, so the merge of two `KD` conclusions, the ordering of a
-  deconstruction before a construction, the fresh-names pattern and the cycle closer
-  read it, each on the term the conclusion has after the context's definitions (a
-  step concludes `KD` of a parameter of its rule, a metavariable that its equations
-  define);
-- both are sound on every valid trace, proved in the form that extends the context's
-  valuation (`kdSource_extends`, `chainStepBranches_extends`,
-  `Tamalean/Core/Proof/Checker/KdChainsSound.lean`). `kdSource` needs that only
-  `irecv` and deconstruction rules conclude `KD` in the registry
-  (`GRuleRegistry.kdFromOutputs`), and `chainStep` needs no fact about the registry.
-  The kernel decides the fact once per model: the frontend registers it in the
-  registry's evidence (`RegistryEvidence.kdFromOutputs`), which is no part of the
-  criteria's data, and both checkers read it there. Every registry of the examples and
-  the tests passes, by evaluation (71 of 71, among them the models over
-  Diffie-Hellman, xor and multisets and those with ground equations), and the
-  evidence of each of the 60 registries the frontend generates records it. That
-  includes the models over multiset union: the fact is about the registry, the
-  reductions read no criterion, and the union deconstruction `d_mun` has the shape of
-  a deconstruction rule;
-- `Tamalean/Test/Checker/KdChains.lean` proves, by plans written by hand, the secrecy
-  lemma of two models on which `certify` stops at "no source", as Tamarin 1.10.0
-  verifies them: one that sends a received message on under a key, whose decryption
-  of the wrapped message closes as in Tamarin (the ordering of the chain's step
-  before the logging of the message, then a cycle), and one with asymmetric
-  decryption. It also proves a lemma over every trace by a plan with two chain steps,
-  which the plan checker over every trace checks (`checkLeafPlan_sound_all`): `got_origin` of
-  `chain_origin.spthy`, which mentions `KU`, so that the bridge to non-redundant traces
-  does not apply, and which Tamarin 1.10.0 verifies with the same cases;
+  registry's deconstruction rules, as for `chainStep`;
+- both are sound on every valid trace, in the extending form (`kdSource_extends`,
+  `chainStepBranches_extends`); `kdSource` needs the registry fact
+  (`GRuleRegistry.kdFromOutputs`), which the kernel decides once per model: the
+  frontend registers it in the registry's evidence, which is no part of the criteria's
+  data. Every registry of the examples and the tests passes, by evaluation (71 of 71,
+  among them the models over Diffie-Hellman, xor and multisets and those with ground
+  equations), and the evidence of each of the 60 registries the frontend generates
+  records it. That includes the models over multiset union: the fact is about the
+  registry, the reductions read no criterion, and the union deconstruction `d_mun` has
+  the shape of a deconstruction rule;
+- the test proves, by plans written by hand, the secrecy lemma of two models on which
+  `certify` stops at "no source", as Tamarin 1.10.0 verifies them: one that sends a
+  received message on under a key, whose decryption of the wrapped message closes as
+  in Tamarin (the ordering of the chain's step before the logging of the message, then
+  a cycle), and one with asymmetric decryption. It also proves a lemma over every
+  trace by a plan with two chain steps, which the plan checker over every trace checks
+  (`checkLeafPlan_sound_all`): `got_origin` of `chain_origin.spthy`, which mentions
+  `KU`, so that the bridge to non-redundant traces does not apply, and which Tamarin
+  1.10.0 verifies with the same cases;
 - once a step of the context concludes a `KD`, the search has the moves of the
   criteria for it, among its eager moves: it merges the step with another that
   concludes the same `KD`, orders it before a logging of the term's `KU`, whatever
@@ -1090,46 +1120,47 @@ What exists:
   has it in a state, or adds the step that sent the message where the context has
   it as an `In` premise (`Search.orderLogMoves`). On the first model, from the
   context the hand plan has after the chain's step, the search's first move is the
-  plan's (`kdBeforeKu`): the receiving step's node has had the step that sent the
-  message, and its `KU` logged, since it was added. The leaf closes.
+  plan's (`kdBeforeKu`), on terms and on positions alike: the receiving step's node
+  has had the step that sent the message, and its `KU` logged, since it was added. The
+  leaf closes.
 
 What does not exist:
 
-- the search proposes neither reduction. `certify`, `refute` and `chase` are what
-  they were, and a model without derived sources still stops at "no source". The two
+- the search proposes none of the chain reductions. `certify`, `refute` and `chase` are
+  what they were, and a model without derived sources still stops at "no source". The
   reductions are steps for `rstep` and nodes of a plan for `check`. So no search
   reaches a context with a chain's step, and the moves above are taken on contexts
   entered by hand only;
 - no reduction unfolds a whole chain at once, as Tamarin's precomputed sources do: a
   chain of `n` steps is `n` nodes of a plan;
 - over every trace, a plan with chains is checked by hand only: `certify_all_traces`'s
-  search proposes neither reduction, and no tactic takes a plan over every trace (the
-  test enters the goal as `certify_all_traces` does and closes it by the plan with a
-  tactic of its own, through `checkLeafPlan_sound_all`);
-- no condition says when a chain is solved. A leaf with a chain constraint fails the
-  solved check (`Failure.openChain`), whatever was done to the chain, and no trace
-  is built from it;
+  search proposes no chain reduction, and no tactic takes a plan over every trace (the
+  tests enter the goal as `certify_all_traces` does and close it by the plan with a
+  tactic of their own, through `checkLeafPlan_sound_all`);
+- no condition says when a chain is solved. A leaf with a chain constraint of either
+  kind fails the solved check (`Failure.openChain`, `Failure.openChainAt`), whatever was
+  done to the chain, and no trace is built from it;
 - a plan that traces the attacker's knowledge of a fresh name through the rules has
   the case of the rule `pub`, in which one name is sorted both fresh and public.
   Tamarin's unification is sorted and has no such case. Here no closer discharges
   that leaf: the sort closer reads a sort on a term that is no atom, and a head that
-  an equation cannot have. The two plans above leave it open, and `check_open`
-  closes it in Lean's context, where the translation lemma `Leaf.isFresh_isConst`
-  says that no term is both (§4.1); `check` rejects them;
-- the cost in the kernel is measured, and not yet reduced: a context holds about
-  eighteen constraints for a chain of one step, every reduction scans the context,
-  and the plan of the first model (16 nodes) takes six times as many instructions on
-  a context that already holds the steps of ten chains;
-- the chain constraint costs every proof, with or without a chain: the certified
-  proofs of MinimalPSK and of Diffie-Hellman take 2.6% and 2.4% more instructions
-  than before it, with the same plans. The kernel makes 264 and 432 thousand case
-  analyses of a constraint on the two files, and each unfolds a term with one minor
-  premise per constructor of the constraint type (505 nodes with seven
-  constructors, 589 with eight). The position of the constructor in the type does
-  not matter. What would remove the cost is fewer case analyses per scan of a
+  an equation cannot have. The plans above leave it open, and `check_open` closes it
+  in Lean's context, where the translation lemma `Leaf.isFresh_isConst` says that no
+  term is both (§4.1); `check` rejects them;
+- the cost in the kernel of the chain on terms is measured, and not yet reduced: a
+  context holds about eighteen constraints for a chain of one step, every reduction
+  scans the context, and the plan of the first model (16 nodes) takes six times as
+  many instructions on a context that already holds the steps of ten chains;
+- the chain constraints cost every proof, with or without a chain: the certified
+  proofs of MinimalPSK and of Diffie-Hellman took 2.6% and 2.4% more instructions
+  with the chain on terms than before it, with the same plans. The kernel makes 264
+  and 432 thousand case analyses of a constraint on the two files, and each unfolds a
+  term with one minor premise per constructor of the constraint type (505 nodes with
+  seven constructors, 589 with eight). The position of the constructor in the type
+  does not matter. What would remove the cost is fewer case analyses per scan of a
   context, or a constraint type whose rarely read constructors sit under one.
 
-Where the cases of `chainStep` differ from Tamarin's:
+Where the cases of `chainStep` (and `kdChainStep`) differ from Tamarin's:
 
 - Tamarin does not extend a chain that starts at a message variable: it waits until
   the variable has a value. The checker accepts the reduction there, with every
