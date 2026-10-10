@@ -449,7 +449,7 @@ theorem secret : Lemmas.secret := by
 set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 75 nodes, 33 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 77 nodes, 35 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with a second chain for the attacker's `KU` of the long-term
