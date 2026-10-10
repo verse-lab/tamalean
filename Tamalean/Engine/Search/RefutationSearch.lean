@@ -1834,7 +1834,7 @@ one link at a time (`chainStep`).  So `KD` never regresses: a chain is walked fr
 it starts at, and each link reads a smaller term.
 
 These moves come where the search has no other (`rawAttackerMoves`, at the end of
-`acceptedMoves`): a search that succeeds without them takes the moves it took before them, and a
+`acceptedMoves`, after the moves for a leaf that is not yet a trace): a search that succeeds without them takes the moves it took before them, and a
 model whose sources abstract its attacker facts keeps its plans.  A chain, once the context has
 one, is a goal the search solves before every other chase (`chainMoves`), as Tamarin's ranking
 puts chain goals first (`smartRanking`).  A chain whose start is a message variable is no goal:
@@ -3097,9 +3097,9 @@ move that applies the goal's equations (`equationMoves`); then a saturation move
 (`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), and
 then the moves on an equation the variants of a symbol solve (`variantEquationMoves`), come only
 when nothing else is accepted, the chases of last-resort schemas only when none of those is,
-the moves on attacker facts no source abstracts (`rawAttackerMoves`) only when none of those is,
-and the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is
-either. -/
+the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is,
+and the moves on attacker facts no source abstracts (`rawAttackerMoves`) only when none of those
+is either: a search that succeeds without them takes the moves it took before them. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) : List (Reduction Sig × List (Ctx Sig)) :=
@@ -3170,10 +3170,10 @@ def acceptedMoves (registry : GRuleRegistry Sig)
         | [] =>
             match (lastResortMoves registry refs D ctx memo).filterMap accept with
             | [] =>
-                -- an attacker fact no source abstracts, by the rules and by chains
-                match (rawAttackerMoves registry refs D ctx memo).filterMap accept with
                 -- what a leaf with no other move still lacks to be a trace
-                | [] => (completionMoves registry refs ctx memo).filterMap accept
+                match (completionMoves registry refs ctx memo).filterMap accept with
+                -- an attacker fact no source abstracts, by the rules and by chains
+                | [] => (rawAttackerMoves registry refs D ctx memo).filterMap accept
                 | ms => ms
             | ms => ms
         | ms => ms

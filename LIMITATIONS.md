@@ -1133,8 +1133,9 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   variable nothing constrains, a public name, an application the criteria split) by the
   rules that conclude it (`producer` over the registry's rules: the construction rule of its
   head, or a `coerce`), a `KD` premise of a node by a chain (`solvePremise`). These moves come
-  only where the search has no other, after the chases of last-resort schemas: a search that
-  succeeded before takes the moves it took, so no plan of a model with sources changes
+  only where the search has no other, after the chases of last-resort schemas and the moves for
+  a leaf that is not yet a trace: a search that succeeded before takes the moves it took, so no
+  plan changes
   (`certifyStats` on the examples and tests, but for the models without sources: identical);
 - the chains of a context are goals ranked before every other chase, as in Tamarin: the
   receiving node's `Out` premise first (`solvePremise`, by an edge), then the chain's first
@@ -1147,7 +1148,7 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   hash the last-resort bound then withholds);
 - the solved check: every chain has ended, was unfolded, or waits at a message variable
   (`chainSettled`); a `KD` premise into which an edge or a chain leads is explained;
-- `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (75
+- `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (77
   nodes), finds the attacks on `secret_no_escape` and on `secret` of `deep.spthy` and the witness
   of `secret_reachable`, and `certify_all_traces` proves `got_origin` (9 nodes), each as Tamarin
   does (`Test/Checker/Chains.lean`). On the raw sources alone `certify` proves
