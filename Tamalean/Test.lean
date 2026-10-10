@@ -16,6 +16,7 @@ import Tamalean.Test.Checker.OpenEquality
 import Tamalean.Test.Checker.RefutationChecker
 import Tamalean.Test.Checker.RegistryEvidence
 import Tamalean.Test.Checker.SlotClasses
+import Tamalean.Test.Checker.SolveFor
 import Tamalean.Test.Checker.Substitute
 import Tamalean.Test.Checker.TimeGuard
 import Tamalean.Test.DSL.Equalities
@@ -72,6 +73,7 @@ import Tamalean.Test.Sources.MinimalPSKDerived
 import Tamalean.Test.Sources.MultisetSources
 import Tamalean.Test.Sources.SourcesUnderCriteria
 import Tamalean.Test.Spthy.DHExponent
+import Tamalean.Test.Spthy.DHExponentProduct
 import Tamalean.Test.Spthy.DeepDestructors
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Spthy.SpthyReader

@@ -466,6 +466,9 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       -- under which it would read as the term that replaces it
       ("", s!"substitute {pr.pat t} for {(Printer.plain : Printer Sig).pat (.metaVar x)}, which \
         the context defines so")
+  | .solveFor l r x t =>
+      let v := (Printer.plain : Printer Sig).pat (.metaVar x)
+      ("", s!"solve {pr.pat l} = {pr.pat r} for {v}: {v} = {pr.pat t}")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String

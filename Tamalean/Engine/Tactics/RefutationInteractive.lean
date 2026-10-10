@@ -581,6 +581,9 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
         #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc p, ← patE sc q]
   | .substitute x t => do
       return mkAppN (mkConst ``Reduction.substitute) #[sc.sig, termIdE x, ← patE sc t]
+  | .solveFor l r x t => do
+      return mkAppN (mkConst ``Reduction.solveFor)
+        #[sc.sig, ← patE sc l, ← patE sc r, termIdE x, ← patE sc t]
 
 private def namedCloserE : NamedCloser → Expr
   | .clashEquation => mkConst ``NamedCloser.clashEquation

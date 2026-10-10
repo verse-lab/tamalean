@@ -17,7 +17,9 @@ uninterpreted function.  Two kinds of contradiction need the theory:
   atom base is that node unless its exponent is `one` (`dh_exp_atom`), and the integer
   coefficient of a fresh name in a product is the sum of its coefficients in the factors, its
   negation in an inverse, zero in `one` (`dh_coef_*`, the coefficient map of the exponent group,
-  `DHGroup.coef`): so `(g^y₁)^x₁` and `(g^y₂)^x₂` differ when `y₁` is neither `y₂` nor `x₂`.
+  `DHGroup.coef`): so `(g^y₁)^x₁` and `(g^y₂)^x₂` differ when `y₁` is neither `y₂` nor `x₂`, and
+  a fresh name is neither a product of two names nor the inverse of one, which an equation
+  between exponents that has no solution often comes down to.
 
 Everything reads the carrier through one fact, `DHCarrier T exp mult inv one neutral`: the
 carrier is sound for the DH group's equations, normalizes at `exp`, `mult` and `inv` as the DH
@@ -287,6 +289,18 @@ theorem dh_coef_fresh_bounds (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha 
 grind_pattern [tamalean_dh] dh_coef_fresh_bounds =>
   DHCarrier T e m i o n, coef m i o x a, a.IsFresh
 
+/-- …and one only at itself: a fresh name is no product of two names, which have coefficient `1`
+at two atoms. -/
+theorem dh_coef_fresh_one (_hdh : DHCarrier T e m i o n) {a x : Sig.GTerm} (ha : a.IsFresh)
+    (h : coef m i o x a = 1) : a = x := by
+  rcases a with k | c | _
+  · by_contra hx
+    simp [coef, gflat, gcoef, hx] at h
+  · exact ha.elim
+  · exact ha.elim
+
+grind_pattern [tamalean_dh] dh_coef_fresh_one => DHCarrier T e m i o n, coef m i o x a, a.IsFresh
+
 /-- Where the coefficients start: a product's coefficient at a fresh left factor… -/
 theorem dh_coef_seed_l (hdh : DHCarrier T e m i o n) {a b : Sig.GTerm} (_ha : a.IsFresh) :
     coef m i o a (T.normTerm (.func m [a, b])) =
@@ -304,6 +318,14 @@ theorem dh_coef_seed_r (hdh : DHCarrier T e m i o n) {a b : Sig.GTerm} (_hb : b.
 
 grind_pattern [tamalean_dh] dh_coef_seed_r =>
   DHCarrier T e m i o n, T.normTerm (GTerm.func m [a, b]), b.IsFresh
+
+/-- …and at a fresh name under an inverse. -/
+theorem dh_coef_seed_inv (hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (_ha : a.IsFresh) :
+    coef m i o a (T.normTerm (.func i [a])) = - coef m i o a (T.normTerm a) :=
+  dh_coef_inv hdh a a
+
+grind_pattern [tamalean_dh] dh_coef_seed_inv =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func i [a]), a.IsFresh
 
 /-! ## Irreducible exponentiations
 

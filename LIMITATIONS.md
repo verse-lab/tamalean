@@ -145,10 +145,11 @@ What this is not:
   alone. What changes is the node a case records, and which equations a later
   step has to read.
 
-**Unification modulo Diffie-Hellman: the first step only.** An equation whose
-side is an application of a symbol with a table of variants in the carrier is
-solved by two checked reductions (`Engine/Proof/Constraints/Irreducible.lean`),
-not by a unification algorithm:
+**Unification modulo Diffie-Hellman: the first steps only.** An equation whose
+side is an application of a symbol with a table of variants in the carrier, or
+an equation in a group the carrier records, is solved by checked reductions
+(`Engine/Proof/Constraints/Irreducible.lean`,
+`Engine/Proof/Checker/SolveFor.lean`), not by a unification algorithm:
 
 - the split on the variants of the application (`variants`): one case per
   variant of the carrier's table for its symbol (`GTheory.variants`; under
@@ -157,7 +158,15 @@ not by a unification algorithm:
   (`Constraint.irreducible p`: the instance of `p`, with the valuation's values
   normalized first, is a normal form);
 - the decomposition of an equation between two irreducible applications of
-  one symbol into the equations of their arguments (`irreducibleEq`).
+  one symbol into the equations of their arguments (`irreducibleEq`);
+- the solution of an equation in a group the carrier records for a
+  metavariable that occurs in it once, at the group's level, with
+  coefficient `1` or `-1` (`solveFor`; `GTheory.groups`, with the law
+  `SymbolGroup.Law`; under Diffie-Hellman, the exponents, `mult` with `inv`
+  and `one`): `?E·~y = ?F·~x` becomes `?E = ?F·~x·~y⁻¹`, which then is
+  substituted. The equation is replaced by the definition, which implies it
+  back. Tamarin unifies such an equation modulo AC; in a group the unifier is
+  one definition, so this split has one case where Tamarin's may have several.
 
 What this is, and is not:
 
@@ -166,24 +175,38 @@ What this is, and is not:
   Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
   ground layers). It never checks that a case is a unifier: a case that is
   none is unsatisfiable, and stays in the plan until a leaf closes it. The
-  frontend records a table for `exp` only;
+  frontend records a table for `exp` only, and the group of exponents only;
 - **termination of unification is not proved**, and neither is the finite
-  variant property. Every move adds a constraint its context did not have, and
-  a search that does not finish ends out of fuel. The search splits each side
-  of an equation once per path;
-- **equations between exponents stay open**: `e₁ = e₂` over `mult`, `inv` and
-  `one`, which a decomposition or the collapse of a tower leaves, has no move
-  unless every variable in it is a fresh name (`splitAtoms`). The linear moves
-  over the integers (a definition, a change of variables, a root) are not
-  implemented. A leaf with such an equation is not solved, and no trace is
-  built from it: the exists-trace lemma `exec` of `dh.spthy` is still proved
-  by a trace written by hand;
+  variant property. Every move adds a constraint its context did not have, or
+  replaces an equation by a definition, and a search that does not finish
+  ends out of fuel. The search splits each side of an equation once per path;
+- **equations between exponents are solved only for a variable of
+  coefficient `1` or `-1`**. The other linear moves over the integers (a
+  change of variables for other coefficients, a root `z^g = d^g`) are not
+  implemented, so `?x·?x = ~a` stays open unless every variable in it is a
+  fresh name (`splitAtoms`). The search never solves for a variable with a sort
+  (`~x`, `$A`), nor one the definitions identify with such a variable: a fresh
+  name is no product. An equation whose only variables of coefficient `±1` are
+  sorted stays as it is; where it has no solution (`~z = ~x·~y`, `~z = ~x⁻¹`),
+  the coefficients of the exponents refute it in Lean's context
+  (§4.1). Nothing is proved about progress: a leaf with an equation between
+  exponents is not solved, and no trace is built from it. The exists-trace
+  lemma `exec` of `dh.spthy` is still proved by a trace written by hand:
+  `certify` (at fuel 60 and 100) is stuck at a leaf where Bob's fresh exponent
+  is equated with `~x·~y` by a decomposition (no equation in the group is
+  involved). Of its other open leaves, some say that a tower `exp(exp(…), …)`
+  is irreducible, which the search's irreducibility test does not see; some
+  sort a product of fresh names fresh (`~x·~y⁻¹`), which only Lean's context
+  refutes; and some fail the solved check on a fact whose exponent is a
+  solution substituted into a product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z`
+  modulo the theory but not as written: the solved check compares a step's
+  facts with its instance syntactically;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
   it of such a pattern: it names an argument whose instance need not be a
   normal form by a new metavariable;
-- the search proposes the two reductions only where it has no other move, so
+- the search proposes these reductions only where it has no other move, so
   it does not solve the equations of a constraint system first, as Tamarin's
   simplifier does;
 - a leaf with an irreducible application that cannot be one (equal to a term
@@ -1333,7 +1356,7 @@ merges and ordering, the carrier's alien-head and weak freshness laws over
 atoms, sizes), and the lemma set of the registry's theory when the model has
 one (`Leaf.LeafTheory`, which the frontend emits for a model over
 `diffie-hellman`: the tower law, `mult` through `grind`'s AC module, an `exp`
-node over an atom and the coefficients of the exponent group,
+node over an atom, and the coefficients of the exponent group,
 `Tamalean/Theories/DHGroup/Leaves.lean`; over `multiset`: the union through
 the AC module, a union no atom nor other constructor, and the multiplicities
 and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`; and over

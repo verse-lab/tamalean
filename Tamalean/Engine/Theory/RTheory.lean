@@ -71,6 +71,12 @@ structure RTheory (TSig : GTermSignature) where
         V.inTheory isOpaque = true := by
     intro V h
     cases h
+  /-- the groups at symbols the theory has the law for (`GTheory.groups`); a layer of further
+  equations keeps it (`SymbolGroup.Law.of_isNormalizingFor`) -/
+  groups : List (SymbolGroup TSig) := []
+  groups_sound : ∀ G ∈ groups, G.Law (norm top) := by
+    intro G h
+    cases h
 
 namespace RTheory
 
