@@ -3,17 +3,22 @@ import Tamalean.Core.Proof.Constraints.ExpandSound
 /-!
 # Extending a valuation above a context's ceilings
 
-The checker's soundness in the form that **extends the valuation**: from valuations `tv`, `iv`
-under which a context holds, valuations that agree with them below the context's ceilings
-(`ctxTermCeil`, `ctxSlotCeil`) and under which a case holds.  The reductions take their new
-metavariables and slots from the ceilings up, so the extension is what their proofs have in hand.
+The soundness of the checker's reductions is stated in the form that **extends the valuation**:
+from valuations `tv`, `iv` under which a context holds, valuations that agree with them below the
+context's ceilings (`ctxTermCeil`, `ctxSlotCeil`) and under which a case holds.  The reductions
+take their new metavariables and slots from the ceilings up, so the extension is what their proofs
+have in hand.
 
-Along a plan the agreements compose when every case has ceilings at least its context's: a case
-that keeps every constraint of the context does (`ctxTermCeil_le_of_subset`,
-`ctxSlotCeil_le_of_subset`).  `CaseExtends` says both of a case: its ceilings are at least the
-context's, and it holds under valuations that agree with the context's below the context's
-ceilings.  A case with every constraint of the context that holds under the context's own
-valuations is one (`CaseExtends.of_holds`).
+Along a plan the agreements compose when every case has ceilings at least its context's
+(`CaseExtends.trans`): a case that keeps every constraint of the context does
+(`ctxTermCeil_le_of_subset`, `ctxSlotCeil_le_of_subset`).  `CaseExtends` says both of a case: its
+ceilings are at least the context's, and it holds under valuations that agree with the context's
+below the context's ceilings.  A case with every constraint of the context that holds under the
+context's own valuations is one (`CaseExtends.of_holds`).
+
+That a realized context has a realized case, which is what a refutation needs of a reduction, is a
+corollary: a case in the extending form is realized (`CaseExtends.realized`,
+`realized_of_caseExtends`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -142,6 +147,37 @@ theorem CaseExtends.cons_agree {registry : GRuleRegistry Sig} {dt : GDetailedTra
     CaseExtends registry dt π ctx tv iv (c :: ctx) :=
   CaseExtends.append_agree (new := [c]) henv htv hiv fun x hx => by
     rw [List.mem_singleton.mp hx]; exact h
+
+/-- **Two extensions compose**: a case in the extending form of a context whose ceilings are at
+least the root's, under valuations that agree with the root's below the root's ceilings, is in
+the extending form of the root. -/
+theorem CaseExtends.trans {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx ctx' ctx'' : Ctx Sig} {tv tv₁ : Sig.TermValuation} {iv iv₁ : TimeValuation}
+    (hT : ctxTermCeil ctx ≤ ctxTermCeil ctx') (hS : ctxSlotCeil ctx ≤ ctxSlotCeil ctx')
+    (htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv₁ m = tv m)
+    (hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv₁ x = iv x)
+    (h : CaseExtends registry dt π ctx' tv₁ iv₁ ctx'') :
+    CaseExtends registry dt π ctx tv iv ctx'' := by
+  obtain ⟨hT', hS', tv₂, iv₂, htv₂, hiv₂, hholds⟩ := h
+  exact ⟨Nat.le_trans hT hT', Nat.le_trans hS hS', tv₂, iv₂,
+    fun m hm => (htv₂ m (Nat.lt_of_lt_of_le hm hT)).trans (htv m hm),
+    fun x hx => (hiv₂ x (Nat.lt_of_lt_of_le hx hS)).trans (hiv x hx), hholds⟩
+
+/-- **A case in the extending form is realized**, with the trace's provider assignment. -/
+theorem CaseExtends.realized {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx ctx' : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
+    (h : CaseExtends registry dt π ctx tv iv ctx') : CtxRealized registry dt ctx' :=
+  let ⟨_, _, tv', iv', _, _, h⟩ := h
+  ⟨tv', iv', π, hπ, h⟩
+
+/-- **A reduction with a case in the extending form has a realized case**: the soundness of a
+reduction as a refutation reads it. -/
+theorem realized_of_caseExtends {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {ctxs : List (Ctx Sig)} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hπ : Providers dt π) (h : ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx') :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨ctx', hmem, h⟩ := h
+  ⟨ctx', hmem, h.realized hπ⟩
 
 /-- The slot `⟨ctxSlotCeil ctx⟩`, set to `j`, leaves every slot below the ceiling alone. -/
 theorem set_ceil_agree (ctx : Ctx Sig) (iv : TimeValuation) (j : Nat) :

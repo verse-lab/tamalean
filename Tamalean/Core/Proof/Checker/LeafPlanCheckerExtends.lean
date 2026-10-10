@@ -52,21 +52,6 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- **Two extensions compose**: a case in the extending form of a context whose ceilings are at
-least the root's, under valuations that agree with the root's below the root's ceilings, is in
-the extending form of the root. -/
-theorem CaseExtends.trans {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    {ctx ctx' ctx'' : Ctx Sig} {tv tv₁ : Sig.TermValuation} {iv iv₁ : TimeValuation}
-    (hT : ctxTermCeil ctx ≤ ctxTermCeil ctx') (hS : ctxSlotCeil ctx ≤ ctxSlotCeil ctx')
-    (htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv₁ m = tv m)
-    (hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv₁ x = iv x)
-    (h : CaseExtends registry dt π ctx' tv₁ iv₁ ctx'') :
-    CaseExtends registry dt π ctx tv iv ctx'' := by
-  obtain ⟨hT', hS', tv₂, iv₂, htv₂, hiv₂, hholds⟩ := h
-  exact ⟨Nat.le_trans hT hT', Nat.le_trans hS hS', tv₂, iv₂,
-    fun m hm => (htv₂ m (Nat.lt_of_lt_of_le hm hT)).trans (htv m hm),
-    fun x hx => (hiv₂ x (Nat.lt_of_lt_of_le hx hS)).trans (hiv x hx), hholds⟩
-
 section Extends
 
 variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]

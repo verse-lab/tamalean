@@ -1,5 +1,5 @@
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Checker.Extending
+import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # The checker's reductions, in the extending form: the arms that keep the valuation
