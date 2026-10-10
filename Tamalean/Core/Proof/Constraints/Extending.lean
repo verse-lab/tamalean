@@ -54,6 +54,36 @@ theorem ctxSlotCeil_le_of_subset {ctx ctx' : Ctx Sig} (h : ∀ c ∈ ctx, c ∈ 
     ctxSlotCeil ctx ≤ ctxSlotCeil ctx' :=
   ctxSlotCeil_le_of fun c hc _ hs => slot_lt_ctxSlotCeil (h c hc) hs
 
+/-! ## A supply that bounds a context -/
+
+/-- A supply above every metavariable and every slot of a context bounds it. -/
+theorem Supply.Bounds.of_lt {next : Supply} {ctx : Ctx Sig}
+    (hT : ∀ c ∈ ctx, ∀ m ∈ c.termMetas, m.val < next.term)
+    (hS : ∀ c ∈ ctx, ∀ s ∈ c.timeMetas, s.val < next.slot) : next.Bounds ctx :=
+  ⟨ctxTermCeil_le_of hT, ctxSlotCeil_le_of hS⟩
+
+/-- A metavariable of the expansion is below a supply that bounds the context. -/
+theorem Supply.Bounds.term_lt_expand {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {c : Constraint Sig} (hc : c ∈ ctx.expand) {m : TermMetaId} (hm : m ∈ c.termMetas) :
+    m.val < next.term :=
+  Nat.lt_of_lt_of_le (le_ctxTermCeil_of_mem_expand hc hm) hnext.1
+
+/-- A slot of the expansion is below a supply that bounds the context. -/
+theorem Supply.Bounds.slot_lt_expand {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {c : Constraint Sig} (hc : c ∈ ctx.expand) {s : TimeMetaId} (hs : s ∈ c.timeMetas) :
+    s.val < next.slot :=
+  Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil_expand hc hs) hnext.2
+
+/-- **A supply that bounds a context bounds its source view**: the constraints of the source view
+are those of the context and of its expansion. -/
+theorem Supply.Bounds.sourceView {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) :
+    next.Bounds ctx.sourceView :=
+  .of_lt
+    (fun _ hc _ hm =>
+      (Ctx.mem_sourceView hc).elim (hnext.term_lt_expand · hm) (hnext.term_lt · hm))
+    (fun _ hc _ hs =>
+      (Ctx.mem_sourceView hc).elim (hnext.slot_lt_expand · hs) (hnext.slot_lt · hs))
+
 /-- **A case that holds under the context's valuations extends them**: with the same ones. -/
 theorem extends_of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx ctx' : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}

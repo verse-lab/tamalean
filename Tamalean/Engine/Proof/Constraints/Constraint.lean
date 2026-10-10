@@ -2,13 +2,20 @@ import Tamalean.Engine.Normalized.ConstraintLanguage
 import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
-# The ceilings of a refutation context
+# The ceilings of a refutation context, and the supply of new names
 
-The first slot and the first term meta a context leaves unused (`ctxSlotCeil`,
-`ctxTermCeil`), from which reductions take fresh ones.  The constraints themselves, and what
-they mean on a trace, are in `ConstraintLanguage.lean`.
+The first slot and the first term meta a context leaves unused (`ctxSlotCeil`, `ctxTermCeil`).
+The constraints themselves, and what they mean on a trace, are in `ConstraintLanguage.lean`.
 
-The proofs about these definitions are in `ConstraintSound.lean`.
+A reduction does not scan its context for them.  It takes its new slots and metavariables from a
+**supply** (`Supply`): the next of each, which the plan checker carries down a plan.  A case of a
+reduction is a context with its supply (`Supply × Ctx Sig`): the supply of the reduction's
+context, raised above the names of what the case adds (`Supply.case`), so it only grows, and a
+name stays taken when its last occurrence leaves the context.  Every slot and metavariable of a
+context is below its supply (`Supply.Bounds`, in the proof library).  The ceilings are what the
+supply is at the root of a plan (`Supply.ofCtx`), and what that invariant is stated with.
+
+The proofs about these definitions are in `ConstraintSound.lean` and `Extending.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -23,5 +30,34 @@ def ctxSlotCeil (ctx : Ctx Sig) : Nat :=
 
 def ctxTermCeil (ctx : Ctx Sig) : Nat :=
   metaCeil (ctx.flatMap Constraint.termMetas)
+
+/-- **A supply of new names**: the next term metavariable and the next slot.  A reduction takes
+its new names from the supply of its context, from these two up, and gives each of its cases the
+supply after it. -/
+structure Supply where
+  /-- The next term metavariable. -/
+  term : Nat
+  /-- The next slot. -/
+  slot : Nat
+  deriving DecidableEq, Repr, Inhabited
+
+/-- **The supply of a context by itself**: its ceilings.  What the supply is at the root of a
+plan, and for one reduction checked on a context: there the context is scanned, once. -/
+def Supply.ofCtx (ctx : Ctx Sig) : Supply :=
+  ⟨ctxTermCeil ctx, ctxSlotCeil ctx⟩
+
+/-- The supply raised above the names of the constraints `new`. -/
+def Supply.over (next : Supply) (new : Ctx Sig) : Supply :=
+  ⟨max next.term (ctxTermCeil new), max next.slot (ctxSlotCeil new)⟩
+
+/-- **The case that adds `new` to the context `ctx`**, whose supply is `next`: `new` in front of
+`ctx`, with the supply raised above the names of `new`.  Only `new` is scanned; where `next` is
+the ceilings of `ctx`, the case's supply is the ceilings of the case. -/
+def Supply.case (next : Supply) (new ctx : Ctx Sig) : Supply × Ctx Sig :=
+  (next.over new, new ++ ctx)
+
+/-- The contexts of a reduction's cases, without their supplies. -/
+def caseCtxs (cases : List (Supply × Ctx Sig)) : List (Ctx Sig) :=
+  cases.map Prod.snd
 
 end Tamalean.Core.Refutation.Checker
