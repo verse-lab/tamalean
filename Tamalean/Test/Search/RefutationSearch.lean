@@ -22,15 +22,20 @@ variable {Sig : GProtocolSignature}
 
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
 from the interpreted search measured 14% slower on MinimalPSK), on the context's expansion
-(`readCtx`); if the checker's closer changes, this stops being `rfl`. -/
+(`readCtx`), and the sort conflict, which no reflected closer reads and Lean's automation closes
+(`sortConflict`); if the checker's closer changes, this stops being `rfl`. -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    leafCloses registry ctx = Checker.checkCloserT registry (readCtx ctx) .contra := rfl
+    leafCloses registry ctx =
+      (Checker.checkCloserT registry (readCtx ctx) .contra || sortConflict registry (readCtx ctx)) :=
+  rfl
 
 /-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, on the
-context's expansion. -/
+context's expansion, and the sort conflict. -/
 example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     (leafCloses registry ctx || patternCloses D ctx) =
-      Checker.checkCloserR registry D (readCtx ctx) := rfl
+      (Checker.checkCloserR registry D (readCtx ctx) || sortConflict registry (readCtx ctx)) := by
+  simp only [leafCloses, patternCloses, Checker.checkCloserR, Checker.checkCloserT]
+  cases sortConflict registry (readCtx ctx) <;> simp
 
 /-! ## Collisions of fresh values -/
 

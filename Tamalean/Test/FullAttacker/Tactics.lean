@@ -492,16 +492,19 @@ open Tamalean.Test.FullAttacker.StuckTerm
 
 -- `fails_with` leaves the goal as it is, by design
 set_option linter.unusedTactic false in
-/-- `certify` finds no trace, and says why that is no answer for the full attacker; the trace by
-hand, which the kernel checks against the full registry, proves the lemma. -/
+/-- `certify` proves that no trace of the registry's attacker satisfies the formula, and says why
+that is no answer for the full attacker; the trace by hand, which the kernel checks against the
+full registry, proves the lemma. -/
 example : ModuloTheory.Sat registry.withDestructorConstructions
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.and (.action (.ProtoAction .Got [.metaVar ⟨0⟩]) ⟨0⟩)
       (.mEq (.metaVar ⟨0⟩)
         (.func .sdec [.concrete (.const "a"), .concrete (.const "b")]))))) := by
-  fails_with "The search ran against the registry's attacker, and the bridge to the full \
-    attacker does not apply (a term of its formula applies the destructor `sdec`, and against the \
-    full attacker such a term can be stuck): a trace in which the attacker applies a destructor \
-    may still be a witness.\n(supply the trace by hand with `witness w`.)" certify
+  fails_with "certify: no trace of the registry's attacker can satisfy the formula: the search \
+    found a proof of its negation.  That says nothing about the full attacker, which also applies \
+    destructors: the bridge to it does not apply (a term of its formula applies the destructor \
+    `sdec`, and against the full attacker such a term can be stuck), so a trace in which the \
+    attacker applies a destructor may still satisfy the formula.  A trace can be supplied with \
+    `witness w`." certify
   witness stuckTrace
 
 end StuckTerm

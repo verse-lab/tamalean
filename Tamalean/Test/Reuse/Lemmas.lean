@@ -26,9 +26,9 @@ ordered lemmas are so restated in `Tamalean/Test/FullAttacker/Frontend.lean`
 (`secrecy_K_ordered`, `secrecy_K_ordered_honest`); `first_message_KU`, whose consequent says that
 the attacker knows the key, has no such restatement.
 
-* Nonce secrecy proves a corollary with no sources at all: `certify using []` alone fails on the
-  first attacker fact (`KU(senc(pair($1, ?2), ?7))` has no source); with the lemma the plan has
-  four steps.
+* Nonce secrecy proves a corollary with no sources at all: with the lemma the plan has four
+  steps; `certify using []` alone proves it too, by solving the attacker's knowledge by the rules
+  and by chains.
 * `secrecy_KU`, whose guard is two actions (`Secret(A, B, s) @ #i & KU(s) @ #j`), proves nonce
   secrecy itself in seven steps (the search without it takes 88): the branch's `K(s)` becomes a
   logged `KU(s)`, which completes the guard.  `secrecy_KU` is itself found by the search: its
@@ -119,13 +119,20 @@ def secrecy : ReusableLemma registry :=
       CertifiedProofs.nonce_secrecy)
 
 set_option maxRecDepth 8000 in
-/-- A leaked secret implies a reveal, from nonce secrecy alone; without the lemma the search
-has no source for the attacker's knowledge. -/
+/-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  fail_if_success certify using []
   certify using [] with [secrecy]
+
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 1000000 in
+/-- Without the lemma, on the raw sources alone, the search proves it too: it solves the
+attacker's knowledge by the rules and by chains. -/
+theorem leak_needs_reveal_raw :
+    tamarinProperty
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+  certify using []
 
 set_option maxRecDepth 8000 in
 /-- The same lemma, seeded by hand before the search takes over. -/

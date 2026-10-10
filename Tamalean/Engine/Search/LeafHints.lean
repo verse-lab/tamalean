@@ -22,7 +22,8 @@ leaf in Lean's context too.
 
 * a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
-  closers, the occurs check, the test on irreducible applications (`irreducibleClash`), and,
+  closers, the occurs check, the test on irreducible applications (`irreducibleClash`), a term
+  sorted both fresh and public (`sortConflict`, which the kernel has no closer for), and,
   where the carrier is constructor-structural (a destructor layer over a free base, whose normal
   forms of the terms the checker sees are constructor trees) or the theory has a lemma set for
   Lean's context, the three that compare terms modulo the theory;
@@ -80,6 +81,7 @@ inductive SearchCloser where
   | adjacent
   | occurs
   | irreducible
+  | sortConflict
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
 
@@ -104,6 +106,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ct
   | .adjacent => Checker.adjacentClash ctx
   | .occurs => Checker.occursClash registry ctx
   | .irreducible => Checker.irreducibleClash registry ctx
+  | .sortConflict => Search.sortConflict registry ctx
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p ctx
@@ -123,6 +126,7 @@ def SearchCloser.name : SearchCloser → String
   | .adjacent => "adjacentClash"
   | .occurs => "occursClash"
   | .irreducible => "irreducibleClash"
+  | .sortConflict => "a term sorted fresh and public"
   | .pattern k => s!"forbidden pattern {k}"
 
 /-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the
@@ -196,11 +200,12 @@ def SearchCloser.inLean (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c
   | .pattern _ => false
   | _ => true
 
-/-- The first test, in the leaf closer's order and then the criteria's patterns, that `ok` admits
-and that closes `ctx`. -/
+/-- The first test, in the leaf closer's order, then the sort conflict, then the criteria's
+patterns, that `ok` admits and that closes `ctx`. -/
 def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (ok : SearchCloser → Bool) : Option SearchCloser :=
-  (closerOrder ++ (List.range D.patterns.length).map SearchCloser.pattern).find? fun c =>
+  (closerOrder ++ [SearchCloser.sortConflict] ++ (List.range D.patterns.length).map SearchCloser.pattern).find?
+    fun c =>
     ok c && c.holds registry D ctx
 
 /-- **The oracle**: the hint of a leaf `ctx`, with the test that judges it closed: in Lean's

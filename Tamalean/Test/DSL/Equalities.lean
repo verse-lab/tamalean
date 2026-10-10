@@ -172,12 +172,12 @@ def secrecyKUEq : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU_eq)
 
 set_option maxRecDepth 8000 in
-/-- With no sources at all the search stops at the first attacker fact; seeded, the lemma's
-guard matches once the branch's `K(s)` is logged as `KU(s)`, and its filter holds. -/
+/-- With no sources at all, seeded, the lemma's guard matches once the branch's `K(s)` is logged
+as `KU(s)`, and its filter holds.  (Without it the search proves the corollary too, by the rules
+and by chains: `Tamalean.Test.Reuse.Lemmas.leak_needs_reveal_raw`.) -/
 theorem leak_needs_reveal_eq :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  fail_if_success certify using []
   certify using [] with [secrecyKUEq]
 
 set_option maxRecDepth 8000 in
@@ -197,7 +197,7 @@ theorem running_implies_fresh_by_eq_reuse :
       running_implies_fresh_eq)]
 
 -- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in
--- the plan the kernel checks), where the first also fails without it.
+-- the plan the kernel checks).
 open Lean in
 run_meta do
   for n in [``leak_needs_reveal_eq, ``nonce_secrecy_by_eq_reuse,

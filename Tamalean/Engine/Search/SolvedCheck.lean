@@ -80,15 +80,19 @@ Tamarin's counterpart:
    logged at a slot without a step, or for an `In` premise no step concludes) is concluded by a
    step of the leaf, or solved by a source case of the certificate that records a derivation,
    or, for `KU`, trivial: a public name, a message variable that nothing constrains, or an
-   application of a constructor whose arguments' `KU` stand so.  Tamarin: no open `KU` goal
-   (`openGoals`, which leaves out the first two, and a pair, whose components' `KU` it inserts)
-   and no open chain.  The check is laxer than Tamarin in the last: an application of a
-   constructor other than a pair is an open goal there until a rule instance solves it, and here
-   its construction rule is taken for granted where the arguments are derived.  A fact solved
-   only by a case without a derivation is `inexact`: the leaf is unverifiable there.  A chain
-   of the context (`Constraint.kdChain`, `Constraint.chain`) fails the condition as it stands
-   (`openChain`, `openChainAt`): the search does not unfold chains, and the condition under which
-   one is solved is not stated yet.
+   application of a head the criteria split (a transparent constructor, a union) whose
+   arguments' `KU` stand so; a `KD` premise of a step into which the leaf has an edge or a chain
+   is explained by it.  Every chain between two positions (`Constraint.chain`) has ended (the
+   edge from its start to its end), was unfolded (an edge from its start into a step, and the
+   chain from that step), or starts at a message variable after the definitions, which it waits
+   at; otherwise it is open (`openChainAt`).  Tamarin: no open `KU` goal (`openGoals`, which
+   leaves out the first two, and a pair, whose components' `KU` it inserts) and no open chain
+   (a chain from a message variable is none).  An application of another constructor is a goal,
+   which a step of its construction rule, or a `coerce` with a chain, solves, as in Tamarin.  A
+   fact solved only by a case without a derivation is `inexact`: the leaf is unverifiable there.
+   A chain between two terms (`Constraint.kdChain`) fails the condition as it stands
+   (`openChain`): the search does not unfold such chains, and the condition under which one is
+   solved is not stated.
 8. **Formulas.**  A conjunction has both parts in the context, a disjunction one, an
    existential an instance; and no guarded universal has a new instance at a match of its guards
    (`Search.saturationMove?`, from an empty path).  The seeded lemmas are exempt: they hold on
@@ -561,15 +565,15 @@ def recordedStanding (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
 /-- **How `KU r` stands**, `r` given after the definitions: as the leaf records
 (`recordedStanding`), or else trivial: a public name or a variable the leaf sorts public (`pub`);
 a variable it does not sort, which is a name of the attacker's own unless a step takes it; an
-application of a constructor the registry has the construction rule of, whose arguments' `KU`
-stand so (at most `fuel` deep).
+application of a head the criteria split (`split`: a transparent constructor, a union), whose
+arguments' `KU` stand so (at most `fuel` deep).
 
 Tamarin's `openGoals` leaves out the `KU` of a public name, of a message variable, and of a
 pair, whose components' `KU` it inserts.  An application of another constructor it keeps as a
-goal, which its construction rule solves, among others; here the leaf need not have taken that
-case: where the arguments are derived, the construction derives the application from them. -/
-def kuStanding (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Nat → Sig.GTermPattern → Standing
+goal, which its construction rule or a `coerce` with a chain solves, and so does the check: the
+leaf must have taken one of those cases. -/
+def kuStanding (registry : GRuleRegistry Sig) (split : Sig.FunSym → Nat → Bool) (v : View Sig)
+    (ctx : Ctx Sig) (cert : Certificate Sig) : Nat → Sig.GTermPattern → Standing
   | 0, _ => .unexplained
   | fuel + 1, r =>
       match recordedStanding v ctx cert (.KU r) with
@@ -582,19 +586,43 @@ def kuStanding (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig)
               else if v.fresh.contains m || v.taken.any (·.1 == r) then recorded
               else .settled
           | .func f args =>
-              if registry.rules.any (fun R => R.rule = AttackerRules.kuApplyRule Sig f) &&
-                  args.all (fun a => kuStanding registry v ctx cert fuel a matches .settled)
+              if split f args.length &&
+                  registry.rules.any (fun R => R.rule = AttackerRules.kuApplyRule Sig f) &&
+                  args.all (fun a => kuStanding registry split v ctx cert fuel a matches .settled)
               then .settled else recorded
           | _ => recorded
 
-/-- **Attacker facts.**  Tamarin: no open `KU` goal, and no open chain. -/
-def explainedFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Option (Failure Sig) :=
+/-- **A chain is no open goal**: it has ended, an edge from its start to its end; it was unfolded,
+an edge from its start into a premise of a step and the chain from that step's conclusion to its
+end; or its start, the `KD` conclusion of the step at `#s` after the definitions, is a message
+variable, which the leaf sorts neither fresh nor public: Tamarin's `openGoals` leaves out such a
+chain, which waits until the variable has a value. -/
+def chainSettled (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId)
+    (l : Nat) : Bool :=
+  Search.chainUnfolded ctx s k t l ||
+    match v.stepAt s with
+    | some (R, n) =>
+        match (R.rule.conclusions[k]?).map fun C => v.resFact (C.subst n.inst) with
+        | some (.KD (.metaVar m)) => !v.fresh.contains m && !v.pub.contains m.val
+        | _ => false
+    | none => false
+
+/-- **Attacker facts.**  Tamarin: no open `KU` goal, and no open chain.  A `KD` premise of a step
+into which the leaf has an edge or a chain is explained by it; the chain condition is the
+chain's own. -/
+def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+    (ctx : Ctx Sig) (cert : Certificate Sig) : Option (Failure Sig) :=
   let fail := fun (F : GFactPattern Sig) (s : TimeMetaId) (st : Standing) => match st with
     | .settled => none
     | .unexplained => some (Failure.unexplained F s)
     | .inexact case => some (Failure.inexact F s case)
-  let ku := fun (t : Sig.GTermPattern) => kuStanding registry v ctx cert ensureFuel (v.res t)
+  let split := fun (f : Sig.FunSym) (n : Nat) => D.transparent.contains (f, n) || D.unions.contains f
+  let ku := fun (t : Sig.GTermPattern) =>
+    kuStanding registry split v ctx cert ensureFuel (v.res t)
+  -- an edge or a chain into premise `l` of the step at `#s`
+  let linked := fun (s : TimeMetaId) (l : Nat) => ctx.any fun c => match c with
+    | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
+    | _ => false
   -- what the context places in a state, or logs at a slot without a step
   (ctx.findSome? fun c => match c with
     | .factInState (.KU t) s => fail (.KU t) s (ku t)
@@ -603,15 +631,16 @@ def explainedFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Si
         if v.concluded (v.resFact (.In t)) then none else fail (.KU t) s (ku t)
     | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
         if (v.stepAt s).isSome then none else fail (.KU t) s (ku t)
-    -- a chain is an open goal: nothing says yet when one is solved
+    -- a chain between two terms is an open goal: nothing says when one is solved
     | .kdChain t c u s => some (.openChain t c u s)
-    | .chain s k t l => some (.openChainAt s k t l)
+    | .chain s k t l => if chainSettled v ctx s k t l then none else some (.openChainAt s k t l)
     | _ => none).orElse fun _ =>
   -- the premises of the steps
   v.distinctSteps.findSome? fun (s, R, n) =>
-    (R.rule.premises.map (·.subst n.inst)).findSome? fun F => match F with
+    (R.rule.premises.map (·.subst n.inst)).zipIdx.findSome? fun (F, l) => match F with
       | .KU t => fail F s (ku t)
-      | .KD _ => fail F s (recordedStanding v ctx cert (v.resFact F))
+      | .KD _ =>
+          if linked s l then none else fail F s (recordedStanding v ctx cert (v.resFact F))
       | .In t => if v.concluded (v.resFact F) then none else fail (.KU t) s (ku t)
       | _ => none
 
@@ -761,7 +790,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
      fun _ => instanceFailure registry v read,
      fun _ => supplyFailure registry v read raw,
      fun _ => actionFailure v read,
-     fun _ => explainedFailure registry v read cert,
+     fun _ => explainedFailure registry D v read cert,
      fun _ => formulaFailure registry lemmas read,
      fun _ =>
        let r := Resolved.of registry read
