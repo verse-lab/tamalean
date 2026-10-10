@@ -188,60 +188,21 @@ end MinimalExample
 /-! ## Without the derived sources
 
 On the same registry with the raw sources alone — the derived instance overridden by a local
-one — `certify` stops at the attacker's knowledge of a protocol ciphertext, which only a source
-refinement can explain.  The failure says so: it names the attacker fact, resolved through the
-leaf's definitions (the payload is the lemma's `n`, `?4`, the key a fresh value), the step that
-consumes it (the attacker's `isend`, which feeds `R_1_receive`), why no source covers it, and
-the path of moves that led there. -/
+one — `certify` proves the lemma too: the attacker's knowledge of a protocol ciphertext, which no
+source abstracts, is solved by the rules, the `KD` of its `coerce` by a chain from a received
+output, as Tamarin solves it.  The plan is larger than over the derived sources (22 nodes
+there). -/
 
 section RawSources
 
 local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.registry := ⟨[]⟩
 
+set_option maxRecDepth 8000 in
+set_option tamalean.certifyStats true in
 /--
-error: certify: no source for the attacker fact KU(senc(pair($1, ?4), ~?9)) at #5
-  consumed by isend at #5, which feeds R_1_receive at #2
-  no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
-  add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
-  the leaf is not solved: attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step of the leaf concludes it, and no source case solved it
-attack extraction: no trace could be built from this leaf: KU(senc(pair($1, ~4), ~9)) at #6: KU(~9) is not explained: no source case of the leaf derives it
-path from the goal (5 steps):
-  1. decompose ((∀#1. ¬Fresh(?4) @ #1) ∧ (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0))))
-  2. `origin Running` — the step that emitted Running($I, $R, pair($?2, pair($?3, ?4))) → B_2_send at #0
-  3. `chase St_R_1` — case-split the sources of St_R_1($?3, ~?7, $?2, ~?9, ?4) → R_1_receive at #2
-  4. `chase Setup_R` — case-split the sources of Setup_R($?3, ~?7, $?2, ~?9) → Init_B at #7
-  5. `chase Psk` — case-split the sources of Psk($?2, $?3, ~?9) → Register_psk at #9
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #6  KU(senc(pair($1, ?4), ~?9))
-    ⤷ before #5  [KU(senc(pair($1, ?4), ~?9))]
-■ #8  fr
-    actions:  FreshBuiltin(~?7)
-    ⤷ before #7  [Fr(~?7)]
-■ #10  fr
-    actions:  FreshBuiltin(~?9)
-    ⤷ before #9  [Fr(~?9)]
-■ #5  isend
-    consumes: KU(senc(pair($1, ?4), ~?9))
-    actions:  K(senc(pair($1, ?4), ~?9))
-    ⤷ before #2  [In(senc(pair($1, ?4), ~?9))]
-■ #9  Register_psk
-    consumes: Fr(~?9)
-    ⤷ before #7  [Psk($?2, $?3, ~?9)]
-■ #7  Init_B
-    consumes: Fr(~?7), Psk($?2, $?3, ~?9)
-    ⤷ before #2  [Setup_R($?3, ~?7, $?2, ~?9)]
-■ #2  R_1_receive
-    consumes: Setup_R($?3, ~?7, $?2, ~?9), In(senc(pair($1, ?4), ~?9))
-    ⤷ before #0  [St_R_1($?3, ~?7, $?2, ~?9, ?4)]
-■ #0  B_2_send
-    consumes: St_R_1($?3, ~?7, $?2, ~?9, ?4)
-    actions:  Secret($?3, $?2, ?4), Running($I, $R, pair($?2, pair($?3, ?4))), Commit($R, $I, pair($?2, pair($?3, ?4))), Honest($?3), Honest($?2)
-constraints: (∀#1. ¬Fresh(?4) @ #1); (∀?5. (∀#1. (¬Reveal(?5) @ #1 ∨ ¬Honest(?5) @ #0)))
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+info: certify: plan of 72 nodes, 36 leaves (32 closed in Lean's context, 4 by a reflected closer: forbidden pattern 1 ×4), 1 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
   certify
 

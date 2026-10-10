@@ -15,12 +15,13 @@ deconstruction steps that starts at the `KD` a received output gives (`solvePrem
 `solveChain`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`).  Both checkers, over every
 trace and over non-redundant traces, have the constraint (`Constraint.kdChain`) and the two
 reductions (`Reduction.kdSource`, `Reduction.kdChainStep`,
-`Tamalean/Engine/Proof/Checker/KdChains.lean`).  The search proposes neither: here they are
+`Tamalean/Engine/Proof/Checker/KdChains.lean`).  The search proposes neither (it unfolds the
+chains between two positions, `Constraint.chain`, `Test/Checker/Chains.lean`): here they are
 applied by hand.
 
 Two small Tamarin models, each read from its `.spthy` file, on which the derived sources
 decline (a received message forwarded below a constructor; a decryption key that is no argument
-of its ciphertext), so that `certify` stops at "no source" on both:
+of its ciphertext), so that `certify` solves their attacker facts by the rules and by chains:
 
 * `chain_wrapped.spthy`: `Wrap` sends `senc(x, k)` for a received `x`.  Tamarin 1.10.0 verifies
   `secret`; with `--open-chains=0`, which keeps the chains in the proof, the branch of `Wrap` is
@@ -58,8 +59,8 @@ What is checked here:
   and the move of that branch after the chain's step is the one the search takes there;
 * **the one leaf no closer of the checker discharges**: the case of the rule `pub` for the
   attacker's knowledge of a fresh name, where one name is sorted both fresh and public.
-  Tamarin's unification is sorted, so it has no such case.  No closer of the search closes that
-  leaf, and `check_open` closes it in Lean's context: `grind`'s translation lemma
+  Tamarin's unification is sorted, so it has no such case.  The search judges that leaf closed
+  (`Search.sortConflict`), and Lean's automation closes it: `grind`'s translation lemma
   `Leaf.isFresh_isConst` says that no term is both;
 * **the solved check**: a context with a chain is not solved;
 * **a lemma over every trace**, by a plan written by hand that unfolds a chain:
@@ -511,12 +512,11 @@ no closer of the search closes: the name is fresh, as `Sec` took it, and public,
 theorem secret : Lemmas.secret := by
   check_open secretPlan
 
-/-- `check`, which takes only leaves the search judges closed, refuses the plan with that leaf. -/
-example : True := by
-  fail_if_success
-    have : Lemmas.secret := by
-      check secretPlan
-  trivial
+/-- `check`, which takes only leaves the search judges closed, takes the plan too: the search
+judges the leaf of `pub` closed, one name sorted fresh and public (`Search.sortConflict`), and
+Lean's automation closes it there. -/
+example : Lemmas.secret := by
+  check secretPlan
 
 /-- The plan's shape: fourteen nodes, two of them chain steps. -/
 example : Search.planRender secretPlan =
@@ -524,21 +524,11 @@ example : Search.planRender secretPlan =
       splitEq → freshUnique [] | kdChainStep → kdBeforeKu → •] | • | freshUnique []]" := by
   decide +kernel
 
-set_option maxRecDepth 8000 in
-/-- **`certify` does not prove it**: the model has no derived sources (the output of `Wrap` has
-a message variable where a deconstruction reaches), and the search does not solve an attacker
-fact through the rules, nor propose the chain reductions.  It stops at "no source for the
-attacker fact `KU(~?0)`". -/
-example : True := by
-  fail_if_success
-    have : Lemmas.secret := by
-      certify
-  trivial
-
 /-! ### The branch of `Wrap`, by the search's moves
 
-The search proposes neither `kdSource` nor `kdChainStep`, so it does not reach the branch.  From
-the context the plan has there, after the chain's step, its move is the plan's: the step
+The search proposes neither `kdSource` nor `kdChainStep`: it unfolds the chains between two
+positions (`Test/Checker/Chains.lean`, where `certify` proves `secret`).  From the context the
+plan has there, after the chain's step, its move is the plan's: the step
 concludes `KD(?2)`, of the message variable `Wrap` received, whose sending step and `KU` action
 `Wrap`'s node has had since it was added (the exploitation of its premises, as in Tamarin), and
 the search orders the chain's step before that logging (`kdBeforeKu`): the first move it
@@ -554,10 +544,10 @@ private def seed : Ctx S :=
   [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
    .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
 
--- The plan is one for that root: given its explicit leaves, it leaves one leaf that no closer
--- of the search closes, the leaf of `pub`.
+-- The plan is one for that root: given its explicit leaves, a closer of the search closes each,
+-- the leaf of `pub` too, a name sorted fresh and public.
 #guard (Search.leafPlanData registry refs D seed secretPlan true).toOption.map
-  (fun d => (d.reasons.filter (·.isNone)).length) == some 1
+  (fun d => (d.reasons.filter (·.isNone)).length) == some 0
 
 /-- The case `k` of the reduction `r` at `ctx`. -/
 private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
@@ -799,15 +789,6 @@ name that `pub` says is public (`Leaf.isFresh_isConst`). -/
 theorem secret : Lemmas.secret := by
   check_open secretPlan
 
-set_option maxRecDepth 8000 in
-/-- **`certify` does not prove it** either: no derived sources (the key of `kd_adec` is no
-argument of its carrier), and it stops at "no source for the attacker fact `KU(~?1)`". -/
-example : True := by
-  fail_if_success
-    have : Lemmas.secret := by
-      certify
-  trivial
-
 end ChainAenc
 
 /-! ## A lemma over every trace
@@ -916,13 +897,6 @@ example : Search.planRender gotOriginPlan =
     "decomposeFormula → actionOrigin → producer [kdSource → producer [kdChainStep [] | \
       kdChainStep → kdChainStep → •] | • | •]" := by
   decide +kernel
-
-/-- **`certify_all_traces` does not prove it**: its search proposes no chain reduction. -/
-example : True := by
-  fail_if_success
-    have : ModuloTheory.Holds registry gotOriginFormula := by
-      certify_all_traces
-  trivial
 
 end ChainOrigin
 
