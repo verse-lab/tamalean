@@ -1,0 +1,534 @@
+import Tamalean.Test.Checker.KdChains
+
+/-!
+# Chains between two positions
+
+The chain constraint between two positions of nodes (`Constraint.chain s k t l`): the `KD`
+conclusion `k` of the step at `#s` reaches the `KD` premise `l` of the step at `#t` through edges,
+each as the trace's provider assignment says, and deconstruction steps (`DeconPath`).  Tamarin's
+chain goal.  `solvePremise` on a `KD` premise adds one, from the conclusion of a new node of
+`irecv`, and `chainStep s k t l` unfolds its first link (`KdChains.lean`).
+
+On the three models of `KdChains.lean`, by the kernel:
+
+* **`solvePremise` on a `KD` premise**: the one case, pinned, and through the expansion; without
+  the registry fact the premise has the cases of the rules that conclude `KD`, as any premise;
+  the checker over every trace has the same case;
+* **`chainStep`'s cases**, pinned: the chain ends, an edge and the equation of its two terms, or
+  its first link goes into the `KD` premise of a step of `kd_sdec`, whose parameters are bound to
+  the parts of the chain's start; the start is read after the context's definitions; no case
+  ends a chain whose two terms the theory tells apart; refused without the chain, without the
+  nodes, or at a position that is no `KD`; the same over every trace, with no registry fact;
+* **the criteria on a chain's steps**: the ordering of a deconstruction before a construction
+  and the fresh-names pattern read the conclusion of the step `chainStep` adds;
+* **the cases against the trace**: the attack on `secret_no_escape` of `chain_aenc.spthy`
+  realizes the case of `solvePremise` and the case of `chainStep` for `kd_adec`, under valuations
+  and a provider assignment written by hand (`Witness.realizesB`, which walks a chain back along
+  the provider assignment), and not with the chain's start at the reception of the key;
+* **the three hand plans of `KdChains.lean` restated** with chains between positions: `secret` of
+  `chain_wrapped.spthy` and of `chain_aenc.spthy` over non-redundant traces, `got_origin` of
+  `chain_origin.spthy` over every trace, with the same cases and the same open leaves; the
+  search's move after the chain's step of `Wrap` is the plan's;
+* **in Lean's context**: a chain orders its two ends;
+* **the solved check**: a context with a chain is not solved;
+* the axioms.
+-/
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.Interactive Tamalean.Core.Witness
+
+namespace Tamalean.Test.Checker.Chains
+
+open Tamalean.Test.Checker.KdChains
+
+namespace ChainWrapped
+
+open Tamalean.Test.Checker.KdChains.ChainWrapped
+
+private abbrev S := protocolSig
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+private abbrev D : CriteriaData S := criteria.checkerData
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+
+/-- The registry's evidence without the fact that only `irecv` and deconstruction rules conclude
+`KD`. -/
+@[instance_reducible]
+private def noFact : RegistryEvidence registry where
+  __ := registryEvidence
+  kdFromOutputs := false
+  kdFromOutputs_sound := nofun
+
+/-- `kd_sdec`, the deconstruction rule of `sdec(senc(m, k), k) = m`. -/
+private def kdSdec : GLawfulProtocolRule S := AttackerRules.kdApply S sdecAxiom
+
+/-! ## `solvePremise` on a `KD` premise -/
+
+/-- A `coerce` of `?0` at `#0`: its premise `KD(?0)`. -/
+private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [mv 0]⟩]
+
+/-- **The one case**: a node of `irecv` at the fresh slot `#1`, which receives the fresh message
+`?1` and concludes `KD(?1)`, recorded next to it, and the chain from that conclusion to the
+premise of the `coerce`. -/
+example : checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0) =
+    some [[.node ⟨1⟩ ⟨AttackerRules.irecv S, [mv 1]⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩,
+      .chain ⟨1⟩ 0 ⟨0⟩ 0] ++ coerceCtx] := by
+  decide +kernel
+
+/-- Through the expansion: the receiving step's rule, its premise `Out(?1)`, a goal, its
+conclusion, and the chain followed by the ordering of its two ends. -/
+example : (checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0)).map
+    (·.map Ctx.expand) =
+    some [[.ruleAt (AttackerRules.irecv S) ⟨1⟩, .factInState (.Out (mv 1)) ⟨1⟩,
+      .premiseAt (.Out (mv 1)) ⟨1⟩, .conclusionAt (.KD (mv 1)) ⟨1⟩, .chain ⟨1⟩ 0 ⟨0⟩ 0,
+      Constraint.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩,
+      .factInState (.KD (mv 0)) ⟨0⟩, .premiseAt (.KD (mv 0)) ⟨0⟩]] := by
+  decide +kernel
+
+/-- **Without the registry fact**, the premise has the cases of every rule that concludes a `KD`:
+`irecv` and the three deconstruction rules, each a node with the edge from its conclusion, as any
+premise has (the regress Tamarin avoids with the chain). -/
+example : (@checkReductionR S registry noFact [] D coerceCtx (.solvePremise ⟨0⟩ 0)).map
+    (·.length) = some 4 := by
+  decide +kernel
+
+/-- **The checker over every trace has it too**, with the same case. -/
+example : checkReduction registry [] coerceCtx (.solvePremise ⟨0⟩ 0) =
+    checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0) := by decide +kernel
+
+/-! ## `chainStep` -/
+
+/-- A node of `irecv` at `#0` that receives `senc(?0, ?1)`, a `coerce` of `?2` at `#1`, and the
+chain from the conclusion of the first to the premise of the second. -/
+private def chainCtx : Ctx S :=
+  [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [sencP (mv 0) (mv 1)]⟩,
+   .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 2]⟩]
+
+/-- **The cases**: the chain ends, the edge from the conclusion of `#0` to the premise of `#1`
+with the equation of their two terms; or its first link goes into the `KD` premise of `kd_sdec`
+at the fresh slot `#2`, a node whose parameters are bound to the parts of the chain's start, the
+message to `?0` and the key to `?1`, with no equation.  The step concludes `KD(?0)`, recorded
+next to the node, logs its key's `KU(?1)` before it, at `#5` (the exploitation of its premises),
+and the chain goes on from its conclusion.  The projections `kd_fst` and `kd_snd` are no case:
+their `KD` premise is a pair. -/
+example : checkReductionR registry [] D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+    some [[.edge ⟨0⟩ 0 ⟨1⟩ 0, Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2)] ++ chainCtx,
+      [.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩, .conclusionAt (.KD (mv 0)) ⟨2⟩,
+        .observed (.KU (mv 1)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩, .chain ⟨2⟩ 0 ⟨1⟩ 0] ++
+        chainCtx] := by
+  decide +kernel
+
+/-- The same chain, from a node that receives `?3`, with the equation `?3 = senc(?0, ?1)`. -/
+private def definedChainCtx : Ctx S :=
+  [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [mv 3]⟩,
+   .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 2]⟩, Constraint.eqTerm (mv 3) (sencP (mv 0) (mv 1))]
+
+/-- **The start is read after the context's definitions**: the cases are those of the chain from
+`KD(senc(?0, ?1))`, and the node of `kd_sdec` is the same. -/
+example : checkReductionR registry [] D definedChainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+    some [[.edge ⟨0⟩ 0 ⟨1⟩ 0, Constraint.eqTerm (sencP (mv 0) (mv 1)) (mv 2)] ++ definedChainCtx,
+      [.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩, .conclusionAt (.KD (mv 0)) ⟨2⟩,
+        .observed (.KU (mv 1)) ⟨5⟩, Constraint.ltIdx ⟨5⟩ ⟨2⟩, .chain ⟨2⟩ 0 ⟨1⟩ 0] ++
+        definedChainCtx] := by
+  decide +kernel
+
+/-- **A chain whose two terms the theory tells apart does not end**: from a ciphertext to a pair,
+only `kd_sdec` is a case. -/
+example : (checkReductionR registry [] D
+    [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [sencP (mv 0) (mv 1)]⟩,
+     .node ⟨1⟩ ⟨AttackerRules.coerce S, [.func .pair [mv 2, mv 3]]⟩]
+    (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map (·.map (·.take 2)) =
+    some [[.edge ⟨0⟩ 0 ⟨2⟩ 0, .node ⟨2⟩ ⟨kdSdec, [mv 0, mv 1]⟩]] := by
+  decide +kernel
+
+/-- **A chain from a message variable**: the checker accepts the step, with every deconstruction
+rule as a case next to the one in which the chain ends; Tamarin waits until the variable has a
+value. -/
+example : (checkReductionR registry [] D
+    [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [mv 0]⟩,
+     .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 1]⟩]
+    (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map (·.length) = some 4 := by
+  decide +kernel
+
+/-- **Refused** without the chain, without a node at either end, and at a position that is no
+`KD`: conclusion `1` of `irecv` does not exist, and premise `0` of `irecv` is an `Out`. -/
+example : checkReductionR registry [] D chainCtx.tail (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
+  decide +kernel
+example : checkReductionR registry [] D (chainCtx.take 2) (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
+  decide +kernel
+example : checkReductionR registry [] D
+    [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 2]⟩]
+    (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) = none := by
+  decide +kernel
+example : checkReductionR registry [] D (.chain ⟨0⟩ 1 ⟨1⟩ 0 :: chainCtx)
+    (.chainStep ⟨0⟩ 1 ⟨1⟩ 0) = none := by
+  decide +kernel
+example : checkReductionR registry [] D (.chain ⟨1⟩ 0 ⟨0⟩ 0 :: chainCtx)
+    (.chainStep ⟨1⟩ 0 ⟨0⟩ 0) = none := by
+  decide +kernel
+
+/-- **The checker over every trace** takes the step with the same cases, and the step needs no
+fact about the registry. -/
+example : checkReduction registry [] chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+    checkReductionR registry [] D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
+example : @checkReduction S registry noFact [] chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+    checkReduction registry [] chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
+
+/-! ## The criteria on a chain's steps -/
+
+/-- The case of `kd_sdec`: the step at `#2` concludes `KD(?0)`. -/
+private def oneStep : Ctx S :=
+  ((checkReductionR registry [] D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).getD []).getD 1 []
+
+/-- **The ordering**: with `KU(?0)` logged at `#9`, the step that concludes its `KD` comes before
+the logging. -/
+example : checkReductionR registry [] D (Constraint.observed (.KU (mv 0)) ⟨9⟩ :: oneStep)
+      (.kdBeforeKu (mv 0) ⟨2⟩ ⟨9⟩) =
+    some [Constraint.ltIdx ⟨2⟩ ⟨9⟩ :: Constraint.observed (.KU (mv 0)) ⟨9⟩ :: oneStep] := by
+  decide +kernel
+
+/-- A public constant. -/
+private def cP : S.GTermPattern := .concrete (.const "c")
+
+/-- **The fresh-names pattern** reads the step's conclusion: a step that concludes `KD('c')` is
+in no trace the criteria keep. -/
+example : checkCloserR registry D (((checkReductionR registry [] D
+    [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [sencP cP (mv 0)]⟩,
+     .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 1]⟩]
+    (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).getD []).getD 1 []) = true := by
+  decide +kernel
+
+/-! ## `secret` -/
+
+/-- **The plan**, with the cases of `KdChains.lean`'s, the chain between positions:
+
+* `coerce`: its premise `KD(~s)` is reached by a chain from a received output (`solvePremise` on
+  it), sent by `Setup` or by `Wrap` (`solvePremise` on the receiving node's `Out`).
+  - `Setup` sent a fresh key: the chain can only end there (`chainStep`, one case), and two rules
+    take one fresh name;
+  - `Wrap` sent `senc(x, k)`: the chain's first link goes into `kd_sdec` (`chainStep`, one case),
+    which concludes `KD(x)`; it comes before the logging of `KU(x)` that `Wrap`'s premise
+    `In(x)` had (`kdBeforeKu`), and the orderings have a cycle.
+* `pub`, closed in Lean's context; the attacker's fresh name, taken by `Sec` too. -/
+def secretPlan : Plan S :=
+  .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))) [
+  .reduce (.consumes (.K (mv 0)) (.KU (mv 0)) 1) [
+  .reduce (.actionOrigin (.ProtoAction .Secret [mv 0])) [
+  .reduce (.producer (.KU (mv 0))) [
+    -- `coerce`
+    .reduce (.solvePremise ⟨4⟩ 0) [
+    .reduce (.solvePremise ⟨5⟩ 0) [
+      -- `Setup`
+      .reduce (.chainStep ⟨5⟩ 0 ⟨4⟩ 0) [
+      .reduce (.splitEq ⟨1⟩ ⟨0⟩) [
+      .reduce (.freshUnique (mv 0)) []]],
+      -- `Wrap`
+      .reduce (.chainStep ⟨5⟩ 0 ⟨4⟩ 0) [
+      .reduce (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) [
+      .close .contra]]]],
+    -- `pub`
+    .close .contra,
+    -- `gen_fresh`
+    .reduce (.freshUnique (mv 0)) []]]]]
+
+set_option maxRecDepth 8000 in
+/-- **`secret`**, by the plan on chains between positions. -/
+theorem secret : Lemmas.secret := by
+  check_open secretPlan
+
+/-- The plan's shape: fourteen nodes, two of them chain steps, as the plan on terms. -/
+example : Search.planRender secretPlan =
+    "openExistsAction → consumes → actionOrigin → producer [solvePremise → solvePremise \
+      [chainStep → splitEq → freshUnique [] | chainStep → kdBeforeKu → •] | • | \
+      freshUnique []]" := by
+  decide +kernel
+
+private abbrev refs : List (SourceRefinement registry) := DefaultSources.sources
+
+/-- The root of `secret`'s refutation, as `check` enters it. -/
+private def seed : Ctx S :=
+  [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
+   .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
+
+-- Given its explicit leaves, the plan leaves the one leaf of `pub` that no closer of the search
+-- closes, as the plan on terms.
+#guard (Search.leafPlanData registry refs D seed secretPlan true).toOption.map
+  (fun d => (d.reasons.filter (·.isNone)).length) == some 1
+
+/-- The case `k` of the reduction `r` at `ctx`. -/
+private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
+  ((checkReductionPrunedR registry refs D ctx r).getD []).getD k []
+
+/-- The context of the branch of `Wrap`, after the chain's step. -/
+private def wrapBranch : Ctx S :=
+  ([(.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩))), 0),
+    (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
+    (.producer (.KU (mv 0)), 0), (.solvePremise ⟨4⟩ 0, 0), (.solvePremise ⟨5⟩ 0, 1),
+    (.chainStep ⟨5⟩ 0 ⟨4⟩ 0, 0)] : List (Reduction S × Nat)).foldl
+    (fun ctx rk => caseOf ctx rk.1 rk.2) seed
+
+-- the step of `kd_sdec` at `#9`, fed by the receiving step at `#5`, and the chain on from it
+#guard wrapBranch.contains (.node ⟨9⟩ ⟨kdSdec, [mv 2, mv 3]⟩)
+#guard wrapBranch.contains (.edge ⟨5⟩ 0 ⟨9⟩ 0)
+#guard wrapBranch.contains (.chain ⟨9⟩ 0 ⟨4⟩ 0)
+#guard wrapBranch.contains (.conclusionAt (.KD (mv 2)) ⟨9⟩)
+
+-- **The search's first move there is the plan's**, free: the ordering of the step before the
+-- logging of `KU(?2)` at `#8`, which closes the leaf
+#guard match Search.acceptedMoves registry refs D wrapBranch {} with
+  | (r, [_]) :: _ => Search.reductionTag r == "kdBeforeKu" &&
+      ({} : Search.Memo S).freeStep registry wrapBranch r
+  | _ => false
+#guard Search.leafCloses registry (caseOf wrapBranch (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) 0)
+
+/-! ## The solved check -/
+
+/-- A context with a chain between two positions is not solved: no condition says yet when a
+chain is. -/
+example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
+    matches some (.openChainAt ..)) = true := by decide +kernel
+
+end ChainWrapped
+
+namespace ChainAenc
+
+open Tamalean.Test.Checker.KdChains.ChainAenc
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+private abbrev D : CriteriaData S := criteria.checkerData
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+
+/-! ## The cases against the trace -/
+
+private def ltk : Term := .fresh 0
+private def n : Term := .fresh 1
+private def a : Term := .const "A"
+private def pkA : Term := .func .pk [ltk]
+private def c : Term := .func .aenc [n, pkA]
+
+/-- The attack on `secret_no_escape`, as in `KdChains.lean`. -/
+private def attack : List (StepD S) := ofNamed registry
+  [("fr", [ltk]), ("Register", [ltk, a]), ("fr", [n]), ("Send", [n, a, pkA]),
+   ("Reveal", [a, ltk]), ("irecv", [ltk]), ("coerce", [ltk]), ("irecv", [c]),
+   ("kd_adec", [n, ltk]), ("coerce", [n]), ("isend", [n])]
+
+/-- The `coerce` of `?0` at `#0`: on the attack, of the secret at step 9. -/
+private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [mv 0]⟩]
+
+/-- The case of `solvePremise` on its premise, and of it the case of `chainStep` for `kd_adec`
+(the first after the one in which the chain ends). -/
+private def sourced : Ctx S :=
+  ((checkReductionR registry [] D coerceCtx (.solvePremise ⟨0⟩ 0)).getD []).headD []
+private def stepped : Ctx S :=
+  ((checkReductionR registry [] D sourced (.chainStep ⟨1⟩ 0 ⟨0⟩ 0)).getD []).getD 1 []
+
+example : stepped.contains (.edge ⟨1⟩ 0 ⟨2⟩ 0) = true ∧
+    stepped.contains (.chain ⟨2⟩ 0 ⟨0⟩ 0) = true := by decide +kernel
+
+/-- The valuations: the secret; the ciphertext received (the new metavariable of `solvePremise`)
+at step 7 (its new slot); the parameters of `kd_adec`, the secret and the key, at step 8, whose
+`KU` the `coerce` at step 6 logs (the slot `#5` of its logging).  The provider assignment: the
+conclusion of step 8 supplies the premise of the `coerce` at step 9, and the conclusion of step 7
+the `KD` premise of step 8. -/
+private def r : Realization S :=
+  { terms := [(⟨0⟩, n), (⟨1⟩, c), (⟨2⟩, n), (⟨3⟩, ltk)]
+    times := [(⟨0⟩, 9), (⟨1⟩, 7), (⟨2⟩, 8), (⟨5⟩, 6)]
+    providers := [((9, 0), (8, 0)), ((8, 0), (7, 0))] }
+
+/-- **The attack realizes the case of `solvePremise`**: the receiving step and the chain from its
+conclusion, through the step of `kd_adec`, to the premise of the `coerce`… -/
+example : realizesB registry attack r.tv r.iv r.π sourced = true := by decide +kernel
+
+/-- **…and the case of `chainStep`**: the edge into the decryption step, its node with its key
+logged before it, and the chain from its conclusion, which is an edge. -/
+example : realizesB registry attack r.tv r.iv r.π stepped = true := by decide +kernel
+
+/-- With the receiving step at the reception of the key, the trace does not realize the case: no
+chain leads from the key to the secret. -/
+example : realizesB registry attack r.tv (fun s => if s = ⟨1⟩ then 5 else r.iv s) r.π sourced =
+    false := by decide +kernel
+
+/-- Nor without the provider assignment: a chain's links are edges, and the assignment names
+none. -/
+example : realizesB registry attack r.tv r.iv (fun _ _ => none) sourced = false := by
+  decide +kernel
+
+/-! ## `secret` -/
+
+/-- **The plan**, with the cases of `KdChains.lean`'s, the chains between positions.  The
+`KD(~n)` of the `coerce` is reached by a chain from an output (`solvePremise` on it, then on the
+receiving node's `Out`):
+
+* of `Register`, a public key: no deconstruction applies, and it is no fresh name (`chainStep`, no
+  case);
+* of `Reveal`, a long-term key, which `Register` made fresh (`solvePremise` on `!Ltk`): the chain
+  ends there, so the key is `~n`, and two rules take one fresh name;
+* of `Send`, `aenc(n', pkB')`: the chain's first link goes into `kd_adec`, with a key `KU(sk)`,
+  and then ends: `n'` is `~n`, so the two `Send` are one step, and `sk` is the long-term key of
+  the `Secret`'s agent.  Its `KU` comes from a `coerce`, `pub` or the attacker's own fresh name
+  again, and the `KD` of the `coerce` from an output, with the same three cases: the last two end
+  at `Reveal(A)`, which the lemma excludes, and at a fresh name `Send` and `Register` both take. -/
+def secretPlan : Plan S :=
+  .reduce (.decomposeFormula (.and (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))
+    (.allT ⟨1⟩ (.atom false (.action (.ProtoAction .Reveal [mv 0]) ⟨1⟩))))) [
+  .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))) [
+  .reduce (.consumes (.K (mv 1)) (.KU (mv 1)) 2) [
+  .reduce (.actionOrigin (.ProtoAction .Secret [mv 0, mv 1])) [
+  .reduce (.producer (.ProtoFact .Pk [mv 0, mv 4])) [
+  .reduce (.producer (.KU (mv 1))) [
+    -- `coerce`
+    .reduce (.solvePremise ⟨6⟩ 0) [
+    .reduce (.solvePremise ⟨7⟩ 0) [
+      -- `Register`
+      .reduce (.chainStep ⟨7⟩ 0 ⟨6⟩ 0) [],
+      -- `Reveal`
+      .reduce (.solvePremise ⟨8⟩ 0) [
+      .reduce (.chainStep ⟨7⟩ 0 ⟨6⟩ 0) [
+      .reduce (.splitEq ⟨6⟩ ⟨1⟩) [
+      .reduce (.freshUnique (mv 1)) []]]],
+      -- `Send`
+      .reduce (.chainStep ⟨7⟩ 0 ⟨6⟩ 0) [
+      .reduce (.chainStep ⟨10⟩ 0 ⟨6⟩ 0) [
+      .reduce (.splitEq ⟨7⟩ ⟨1⟩) [
+      .reduce (.freshUnique (mv 1)) [
+      .reduce (.instanceEq ⟨0⟩ ⟨8⟩) [
+      .reduce (.decomposeTermEq (mv 4) (mv 9)) [
+      .reduce (.rewriteFact (.KU (mv 11)) (mv 11) (mv 5)) [
+      .reduce (.producer (.KU (mv 5))) [
+        -- `coerce`
+        .reduce (.solvePremise ⟨14⟩ 0) [
+        .reduce (.solvePremise ⟨15⟩ 0) [
+          -- `Register`
+          .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [],
+          -- `Reveal`
+          .reduce (.solvePremise ⟨16⟩ 0) [
+          .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [
+          .reduce (.splitEq ⟨12⟩ ⟨5⟩) [
+          .reduce (.freshUnique (mv 5)) [
+          .reduce (.instanceEq ⟨4⟩ ⟨17⟩) [
+          .close .contra]]]]],
+          -- `Send`
+          .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [
+          .reduce (.chainStep ⟨18⟩ 0 ⟨14⟩ 0) [
+          .reduce (.splitEq ⟨13⟩ ⟨5⟩) [
+          .reduce (.freshUnique (mv 5)) []]]]]],
+        -- `pub`
+        .close .contra,
+        -- `gen_fresh`
+        .reduce (.freshUnique (mv 5)) []]]]]]]]]]],
+    -- `pub`
+    .close .contra,
+    -- `gen_fresh`
+    .reduce (.freshUnique (mv 1)) []]]]]]]
+
+set_option maxRecDepth 8000 in
+/-- **`secret`**, by the plan on chains between positions; the two leaves of `pub` are closed in
+Lean's context, as for the plan on terms. -/
+theorem secret : Lemmas.secret := by
+  check_open secretPlan
+
+end ChainAenc
+
+namespace ChainOrigin
+
+open Tamalean.Test.Checker.KdChains.ChainOrigin
+
+private abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def hP (t : S.GTermPattern) : S.GTermPattern := .func .h [t]
+
+/-- **The plan**, with the cases of `KdChains.lean`'s, the chains between positions: the
+`KD(h(?0))` of the `coerce` is reached by a chain from an output of `Setup`, a fresh key, from
+which no chain leads to a hash (`chainStep`, no case), or of `Send`, `senc(h(~s), k)`, whose
+first link goes into `kd_sdec` and which then ends at `h(~s)`, so `~s` is `?0`, sent before. -/
+def gotOriginPlan : Plan S :=
+  .reduce (.decomposeFormula (.and
+      (.allT ⟨1⟩ (.or (.atom false (.action (.ProtoAction .Sent [mv 0]) ⟨1⟩))
+        (.atom false (.tLt ⟨1⟩ ⟨0⟩))))
+      (.allT ⟨1⟩ (.or (.atom false (.action (.KU (mv 0)) ⟨1⟩))
+        (.atom false (.tLt ⟨1⟩ ⟨0⟩)))))) [
+  .reduce (.actionOrigin (.ProtoAction .Got [hP (mv 0)])) [
+  .reduce (.producer (.KU (hP (mv 0)))) [
+    -- `coerce`
+    .reduce (.solvePremise ⟨4⟩ 0) [
+    .reduce (.solvePremise ⟨5⟩ 0) [
+      -- `Setup`
+      .reduce (.chainStep ⟨5⟩ 0 ⟨4⟩ 0) [],
+      -- `Send`
+      .reduce (.chainStep ⟨5⟩ 0 ⟨4⟩ 0) [
+      .reduce (.chainStep ⟨8⟩ 0 ⟨4⟩ 0) [
+      .close .contra]]]],
+    -- `pub`
+    .close .contra,
+    -- `ku_h`
+    .close .contra]]]
+
+/-- **`got_origin`, over every trace of the registry's attacker**, by the plan on chains between
+positions, checked by the plan checker with the data of no criteria. -/
+theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
+  run_tac enterSeedOverEveryTrace
+  close_over_every_trace gotOriginPlan
+
+end ChainOrigin
+
+/-! ## In Lean's context -/
+
+/-- **A chain orders its two ends**, as a realized leaf states it. -/
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {nv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    {s t : TimeMetaId} {k l : Nat} (h : Leaf.realC registry dt nv iv π (.chain s k t l)) :
+    iv s < iv t := by
+  simp only [Leaf.realC] at h
+  grind
+
+/-! ## Axioms -/
+
+-- Lean's axioms only.
+run_meta do
+  for thm in [``ChainWrapped.secret, ``ChainAenc.secret, ``ChainOrigin.got_origin,
+      ``Tamalean.Core.deconPath_of_premise, ``Tamalean.Core.DeconPath.snoc,
+      ``Tamalean.Core.Witness.deconPath_of_pathB,
+      ``Tamalean.Core.Refutation.Checker.Constraint.holds_of_holdsB,
+      ``Tamalean.Core.Refutation.Checker.kdPremiseBranch_extends,
+      ``Tamalean.Core.Refutation.Checker.chainStepAtBranches_extends,
+      ``Tamalean.Core.Refutation.Checker.checkChainStepAtReduction_sound,
+      ``Tamalean.Core.Refutation.Checker.solvePremise_sound,
+      ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound,
+      ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all] do
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
+
+/--
+info: 'Tamalean.Core.deconPath_of_premise' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms deconPath_of_premise
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.kdPremiseBranch_extends' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms kdPremiseBranch_extends
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.chainStepAtBranches_extends' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms chainStepAtBranches_extends
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkChainStepAtReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkChainStepAtReduction_sound
+
+end Tamalean.Test.Checker.Chains
