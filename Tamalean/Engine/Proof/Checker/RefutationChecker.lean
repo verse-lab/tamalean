@@ -18,6 +18,7 @@ import Tamalean.Engine.Proof.Checker.Exploit
 import Tamalean.Engine.Proof.Checker.KdChains
 import Tamalean.Engine.Proof.Checker.NodeBinding
 import Tamalean.Engine.Proof.Checker.Substitute
+import Tamalean.Engine.Proof.Checker.SolveFor
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Engine.Syntax.Formula
@@ -848,6 +849,8 @@ def checkReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry
   | .irreducibleEq l r p q => checkIrreducibleEqReduction registry ctx l r p q
   -- a definition of the context, substituted (`Substitute.lean`)
   | .substitute x t => checkSubstituteReduction registry ctx x t
+  -- an equation in a group, solved for a metavariable (`SolveFor.lean`)
+  | .solveFor l r x t => checkSolveForReduction registry ctx l r x t
 
 /-- A message-universal negative action can refute an observed action when the
 negative pattern uses no term meta other than its bound message variable and

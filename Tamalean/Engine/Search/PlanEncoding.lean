@@ -138,6 +138,7 @@ inductive RedD where
   | variants (l r : PatD)
   | irreducibleEq (l r p q : PatD)
   | substitute (x : Nat) (t : PatD)
+  | solveFor (l r : PatD) (x : Nat) (t : PatD)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -273,6 +274,9 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
       let x ← encPat Sig l; let y ← encPat Sig r; let u ← encPat Sig p; let v ← encPat Sig q
       some (.irreducibleEq x y u v)
   | .substitute x t => (encPat Sig t).map (.substitute x.val ·)
+  | .solveFor l r x t => do
+      let a ← encPat Sig l; let b ← encPat Sig r; let u ← encPat Sig t
+      some (.solveFor a b x.val u)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula

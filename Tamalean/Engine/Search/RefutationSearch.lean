@@ -3002,6 +3002,7 @@ def reductionTag : Reduction Sig → String
   | .variants _ _ => "variants"
   | .irreducibleEq _ _ _ _ => "irreducibleEq"
   | .substitute _ _ => "substitute"
+  | .solveFor _ _ _ _ => "solveFor"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -3162,6 +3163,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .variants l r => .variants (rp l) (rp r)
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)
   | .substitute y u => .substitute (rm y) (rp u)
+  | .solveFor l r y u => .solveFor (rp l) (rp r) (rm y) (rp u)
   | .instanceEq s u => .instanceEq s u
   | .splitNotBefore i j => .splitNotBefore i j
   | .nodeEq s u => .nodeEq s u

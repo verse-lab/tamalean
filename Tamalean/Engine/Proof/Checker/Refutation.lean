@@ -359,6 +359,15 @@ inductive Reduction (Sig : GProtocolSignature) where
   the rest of the constraint system (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`).
   Sound on every trace, for every carrier. -/
   | substitute (x : TermMetaId) (t : Sig.GTermPattern)
+  /-- **Solve an equation in a group for a metavariable**: the context has the equation `l = r`,
+  in either orientation, `?x` does not occur in `t`, and `?x · t⁻¹` and `l · r⁻¹` are equal modulo
+  the theory in a group the carrier records (`GTheory.groups`), compared as open terms (`openEq`).
+  One case: the context with the equation replaced by the definition `?x = t`, which implies it
+  back (`Checker.checkSolveForReduction`).  A metavariable with coefficient `-1` in `l · r⁻¹` is
+  solved from the equation named the other way round.  Tamarin unifies an equation between
+  exponents modulo AC after its variants; in a group the unifier is this one definition.  Sound
+  on every trace, for every carrier and every group it records with its law. -/
+  | solveFor (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose
