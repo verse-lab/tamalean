@@ -17,7 +17,10 @@ uninterpreted function.  Two kinds of contradiction need the theory:
   atom base is that node unless its exponent is `one` (`dh_exp_atom`), and the integer
   coefficient of a fresh name in a product is the sum of its coefficients in the factors, its
   negation in an inverse, zero in `one` (`dh_coef_*`, the coefficient map of the exponent group,
-  `DHGroup.coef`): so `(g^y₁)^x₁` and `(g^y₂)^x₂` differ when `y₁` is neither `y₂` nor `x₂`.
+  `DHGroup.coef`): so `(g^y₁)^x₁` and `(g^y₂)^x₂` differ when `y₁` is neither `y₂` nor `x₂`;
+  and the degree of an exponent, the sum of its coefficients (`dh_deg_*`, `DHGroup.deg`): so a
+  fresh name is neither a product of two names nor an inverse, which an equation between
+  exponents that has no solution often comes down to.
 
 Everything reads the carrier through one fact, `DHCarrier T exp mult inv one neutral`: the
 carrier is sound for the DH group's equations, normalizes at `exp`, `mult` and `inv` as the DH
@@ -304,6 +307,52 @@ theorem dh_coef_seed_r (hdh : DHCarrier T e m i o n) {a b : Sig.GTerm} (_hb : b.
 
 grind_pattern [tamalean_dh] dh_coef_seed_r =>
   DHCarrier T e m i o n, T.normTerm (GTerm.func m [a, b]), b.IsFresh
+
+/-- …and at a fresh name under an inverse. -/
+theorem dh_coef_seed_inv (hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (_ha : a.IsFresh) :
+    coef m i o a (T.normTerm (.func i [a])) = - coef m i o a (T.normTerm a) :=
+  dh_coef_inv hdh a a
+
+grind_pattern [tamalean_dh] dh_coef_seed_inv =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func i [a]), a.IsFresh
+
+/-! ### Degrees
+
+The degree of a group expression is the sum of its coefficients (`DHGroup.deg`): a fresh name has
+degree `1`, a product the sum of its factors' degrees, an inverse the negated degree, `one`
+degree `0`.  Linear arithmetic over it refutes an equation between exponents of different degrees
+with no case split on which names are one: a fresh name is no product of two names, nor the
+inverse of one (`~z = ~x·~y`, `~z = ~x⁻¹`). -/
+
+/-- The degree of a product is the sum of the degrees of its factors. -/
+theorem dh_deg_mul (hdh : DHCarrier T e m i o n) (a b : Sig.GTerm) :
+    deg m i o (T.normTerm (.func m [a, b])) = deg m i o (T.normTerm a) + deg m i o (T.normTerm b) := by
+  rw [hdh.mul_eq, deg_gmul]
+
+grind_pattern [tamalean_dh] dh_deg_mul => DHCarrier T e m i o n, T.normTerm (GTerm.func m [a, b])
+
+/-- …of an inverse, the negated degree. -/
+theorem dh_deg_inv (hdh : DHCarrier T e m i o n) (a : Sig.GTerm) :
+    deg m i o (T.normTerm (.func i [a])) = - deg m i o (T.normTerm a) := by
+  rw [hdh.inv_eq, deg_ginv]
+
+grind_pattern [tamalean_dh] dh_deg_inv => DHCarrier T e m i o n, T.normTerm (GTerm.func i [a])
+
+/-- …of `one`, zero. -/
+theorem dh_deg_one (_hdh : DHCarrier T e m i o n) : deg m i o (.func o [] : Sig.GTerm) = 0 :=
+  deg_one
+
+grind_pattern [tamalean_dh] dh_deg_one => DHCarrier T e m i o n, deg m i o (GTerm.func o [])
+
+/-- …of a fresh name, one. -/
+theorem dh_deg_fresh (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh) :
+    deg m i o a = 1 := by
+  rcases a with k | c | _
+  · exact deg_fresh k
+  · exact ha.elim
+  · exact ha.elim
+
+grind_pattern [tamalean_dh] dh_deg_fresh => DHCarrier T e m i o n, deg m i o a, a.IsFresh
 
 /-! ## Irreducible exponentiations
 
