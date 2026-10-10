@@ -1,5 +1,5 @@
 import Tamalean.Engine.Proof.Checker.Rename
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerExtends
+import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 
 /-!
 # Renaming a leaf at a use: the proofs
