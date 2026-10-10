@@ -1,0 +1,20 @@
+theory SpthyLemmaComments
+begin
+
+rule Start:
+  [ Fr(~n) ] --[ Start(~n) ]-> [ Out(~n) ]
+
+/* Comments in every position Tamarin allows in a lemma.  Inside the formula a comment may
+   hold a `"`, which does not end the formula. */
+lemma /* before the name */ once // after the name
+  /* before the colon */ : /* after the colon */
+  " /* at the start, "quoted" */ All n #i #j. // a line comment, "quoted"
+    Start(n) @ i /* nested /* "inner" */ comment */ & Start(n) @ j
+    ==> #i = #j // at the end "
+  " // after the formula
+
+lemma started: // before the quantifier
+  exists-trace /* between the quantifier and the formula */
+  "Ex n #i. Start(n) @ i /* before the closing quote */"
+
+end

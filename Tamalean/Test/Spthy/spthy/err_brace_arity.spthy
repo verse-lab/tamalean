@@ -1,0 +1,6 @@
+theory ErrBraceArity
+begin
+functions: h/1
+// only a binary symbol has a brace form; Tamarin rejects this
+rule R: [ Fr(~m), Fr(~k) ] --> [ Out(h{~m}~k) ]
+end

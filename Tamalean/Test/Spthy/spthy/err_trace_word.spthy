@@ -1,0 +1,6 @@
+theory ErrTraceWord
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n) ]-> [ Out(~n) ]
+// `exists-trace` is one word in Tamarin; a comment inside it is an error there
+lemma started: exists-/* no */trace "Ex n #i. Start(n) @ i"
+end
