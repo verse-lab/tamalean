@@ -627,6 +627,10 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   gated := groundTop_gated B G hB hG
   variants := B.variants
   variants_sound := fun _ h => groundTop_variants B G hB hG h
+  groups := B.groups
+  groups_sound := fun A h => (B.groups_sound A h).of_isNormalizingFor
+    (Normalization.isNormalizingFor B.cert)
+    (Normalization.isNormalizingFor (groundTop_cert B G hB hG)) (List.subset_append_left _ _)
 
 theorem withGround_equations :
     (RTheory.withGround B G hB hG).equations = B.equations ++ G.equations := by

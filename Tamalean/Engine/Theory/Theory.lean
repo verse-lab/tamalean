@@ -4,6 +4,7 @@ import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Theory.NormalizationSpec
 import Tamalean.Engine.Theory.FreshSubst
 import Tamalean.Engine.Theory.Variants
+import Tamalean.Engine.Theory.Groups
 
 /-!
 # A protocol's equational theory, as the semantics will consume it
@@ -211,6 +212,14 @@ structure GTheory (Sig : GProtocolSignature) where
   variants : List (SymbolVariants Sig.toGTermSignature) := []
   variants_sound : ∀ V ∈ variants, V.Cover normTerm := by
     intro V h
+    cases h
+  /-- **The groups at symbols.**  The groups the carrier has the law for (`SymbolGroup.Law`):
+  for each, its operation, its inverse and its unit.  The checker solves an equation in such a
+  group for a metavariable that occurs in it once, with coefficient `1` or `-1`
+  (`Reduction.solveFor`).  Defaults to none, which asks the carrier for nothing. -/
+  groups : List (SymbolGroup Sig.toGTermSignature) := []
+  groups_sound : ∀ G ∈ groups, G.Law normTerm := by
+    intro G h
     cases h
 
 namespace GTheory

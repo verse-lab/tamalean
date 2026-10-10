@@ -87,6 +87,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
       exact R.alienHead_sound hA f args hf g bs h hg
   variants := R.variants
   variants_sound := fun V h => (R.variants_sound V h).1
+  groups := R.groups
+  groups_sound := R.groups_sound
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
     (ofRTheory R).freshSafe = false := rfl

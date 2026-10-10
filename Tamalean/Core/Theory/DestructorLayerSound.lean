@@ -3,6 +3,7 @@ import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Theory.Canon
 import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Core.Theory.GroupsSound
 import Mathlib.Tactic.Set
 
 /-!
@@ -557,6 +558,10 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
   variants := R.variants
   variants_sound := fun _ h => destrTop_variants R D hc hd h
+  groups := R.groups
+  groups_sound := fun G h => (R.groups_sound G h).of_isNormalizingFor
+    (Normalization.isNormalizingFor R.cert)
+    (Normalization.isNormalizingFor (destrTop_cert R D hc hd)) (List.subset_append_left _ _)
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

@@ -962,8 +962,42 @@ theorem normalClosed (inTh : TSig.FunSym → Bool) :
 
 end Variants
 
+/-! ### The group of exponents -/
+
+/-- **The group of exponents**: `mult`, with `inv` and `one`. -/
+def expGroup : SymbolGroup TSig := ⟨S.mult, some S.inv, S.one⟩
+
+/-- **The law of the group of exponents**: the normal forms of `a·a⁻¹` and `one`, of `(a·b⁻¹)·b`
+and `a`, and of `one·a` and `a` agree, by their coefficients (`canon_ext_coef`). -/
+theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
+  have hm : ∀ a b : GTerm TSig, norm (top S) (.func S.mult [a, b]) =
+      gmul S.mult S.inv S.one (norm (top S) a) (norm (top S) b) := by
+    intro a b
+    rw [norm_func]
+    exact top_mult S _ _
+  have hi : ∀ a : GTerm TSig, norm (top S) (.func S.inv [a]) =
+      ginv S.mult S.inv S.one (norm (top S) a) := by
+    intro a
+    rw [norm_func]
+    exact top_inv S _
+  have ho : norm (top S) (.func S.one []) = .func S.one [] := by
+    rw [norm_func]
+    rfl
+  refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_⟩
+  · simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, expGroup, hm, hi, ho]
+    exact canon_ext_coef S (canon_gmul S (canon_norm S a) (canon_ginv S (canon_norm S a)))
+      (canon_one S) fun x => by simp only [coef_gmul, coef_ginv, coef_one]; omega
+  · simp only [SymbolGroup.mulT, SymbolGroup.invT, expGroup, hm, hi]
+    refine canon_ext_coef S (canon_gmul S (canon_gmul S (canon_norm S a)
+      (canon_ginv S (canon_norm S b))) (canon_norm S b)) (canon_norm S a) fun x => ?_
+    simp only [coef_gmul, coef_ginv]
+    omega
+  · simp only [SymbolGroup.mulT, SymbolGroup.unitT, expGroup, hm, ho]
+    exact gmul_one_left_of_canon S (canon_norm S a)
+
 /-- **The DH group as a rewrite theory modulo AC.**  It records the variants of exponentiation
-(`RTheory.variants`, `expVariants`), with their law. -/
+(`RTheory.variants`, `expVariants`), with their law, and the group of exponents
+(`RTheory.groups`, `expGroup`), with its law. -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
   rules := rules S
@@ -982,6 +1016,11 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
       by simp [SymbolVariants.inTheory, expVariants, variantUnitExponent, variantNeutralBase,
         variantCollapse, variantTower, variantIrreducible, Variant.patterns, mv, patInTheory,
         patInTheoryList, opaqueGate]⟩
+  groups := [expGroup S]
+  groups_sound _ h := by
+    rw [List.mem_singleton] at h
+    subst h
+    exact expGroup_law S
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 
