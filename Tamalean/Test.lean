@@ -8,6 +8,7 @@ import Tamalean.Test.Checker.Irreducible
 import Tamalean.Test.Checker.KdChains
 import Tamalean.Test.Checker.LeafReductions
 import Tamalean.Test.Checker.MinimalPSKChecks
+import Tamalean.Test.Checker.NodeBinding
 import Tamalean.Test.Checker.NodeReaders
 import Tamalean.Test.Checker.Nodes
 import Tamalean.Test.Checker.OccursCheck

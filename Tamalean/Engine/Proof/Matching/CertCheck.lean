@@ -61,12 +61,13 @@ The gate is therefore the destructor-free triple *or* that pattern-local conditi
 free theory is argument-wise at every symbol and normalizes to the identity, so the second
 disjunct is `true` there for every query (`certActionGate_free`, `certFactGate_free`) — a
 free model passes exactly as it did under the deleted identity-normalizing flag.
-`certActionGate`/`certFactGate` **are** the gates the reduction checker uses
-(`Refutation.Checker.sharpActionGate`/`sharpFactGate`, `certActionGate_eq`/
-`sharpFactGate_eq` in `RefutationChecker`, by `rfl`), which is also where the disjuncts are
-cashed in; `lineageCoverCheck` (`LineageCheck`) consumes `certFactGate` too.  The checks
-are re-stated here rather than imported because `GRuleRegistry.groundedB` and
-`GTermPattern.argwiseAlong` are defined downstream of this file.
+`consumes` reads `certActionGate` (`actionConsumesFactCheckCS`, `ConsumeBridge`), whose
+disjuncts are cashed in in `RefutationCheckerSound`, and the lineage checks read
+`certFactGate` (`lineageCoverCheck`, `LineageCheck`).  The reductions that add a node for a
+goal read neither: they unify the rule's pattern with the goal (`unifyTerm`, `NodeBinding`),
+which asks nothing of the patterns as wholes.  The checks are re-stated here rather than
+imported because `GRuleRegistry.groundedB` and `GTermPattern.argwiseAlong` are defined
+downstream of this file.
 -/
 
 /-- Variable origination and constructor-only rules for a whole registry.  Definitionally

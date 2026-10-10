@@ -155,20 +155,33 @@ private def hcPat : S.GTermPattern := .func .h [.concrete c]
 /-- A logged `KU(h('c'))` at `#0`. -/
 private def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
 
+/-- The case of `pub`: its parameter has a sort and faces an application, so the unification
+does not bind it (`unifyTerm`).  The node is of a public name `?0`, with the equation
+`?0 = h('c')`. -/
+private def pubCase : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.pub S) fun _ => .metaVar ⟨0⟩),
+    .termCondition (.isConst (.metaVar ⟨0⟩)), .observed (.KU (.metaVar ⟨0⟩)) ⟨0⟩,
+    Constraint.eqTerm (.metaVar ⟨0⟩) hcPat] ++ goalCtx
+
 /-- **Where `KU(h('c'))` came from**: the rules that log a `KU`, each a node at `#0`, with its
 side conditions, its action and its premises exploited: a `coerce` of `KD(h('c'))`, `pub` (of a
-term that is no constant), or `ku_h` from `KU('c')`, logged before it.  `gen_fresh` is no case:
-the `fr` node of its premise `Fr(h('c'))` sorts `h('c')` fresh, and the pruning closes it. -/
+name that is `h('c')`, which is no constant), or `ku_h` from `KU('c')`, logged before it.
+`gen_fresh` is no case: the `fr` node of its premise `Fr(h('c'))` sorts `h('c')` fresh, and the
+pruning closes it. -/
 example : checkReductionPruned registry [] goalCtx (.actionOrigin (.KU hcPat)) =
     some [
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
-      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.pub S) fun _ => hcPat),
-        .termCondition (.isConst hcPat), .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
+      pubCase,
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => .concrete c),
         .observed (.KU hcPat) ⟨0⟩, .observed (.KU (.concrete c)) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] ++
         goalCtx] :=
   rfl
+
+/-- The case of `pub` is not pruned, and the closer of sorts closes it: it reads the public name
+and its equation with a hash. -/
+example : sortedClash registry pubCase.expand = true ∧
+    checkPlan registry [] pubCase (.close .contra) = true := by decide
 
 /-- The `coerce` branch, `KD(h('c'))` in the state before it. -/
 private def coerceCtx : Ctx S :=

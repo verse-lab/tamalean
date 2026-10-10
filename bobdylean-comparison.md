@@ -66,8 +66,10 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
   determinately. Inverting through the message rather than the key needs no enumeration,
   which is exactly what `dh.spthy`'s `types [sources]` lemma tells Tamarin to do, and
   what our source-refinement layer is the mechanism for. The checker never relies on
-  determinacy modulo a theory: where projection would need it, it freshens the rule's
-  parameters and keeps the argument equations (`Tamalean/Test/Theories/DHObstacles.lean`, "How the checker handles
+  determinacy modulo a theory: it unifies a rule's pattern with its goal only as far as
+  every carrier allows (a parameter is bound to the part it faces; an equation of two
+  applications is decomposed only where the carrier normalizes argument-wise), and keeps
+  the other equations (`Tamalean/Test/Theories/DHObstacles.lean`, "How the checker handles
   this"). A signature source derived from the rules (`Tamalean/Examples/DH/SignatureCheck.lean`,
   by `KeyedOrigin`) plays the role of `types`, and all seven `dh.spthy` lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
@@ -109,7 +111,7 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
 | DH: exponent product `*`, inverses, `1` | no | **yes** — `builtins: diffie-hellman` is Tamarin's full theory (`Tamalean/Theories/DHGroup`) |
 | XOR, AC-nilpotent, blind signatures | no | xor (AC with unit and nilpotence) and multiset union yes (`Tamalean/Theories/Xor`, `Tamalean/Theories/Multiset`); blind signatures no |
 | Canonical order for normalization | derived from the representation, lawfulness proved (`DY/ALaCarte/Ordering.lean:97-118`) | position in `TSig.funSymbols`, injectivity proved (`funIdx_inj`, `TermOrderSound.lean`). Was `funName`, which is not injective — fixed 2026-08-20 |
-| E-unification / narrowing / variants | none; all symbolic bytestrings are ground (§2.2) | none; `Unify.lean` is matching + schema freshening |
+| E-unification / narrowing / variants | none; all symbolic bytestrings are ground (§2.2) | none in general: a new node is unified with its goal as far as every carrier allows (`NodeBinding.lean`), and an equation at `exp` is split on the carrier's variants (`Irreducible.lean`) |
 | Terms | ground only | patterns with metavariables — which is *why* normalization does not lift for free |
 
 ### 2.1 Their theory inventory, in full
@@ -257,9 +259,9 @@ Recorded here because both questions come back.
   rule using the finite variant property, so matching modulo E reduces to matching modulo
   AC. For exponent commutativity alone, the E-matcher set is the splittings of a sorted
   exponent list: finite and computable. Same conditions, and our theory satisfies them.
-  No gap in principle. In practice the checker computes no E-matchers: where projection
-  would need one, its reductions freshen the rule parameters and keep the equations, which
-  the closers decide modulo the theory (§1.1).
+  No gap in principle. In practice the checker computes no E-matchers: where the
+  unification of a rule's pattern with its goal would need one, at a symbol of the theory,
+  its reductions keep the equation, which the closers decide modulo the theory (§1.1).
 * **Case-analysis completeness** — for a refutation prover this is a **soundness**
   obligation, not a completeness one, which is a *sharper* requirement than Tamarin's. We
   assume the property fails and derive False by case-splitting on producers; if the

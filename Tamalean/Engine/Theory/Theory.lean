@@ -40,10 +40,13 @@ reasoning modulo the theory reduces to ordinary syntactic reasoning over canonic
 terms.
 
 The exception is valuation recovery by syntactic pattern matching.  That free-algebra
-argument is unsound for non-trivial theories, so the reduction gates read
-`constructorStructural` and `argwise` to decide where it *is* sound; theory-aware
-reductions use normalized evaluation, normalized argument equations, and `clashTerm`
-instead.
+argument is unsound for non-trivial theories, so what relies on it reads
+`constructorStructural` and `argwise` to decide where it *is* sound: the gates of the
+certificate checks (`CertCheck.lean`), the decomposition of an equation (`sharpTermGate`),
+and the unification of a new node with its goal, which decomposes an equation of two
+applications only at such a symbol (`GTheory.splitsAt`, `NodeBinding.lean`) and binds a
+rule's parameter under every theory.  Theory-aware reductions use normalized evaluation,
+normalized argument equations, and `clashTerm` instead.
 
 The proofs about these definitions are in `TheorySound.lean`.
 -/
@@ -154,9 +157,10 @@ structure GTheory (Sig : GProtocolSignature) where
     intro h
     simp at h
   /-- **The argument-wise gate.**  The symbols at which normalization commutes with the
-  arguments.  This is what the pattern-local reduction gates actually read, so a carrier
-  that admits its constructors here keeps the sharp reductions without having to claim
-  that normalization is the identity.  The free theory admits every symbol; an AC carrier
+  arguments.  This is what the pattern-local gates and the unification of a new node with
+  its goal read, so a carrier that admits its constructors here has its equations decomposed
+  at them without having to claim that normalization is the identity.  The free theory
+  admits every symbol; an AC carrier
   admits everything outside its declared symbols; a rewrite carrier admits its opaque
   symbols.  Defaults to admitting nothing, which asks the carrier for nothing.
 

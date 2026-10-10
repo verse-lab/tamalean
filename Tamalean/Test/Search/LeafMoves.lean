@@ -296,17 +296,19 @@ namespace Tamalean.Test.Search.LeafMoves.Quiet
 
 /-! The negated lemma has `Act(n)` at two time points and their equality: two instances of `R`
 at one step.  `R` concludes nothing, so no conclusion equates them; `nodeEq` equates their
-parameters, and the leaf is the trace with one `R` step. -/
+parameters, edge uniqueness makes the two `fr` steps one and the two `isend` steps one, and the
+leaf is the trace with one `R` step and one `isend`.  (The premise `In` of the second instance,
+which its `isend` supplies, is not restated under the first instance's name: its copy would be
+chased again, which added a third `isend`.) -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
-attack trace (6 steps; ~n is a fresh name, $c a public name):
+attack trace (5 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
   2. gen_fresh: [Fr(~2)] --[KU(~2)]-> [KU(~2)]
   3. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
-  4. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
-  5. R: [Fr(~0), In(~2)] --[Act(~0)]-> []
+  4. R: [Fr(~0), In(~2)] --[Act(~0)]-> []
 -/
 #guard_msgs in
 example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by

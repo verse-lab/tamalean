@@ -191,10 +191,9 @@ argument-wise at every non-destructor symbol, and the identity on both kinds of 
 
 The gate is therefore the old flag **or** that one.  `true || _` reduces by iota, so every
 model that used to pass passes definitionally unchanged.  This is the same disjunction the
-reduction gates (`Refutation.Checker.sharpFactGate`) and the certificate checker
-(`certFactGate`) already take, minus their `groundedB` conjunct: unlike those, nothing in
-the anchoring argument needs the trace's destructor-freeness invariant — argument-wise
-normalization alone carries a constructor-built pattern through.
+certificate checker's gate (`certFactGate`) takes, minus its `groundedB` conjunct: unlike
+there, nothing in the anchoring argument needs the trace's destructor-freeness invariant —
+argument-wise normalization alone carries a constructor-built pattern through.
 
 `GTheory.ConstructorStructural` and its laws are restated inline because `DestructorFree.lean`
 and `ConstructorLaws.lean` import *this* file — the same reason `CertCheck.lean` inlines
