@@ -1371,9 +1371,9 @@ theorem checkReduction_caseExtendsOn (registry : GRuleRegistry Sig) [RegistryEvi
   | kdSource u s => exact kdSource_caseExtends htr hred henv
   | kdChainStep t c u s => exact kdChainStep_caseExtends htr hπ hred henv
   | chainStep s k t l => exact chainStep_caseExtends htr hπ hred henv
-  | nodeEq s t => exact nodeEq_extends hred henv
+  | nodeEq s t => exact nodeEq_extends registry hred henv
   | solvePremise t l => exact solvePremise_extends htr hπ hred henv
-  | edgeUnique e₁ e₂ => exact edgeUnique_extends hπ hred henv
+  | edgeUnique e₁ e₂ => exact edgeUnique_extends registry hred hπ henv
   | solveAction s A => exact solveAction_extends htr hπ hred henv
   | variants l r => exact variants_extends hred henv
   | irreducibleEq l r p q => exact irreducibleEq_extends hred henv
