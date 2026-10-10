@@ -2271,10 +2271,12 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
 An equation that the variants leave between the arguments of two irreducible exponentiations is
 an equation between exponents: `?E·~y = ?F·~x`, from the keys `X^~y` and `Y^~x` of two parties.
 Where a metavariable occurs in it once, at the level of a group the carrier records
-(`GTheory.groups`: Diffie–Hellman's exponents), with coefficient `1` or `-1`, the equation is
-solved for it (`Reduction.solveFor`): the equation is replaced by the definition, which the
-substitution then applies.  Tamarin unifies such an equation modulo AC after its variants; in a
-group the unifier is one definition.
+(`GTheory.groups`: Diffie–Hellman's exponents, xor's sums), with coefficient `1` or `-1`, the
+equation is solved for it (`Reduction.solveFor`): the equation is replaced by the definition,
+which the substitution then applies.  Tamarin unifies such an equation modulo AC after its
+variants; in a group the unifier is one definition.  Under xor the equation is one between two
+sums, `?m ⊕ ~k = ~n ⊕ ~k` from a ciphertext read by the pattern `m ⊕ k`, and a coefficient is a
+multiplicity modulo 2.
 
 The solution is the normalizer's: `t` is the normal form of `?x · r · l⁻¹` (`normPat`), from which
 `?x` cancels exactly when its coefficient in `l · r⁻¹` is `1`, and that of `?x · l · r⁻¹` for
@@ -2933,8 +2935,9 @@ has no supplier after it lacks something else, which another chase, adding the s
 fresh names, does not give it either: a path that chased it again would do so until the fuel
 ran out.  Two such cases:
 * an equation between the producer's conclusion and the fact that holds only modulo the
-  theory, which no move solves: the output of a covering exposure case under xor
-  (`Tamalean/Test/Attacker/XorGap.lean`), or `Out(~x' ++ $A)` against `Out(~x ++ ?y)` under
+  theory, which no move solves: under xor, one between two sums with no metavariable among the
+  summands, as for the output of a covering exposure case
+  (`Tamalean/Test/Attacker/XorGap.lean`); or `Out(~x' ++ $A)` against `Out(~x ++ ?y)` under
   multiset union.  Tamarin unifies the two modulo the theory;
 * two steps that consume one linear fact that one step concludes, with no fresh name to
   identify the two: the new producer is identified with the first.  Tamarin identifies the two
