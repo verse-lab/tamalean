@@ -2100,12 +2100,13 @@ occurrence of `?x` inside an application of another symbol, leaves `?x` in both:
 equations taken are those of the context with a side headed by a symbol of the group that are not
 already a definition; the metavariable solved for is the newest such one.
 
-**Sorted metavariables.**  A metavariable with a sort condition (`~x`, `$A`) is never solved for:
+**Sorted metavariables.**  A metavariable with a sort condition (`~x`, `$A`), or one the
+context's definitions identify with such a metavariable, is never solved for:
 it would be defined as a product, which a fresh or public name is not, as `unifyTerm` keeps a
 sorted parameter's equation with an application and `substitutable` keeps such a definition
 unsubstituted.  An equation whose only metavariables of coefficient `±1` are sorted stays as it
-is, for the closers and the leaf tactics (`~z = ~x·~y` has no solution, which the coefficients
-of the Diffie–Hellman group's lemma set show), or for the split on the ways to identify its
+is, for the closers and the leaf tactics (`~z = ~x·~y` has no solution, which the degrees of
+the Diffie–Hellman group's lemma set show), or for the split on the ways to identify its
 nonces (`splitAtoms`) when every metavariable in it is a fresh name.
 
 The case replaces an equation of the context, so it is not `newStuff ++ ctx` and the progress test
@@ -2129,9 +2130,9 @@ def isDefinition : Sig.GTermPattern × Sig.GTermPattern → Bool
 /-- **The solutions of an equation in a group**, for its unsorted metavariables, newest first:
 `solveFor l r x t` where `?x` has coefficient `1` in `l · r⁻¹`, and `solveFor r l x t` where it
 has `-1`, with `t` read off the normalizer (`normPat`). -/
-def groupSolutions (T : GTheory Sig) (sorted : List TermMetaId)
+def groupSolutions (T : GTheory Sig) (sorted : TermMetaId → Bool)
     (G : SymbolGroup Sig.toGTermSignature) (l r : Sig.GTermPattern) : List (Reduction Sig) :=
-  let xs := ((l.metas ++ r.metas).eraseDups.filter (!sorted.contains ·)).mergeSort
+  let xs := ((l.metas ++ r.metas).eraseDups.filter (!sorted ·)).mergeSort
     (fun a b => b.val ≤ a.val)
   xs.filterMap fun x =>
     let t := normPat T (G.divP (.func G.op [.metaVar x, r]) l)
@@ -2147,7 +2148,13 @@ terms. -/
 def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.groups.isEmpty || !T.openSubst then [] else
-    let sorted := atomMetas ctx
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    -- the sorted metavariables, and those the definitions identify with one
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
+    let sorted := fun m => atoms.contains m || match resolveN defs n (.metaVar m) with
+      | .metaVar m' => atoms.contains m'
+      | _ => false
     let eqs := (eqTermList ctx).filter fun e => !isDefinition e && !openEq T e.1 e.2
     T.groups.flatMap fun G =>
       eqs.flatMap fun (l, r) =>
