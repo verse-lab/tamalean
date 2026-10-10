@@ -1,0 +1,25 @@
+theory SpthyBracesApp
+begin
+builtins: symmetric-encryption, signing, diffie-hellman
+
+/* `braces.spthy` with every brace form written as an application. */
+
+rule Send:
+  let c = senc(~m, ~k)
+      s = sign(<'tag', ~m, $A>, ~ltk)
+      n = senc(senc(~m, ~k), senc('key', ~k))
+  in
+  [ Fr(~m), Fr(~k), Fr(~ltk) ]
+  --[ Sent($A, c, s, n, senc(~m, ~k) ^ ~m) ]->
+  [ Out(<c, s, n>), Out(senc('g' ^ ~m, ~k)) ]
+
+rule Receive:
+  [ In(senc(x, ~k)), In(sign(<'tag', x, $A>, y)) ] --[ Received($A, x) ]-> [ ]
+
+lemma sent_secret:
+  "All A c s n e m k #i. Sent(A, c, s, n, e) @ i & c = senc(m, k) ==> not (Ex #j. K(m) @ j)"
+
+lemma signed:
+  exists-trace "Ex A m k #i #j. Sent(A, senc(m, k), sign(<'tag', m, A>, k), m, m) @ i & K(m) @ j"
+
+end

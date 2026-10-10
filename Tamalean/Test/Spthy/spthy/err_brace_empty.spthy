@@ -1,0 +1,6 @@
+theory ErrBraceEmpty
+begin
+builtins: symmetric-encryption
+// a brace form has at least one element; Tamarin rejects this
+rule R: [ Fr(~k) ] --> [ Out(senc{}~k) ]
+end

@@ -40,8 +40,10 @@ the `tamarinProperty` grammar can state, the two statements are the same term.
 The file is read with Tamarin's own lexical conventions: `//` and `/* … */` comments (block
 comments nest, as in Tamarin) between any two tokens, inside a lemma's formula too, where a
 `"` in a comment does not end the formula; `'…'` public names, `~x` fresh and `$x` public
-variables, indexed variables `x.1`, `<a, b, c>` tuples, the rule arrows `-->` and
-`--[ … ]->`, `let … in` blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
+variables, indexed variables `x.1`, `<a, b, c>` tuples, the brace form `f{t⃗}u` of a binary
+symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without infix operators:
+`senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
+blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
 `functions:`, `equations:`, `rule` (also `rule (modulo E)`/`(modulo AC)`, as `tamarin-prover`
 saves it) and `lemma`, and `section{* … *}` / `text{* … *}` blocks, which are documentation.
 What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
@@ -356,6 +358,16 @@ partial def pPrim : P Syntax := do
         discard advance
         let (args, c) ← pArgs
         return mkNode ``appT #[identOf t, atomOf o, commaSep args, atomOf c]
+      if isSym o "{" then
+        -- Tamarin's `f{t⃗}u` is `f(<t⃗>, u)` (`f(t, u)` for one element), with `u` a term
+        -- without infix operators: the same node as the application
+        discard advance
+        let es ← sepBy1 pTerm
+        let c ← expectSym "}"
+        let arg := if h : es.size = 1 then es[0] else
+          mkNode ``tupleT #[atomOf o "<", commaSep es, atomOf c ">"]
+        return mkNode ``appT #[identOf t, atomOf o "(", commaSep #[arg, ← pPrim],
+          atomOf c ")"]
       return mkNode ``varT #[identOf t]
   | .sym =>
       if t.val == "(" then

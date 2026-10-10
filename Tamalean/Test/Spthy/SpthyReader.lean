@@ -1,4 +1,5 @@
 import Tamalean.Core
+import Tamalean.Theories.DHGroup
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Test.Spthy.MinimalSpthy
 
@@ -18,6 +19,9 @@ import Tamalean.Test.Spthy.MinimalSpthy
   whole rule, as in Tamarin;
 * `lemma_comments.spthy` — comments in every position Tamarin allows in a lemma, among them
   comments inside the formula that hold a `"`;
+* `braces.spthy` — Tamarin's brace form `f{t⃗}u` of a binary symbol, with one element and with
+  several, nested, in rules, in a `let` block and in lemmas; `braces_app.spthy` is the same
+  theory written with applications, and reads to the same rules and lemma statements;
 * `delims.spthy`, in a directory named `-comment-` — a path holding both Lean comment
   delimiters, which the lemmas' doc comments quote;
 * `minimal_saved.spthy` — `minimal.spthy` as `tamarin-prover --prove` saves it: rules printed
@@ -149,6 +153,38 @@ example : Lemmas.started =
 
 end SpthyLemmaComments
 
+tamarin_theory_file "spthy/braces.spthy"
+tamarin_theory_file "spthy/braces_app.spthy"
+
+/-- `f{t1, t2, t3}u` is `f(<t1, t2, t3>, u)`, in a premise as anywhere. -/
+example : SpthyBraces.ReceiveRule.premises =
+    [.In (.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
+     .In (.func .sign [.func .pair [.concrete (.const "tag"), .func .pair [.metaVar ⟨0⟩,
+       .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
+
+/-- The brace spelling and the application spelling read to the same rules … -/
+example : SpthyBraces.registry.rules.map (fun r => (toString r.rule,
+      r.rule.sideConditions.map toString)) =
+    SpthyBracesApp.registry.rules.map (fun r => (toString r.rule,
+      r.rule.sideConditions.map toString)) := by decide +kernel
+
+/-! … and to the same lemma statements: in either theory, the statement `tamarinProperty`
+gives for the formula written with applications. -/
+
+namespace SpthyBraces
+example : Lemmas.sent_secret =
+    tamarinProperty
+      All A c s n e m k #i. Sent(A, c, s, n, e) @ #i & c = senc(m, k)
+        ==> not (Ex #j. K(m) @ #j) := rfl
+end SpthyBraces
+
+namespace SpthyBracesApp
+example : Lemmas.sent_secret =
+    tamarinProperty
+      All A c s n e m k #i. Sent(A, c, s, n, e) @ #i & c = senc(m, k)
+        ==> not (Ex #j. K(m) @ #j) := rfl
+end SpthyBracesApp
+
 /-! The path of a file goes into the doc comment of each of its lemmas, escaped like the
 formula: this one's directory, `-comment-`, puts both comment delimiters in the path. -/
 
@@ -246,6 +282,18 @@ error: spthy/err_special.spthy:4:14: tamarin_theory: `Out` in a rule's premise; 
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/err_special.spthy"
+
+/--
+error: spthy/err_brace_arity.spthy:5:38: tamarin_theory: `h` is declared with arity 1 but applied to 2 argument(s)
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_brace_arity.spthy"
+
+/--
+error: spthy/err_brace_empty.spthy:5:35: tamarin_theory_file: expected a term, found `}`
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_brace_empty.spthy"
 
 /--
 error: spthy/err_comment_formula.spthy:5:37: tamarin_theory_file: unterminated comment `/* … */`
