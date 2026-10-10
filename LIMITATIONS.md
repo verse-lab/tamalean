@@ -1935,16 +1935,21 @@ Limitations:
   Its limits:
   - a fact that a source case without a recorded derivation solved (§3) fails
     the solved check, and the leaf is reported as unverifiable;
-  - **over an equational builtin, one attack so far.** A model with a builtin
+  - **over an equational builtin, one attack and one witness so far.** A
+    model with a builtin
     has no derived sources. `certify` finds Tamarin's attack on the xor
     pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
     `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects; 11 steps, which the kernel
     checks modulo xor in about 40 ms), from the extracted cases of that model's
     source (§3). The rule has three `Fr` premises and two outputs, so its
     instances at one step are among those the search leaves two and the
-    construction takes for one. The search takes about 8 s there, with 107
+    construction takes for one. The search takes about 0.3 s there, with 55
     open leaves: it explores every branch before a trace is built, and the
-    branches in which a fresh name would be a sum are not closed. The other
+    branches in which a fresh name would be a sum are not closed. It also
+    builds the witness of an exists-trace lemma of a one-time pad over xor
+    (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
+    protocol facts only, once the equation between the ciphertext and the
+    pattern that reads it is solved (§1.2). The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
     sources are the exposure analysis's (§3), whose cases record no derivation,
@@ -1956,7 +1961,8 @@ Limitations:
     source refines `KU` of an honest fresh name only), and the attack also needs
     the reader's nonce chosen as a sum of others: an equation between sums,
     which the search solves for a variable where it reaches one (§1.2), and
-    does not reach here. `dh.spthy`'s `exec` stops likewise at `KU` of a signature,
+    does not reach here. `dh.spthy`'s `exec` stops likewise at `KU` of a
+    signature,
     which its sources decline there (at the default fuel the search runs out
     first), and the Diffie–Hellman sources record no derivation and have no
     moves through `exp`;

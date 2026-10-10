@@ -483,7 +483,10 @@ both are there, so no leaf keeps them apart). Over an equational builtin it
 finds one attack so far, Tamarin's on the xor pair-gap model
 (`Tamalean/Test/Attacker/XorGap.lean`: the attacker cancels a summand he knows
 and projects), from source cases that record a derivation through the theory's
-deconstruction rule. The other traces over Diffie-Hellman and xor are still
+deconstruction rule; and it builds one witness, of a one-time pad over xor whose
+steps exchange protocol facts only, once the equation between its ciphertext and
+the pattern that reads it is solved (`Tamalean/Test/Spthy/XorPad.lean`). The
+other traces over Diffie-Hellman and xor are still
 written out by hand and checked in the kernel by `witness`: those models have
 no derived sources, and their leaves stop at `KU` of a hash or a signature;
 so are those over multiset union, whose sources, the exposure analysis's,
