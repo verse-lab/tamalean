@@ -2083,6 +2083,89 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
         then [Reduction.variants r l] else [])
     decompositions ++ splits
 
+/-! ## Equations solved in a group
+
+An equation that the variants leave between the arguments of two irreducible exponentiations is
+an equation between exponents: `?E·~y = ?F·~x`, from the keys `X^~y` and `Y^~x` of two parties.
+Where a metavariable occurs in it once, at the level of a group the carrier records
+(`GTheory.groups`: Diffie–Hellman's exponents), with coefficient `1` or `-1`, the equation is
+solved for it (`Reduction.solveFor`): the equation is replaced by the definition, which the
+substitution then applies.  Tamarin unifies such an equation modulo AC after its variants; in a
+group the unifier is one definition.
+
+The solution is the normalizer's: `t` is the normal form of `?x · r · l⁻¹` (`normPat`), from which
+`?x` cancels exactly when its coefficient in `l · r⁻¹` is `1`, and that of `?x · l · r⁻¹` for
+`-1`, with the equation named the other way round.  A coefficient of another size, or an
+occurrence of `?x` inside an application of another symbol, leaves `?x` in both: no move.  The
+equations taken are those of the context with a side headed by a symbol of the group that are not
+already a definition; the metavariable solved for is the newest such one.
+
+**Sorted metavariables.**  A metavariable with a sort condition (`~x`, `$A`) is never solved for:
+it would be defined as a product, which a fresh or public name is not, as `unifyTerm` keeps a
+sorted parameter's equation with an application and `substitutable` keeps such a definition
+unsubstituted.  An equation whose only metavariables of coefficient `±1` are sorted stays as it
+is, for the closers and the leaf tactics (`~z = ~x·~y` has no solution, which the coefficients
+of the Diffie–Hellman group's lemma set show), or for the split on the ways to identify its
+nonces (`splitAtoms`) when every metavariable in it is a fresh name.
+
+The case replaces an equation of the context, so it is not `newStuff ++ ctx` and the progress test
+does not apply: the move is taken by a test of its own, that the case differs from the context.
+It is proposed where the search has no other move, before the variants (`acceptedMoves`), so a
+search that finds a proof without it takes the steps it took before, and a carrier without
+groups gets none. -/
+
+/-- The pattern is an application of a symbol of the group. -/
+def groupHeaded (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bool
+  | .func f _ => f == G.op || G.inv == some f || f == G.unit
+  | _ => false
+
+/-- The equation defines one of its sides' metavariables already: a side is a metavariable that
+the other side does not mention. -/
+def isDefinition : Sig.GTermPattern × Sig.GTermPattern → Bool
+  | (.metaVar x, r) => !r.metas.contains x
+  | (l, .metaVar x) => !l.metas.contains x
+  | _ => false
+
+/-- **The solutions of an equation in a group**, for its unsorted metavariables, newest first:
+`solveFor l r x t` where `?x` has coefficient `1` in `l · r⁻¹`, and `solveFor r l x t` where it
+has `-1`, with `t` read off the normalizer (`normPat`). -/
+def groupSolutions (T : GTheory Sig) (sorted : List TermMetaId)
+    (G : SymbolGroup Sig.toGTermSignature) (l r : Sig.GTermPattern) : List (Reduction Sig) :=
+  let xs := ((l.metas ++ r.metas).eraseDups.filter (!sorted.contains ·)).mergeSort
+    (fun a b => b.val ≤ a.val)
+  xs.filterMap fun x =>
+    let t := normPat T (G.divP (.func G.op [.metaVar x, r]) l)
+    if !t.metas.contains x then some (.solveFor l r x t) else
+    let t' := normPat T (G.divP (.func G.op [.metaVar x, l]) r)
+    if !t'.metas.contains x then some (.solveFor r l x t') else none
+
+/-- **The moves on the equations a group solves**: for every equation of the context with a side
+headed by a symbol of a group the carrier records, that is not already a definition and whose
+sides the open comparison does not equate, its solutions for its unsorted metavariables
+(`groupSolutions`).  None under a carrier without groups, or one that does not compare open
+terms. -/
+def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let T := registry.theory
+  if T.groups.isEmpty || !T.openSubst then [] else
+    let sorted := atomMetas ctx
+    let eqs := (eqTermList ctx).filter fun e => !isDefinition e && !openEq T e.1 e.2
+    T.groups.flatMap fun G =>
+      eqs.flatMap fun (l, r) =>
+        if groupHeaded G l || groupHeaded G r then groupSolutions T sorted G l r else []
+
+/-- **The first solution the checker accepts**, with its case: one that changes the context
+(the case replaces an equation, so the progress test does not apply). -/
+def groupSolveMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    Option (Reduction Sig × List (Ctx Sig)) :=
+  (groupEquationMoves registry ctx).findSome? fun r => match r with
+    | .solveFor l r' x t =>
+        match checkSolveForReduction registry ctx l r' x t with
+        | some [next] =>
+            if next == ctx then none
+            else some (r, if prunedCase registry next then [] else [next])
+        | _ => none
+    | _ => none
+
 /-! ## Eager collisions of fresh values
 
 A fresh name is generated once, and its `Fr` fact is linear, so two steps that consume `Fr(~n)`
@@ -2814,8 +2897,9 @@ and alone; then a collision of fresh values
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationMove?`).  The moves on an equation the variants of a symbol solve
-(`variantEquationMoves`) come only when nothing else is accepted, the chases of last-resort schemas only when none of those is,
+(`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), and
+then the moves on an equation the variants of a symbol solve (`variantEquationMoves`), come only
+when nothing else is accepted, the chases of last-resort schemas only when none of those is,
 and the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is
 either. -/
 def acceptedMoves (registry : GRuleRegistry Sig)
@@ -2877,6 +2961,11 @@ def acceptedMoves (registry : GRuleRegistry Sig)
       | s => s
     match splits ++ all with
     | [] =>
+        -- an equation in a group with a metavariable of coefficient `1` or `-1`: its solution,
+        -- alone (the case replaces the equation, which the progress test does not see)
+        match groupSolveMove? registry ctx with
+        | some m => [m]
+        | none =>
         -- an equation with a side the variants of its symbol solve, that nothing else
         -- solves: its variants, or its decomposition under irreducibility
         match (variantEquationMoves registry ctx memo).filterMap accept with
@@ -2935,6 +3024,9 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- context at most.  It is free while the path has taken fewer than the context has
   -- metavariable names (`ctxTermCeil`), so a path that kept substituting would run out of fuel
   | .substitute _ _ => memo.substitutions < ctxTermCeil ctx
+  -- and the solution of an equation in a group (`groupSolveMove?`): it replaces an equation of
+  -- the context by a definition, and adds no metavariable
+  | .solveFor _ _ _ _ => true
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
