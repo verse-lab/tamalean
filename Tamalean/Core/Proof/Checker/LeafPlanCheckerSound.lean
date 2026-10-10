@@ -27,17 +27,21 @@ whose leaves are the cases of the goal.  In the form that **extends the valuatio
 holds, with a provider assignment of the trace, valuations under which one of the leaves holds,
 with the same provider assignment, that agree with them below the root's ceilings
 (`checkLeafPlan_extends`); over every trace with the data of no criteria
-(`checkLeafPlan_extends_all`).  Each reduction has a case in that form, with its ceilings at least
-its context's (`checkReductionR_caseExtends`), so the agreements compose along the plan, and the
-leaf has the root's ceilings at least (`checkLeafPlan_caseExtends`).
+(`checkLeafPlan_extends_all`).  Each reduction has a case in that form, with a supply at least
+its context's (`checkReductionFromR_caseExtends`), so the agreements compose along the plan
+(`checkLeafPlanFrom_extends`).
 
-`checkLeafPlan_sound` is not a corollary of that theorem, and keeps its induction.  The extending
-form asks more: of the sources, that their refinements are certified in it
-(`SourceRefinement.ExtendsOn`); and of the plan, that it has no `solveFor`
-(`LeafPlan.noSolveFor`).  The case of `solveFor` drops the equation it solves, and with it a
-metavariable that occurs nowhere else; a reduction after it takes its new metavariables from the
-case's ceiling and may take that one again, and a leaf would not hold under valuations that agree
-with the root's.
+**The supply.**  The checker carries the supply of new names down the plan (`checkLeafPlanFrom`),
+from the root's ceilings (`checkLeafPlan`).  Both inductions are over `checkLeafPlanFrom`, with
+the invariant that the supply bounds the context (`Supply.Bounds`): the root's ceilings bound the
+root, and a reduction gives each case a supply that bounds it.  A supply only grows, so a name
+stays taken when its last occurrence leaves a context: the case of `solveFor` drops the equation
+it solves, and with it a metavariable that may occur nowhere else, and a reduction after it takes
+its new metavariables above that one all the same.  So the extending form holds of every plan.
+
+`checkLeafPlan_sound` is not a corollary of that theorem, and keeps its induction
+(`checkLeafPlanFrom_sound`): the extending form asks of the sources that their refinements are
+certified in it (`SourceRefinement.ExtendsOn`).
 
 The module imports the leaf tactics' lemma set (`Leaves/Lemmas.lean`): a file that can state a
 proof by `checkLeafPlan_sound` has what the tactics close its obligations with.  The code it is
@@ -85,65 +89,81 @@ include hrefs
 -- the companion theorem uses `hrefs` only through the mutual call
 set_option linter.unusedSectionVars false in
 mutual
-/-- **The checker of plans with explicit, hinted leaves is sound** over non-redundant traces, for
-sources certified over the traces the criteria keep: if `checkLeafPlan` accepts a plan in a
-context, with the obligations `leaves`, and no valuation realizes an obligation on a valid trace
-the criteria keep, then none realizes the context. -/
-theorem checkLeafPlan_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+/-- **The checker of plans with explicit, hinted leaves is sound from a supply** that bounds the
+context, over non-redundant traces, for sources certified over the traces the criteria keep: if
+`checkLeafPlanFrom` accepts a plan in a context, with the obligations `leaves`, and no valuation
+realizes an obligation on a valid trace the criteria keep, then none realizes the context.  Each
+case of a reduction is bounded by its supply (`checkReductionFromR_sound`), so the new names of
+the reductions below it are new to it. -/
+theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
-    ∀ (plan : LeafPlan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
-      checkLeafPlan registry refs R.checkerData ctx plan = some leaves →
+    ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
+      checkLeafPlanFrom registry refs R.checkerData next ctx plan = some leaves →
+      next.Bounds ctx →
       (∀ l ∈ leaves, CtxRealized registry dt l → False) →
       CtxRealized registry dt ctx → False
-  | .leaf .lean, ctx, leaves, hchk, hleaves, hreal => by
-      simp only [checkLeafPlan, Option.some.injEq] at hchk
+  | .leaf .lean, _, ctx, leaves, hchk, _, hleaves, hreal => by
+      simp only [checkLeafPlanFrom, Option.some.injEq] at hchk
       subst hchk
       exact hleaves ctx (List.mem_singleton.mpr rfl) hreal
-  | .leaf (.closer c), ctx, leaves, hchk, _, hreal => by
-      simp only [checkLeafPlan] at hchk
+  | .leaf (.closer c), _, ctx, leaves, hchk, _, _, hreal => by
+      simp only [checkLeafPlanFrom] at hchk
       split at hchk
       · rename_i hc
         exact NamedCloser.check_sound hv hn hc hreal
       · exact absurd hchk (by simp)
-  | .reduce r cases, ctx, leaves, hchk, hleaves, hreal => by
-      simp only [checkLeafPlan] at hchk
-      cases hred : checkReductionR registry refs R.checkerData ctx r with
+  | .reduce r plans, next, ctx, leaves, hchk, hnext, hleaves, hreal => by
+      simp only [checkLeafPlanFrom] at hchk
+      cases hred : checkReductionFromR registry refs R.checkerData next ctx r with
       | none => rw [hred] at hchk; exact absurd hchk (by simp)
-      | some ctxs =>
+      | some cases =>
           rw [hred] at hchk
-          exact checkLeafPlanList_sound hv hn ctxs cases leaves hchk hleaves
-            (checkReductionR_sound registry refs R hrefs hv hn ctx r ctxs hred hreal)
-/-- Companion induction for `checkLeafPlan_sound`: the realized case's obligations are among
-the collected ones. -/
-theorem checkLeafPlanList_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+          exact checkLeafPlanListFrom_sound hv hn cases plans leaves hchk hleaves
+            (checkReductionFromR_sound registry refs R hrefs hv hn hnext hred hreal)
+/-- Companion induction for `checkLeafPlanFrom_sound`: the obligations of the realized case,
+which its supply bounds, are among the collected ones. -/
+theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
-    ∀ (ctxs : List (Ctx Sig)) (cases : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
-      checkLeafPlanList registry refs R.checkerData ctxs cases = some leaves →
+    ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
+      checkLeafPlanListFrom registry refs R.checkerData cases plans = some leaves →
       (∀ l ∈ leaves, CtxRealized registry dt l → False) →
-      (∃ ctx' ∈ ctxs, CtxRealized registry dt ctx') → False
-  | ctx :: rest, plan :: plans, leaves, hchk, hleaves, hex => by
-      simp only [checkLeafPlanList] at hchk
-      cases h₁ : checkLeafPlan registry refs R.checkerData ctx plan with
+      (∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2) → False
+  | c₀ :: rest, plan :: plans, leaves, hchk, hleaves, hex => by
+      simp only [checkLeafPlanListFrom] at hchk
+      cases h₁ : checkLeafPlanFrom registry refs R.checkerData c₀.1 c₀.2 plan with
       | none => rw [h₁] at hchk; exact absurd hchk (by simp)
       | some l₁ =>
-        cases h₂ : checkLeafPlanList registry refs R.checkerData rest plans with
+        cases h₂ : checkLeafPlanListFrom registry refs R.checkerData rest plans with
         | none => rw [h₁, h₂] at hchk; exact absurd hchk (by simp)
         | some l₂ =>
           rw [h₁, h₂] at hchk
           simp only [Option.some.injEq] at hchk
           subst hchk
-          obtain ⟨ctx', hmem, hreal'⟩ := hex
+          obtain ⟨c, hmem, hbounds, hreal'⟩ := hex
           rcases List.mem_cons.mp hmem with h | h
-          · exact checkLeafPlan_sound hv hn plan ctx l₁ h₁
+          · exact checkLeafPlanFrom_sound hv hn plan c₀.1 c₀.2 l₁ h₁ (h ▸ hbounds)
               (fun l hl => hleaves l (List.mem_append.mpr (.inl hl))) (h ▸ hreal')
-          · exact checkLeafPlanList_sound hv hn rest plans l₂ h₂
-              (fun l hl => hleaves l (List.mem_append.mpr (.inr hl))) ⟨ctx', h, hreal'⟩
+          · exact checkLeafPlanListFrom_sound hv hn rest plans l₂ h₂
+              (fun l hl => hleaves l (List.mem_append.mpr (.inr hl))) ⟨c, h, hbounds, hreal'⟩
   | [], [], _, _, _, hex => by
       obtain ⟨_, hmem, _⟩ := hex
       exact absurd hmem (by simp)
-  | [], _ :: _, _, hchk, _, _ => by simp [checkLeafPlanList] at hchk
-  | _ :: _, [], _, hchk, _, _ => by simp [checkLeafPlanList] at hchk
+  | [], _ :: _, _, hchk, _, _ => by simp [checkLeafPlanListFrom] at hchk
+  | _ :: _, [], _, hchk, _, _ => by simp [checkLeafPlanListFrom] at hchk
 end
+
+/-- **The checker of plans with explicit, hinted leaves is sound** over non-redundant traces, for
+sources certified over the traces the criteria keep: if `checkLeafPlan` accepts a plan in a
+context, with the obligations `leaves`, and no valuation realizes an obligation on a valid trace
+the criteria keep, then none realizes the context.  The plan is checked from the context's
+ceilings, which bound it (`checkLeafPlanFrom_sound`). -/
+theorem checkLeafPlan_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (plan : LeafPlan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : checkLeafPlan registry refs R.checkerData ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanFrom_sound registry refs R hrefs hv hn plan (Supply.ofCtx ctx) ctx leaves hchk
+    (Supply.ofCtx_bounds ctx) hleaves
 
 /-- **One reduction, every case** (the step tactics): if the reduction applies to a context realized
 on a valid trace the criteria keep, and no case is realized, neither is the context. -/
@@ -174,38 +194,8 @@ theorem checkLeafPlan_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence
     (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hv trivial plan ctx leaves hchk
     hleaves
 
-end Tamalean.Core.Refutation.Checker
-
 /-! ## The plan checker in the extending form -/
 
-namespace Tamalean.Core.Refutation
-
-variable {Sig : GProtocolSignature}
-
-/-- The reduction is a `solveFor`. -/
-def Reduction.isSolveFor : Reduction Sig → Bool
-  | .solveFor _ _ _ _ => true
-  | _ => false
-
-mutual
-/-- **No reduction of the plan is a `solveFor`**, the one reduction whose case may have a lower
-term ceiling than its context (`Checker.solveFor_extends`). -/
-def LeafPlan.noSolveFor : LeafPlan Sig → Bool
-  | .leaf _ => true
-  | .reduce r cases => !r.isSolveFor && LeafPlan.noSolveForList cases
-/-- Companion of `LeafPlan.noSolveFor`: none of the sub-plans has a `solveFor`. -/
-def LeafPlan.noSolveForList : List (LeafPlan Sig) → Bool
-  | [] => true
-  | plan :: plans => plan.noSolveFor && LeafPlan.noSolveForList plans
-end
-
-end Tamalean.Core.Refutation
-
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
-variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 section Extends
@@ -221,59 +211,65 @@ include hrefs hext
 -- the companion theorem uses `hrefs` and `hext` only through the mutual call
 set_option linter.unusedSectionVars false in
 mutual
-/-- **A checked partial plan has a leaf in the extending form**: if `checkLeafPlan` accepts a
-plan with no `solveFor` in a context, with the leaves `leaves`, then on a valid trace the criteria
-keep, from valuations under which the context holds with a provider assignment of the trace, one
-of the leaves has the context's ceilings at least, and holds under valuations that agree with
-them below the context's ceilings (`CaseExtends`). -/
-theorem checkLeafPlan_caseExtends {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+/-- **A checked partial plan has a leaf in the extending form**: if `checkLeafPlanFrom` accepts a
+plan in a context that its supply bounds, with the leaves `leaves`, then on a valid trace the
+criteria keep, from valuations under which the context holds with a provider assignment of the
+trace, one of the leaves holds under valuations that agree with them below the context's supply.
+A case of a reduction has a supply at least its context's (`checkReductionFromR_caseExtends`),
+and a supply only grows, so the agreements compose down the plan, whatever a reduction drops
+from its context. -/
+theorem checkLeafPlanFrom_extends {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (hπ : Providers dt π) :
-    ∀ (plan : LeafPlan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
-      checkLeafPlan registry refs R.checkerData ctx plan = some leaves →
-      plan.noSolveFor = true →
+    ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
+      checkLeafPlanFrom registry refs R.checkerData next ctx plan = some leaves →
+      next.Bounds ctx →
       ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
         (∀ x ∈ ctx, x.holds registry dt tv iv π) →
-        ∃ leaf ∈ leaves, CaseExtends registry dt π ctx tv iv leaf
-  | .leaf .lean, ctx, leaves, hchk, _, _, _, henv => by
-      simp only [checkLeafPlan, Option.some.injEq] at hchk
+        ∃ leaf ∈ leaves, ∃ tv' iv',
+          (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
+          (∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x) ∧
+          ∀ x ∈ leaf, x.holds registry dt tv' iv' π
+  | .leaf .lean, _, ctx, leaves, hchk, _, tv, iv, henv => by
+      simp only [checkLeafPlanFrom, Option.some.injEq] at hchk
       subst hchk
-      exact ⟨ctx, List.mem_singleton_self _, .of_holds (fun _ hc => hc) henv⟩
-  | .leaf (.closer c), ctx, leaves, hchk, _, tv, iv, henv => by
-      simp only [checkLeafPlan] at hchk
+      exact ⟨ctx, List.mem_singleton_self _, tv, iv, fun _ _ => rfl, fun _ _ => rfl, henv⟩
+  | .leaf (.closer c), _, ctx, leaves, hchk, _, tv, iv, henv => by
+      simp only [checkLeafPlanFrom] at hchk
       split at hchk
       · rename_i hc
         exact (NamedCloser.check_sound hv hn hc ⟨tv, iv, π, hπ, henv⟩).elim
       · exact absurd hchk (by simp)
-  | .reduce r cases, ctx, leaves, hchk, hplan, tv, iv, henv => by
-      simp only [checkLeafPlan] at hchk
-      simp only [LeafPlan.noSolveFor, Bool.and_eq_true, Bool.not_eq_true'] at hplan
-      cases hred : checkReductionR registry refs R.checkerData ctx r with
+  | .reduce r plans, next, ctx, leaves, hchk, hnext, tv, iv, henv => by
+      simp only [checkLeafPlanFrom] at hchk
+      cases hred : checkReductionFromR registry refs R.checkerData next ctx r with
       | none => rw [hred] at hchk; exact absurd hchk (by simp)
-      | some ctxs =>
+      | some cases =>
           rw [hred] at hchk
-          obtain ⟨ctx', hmem, hT, hS, tv₁, iv₁, htv, hiv, henv'⟩ :=
-            checkReductionR_caseExtends registry refs R hrefs hext hv hn hπ hred
-              (fun _ _ _ _ h => by simp [h, Reduction.isSolveFor] at hplan) henv
-          obtain ⟨leaf, hleaf, h⟩ :=
-            checkLeafPlanList_caseExtends hv hn hπ ctxs cases leaves hchk hplan.2 ctx' hmem henv'
-          exact ⟨leaf, hleaf, .trans hT hS htv hiv h⟩
-/-- Companion of `checkLeafPlan_caseExtends`: a case that holds has a leaf among the collected
-ones. -/
-theorem checkLeafPlanList_caseExtends {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+          obtain ⟨c, hmem, hT, hS, hbounds, tv₁, iv₁, htv, hiv, henv'⟩ :=
+            checkReductionFromR_caseExtends registry refs R hrefs hext hv hn hπ hnext hred henv
+          obtain ⟨leaf, hleaf, tv', iv', htv', hiv', h⟩ :=
+            checkLeafPlanListFrom_extends hv hn hπ cases plans leaves hchk c hmem hbounds henv'
+          exact ⟨leaf, hleaf, tv', iv',
+            fun m hm => (htv' m (Nat.lt_of_lt_of_le hm hT)).trans (htv m hm),
+            fun x hx => (hiv' x (Nat.lt_of_lt_of_le hx hS)).trans (hiv x hx), h⟩
+/-- Companion of `checkLeafPlanFrom_extends`: a case that holds, and that its supply bounds, has
+a leaf among the collected ones. -/
+theorem checkLeafPlanListFrom_extends {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (hπ : Providers dt π) :
-    ∀ (ctxs : List (Ctx Sig)) (cases : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
-      checkLeafPlanList registry refs R.checkerData ctxs cases = some leaves →
-      LeafPlan.noSolveForList cases = true →
-      ∀ ctx ∈ ctxs, ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
-        (∀ x ∈ ctx, x.holds registry dt tv iv π) →
-        ∃ leaf ∈ leaves, CaseExtends registry dt π ctx tv iv leaf
-  | ctx₀ :: rest, plan :: plans, leaves, hchk, hplans, ctx, hmem, tv, iv, henv => by
-      simp only [checkLeafPlanList] at hchk
-      simp only [LeafPlan.noSolveForList, Bool.and_eq_true] at hplans
-      cases h₁ : checkLeafPlan registry refs R.checkerData ctx₀ plan with
+    ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
+      checkLeafPlanListFrom registry refs R.checkerData cases plans = some leaves →
+      ∀ c ∈ cases, c.1.Bounds c.2 → ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
+        (∀ x ∈ c.2, x.holds registry dt tv iv π) →
+        ∃ leaf ∈ leaves, ∃ tv' iv',
+          (∀ m : TermMetaId, m.val < c.1.term → tv' m = tv m) ∧
+          (∀ x : TimeMetaId, x.val < c.1.slot → iv' x = iv x) ∧
+          ∀ x ∈ leaf, x.holds registry dt tv' iv' π
+  | c₀ :: rest, plan :: plans, leaves, hchk, c, hmem, hbounds, tv, iv, henv => by
+      simp only [checkLeafPlanListFrom] at hchk
+      cases h₁ : checkLeafPlanFrom registry refs R.checkerData c₀.1 c₀.2 plan with
       | none => rw [h₁] at hchk; exact absurd hchk (by simp)
       | some l₁ =>
-        cases h₂ : checkLeafPlanList registry refs R.checkerData rest plans with
+        cases h₂ : checkLeafPlanListFrom registry refs R.checkerData rest plans with
         | none => rw [h₁, h₂] at hchk; exact absurd hchk (by simp)
         | some l₂ =>
           rw [h₁, h₂] at hchk
@@ -281,35 +277,33 @@ theorem checkLeafPlanList_caseExtends {dt : GDetailedTrace Sig} (hv : registry.V
           subst hchk
           rcases List.mem_cons.mp hmem with rfl | hmem
           · obtain ⟨leaf, hleaf, h⟩ :=
-              checkLeafPlan_caseExtends hv hn hπ plan ctx l₁ h₁ hplans.1 henv
+              checkLeafPlanFrom_extends hv hn hπ plan c.1 c.2 l₁ h₁ hbounds henv
             exact ⟨leaf, List.mem_append_left _ hleaf, h⟩
           · obtain ⟨leaf, hleaf, h⟩ :=
-              checkLeafPlanList_caseExtends hv hn hπ rest plans l₂ h₂ hplans.2 ctx hmem henv
+              checkLeafPlanListFrom_extends hv hn hπ rest plans l₂ h₂ c hmem hbounds henv
             exact ⟨leaf, List.mem_append_right _ hleaf, h⟩
-  | [], [], _, _, _, _, hmem, _, _, _ => by simp at hmem
-  | [], _ :: _, _, hchk, _, _, _, _, _, _ => by simp [checkLeafPlanList] at hchk
-  | _ :: _, [], _, hchk, _, _, _, _, _, _ => by simp [checkLeafPlanList] at hchk
+  | [], [], _, _, _, hmem, _, _, _, _ => by simp at hmem
+  | [], _ :: _, _, hchk, _, _, _, _, _, _ => by simp [checkLeafPlanListFrom] at hchk
+  | _ :: _, [], _, hchk, _, _, _, _, _, _ => by simp [checkLeafPlanListFrom] at hchk
 end
 
-/-- **The plan checker in the extending form**: if `checkLeafPlan` accepts a plan with no
-`solveFor` in a context, with the leaves `leaves`, then on a valid trace the criteria keep,
-valuations under which the context holds, with a provider assignment of the trace, extend to
-valuations under which one of the leaves holds, with the same provider assignment; the two agree
-below the context's ceilings. -/
+/-- **The plan checker in the extending form**: if `checkLeafPlan` accepts a plan in a context,
+with the leaves `leaves`, then on a valid trace the criteria keep, valuations under which the
+context holds, with a provider assignment of the trace, extend to valuations under which one of
+the leaves holds, with the same provider assignment; the two agree below the context's ceilings,
+the supply the plan is checked from (`checkLeafPlanFrom_extends`). -/
 theorem checkLeafPlan_extends {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (hπ : Providers dt π) {plan : LeafPlan Sig} {ctx : Ctx Sig}
     {leaves : List (Ctx Sig)}
     (hchk : checkLeafPlan registry refs R.checkerData ctx plan = some leaves)
-    (hplan : plan.noSolveFor = true)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
     ∃ leaf ∈ leaves, ∃ tv' iv',
       (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
       (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
       ∀ x ∈ leaf, x.holds registry dt tv' iv' π :=
-  let ⟨leaf, hleaf, _, _, h⟩ :=
-    checkLeafPlan_caseExtends registry refs R hrefs hext hv hn hπ plan ctx leaves hchk hplan henv
-  ⟨leaf, hleaf, h⟩
+  checkLeafPlanFrom_extends registry refs R hrefs hext hv hn hπ plan (Supply.ofCtx ctx) ctx leaves
+    hchk (Supply.ofCtx_bounds ctx) henv
 
 end Extends
 
@@ -323,7 +317,6 @@ theorem checkLeafPlan_extends_all (registry : GRuleRegistry Sig) [RegistryEviden
     {plan : LeafPlan Sig} {ctx : Ctx Sig} {leaves : List (Ctx Sig)}
     (hchk : checkLeafPlan registry refs
       (RedundancyCriteria.none (registry := registry)).checkerData ctx plan = some leaves)
-    (hplan : plan.noSolveFor = true)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
     ∃ leaf ∈ leaves, ∃ tv' iv',
@@ -331,6 +324,6 @@ theorem checkLeafPlan_extends_all (registry : GRuleRegistry Sig) [RegistryEviden
       (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
       ∀ x ∈ leaf, x.holds registry dt tv' iv' π :=
   checkLeafPlan_extends registry refs RedundancyCriteria.none
-    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext hv trivial hπ hchk hplan henv
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext hv trivial hπ hchk henv
 
 end Tamalean.Core.Refutation.Checker

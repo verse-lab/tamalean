@@ -259,57 +259,59 @@ def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate
       | .node s n => some ⟨s, n.rule, paramPatterns n.rule n.σ⟩
       | _ => none).reverse }
 
-/-- `refinedSourceBranches`, each branch with its case, as the explanation of the query `F`. -/
-def refinedSourceBranchesA (ctx : Ctx Sig) (F : GFactPattern Sig) (querySlot : TimeMetaId)
-    (cases : List (FactSourceCase Sig)) : List (Explanation Sig × Ctx Sig) :=
-  cases.map fun c =>
-    (⟨F, querySlot, c, ctxSlotCeil ctx⟩, c.materialize querySlot (ctxSlotCeil ctx) ctx)
+/-- `refinedSourceBranches`, each branch with its case, as the explanation of the query `F`:
+the ingredient facts are at the slots from the supply's next on. -/
+def refinedSourceBranchesA (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (querySlot : TimeMetaId) (cases : List (FactSourceCase Sig)) :
+    List (Explanation Sig × Ctx Sig) :=
+  cases.map fun c => (⟨F, querySlot, c, next.slot⟩, c.materialize querySlot next.slot ctx)
 
 /-- `producerCases` where a source refinement's cases solve the query, each branch with its
 case; `none` where its branches are those of the rules that produce the query, which add nothing
 to the certificate (the instance of each branch's rule is the node it records). -/
 def explainedCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
+    (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
     Option (List (Explanation Sig × Ctx Sig)) :=
   match (registry.resolveSources refs F).refined with
   | some refined =>
-      (refined.alternatives (Supply.ofCtx ctx.sourceView) ctx.sourceView).map
-        (refinedSourceBranchesA ctx F slot)
+      (refined.alternatives next ctx.sourceView).map (refinedSourceBranchesA next ctx F slot)
   | none => none
 
-/-- **The branches of a reduction that takes a source case, annotated**: `checkReduction`'s
+/-- **The branches of a reduction that takes a source case, annotated**: `checkReductionFrom`'s
 branches for `producer` and `producerAt` where a source refinement's cases solve the query, each
 with its case, the query read as the checker reads it, through the context's expansion; `none`
 for every other reduction, which adds nothing to the certificate. -/
 def annotatedBranches (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) : Reduction Sig → Option (List (Explanation Sig × Ctx Sig))
+    (next : Supply) (ctx : Ctx Sig) :
+    Reduction Sig → Option (List (Explanation Sig × Ctx Sig))
   | .producer F =>
       match consumedSlot? F ctx.expand with
-      | some slot => explainedCases registry refs ctx F slot
+      | some slot => explainedCases registry refs next ctx F slot
       | none => none
   | .producerAt F slot =>
       if ctx.expand.contains (Constraint.factInState F slot) then
-        explainedCases registry refs ctx F slot
+        explainedCases registry refs next ctx F slot
       else none
   | _ => none
 
-theorem refinedSourceBranchesA_ctx (ctx : Ctx Sig) (F : GFactPattern Sig)
+theorem refinedSourceBranchesA_ctx (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig)
     (querySlot : TimeMetaId) (cases : List (FactSourceCase Sig)) :
-    (refinedSourceBranchesA ctx F querySlot cases).map (·.2) =
-      refinedSourceBranches ctx querySlot cases := by
-  simp [refinedSourceBranchesA, refinedSourceBranches]
+    (refinedSourceBranchesA next ctx F querySlot cases).map (·.2) =
+      caseCtxs (refinedSourceBranches next ctx querySlot cases) := by
+  simp [refinedSourceBranchesA, refinedSourceBranches, caseCtxs, FactSourceCase.materialize,
+    Supply.case]
 
 theorem explainedCases_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (slot : TimeMetaId) (brs : List (Explanation Sig × Ctx Sig))
-    (h : explainedCases registry refs ctx F slot = some brs) :
-    producerCases registry refs ctx F slot = brs.map (·.2) := by
+    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
+    (F : GFactPattern Sig) (slot : TimeMetaId) (brs : List (Explanation Sig × Ctx Sig))
+    (h : explainedCases registry refs next ctx F slot = some brs) :
+    caseCtxs (producerCases registry refs next ctx F slot) = brs.map (·.2) := by
   unfold explainedCases at h
   unfold producerCases
   split at h
   · next refined hr =>
       rw [hr]
-      cases ha : refined.alternatives (Supply.ofCtx ctx.sourceView) ctx.sourceView with
+      cases ha : refined.alternatives next ctx.sourceView with
       | none => simp [ha] at h
       | some cases =>
           simp only [ha, Option.map_some, Option.some.injEq] at h
@@ -317,26 +319,27 @@ theorem explainedCases_ctx (registry : GRuleRegistry Sig) [RegistryEvidence regi
           simp only [ha, refinedSourceBranchesA_ctx]
   · cases h
 
-/-- **The annotated branches are the checker's**: without the annotations, they are the branches
-`checkReduction` computes.  This pins the copy above to `refinedSourceBranches`: a change to it
-that the copy does not follow fails here. -/
+/-- **The annotated branches are the checker's**: without the annotations, they are the contexts
+of the branches `checkReductionFrom` computes.  This pins the copy above to
+`refinedSourceBranches`: a change to it that the copy does not follow fails here. -/
 theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (r : Reduction Sig)
-    (brs : List (Explanation Sig × Ctx Sig))
-    (h : annotatedBranches registry refs ctx r = some brs) :
-    checkReduction registry refs ctx r = some (brs.map (·.2)) := by
+    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
+    (r : Reduction Sig) (brs : List (Explanation Sig × Ctx Sig))
+    (h : annotatedBranches registry refs next ctx r = some brs) :
+    (checkReductionFrom registry refs next ctx r).map caseCtxs = some (brs.map (·.2)) := by
   cases r <;> simp only [annotatedBranches, reduceCtorEq] at h
   case producer F =>
-    simp only [checkReduction, checkProducerReduction]
+    simp only [checkReductionFrom, checkProducerReduction]
     split at h
     · rename_i slot hs
-      simp only [hs, explainedCases_ctx registry refs _ F slot brs h]
+      simp only [hs, Option.map_some, explainedCases_ctx registry refs next _ F slot brs h]
     · cases h
   case producerAt F slot =>
-    simp only [checkReduction, checkProducerAtReduction]
+    simp only [checkReductionFrom, checkProducerAtReduction]
     split at h
     · rename_i hc
-      simp only [hc, ↓reduceIte, explainedCases_ctx registry refs _ F slot brs h]
+      simp only [hc, ↓reduceIte, Option.map_some,
+        explainedCases_ctx registry refs next _ F slot brs h]
     · cases h
 
 /-- The explanation the step `st` of a path adds to the certificate, `child` being the context
@@ -344,7 +347,7 @@ its case leads to: that of the `st.case`-th of the branches that the search's pr
 (`prunedCase`, as `prunedCases` prunes). -/
 def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Explanation Sig)) :=
-  match annotatedBranches registry refs st.ctx st.move with
+  match annotatedBranches registry refs (Supply.ofCtx st.ctx) st.ctx st.move with
   | none => .ok none
   | some brs =>
       let kept := brs.filter fun br => !prunedCase registry br.2

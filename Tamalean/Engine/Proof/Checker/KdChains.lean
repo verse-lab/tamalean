@@ -77,11 +77,13 @@ def recvRecord (t : Sig.GTermPattern) (c stop : TimeMetaId) : Ctx Sig :=
 
 /-- **The case of `kdSource u s`**: a step of `irecv` at a fresh slot `#c` before `#s`, which
 receives a fresh message `?t` (`recvRecord`: `Out ?t` is its premise and a fact in the state
-there, `KD ?t` its conclusion), and the chain from that `KD ?t` to `KD u` before `#s`. -/
-def kdSourceBranch (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) : Ctx Sig :=
-  let c : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-  let t : Sig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
-  recvRecord t c s ++ [.kdChain t c u s] ++ ctx
+there, `KD ?t` its conclusion), and the chain from that `KD ?t` to `KD u` before `#s`.  The slot
+and the metavariable are the next of the context's supply. -/
+def kdSourceBranch (next : Supply) (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) :
+    Supply × Ctx Sig :=
+  let c : TimeMetaId := ⟨next.slot⟩
+  let t : Sig.GTermPattern := .metaVar ⟨next.term⟩
+  next.case (recvRecord t c s ++ [.kdChain t c u s]) ctx
 
 /-- **The `kdSource u s` reduction**, when only `irecv` and deconstruction rules conclude `KD`
 (`RegistryEvidence.kdFromOutputs`): the context's `KD u` in the state at `#s` was extracted from
@@ -92,9 +94,10 @@ solves the node's `Out` premise at once, by a case split over the rules that con
 Here that split is the next reduction, `producer (.Out ?t)`, whose cases define `?t` as an
 output's pattern. -/
 def checkKdSourceReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (u : Sig.GTermPattern) (s : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if E.kdFromOutputs && ctx.expand.contains (.factInState (.KD u) s) then
-    some [kdSourceBranch ctx u s]
+    some [kdSourceBranch next ctx u s]
   else none
 
 /-! ## One step of a chain -/
@@ -153,14 +156,15 @@ Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's s
 and, for each deconstruction rule, a new node whose first premise the start is linked to, with
 the chain from its conclusion.  The rule's other premises are `KU` facts in the state at `#d`
 here, each logged before the node, as Tamarin does at once (`chainNode`). -/
-def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry] (ctx : Ctx Sig)
+def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) :
-    List (Ctx Sig) :=
+    List (Supply × Ctx Sig) :=
   let defs := ctxDefs registry.theory ctx
   let res := resolveN defs (defs.length + 1)
-  let d : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  let d : TimeMetaId := ⟨next.slot⟩
   (match unifyParts registry.theory (res t) (res u) with
-    | some eqs => [eqs.map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+    | some eqs => [next.case (eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
     | none => []) ++
   registry.rules.filterMap fun lr =>
     match DeconstructionFirst.destruction? lr.rule with
@@ -168,10 +172,10 @@ def chainStepBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
         if registry.theory.clashTerm carrier (res t) then none
         else (unifyTerm registry.theory (sortedParams lr) carrier (res t) ([], [])).map
           fun found =>
-          let σ := found.1.toSubstOffset (ctxTermCeil ctx)
-          chainNode registry lr σ c d s (ctxSlotCeil ctx + 1)
-            ++ found.equations (ctxTermCeil ctx)
-            ++ [.kdChain (ρ.subst σ) d u s] ++ ctx
+          let σ := found.1.toSubstOffset next.term
+          next.case (chainNode registry lr σ c d s (next.slot + 1)
+            ++ found.equations next.term
+            ++ [.kdChain (ρ.subst σ) d u s]) ctx
     | none => none
 
 /-- **The `kdChainStep t c u s` reduction**: the context has the chain from `KD t` at `#c` to `KD u`
@@ -182,11 +186,11 @@ definitions.  Tamarin does not extend a chain that starts at a message variable 
 and `openGoals`): there every rule is a case, and the chain waits until the variable has a
 value. -/
 def checkChainStepReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (ctx : Ctx Sig)
+    (next : Supply) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId) :
-    Option (List (Ctx Sig)) :=
+    Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.kdChain t c u s) then
-    some (chainStepBranches registry ctx t c u s)
+    some (chainStepBranches registry next ctx t c u s)
   else none
 
 /-! ## Chains by positions -/
@@ -197,10 +201,11 @@ goal, and its conclusion `KD ?o`), and the chain from that conclusion to premise
 at `#t`, which orders `#r` before `#t`.  Tamarin's `solvePremise` for a `KD` premise (`Goals.hs`)
 adds the same node and chain goal, and solves the node's `Out` premise at once; here that is the
 next reduction, `solvePremise #r 0`. -/
-def kdPremiseBranch (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Ctx Sig :=
-  let r : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-  let o : Sig.GTermPattern := .metaVar ⟨ctxTermCeil ctx⟩
-  stepRecord (AttackerRules.irecv Sig) (fun _ => o) r ++ [.chain r 0 t l] ++ ctx
+def kdPremiseBranch (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
+    Supply × Ctx Sig :=
+  let r : TimeMetaId := ⟨next.slot⟩
+  let o : Sig.GTermPattern := .metaVar ⟨next.term⟩
+  next.case (stepRecord (AttackerRules.irecv Sig) (fun _ => o) r ++ [.chain r 0 t l]) ctx
 
 /-- **The cases of one link of the chain** from the conclusion `k` of `#s`, `KD a`, to the premise
 `l` of `#t`, `KD u`, read after the context's definitions:
@@ -221,13 +226,14 @@ and, for each deconstruction rule, a new node whose `KD` premise the start is li
 chain from its conclusion; its `KU` premises are logged as it is inserted.  The edge and the
 chain order `#s` before `#d` and `#d` before `#t`. -/
 def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
-    (a u : Sig.GTermPattern) : List (Ctx Sig) :=
+    (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+    (a u : Sig.GTermPattern) : List (Supply × Ctx Sig) :=
   let defs := ctxDefs registry.theory ctx
   let res := resolveN defs (defs.length + 1)
-  let d : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  let d : TimeMetaId := ⟨next.slot⟩
   (match unifyParts registry.theory (res a) (res u) with
-    | some eqs => [Constraint.edge s k t l :: (eqs.map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx)]
+    | some eqs =>
+        [next.case (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
     | none => []) ++
   registry.rules.flatMap fun lr =>
     if lr.rule.isDeconstruction then
@@ -237,10 +243,10 @@ def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registr
             if registry.theory.clashTerm carrier (res a) then none
             else (unifyTerm registry.theory (sortedParams lr) carrier (res a) ([], [])).map
               fun found =>
-              Constraint.edge s k d kd ::
-                (withExploit registry (stepRecord lr (found.1.toSubstOffset (ctxTermCeil ctx)) d)
-                    (ctxSlotCeil ctx + 1)
-                  ++ found.equations (ctxTermCeil ctx) ++ [.chain d 0 t l] ++ ctx)
+              next.case (Constraint.edge s k d kd ::
+                (withExploit registry (stepRecord lr (found.1.toSubstOffset next.term) d)
+                    (next.slot + 1)
+                  ++ found.equations next.term ++ [.chain d 0 t l])) ctx
         | _ => none
     else []
 
@@ -250,12 +256,12 @@ the first node at `#t` the premise `KD u`; its cases are `chainStepAtBranches`. 
 fact about the registry.  It is accepted whatever `a` is after the definitions; Tamarin does not
 extend a chain that starts at a message variable (`solveChain`, and `openGoals`). -/
 def checkChainStepAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
-    Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.chain s k t l) then
     match ((nodesAt ctx s).head?).bind (·.conclusion? k),
         ((nodesAt ctx t).head?).bind (·.premise? l) with
-    | some (.KD a), some (.KD u) => some (chainStepAtBranches registry ctx s k t l a u)
+    | some (.KD a), some (.KD u) => some (chainStepAtBranches registry next ctx s k t l a u)
     | _, _ => none
   else none
 

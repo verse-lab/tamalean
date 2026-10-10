@@ -78,11 +78,12 @@ theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig
 instances of the two irreducible applications under the normal forms, so their arguments agree
 there, and hence modulo the theory, under the context's valuations. -/
 theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} {ctx : Ctx Sig} {l r p q : Sig.GTermPattern}
-    {ctxs : List (Ctx Sig)} (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
+    {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r p q : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
+    (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   unfold checkIrreducibleEqReduction at hred
   split_ifs at hred with hg
   simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem]
@@ -108,7 +109,7 @@ theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
         hres, hres]
       exact hlr
     simp only [GTermPattern.eval_func, GTerm.func.injEq, true_and] at hpq
-    refine ⟨_, List.mem_singleton_self _, .append henv fun c hc => ?_⟩
+    refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
     obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
     have := eq_of_mem_zip_of_map_eq (·.eval (normVal registry.theory tv)) hpq hab
     rw [eqTerm_holds_iff, ← normTerm_eval_normVal registry.theory tv a,
@@ -118,13 +119,14 @@ theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
 /-- **`irreducibleEq` soundness**: a realized context has a realized case
 (`irreducibleEq_extends`). -/
 theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
-    (ctxs : List (Ctx Sig)) (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
+    {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
+    (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
+    (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  realized_of_caseExtends hπ (irreducibleEq_extends registry hred henv)
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (irreducibleEq_extends registry hnext hred henv)
 
 /-! ## The variants of an application -/
 
@@ -189,7 +191,7 @@ theorem realized_of_extend (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {new : Ctx Sig}
     (hnew : ∀ c ∈ new, c.holds registry dt tv' iv π) : CtxRealized registry dt (new ++ ctx) :=
-  (CaseExtends.append_agree henv (fun m hm => hag m (Nat.lt_of_lt_of_le hm hk))
+  (CaseExtends.append_agree (next := ⟨k, ctxSlotCeil ctx⟩) ⟨hk, Nat.le_refl _⟩ henv hag
     (fun _ _ => rfl) hnew).realized hπ
 
 /-- **The instantiation of a variant agrees with the law's values**: under the normal forms of
@@ -290,14 +292,16 @@ theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
 /-- **`variants`, extending the valuation**: the context's equation between `l` and `r` holds
 under the context's valuation, and `l` resolves to `f(args)`.  The table's law gives a variant and
 values of its metavariables for the arguments' normal forms; the valuation extended by them at
-the new metavariables, above the context's ceiling, realizes that variant's case, which is not
+the new metavariables, from the context's supply up, realizes that variant's case, which is not
 pruned (`variantPruned_false`). -/
 theorem variants_extends (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {ctxs : List (Ctx Sig)}
-    (hred : checkVariantsReduction registry ctx l r = some ctxs)
+    {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
+    (hred : checkVariantsReduction registry next ctx l r = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   unfold checkVariantsReduction at hred
   split_ifs at hred with hmem
   simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hmem
@@ -330,8 +334,8 @@ theorem variants_extends (registry : GRuleRegistry Sig)
       (by rw [List.length_map, hlen]) (fun t ht => by
         obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
         exact registry.theory.normTerm_idempotent _)
-  generalize hk : max (ctxTermCeil ctx) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
-  have hck : ctxTermCeil ctx ≤ k := hk ▸ Nat.le_max_left _ _
+  generalize hk : max (next.term) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
+  have hck : next.term ≤ k := hk ▸ Nat.le_max_left _ _
   have hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k := fun m hm =>
     hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
   have hak : ∀ a ∈ args, ∀ m ∈ a.metas, m.val < k := fun a ha m hm =>
@@ -350,7 +354,7 @@ theorem variants_extends (registry : GRuleRegistry Sig)
     rw [← normTerm_eval_normVal, hpat p hp]
   refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by
       rw [variantPruned_false registry.theory hat hn hmatch]; rfl⟩, rfl⟩,
-    .append_agree (tv' := extendVal tv σ k) henv
+    .append_agree (tv' := extendVal tv σ k) hnext henv
       (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
   intro cst hcst
   simp only [List.mem_append] at hcst
@@ -388,12 +392,14 @@ theorem variants_extends (registry : GRuleRegistry Sig)
 
 /-- **`variants` soundness**: a realized context has a realized case (`variants_extends`). -/
 theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
-    (hred : checkVariantsReduction registry ctx l r = some ctxs)
+    {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (l r : Sig.GTermPattern)
+    (cases : List (Supply × Ctx Sig))
+    (hnext : next.Bounds ctx)
+    (hred : checkVariantsReduction registry next ctx l r = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  realized_of_caseExtends hπ (variants_extends registry hred henv)
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (variants_extends registry hnext hred henv)
 
 end Tamalean.Core.Refutation.Checker

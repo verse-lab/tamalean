@@ -491,7 +491,8 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   | .openExistsMsg phi => memo.opening registry ctx phi (.openExistsMsg phi) false
   | .instantiate φ σ ρ =>
       let derived := memo.chainLink ρ
-      let added := match checkInstantiateReduction registry ctx φ σ ρ with
+      let added := match (checkInstantiateReduction registry (Supply.ofCtx ctx) ctx φ σ
+          ρ).map caseCtxs with
         | some [c] => newFormulas ctx c
         | _ => []
       { memo with
@@ -1210,7 +1211,7 @@ instance is not left in the residual; an equation guard when the checker refutes
 too, as Tamarin inserts every implied formula; `deferSplit` decides when it is split. -/
 def usefulInstance (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (φ : NNFFormula Sig)
     (g : Guarded Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
-  match checkInstantiateReduction registry ctx φ σ ρ with
+  match (checkInstantiateReduction registry (Supply.ofCtx ctx) ctx φ σ ρ).map caseCtxs with
   | some [] => true
   | some [c] =>
       match c.head? with
@@ -1282,11 +1283,13 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           match virt with
           | .ku t s :: _ =>
               if memo.kuLogged.contains (t, s) then none
-              else if (checkKuLogReduction registry ctx t s).isSome then some (.kuLog t s)
+              else if (checkKuLogReduction registry (Supply.ofCtx ctx) ctx t s).isSome then
+                some (.kuLog t s)
               else none
           | .sent t s :: _ =>
               if memo.inLogged.contains (t, s) then none
-              else if (checkInLogReduction registry ctx t s).isSome then some (.inLog t s)
+              else if (checkInLogReduction registry (Supply.ofCtx ctx) ctx t s).isSome then
+                some (.inLog t s)
               else none
           | _ =>
               let σx := σ.filter fun b => g.xs.contains b.1
@@ -2355,7 +2358,7 @@ def groupSolveMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     Option (Reduction Sig × List (Ctx Sig)) :=
   (groupEquationMoves registry ctx).findSome? fun r => match r with
     | .solveFor l r' x t =>
-        match checkSolveForReduction registry ctx l r' x t with
+        match (checkSolveForReduction registry (Supply.ofCtx ctx) ctx l r' x t).map caseCtxs with
         | some [next] =>
             if next == ctx then none
             else some (r, if prunedCase registry next then [] else [next])
@@ -2719,7 +2722,7 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
       if !ctx.any (fun c => constraintAnyMeta (pending c) c) then none else
       defs.reverse.findSome? fun (x, t) =>
         if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
-        match checkSubstituteReduction registry ctx x t with
+        match (checkSubstituteReduction registry (Supply.ofCtx ctx) ctx x t).map caseCtxs with
         | some [next] =>
             if next == ctx then none
             else some (.substitute x t, if prunedCase registry next then [] else [next])

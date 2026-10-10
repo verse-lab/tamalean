@@ -15,10 +15,17 @@ leaf is closed:
   (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
   comparisons modulo an equational theory and the criteria's forbidden patterns are such closers.
 
-The reductions are checked unpruned (`checkReductionR`): no closer runs on a case that is not a
-leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
+The reductions are checked unpruned (`checkReductionFromR`): no closer runs on a case that is not
+a leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
 rejects the plan.  It takes the data `D` of the criteria and the evidence of the registry
 (`RegistryEvidence`); over every trace, the data of no criteria (`checkLeafPlan_sound_all`).
+
+**New names.**  The checker carries the supply of new slots and metavariables down the plan
+(`checkLeafPlanFrom`): each reduction takes its new names from the supply of its context and
+gives each case its own (`Supply`, `Constraint.lean`), so no context is scanned for the next free
+name while a plan is checked.  At the root the supply is the root context's ceilings, computed
+once (`checkLeafPlan`): the root has names already, the bound names of a lemma's formula or the
+parameters of a goal.
 
 A plan as the search finds it or as it is written by hand (`Plan`, whose reductions omit the cases
 the search judges closed at once) is given its explicit leaves and hints by untrusted code
@@ -51,31 +58,40 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
       | none => false
 
 mutual
-/-- **The checker of a plan with explicit, hinted leaves**, over the traces criteria with the
-data `D` keep: the contexts of its leaves hinted `lean`, in the plan's order, or `none` if it
-rejects the plan (a reduction does not apply, a reduction's cases and the sub-plans differ in
-number, or a named closer does not close its leaf). -/
-def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    LeafPlan Sig → Option (List (Ctx Sig))
+/-- **The checker of a plan with explicit, hinted leaves, from a supply**, over the traces
+criteria with the data `D` keep: the contexts of its leaves hinted `lean`, in the plan's order,
+or `none` if it rejects the plan (a reduction does not apply, a reduction's cases and the
+sub-plans differ in number, or a named closer does not close its leaf).  `next` is the supply of
+`ctx`; each case of a reduction is checked from its own. -/
+def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
   | .leaf .lean => some [ctx]
   | .leaf (.closer c) => if c.check registry D ctx then some [] else none
   | .reduce r cases =>
-      match checkReductionR registry refs D ctx r with
+      match checkReductionFromR registry refs D next ctx r with
       | none => none
-      | some ctxs => checkLeafPlanList registry refs D ctxs cases
-/-- Companion of `checkLeafPlan`: each case with its sub-plan, the obligations appended. -/
-def checkLeafPlanList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+      | some ctxs => checkLeafPlanListFrom registry refs D ctxs cases
+/-- Companion of `checkLeafPlanFrom`: each case, from its supply, with its sub-plan, the
+obligations appended. -/
+def checkLeafPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    List (Ctx Sig) → List (LeafPlan Sig) → Option (List (Ctx Sig))
+    List (Supply × Ctx Sig) → List (LeafPlan Sig) → Option (List (Ctx Sig))
   | [], [] => some []
   | [], _ :: _ => none
   | _ :: _, [] => none
-  | ctx :: ctxs, plan :: plans =>
-      match checkLeafPlan registry refs D ctx plan,
-          checkLeafPlanList registry refs D ctxs plans with
+  | c :: ctxs, plan :: plans =>
+      match checkLeafPlanFrom registry refs D c.1 c.2 plan,
+          checkLeafPlanListFrom registry refs D ctxs plans with
       | some l₁, some l₂ => some (l₁ ++ l₂)
       | _, _ => none
 end
+
+/-- **The checker of a plan with explicit, hinted leaves**: `checkLeafPlanFrom`, from the
+ceilings of the root context (`Supply.ofCtx`), which are computed once. -/
+def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (plan : LeafPlan Sig) : Option (List (Ctx Sig)) :=
+  checkLeafPlanFrom registry refs D (Supply.ofCtx ctx) ctx plan
 
 end Tamalean.Core.Refutation.Checker

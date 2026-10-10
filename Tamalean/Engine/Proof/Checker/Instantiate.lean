@@ -147,15 +147,16 @@ def instantiateE (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.
 
 /-! ## Opening a time existential -/
 
-/-- Open the context's `∃#i. ψ` at the fresh slot `#p`: add `ψ` with `#i` renamed to `#p`
-(capture-checked).  Tamarin opens every existential of the constraint system at once (its
-`S_∃`); the residual of a lemma often has one around a conjunction with a universal. -/
-def openExistsGeneral (ctx : Ctx Sig) (bound : TimeMetaId) (body : NNFFormula Sig) :
-    Option (List (Ctx Sig)) :=
-  let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+/-- Open the context's `∃#i. ψ` at the fresh slot `#p`, the next of the context's supply: add
+`ψ` with `#i` renamed to `#p` (capture-checked).  Tamarin opens every existential of the
+constraint system at once (its `S_∃`); the residual of a lemma often has one around a conjunction
+with a universal. -/
+def openExistsGeneral (next : Supply) (ctx : Ctx Sig) (bound : TimeMetaId)
+    (body : NNFFormula Sig) : Option (List (Supply × Ctx Sig)) :=
+  let p : TimeMetaId := ⟨next.slot⟩
   let ρ : TimeMetaId → TimeMetaId := fun j => if j = bound then p else j
   if body.captureFree (fun y => .metaVar y) ρ then
-    some [.formula (body.subst (fun y => .metaVar y) ρ) :: ctx]
+    some [next.case [.formula (body.subst (fun y => .metaVar y) ρ)] ctx]
   else none
 
 end Refutation.Checker

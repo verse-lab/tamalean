@@ -51,15 +51,16 @@ def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Bool :=
   with `#s = #s'`;
 * out of one linear conclusion (`#s`, `#s'` one time point, `k = k'`, a node at `#s` or `#s'`
   with a linear conclusion `k`): no case if `l ≠ l'`, else one case with `#t = #t'`. -/
-def checkEdgeUniqueReduction (ctx : Ctx Sig) (e₁ e₂ : EdgePos) : Option (List (Ctx Sig)) :=
+def checkEdgeUniqueReduction (next : Supply) (ctx : Ctx Sig) (e₁ e₂ : EdgePos) :
+    Option (List (Supply × Ctx Sig)) :=
   let (s, k, t, l) := e₁
   let (s', k', t', l') := e₂
   if ctx.contains (.edge s k t l) && ctx.contains (.edge s' k' t' l') then
     if l == l' && sameSlot ctx t t' then
-      if k == k' then some [Constraint.eqIdx s s' :: ctx] else some []
+      if k == k' then some [next.case [Constraint.eqIdx s s'] ctx] else some []
     else if k == k' && sameSlot ctx s s'
         && (linearConclusionAt ctx s k || linearConclusionAt ctx s' k) then
-      if l == l' then some [Constraint.eqIdx t t' :: ctx] else some []
+      if l == l' then some [next.case [Constraint.eqIdx t t'] ctx] else some []
     else none
   else none
 

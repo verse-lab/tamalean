@@ -13,8 +13,8 @@ reduction without introducing a parallel `SourceAnalysis` layer or a second logi
 It needs only the formulas and traces of layer 2, so it sits in that layer, below the
 redundancy criteria, whose forbidden patterns are properties of contexts (`ForbiddenPattern`).
 
-The ceilings of a context, from which reductions take fresh slots and metas, are in
-`Constraint.lean`.
+The ceilings of a context, and the supply from which reductions take fresh slots and metas, are
+in `Constraint.lean`.
 
 The proofs about these definitions are in `ConstraintLanguageSound.lean`.
 -/

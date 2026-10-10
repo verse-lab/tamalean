@@ -146,13 +146,12 @@ theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
   · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
     rw [Constraint.rename_holds registry dt tvU' ivU' (hsafe c₀ hc₀), hcomp, hcompT]
     exact hleaf c₀ hc₀
-  · exact holds_of_agree (fun m hm => htvU m (Nat.lt_of_lt_of_le hm hcU))
-      (fun x hx => hivU x (Nat.lt_of_lt_of_le hx hsU)) hc (huse c hc)
+  · exact holds_of_agree (next := ⟨cU, sU⟩) ⟨hcU, hsU⟩ htvU hivU hc (huse c hc)
 
-/-- **A checked partial plan covers its goal at a use**: if `checkLeafPlan` accepts a plan with no
-`solveFor` on the goal `goal`, with the leaves `leaves`, then on a valid trace the criteria keep,
-where the using context holds under `tvU`, `ivU` with a provider assignment of the trace, and the
-goal holds under the use's patterns `θ` and slots `ς` for its metavariables and slots, some leaf,
+/-- **A checked partial plan covers its goal at a use**: if `checkLeafPlan` accepts a plan on the
+goal `goal`, with the leaves `leaves`, then on a valid trace the criteria keep, where the using
+context holds under `tvU`, `ivU` with a provider assignment of the trace, and the goal holds
+under the use's patterns `θ` and slots `ς` for its metavariables and slots, some leaf,
 renamed at the use above `cU` and `sU` (at least the using context's ceilings), holds together
 with the using context, under valuations that agree with `tvU`, `ivU` below `cU`, `sU`.  The plan
 checker in the extending form (`checkLeafPlan_extends`), then the renaming lemma
@@ -165,7 +164,6 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence re
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (hπ : Providers dt π) {plan : LeafPlan Sig} {goal : Ctx Sig} {leaves : List (Ctx Sig)}
     (hchk : checkLeafPlan registry refs R.checkerData goal plan = some leaves)
-    (hplan : plan.noSolveFor = true)
     {use : Ctx Sig} {cU sU : Nat} {θ : TermMetaId → Sig.GTermPattern}
     {ς : TimeMetaId → TimeMetaId} {tvU : Sig.TermValuation} {ivU : TimeValuation}
     (huse : ∀ c ∈ use, c.holds registry dt tvU ivU π)
@@ -181,7 +179,7 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence re
           (useSlots ς (ctxSlotCeil goal) sU)) ++ use,
         c.holds registry dt tvU' ivU' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
-    checkLeafPlan_extends registry refs R hrefs hext hv hn hπ hchk hplan hgoal
+    checkLeafPlan_extends registry refs R hrefs hext hv hn hπ hchk hgoal
   exact ⟨leaf, hleaf, leaf_rename_holds huse hcU hsU hθ hς htv hiv hholds (hsafe leaf hleaf)⟩
 
 end Tamalean.Core.Refutation.Checker

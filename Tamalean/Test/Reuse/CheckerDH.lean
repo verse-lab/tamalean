@@ -49,11 +49,11 @@ private def gxy : S.GTermPattern := ex (ex (cst "g") (mv 2)) (mv 3)
 private def gyx : S.GTermPattern := ex (ex (cst "g") (mv 3)) (mv 2)
 private def gxx : S.GTermPattern := ex (ex (cst "g") (mv 2)) (mv 2)
 
-example : checkInstantiateReduction baseRegistry (ctxD (neClause gxy gyx)) (neClause gxy gyx)
-    [] [(⟨60⟩, ⟨8⟩)] = some [] := by decide
+example : checkReduction baseRegistry [] (ctxD (neClause gxy gyx)) (.instantiate (neClause gxy gyx)
+    [] [(⟨60⟩, ⟨8⟩)]) = some [] := by decide
 
-example : (checkInstantiateReduction baseRegistry (ctxD (neClause gxy gxx)) (neClause gxy gxx)
-    [] [(⟨60⟩, ⟨8⟩)]).map List.length = some 1 := by decide
+example : (checkReduction baseRegistry [] (ctxD (neClause gxy gxx)) (.instantiate (neClause gxy gxx)
+    [] [(⟨60⟩, ⟨8⟩)])).map List.length = some 1 := by decide
 
 /-! ## A guard matched modulo the theory -/
 
@@ -102,7 +102,8 @@ example : matchActionPat (.K (mv 52)) (.K (ex (ex g (mv 4)) (mv 3))) σC = none 
 guards and the consequence, so the branch closes. -/
 example : isInstance (seed fOrd) σC ρ2 (saturationMove? baseRegistry ctxC {}) = true := by
   decide
-example : checkInstantiateReduction baseRegistry ctxC (seed fOrd) σC ρ2 = some [] := by decide
+example : checkReduction baseRegistry [] ctxC (.instantiate (seed fOrd) σC ρ2) = some [] := by
+  decide
 
 /-- An instance taken at bindings equal modulo the theory is not taken again. -/
 example : (saturationMove? baseRegistry ctxC
@@ -149,7 +150,7 @@ private def ctxE : Ctx S := .formula (seed fEq) :: ctxS.drop 1
 private def σE : Bindings S := [(⟨52⟩, mv 1), (⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))]
 
 example : isInstance (seed fEq) σE ρ2 (saturationMove? baseRegistry ctxE {}) = true := by decide
-example : checkInstantiateReduction baseRegistry ctxE (seed fEq) σE ρ2 = some [] := by decide
+example : checkReduction baseRegistry [] ctxE (.instantiate (seed fEq) σE ρ2) = some [] := by decide
 
 /-- Syntactically the equality has no matcher, and modulo the theory it has exactly this one. -/
 example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) false [] 1

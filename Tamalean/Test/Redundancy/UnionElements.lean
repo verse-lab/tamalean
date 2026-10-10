@@ -155,8 +155,8 @@ private def pairUnionPat : S.GTermPattern := .func .mun [pairPat, .metaVar ‚ü®2‚
 
 /-- Without a union symbol in the evidence the union arm never fires: for every model without
 the multiset builtin the reduction is what it was. -/
-example (ctx : Ctx S) (t : S.GTermPattern) (j : TimeMetaId) :
-    checkKuUnionReduction registry [] ctx t j = none := by
+example (next : Supply) (ctx : Ctx S) (t : S.GTermPattern) (j : TimeMetaId) :
+    checkKuUnionReduction registry [] next ctx t j = none := by
   unfold checkKuUnionReduction
   split <;> simp
 
