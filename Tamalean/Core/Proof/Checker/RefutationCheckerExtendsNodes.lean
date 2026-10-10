@@ -137,8 +137,9 @@ theorem openExistsFormula_extends {phi : NNFFormula Sig}
         .append_agree henv (fun _ _ => rfl) (set_ceil_agree ctx iv k) fun c hc => ?_⟩
       obtain ⟨⟨b, a⟩, hsamem, rfl⟩ := List.mem_map.mp hc
       have hbase := conjSignedAtoms_sound registry.theory hatoms hk _ hsamem
-      have hdst : iv.set ⟨ctxSlotCeil ctx⟩ k ⟨ctxSlotCeil ctx⟩ = TimeValuation.set iv bound k bound :=
-        by simp [TimeValuation.set]
+      have hdst :
+          iv.set ⟨ctxSlotCeil ctx⟩ k ⟨ctxSlotCeil ctx⟩ = TimeValuation.set iv bound k bound := by
+        simp [TimeValuation.set]
       have hagree : ∀ s ∈ a.toTrace.timeMetas, s ≠ bound →
           iv.set ⟨ctxSlotCeil ctx⟩ k s = TimeValuation.set iv bound k s := by
         intro s hs hsb
@@ -517,8 +518,8 @@ theorem variants_extends {l r : Sig.GTermPattern}
     rw [← normTerm_eval_normVal, hpat p hp]
   refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by
       rw [variantPruned_false registry.theory hat hn hmatch]; rfl⟩, rfl⟩,
-    .append_agree (tv' := extendVal tv σ k) henv (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck))
-      (fun _ _ => rfl) ?_⟩
+    .append_agree (tv' := extendVal tv σ k) henv
+      (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
   intro cst hcst
   simp only [List.mem_append] at hcst
   rcases hcst with ((hcst | hcst) | hcst) | hcst
