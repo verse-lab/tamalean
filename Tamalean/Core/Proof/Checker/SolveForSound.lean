@@ -26,10 +26,6 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-/-- The carrier's normalizer is a congruence. -/
-theorem GTheory.congruence (T : GTheory Sig) : SymbolGroup.Congruence T.normTerm :=
-  T.normFunc_congr
-
 /-- **What the reduction checks**: an equation the context has, a definition without `?x` on
 the right, and one normal form of `?x · t⁻¹` and `l · r⁻¹` under every valuation, in a group the
 carrier has the law for. -/
@@ -75,7 +71,7 @@ theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetaile
       ((∀ c ∈ ctx', c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
   obtain ⟨rfl, ⟨c₀, hc₀, he₀⟩, G, hG, hcmp⟩ := checkSolveForReduction_cases hred
   have hlaw := registry.theory.groups_sound G hG
-  have hc := GTheory.congruence registry.theory
+  have hc : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
   -- the definition and the equation, each from the other
   have hdef : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv) ↔
       registry.theory.normTerm ((GTermPattern.metaVar x).eval tv) =
