@@ -241,8 +241,9 @@ private def eager : CriteriaData S := { eagerSubstitution := true }
 example : (inferInstance : Leaf.LeafTheory registry).eagerSubstitution = true := rfl
 
 /-- The move, if it is the substitution of `t` for `?x`, with its cases. -/
-private def asSubstitution : Reduction S × List (Ctx S) → Option (Nat × Pat × List (Ctx S))
-  | (.substitute x t, cases) => some (x.val, t, cases)
+private def asSubstitution :
+    Reduction S × List (Supply × Ctx S) → Option (Nat × Pat × List (Ctx S))
+  | (.substitute x t, cases) => some (x.val, t, caseCtxs cases)
   | _ => none
 
 -- the substitution is the move, and alone; without the flag it is none
@@ -286,7 +287,8 @@ private def asSubstitution : Reduction S × List (Ctx S) → Option (Nat × Pat 
     { fact := .KU (pairP (mv 0) (mv 2)), slot := ⟨0⟩, first := 5
       case := { description := "pairing", ingredientFacts := [.KU (mv 0)] } }
   let step : Search.PathStep S :=
-    { ctx := ctx, move := .substitute ⟨0⟩ (expP g (mv 1)), case := 0, cases := 1 }
+    { next := Supply.ofCtx ctx, ctx := ctx, move := .substitute ⟨0⟩ (expP g (mv 1)), case := 0,
+      cases := 1 }
   match checkReduction registry [] ctx (.substitute ⟨0⟩ (expP g (mv 1))) with
   | some [leaf] =>
       e.recordedIn ctx && !e.recordedIn leaf && (e.after [step]).recordedIn leaf
@@ -299,7 +301,8 @@ private def asSubstitution : Reduction S × List (Ctx S) → Option (Nat × Pat 
 #guard
   let ctx : Ctx S := [Constraint.observed (got (mv 0)) ⟨0⟩,
     .formula (.atom false (.action (got (mv 1)) ⟨0⟩)), eq (mv 1) (mv 0)]
-  match Search.dropStep registry [] eager ctx (.reduce (.substitute ⟨1⟩ (mv 0)) [.close .contra])
+  match Search.dropStep registry [] eager (Supply.ofCtx ctx) ctx
+    (.reduce (.substitute ⟨1⟩ (mv 0)) [.close .contra])
   with
   | .close _ => true
   | _ => false

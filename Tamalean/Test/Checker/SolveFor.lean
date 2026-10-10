@@ -164,8 +164,9 @@ end Reduction
 section Search
 
 /-- The move, if it is a solution, with its cases. -/
-private def asSolution : Reduction S × List (Ctx S) → Option (Pat × Pat × Nat × Pat × List (Ctx S))
-  | (.solveFor l r x t, cases) => some (l, r, x.val, t, cases)
+private def asSolution :
+    Reduction S × List (Supply × Ctx S) → Option (Pat × Pat × Nat × Pat × List (Ctx S))
+  | (.solveFor l r x t, cases) => some (l, r, x.val, t, caseCtxs cases)
   | _ => none
 
 -- the newest unsorted metavariable is `?3`, with coefficient `-1`: its solution, read off the

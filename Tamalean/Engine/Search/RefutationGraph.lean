@@ -356,8 +356,8 @@ private def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
     | some i => s!" {i + 1}"
     | none => ""
 
-/-- What a step with the successor contexts `cs` does to the goal. -/
-def branchSuffix (cs : List (Ctx Sig)) : String :=
+/-- What a step with the successor cases `cs` does to the goal. -/
+def branchSuffix {α : Type} (cs : List α) : String :=
   match cs.length with
   | 0 => " — closes this goal"
   | 1 => ""
@@ -478,7 +478,7 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       ("", s!"solve {pr.pat l} = {pr.pat r} for {v}: {v} = {pr.pat t}")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
-def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String
+def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Supply × Ctx Sig) → String × String
   | (r, cs) =>
       let (t, d) := stepText .plain ctx r
       (t, d ++ branchSuffix cs)

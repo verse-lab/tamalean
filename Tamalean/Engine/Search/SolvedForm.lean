@@ -344,10 +344,11 @@ theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence r
 
 /-- The explanation the step `st` of a path adds to the certificate, `child` being the context
 its case leads to: that of the `st.case`-th of the branches that the search's pruning leaves
-(`prunedCase`, as `prunedCases` prunes). -/
+(`prunedCase`, as `prunedCases` prunes).  The step is replayed from the supply the search had
+there (`PathStep.next`), so its branches are those the search took. -/
 def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (st : PathStep Sig) (child : Ctx Sig) : Except String (Option (Explanation Sig)) :=
-  match annotatedBranches registry refs (Supply.ofCtx st.ctx) st.ctx st.move with
+  match annotatedBranches registry refs st.next st.ctx st.move with
   | none => .ok none
   | some brs =>
       let kept := brs.filter fun br => !prunedCase registry br.2
@@ -388,7 +389,7 @@ def certificateOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
   | [] => .ok {}
   | st :: rest =>
       let child := match rest with
-        | next :: _ => next.ctx
+        | st' :: _ => st'.ctx
         | [] => leaf
       match certificateOf registry refs leaf rest, annotationOf registry refs st child with
       | .ok cert, .ok (some e) =>

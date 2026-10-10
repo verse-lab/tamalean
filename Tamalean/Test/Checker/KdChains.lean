@@ -579,7 +579,7 @@ private def searchTakes (ctx : Ctx S) (r : Reduction S) : Bool :=
   match Search.acceptedMoves registry refs D ctx {},
       checkReductionPrunedR registry refs D ctx r with
   | (r', [c']) :: _, some [c] =>
-      Search.reductionTag r' == Search.reductionTag r && c' == c &&
+      Search.reductionTag r' == Search.reductionTag r && c'.2 == c &&
         ({} : Search.Memo S).freeStep registry ctx r'
   | _, _ => false
 

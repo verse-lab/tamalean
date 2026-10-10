@@ -678,9 +678,9 @@ def isUniversal : NNFFormula Sig → Bool
   | _ => false
 
 /-- **Formulas.**  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`.  The seeded lemmas `lemmas` are
-exempt. -/
+exempt.  `next` is the supply of the context, for the instance the search would take next. -/
 def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
-    (ctx : Ctx Sig) : Option (Failure Sig) :=
+    (ctx : Ctx Sig) (next : Supply) : Option (Failure Sig) :=
   let slots := (ctx.flatMap Constraint.timeMetas).eraseDups
   -- the context without the seeded lemmas
   let own := ctx.filter fun c => match c with
@@ -700,7 +700,7 @@ def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig
             then some (Failure.unrecordedGuard φ) else none
         | none => if isAdjacency φ then none else some (.unguarded φ)
     | _ => none).orElse fun _ =>
-  (saturationMove? registry own {} (chainBound := false)).map .uninstantiated
+  (saturationMove? registry own {} (chainBound := false) (next := next)).map .uninstantiated
 
 /-! ## The redundancy criteria -/
 
@@ -771,10 +771,12 @@ them); `none` when it is solved.  The conditions are tested in the order of the 
 description, on the context as the construction reads it: its expansion (`readCtx`), with the
 instances its nodes give (`Certificate.withNodes`), and with the equations that make the
 instances of one step agree (`instanceEquations`).  Those equations are not the leaf's, and
-the first condition does not test them: two instances they leave two fail the second. -/
+the first condition does not test them: two instances they leave two fail the second.  `next` is
+the supply of `ctx`: a leaf's as the search carried it (`leafFailure`), the ceilings of a context
+by itself. -/
 def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig) :
-    Option (Failure Sig) :=
+    (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Failure Sig) :=
   -- a node's instance is the certificate's, and every other fact of it is read off the
   -- context's expansion
   let cert := cert.withNodes ctx
@@ -791,7 +793,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
      fun _ => supplyFailure registry v read raw,
      fun _ => actionFailure v read,
      fun _ => explainedFailure registry D v read cert,
-     fun _ => formulaFailure registry lemmas read,
+     fun _ => formulaFailure registry lemmas read next,
      fun _ =>
        let r := Resolved.of registry read
        firstOf
@@ -805,8 +807,9 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 /-- **The context is solved**: it fails no condition of the solved check. -/
 def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig) : Bool :=
-  (firstFailure registry D lemmas ctx cert).isNone
+    (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
+    (next : Supply := Supply.ofCtx ctx) : Bool :=
+  (firstFailure registry D lemmas ctx cert next).isNone
 
 /-- **The first condition an open leaf fails**, with the certificate recovered from its path
 (`certificate`). -/
@@ -815,6 +818,6 @@ def leafFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     Option (Failure Sig) :=
   match certificate registry refs l with
   | .error why => some (.noCertificate why)
-  | .ok cert => firstFailure registry D lemmas l.ctx cert
+  | .ok cert => firstFailure registry D lemmas l.ctx cert l.next
 
 end Tamalean.Core.Refutation.SolvedForm

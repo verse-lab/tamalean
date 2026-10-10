@@ -53,7 +53,7 @@ private def accepted (ctx : Ctx S) : List (String × Nat) :=
 /-- The context after the search's first accepted move at `ctx`, which leaves one case. -/
 private def step (ctx : Ctx S) : Ctx S :=
   match acceptedMoves registry [] {} ctx {} with
-  | (_, [c]) :: _ => c
+  | (_, [c]) :: _ => c.2
   | _ => ctx
 
 /-- Two steps consume `Fr(?0)`: one collision is pending, `freshUnique` is the one move, alone,
