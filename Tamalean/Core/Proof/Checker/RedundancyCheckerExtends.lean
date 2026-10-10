@@ -1,4 +1,4 @@
-import Tamalean.Core.Proof.Checker.RefutationCheckerExtendsNodes
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 
 /-!
 # The checker over non-redundant traces, in the extending form

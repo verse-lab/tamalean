@@ -69,8 +69,6 @@ import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Checker.RefutationCheckerExtends
-import Tamalean.Core.Proof.Checker.RefutationCheckerExtendsNodes
 import Tamalean.Core.Proof.Checker.RedundancyCheckerExtends
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerExtends
 import Tamalean.Core.Proof.Checker.RenameSound
