@@ -5,7 +5,8 @@ begin
    fresh ~r; Unblind reads the result by 'g'^(e*r), with e of no sort, so the equation
    'g'^(e*~r) = ('g'^~x)^~r has to be solved for e: e*~r = ~x*~r, e = ~x.  Gen publishes
    'g'^(~x*~y) under ~x; Recover reads it by 'g'^(e*x), and Check by 'g'^~z, which no product of
-   two names equals. */
+   two names equals.  Gen's conclusion multiplies two exponents, so Gen is not multiplication
+   restricted, and Tamarin warns of it when it checks the theory. */
 
 builtins: diffie-hellman
 

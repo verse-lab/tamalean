@@ -9,7 +9,9 @@ import Tamalean.Test.Tactics.GrindLeaves
 `spthy/dh_exponent_product.spthy` reads exponents by patterns with a product.  `Blind` raises a
 registered public key `'g'^~x` to a fresh `~r`, and `Unblind` reads the result by `'g'^(e*r)`, with
 `e` of no sort; `Gen` publishes `'g'^(~x*~y)` under `~x`, which `Recover` reads by `'g'^(e*x)` and
-`Check` by `'g'^~z`.  Tamarin verifies the three lemmas in 3, 3 and 2 steps.
+`Check` by `'g'^~z`.  Tamarin 1.10.0 verifies the three lemmas in 3, 3 and 2 steps, and warns that
+`Gen`, whose conclusion multiplies two exponents, is not multiplication restricted: a
+wellformedness condition of Tamarin's that the reader does not check.
 
 The variants of the two exponentiations and their decomposition (`Reduction.variants`,
 `Reduction.irreducibleEq`) leave an equation between their exponents: `?e·~r = ~x·~r` for
