@@ -2033,7 +2033,8 @@ symbol with a table of variants in the carrier (`GTheory.variants`; Diffie–Hel
 exponentiation), is solved as Tamarin solves it: by the variants of the application, with the
 normal-form condition (`Reduction.variants`), and then by decomposing an equation between two
 irreducible applications of one symbol (`Reduction.irreducibleEq`).  An equation that no table
-reaches (Diffie–Hellman's between exponents: `mult`, `inv`, `one`) stays as it is.
+reaches (Diffie–Hellman's between exponents: `mult`, `inv`, `one`) is one for the group the
+carrier records (below).
 
 The moves are proposed where the search has no other move (`acceptedMoves`), so a search that
 finds a proof without them takes the steps it took before, and a carrier without tables gets
@@ -2098,14 +2099,15 @@ The solution is the normalizer's: `t` is the normal form of `?x · r · l⁻¹` 
 `-1`, with the equation named the other way round.  A coefficient of another size, or an
 occurrence of `?x` inside an application of another symbol, leaves `?x` in both: no move.  The
 equations taken are those of the context with a side headed by a symbol of the group that are not
-already a definition; the metavariable solved for is the newest such one.
+already a definition of an unsorted metavariable; the metavariable solved for is the newest such
+one.
 
 **Sorted metavariables.**  A metavariable with a sort condition (`~x`, `$A`), or one the
 context's definitions identify with such a metavariable, is never solved for:
 it would be defined as a product, which a fresh or public name is not, as `unifyTerm` keeps a
 sorted parameter's equation with an application and `substitutable` keeps such a definition
-unsubstituted.  An equation whose only metavariables of coefficient `±1` are sorted stays as it
-is, for the closers and the leaf tactics (`~z = ~x·~y` has no solution, which the degrees of
+unsubstituted; that equation, `~z = ?e·~y`, is solved for `?e` instead.  An equation whose only
+metavariables of coefficient `±1` are sorted stays as it is, for the closers and the leaf tactics (`~z = ~x·~y` has no solution, which the degrees of
 the Diffie–Hellman group's lemma set show), or for the split on the ways to identify its
 nonces (`splitAtoms`) when every metavariable in it is a fresh name.
 
@@ -2120,11 +2122,13 @@ def groupHeaded (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bo
   | .func f _ => f == G.op || G.inv == some f || f == G.unit
   | _ => false
 
-/-- The equation defines one of its sides' metavariables already: a side is a metavariable that
-the other side does not mention. -/
-def isDefinition : Sig.GTermPattern × Sig.GTermPattern → Bool
-  | (.metaVar x, r) => !r.metas.contains x
-  | (l, .metaVar x) => !l.metas.contains x
+/-- The equation defines one of its sides' metavariables already, one that is not sorted
+(`sorted`): a side is such a metavariable, which the other side does not mention.  The
+substitution takes such a definition; that of a sorted metavariable by a product it leaves
+(`substitutable`), and the equation is solved for another metavariable. -/
+def isDefinition (sorted : TermMetaId → Bool) : Sig.GTermPattern × Sig.GTermPattern → Bool
+  | (.metaVar x, r) => !sorted x && !r.metas.contains x
+  | (l, .metaVar x) => !sorted x && !l.metas.contains x
   | _ => false
 
 /-- **The solutions of an equation in a group**, for its unsorted metavariables, newest first:
@@ -2141,10 +2145,10 @@ def groupSolutions (T : GTheory Sig) (sorted : TermMetaId → Bool)
     if !t'.metas.contains x then some (.solveFor r l x t') else none
 
 /-- **The moves on the equations a group solves**: for every equation of the context with a side
-headed by a symbol of a group the carrier records, that is not already a definition and whose
-sides the open comparison does not equate, its solutions for its unsorted metavariables
-(`groupSolutions`).  None under a carrier without groups, or one that does not compare open
-terms. -/
+headed by a symbol of a group the carrier records, that is not already a definition of an unsorted
+metavariable (`isDefinition`) and whose sides the open comparison does not equate, its solutions
+for its unsorted metavariables (`groupSolutions`).  None under a carrier without groups, or one
+that does not compare open terms. -/
 def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.groups.isEmpty || !T.openSubst then [] else
@@ -2155,7 +2159,7 @@ def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Re
     let sorted := fun m => atoms.contains m || match resolveN defs n (.metaVar m) with
       | .metaVar m' => atoms.contains m'
       | _ => false
-    let eqs := (eqTermList ctx).filter fun e => !isDefinition e && !openEq T e.1 e.2
+    let eqs := (eqTermList ctx).filter fun e => !isDefinition sorted e && !openEq T e.1 e.2
     T.groups.flatMap fun G =>
       eqs.flatMap fun (l, r) =>
         if groupHeaded G l || groupHeaded G r then groupSolutions T sorted G l r else []

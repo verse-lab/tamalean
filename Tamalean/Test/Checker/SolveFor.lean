@@ -184,6 +184,12 @@ private def asSolution : Reduction S × List (Ctx S) → Option (Pat × Pat × N
 
 -- no move for a definition, which the substitution takes
 #guard (Search.groupSolveMove? registry [eq (mv 0) (multP (mv 1) (mv 2))]).isNone
+-- but a sorted metavariable's equation with a product, which the substitution leaves, is solved
+-- for another: `~0 = ?1·~2` for `?1`
+#guard match (Search.groupSolveMove? registry
+    [isFresh (mv 0), isFresh (mv 2), eq (mv 0) (multP (mv 1) (mv 2))]).bind asSolution with
+  | some (_, _, 1, t, [_]) => openEq registry.theory t (multP (mv 0) (invP (mv 2)))
+  | _ => false
 -- no move for an equation whose only metavariables of coefficient `±1` are sorted
 #guard (Search.groupSolveMove? registry
   [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (multP (mv 1) (mv 2))]).isNone

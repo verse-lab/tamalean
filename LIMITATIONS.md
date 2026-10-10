@@ -193,9 +193,13 @@ What this is, and is not:
   lemma `exec` of `dh.spthy` is still proved by a trace written by hand:
   `certify` (at fuel 60 and 100) is stuck at a leaf where Bob's fresh exponent
   is equated with `~x·~y` by a decomposition (no equation in the group is
-  involved); of its other open leaves, some say that a tower `exp(exp(…), …)`
-  is irreducible, which the search's irreducibility test does not see, and
-  some sort a product fresh, `~x·?e·~y⁻¹`, which no move reorients;
+  involved). Of its other open leaves, some say that a tower `exp(exp(…), …)`
+  is irreducible, which the search's irreducibility test does not see; some
+  sort a product of fresh names fresh (`~x·~y⁻¹`), which only Lean's context
+  refutes; and some fail the solved check on a fact whose exponent is a
+  solution substituted into a product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z`
+  modulo the theory but not as written: the solved check compares a step's
+  facts with its instance syntactically;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
