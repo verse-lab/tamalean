@@ -605,7 +605,7 @@ theorem sharpTermGate_decompose {registry : GRuleRegistry Sig}
   sharpTermGate_decompose_along registry.theory.argwiseFuncs_self hgate tv heq
 
 /-- `zip_eval_eq_of_map_eval_eq`, for an arbitrary pair of interpretations. -/
-private theorem zip_apply_eq_of_map_eq {α β : Type _} (h₁ h₂ : α → β) :
+theorem zip_apply_eq_of_map_eq {α β : Type _} (h₁ h₂ : α → β) :
     ∀ (as bs : List α), as.map h₁ = bs.map h₂ →
       ∀ a b, (a, b) ∈ as.zip bs → h₁ a = h₂ b := by
   intro as
@@ -651,7 +651,7 @@ theorem sameNonce_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     rw [← resolveN_sound registry.theory tv hdefs _ n', h, resolveN_sound registry.theory tv hdefs]
 
 /-- Two elements of a list of length `≤ 1` are equal. -/
-private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)
+theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)
     {a b : α} (ha : a ∈ l) (hb : b ∈ l) : a = b := by
   rcases l with _ | ⟨x, _ | ⟨y, rest⟩⟩
   · simp at ha
@@ -692,7 +692,7 @@ private theorem actionArgEquations_sound {A₁ A₂ : GActionPattern Sig}
 
 /-- Theory-aware decomposition of equal normalized actions into equality of
 their normalized arguments. -/
-private theorem actionArgEquations_soundT (T : GTheory Sig)
+theorem actionArgEquations_soundT (T : GTheory Sig)
     {A₁ A₂ : GActionPattern Sig}
     {equations : List (Sig.GTermPattern × Sig.GTermPattern)}
     {tv : Sig.TermValuation}
@@ -741,7 +741,7 @@ private theorem actionArgEquations_soundT (T : GTheory Sig)
 
 /-- Equality of normalized action instances always determines the structural
 list of per-argument equations. -/
-private theorem actionArgEquations_complete_of_evalT_eq (T : GTheory Sig)
+theorem actionArgEquations_complete_of_evalT_eq (T : GTheory Sig)
     {source query : GActionPattern Sig}
     {sourceVal queryVal : Sig.TermValuation}
     (heval : source.evalT T sourceVal = query.evalT T queryVal) :
@@ -803,7 +803,7 @@ theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDe
     · exact henv c hc
   · simp at hred
 
-private theorem step_eq_of_idx_eq (dt : GDetailedTrace Sig)
+theorem step_eq_of_idx_eq (dt : GDetailedTrace Sig)
     {i j : Nat} (hi : i < dt.length) (hj : j < dt.length) (hij : i = j) :
     (dt[i]'hi) = (dt[j]'hj) := by
   subst j
@@ -811,7 +811,7 @@ private theorem step_eq_of_idx_eq (dt : GDetailedTrace Sig)
 
 /-- Decode the slot chosen by the `producer` scan: it comes from a
 `factInState F slot ∈ ctx`. -/
-private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
+theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
     {slot : TimeMetaId} (hhd : consumedSlot? F ctx = some slot) :
     Constraint.factInState F slot ∈ ctx := by
   unfold consumedSlot? at hhd
@@ -896,7 +896,7 @@ or renamed above `off`, has under `tv` the value it has at the step, up to the n
 constraint the body records holds: the step's node (its rule, and its value at each parameter),
 its side conditions and its actions (`observed`).  Shared by the producer and action-origin
 soundness proofs — only the slot's index witness differs. -/
-private theorem matchedRuleBody_holds (registry : GRuleRegistry Sig)
+theorem matchedRuleBody_holds (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (σ : Bindings Sig) (off : Nat) (slot : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     {i : Nat} (hi : i < dt.length) (hslot : iv slot = i)
@@ -940,7 +940,7 @@ private theorem matchedRuleBody_holds (registry : GRuleRegistry Sig)
     exact (GActionPattern.evalT_congr_normTerm registry.theory ap hval).symm
 
 /-- Every constraint of a matched rule body is at its slot: its only time metavariable is `p`. -/
-private theorem matchedRuleBody_timeMetas {lr : GLawfulProtocolRule Sig} {σ : Bindings Sig}
+theorem matchedRuleBody_timeMetas {lr : GLawfulProtocolRule Sig} {σ : Bindings Sig}
     {off : Nat} {p : TimeMetaId} {c : Constraint Sig} (hc : c ∈ matchedRuleBody lr σ off p)
     {x : TimeMetaId} (hx : x ∈ c.timeMetas) : x = p := by
   simp only [matchedRuleBody, List.mem_cons, List.mem_append, List.mem_map] at hc
@@ -952,7 +952,7 @@ private theorem matchedRuleBody_timeMetas {lr : GLawfulProtocolRule Sig} {σ : B
 
 /-- The body of a node a reduction adds, with the equations its unification kept, is at its
 slot. -/
-private theorem unifiedRuleBody_timeMetas {lr : GLawfulProtocolRule Sig} {u : Unified Sig}
+theorem unifiedRuleBody_timeMetas {lr : GLawfulProtocolRule Sig} {u : Unified Sig}
     {off : Nat} {p : TimeMetaId} {c : Constraint Sig} (hc : c ∈ unifiedRuleBody lr u off p)
     {x : TimeMetaId} (hx : x ∈ c.timeMetas) : x = p := by
   rcases List.mem_append.mp hc with hc | hc
@@ -966,7 +966,7 @@ valuation `tv'` that extends the context's by the step's values at the renamed p
 (`unifyFact_sound`, `unifyAction_sound`); then the node's instance, its side conditions and its
 actions hold under `tv'` by the binding lemma (`Unified.subst_term`), and the equations the
 unification kept hold (`Unified.equations_holds`).  No condition on the carrier. -/
-private theorem unifiedRuleBody_holds (registry : GRuleRegistry Sig)
+theorem unifiedRuleBody_holds (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} {u : Unified Sig} {off : Nat} (slot : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     {i : Nat} (hi : i < dt.length) (hslot : iv slot = i)
@@ -1565,7 +1565,7 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
 
 /-- A slot `collideSlots` returns carries a consumed instance of the chain top, read at a
 valuation that agrees with `tv` below `off`. -/
-private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {top : GFactPattern Sig} {off : Nat}
     (hlin : top.isLinear = true) {s : TimeMetaId} (hs : s ∈ collideSlots top off ctx) :
@@ -2111,7 +2111,7 @@ case-context is again realised — the branch matching the step that actually fi
 `∀`) so it is sound for branching reductions too; the realised branch's
 realisation extends the original with what the verified primitive supplies.  This
 is the heart of the structural soundness. -/
-private theorem conjSignedAtoms_sound (T : GTheory Sig) {body : NNFFormula Sig}
+theorem conjSignedAtoms_sound (T : GTheory Sig) {body : NNFFormula Sig}
     {atoms : List (Bool × FormulaAtom Sig)}
     (h : conjSignedAtoms body = some atoms)
     {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {ivb : TimeValuation}
@@ -2148,7 +2148,7 @@ private theorem conjSignedAtoms_sound (T : GTheory Sig) {body : NNFFormula Sig}
   | allT _ _ _ => simp [conjSignedAtoms] at h
   | exT _ _ _ => simp [conjSignedAtoms] at h
 
-private theorem conjSignedAtoms_timeMetas {body : NNFFormula Sig}
+theorem conjSignedAtoms_timeMetas {body : NNFFormula Sig}
     {atoms : List (Bool × FormulaAtom Sig)}
     (h : conjSignedAtoms body = some atoms) :
     ∀ sa ∈ atoms, ∀ s ∈ (sa.2).toTrace.timeMetas, s ∈ body.timeMetas := by

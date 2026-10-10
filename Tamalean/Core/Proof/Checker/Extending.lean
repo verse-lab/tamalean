@@ -1,0 +1,155 @@
+import Tamalean.Core.Proof.Constraints.ExpandSound
+
+/-!
+# Extending a valuation above a context's ceilings
+
+The checker's soundness in the form that **extends the valuation**: from valuations `tv`, `iv`
+under which a context holds, valuations that agree with them below the context's ceilings
+(`ctxTermCeil`, `ctxSlotCeil`) and under which a case holds.  The reductions take their new
+metavariables and slots from the ceilings up, so the extension is what their proofs have in hand.
+
+Along a plan the agreements compose when every case has ceilings at least its context's: a case
+that keeps every constraint of the context does (`ctxTermCeil_le_of_subset`,
+`ctxSlotCeil_le_of_subset`).  `CaseExtends` says both of a case: its ceilings are at least the
+context's, and it holds under valuations that agree with the context's below the context's
+ceilings.  A case with every constraint of the context that holds under the context's own
+valuations is one (`CaseExtends.of_holds`).
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
+theorem metaCeil_le {ms : List TermMetaId} {b : Nat} (h : ∀ m ∈ ms, m.val < b) :
+    metaCeil ms ≤ b := by
+  induction ms with
+  | nil => exact Nat.zero_le _
+  | cons a as ih =>
+      show max (a.val + 1) (metaCeil as) ≤ b
+      exact Nat.max_le.mpr ⟨h a (List.mem_cons_self ..),
+        ih fun m hm => h m (List.mem_cons_of_mem _ hm)⟩
+
+/-- A term ceiling is at most a bound above every metavariable of the context. -/
+theorem ctxTermCeil_le_of {ctx : Ctx Sig} {b : Nat}
+    (h : ∀ c ∈ ctx, ∀ m ∈ c.termMetas, m.val < b) : ctxTermCeil ctx ≤ b :=
+  metaCeil_le fun m hm => by
+    obtain ⟨c, hc, hm⟩ := List.mem_flatMap.mp hm
+    exact h c hc m hm
+
+/-- **A context with every constraint of another has its term ceiling at least the other's.** -/
+theorem ctxTermCeil_le_of_subset {ctx ctx' : Ctx Sig} (h : ∀ c ∈ ctx, c ∈ ctx') :
+    ctxTermCeil ctx ≤ ctxTermCeil ctx' :=
+  ctxTermCeil_le_of fun c hc _ hm => le_ctxTermCeil_of_mem (h c hc) hm
+
+/-- **A context with every constraint of another has its slot ceiling at least the other's.** -/
+theorem ctxSlotCeil_le_of_subset {ctx ctx' : Ctx Sig} (h : ∀ c ∈ ctx, c ∈ ctx') :
+    ctxSlotCeil ctx ≤ ctxSlotCeil ctx' :=
+  ctxSlotCeil_le_of fun c hc _ hs => slot_lt_ctxSlotCeil (h c hc) hs
+
+/-- **A case that holds under the context's valuations extends them**: with the same ones. -/
+theorem extends_of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx ctx' : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ x ∈ ctx', x.holds registry dt tv iv π) :
+    ∃ tv' iv', (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π :=
+  ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, h⟩
+
+/-- **A constraint of the context holds under valuations that agree below its ceilings.** -/
+theorem holds_of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation}
+    (htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m)
+    (hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x)
+    {c : Constraint Sig} (hc : c ∈ ctx) (h : c.holds registry dt tv iv π) :
+    c.holds registry dt tv' iv' π :=
+  (Constraint.holds_congr registry dt iv' c fun m hm =>
+      htv m (le_ctxTermCeil_of_mem hc hm)).mpr
+    ((Constraint.holds_congr_iv registry dt tv c fun x hx =>
+      hiv x (slot_lt_ctxSlotCeil hc hx)).mpr h)
+
+/-- **A case in the extending form**: its ceilings are at least those of the context `ctx`, and
+it holds under valuations that agree with `tv` and `iv` below the context's ceilings, with the
+provider assignment `π`. -/
+def CaseExtends (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (π : Nat → Nat → Option (Nat × Nat)) (ctx : Ctx Sig) (tv : Sig.TermValuation)
+    (iv : TimeValuation) (ctx' : Ctx Sig) : Prop :=
+  ctxTermCeil ctx ≤ ctxTermCeil ctx' ∧ ctxSlotCeil ctx ≤ ctxSlotCeil ctx' ∧
+    ∃ tv' iv', (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π
+
+/-- A case with every constraint of the context, which holds under valuations that agree with
+the context's below its ceilings, is in the extending form. -/
+theorem CaseExtends.of_subset {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx ctx' : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hsub : ∀ c ∈ ctx, c ∈ ctx')
+    (h : ∃ tv' iv', (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
+      ∀ x ∈ ctx', x.holds registry dt tv' iv' π) :
+    CaseExtends registry dt π ctx tv iv ctx' :=
+  ⟨ctxTermCeil_le_of_subset hsub, ctxSlotCeil_le_of_subset hsub, h⟩
+
+/-- A case with every constraint of the context, which holds under the context's valuations, is
+in the extending form. -/
+theorem CaseExtends.of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx ctx' : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hsub : ∀ c ∈ ctx, c ∈ ctx') (h : ∀ x ∈ ctx', x.holds registry dt tv iv π) :
+    CaseExtends registry dt π ctx tv iv ctx' :=
+  .of_subset hsub (extends_of_holds h)
+
+/-- A case `new ++ ctx` whose new constraints hold under the context's valuations is in the
+extending form. -/
+theorem CaseExtends.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx new : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
+    (h : ∀ x ∈ new, x.holds registry dt tv iv π) :
+    CaseExtends registry dt π ctx tv iv (new ++ ctx) :=
+  .of_holds (fun _ hc => List.mem_append_right _ hc) fun x hx =>
+    (List.mem_append.mp hx).elim (h x) (henv x)
+
+/-- A case `c :: ctx` whose new constraint holds under the context's valuations is in the
+extending form. -/
+theorem CaseExtends.cons {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {c : Constraint Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (h : c.holds registry dt tv iv π) :
+    CaseExtends registry dt π ctx tv iv (c :: ctx) :=
+  CaseExtends.append (new := [c]) henv fun x hx => by
+    rw [List.mem_singleton.mp hx]; exact h
+
+/-- A case `new ++ ctx` whose new constraints hold under valuations that agree with the
+context's below its ceilings is in the extending form. -/
+theorem CaseExtends.append_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx new : Ctx Sig} {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
+    (htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m)
+    (hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x)
+    (h : ∀ x ∈ new, x.holds registry dt tv' iv' π) :
+    CaseExtends registry dt π ctx tv iv (new ++ ctx) :=
+  .of_subset (fun _ hc => List.mem_append_right _ hc) ⟨tv', iv', htv, hiv, fun x hx =>
+    (List.mem_append.mp hx).elim (h x) fun hx => holds_of_agree htv hiv hx (henv x hx)⟩
+
+/-- A case `c :: ctx` whose new constraint holds under valuations that agree with the context's
+below its ceilings is in the extending form. -/
+theorem CaseExtends.cons_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {c : Constraint Sig} {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
+    (htv : ∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m)
+    (hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x)
+    (h : c.holds registry dt tv' iv' π) :
+    CaseExtends registry dt π ctx tv iv (c :: ctx) :=
+  CaseExtends.append_agree (new := [c]) henv htv hiv fun x hx => by
+    rw [List.mem_singleton.mp hx]; exact h
+
+/-- The slot `⟨ctxSlotCeil ctx⟩`, set to `j`, leaves every slot below the ceiling alone. -/
+theorem set_ceil_agree (ctx : Ctx Sig) (iv : TimeValuation) (j : Nat) :
+    ∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv.set ⟨ctxSlotCeil ctx⟩ j x = iv x := by
+  intro x hx
+  have hne : x ≠ ⟨ctxSlotCeil ctx⟩ := fun h => by
+    rw [h] at hx
+    exact Nat.lt_irrefl _ hx
+  simp [TimeValuation.set, hne]
+
+end Tamalean.Core.Refutation.Checker
