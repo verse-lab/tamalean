@@ -1,0 +1,39 @@
+theory DHExponentProduct
+begin
+
+/* Exponents read by a pattern with a product.  Blind raises a registered public key 'g'^~x to a
+   fresh ~r; Unblind reads the result by 'g'^(e*r), with e of no sort, so the equation
+   'g'^(e*~r) = ('g'^~x)^~r has to be solved for e: e*~r = ~x*~r, e = ~x.  Gen publishes
+   'g'^(~x*~y) under ~x; Recover reads it by 'g'^(e*x), and Check by 'g'^~z, which no product of
+   two names equals. */
+
+builtins: diffie-hellman
+
+rule Register:
+  [ Fr(~x) ] --[ Reg($A, ~x) ]-> [ !Pk($A, 'g'^~x), Out('g'^~x) ]
+
+rule Blind:
+  [ !Pk(A, X), Fr(~r) ] --[ Blinded(A, ~r) ]-> [ !Blind(A, ~r, X^~r) ]
+
+rule Unblind [no_derivcheck]:
+  [ !Blind(A, r, 'g'^(e*r)) ] --[ Unblinded(A, e) ]-> [ ]
+
+rule Gen:
+  [ Fr(~x), Fr(~y) ] --[ Gen(~x, ~y) ]-> [ !P(~x, 'g'^(~x*~y)) ]
+
+rule Recover [no_derivcheck]:
+  [ !P(x, 'g'^(e*x)) ] --[ Recovered(x, e) ]-> [ ]
+
+rule Check [no_derivcheck]:
+  [ !P(x, 'g'^~z) ] --[ Checked(~z) ]-> [ ]
+
+lemma unblinded_registered:
+  "All A e #i. Unblinded(A, e) @ i ==> Ex #j. Reg(A, e) @ j"
+
+lemma recovered_generated:
+  "All x e #i. Recovered(x, e) @ i ==> Ex #j. Gen(x, e) @ j"
+
+lemma no_single_exponent:
+  "All z #i. Checked(z) @ i ==> F"
+
+end
