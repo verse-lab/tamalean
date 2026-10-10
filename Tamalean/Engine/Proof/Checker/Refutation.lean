@@ -350,6 +350,15 @@ inductive Reduction (Sig : GProtocolSignature) where
   normal forms modulo AC; here the normal-form condition is a constraint.  Sound on every
   trace. -/
   | irreducibleEq (l r p q : Sig.GTermPattern)
+  /-- **Substitute a definition**: the context has the equation of the metavariable `?x` with
+  `t`, in either orientation, and `?x` does not occur in `t`.  One case: the context with `?x`
+  replaced by `t` in every other constraint; the defining equation stays.  A normal-form
+  condition has `?x` replaced only when the instance of `t` is a normal form, and a formula in
+  which the replacement would be captured by a binder is left as it is
+  (`Checker.Constraint.substitute`).  Tamarin applies the substitution of its equation store to
+  the rest of the constraint system (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`).
+  Sound on every trace, for every carrier. -/
+  | substitute (x : TermMetaId) (t : Sig.GTermPattern)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose

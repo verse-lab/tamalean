@@ -16,6 +16,7 @@ import Tamalean.Test.Checker.OpenEquality
 import Tamalean.Test.Checker.RefutationChecker
 import Tamalean.Test.Checker.RegistryEvidence
 import Tamalean.Test.Checker.SlotClasses
+import Tamalean.Test.Checker.Substitute
 import Tamalean.Test.Checker.TimeGuard
 import Tamalean.Test.DSL.Equalities
 import Tamalean.Test.Frontend.Builtins

@@ -90,6 +90,16 @@ register_option tamalean.certifyTheoryLeaves : Bool := {
     there (false: they keep their reflected closers; for measurements)"
 }
 
+/-- Whether the search substitutes a context's definitions as soon as it has them
+(`Reduction.substitute`) for a model whose theory is switched over to it
+(`Leaf.LeafTheory.eagerSubstitution`: Diffie–Hellman's).  `false` keeps the search that restates
+facts along an equation, for measurements. -/
+register_option tamalean.certifySubstitution : Bool := {
+  defValue := true
+  descr := "certify substitutes a context's definitions when the model's theory is switched \
+    over to it (false: it restates facts along an equation, as before; for measurements)"
+}
+
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
 `certify_all_traces` and `certify_leaf` log the size of the plan they check (its nodes, its eager
 splits, `Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`)
@@ -128,17 +138,30 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
   let some hfu := hfu? | throwError "no `FreshUnique` hypothesis in scope"
   return (htr, hfu)
 
-/-- The search's copy of the criteria data `D` for `registry`: with `theoryLeaves` set when the
-registry's theory has a lemma set for Lean's context (a `Leaf.LeafTheory` instance, which the
-frontend emits), so that the oracle sends the leaves only a closer of the theory closes there
-(`Search.leafHint`).  The checker never reads the flag. -/
+/-- The search's copy of the criteria data `D` for `registry`, with the two flags the registry's
+theory sets, through its `Leaf.LeafTheory` instance (which the frontend emits):
+
+* `theoryLeaves`, when there is an instance: the theory has a lemma set for Lean's context, so
+  the oracle sends the leaves only a closer of the theory closes there (`Search.leafHint`);
+* `eagerSubstitution`, when the instance says so (`Leaf.LeafTheory.eagerSubstitution`): the
+  search substitutes a context's definitions as soon as it has them
+  (`Search.substitutionMove?`).
+
+The checker reads neither flag. -/
 def withTheoryLeaves (registry D : Expr) : MetaM Expr := do
   let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
-  unless tamalean.certifyTheoryLeaves.get (← getOptions) && (← getEnv).contains cls do return D
+  unless (← getEnv).contains cls do return D
   let sig := (← whnfR (← inferType registry)).appArg!
   match ← synthInstance? (mkApp2 (mkConst cls) sig registry) with
-  | some _ => mkAppM ``CriteriaData.withTheoryLeaves #[D]
   | none => return D
+  | some inst =>
+      let D ← if tamalean.certifyTheoryLeaves.get (← getOptions)
+        then mkAppM ``CriteriaData.withTheoryLeaves #[D] else pure D
+      unless tamalean.certifySubstitution.get (← getOptions) do return D
+      let flag ← whnfD (mkApp3
+        (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.eagerSubstitution) sig registry inst)
+      if flag.isConstOf ``Bool.true then mkAppM ``CriteriaData.withEagerSubstitution #[D]
+      else return D
 
 /-- The data of the criteria the search runs with at an interactive goal (`CriteriaData`): that
 of the criteria of `hnonredundant`, over whose traces the goal was entered, with the flag of the
@@ -556,6 +579,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .irreducibleEq l r p q => do
       return mkAppN (mkConst ``Reduction.irreducibleEq)
         #[sc.sig, ← patE sc l, ← patE sc r, ← patE sc p, ← patE sc q]
+  | .substitute x t => do
+      return mkAppN (mkConst ``Reduction.substitute) #[sc.sig, termIdE x, ← patE sc t]
 
 private def namedCloserE : NamedCloser → Expr
   | .clashEquation => mkConst ``NamedCloser.clashEquation

@@ -461,6 +461,11 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       ("", s!"split {pr.pat l} = {pr.pat r} on the variants of {pr.pat l}")
   | .irreducibleEq l r p q =>
       ("", s!"decompose {pr.pat l} = {pr.pat r} as the irreducible {pr.pat p} = {pr.pat q}")
+  | .substitute x t =>
+      -- the metavariable as it is written: `pr` prints a pattern after the context's definitions,
+      -- under which it would read as the term that replaces it
+      ("", s!"substitute {pr.pat t} for {(Printer.plain : Printer Sig).pat (.metaVar x)}, which \
+        the context defines so")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Ctx Sig) → String × String
