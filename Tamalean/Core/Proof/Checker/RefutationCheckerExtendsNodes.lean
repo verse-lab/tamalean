@@ -1,6 +1,5 @@
 import Tamalean.Core.Proof.Checker.RefutationCheckerExtends
 import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Proof.Sources.SourceSetsExtends
 
 /-!
 # The checker's reductions, in the extending form: new slots, metavariables and nodes
