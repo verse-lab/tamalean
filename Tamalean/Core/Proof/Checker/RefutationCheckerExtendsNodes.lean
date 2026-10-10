@@ -25,7 +25,7 @@ solves: a metavariable that occurs nowhere else leaves the context with it, and 
 has a lower term ceiling.  It is in the extending form when it has the context's term ceiling at
 least (`solveFor_extends`).
 
-`checkReduction_extendsOn` is the dispatch over every reduction of `checkReduction`.
+`checkReduction_caseExtendsOn` is the dispatch over every reduction of `checkReduction`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -1328,7 +1328,7 @@ its cases has the context's ceilings at least, and holds under valuations that a
 sources' certificates and `hn`.  A `solveFor` is asked to keep the term ceiling (`hceil`): its
 case drops the equation it solves, and with it a metavariable that occurs nowhere else
 (`solveFor_extends`). -/
-theorem checkReduction_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReduction_caseExtendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {NR : GDetailedTrace Sig → Prop}
     (hrefs : ∀ r ∈ refs, r.SoundOn NR) (hext : ∀ r ∈ refs, r.ExtendsOn NR)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
