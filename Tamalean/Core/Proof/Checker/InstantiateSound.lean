@@ -4,6 +4,7 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
+import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Instantiating a universal of the context: the proofs
@@ -293,13 +294,14 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
 
 /-! ## Opening a time existential -/
 
-theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+/-- **Opening a time existential whole, extending the valuation**: its body, with the bound slot
+renamed to the new one, which takes the witness. -/
+theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig} {ctxs : List (Ctx Sig)}
     (hm : Constraint.formula (.exT bound body) ∈ ctx)
-    (h : openExistsGeneral ctx bound body = some ctxs) (tv : Sig.TermValuation)
-    (iv : TimeValuation) (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+    (h : openExistsGeneral ctx bound body = some ctxs) {tv : Sig.TermValuation}
+    {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   set T := registry.theory
   simp only [openExistsGeneral] at h
   split_ifs at h with hcap
@@ -313,24 +315,29 @@ theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     have := slot_lt_ctxSlotCeil hc hu
     rw [hup] at this
     exact Nat.lt_irrefl _ this
-  refine ⟨_, List.mem_singleton_self _, tv, iv.set p k, π, hπ, ?_⟩
-  intro c hc
-  rcases List.mem_cons.mp hc with rfl | hc
-  · show (body.subst (fun y => .metaVar y) ρ).evalT T dt tv (iv.set p k)
-    rw [NNFFormula.evalT_subst T dt body _ ρ tv (iv.set p k) hcap]
-    rw [NNFFormula.evalT_normalizeTv] at hk
-    refine (NNFFormula.evalT_congr_free T dt body (fun _ _ => rfl) ?_).mpr hk
-    intro j hj
-    by_cases hjb : j = bound
-    · subst hjb
-      simp [ρ, TimeValuation.set]
-    · have hfree : j ∈ (NNFFormula.exT bound body).freeTimeMetas := by
-        simp [NNFFormula.freeTimeMetas, hj, hjb]
-      have hjp := hfresh _ hm j (NNFFormula.mem_timeMetas_of_free _ hfree)
-      simp [ρ, TimeValuation.set, hjb, hjp]
-  · refine (Constraint.holds_congr_iv registry dt tv c ?_).mp (henv c hc)
-    intro u hu
-    simp [TimeValuation.set, hfresh c hc u hu]
+  refine ⟨_, List.mem_singleton_self _,
+    .cons_agree henv (fun _ _ => rfl) (set_ceil_agree ctx iv k) ?_⟩
+  show (body.subst (fun y => .metaVar y) ρ).evalT T dt tv (iv.set p k)
+  rw [NNFFormula.evalT_subst T dt body _ ρ tv (iv.set p k) hcap]
+  rw [NNFFormula.evalT_normalizeTv] at hk
+  refine (NNFFormula.evalT_congr_free T dt body (fun _ _ => rfl) ?_).mpr hk
+  intro j hj
+  by_cases hjb : j = bound
+  · subst hjb
+    simp [ρ, TimeValuation.set]
+  · have hfree : j ∈ (NNFFormula.exT bound body).freeTimeMetas := by
+      simp [NNFFormula.freeTimeMetas, hj, hjb]
+    have hjp := hfresh _ hm j (NNFFormula.mem_timeMetas_of_free _ hfree)
+    simp [ρ, TimeValuation.set, hjb, hjp]
+
+theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig} {ctxs : List (Ctx Sig)}
+    (hm : Constraint.formula (.exT bound body) ∈ ctx)
+    (h : openExistsGeneral ctx bound body = some ctxs) (tv : Sig.TermValuation)
+    (iv : TimeValuation) (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  realized_of_caseExtends hπ (openExistsGeneral_extends registry hm h henv)
 
 end Refutation.Checker
 

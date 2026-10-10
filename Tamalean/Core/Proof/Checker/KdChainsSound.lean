@@ -3,6 +3,7 @@ import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Proof.Checker.ExploitSound
 import Tamalean.Core.Proof.Checker.NodeBindingSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
@@ -16,10 +17,13 @@ trace of the registry: no hypothesis on fresh names, and none on redundancy.
 Each is proved in the form that **extends the valuation**: from a valuation under which the
 context holds, a valuation that agrees with it below the context's ceilings (`ctxTermCeil`,
 `ctxSlotCeil`) and under which a branch holds (`kdSource_extends`,
-`chainStepBranches_extends`).  The checker needs less, that a branch is realized by some
-valuation (`checkKdSourceReduction_sound`, `checkChainStepReduction_sound`, corollaries).  The
-stronger form is for a use on a part of a context: what it gives then holds together with the
-rest of the context, under the one valuation.
+`chainStepBranches_extends`).  Every branch keeps the context, so the reductions' cases have its
+ceilings at least (`kdSource_caseExtends`, `kdChainStep_caseExtends`, `chainStep_caseExtends`).
+A refutation needs less, that a branch is realized by some valuation
+(`checkKdSourceReduction_sound`, `checkChainStepReduction_sound`,
+`checkChainStepAtReduction_sound`, corollaries).  The stronger form is for a use on a part of a
+context: what it gives then holds together with the rest of the context, under the one
+valuation.
 
 * `stepRecord_holds`: the record of a step holds at a step of its rule, under a valuation that
   gives the instance;
@@ -165,18 +169,17 @@ theorem kdSource_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOut
       ((Constraint.holds_congr_iv registry dt tv x
         (fun y hy => hiv y (slot_lt_ctxSlotCeil hx hy))).mpr (henv x hx))
 
-/-- **`kdSource` is sound on every trace**: the reduction is accepted only when the registry's
-evidence records that only `irecv` and deconstruction rules conclude `KD`
-(`RegistryEvidence.kdFromOutputs_sound`), and then a context realized on a trace stays realized
-with the receiving step, its output and the chain from it (`kdSource_extends`). -/
-theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig)
-    [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
-    (u : Sig.GTermPattern) (s : TimeMetaId) (ctxs : List (Ctx Sig))
+/-- **`kdSource`, extending the valuation, with its ceilings**: the reduction is accepted only
+when the registry's evidence records that only `irecv` and deconstruction rules conclude `KD`
+(`RegistryEvidence.kdFromOutputs_sound`), and then its case, which keeps the context, holds with
+the receiving step, its output and the chain from it (`kdSource_extends`). -/
+theorem kdSource_caseExtends (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
+    {u : Sig.GTermPattern} {s : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkKdSourceReduction registry ctx u s = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkKdSourceReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -184,9 +187,20 @@ theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig)
   simp only [Bool.and_eq_true, List.contains_iff_mem] at hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨tv', iv', -, -, h⟩ :=
-    kdSource_extends registry (E.kdFromOutputs_sound hg.1) htr henv hg.2
-  exact ⟨_, List.mem_singleton_self _, tv', iv', π, hπ, h⟩
+  exact ⟨_, List.mem_singleton_self _, .of_subset (fun c hc => by simp [kdSourceBranch, hc])
+    (kdSource_extends registry (E.kdFromOutputs_sound hg.1) htr henv hg.2)⟩
+
+/-- **`kdSource` is sound on every trace**: a context realized on a trace stays realized with the
+receiving step, its output and the chain from it (`kdSource_caseExtends`). -/
+theorem checkKdSourceReduction_sound (registry : GRuleRegistry Sig)
+    [E : RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    (u : Sig.GTermPattern) (s : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkKdSourceReduction registry ctx u s = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kdSource_caseExtends registry htr hred henv)
 
 /-! ## One step of a chain -/
 
@@ -429,17 +443,35 @@ theorem chainStepBranches_extends (registry : GRuleRegistry Sig) [RegistryEviden
       · exact (Constraint.holds_congr_iv registry dt tv' x fun y hy => hagree y
           (Nat.lt_succ_of_lt (slot_lt_ctxSlotCeil hx hy))).mpr (henv' x hx)
 
-/-- **`chainStep` is sound on every trace of the registry**: a context realized on it, with a
-chain, stays realized in one of the cases of the chain's first step
-(`chainStepBranches_extends`). -/
-theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
-    (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
-    (ctxs : List (Ctx Sig))
+/-- Every case of a chain's step keeps the context. -/
+theorem chainStepBranches_subset (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {ctx : Ctx Sig} {t u : Sig.GTermPattern} {c s : TimeMetaId} {ctx' : Ctx Sig}
+    (h : ctx' ∈ chainStepBranches registry ctx t c u s) : ∀ x ∈ ctx, x ∈ ctx' := by
+  intro x hx
+  simp only [chainStepBranches, List.mem_append, List.mem_filterMap] at h
+  rcases h with h | ⟨lr, -, h⟩
+  · split at h
+    · rw [List.mem_singleton] at h
+      subst h
+      exact List.mem_append_right _ hx
+    · simp at h
+  · split at h
+    · split at h
+      · simp at h
+      · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp h
+        exact List.mem_append_right _ hx
+    · simp at h
+
+/-- **`kdChainStep`, extending the valuation, with its ceilings**: one of the cases of the
+chain's first step, each of which keeps the context (`chainStepBranches_extends`). -/
+theorem kdChainStep_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    {ctx : Ctx Sig} {t : Sig.GTermPattern} {c : TimeMetaId} {u : Sig.GTermPattern}
+    {s : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkChainStepReduction registry ctx t c u s = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkChainStepReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -447,8 +479,21 @@ theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) [RegistryEv
   simp only [List.contains_iff_mem] at hg
   simp only [Option.some.injEq] at hred
   subst hred
-  obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepBranches_extends registry htr hπ henv hg
-  exact ⟨ctx', hctx', tv', iv', π, hπ, h⟩
+  obtain ⟨ctx', hctx', h⟩ := chainStepBranches_extends registry htr hπ henv hg
+  exact ⟨ctx', hctx', .of_subset (chainStepBranches_subset registry hctx') h⟩
+
+/-- **`kdChainStep` is sound on every trace of the registry**: a context realized on it, with a
+chain, stays realized in one of the cases of the chain's first step
+(`kdChainStep_caseExtends`). -/
+theorem checkChainStepReduction_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
+    (ctxs : List (Ctx Sig))
+    (hred : checkChainStepReduction registry ctx t c u s = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kdChainStep_caseExtends registry htr hπ hred henv)
 
 /-! ## Chains by positions -/
 
@@ -739,17 +784,38 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvid
       · exact (Constraint.holds_congr_iv registry dt tv' x fun y hy => hagree y
           (Nat.lt_succ_of_lt (slot_lt_ctxSlotCeil hx hy))).mpr (henv' x hx)
 
-/-- **`chainStep` on a chain between two positions is sound on every trace of the registry**: a
-context realized on it, with the chain, stays realized in one of the cases of the chain's first
-link (`chainStepAtBranches_extends`). -/
-theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig)
-    [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
-    (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (ctxs : List (Ctx Sig))
+/-- Every case of a link of a chain between two positions keeps the context. -/
+theorem chainStepAtBranches_subset (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {ctx : Ctx Sig} {s t : TimeMetaId} {k l : Nat} {a u : Sig.GTermPattern} {ctx' : Ctx Sig}
+    (h : ctx' ∈ chainStepAtBranches registry ctx s k t l a u) : ∀ x ∈ ctx, x ∈ ctx' := by
+  intro x hx
+  simp only [chainStepAtBranches, List.mem_append, List.mem_flatMap] at h
+  rcases h with h | ⟨lr, -, h⟩
+  · split at h
+    · rw [List.mem_singleton] at h
+      subst h
+      exact List.mem_cons_of_mem _ (List.mem_append_right _ hx)
+    · simp at h
+  · split at h
+    · obtain ⟨⟨P, kd⟩, -, h⟩ := List.mem_filterMap.mp h
+      split at h
+      · split at h
+        · simp at h
+        · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp h
+          exact List.mem_cons_of_mem _ (List.mem_append_right _ hx)
+      · simp at h
+    · simp at h
+
+/-- **`chainStep`, extending the valuation, with its ceilings**: one of the cases of the first
+link of the chain between two positions, each of which keeps the context
+(`chainStepAtBranches_extends`). -/
+theorem chainStep_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {ctxs : List (Ctx Sig)}
     (hred : checkChainStepAtReduction registry ctx s k t l = some ctxs)
-    (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkChainStepAtReduction] at hred
   split at hred
   case isFalse => simp at hred
@@ -761,9 +827,22 @@ theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig)
     subst hred
     obtain ⟨ns, hns, ha'⟩ := Option.bind_eq_some_iff.mp ha
     obtain ⟨nt, hnt, hu'⟩ := Option.bind_eq_some_iff.mp hu
-    obtain ⟨ctx', hctx', tv', iv', -, -, h⟩ := chainStepAtBranches_extends registry htr hπ henv hg
+    obtain ⟨ctx', hctx', h⟩ := chainStepAtBranches_extends registry htr hπ henv hg
       (mem_nodesAt (List.mem_of_mem_head? hns)) ha' (mem_nodesAt (List.mem_of_mem_head? hnt)) hu'
-    exact ⟨ctx', hctx', tv', iv', π, hπ, h⟩
+    exact ⟨ctx', hctx', .of_subset (chainStepAtBranches_subset registry hctx') h⟩
   · simp at hred
+
+/-- **`chainStep` on a chain between two positions is sound on every trace of the registry**: a
+context realized on it, with the chain, stays realized in one of the cases of the chain's first
+link (`chainStep_caseExtends`). -/
+theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (ctxs : List (Ctx Sig))
+    (hred : checkChainStepAtReduction registry ctx s k t l = some ctxs)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (chainStep_caseExtends registry htr hπ hred henv)
 
 end Tamalean.Core.Refutation.Checker
