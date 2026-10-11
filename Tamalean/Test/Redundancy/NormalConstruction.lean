@@ -22,7 +22,8 @@ What is checked here, for both:
 
 * the models' criteria: normal construction, pairing and the merges, with the requirements the
   frontend has the kernel decide (`registryNormalConstruction`, with the theory's layer-atom
-  law), and the checker's evidence the model registers for them: eager splitting of `pair`;
+  law), with deconstruction at the first argument of a commutative symbol on top, and the
+  checker's evidence the model registers for them: eager splitting of `pair`;
 * the elimination on a concrete trace, by `decide`: the attacker receives and coerces the
   ciphertext and the key, and cancels the key by a construction (`ku_exp` of `inv(~k)`,
   `ku_xor` of `~k`), concluding `KU(<'1', ~n>)`.  Normal construction replaces that
@@ -88,15 +89,17 @@ example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .pair].map inT =
     [true, true, true, true, true, false] := by decide
 
 /-- The traces they keep: no construction at a theory symbol concludes a layer atom, no pair is
-coerced, and the merges. -/
+coerced, the merges, and no step of the deconstruction rule at the second argument of `mult`
+(`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion inT dt ∧ pairingCriterion registry [registryPairingHead] dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt :=
-  Builtin.nonRedundant_iff_normal
+        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        CommutativeDeconstruction.criterion registry dt :=
+  Builtin.nonRedundant_iff_commutative
 
-/-- The pattern is pairing's. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce"] := rfl
+/-- The patterns are pairing's and the second argument's. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
 
 /-- **The checker's evidence the model registers splits `pair` eagerly**, as for a model without
 an equational builtin; the merges too. -/
@@ -265,8 +268,9 @@ example : [Fun.xor, .zero, .pair].map inT = [true, true, false] := by decide
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion inT dt ∧ pairingCriterion registry [registryPairingHead] dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt :=
-  Builtin.nonRedundant_iff_normal
+        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        CommutativeDeconstruction.criterion registry dt :=
+  Builtin.nonRedundant_iff_commutative
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 

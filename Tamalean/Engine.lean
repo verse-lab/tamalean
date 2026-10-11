@@ -26,6 +26,7 @@ import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Engine.Proof.Checker.Edges
 import Tamalean.Engine.Proof.Checker.Exploit
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
+import Tamalean.Engine.Proof.Checker.RedundancyCommutative
 import Tamalean.Engine.Proof.Checker.RedundancyFresh
 import Tamalean.Engine.Proof.Checker.RedundancyPairing
 import Tamalean.Engine.Proof.Checker.RedundancyPatterns

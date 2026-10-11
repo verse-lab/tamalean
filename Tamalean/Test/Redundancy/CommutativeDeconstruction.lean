@@ -1,0 +1,220 @@
+import Tamalean.Test.Redundancy.NormalConstruction
+
+/-!
+# Deconstruction at a commutative symbol, end to end
+
+At a commutative symbol the attacker's deconstruction rule at the second argument,
+`[KU x, KD y] --> [KD f(x, y)]`, does what the rule at the first does with the arguments swapped.
+Tamarin has one rule there (`d_xor`), or none (`mult`); the criterion
+(`CommutativeDeconstruction.criterion`) keeps the traces without a step of the rule at the second
+argument, and its elimination swaps such a step into the rule at the first.
+
+Two models, one per theory, each leak two fresh names, which the attacker combines by the rule at
+the second argument of `⊕` (`d_xor_1`) or of `mult` (`d_mult_1`).  What is checked here, for both:
+
+* the requirements the frontend has the kernel decide (`registryCommutative`): the carrier
+  records the symbol as commutative, and the model has the rule at its first argument; the
+  criteria are the built-in ones with this one on top, and the pattern `kdSecondArgument`;
+* the elimination on a concrete trace, by `decide`: the step of the rule at the second argument
+  becomes the rule at the first, the result replays, has the same labels once `KU` actions and
+  silent steps are dropped, and no step of the rule at the second argument;
+* the pattern closes a context that names such a step;
+* the proofs' axioms.
+-/
+
+namespace Tamalean.Test.Redundancy.CommutativeDeconstruction
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+tamarin_theory XorPairs
+builtins: xor
+rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k)]
+end
+
+tamarin_theory DhPairs
+builtins: diffie-hellman
+rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k)]
+end
+
+/-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
+private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+  fun id => ts.getD id.val (.const "undef")
+
+/-- Steps of the deconstruction rule at the second argument of one of `syms`, counted. -/
+private def secondArgument {S : GProtocolSignature} (syms : List S.FunSym)
+    (dt : GDetailedTrace S) : Nat :=
+  (dt.filter fun st => syms.any fun f =>
+    decide (st.lawfulRule.rule = AttackerRules.kdTheoryRule S f 1)).length
+
+/-! ## Xor -/
+
+namespace XorCase
+
+open XorPairs
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- The carrier records `⊕` as commutative. -/
+example : registry.theory.commutative = [.xor] := by decide +kernel
+
+/-- The criteria are the built-in ones with this one on top… -/
+example (dt : GDetailedTrace S) :
+    criteria.NonRedundant dt ↔
+      normalConstructionCriterion registryNormalConstruction.inT dt ∧
+        pairingCriterion registry [registryPairingHead] dt ∧
+        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        CommutativeDeconstruction.criterion registry dt :=
+  Builtin.nonRedundant_iff_commutative
+
+/-- …with its pattern after pairing's. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
+
+private def n : Term := .fresh 0
+private def k : Term := .fresh 1
+
+/-- The attacker receives `~n` and `~k`, coerces `~n`, and combines them by `d_xor_1`:
+`[KU ~n, KD ~k] --> [KD ~n ⊕ ~k]`, which it coerces. -/
+private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [n]),
+   (AttackerRules.fr S, vals [k]),
+   (Leak, vals [n, k]),
+   (AttackerRules.irecv S, vals [n]),
+   (AttackerRules.coerce S, vals [n]),
+   (AttackerRules.irecv S, vals [k]),
+   (AttackerRules.kdTheory S .xor 1 (by decide), vals [n, k]),
+   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .xor [n, k])])]
+
+private def dt : GDetailedTrace S := registry.traceOf combine
+
+/-- The run is a run of the model, with one step the criterion rules out. -/
+example : (registry.replay combine).isSome = true := by decide +kernel
+
+example : secondArgument [Fun.xor] dt = 1 := by decide +kernel
+
+/-- **The elimination swaps it into `d_xor_0`**, `[KD ~k, KU ~n] --> [KD ~k ⊕ ~n]`… -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "d_xor_0", "coerce"] := by
+  decide +kernel
+
+/-- …whose result replays… -/
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
+  decide +kernel
+
+/-- …with the same labels once `KU` actions and silent steps are dropped… -/
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
+
+/-- …and no step of the rule at the second argument. -/
+example : secondArgument [Fun.xor] (criteria.eliminate dt) = 0 := by decide +kernel
+
+private theorem dt_valid : registry.ValidTrace dt :=
+  ⟨GRuleRegistry.replay_traces (by decide +kernel),
+    GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
+
+/-- The same from the elimination's specification: a valid, non-redundant trace. -/
+theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
+    criteria.NonRedundant (criteria.eliminate dt) :=
+  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
+  ⟨hv, hn⟩
+
+/-- **The pattern closes a context that names a step of `d_xor_1`**, and not one that names a
+step of `d_xor_0`. -/
+example : criteria.patterns.map (·.check
+    [.ruleAt (AttackerRules.kdTheory S .xor 1 (by decide)) ⟨0⟩]) = [false, true] := by
+  decide +kernel
+
+example : criteria.patterns.map (·.check
+    [.ruleAt (AttackerRules.kdTheory S .xor 0 (by decide)) ⟨0⟩]) = [false, false] := by
+  decide +kernel
+
+end XorCase
+
+/-! ## Diffie-Hellman -/
+
+namespace DhCase
+
+open DhPairs
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- The carrier records `mult` as commutative; `exp` is not. -/
+example : registry.theory.commutative = [.mult] := by decide +kernel
+
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
+
+private def n : Term := .fresh 0
+private def k : Term := .fresh 1
+
+/-- The attacker receives `~n` and `~k`, coerces `~n`, and multiplies them by `d_mult_1`:
+`[KU ~n, KD ~k] --> [KD ~n * ~k]`, which it coerces. -/
+private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [n]),
+   (AttackerRules.fr S, vals [k]),
+   (Leak, vals [n, k]),
+   (AttackerRules.irecv S, vals [n]),
+   (AttackerRules.coerce S, vals [n]),
+   (AttackerRules.irecv S, vals [k]),
+   (AttackerRules.kdTheory S .mult 1 (by decide), vals [n, k]),
+   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .mult [n, k])])]
+
+private def dt : GDetailedTrace S := registry.traceOf combine
+
+example : (registry.replay combine).isSome = true := by decide +kernel
+
+example : secondArgument [Fun.mult] dt = 1 := by decide +kernel
+
+/-- **The elimination swaps it into `d_mult_0`.** -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "d_mult_0", "coerce"] := by
+  decide +kernel
+
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
+  decide +kernel
+
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
+
+example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +kernel
+
+private theorem dt_valid : registry.ValidTrace dt :=
+  ⟨GRuleRegistry.replay_traces (by decide +kernel),
+    GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
+
+theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
+    criteria.NonRedundant (criteria.eliminate dt) :=
+  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
+  ⟨hv, hn⟩
+
+/-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
+`exp`, which is not commutative, stays. -/
+example : criteria.patterns.map (·.check
+    [.ruleAt (AttackerRules.kdTheory S .mult 1 (by decide)) ⟨0⟩]) = [false, true] := by
+  decide +kernel
+
+example : criteria.patterns.map (·.check
+    [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨0⟩]) = [false, false] := by
+  decide +kernel
+
+end DhCase
+
+/-! ## Axioms -/
+
+-- Lean's axioms only.
+run_meta do
+  for thm in [``XorCase.eliminate_dt, ``DhCase.eliminate_dt,
+      ``Tamalean.Core.CommutativeDeconstruction.eliminate_valid,
+      ``Tamalean.Core.CommutativeDeconstruction.eliminate_criterion,
+      ``Tamalean.Core.CommutativeDeconstruction.kuFreeLabels_eliminate,
+      ``Tamalean.Core.CommutativeDeconstruction.transition_commuteStep,
+      ``Tamalean.Core.Builtin.criteria_map, ``Tamalean.Core.Builtin.nonRedundant_iff_commutative,
+      ``Tamalean.Core.RTheory.rNorm_comm] do
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
+
+#print axioms Tamalean.Core.CommutativeDeconstruction.eliminate_valid
+#print axioms Tamalean.Core.Builtin.criteria_map
+
+end Tamalean.Test.Redundancy.CommutativeDeconstruction
