@@ -539,8 +539,25 @@ theorem xorGatedShape :
     rw [norm_func, xorTop_id f _ (fun h => hf' h.1)]
   opaque_shape f hf := by simp at hf ⊢; exact hf.1
 
+/-! ## The group of xor -/
+
 variable (xr zr) in
-/-- **xor as a rewrite theory modulo AC.** -/
+/-- **xor as a group**: `⊕`, every element its own inverse, and `zero`. -/
+def xorGroup : SymbolGroup TSig := ⟨xr, none, zr⟩
+
+/-- **The law of the xor group**: `a ⊕ a` normalizes as `zero`, `(a ⊕ b) ⊕ b` as `a`, and
+`zero ⊕ a` as `a`: xor's equations (nilpotence, associativity, the unit) give each, and the
+normalizer is faithful to them. -/
+theorem xorGroup_law : (xorGroup xr zr).Law (norm (xorTop xr zr)) := by
+  have hf := isNormalizingFor (xorTop_cert (xr := xr) (zr := zr))
+  refine ⟨fun a => (hf _ _).mp (eq_nil a), fun a b => (hf _ _).mp ?_,
+    fun a => (hf _ _).mp (eq_unit_left a)⟩
+  exact .trans (.symm (eq_assoc' a b b))
+    (.trans (.congr (.cons (.refl a) (.cons (eq_nil b) .nil))) (eq_unit a))
+
+variable (xr zr) in
+/-- **xor as a rewrite theory modulo AC.**  It records the group of xor (`RTheory.groups`,
+`xorGroup`), with its law. -/
 def xorTheory : RTheory TSig where
   ac := AC.acSpec₁ xr
   rules := xorRules xr zr
@@ -551,6 +568,11 @@ def xorTheory : RTheory TSig where
   isOpaque := fun f => !decide (f = xr) && !decide (f = zr)
   shapeSafe := fun f => !decide (f = xr)
   gated := xorGatedShape
+  groups := [xorGroup xr zr]
+  groups_sound _ h := by
+    rw [List.mem_singleton] at h
+    subst h
+    exact xorGroup_law
 
 theorem xorTheory_rNorm (xr zr : TSig.FunSym) : (xorTheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
 
