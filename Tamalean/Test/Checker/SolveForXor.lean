@@ -19,9 +19,10 @@ under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
    records no group;
 2. **the reduction**, by the kernel: a summand, with either orientation of the equation (a sum
    is its own inverse, so the sign of Diffie–Hellman's coefficient is gone), `zero`, a
-   cancellation, a metavariable three times; and what it rejects: a wrong solution, the occurs
-   check, no such equation, a metavariable twice, an occurrence inside a hash, a carrier without
-   groups.  A sorted metavariable may be solved for: the sort condition stays, about it;
+   cancellation, a metavariable three times, the end of a chain through `d_xor_0` at a hash; and
+   what it rejects: a wrong solution, the occurs check, no such equation, a metavariable twice,
+   an occurrence inside a hash, a carrier without groups.  A sorted metavariable may be solved
+   for: the sort condition stays, about it;
 3. **the search**: the solution it reads off the normalizer, in normal form; no move for a
    definition, for an equation whose only summands are sorted (a fresh name equated with the sum
    of two names: the search is stuck there unless the context knows the two distinct), for a
@@ -199,6 +200,17 @@ example : checkReduction registry [] sums
         .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
   decide +kernel
 
+/-- `~0 ⊕ ?1 = h(~2)`: the end of a chain from `~0` through `d_xor_0`, at a hash
+(`Tamalean/Test/Search/DeadEndsXor.lean`). -/
+private def chainEnd : Ctx S :=
+  [isFresh (mv 0), isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (hP (mv 2))]
+
+/-- **The end of a chain**: `?1 = ~0 ⊕ h(~2)`, in front; the equation is gone, the rest stays. -/
+example : checkReduction registry [] chainEnd
+    (.solveFor (xorP (mv 0) (mv 1)) (hP (mv 2)) ⟨1⟩ (xorP (mv 0) (hP (mv 2)))) = some
+      [[eq (mv 1) (xorP (mv 0) (hP (mv 2))), isFresh (mv 0), isFresh (mv 2)]] := by
+  decide +kernel
+
 end Reduction
 
 /-! ## 3. The search -/
@@ -229,6 +241,12 @@ private def asSolution : Reduction S × List (Ctx S) → Option (Pat × Pat × N
     [isFresh (mv 1), isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]).bind
       asSolution with
   | some (_, _, 0, t, [_]) => t == mv 2
+  | _ => false
+
+-- the end of a chain at a hash: the unsorted `?1` is solved for, the solution read off the
+-- normalizer
+#guard match (Search.groupSolveMove? registry chainEnd).bind asSolution with
+  | some (_, _, 1, t, [_]) => openEq registry.theory t (xorP (mv 0) (hP (mv 2)))
   | _ => false
 
 -- no move for a definition, which the substitution takes

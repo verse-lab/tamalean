@@ -167,10 +167,11 @@ checked reductions (`Engine/Proof/Constraints/Irreducible.lean`,
   `SymbolGroup.Law`; under Diffie-Hellman, the exponents, `mult` with `inv`
   and `one`; under xor, every term, `⊕` with `zero`, each its own inverse):
   `?E·~y = ?F·~x` becomes `?E = ?F·~x·~y⁻¹`, and `?m ⊕ ~k = ~n ⊕ ~k` becomes
-  `?m = ~n`, which then is substituted. The equation is replaced by the
-  definition, which implies it back. Tamarin unifies such an equation modulo
-  AC; in a group the unifier is one definition, so this split has one case
-  where Tamarin's may have several.
+  `?m = ~n`, which then is substituted, and the end of a chain through
+  `d_xor_0`, `~r ⊕ ?k = h(…)`, becomes `?k = ~r ⊕ h(…)`. The equation is
+  replaced by the definition, which implies it back. Tamarin unifies such an
+  equation modulo AC; in a group the unifier is one definition, so this split
+  has one case where Tamarin's may have several.
 
 What this is, and is not:
 
