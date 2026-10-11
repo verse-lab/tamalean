@@ -50,6 +50,16 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
 
 theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
 
+/-- **A symbol the theory declares associative-commutative is commutative**: the normalizer
+agrees on both sides of the commutativity equation, which is one of the theory's. -/
+theorem rNorm_comm (R : RTheory TSig) {f : TSig.FunSym} (hf : f ∈ R.ac.decls.map (·.head))
+    (x y : GTerm TSig) : R.rNorm (.func f [x, y]) = R.rNorm (.func f [y, x]) := by
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hf
+  have := R.cert.equations_agree _ _ (List.mem_append_left _ (AC.commEq_mem R.ac hd))
+    (fun id => if id.val = 0 then x else y)
+  show norm R.top _ = norm R.top _
+  simpa using this
+
 end RTheory
 
 namespace GTheory
@@ -89,6 +99,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   variants_sound := fun V h => (R.variants_sound V h).1
   groups := R.groups
   groups_sound := R.groups_sound
+  commutative := R.ac.decls.map (·.head)
+  commutative_sound := fun _ hf => R.rNorm_comm hf
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
     (ofRTheory R).freshSafe = false := rfl

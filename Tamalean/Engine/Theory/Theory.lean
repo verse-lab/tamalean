@@ -221,6 +221,16 @@ structure GTheory (Sig : GProtocolSignature) where
   groups_sound : ∀ G ∈ groups, G.Law normTerm := by
     intro G h
     cases h
+  /-- **The commutative symbols.**  The symbols at which the carrier normalizes an application
+  to two arguments as the one to the same arguments swapped (Diffie–Hellman's `mult`, xor's
+  `⊕`).  At such a symbol the attacker's deconstruction rule at the second argument does what
+  the one at the first does, which a redundancy criterion reads (`CommutativeDeconstruction`).
+  Defaults to none, which asks the carrier for nothing. -/
+  commutative : List Sig.FunSym := []
+  commutative_sound : ∀ f ∈ commutative, ∀ a b : Sig.GTerm,
+      normTerm (.func f [a, b]) = normTerm (.func f [b, a]) := by
+    intro f h
+    cases h
 
 namespace GTheory
 
