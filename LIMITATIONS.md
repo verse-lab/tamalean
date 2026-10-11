@@ -164,8 +164,9 @@ an equation in a group the carrier records, is solved by checked reductions
   metavariable that occurs in it once, at the group's level, with
   coefficient `1` or `-1` (`solveFor`; `GTheory.groups`, with the law
   `SymbolGroup.Law`; under Diffie-Hellman, the exponents, `mult` with `inv`
-  and `one`): `?E·~y = ?F·~x` becomes `?E = ?F·~x·~y⁻¹`, which then is
-  substituted. The equation is replaced by the definition, which implies it
+  and `one`; under xor, `⊕` with `zero` and no inverse symbol): `?E·~y = ?F·~x`
+  becomes `?E = ?F·~x·~y⁻¹`, which then is substituted, and the end of a chain
+  through `d_xor_0`, `~r ⊕ ?k = h(…)`, becomes `?k = ~r ⊕ h(…)`. The equation is replaced by the definition, which implies it
   back. Tamarin unifies such an equation modulo AC; in a group the unifier is
   one definition, so this split has one case where Tamarin's may have several.
 
@@ -176,7 +177,7 @@ What this is, and is not:
   Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
   ground layers). It never checks that a case is a unifier: a case that is
   none is unsatisfiable, and stays in the plan until a leaf closes it. The
-  frontend records a table for `exp` only, and the group of exponents only;
+  frontend records a table for `exp` only, and the groups of exponents and of xor;
 - **termination of unification is not proved**, and neither is the finite
   variant property. Every move adds a constraint its context did not have, or
   replaces an equation by a definition, and a search that does not finish
