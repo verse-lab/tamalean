@@ -1164,8 +1164,14 @@ Backstops of the search for these moves, each reported when it withholds a move:
   the theory's moves define `x` as `start ⊕ y` the chain goes on from a larger term; on the xor
   gap's model with raw sources the starts grow `xor(pair(~5, ~6), ~7)`,
   `xor(xor(pair(~5, ~6), ~7), ?9)`, … (`Test/Search/DeadEnds.lean`). Tamarin excludes such steps by
-  its normal-form conditions (no two `d_xor` steps in a row, rule instances in normal form);
-  the search has neither, by decision: which of them to add is open;
+  its normal-form conditions (no two `d_xor` steps in a row, CSF'18's N13; no `d_exp` into the
+  `KD` premise of `d_exp`; a deconstruction's `KD` premise headed by its symbol, the trivial
+  variants dropped). Of Tamarin's restrictions of these rules the criteria have one, that the
+  rule at the second argument of a commutative symbol is not used (§8); the others are not
+  criteria yet. Their eliminations are not local: merging two `d_xor` steps from `KD x` with
+  keys `y` and `z` into one with key `y ⊕ z` needs `KU(y ⊕ z)`, and when `y ⊕ z` is a single
+  name the attacker has not derived it, and the derivation it has goes through new
+  deconstruction steps (normal construction's route), which can form the same shape again;
 - `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
   explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
   failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
@@ -1216,7 +1222,9 @@ Where the cases of `chainStep` (and `kdChainStep`) differ from Tamarin's:
 - Tamarin excludes some pairs of consecutive rules (two exponentiations, two steps of
   an xor rule), and computes the rules of a chain that starts at a multiset union
   from the term. Neither is done: over an equational builtin the reduction has one
-  case per rule of the shape, which is sound, and more than Tamarin has. At a union
+  case per rule of the shape, which is sound, and more than Tamarin has. The case of
+  the rule at the second argument of a commutative symbol (`d_xor_1`, `d_mult_1`) is
+  closed by a criterion's pattern (`kdSecondArgument`, §8). At a union
   that is one case for `d_mun`, whose `KD` premise `x ++ y` is equated with the chain's
   start as a whole (the union is not argument-wise), so that it stands for every split
   of the union modulo AC; no plan of the tests takes it.
@@ -2180,9 +2188,12 @@ Limits of this split:
 `RedundancyBuiltin.lean`), which so far are five packages, *normal construction*,
 *pairing*, *fresh names*, the *merges* and *deconstruction before construction*;
 a model over multiset union declares a sixth on top of them, *union elements*
-(`Builtin.unionCriteria`, `RedundancyUnion.lean`). A package belongs to what it
-is about: pairing to implicit pairing, which every model has, normal construction
-to Diffie-Hellman and xor, union elements to multiset union.
+(`Builtin.unionCriteria`, `RedundancyUnion.lean`), and a model over Diffie-Hellman
+or xor another, *deconstruction at the first argument of a commutative symbol*
+(`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A package
+belongs to what it is about: pairing to implicit pairing, which every model has,
+normal construction and the commutative symbols to Diffie-Hellman and xor, union
+elements to multiset union.
 Which models get which, as the frontend decides them once per model in the kernel,
 whether the checker's evidence lets them split a logged pair eagerly (below), and
 which default sources the frontend registers for them (§3):
@@ -2269,6 +2280,30 @@ splitting for it too, with that proof as its certificate
 and on its xor analogue, in two steps and without a warning; `certify` proves it over
 those models' non-redundant traces, in one split, and it is false over every trace
 (`Tamalean/Test/Redundancy/NormalConstruction.lean`).
+
+Deconstruction at the first argument of a commutative symbol is the part of Tamarin's
+deconstruction rules being taken modulo AC that Tamalean's rules per argument position
+do not have (`RedundancyCommutative.lean`). At `mult` or `⊕` the rule at the second
+argument, `[KU x, KD y] --> [KD f(x, y)]` (`d_mult_1`, `d_xor_1`), does what the rule at
+the first does with the arguments swapped; Tamarin has one `d_xor` and no deconstruction
+at `mult`. The criterion keeps the traces without a step of the rule at the second
+argument of a symbol the carrier records as commutative (`GTheory.commutative`: a rewrite
+theory records its associative-commutative symbols, with the law that the normalizer
+agrees on `f(a, b)` and `f(b, a)`, `RTheory.rNorm_comm`). Its elimination swaps such a
+step into the rule at the first argument, with the same premises, conclusion and label:
+every transition stays the same transition, so the trace stays valid with the same
+labels, and every built-in criterion holds, since each reads, of a step that concludes no
+`KU` fact, only its conclusion and label (`Builtin.criteria_map`). It comes last, since
+normal construction's elimination inserts deconstructions at any argument. Its forbidden
+pattern `kdSecondArgument` names a step of such a rule, so the case of a chain step for
+`d_xor_1` or `d_mult_1` is closed (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`).
+The frontend decides its requirements once per model, in the kernel
+(`CommutativeDeconstruction.okB`: each commutative symbol a constructor with two
+arguments whose rule at the first argument is in the registry), and declares it for
+every model with normal construction; the checker's evidence is that of the built-in
+criteria below it (`ReductionEvidence.extend`). The exponent of `exp`, which is not
+commutative, keeps its rule (`d_exp_1`), which Tamarin does not have either: removing it
+is a criterion whose elimination turns the deconstructions after it into constructions.
 
 Union elements are Tamarin's condition on the `KU` of a multiset union
 (`RedundancyUnion.lean`). It is no numbered normal-form condition of the paper;
