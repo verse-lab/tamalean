@@ -110,7 +110,7 @@ constraints: xor(~?4, ?7) = h(xor(xor(~?2, ?3), ~?1)); (#22, 0) ~~> (#16, 0); (#
   - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?4, ?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?4, ?7), ?9))
   - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?4, ?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?4, ?7), ?9))
   - the chain-depth bound withholds the chain (#30, 0) ~~> (#16, 0): the chains toward its end took 3 deconstruction steps (chainDepthBound = 3)
-  - the chain-depth bound withholds the chain (#30, 0) ~~> (#16, 0): the chains toward its end took 3 deconstruction steps (chainDepthBound = 3)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation xor(~?6, ?9) = h(xor(xor(~?2, ?3), ~?1)) does not hold once the leaf's definitions are substituted: xor(~?6, ?9) ≠ h(xor(xor(~?2, ?3), ~?1)))
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
