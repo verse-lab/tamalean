@@ -1249,8 +1249,8 @@ Backstops of the search for these moves, each reported when it withholds a move:
   name the attacker has not derived it, and the derivation it has goes through new
   deconstruction steps (normal construction's route), which can form the same shape again. For
   Diffie-Hellman the fact that gives such a key is proved, for the models that pass a
-  multiplication restriction weaker than Tamarin's: the attacker knows the factors of every
-  product a message exposes (the factor invariant, §8). The eliminations themselves are not;
+  multiplication restriction: the attacker knows the factors of every product a message
+  exposes (the factor invariant, §8). The eliminations themselves are not;
 - `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
   explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
   failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
@@ -2408,34 +2408,47 @@ known up to inverse (`FactorRestricted.atoms_known`), which is what closes the k
 under multiplication.
 
 The check (`DHGroup.multRestrictedB`, `MultRestricted.lean`) asks of a rule what the proof of
-the invariant needs, which is less than Tamarin's `multRestrictedReport'` asks. It reads a
+the invariant needs: Tamarin's `multRestrictedReport'` asks more of a conclusion, and takes a
+product of a premise apart where this check does not. It reads a
 conclusion at its accessible positions only, so an exponent of a conclusion may hold anything,
-a product or a variable that no premise has. At an accessible position a variable is exposed
-by a premise or of sort public or fresh; a product is a term that a premise exposes, or is
-built by `mult`, `inv` and `one` from terms the attacker knows before the step, the terms of
-the rule's `KU`, `KD` and `In` premises, each as a whole; and any other application has its
-arguments covered, of an exponentiation the base alone. A premise term exposes itself and
-what its arguments expose: below a symbol at which the carrier normalizes argument-wise,
-below `inv`, and in the base of an exponentiation. The exponent of an exponentiation, a
-product, and an application of any other symbol of the theory, a destructor or the head of
-a ground equation, are exposed only as a whole. `mult` is such a symbol in a premise, as in
-the paper's definition of a `*`-restricted protocol. The term of an `In` premise counts as
-known where the attacker alone sends (`DHGroup.sendsKnown`): every rule of the registry that
-concludes an `In` fact has made its term from terms the attacker knows, as `isend` has, the
-one such rule of a model.
+a product or a variable that no premise has. The term at an accessible position is given to
+the rule, or a variable of sort public or fresh, or an application that is no product, with
+its arguments covered, of an exponentiation the base alone. A term is *given* when a premise
+exposes it, or when the attacker can make it before the step by multiplying: it is built by
+`mult`, `inv` and `one` from the terms of the rule's `KU`, `KD` and `In` premises, each as a
+whole. A premise term exposes itself and what its arguments expose: below a symbol at which
+the carrier normalizes argument-wise, below `inv`, and in the base of an exponentiation. The
+exponent of an exponentiation, a product, and an application of any other symbol of the
+theory, a destructor or the head of a ground equation, are exposed only as a whole. `mult`
+is such a symbol in a premise, as in the paper's definition of a `*`-restricted protocol.
+The term of an `In` premise counts as known where the attacker alone sends
+(`DHGroup.sendsKnown`): every rule of the registry that concludes an `In` fact has made its
+term from terms the attacker knows, as `isend` has, the one such rule of a model.
+
+What is given is read modulo the group laws of `mult`, `inv` and `one`, over the factors as
+they are written (`DHGroup.sameProduct`, `DHGroup.rooted`): a term is given when it is equal
+to a term that a premise exposes or to its inverse, and when a power of it is equal to a term
+the attacker can make, that is, when its exponents are a rational combination of the known
+terms'. So `[St(x*y)] --> [Out(inv(y)*inv(x))]` passes, and
+`[In(x*y), In(x)] --> [Out(y)]`, which divides one received term by the other, and
+`[In(x*x), In(y*y*y)] --> [Out(y*x)]`, whose conclusion has `(x*x)*(x*x)*(x*x)*(y*y*y)*(y*y*y)`
+for a sixth power. The combination is found by an elimination without fractions that the
+kernel runs, and its result is checked, so that nothing is proved of the elimination.
 
 Nothing the check asks can be dropped: for each, the test has a model that fails by one rule,
 which fails by that alone, and a run on which the rule concludes a product with a factor that
 nobody knows before the step (`Tamalean/Test/Theories/DHFactorInvariant.lean`).
 `[In('g'^e)] --> [Out(e)]` sends the exponent `~a*~b` of a received `'g'^(~a*~b)`;
 `[In(x*y)] --> [Out(x)]` reads `~a` and sends `~a*inv(~b)`; `[In(fst(x))] --> [Out(x)]` reads
-`~c` and sends `<~c, ~a*~b>`; `[Fr(~x), Fr(~y)] --> [Out(~x*~y)]` multiplies two names it has
-just generated; `[In(<x, y>)] --> [Out(x*y)]` multiplies the components of a pair that the
+`~c` and sends `<~c, ~a*~b>`, and `[In(verify(s, k))] --> [Out(s)]` reads `true` and sends a
+signature of `~a*~b`; `[Fr(~x), Fr(~y)] --> [Out(~x*~y)]` multiplies two names it has just
+generated; `[In(<x, y>)] --> [Out(x*y)]` multiplies the components of a pair that the
 attacker forwarded without taking it apart; and `[In(x), In(y)] --> [Out(x*y)]` multiplies
 two names that another rule sent past the attacker. The check is not complete in the other
-direction: it compares a product with the exposed terms as written, and multiplies the known
-terms as written, not modulo the theory. `[In(x*y)] --> [Out(y*x)]` fails, though its
-conclusion is its premise's term modulo the theory.
+direction. It compares the factors of a product as they are written, not modulo the theory:
+`x^(y*z)` and `(x^y)^z` are two factors. And it knows the terms of `KU`, `KD` and `In`
+premises only: `[St(x*x)] --> [Out(x*x*x)]` fails, though the factors of an instance of its
+conclusion are factors of the instance of its premise.
 
 The attacker's rules are checked with the model's, so nothing is assumed of them: all pass,
 `ku_mult`, `d_mult_0` and `d_mult_1` because they multiply the terms of two `KU` or `KD`
