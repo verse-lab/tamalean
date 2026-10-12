@@ -69,8 +69,6 @@ end
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Pads
 
-set_option maxRecDepth 8000
-
 private abbrev S := protocolSig
 private abbrev Pat := S.GTermPattern
 

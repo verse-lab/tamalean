@@ -33,8 +33,6 @@ namespace Tamalean.Test.Checker.Irreducible
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Test.Spthy.DHExponent
 
-set_option maxRecDepth 8000
-
 /-- A term pattern of the model. -/
 abbrev Pat := protocolSig.GTermPattern
 

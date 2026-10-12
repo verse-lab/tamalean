@@ -234,7 +234,6 @@ def secretPlan : Plan S :=
     -- `gen_fresh`
     .reduce (.freshUnique (mv 0)) []]]]]
 
-set_option maxRecDepth 8000 in
 /-- **`secret`**, by the plan on chains between positions. -/
 theorem secret : Lemmas.secret := by
   check_open secretPlan
@@ -293,7 +292,6 @@ example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
 
 /-! ## `certify` -/
 
-set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
@@ -440,13 +438,11 @@ def secretPlan : Plan S :=
     -- `gen_fresh`
     .reduce (.freshUnique (mv 1)) []]]]]]]
 
-set_option maxRecDepth 8000 in
 /-- **`secret`**, by the plan on chains between positions; the two leaves of `pub` are closed in
 Lean's context, as for the plan on terms. -/
 theorem secret : Lemmas.secret := by
   check_open secretPlan
 
-set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 77 nodes, 35 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
@@ -457,7 +453,6 @@ key, which decrypts the secret. -/
 theorem secret_certified : Lemmas.secret := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- **`certify` finds the attack on `secret_no_escape`**, which Tamarin 1.8.0 finds too (5
 steps there): the key is revealed, received and coerced, the ciphertext received and decrypted.
 The kernel checks the trace. -/
@@ -522,7 +517,6 @@ namespace Deep
 
 open Tamalean.Test.Spthy.DeepDestructors.Deep
 
-set_option maxRecDepth 8000 in
 /-- **`certify` finds the attack on `secret`** of `deep.spthy`, whose equation's right-hand side
 sits two levels below its carrier: the attacker receives `g(~s)`, builds `enc(g(~s), ~k')` with a
 key of his own and decrypts it (`kd_0_0_dec_enc`, a chain of one step).  Tamarin 1.8.0 falsifies
@@ -530,7 +524,6 @@ it (3 steps). -/
 theorem secret_false_certified : ¬ Lemmas.secret := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- **`certify` proves `secret_reachable`** by the trace of that attack, which the kernel checks;
 Tamarin 1.8.0 verifies it (3 steps). -/
 theorem secret_reachable_certified : Lemmas.secret_reachable := by

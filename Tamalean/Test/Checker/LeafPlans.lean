@@ -29,8 +29,6 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minima
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive
 
-set_option maxRecDepth 8000
-
 /-! ## 1. What the checker returns for a leaf -/
 
 /-- `Register(a,b,n)` as a pattern. -/
