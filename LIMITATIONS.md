@@ -91,7 +91,8 @@ refinement selection. There is no matching modulo associativity/commutativity,
 Diffie-Hellman, XOR, multisets, or user rewrite equations, and no unification
 modulo them beyond the two things below: the unification of a new node with its
 goal, which is the part of unification that is valid for every carrier, and the
-first step for Diffie-Hellman. No finite-variant preprocessing is implemented.
+first steps for Diffie-Hellman and xor. No finite-variant preprocessing is
+implemented.
 
 **Unification of a new node with its goal: what every carrier allows, and no
 more.** A reduction that adds a node for a goal (`producer`, `producerAt`,
@@ -146,10 +147,10 @@ What this is not:
   alone. What changes is the node a case records, and which equations a later
   step has to read.
 
-**Unification modulo Diffie-Hellman: the first steps only.** An equation whose
-side is an application of a symbol with a table of variants in the carrier, or
-an equation in a group the carrier records, is solved by checked reductions
-(`Engine/Proof/Constraints/Irreducible.lean`,
+**Unification modulo Diffie-Hellman and xor: the first steps only.** An
+equation whose side is an application of a symbol with a table of variants in
+the carrier, or an equation in a group the carrier records, is solved by
+checked reductions (`Engine/Proof/Constraints/Irreducible.lean`,
 `Engine/Proof/Checker/SolveFor.lean`), not by a unification algorithm:
 
 - the split on the variants of the application (`variants`): one case per
@@ -164,10 +165,13 @@ an equation in a group the carrier records, is solved by checked reductions
   metavariable that occurs in it once, at the group's level, with
   coefficient `1` or `-1` (`solveFor`; `GTheory.groups`, with the law
   `SymbolGroup.Law`; under Diffie-Hellman, the exponents, `mult` with `inv`
-  and `one`): `?E·~y = ?F·~x` becomes `?E = ?F·~x·~y⁻¹`, which then is
-  substituted. The equation is replaced by the definition, which implies it
-  back. Tamarin unifies such an equation modulo AC; in a group the unifier is
-  one definition, so this split has one case where Tamarin's may have several.
+  and `one`; under xor, every term, `⊕` with `zero`, each its own inverse):
+  `?E·~y = ?F·~x` becomes `?E = ?F·~x·~y⁻¹`, and `?m ⊕ ~k = ~n ⊕ ~k` becomes
+  `?m = ~n`, which then is substituted, and the end of a chain through
+  `d_xor_0`, `~r ⊕ ?k = h(…)`, becomes `?k = ~r ⊕ h(…)`. The equation is
+  replaced by the definition, which implies it back. Tamarin unifies such an
+  equation modulo AC; in a group the unifier is one definition, so this split
+  has one case where Tamarin's may have several.
 
 What this is, and is not:
 
@@ -176,7 +180,9 @@ What this is, and is not:
   Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
   ground layers). It never checks that a case is a unifier: a case that is
   none is unsatisfiable, and stays in the plan until a leaf closes it. The
-  frontend records a table for `exp` only, and the group of exponents only;
+  frontend records a table for `exp` only, and two groups: the exponents of
+  Diffie-Hellman and the sums of xor. Multiset union has neither inverses nor
+  a unit, so it is no group, and its equations are not solved so;
 - **termination of unification is not proved**, and neither is the finite
   variant property. Every move adds a constraint its context did not have, or
   replaces an equation by a definition, and a search that does not finish
@@ -202,6 +208,36 @@ What this is, and is not:
   solution substituted into a product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z`
   modulo the theory but not as written: the solved check compares a step's
   facts with its instance syntactically;
+- **equations between sums are solved only for a variable among the
+  summands.** Under xor a metavariable that occurs among the summands of the
+  two sides an odd number of times, and nowhere else in them, is solved for:
+  it is the sum of the other summands, read off the normalizer, so `~k` is
+  gone from the solution of `?m ⊕ ~k = ~n ⊕ ~k`. A one-time pad whose
+  ciphertext `~n ⊕ k` is read by the pattern `m ⊕ k`
+  (`Tamalean/Test/Spthy/spthy/xor_pad.spthy`) needs it: `certify` was stuck at
+  that equation on three of its lemmas, and now proves them, the exists-trace
+  one by a trace it builds. Here too the search never solves for a variable
+  with a sort. What stays open:
+  - an equation with no variable among its summands, such as
+    `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~d`, which Tamarin's unification modulo xor
+    solves by matching the summands of the two sides with one another: no
+    move, unless every variable in it is a fresh name (`splitAtoms`). Five
+    open leaves of the search on the pair-gap model (§6) end at one;
+  - a fresh name equated with a sum of names that the context does not know
+    distinct, `~z = ~x ⊕ ~y`: the equation defines the sorted `~z`, which the
+    search does not solve for, and the closer that compares a sort condition
+    with a term over names wants them pairwise distinct. The search is stuck
+    there; the multiplicities of the summands refute such a leaf in Lean's
+    context (§4.1), as they do a sum of two distinct names equated with
+    `zero`, and a sum of two names equated with a hash;
+  - a solution substituted into a sum is not normalized:
+    `<~s, ?y> ⊕ (~c ⊕ <~s, ?y> ⊕ <~a, ~b>)` is `~c ⊕ <~a, ~b>` modulo the
+    theory but not as written, and the solved check compares a step's facts
+    with its instance syntactically, as for the exponents above. Sixteen open
+    leaves of the search on the pair-gap model end there now, which ended at
+    an equation with a variable among its summands, or at a sort condition on
+    such a sum, before the move: the search leaves 55 leaves open as before,
+    one of them the attack;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
@@ -1861,8 +1897,9 @@ Limitations:
   gives no trace (no step of it supplies the occurrence). A second
   chase would add the same source cases at fresh names, which supply it no
   better. One such leaf is known: where the producer's
-  conclusion is the fact only modulo xor or multiset union, no move solves the
-  equation between the two (Tamarin unifies them modulo the theory): an output
+  conclusion is the fact only modulo xor or multiset union, and no move solves
+  the equation between the two (under xor, one without a variable among its
+  summands, §1.2; Tamarin unifies them modulo the theory): an output
   of a covering exposure case in the xor pair-gap model (below), and in
   Tamarin's `minimal_multiset.spthy`, whose `Reachable` `certify` does not
   prove, the rule's output `~x' ++ $A` against the `~x ++ y` from which the
@@ -1899,16 +1936,21 @@ Limitations:
   Its limits:
   - a fact that a source case without a recorded derivation solved (§3) fails
     the solved check, and the leaf is reported as unverifiable;
-  - **over an equational builtin, one attack so far.** A model with a builtin
+  - **over an equational builtin, one attack and one witness so far.** A
+    model with a builtin
     has no derived sources. `certify` finds Tamarin's attack on the xor
     pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
     `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects; 11 steps, which the kernel
     checks modulo xor in about 40 ms), from the extracted cases of that model's
     source (§3). The rule has three `Fr` premises and two outputs, so its
     instances at one step are among those the search leaves two and the
-    construction takes for one. The search takes about 8 s there, with 107
+    construction takes for one. The search takes about 0.3 s there, with 55
     open leaves: it explores every branch before a trace is built, and the
-    branches in which a fresh name would be a sum are not closed. The other
+    branches in which a fresh name would be a sum are not closed. It also
+    builds the witness of an exists-trace lemma of a one-time pad over xor
+    (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
+    protocol facts only, once the equation between the ciphertext and the
+    pattern that reads it is solved (§1.2). The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
     sources are the exposure analysis's (§3), whose cases record no derivation,
@@ -1918,8 +1960,10 @@ Limitations:
     `noninjectiveagreementREADER` stop at the attacker's knowledge of a hash,
     `KU(h(…))`, for which a model with a builtin has no source (the exposure
     source refines `KU` of an honest fresh name only), and the attack also needs
-    the reader's nonce chosen as a sum of others, an equation no move solves
-    for a variable. `dh.spthy`'s `exec` stops likewise at `KU` of a signature,
+    the reader's nonce chosen as a sum of others: an equation between sums,
+    which the search solves for a variable where it reaches one (§1.2), and
+    does not reach here. `dh.spthy`'s `exec` stops likewise at `KU` of a
+    signature,
     which its sources decline there (at the default fuel the search runs out
     first), and the Diffie–Hellman sources record no derivation and have no
     moves through `exp`;
@@ -1974,7 +2018,9 @@ Limitations:
     starts with, so only the last condition, the construction itself, fails;
   - an equation between two applications of a symbol at which the theory does
     not normalize argument-wise (Diffie–Hellman's exponentiation, xor) that
-    neither the open comparison nor a split on fresh names settles;
+    neither the open comparison nor a split on fresh names settles, nor the
+    moves of §1.2 (the variants of the symbol, a solution in a group): under
+    xor, an equation between sums with no variable among the summands;
 - the bounds are constants of the search: a dead end at a bound is continued by
   hand (`steps?`, the step tactics);
 - an exists-trace lemma (`Sat`), and the negation of an all-traces lemma

@@ -1,0 +1,360 @@
+import Tamalean.Core
+import Tamalean.Theories.Xor
+import Tamalean.Theories.Multiset
+import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# Solving an equation in the group of xor for a metavariable
+
+`Reduction.solveFor l r x t` (`Tamalean/Engine/Proof/Checker/SolveFor.lean`) is generic over the
+groups a carrier records, and xor's terms are one: `⊕`, with the unit `zero`, every element its
+own inverse (`Tamalean.Theories.Xor.xorGroup`).  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t`
+and `l ⊕ r`, and a metavariable among the summands of an equation, an odd number of times and
+nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.lean` has the same
+under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
+
+1. **the carrier's record**: the group of xor, through the destructor layer of implicit pairing,
+   and through the ground layer of a model with `signing`; the carrier compares open terms, which
+   the reduction needs; a carrier over multiset union, which has neither inverses nor a unit,
+   records no group;
+2. **the reduction**, by the kernel: a summand, with either orientation of the equation (a sum
+   is its own inverse, so the sign of Diffie–Hellman's coefficient is gone), `zero`, a
+   cancellation, a metavariable three times, the end of a chain through `d_xor_0` at a hash; and
+   what it rejects: a wrong solution, the occurs check, no such equation, a metavariable twice,
+   an occurrence inside a hash, a carrier without groups.  A sorted metavariable may be solved
+   for: the sort condition stays, about it;
+3. **the search**: the solution it reads off the normalizer, in normal form; no move for a
+   definition, for an equation whose only summands are sorted (a fresh name equated with the sum
+   of two names: the search is stuck there unless the context knows the two distinct), for a
+   metavariable twice or inside a hash; a sorted metavariable's equation with a sum solved for
+   another; the move is taken first where nothing else is, alone, and costs no fuel;
+4. **in a proof**: a refutation the kernel checks, by a plan with the solution; and leaves
+   without a solution, closed in Lean's context by the summands' multiplicities of xor's lemma
+   set: a fresh name equal to the sum of two names, or to `zero`, two distinct names that sum to
+   `zero`, `~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y`, `~z`, and a sum of two names equal to a hash;
+5. the axioms of the group's law.
+-/
+
+namespace Tamalean.Test.Checker.SolveForXor
+
+open Tamalean.Core.Frontend
+
+tamarin_theory Pads
+
+builtins: xor, hashing
+
+rule Init:
+  [ Fr(~x), In(y) ] --[ Masked(y ⊕ ~x) ]-> [ Out(h(~x)) ]
+
+end
+
+tamarin_theory Signed
+
+builtins: xor, signing
+
+rule Sign:
+  [ Fr(~k), Fr(~m) ] --[ Signed(~m) ]-> [ Out(sign(~m ⊕ ~k, ~k)) ]
+
+end
+
+tamarin_theory Bags
+
+builtins: multiset
+
+rule Put:
+  [ Fr(~x), In(y) ] --[ Put(y + ~x) ]-> [ ]
+
+end
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Pads
+
+set_option maxRecDepth 8000
+
+private abbrev S := protocolSig
+private abbrev Pat := S.GTermPattern
+
+private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
+private def xorP (a b : Pat) : Pat := .func .xor [a, b]
+private def zeroP : Pat := .func .zero []
+private def hP (a : Pat) : Pat := .func .h [a]
+private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
+private def neq (a b : Pat) : Constraint S := .formula (.atom false (.mEq a b))
+
+/-! ## 1. The carrier's record -/
+
+/-- The carrier records the group of xor, `⊕` with `zero` and no inverse symbol, through the
+destructor layer of implicit pairing. -/
+example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
+    [(.xor, none, .zero)] := by decide +kernel
+
+/-- …and through the ground layer of a model with a ground equation. -/
+example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
+    [(.xor, none, .zero)] := by decide +kernel
+
+/-- The carrier compares open terms, which the reduction needs: no equation of xor mentions a
+fresh name. -/
+example : registry.theory.openSubst = true := by decide +kernel
+
+/-- A carrier over multiset union records no group: a union has neither inverses nor a unit. -/
+example : Bags.registry.theory.groups.length = 0 := by decide +kernel
+
+/-! ## 2. The reduction -/
+
+section Reduction
+
+/-- `?0 ⊕ ~1 = ?3 ⊕ ~2`, with a fact and sort conditions next to it. -/
+private def sums : Ctx S :=
+  [.factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2),
+    eq (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2))]
+
+/-- **A summand**: `?0 = ?3 ⊕ ~2 ⊕ ~1`, in front; the equation is gone, the rest stays. -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩
+      (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
+      [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
+        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
+
+/-- **Either orientation**: a sum is its own inverse, so `l ⊕ r` is `r ⊕ l`, and the equation
+named the other way round has the same solution (where the sign of a coefficient makes
+Diffie–Hellman's reject it). -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 3) (mv 2)) (xorP (mv 0) (mv 1)) ⟨0⟩
+      (xorP (mv 3) (xorP (mv 2) (mv 1)))) = some
+      [[eq (mv 0) (xorP (mv 3) (xorP (mv 2) (mv 1))),
+        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
+
+/-- **The other metavariable**, from the same equation: `?3 = ?0 ⊕ ~1 ⊕ ~2`. -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨3⟩
+      (xorP (mv 0) (xorP (mv 1) (mv 2)))) = some
+      [[eq (mv 3) (xorP (mv 0) (xorP (mv 1) (mv 2))),
+        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
+
+/-- **The unit**: `?0 ⊕ ~1 = zero` gives `?0 = ~1`. -/
+example : checkReduction registry [] [eq (xorP (mv 0) (mv 1)) zeroP]
+    (.solveFor (xorP (mv 0) (mv 1)) zeroP ⟨0⟩ (mv 1)) = some [[eq (mv 0) (mv 1)]] := by
+  decide +kernel
+
+/-- **A cancellation**: `?0 ⊕ ~1 = ~2 ⊕ ~1` gives `?0 = ~2`, the pad `~1` gone. -/
+example : checkReduction registry [] [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1)) ⟨0⟩ (mv 2)) = some
+      [[eq (mv 0) (mv 2)]] := by decide +kernel
+
+/-- …and the solution is compared modulo the theory: `~2 ⊕ ~1 ⊕ ~1` is accepted too. -/
+example : checkReduction registry [] [eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1)) ⟨0⟩
+      (xorP (xorP (mv 2) (mv 1)) (mv 1))) = some
+      [[eq (mv 0) (xorP (xorP (mv 2) (mv 1)) (mv 1))]] := by decide +kernel
+
+/-- **A metavariable three times**: `?0 ⊕ ?0 ⊕ ?0 = ~1` is `?0 = ~1`. -/
+example : checkReduction registry [] [eq (xorP (mv 0) (xorP (mv 0) (mv 0))) (mv 1)]
+    (.solveFor (xorP (mv 0) (xorP (mv 0) (mv 0))) (mv 1) ⟨0⟩ (mv 1)) = some
+      [[eq (mv 0) (mv 1)]] := by decide +kernel
+
+/-- **Rejected: a wrong solution.** -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩ (xorP (mv 3) (mv 2))) = none := by
+  decide +kernel
+
+/-- **Rejected: the occurs check.**  `?0 ⊕ ?0 ⊕ ?3 ⊕ ~2 ⊕ ~1` is `?0`'s solution modulo the
+theory, but it mentions `?0`. -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩
+      (xorP (xorP (mv 0) (mv 0)) (xorP (mv 3) (xorP (mv 2) (mv 1))))) = none := by
+  decide +kernel
+
+/-- **Rejected: no such equation.** -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 0) (mv 2)) (xorP (mv 3) (mv 1)) ⟨0⟩
+      (xorP (mv 3) (xorP (mv 1) (mv 2)))) = none := by decide +kernel
+
+/-- **Rejected: a metavariable twice.**  `?0 ⊕ ?0 = ~1` says `zero = ~1`, of which `?0` is free:
+neither `~1` nor anything else passes the comparison. -/
+example : checkReduction registry [] [eq (xorP (mv 0) (mv 0)) (mv 1)]
+    (.solveFor (xorP (mv 0) (mv 0)) (mv 1) ⟨0⟩ (mv 1)) = none := by decide +kernel
+
+/-- **Rejected: an occurrence inside a hash.**  `?0 ⊕ h(?0) = ~1`: the solution `~1 ⊕ h(?0)`
+mentions `?0`. -/
+example : checkReduction registry [] [eq (xorP (mv 0) (hP (mv 0))) (mv 1)]
+    (.solveFor (xorP (mv 0) (hP (mv 0))) (mv 1) ⟨0⟩ (xorP (mv 1) (hP (mv 0)))) = none := by
+  decide +kernel
+
+/-- **Rejected: a carrier without groups.**  `Bags`' carrier over multiset union records none. -/
+example : checkReduction Bags.registry []
+    [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]
+    (.solveFor (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩) ⟨0⟩ (.metaVar ⟨2⟩)) =
+      none := by decide +kernel
+
+/-- **A sorted metavariable may be solved for**: the checker needs nothing of it.  The sort
+condition stays, about `~1`, which the definition makes a sum (the search does not take this
+step, §3). -/
+example : checkReduction registry [] sums
+    (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨1⟩
+      (xorP (mv 3) (xorP (mv 2) (mv 0)))) = some
+      [[eq (mv 1) (xorP (mv 3) (xorP (mv 2) (mv 0))),
+        .factInState (.Out (hP (mv 0))) ⟨0⟩, isFresh (mv 1), isFresh (mv 2)]] := by
+  decide +kernel
+
+/-- `~0 ⊕ ?1 = h(~2)`: the end of a chain from `~0` through `d_xor_0`, at a hash
+(`Tamalean/Test/Search/DeadEndsXor.lean`). -/
+private def chainEnd : Ctx S :=
+  [isFresh (mv 0), isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (hP (mv 2))]
+
+/-- **The end of a chain**: `?1 = ~0 ⊕ h(~2)`, in front; the equation is gone, the rest stays. -/
+example : checkReduction registry [] chainEnd
+    (.solveFor (xorP (mv 0) (mv 1)) (hP (mv 2)) ⟨1⟩ (xorP (mv 0) (hP (mv 2)))) = some
+      [[eq (mv 1) (xorP (mv 0) (hP (mv 2))), isFresh (mv 0), isFresh (mv 2)]] := by
+  decide +kernel
+
+end Reduction
+
+/-! ## 3. The search -/
+
+section Search
+
+/-- The move, if it is a solution, with its cases. -/
+private def asSolution : Reduction S × List (Ctx S) → Option (Pat × Pat × Nat × Pat × List (Ctx S))
+  | (.solveFor l r x t, cases) => some (l, r, x.val, t, cases)
+  | _ => none
+
+-- the newest unsorted metavariable is `?3`: its solution, read off the normalizer, is the sum of
+-- the other summands in normal form, from the equation as the context names it; the move has
+-- its one case
+#guard match (Search.groupSolveMove? registry sums).bind asSolution with
+  | some (l, r, 3, t, [_]) =>
+      l == xorP (mv 0) (mv 1) && r == xorP (mv 3) (mv 2)
+        && t == xorP (xorP (mv 0) (mv 1)) (mv 2)
+  | _ => false
+
+-- with `?3` sorted, `?0` is solved for
+#guard match (Search.groupSolveMove? registry (isFresh (mv 3) :: sums)).bind asSolution with
+  | some (_, _, 0, t, [_]) => t == xorP (xorP (mv 1) (mv 2)) (mv 3)
+  | _ => false
+
+-- a cancellation: the solution of `?0 ⊕ ~1 = ~2 ⊕ ~1` is `~2`, as the normalizer has it
+#guard match (Search.groupSolveMove? registry
+    [isFresh (mv 1), isFresh (mv 2), eq (xorP (mv 0) (mv 1)) (xorP (mv 2) (mv 1))]).bind
+      asSolution with
+  | some (_, _, 0, t, [_]) => t == mv 2
+  | _ => false
+
+-- the end of a chain at a hash: the unsorted `?1` is solved for, the solution read off the
+-- normalizer
+#guard match (Search.groupSolveMove? registry chainEnd).bind asSolution with
+  | some (_, _, 1, t, [_]) => openEq registry.theory t (xorP (mv 0) (hP (mv 2)))
+  | _ => false
+
+-- no move for a definition, which the substitution takes
+#guard (Search.groupSolveMove? registry [eq (mv 0) (xorP (mv 1) (mv 2))]).isNone
+-- but a sorted metavariable's equation with a sum, which the substitution leaves, is solved for
+-- another: `~0 = ?1 ⊕ ~2` for `?1`
+#guard match (Search.groupSolveMove? registry
+    [isFresh (mv 0), isFresh (mv 2), eq (mv 0) (xorP (mv 1) (mv 2))]).bind asSolution with
+  | some (_, _, 1, t, [_]) => t == xorP (mv 0) (mv 2)
+  | _ => false
+-- no move for an equation whose only summands are sorted
+#guard (Search.groupSolveMove? registry
+  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))]).isNone
+-- nor for one identified with a sorted metavariable by a definition
+#guard (Search.groupSolveMove? registry
+  [isFresh (mv 4), eq (mv 0) (mv 4), eq (xorP (mv 0) (mv 1)) (mv 2), isFresh (mv 1),
+    isFresh (mv 2)]).isNone
+-- nor for a metavariable twice, with a sorted name on the other side
+#guard (Search.groupSolveMove? registry [isFresh (mv 1), eq (xorP (mv 0) (mv 0)) (mv 1)]).isNone
+-- nor for one that occurs inside a hash too
+#guard (Search.groupSolveMove? registry
+  [isFresh (mv 1), eq (xorP (mv 0) (hP (mv 0))) (mv 1)]).isNone
+-- nor under a carrier without groups
+#guard (Search.groupSolveMove? Bags.registry
+  [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
+
+-- `~3 = ~1 ⊕ ~2` has no solution, and the search is stuck at it: the equation defines the sorted
+-- `~3`, so no move splits it on its names either, and the leaf test closes it only once the
+-- context knows `~1` and `~2` distinct (§4 has the leaf closed in Lean's context without that)
+#guard (Search.acceptedMoves registry [] {}
+  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))] {}).isEmpty
+#guard !Search.leafCloses registry
+  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))]
+#guard Search.leafCloses registry
+  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), neq (mv 1) (mv 2),
+    eq (mv 3) (xorP (mv 1) (mv 2))]
+
+-- where nothing else is accepted (no fact to chase), it is the move, and alone; it costs no fuel
+#guard ((Search.acceptedMoves registry [] {} sums.tail {}).map asSolution).map (·.isSome) == [true]
+#guard (({} : Search.Memo S).freeStep registry sums
+  (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 2)) ⟨0⟩ (mv 3)))
+
+end Search
+
+/-! ## 4. In a proof -/
+
+section Proofs
+
+/-- `?0 ⊕ ~1 = ?3 ⊕ ~1` next to `?0 ≠ ?3`: the two summands are one. -/
+private def cancelled : Ctx S :=
+  [neq (mv 0) (mv 3), isFresh (mv 1), eq (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 1))]
+
+/-- The plan: the solution `?0 = ?3`, then a leaf in Lean's context. -/
+private def cancelledPlan : LeafPlan S :=
+  .reduce (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 1)) ⟨0⟩ (mv 3)) [.leaf .lean]
+
+/-- **No valid trace realizes the context**: the checker's verdict on the plan, and the leaf
+closed by `grind_leaf`. -/
+example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
+    ¬ CtxRealized registry dt cancelled :=
+  checkLeafPlan_sound_all registry [] (by simp) hv cancelledPlan cancelled
+    [[eq (mv 0) (mv 3), neq (mv 0) (mv 3), isFresh (mv 1)]]
+    (by decide +kernel) (by
+      intro l hl
+      rw [List.mem_singleton] at hl
+      subst hl
+      grind_leaf)
+
+/-- **A fresh name is no sum of two names**, by the multiplicities of the two. -/
+example (dt : GDetailedTrace S) :
+    CtxRealized registry dt
+      [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), eq (mv 0) (xorP (mv 1) (mv 2))] →
+      False := by
+  grind_leaf
+
+/-- **…nor `zero`.** -/
+example (dt : GDetailedTrace S) :
+    CtxRealized registry dt [isFresh (mv 0), eq (mv 0) zeroP] → False := by
+  grind_leaf
+
+/-- **Two distinct names do not sum to `zero`.** -/
+example (dt : GDetailedTrace S) :
+    CtxRealized registry dt
+      [isFresh (mv 0), isFresh (mv 1), neq (mv 0) (mv 1), eq (xorP (mv 0) (mv 1)) zeroP] →
+      False := by
+  grind_leaf
+
+/-- **`~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y` and `~z`**, by the multiplicities of `~y`. -/
+example (dt : GDetailedTrace S) :
+    CtxRealized registry dt
+      [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), neq (mv 1) (mv 2),
+        eq (xorP (mv 0) (mv 1)) (xorP (mv 0) (mv 2))] → False := by
+  grind_leaf
+
+/-- **A sum of two names is no hash.** -/
+example (dt : GDetailedTrace S) :
+    CtxRealized registry dt
+      [isFresh (mv 0), isFresh (mv 1), eq (xorP (mv 0) (mv 1)) (hP (mv 2))] → False := by
+  grind_leaf
+
+end Proofs
+
+/-! ## 5. Axioms -/
+
+/--
+info: 'Tamalean.Theories.Xor.xorGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.Xor.xorGroup_law
+
+end Tamalean.Test.Checker.SolveForXor

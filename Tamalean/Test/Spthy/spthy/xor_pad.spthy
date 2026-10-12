@@ -1,0 +1,35 @@
+theory XorPad
+begin
+
+/* A one-time pad, read by a pattern with a sum.  Encrypt stores ~m XOR k under the pad k of an
+   agent; Decrypt reads the ciphertext by m XOR k, with m of no sort, so the equation
+   m XOR ~k = ~m' XOR ~k has to be solved for m: m = ~m'.  Digest reads it by h(z), which no sum
+   of two names equals; z is not derivable from h(z), hence [no_derivcheck]. */
+
+builtins: xor, hashing
+
+rule Share:
+  [ Fr(~k) ] --[ Shared($A, ~k) ]-> [ !Pad($A, ~k) ]
+
+rule Encrypt:
+  [ !Pad(A, k), Fr(~m) ] --[ Sent(A, ~m) ]-> [ !Cipher(A, k, ~m XOR k) ]
+
+rule Decrypt:
+  [ !Cipher(A, k, m XOR k) ] --[ Received(A, m) ]-> [ ]
+
+rule Digest [no_derivcheck]:
+  [ !Cipher(A, k, h(z)) ] --[ Digest(z) ]-> [ ]
+
+lemma received_sent:
+  "All A m #i. Received(A, m) @ i ==> Ex #j. Sent(A, m) @ j"
+
+lemma one_recipient:
+  "All A B m #i #j. Received(A, m) @ i & Received(B, m) @ j ==> A = B"
+
+lemma no_digest:
+  "All z #i. Digest(z) @ i ==> F"
+
+lemma receivable:
+  exists-trace "Ex A m #i. Received(A, m) @ i"
+
+end

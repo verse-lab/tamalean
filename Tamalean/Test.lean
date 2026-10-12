@@ -18,6 +18,7 @@ import Tamalean.Test.Checker.RefutationChecker
 import Tamalean.Test.Checker.RegistryEvidence
 import Tamalean.Test.Checker.SlotClasses
 import Tamalean.Test.Checker.SolveFor
+import Tamalean.Test.Checker.SolveForXor
 import Tamalean.Test.Checker.Substitute
 import Tamalean.Test.Checker.TimeGuard
 import Tamalean.Test.DSL.Equalities
@@ -78,6 +79,7 @@ import Tamalean.Test.Spthy.DHExponentProduct
 import Tamalean.Test.Spthy.DeepDestructors
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Test.Spthy.SpthyReader
+import Tamalean.Test.Spthy.XorPad
 import Tamalean.Test.Tactics.GrindLeaves
 import Tamalean.Test.Tactics.GrindLeavesDH
 import Tamalean.Test.Tactics.GrindLeavesMinimal
