@@ -27,7 +27,8 @@ Here the restriction is one redundancy criterion per theory, **normal deduction*
   (`SingleDeconstruction`), stated on facts: no earlier such step concludes the `KD` a later one
   reads.
 
-This file has the criterion and the vocabulary its elimination is proved with, for every theory:
+The criterion is decidable.  This file has it and the vocabulary its elimination is proved
+with, for every theory:
 
 * **attacker steps as data** (`deconstructionStep`, with `coerceStep` and `kuStep`), each
   with the facts that it runs where its premises are and what it concludes;
@@ -277,6 +278,74 @@ theorem theorySymbol?_eq_none {st : GStep Sig} (h : theorySymbol? inT st = none)
       cases this
 
 end Decode
+
+/-! ### The criterion is decidable -/
+
+section Decide
+
+variable (D : TheoryDeduction Sig)
+
+/-- A normal application, as a test on the step. -/
+def normalApplicationB (st : GStep Sig) : Bool :=
+  match theoryConstruction? D.inT st with
+  | some g => D.normalApp g ((constructionArgs st.valuation g).map st.theory.normTerm)
+  | none => true
+
+/-- An admitted deconstruction, as a test on the step. -/
+def admittedDeconstructionB (st : GStep Sig) : Bool :=
+  match theoryDeconstruction? D.inT st.lawfulRule.rule with
+  | some (g, i) =>
+      D.admits g i (st.theory.normTerm (st.valuation ⟨i⟩))
+        (((List.range (Sig.funArity g)).erase i).map fun k =>
+          st.theory.normTerm (st.valuation ⟨k⟩))
+  | none => true
+
+theorem normalApplication_iff (st : GStep Sig) :
+    NormalApplication D st ↔ normalApplicationB D st = true := by
+  unfold normalApplicationB
+  constructor
+  · intro h
+    split
+    · rename_i g hc
+      obtain ⟨hg, hr⟩ := theoryConstruction?_eq_some.mp hc
+      exact h g hg hr
+    · rfl
+  · intro h g hg hr
+    rw [theoryConstruction?_eq_some.mpr ⟨hg, hr⟩] at h
+    exact h
+
+theorem admittedDeconstruction_iff (st : GStep Sig) :
+    AdmittedDeconstruction D st ↔ admittedDeconstructionB D st = true := by
+  unfold admittedDeconstructionB
+  constructor
+  · intro h
+    split
+    · rename_i g i hd
+      obtain ⟨hg, hi, hr⟩ := theoryDeconstruction?_eq_some hd
+      exact h g i hg hi hr
+    · rfl
+  · intro h g i hg hi hr
+    obtain ⟨⟨g', i'⟩, hd⟩ := Option.isSome_iff_exists.mp (theoryDeconstruction?_isSome hg hi hr)
+    obtain ⟨-, -, hr'⟩ := theoryDeconstruction?_eq_some hd
+    obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi (hr.symm.trans hr')
+    rw [hd] at h
+    exact h
+
+instance (st : GStep Sig) : Decidable (NormalApplication D st) :=
+  decidable_of_iff _ (normalApplication_iff D st).symm
+
+instance (st : GStep Sig) : Decidable (AdmittedDeconstruction D st) :=
+  decidable_of_iff _ (admittedDeconstruction_iff D st).symm
+
+instance (a b : GStep Sig) : Decidable (SingleDeconstruction D a b) := by
+  unfold SingleDeconstruction
+  infer_instance
+
+instance (dt : GDetailedTrace Sig) : Decidable (normalDeduction D dt) := by
+  unfold normalDeduction StepLocal PairwiseOrdered
+  infer_instance
+
+end Decide
 
 /-! ## Steps outside the theory, and the criterion on an extension -/
 
