@@ -23,14 +23,18 @@ What is checked here, for both:
 * the models' criteria: normal construction, pairing and the merges, with the requirements the
   frontend has the kernel decide (`registryNormalConstruction`, with the theory's layer-atom
   law), with deconstruction at the first argument of a commutative symbol on top, and the
-  checker's evidence the model registers for them: eager splitting of `pair`;
+  checker's evidence the model registers for them: eager splitting of `pair`.  The
+  Diffie-Hellman model, whose rule does not multiply, also has normal deduction, right after
+  normal construction (`Tamalean/Test/Redundancy/NormalDeduction.lean`);
 * the elimination on a concrete trace, by `decide`: the attacker receives and coerces the
   ciphertext and the key, and cancels the key by a construction (`ku_exp` of `inv(~k)`,
   `ku_xor` of `~k`), concluding `KU(<'1', ~n>)`.  Normal construction replaces that
   construction by the theory's deconstruction rule at the coerced ciphertext (`d_exp_0`,
-  `d_xor_0`) and a `coerce` of the pair, which pairing then takes apart and rebuilds; the result
-  replays, has the same labels once `KU` actions and silent steps are dropped, and has no
-  construction at a theory symbol that concludes a layer atom;
+  `d_xor_0`) and a `coerce` of the pair, which pairing then takes apart and rebuilds (under
+  xor; under Diffie-Hellman normal deduction's elimination, which comes between the two,
+  leaves out the `coerce`s of terms nothing reads as `KU`, that of the pair among them); the
+  result replays, has the same labels once `KU` actions and silent steps are dropped, and has
+  no construction at a theory symbol that concludes a layer atom;
 * a construction whose cancelled atom the attacker built himself is dropped: its conclusion is
   known already;
 * `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, which Tamarin 1.10.0 verifies on both models
