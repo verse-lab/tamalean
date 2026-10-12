@@ -8,8 +8,11 @@ Tamarin's normal-form conditions on the attacker's Diffie–Hellman steps are co
 models whose rules do not multiply: the protocols the CSF'12 paper calls `*`-restricted (§V-C-1),
 which Tamarin checks as a well-formedness condition of a theory (`multRestrictedReport'` in
 `lib/theory/src/Theory/Tools/Wellformedness.hs`).  What the conditions need of a model is the
-factor invariant, and this module states the most liberal check on the shape of a rule under
-which `FactorInvariant.lean` proves it, as Booleans the kernel evaluates.
+factor invariant, and this module states the check on the shape of a rule under which
+`FactorInvariant.lean` proves it, as Booleans the kernel evaluates.  It asks what the proof
+needs, and nothing that could be dropped: for each thing it asks, the tests have a rule that
+fails by it alone and a run of the rule on which the invariant fails
+(`Test/Theories/DHFactorInvariant.lean`).
 
 A rule is **multiplication restricted** (`multRestricted`) when every term it concludes is
 `covered`.  A conclusion term is read at its accessible positions only, those not under an
@@ -48,8 +51,8 @@ The attacker's own rules are checked with the model's, and all pass: `ku_mult`, 
 
 Where the check differs from `multRestrictedReport'`: that one reads the exponents of a
 conclusion too, admits no product in a conclusion, and takes an inverse or an exponentiation of a
-premise as a whole.  And this one counts `mult` among the symbols of the theory in a premise, as
-the paper's definition does, so that a product there exposes no factor.
+premise as a whole.  Here `mult` is among the symbols of the theory in a premise, as in the
+paper's definition, so that a product there exposes no factor.
 -/
 
 namespace Tamalean.Theories.DHGroup
