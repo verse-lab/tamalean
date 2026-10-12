@@ -1236,9 +1236,9 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
       !Tamalean.Core.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
     let why :=
       if !unrestricted.isEmpty then
-        s!"these of its rules fail the multiplication restriction: {quoted unrestricted} (a \
-          product in a conclusion, or a conclusion variable that no premise exposes outside a \
-          symbol of the theory)"
+        s!"these of its rules fail the multiplication restriction: {quoted unrestricted} \
+          (outside the exponents of a conclusion, a product or a variable that no premise \
+          exposes and that is no product of terms the attacker knows)"
       else if !symbols.isEmpty then
         "the symbols of its theory are not the five of the DH group alone"
       else if !readers.isEmpty then

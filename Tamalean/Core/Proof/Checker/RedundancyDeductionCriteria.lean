@@ -357,11 +357,11 @@ end NormalDeduction
 construction, normal deduction, pairing for the transparent heads `heads`, the merges of `KU`
 facts and of `KD` facts, and deconstruction at the first argument of a commutative symbol, for a
 registry that passes the requirements of normal deduction (`hr`) and of the last (`hc`).  A
-model over Diffie–Hellman whose rules do not multiply has them.  Each elimination keeps the
-criteria before it: pairing's and the commutative one's keep normal deduction
-(`normalDeduction_pairingEliminate`, `normalDeduction_commutativeEliminate`), and the merges
-remove steps.  Fresh names and deconstruction before construction need a structural normalizer,
-which a theory with normal deduction has not. -/
+model over Diffie–Hellman whose rules pass the multiplication restriction has them.  Each
+elimination keeps the criteria before it: pairing's and the commutative one's keep normal
+deduction (`normalDeduction_pairingEliminate`, `normalDeduction_commutativeEliminate`), and the
+merges remove steps.  Fresh names and deconstruction before construction need a structural
+normalizer, which a theory with normal deduction has not. -/
 def Builtin.deductionCriteria (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) : RedundancyCriteria registry :=

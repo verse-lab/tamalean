@@ -21,8 +21,9 @@ the second argument of `⊕` (`d_xor_1`) or of `mult` (`d_mult_1`).  What is che
 * the pattern closes a context that names such a step;
 * the proofs' axioms.
 
-The Diffie-Hellman model here also leaks the product of the two names, so its rule multiplies
-and its criteria are those without normal deduction.  A third model, without the product, has
+The Diffie-Hellman model here also leaks the product of the two names, which nobody knows
+before the step: its rule fails the multiplication restriction, and its criteria are those
+without normal deduction.  A third model, without the product, has
 normal deduction (`Tamalean/Test/Redundancy/NormalDeduction.lean`), which admits no
 deconstruction at `mult`: its elimination answers `d_mult_1` by the construction `ku_mult`
 before this criterion's runs, and its pattern `kdUnadmittedRule` closes every context that
@@ -157,7 +158,8 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 /-- The carrier records `mult` as commutative; `exp` is not. -/
 example : registry.theory.commutative = [.mult] := by decide +kernel
 
-/-- The model's rule multiplies, so its criteria are those without normal deduction. -/
+/-- The model's rule publishes a product of two names it has just generated, so its criteria are
+those without normal deduction. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
   rfl
 

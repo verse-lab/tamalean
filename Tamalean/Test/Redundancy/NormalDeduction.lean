@@ -19,8 +19,9 @@ kernel:
 * **the requirements**, which the frontend emits and the kernel decides
   (`registryNormalDeduction`), for the models below and for two of the repository's
   (`dh_exponent.spthy`, and the signed Diffie–Hellman example with its ground equation); a model
-  whose rule multiplies has none, keeps the criteria without normal deduction, and the frontend
-  says which rule fails the multiplication restriction (`tamalean.criteriaInfo`);
+  whose rule publishes a product of two names has none, keeps the criteria without normal
+  deduction, and the frontend says which rule fails the multiplication restriction
+  (`tamalean.criteriaInfo`);
 * **the criterion among a model's criteria** (`Names`): the traces they keep, and their
   elimination on a trace;
 * **the four forbidden patterns**, each on the contexts it closes and on those it must not:
@@ -667,8 +668,9 @@ end Deep
 
 /--
 info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the
-multiplication restriction: `Leak` (a product in a conclusion, or a conclusion variable that no
-premise exposes outside a symbol of the theory). Its redundancy criteria are those without it.
+multiplication restriction: `Leak` (outside the exponents of a conclusion, a product or a
+variable that no premise exposes and that is no product of terms the attacker knows). Its
+redundancy criteria are those without it.
 -/
 #guard_msgs in
 set_option tamalean.criteriaInfo true in
