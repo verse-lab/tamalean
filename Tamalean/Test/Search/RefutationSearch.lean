@@ -29,13 +29,14 @@ example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
       (Checker.checkCloserT registry (readCtx ctx) .contra || sortConflict registry (readCtx ctx)) :=
   rfl
 
-/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, on the
-context's expansion, and the sort conflict. -/
+/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, and
+the sort conflict: the leaf closer on the context's expansion, and a forbidden pattern on the
+context itself, whose nodes it may read. -/
 example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     (leafCloses registry ctx || patternCloses D ctx) =
-      (Checker.checkCloserR registry D (readCtx ctx) || sortConflict registry (readCtx ctx)) := by
-  simp only [leafCloses, patternCloses, Checker.checkCloserR, Checker.checkCloserT]
-  cases sortConflict registry (readCtx ctx) <;> simp
+      (Checker.checkCloserR registry D ctx || sortConflict registry (readCtx ctx)) := by
+  simp only [leafCloses, patternCloses, Checker.checkCloserR, Checker.checkCloserT, readCtx]
+  cases sortConflict registry ctx.expand <;> simp
 
 /-! ## Collisions of fresh values -/
 

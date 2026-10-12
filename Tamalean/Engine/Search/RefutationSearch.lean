@@ -161,9 +161,9 @@ context's expansion (`readCtx`). -/
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
-trace (empty data) there is no pattern.  It reads the context's expansion (`readCtx`). -/
+trace (empty data) there is no pattern.  A pattern is given the context itself: it reads the
+expansion (`Ctx.expand`), or the nodes, which say what stands at each position of a rule. -/
 @[inline] def patternCloses (D : CriteriaData Sig) (ctx : Ctx Sig) : Bool :=
-  let ctx := readCtx ctx
   D.patterns.any fun p => p ctx
 
 /-- **The syntactic closer closes the case**: the search prunes it, as `checkReductionPruned`
@@ -3590,7 +3590,7 @@ partial def goGreedyBudget (registry : GRuleRegistry Sig)
     Nat → Nat → Supply → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig) × Nat
   | budget, fuel, next, ctx, memo =>
     let rc := readCtx ctx
-    if leafCloses registry rc || patternCloses D rc then (.ok (.close .contra), budget)
+    if leafCloses registry rc || patternCloses D ctx then (.ok (.close .contra), budget)
     else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
       | some suffix => (.ok suffix, budget)
       | none =>
@@ -3635,9 +3635,10 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Supply → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
   | fuel, next, ctx, memo =>
-    -- the two closers read the expansion, computed once (`readCtx` of it is a scan)
+    -- the leaf closer reads the expansion, computed once (`readCtx` of it is a scan); a
+    -- pattern is given the context, with its nodes
     let rc := readCtx ctx
-    if leafCloses registry rc || patternCloses D rc then .ok (.close .contra)
+    if leafCloses registry rc || patternCloses D ctx then .ok (.close .contra)
     else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
       | some suffix => .ok suffix
       | none =>

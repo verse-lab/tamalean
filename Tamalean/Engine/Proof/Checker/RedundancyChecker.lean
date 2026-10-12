@@ -435,19 +435,19 @@ deconstruction of a message without fresh names, say) contributes a decidable ch
 (`ForbiddenPattern.check`), a disjunct next to `checkCloserT`, with its proof that no
 non-redundant trace realizes a context it accepts (`ForbiddenPattern.sound`).  The search judges
 leaves closed by it; the kernel runs a pattern only as the reflected closer a leaf's hint names
-(`NamedCloser.pattern`). -/
+(`NamedCloser.pattern`).  The leaf closer reads the context's expansion; a pattern is given the
+context itself, whose expansion or whose nodes it reads. -/
 def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (ctx : Ctx Sig) : Bool :=
-  checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
+  checkCloserT registry ctx.expand .contra || D.patterns.any fun p => p ctx
 
 mutual
 /-- A plan judgement over non-redundant traces: `checkPlanFrom`, with
-`checkReductionPrunedFromR` and `checkCloserR`, both on the contexts' expansions, as the search's
-(`Search.planChecksR`). -/
+`checkReductionPrunedFromR` and `checkCloserR`, as the search's (`Search.planChecksR`). -/
 def checkPlanFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Plan Sig → Bool
-  | .close .contra => checkCloserR registry D ctx.expand
+  | .close .contra => checkCloserR registry D ctx
   | .reduce r cases =>
       match checkReductionPrunedFromR registry refs D next ctx r with
       | none => false
