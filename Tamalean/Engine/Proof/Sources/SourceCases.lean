@@ -117,13 +117,16 @@ def renameAt (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
   Constraint.rename (useSubst u.termOf (ctxTermCeil e.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
 
-/-- **A case at a use**: the case's constraints, renamed (`renameAt`), that the using context
-does not have yet, in front of the context, with the supply raised above them (`Supply.case`).
-The goal's own constraints are in the context already, so a case adds what a reduction would
-have added there: its nodes, edges, chains, equations and actions. -/
+/-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
+goal's, in front of the context, with the supply raised above them (`Supply.case`).  The goal's
+own constraints are in the context already (`goalAt`), so a case adds what a reduction would have
+added there: its nodes, edges, chains, equations and actions.  The comparison is with the goal's
+few constraints, renamed, and not with the context: the kernel decides each such comparison,
+and between nodes it compares their rules. -/
 def caseAt (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig)
     (leaf : Ctx Sig) : Supply × Ctx Sig :=
-  next.case ((leaf.map (e.renameAt next u)).filter fun c => !ctx.contains c) ctx
+  let goal := e.goal.map (e.renameAt next u)
+  next.case ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c) ctx
 
 /-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
 and slots replaced by the use's, is found in the context's expansion (`Ctx.expand`, through which
