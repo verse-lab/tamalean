@@ -20,15 +20,17 @@ more than the proof of that needs.  What is checked here:
   Diffie–Hellman example pass, with their ground layer and with the full attacker's destructor
   constructions;
 * **the requirement** `FactorRestricted`, for a carrier with destructor equations and for one
-  with ground equations on top;
+  with ground equations on top, and for a model whose rules divide what they received
+  (`Divides`);
 * **the invariant on a trace** (`Leaks`): the attacker multiplies two received names, and the
   theorem gives that each factor of the product is known before the step;
 * **that the check asks nothing it could drop**: for each thing it still asks, a rule that fails
   it alone and a run on which the rule concludes a product with a factor nobody knows.  A
   variable that the premises have only in an exponent (`Exponents`), only as a factor of a
-  product (`Splits`), or only below a destructor (`Projects`); a product of terms the attacker
-  does not know (`Names`), or knows only as the parts of a term (`Pairs`), or has as `In`
-  premises in a registry where a rule other than the attacker's sends (`Sends`);
+  product (`Splits`), or only below a destructor or the head of a ground equation (`Projects`,
+  `Verifies`); a product of terms the attacker does not know (`Names`, and as one concrete term
+  `Concretes`), or knows only as the parts of a term (`Pairs`), or has as `In` premises in a
+  registry where a rule other than the attacker's sends (`Sends`);
 * the accessible positions of a term, and the proofs' axioms.
 -/
 
@@ -167,6 +169,17 @@ example : sendsKnown theorySymbols registry = true ∧
       "Paired", "Constant", "Cubed"] := by decide +kernel
 
 end Shapes
+
+tamarin_theory Divides
+builtins: diffie-hellman
+rule Divided: [ In(x*y), In(x) ] --> [ Out(y) ]
+rule Root: [ In(x*x), In(y*y*y) ] --> [ Out(y*x) ]
+end
+
+/-- **The requirement, for a model whose rules pass modulo the group laws**: the kernel runs the
+elimination that finds what power of a conclusion is a product of the received terms. -/
+theorem Divides.restricted : FactorRestricted Divides.registry Divides.theorySymbols :=
+  ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
 /-! ## The repository's models -/
 
@@ -429,6 +442,50 @@ example : ((projecting.replay received).map fun s =>
 
 end Projects
 
+/-! ### The head of a ground equation in a premise exposes nothing -/
+
+tamarin_theory Verifies
+builtins: diffie-hellman
+functions: sign/2, pk/1, verify/2, true/0
+equations: verify(sign(m, k), pk(k)) = true
+rule Checked: [ In(verify(s, k)) ] --> [ Out(s) ]
+end
+
+namespace Verifies
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+example : unrestrictedRules theorySymbols registry = ["Checked"] := by decide +kernel
+
+private def a : Term := .fresh 0
+private def b : Term := .fresh 1
+private def sk : Term := .fresh 2
+private def signature : Term := .func .sign [.func .mult [a, b], sk]
+private def key : Term := .func .pk [sk]
+private def tt : Term := .func .true []
+
+/-- The attacker makes `true` and sends it… -/
+private def sent : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.kuApply S .true (by decide), vals []),
+   (AttackerRules.isend S, vals [tt])]
+
+/-- …and `Checked` reads it as the verification of a signature of `~a*~b`, which it sends. -/
+private def checked : GLawfulProtocolRule S × S.TermValuation :=
+  (Checked, vals [signature, key])
+
+example : (registry.replay (sent ++ [checked])).isSome = true := by decide +kernel
+
+example : ((registry.traceOf (sent ++ [checked])).getLast?.map (·.conclusion)) =
+    some {GFact.Out signature} := by decide +kernel
+
+example : ((registry.replay sent).map fun s =>
+    (decide (Known s tt), decide (KnownUpToInverse theorySymbols s a),
+      decide (KnownUpToInverse theorySymbols s b))) = some (true, false, false) := by
+  decide +kernel
+
+end Verifies
+
 /-! ### A product of terms nobody knows -/
 
 tamarin_theory Names
@@ -465,6 +522,46 @@ example : ((registry.replay generated).map fun s =>
     some (false, false) := by decide +kernel
 
 end Names
+
+/-! ### A concrete term has no product outside an exponent -/
+
+tamarin_theory Concretes
+builtins: diffie-hellman
+rule Leak: [ Fr(~a) ] --> [ Out(~a) ]
+end
+
+namespace Concretes
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+private def cd : Term := .func .mult [.const "c", .const "d"]
+
+/-- `[] --> [Out('c'*'d')]`, with the product as one concrete term: the frontend writes a product
+as an application, so the rule is added as a rule of the attacker's role. -/
+private def constants : GLawfulProtocolRule S where
+  rule :=
+    { name := "Constants"
+      params := []
+      premises := []
+      actions := []
+      conclusions := [.Out (.concrete cd)] }
+  role := .attacker
+
+private def withConstants : GRuleRegistry S := withRule registry constants
+
+example : unrestrictedRules theorySymbols withConstants = ["Constants"] := by decide +kernel
+
+/-- The rule sends the product as the first step of a run, when nothing is known. -/
+example : ((withConstants.replay [(constants, vals [])]).isSome,
+    (withConstants.traceOf [(constants, vals [])]).map (·.conclusion)) =
+    (true, [{GFact.Out cd}]) := by decide +kernel
+
+example : (decide (KnownUpToInverse theorySymbols (initialState : GState S) (.const "c")),
+    decide (KnownUpToInverse theorySymbols (initialState : GState S) (.const "d"))) =
+    (false, false) := by decide +kernel
+
+end Concretes
 
 /-! ### A term the attacker knows is known as a whole -/
 
@@ -609,12 +706,15 @@ run_meta do
       ``Tamalean.Theories.DHGroup.FactorRestricted.factorsKnown,
       ``Tamalean.Theories.DHGroup.FactorRestricted.invariant,
       ``Tamalean.Theories.DHGroup.FactorCarrier.rule_afactor,
+      ``Tamalean.Theories.DHGroup.FactorCarrier.sameProduct_sound,
+      ``Tamalean.Theories.DHGroup.FactorCarrier.rooted_atoms,
       ``Tamalean.Theories.DHGroup.FactorCarrier.withDestructors,
       ``Tamalean.Theories.DHGroup.FactorCarrier.withGround,
       ``Tamalean.Theories.DHGroup.top_afactorsClosed,
       ``Tamalean.Theories.DHGroup.DHCarrier.factor_cases,
       ``dhExponent_restricted, ``dhExponentProduct_restricted, ``dh_restricted,
-      ``dhFull_restricted, ``Leaks.restricted, ``Leaks.factors_known, ``Sends.restricted] do
+      ``dhFull_restricted, ``Divides.restricted, ``Leaks.restricted, ``Leaks.factors_known,
+      ``Sends.restricted] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
