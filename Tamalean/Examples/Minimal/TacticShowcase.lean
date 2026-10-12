@@ -61,15 +61,12 @@ tamarin_panel
 
 /-! ## Nonce secrecy -/
 
-set_option maxRecDepth 8000 in
 /-- **Automatic**: `Secret(A,B,s)@i ⟹ (¬∃j. K(s)@j) ∨ (∃X r. Reveal(X)@r ∧ Honest(X)@i)`,
 in one tactic. -/
 theorem nonce_secrecy_auto : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
 /-- **Guided**: the responder's story told step by step — recover the session state,
 its setup, the registered key, and the accepted ciphertext; split how the attacker
 came to *know* that ciphertext; refute the impossible case by hand and hand the deep
@@ -109,7 +106,6 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
 
 /-! ## Injective agreement (initiator) -/
 
-set_option maxRecDepth 8000 in
 /-- **Automatic**: agreement plus commit uniqueness, in one tactic. -/
 theorem injective_agreement_A_auto :
     tamarinProperty
@@ -120,8 +116,6 @@ theorem injective_agreement_A_auto :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
 /-- **Guided**: the negated consequent splits into "no `Running` witness" and "a second
 `Commit` at a different time".  The witness branch is the agreement chase (certified
 finisher); the uniqueness branch opens the second `Commit` and `saturate` collides the
