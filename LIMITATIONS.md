@@ -458,12 +458,20 @@ certificate by the commands `source_table` (with the model's criteria) and
 entry, and each contradictory leaf is a theorem proved in Lean's context. Not
 there yet:
 
-- a table is emitted only where the command is written: the frontend emits
-  none; `certify` and `certify_all_traces` read one a model registers
-  (`DefaultSourceTable`, `DefaultSourceTableUnderCriteria`, with
-  `CertifiedSourceTable`, `CertifiedSourceTableOn`), but the search does not
-  propose `solveAction` for a `KU` goal, so a table changes a plan only where
-  the search takes that move;
+- the frontend registers a model's two tables (`emitSourceTables`:
+  `DefaultSourceTableUnderCriteria` and `DefaultSourceTable`, with their
+  certificates) only where it gives the model no default sources and the
+  command does not refuse it; no table refines or replaces a source family, and
+  a model with default sources is searched as before. `certify` and
+  `certify_all_traces` read the tables, and the search solves a `KU` goal an
+  entry applies to by `solveAction` (`originMove?`), logging a `KU` in a state
+  first (`tableKuLog?`); on the chain models the plans shrink (`chain_aenc`'s
+  `secret`: 77 nodes to 27) and no verdict changes. `check`, `rclose` and the
+  step tactics read no table;
+- the unfolding solves a premise with one producer through at most 4 edges
+  (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
+  the path from the sending step (a loop breaker, as in Tamarin); the bounded
+  search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`);
 - a contradictory leaf of an entry's plan is an obligation of the entry's
   certificate (`SourceEntry.CheckedOn`); a leaf the search judges contradictory
   that `omega` and `grind` do not close is emitted as a case, which is sound and
