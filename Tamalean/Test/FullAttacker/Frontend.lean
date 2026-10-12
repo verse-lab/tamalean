@@ -94,7 +94,6 @@ section Bridged
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-set_option maxRecDepth 8000 in
 /-- **A lemma stated with `tamarinProperty`, by bare `certify`.** -/
 theorem register_fresh_unique :
     tamarinProperty
@@ -156,7 +155,6 @@ example :
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
   certify_all_traces
 
-set_option maxRecDepth 8000 in
 /-- **The same formula, stated explicitly against the registry's attacker**, as the refusal says:
 proved over every trace, as before (`CertifiedProofs.first_payload_pair`). -/
 example :
@@ -198,8 +196,6 @@ section Restated
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 /-- **`secrecy_KU_ordered` restated over `K`**: an initiator's nonce is sent by the attacker only
 after a reveal of the initiator's key.  The lemma on `KU` orders the reveal before the attacker's
 first knowledge of the nonce (`Tamalean.Test.Reuse.Lemmas.secrecy_KU_ordered`, against the
@@ -211,8 +207,6 @@ theorem secrecy_K_ordered :
         ==> Ex #r. Reveal(I) @ #r & #r < #j := by
   certify
 
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 /-- **`secrecy_KU_ordered_honest` restated over `K`**: the same over any honest agent of the
 session (`Tamalean.Test.Reuse.Lemmas.secrecy_KU_ordered_honest` is the lemma on `KU`). -/
 theorem secrecy_K_ordered_honest :
@@ -221,8 +215,6 @@ theorem secrecy_K_ordered_honest :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
   certify
 
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 /-- **`secrecy_KU_eq` restated over `K`**: the secret and the message the attacker sends, joined
 by an equality (`Tamalean.Test.DSL.Equalities.secrecy_KU_eq` is the lemma on `KU`). -/
 theorem secrecy_K_eq :
@@ -231,7 +223,6 @@ theorem secrecy_K_eq :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- Reused as the lemma on `KU` is, it proves the same corollary with no sources at all: its
 guard matches the branch's `K(s)`, and its filter holds. -/
 theorem leak_needs_reveal_K_eq :
@@ -340,7 +331,6 @@ def registerUnique : ReusableLemma registry :=
 
 example : registerUnique.Holds := ReusableLemma.ofFullAttacker_holds _ _
 
-set_option maxRecDepth 8000 in
 /-- Seeded, it closes its own statement at once. -/
 example :
     tamarinProperty
