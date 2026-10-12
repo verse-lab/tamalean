@@ -2282,20 +2282,23 @@ Limits of this split:
 a model over multiset union declares a sixth on top of them, *union elements*
 (`Builtin.unionCriteria`, `RedundancyUnion.lean`), and a model over Diffie-Hellman
 or xor another, *deconstruction at the first argument of a commutative symbol*
-(`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A package
+(`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A model over
+Diffie-Hellman whose rules do not multiply also has *normal deduction*, right after
+normal construction (`Builtin.deductionCriteria`, `RedundancyDeductionCriteria.lean`,
+below). A package
 belongs to what it is about: pairing to implicit pairing, which every model has,
-normal construction and the commutative symbols to Diffie-Hellman and xor, union
-elements to multiset union.
+normal construction and the commutative symbols to Diffie-Hellman and xor, normal
+deduction to Diffie-Hellman, union elements to multiset union.
 Which models get which, as the frontend decides them once per model in the kernel,
 whether the checker's evidence lets them split a logged pair eagerly (below), and
 which default sources the frontend registers for them (§3):
 
-| Model | normal construction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements | default sources |
-|---|---|---|---|---|---|---|---|---|
-| no equational builtin, no ground equation | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
-| ground equations, no equational builtin | – | ✓ | ✓ | – | ✓ | – | – | derived, for the model without its ground equations |
-| multiset union, with or without ground equations | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ | ✓ | – | ✓ | – | – | none: the model's file registers its analyses |
+| Model | normal construction | normal deduction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements | default sources |
+|---|---|---|---|---|---|---|---|---|---|
+| no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
+| ground equations, no equational builtin | – | – | ✓ | ✓ | – | ✓ | – | – | derived, for the model without its ground equations |
+| multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | – | ✓ | – | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -2387,8 +2390,8 @@ without a sort: the pattern leaves them. So of the sources of `KU(~x)` by the ru
 the cases of `ku_exp`, `ku_mult` and `ku_inv` (of `ku_xor` under xor) are closed, as
 are those of `KU('c')` and `KU(<a, b>)`; and the secrecy of a name that no rule sends
 is proved by `certify` under both theories, with those cases closed by the pattern
-(the same file). It closes no case of a chain: the conditions on consecutive
-deconstruction steps are not criteria yet (§3.2).
+(the same file). It closes no case of a chain: normal deduction's patterns do, for a
+model that has it (below).
 
 Deconstruction at the first argument of a commutative symbol is the part of Tamarin's
 deconstruction rules being taken modulo AC that Tamalean's rules per argument position
@@ -2413,6 +2416,10 @@ every model with normal construction; the checker's evidence is that of the buil
 criteria below it (`ReductionEvidence.extend`). The exponent of `exp`, which is not
 commutative, keeps its rule (`d_exp_1`), which Tamarin does not have either: removing it
 is a criterion whose elimination turns the deconstructions after it into constructions.
+That criterion is normal deduction (below). A model that has it admits no deconstruction
+at `mult` at all: this criterion then holds of every trace normal deduction keeps, its
+elimination finds no step to swap, and its pattern closes nothing that normal deduction's
+`kdUnadmittedRule` does not. It stays among such a model's criteria all the same.
 
 The factor invariant is the fact that Tamarin's other restrictions of the Diffie-Hellman
 rules rest on (CSF'12, extended version, Lemma 13), proved for the registries that pass a
@@ -2483,9 +2490,9 @@ model's destructor and ground equations (`AFactorsClosed`, `FactorCarrier.withDe
 `FactorCarrier.withGround`); the kernel evaluates the check. `dh_exponent.spthy`,
 `dh_exponent_product.spthy`, whose rule `Gen` publishes `'g'^(~x*~y)`, and the signed
 Diffie-Hellman example pass; and the 24 of Tamarin's CSF'12 examples that are over
-Diffie-Hellman pass as the reader represents them. The frontend does not emit the requirement
-(`DHGroup.FactorRestricted`) yet: it is stated by hand where it is used, and a model that
-fails the check loses nothing it has today.
+Diffie-Hellman pass as the reader represents them. The frontend emits the requirement
+(`DHGroup.FactorRestricted`) with those of normal deduction (below); a model that fails the
+check keeps the criteria without normal deduction, and loses nothing it had before.
 
 Normal deduction is the criterion that the attacker's steps at the symbols of an equational
 theory are Tamarin's (`RedundancyDeduction.lean`), generic in the tests a theory supplies
@@ -2494,9 +2501,10 @@ the normalized arguments is its own normal form up to the arrangement of an
 associative-commutative symbol's arguments, Tamarin's N1 for the construction rules); a
 deconstruction at one reads a `KD` the theory admits (the rules Tamarin has a non-trivial
 variant for); and no deconstruction at a symbol of a declared list reads the `KD` that an
-earlier one at that symbol concluded (Tamarin's `forbiddenEdge`, stated on facts). **It is
-not among a model's criteria yet.** What exists is its elimination with its theorems, for
-Diffie-Hellman. The elimination (`NormalDeduction.eliminate`,
+earlier one at that symbol concluded (Tamarin's `forbiddenEdge`, stated on facts). A model
+over Diffie-Hellman whose rules pass the multiplication restriction has it among its
+criteria, right after normal construction and before pairing; no other model has it. The
+elimination (`NormalDeduction.eliminate`,
 `RedundancyDeductionSimulation.lean`) is the papers' induction (CSF'12, extended version,
 Lemma 1; CSF'18, Theorem 1): a fold over the trace that builds the new trace alongside and
 keeps, between the states of the two runs, that everything known stays known, as `KU` or as
@@ -2540,9 +2548,69 @@ onto the rule one or more levels down (`rebaseOnto`, as deconstruction before co
 publishes a product of two names fails the requirements by the restriction, and there the
 criterion would lose traces: after `Out(~a*~b)` and `Out(~b)` the attacker knows `~a` only by a
 deconstruction of the product (`Tamalean/Test/Redundancy/NormalDeduction.lean`, where the
-kernel evaluates the elimination on traces). Not done: the criterion as a `RedundancyStep`
-of a model, between normal construction and pairing, with the proofs that the later
-eliminations keep it; its forbidden patterns; the frontend; xor.
+kernel evaluates the elimination on traces).
+
+Among a model's criteria normal deduction is a `RedundancyStep` on top of normal
+construction (`NormalDeduction.step`, `RedundancyDeductionCriteria.lean`), whose criterion
+its elimination's result meets, since normal deduction implies it. The eliminations after
+it keep it. Pairing's inserts `coerce`s, projections and constructions of `pair`, which are
+steps outside the theory, anywhere in the trace (`normalDeduction_pairingEliminate`, with
+`PairwiseOrdered.rewrite` for the part of the criterion on pairs of steps); the merges
+remove steps; and the elimination of deconstruction at the second argument of a commutative
+symbol changes no step at a theory symbol, since the theory admits no deconstruction there
+(`normalDeduction_commutativeEliminate`). So the criteria of such a model are normal
+construction, normal deduction, pairing, the merges and the commutative criterion
+(`Builtin.deductionCriteria`, `Builtin.nonRedundant_iff_deduction`), and the checker's
+evidence for them is eager splitting and the merges (`Builtin.deductionEvidence`). Fresh
+names and deconstruction before construction need a structural normalizer and are not
+among them, as before.
+
+It has four forbidden patterns, each proved from the criterion and generic in a theory's
+tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellman's are in
+`Theories/DHGroup/DeductionPatterns.lean`):
+
+- `kdUnadmittedRule`: a step of a deconstruction rule of the theory that has no admitted
+  instance. Under Diffie-Hellman `d_exp_1`, `d_mult_0` and `d_mult_1`, whatever their
+  arguments;
+- `kdUnadmittedPremise`: a node of a deconstruction rule whose `KD` premise, after the
+  context's definitions, has no admitted instance: under `d_exp_0` a term that is no
+  exponentiation, under `d_inv_0` one that is no inverse. A pattern stands for the normal
+  forms of its instances, and an application of a symbol of the DH group to open terms may
+  normalize to anything: `mult(?a, ?b)` is `'g'^~x` at `?a = 'g'^~x`, `?b = one`, and
+  `inv(?a)` is one at `?a = inv('g'^~x)`. So the test accepts what is the same under every
+  valuation that realizes the context (`DHGroup.patternShape`): a term the context sorts, a
+  closed term, or an application of a constructor outside the theory, whose normal form is
+  off the theory's layer; `one` and `DH_neutral`; an exponentiation or an inverse of terms
+  off the layer, which is its own normal form; and, under `d_inv_0`, a tower of
+  exponentiations over a base off the layer, whose normal form is the base or an
+  exponentiation of it whatever the exponents are (`DHGroup.towerBase`,
+  `DeductionRequirements.tower_normal`). It accepts no application of `mult`, of `inv` to an
+  open term, or of a destructor, and no metavariable without a sort;
+- `kdTwice`: an edge of the context from the conclusion of `d_exp_0` into the `KD` premise
+  of another `d_exp_0`, Tamarin's `forbiddenEdge` for two exponentiation rules. It reads the
+  edge: two such steps that the context only orders are not closed, since the later one may
+  read a `KD` that a third step concluded. A realized edge says that the two facts are one
+  and that its source is the earlier step, which is what the criterion excludes;
+- `kuCancels`: a node of a construction rule whose arguments, after the definitions, are
+  those of no normal application: `ku_exp` whose base is an exponentiation of terms off the
+  layer or `DH_neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`;
+  `ku_inv` of an inverse of a term off the layer, or of `one`. It reads the node's
+  arguments, not the term the step logs: `ku_exp('g'^~x, ?k)` logs what the normal
+  `ku_exp('g', ~x*?k)` logs.
+
+The second and the fourth read which pattern stands at which parameter of a rule. A node
+says that and its loose record does not, so the plan checker and the search now hand a
+forbidden pattern the context itself, where they handed it the expansion
+(`NamedCloser.check`, `Search.patternCloses`); the patterns that read loose records expand
+what they are given, as before, and the two new constructors are
+`ForbiddenPattern.ofNode` and `ForbiddenPattern.ofEdge` (`RedundancyPatternsSound.lean`).
+
+The frontend emits the requirements for a model over `diffie-hellman`
+(`{registry}NormalDeduction`, by `emitNormalDeduction`), and the kernel decides the
+multiplication restriction, the five symbols and the rules that read `KD` once per
+registry. A model that fails one keeps the criteria without normal deduction
+(`Builtin.withCommutative`), and with `set_option tamalean.criteriaInfo true` the frontend
+says which of its rules fail the restriction.
 
 Union elements are Tamarin's condition on the `KU` of a multiset union
 (`RedundancyUnion.lean`). It is no numbered normal-form condition of the paper;

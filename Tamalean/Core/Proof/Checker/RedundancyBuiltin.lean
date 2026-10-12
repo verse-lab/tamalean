@@ -60,7 +60,12 @@ construction).
 A criterion that belongs to one equational builtin is added on top of these, with its own
 evidence: **union elements** for a model over multiset union (`Builtin.unionCriteria`,
 `Builtin.unionEvidence`, in `RedundancyUnion.lean`), Tamarin's condition that the elements of a
-known union are known before it.
+known union are known before it.  **Normal deduction**, Tamarin's restriction of the attacker's
+steps at a theory's symbols, sits right after normal construction and before pairing, for a
+model whose theory supplies its requirements; such a model's criteria are assembled apart
+(`Builtin.deductionCriteria`, `Builtin.deductionEvidence`, in
+`RedundancyDeductionCriteria.lean`), since the two criteria here that need a structural
+normalizer do not go with it.
 -/
 
 namespace Tamalean.Core

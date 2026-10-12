@@ -37,6 +37,11 @@ The requirements, and how each is decided for a model:
   argument-wise, and the registry has the deconstruction rule of every level.  The rules the
   frontend derives from a model's equations are of that kind, deeper right-hand sides
   included.
+
+The frontend emits these requirements for a model over `diffie-hellman`
+(`{registry}NormalDeduction`), and such a model's redundancy criteria are those with normal
+deduction (`Builtin.deductionCriteria` at `requirements`), whose forbidden patterns run the
+tests of `DeductionPatterns.lean`.  A model that fails a check keeps the criteria without it.
 -/
 
 namespace Tamalean.Theories.DHGroup

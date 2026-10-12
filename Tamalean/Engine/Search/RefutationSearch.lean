@@ -1905,8 +1905,9 @@ not end: the equation of the rule's `KD` premise with the chain's start is kept 
 applies to any start the theory does not tell apart from its premise, and once the theory's moves
 define the rule's parameter the chain goes on from a term no smaller than its start.  Tamarin
 excludes such steps by its normal-form conditions (`forbiddenEdge`, and rule instances in normal
-form); the search has neither, and stops unfolding a chain at this depth instead, which the
-report names. -/
+form).  A model with normal deduction among its criteria has them as forbidden patterns, which
+close such a step; for any other model over a theory with deconstruction rules the search stops
+unfolding a chain at this depth instead, which the report names. -/
 def chainDepthBound : Nat := 3
 
 /-- The deconstruction steps the context has taken of the chains toward premise `l` of `#t`: its
