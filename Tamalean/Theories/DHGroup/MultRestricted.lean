@@ -17,18 +17,26 @@ fails by it alone and a run of the rule on which the invariant fails
 A rule is **multiplication restricted** (`multRestricted`) when every term it concludes is
 `covered`.  A conclusion term is read at its accessible positions only, those not under an
 exponent, since the invariant speaks of no other: an exponent of a conclusion may hold anything,
-a product or a variable that no premise has.  At an accessible position,
+a product or a variable that no premise has.  The term at an accessible position is
 
-* a variable is exposed by a premise, or of sort public or fresh;
-* a product is exposed by a premise as a whole, or one the attacker can make before the step
-  (`multipliable`): it is built by `mult`, `inv` and `one` from the terms of the rule's `KU`, `KD`
-  and `In` premises (`knownPremise`), each as a whole;
-* any other application is exposed as a whole, or has its arguments covered, of an
-  exponentiation the base alone.
+* **given** to the rule (`given`): a term that a premise exposes, or one the attacker can make
+  before the step by multiplying (`multipliable`), built by `mult`, `inv` and `one` from the terms
+  of the rule's `KU`, `KD` and `In` premises (`knownTerms`), each as a whole; or
+* a variable of sort public or fresh; or
+* an application that is no product, with its arguments covered, of an exponentiation the base
+  alone.
 
 So `[Fr(~x), Fr(~y)] --> [Out('g'^(~x*~y))]`, `[In(x), In(y)] --> [Out(h(x*inv(y)))]` and
 `[!Pk(A, 'g'^e)] --> [Out('g'^e)]` pass, and `[Fr(~x), Fr(~y)] --> [Out(~x*~y)]` does not: nobody
 knows `~x` before the step.
+
+What is given is read **modulo the group laws** of `mult`, `inv` and `one`, over the factors as
+they are written (`pflat`, `sameProduct`).  A term is given when it is equal, so read, to a term
+that a premise exposes or to the inverse of one; and when a power of it is equal to a term the
+attacker can make (`rooted`), which is to say that its exponents are a rational combination of
+those of the known terms.  So `[In(x*y)] --> [Out(y*x)]` passes, and so does
+`[In(x*y), In(x)] --> [Out(y)]`, which divides one received term by the other.  The combination
+is found by an elimination without fractions (`eliminate`), whose result is checked, not trusted.
 
 A premise term exposes itself and what its arguments expose (`exposed`): below a symbol at which
 the carrier normalizes argument-wise, below `inv`, and in the base of an exponentiation, since an
@@ -109,41 +117,122 @@ def exposedList (S : Symbols TSig) (argwise : TSig.FunSym → Bool) :
 
 end
 
-/-! ## What the attacker can multiply -/
+/-! ## Terms, modulo the group laws -/
+
+/-- **The signed bag of a pattern**, as `gflat` reads a term: a binary `mult` concatenates, a
+unary `inv` swaps numerator and denominator, `one` is empty, and anything else is a numerator
+atom. -/
+def pflat (S : Symbols TSig) :
+    GTermPattern TSig → List (GTermPattern TSig) × List (GTermPattern TSig)
+  | .func f [a, b] =>
+      if f = S.mult then ((pflat S a).1 ++ (pflat S b).1, (pflat S a).2 ++ (pflat S b).2)
+      else ([.func f [a, b]], [])
+  | .func f [a] => if f = S.inv then (pflat S a).swap else ([.func f [a]], [])
+  | .func f [] => if f = S.one then ([], []) else ([.func f []], [])
+  | p => ([p], [])
+
+/-- **Two patterns are equal modulo the group laws**, over their atoms as written: the two
+signed bags are the same quotient. -/
+def sameProduct (S : Symbols TSig) (p q : GTermPattern TSig) : Bool :=
+  ((pflat S p).1 ++ (pflat S q).2).isPerm ((pflat S p).2 ++ (pflat S q).1)
+
+/-- The `n`-th power of a pattern. -/
+def ppow (S : Symbols TSig) (p : GTermPattern TSig) : Nat → GTermPattern TSig
+  | 0 => .func S.one []
+  | n + 1 => .func S.mult [p, ppow S p n]
+
+/-! ## What the attacker can make by multiplying -/
 
 /-- **A term the attacker can make by multiplying**: one it knows (`known`), or a product, an
 inverse or the unit of such terms.  What `ku_mult` and `ku_inv` build from the known terms. -/
-def multipliable (S : Symbols TSig) (known : GTermPattern TSig → Bool) : GTermPattern TSig → Bool
-  | .func f [a, b] => known (.func f [a, b]) ||
+def multipliable (S : Symbols TSig) (known : List (GTermPattern TSig)) : GTermPattern TSig → Bool
+  | .func f [a, b] => known.contains (.func f [a, b]) ||
       (decide (f = S.mult) && multipliable S known a && multipliable S known b)
-  | .func f [a] => known (.func f [a]) || (decide (f = S.inv) && multipliable S known a)
-  | .func f [] => known (.func f []) || decide (f = S.one)
-  | p => known p
+  | .func f [a] => known.contains (.func f [a]) || (decide (f = S.inv) && multipliable S known a)
+  | .func f [] => known.contains (.func f []) || decide (f = S.one)
+  | p => known.contains p
+
+/-- A row of the elimination: the exponents of a term over a list of atoms, and the term. -/
+abbrev Row (TSig : GTermSignature) : Type := List Int × GTermPattern TSig
+
+/-- A power with an integer exponent. -/
+def ppowZ (S : Symbols TSig) (p : GTermPattern TSig) (z : Int) : GTermPattern TSig :=
+  if z < 0 then .func S.inv [ppow S p z.natAbs] else ppow S p z.natAbs
+
+/-- `r^a · pivot^(-c)`, with its exponents. -/
+def Row.combine (S : Symbols TSig) (a : Int) (r : Row TSig) (c : Int) (pivot : Row TSig) :
+    Row TSig :=
+  (List.zipWith (fun x y => a * x - c * y) r.1 pivot.1,
+    .func S.mult [ppowZ S r.2 a, ppowZ S pivot.2 (-c)])
+
+/-- The first non-zero exponent of a row, with its position. -/
+def Row.pivot? : List Int → Nat → Option (Nat × Int)
+  | [], _ => none
+  | x :: xs, i => if x = 0 then Row.pivot? xs (i + 1) else some (i, x)
+
+/-- **Elimination**, without fractions: reduce the target by the rows, a pivot at a time.  The
+target carries the power `n` of the term it started from: along the way the `n`-th power of that
+term is `target.2` times the term of exponents `target.1`, so that it is `target.2` once the
+exponents are zero.  At most `fuel` rows are used.  Nothing is proved of it: `rooted` checks what
+it returns. -/
+def eliminate (S : Symbols TSig) :
+    Nat → List (Row TSig) → Row TSig → Nat → Option (Nat × GTermPattern TSig)
+  | fuel + 1, r :: rows, t, n =>
+      match Row.pivot? r.1 0 with
+      | none => eliminate S fuel rows t n
+      | some (i, x) =>
+          -- the pivot row, with a positive exponent at `i`
+          let r : Row TSig := if x < 0 then (r.1.map (- ·), .func S.inv [r.2]) else r
+          let a : Int := x.natAbs
+          let c := t.1.getD i 0
+          eliminate S fuel (rows.map fun r' => Row.combine S a r' (r'.1.getD i 0) r)
+            (List.zipWith (fun y z => a * y - c * z) t.1 r.1,
+              .func S.mult [ppowZ S t.2 a, ppowZ S r.2 c])
+            (n * x.natAbs)
+  | _, _, t, n => if t.1.all (· == 0) then some (n, t.2) else none
+
+/-- **A root of a product of known terms**: a power `p^n`, `n ≥ 1`, is equal modulo the group
+laws to a term the attacker can make by multiplying.  It is so exactly when the exponents of `p`
+over the atoms are a rational combination of the known terms'; the power and the term are found
+by elimination, and checked here. -/
+def rooted (S : Symbols TSig) (known : List (GTermPattern TSig)) (p : GTermPattern TSig) :
+    Bool :=
+  let atoms := (p :: known).flatMap fun q => (pflat S q).1 ++ (pflat S q).2
+  let row : GTermPattern TSig → List Int := fun q =>
+    atoms.map fun a => ((pflat S q).1.count a : Int) - ((pflat S q).2.count a : Int)
+  (eliminate S known.length (known.map fun k => (row k, k)) (row p, .func S.one []) 1).any
+    fun (n, w) => n != 0 && multipliable S known w && sameProduct S (ppow S p n) w
+
+/-- **The term is given to the rule**, modulo the group laws: a premise exposes it, or its
+inverse (`bound`); or the attacker can make it by multiplying the terms it knows (`known`), or a
+power of it. -/
+def given (S : Symbols TSig) (bound known : List (GTermPattern TSig))
+    (p : GTermPattern TSig) : Bool :=
+  bound.contains p || multipliable S known p ||
+    bound.any (fun q => sameProduct S p q || sameProduct S p (.func S.inv [q])) ||
+    rooted S known p
 
 /-! ## What a conclusion may hold -/
 
 mutual
 
-/-- **A conclusion term is covered** by the exposed terms `bound`, the terms the attacker knows
-(`known`) and the variables `sorted` of sort public or fresh.  It is exposed as a whole; or a
-variable of such a sort; or a concrete term without a product at an accessible position; or a
-product the attacker can make; or another application whose arguments are covered, of an
-exponentiation the base alone. -/
-def covered (S : Symbols TSig) (bound : List (GTermPattern TSig))
-    (known : GTermPattern TSig → Bool) (sorted : List TermMetaId) : GTermPattern TSig → Bool
-  | .metaVar x => bound.contains (.metaVar x) || sorted.contains x
-  | .concrete t => bound.contains (.concrete t) || multFree S.exp S.mult t
-  | .func f [b, e] => bound.contains (.func f [b, e]) ||
-      (if f = S.mult then multipliable S known (.func f [b, e])
-       else covered S bound known sorted b &&
-        (decide (f = S.exp) || covered S bound known sorted e))
-  | .func f args => bound.contains (.func f args) || coveredList S bound known sorted args
+/-- **A conclusion term is covered** by the terms given to the rule (`given`) and the variables
+`sorted` of sort public or fresh.  It is given; or a variable of such a sort; or a concrete term
+without a product at an accessible position; or an application that is no product, whose
+arguments are covered, of an exponentiation the base alone. -/
+def covered (S : Symbols TSig) (given : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
+    GTermPattern TSig → Bool
+  | .metaVar x => sorted.contains x || given (.metaVar x)
+  | .concrete t => multFree S.exp S.mult t || given (.concrete t)
+  | .func f [b, e] =>
+      (decide (f ≠ S.mult) && covered S given sorted b &&
+        (decide (f = S.exp) || covered S given sorted e)) || given (.func f [b, e])
+  | .func f args => coveredList S given sorted args || given (.func f args)
 
-def coveredList (S : Symbols TSig) (bound : List (GTermPattern TSig))
-    (known : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
+def coveredList (S : Symbols TSig) (given : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
     List (GTermPattern TSig) → Bool
   | [] => true
-  | p :: ps => covered S bound known sorted p && coveredList S bound known sorted ps
+  | p :: ps => covered S given sorted p && coveredList S given sorted ps
 
 end
 
@@ -154,10 +243,15 @@ def exposedTerms (S : Symbols Sig.toGTermSignature) (argwise : Sig.FunSym → Bo
     (r : GProtocolRule Sig) : List Sig.GTermPattern :=
   exposedList S argwise (r.premises.flatMap GFactPattern.termArgs)
 
-/-- **The term is one the attacker knows before the step**: the term of a `KU` or of a `KD`
-premise, or of an `In` premise where the attacker alone sends (`sent`). -/
-def knownPremise (sent : Bool) (prems : List (GFactPattern Sig)) (p : Sig.GTermPattern) : Bool :=
-  prems.contains (.KU p) || prems.contains (.KD p) || (sent && prems.contains (.In p))
+/-- **The terms the attacker knows before the step**: the terms of the `KU` and `KD` premises,
+and of the `In` premises where the attacker alone sends (`sent`). -/
+def knownTerms (sent : Bool) (prems : List (GFactPattern Sig)) : List Sig.GTermPattern :=
+  prems.filterMap fun G =>
+    match G with
+    | .KU p => some p
+    | .KD p => some p
+    | .In p => if sent then some p else none
+    | _ => none
 
 /-- **The attacker alone sends**: every rule that concludes `In(t)` has `t` as the term of a
 `KU`, `KD` or `In` premise, as `isend` has, or as a term the attacker can make from such terms by
@@ -166,7 +260,7 @@ inverse. -/
 def sendsKnown (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun F =>
     match F with
-    | .In p => multipliable S (knownPremise true lr.rule.premises) p
+    | .In p => multipliable S (knownTerms true lr.rule.premises) p
     | _ => true
 
 /-- **The multiplication restriction** on one rule: every conclusion term is covered by what the
@@ -176,7 +270,7 @@ are known. -/
 def multRestricted (S : Symbols Sig.toGTermSignature) (argwise : Sig.FunSym → Bool) (sent : Bool)
     (r : GProtocolRule Sig) : Bool :=
   (r.conclusions.flatMap GFactPattern.termArgs).all
-    (covered S (exposedTerms S argwise r) (knownPremise sent r.premises) r.pinnedMetas)
+    (covered S (given S (exposedTerms S argwise r) (knownTerms sent r.premises)) r.pinnedMetas)
 
 /-- The check on one rule of a registry. -/
 def ruleRestricted (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig)

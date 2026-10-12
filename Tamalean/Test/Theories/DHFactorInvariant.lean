@@ -13,7 +13,8 @@ knows, up to inverse, every factor of every product a concluded fact exposes.  T
 more than the proof of that needs.  What is checked here:
 
 * **the check on the shapes of a rule** (`Shapes`): which rules are multiplication restricted and
-  which are not, with the attacker's own rules among the ones that pass;
+  which are not, with the attacker's own rules among the ones that pass, and what a rule is given
+  modulo the group laws;
 * **the check on the repository's models**, by the kernel: `dh_exponent.spthy`,
   `dh_exponent_product.spthy`, whose rule `Gen` publishes `'g'^(~x*~y)`, and the signed
   Diffie–Hellman example pass, with their ground layer and with the full attacker's destructor
@@ -61,10 +62,13 @@ rule Both: [ In(x*y), In(x) ] --> [ Out(x) ]
 rule ExponentProduct: [ Fr(~x), Fr(~y) ] --> [ Out('g'^(~x*~y)) ]
 rule ExponentOnly: [ In('g'^e), In(x) ] --> [ Out(x^(e*e)) ]
 rule Same: [ St(x*y) ] --> [ Out(h(x*y)) ]
+rule Reordered: [ St(x*y) ] --> [ Out(inv(y)*inv(x)) ]
 rule Base: [ In(x^y) ] --> [ Out(x) ]
 rule Inverted: [ In(inv(x)) ] --> [ Out(x) ]
 rule Product: [ In(x), In(y) ] --> [ Out(x*y) ]
 rule Quotient: [ In(x), In(y) ] --> [ Out(h(<x*inv(y), 'g'^x>)) ]
+rule Divided: [ In(x*y), In(x) ] --> [ Out(y) ]
+rule Root: [ In(x*x), In(y*y*y) ] --> [ Out(y*x) ]
 rule Exponent: [ In('g'^e) ] --> [ Out(e) ]
 rule Split: [ In(x*y) ] --> [ Out(x) ]
 rule Under: [ In(h(x*y)) ] --> [ Out(x) ]
@@ -72,12 +76,12 @@ rule Names: [ Fr(~x), Fr(~y) ] --> [ Out(~x*~y) ]
 rule Stored: [ St(x), In(y) ] --> [ Out(x*y) ]
 rule Paired: [ In(<x, y>) ] --> [ Out(x*y) ]
 rule Constant: [ In(x) ] --> [ Out(x*'g') ]
-rule Reordered: [ In(x*y) ] --> [ Out(y*x) ]
+rule Cubed: [ St(x*x) ] --> [ Out(x*x*x) ]
 end
 
 namespace Shapes
 
-/-- **Thirteen rules pass and eight do not.**
+/-- **Sixteen rules pass and eight do not.**
 
 A conclusion may exponentiate and invert what the premises expose (`Power`, `Inverse`), and
 repeat a term of a premise as a whole, a product too (`Repeat`, `Same`).  An exponent of a
@@ -86,14 +90,20 @@ in an exponent only (`ExponentOnly`).  A premise exposes the base of an exponent
 argument of an inverse (`Base`, `Inverted`).  And a conclusion may multiply and invert terms the
 attacker knows, at any depth (`Product`, `Quotient`).
 
+What a rule is given is read modulo the group laws.  `inv(y)*inv(x)` is the inverse of the
+product `x*y` of a premise (`Reordered`); `y` is the received `x*y` divided by the received `x`
+(`Divided`); and the sixth power of `y*x` is a product of the received `x*x` and `y*y*y`
+(`Root`).
+
 A conclusion may not use, outside an exponent, a variable that the premises have only below a
 symbol of the theory: an exponent (`Exponent`) or a factor of a product (`Split`, `Under`), unless
 a premise exposes it elsewhere (`Both`).  Nor multiply a term the attacker does not know before
 the step: a fresh name or a public constant (`Names`, `Constant`), a term of a state fact
-(`Stored`), a part of a known term (`Paired`).  The check is syntactic: it does not see that
-`y*x` is the product `x*y` it has received (`Reordered`). -/
+(`Stored`), a part of a known term (`Paired`).  `Cubed` shows that the check is not complete: the
+factors of an instance of `x*x*x` are factors of the instance of `x*x`, but the conclusion is not
+the term its premise exposes, and the premise is no term the attacker knows. -/
 example : unrestrictedRules theorySymbols registry =
-    ["Exponent", "Split", "Under", "Names", "Stored", "Paired", "Constant", "Reordered"] := by
+    ["Exponent", "Split", "Under", "Names", "Stored", "Paired", "Constant", "Cubed"] := by
   decide +kernel
 
 example : multRestrictedB theorySymbols registry = false := by decide +kernel
@@ -115,23 +125,46 @@ example : (registry.rules.filter fun lr =>
       decide (lr.role = .attacker) && !ruleRestricted theorySymbols registry lr.rule).map
     (·.name) = [] := by decide +kernel
 
-/-- What the attacker can multiply: the terms it knows, and their products and inverses. -/
-example :
-    let known := knownPremise (Sig := protocolSig) true [.In (.metaVar ⟨0⟩), .KU (.metaVar ⟨1⟩)]
-    multipliable theorySymbols known
-        (.func .mult [.metaVar ⟨0⟩, .func .inv [.func .mult [.metaVar ⟨1⟩, .func .one []]]]) =
-      true ∧
-    multipliable theorySymbols known (.func .mult [.metaVar ⟨0⟩, .metaVar ⟨2⟩]) = false := by
-  decide +kernel
+section Given
+
+private abbrev P := protocolSig.GTermPattern
+
+private def x : P := .metaVar ⟨0⟩
+private def y : P := .metaVar ⟨1⟩
+private def z : P := .metaVar ⟨2⟩
+private def times (a b : P) : P := .func .mult [a, b]
+private def inverse (a : P) : P := .func .inv [a]
+
+/-- What the attacker can make by multiplying the terms it knows, as written… -/
+example : multipliable theorySymbols [x, y] (times x (inverse (times y (.func .one [])))) = true ∧
+    multipliable theorySymbols [x, y] (times x z) = false ∧
+    multipliable theorySymbols [times x y] (times y x) = false := by decide +kernel
+
+/-- …and equality modulo the group laws: of products, inverses and the unit, over the factors as
+they are written. -/
+example : sameProduct theorySymbols (times x y) (times y x) = true ∧
+    sameProduct theorySymbols (times (times x y) (inverse y)) x = true ∧
+    sameProduct theorySymbols (times (inverse y) (inverse x)) (inverse (times x y)) = true ∧
+    sameProduct theorySymbols (times x y) (times y y) = false := by decide +kernel
+
+/-- **A root of a product of known terms**: a term whose exponents are a rational combination of
+the known terms'.  `y*z` is `(x*y*z)*inv(x)`; the square of `x*y*z` is `(x*y)*(y*z)*(z*x)`; and
+`x*z` is no such combination of `x*y` and `y*z`, where `x*inv(z)` is. -/
+example : rooted theorySymbols [times (times x y) z, x] (times y z) = true ∧
+    rooted theorySymbols [times x y, times y z, times z x] (times x (times y z)) = true ∧
+    rooted theorySymbols [times x y, times y z] (times x z) = false ∧
+    rooted theorySymbols [times x y, times y z] (times x (inverse z)) = true := by decide +kernel
+
+end Given
 
 /-- **The attacker alone sends**: `isend` is the one rule that concludes an `In` fact, and it
 has the term as a `KU` premise.  So the term of an `In` premise is one the attacker knows; were
-it not, the two rules that multiply what they received would fail too. -/
+it not, the rules that multiply or divide what they received would fail too. -/
 example : sendsKnown theorySymbols registry = true ∧
     (registry.rules.filter fun lr =>
       !multRestricted theorySymbols registry.theory.argwise false lr.rule).map (·.name) =
-    ["Product", "Quotient", "Exponent", "Split", "Under", "Names", "Stored", "Paired",
-      "Constant", "Reordered"] := by decide +kernel
+    ["Product", "Quotient", "Divided", "Root", "Exponent", "Split", "Under", "Names", "Stored",
+      "Paired", "Constant", "Cubed"] := by decide +kernel
 
 end Shapes
 
