@@ -12,3 +12,4 @@ import Tamalean.Theories.DHGroup.PossCover
 import Tamalean.Theories.DHGroup.Exposure
 import Tamalean.Theories.DHGroup.Leaves
 import Tamalean.Theories.DHGroup.Swap
+import Tamalean.Theories.DHGroup.Factors
