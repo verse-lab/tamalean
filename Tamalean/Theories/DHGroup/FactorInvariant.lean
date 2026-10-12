@@ -18,20 +18,24 @@ is involved, and nothing is asked of the attacker's rule list beyond the check: 
 attacker does not have (a deconstruction rule at the exponent, at either argument of `mult`, at
 `inv` of any term, constructions that cancel) are covered because they pass it.
 
-The proof follows the paper's.
+The proof follows the paper's, for a check that asks less than the paper's definition.
 
 * **A restricted rule makes no factor** (`FactorCarrier.rule_afactor`; the paper's Lemma 6, that a
   `*`-restricted rule is factor-restricted, with the instantiation Lemma 12).  A factor of an
-  instance of a conclusion is a factor of an instance of a premise: a conclusion without `mult`
-  gets its factors from its variables (the carrier's accessible-factor law, at every symbol on the
-  way), and a variable or a term that a premise exposes sits at an accessible position of the
-  premise's instance (`FactorCarrier.accessible_of_exposed`), since the carrier normalizes
-  argument-wise above it.  For a rule that multiplies two known terms, a factor is an atom of the
-  bag of one of the two, or one of their factors (`afactor_gmul`).
+  instance of a conclusion is a factor of an instance of a premise, or an atom of the signed bag
+  of a term the attacker knows before the step.  At an accessible position of a conclusion that
+  is no product, the factors come from the arguments that are no exponents
+  (`FactorCarrier.afactor_arg`: the carrier's accessible-factor law, and an exponentiation has
+  the factors of its base), down to a variable or a term that a premise exposes, whose factors an
+  instance of the premise keeps (`FactorCarrier.afactor_of_exposed`).  At a product the attacker
+  can make, a factor is an atom of the bag of one of the known terms it is made of, or one of
+  their factors (`FactorCarrier.multipliable_atoms`, by `afactor_gmul`).
 * **Along a run** (`FactorRestricted.transition`, `FactorRestricted.factorsKnown`), by
   induction: the premises of a step are in the state before it, where their factors are known;
   an atom of the bag of a known normal form is that term, its inverse's argument, or a factor of
-  it (`DHCarrier.factor_cases`); and what is known stays known.
+  it (`DHCarrier.factor_cases`); and what is known stays known.  Where the attacker alone sends
+  (`sendsKnown`), the term of an `In` fact of a state is known in it (`SentKnown`), which is
+  carried along the run with the factors.
 
 `FactorRestricted registry S` is what a registry must satisfy: its carrier has the
 accessible-factor law (`FactorCarrier`, which holds of every carrier the frontend builds over
@@ -47,30 +51,110 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-! ## The checks, unfolded -/
 
-@[simp] theorem multFreeList_eq (mult : TSig.FunSym) (ts : List (GTerm TSig)) :
-    multFreeList mult ts = ts.all (multFree mult) := by
+@[simp] theorem multFreeList_eq (exp mult : TSig.FunSym) (ts : List (GTerm TSig)) :
+    multFreeList exp mult ts = ts.all (multFree exp mult) := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [multFreeList, ih]
 
-@[simp] theorem multFreePList_eq (mult : TSig.FunSym) (ps : List (GTermPattern TSig)) :
-    multFreePList mult ps = ps.all (multFreeP mult) := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [multFreePList, ih]
-
-@[simp] theorem exposedList_eq (argwise : TSig.FunSym → Bool) (ps : List (GTermPattern TSig)) :
-    exposedList argwise ps = ps.flatMap (exposed argwise) := by
+@[simp] theorem exposedList_eq (S : Symbols TSig) (argwise : TSig.FunSym → Bool)
+    (ps : List (GTermPattern TSig)) :
+    exposedList S argwise ps = ps.flatMap (exposed S argwise) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [exposedList, ih]
 
-@[simp] theorem coveredList_eq (bound : List (GTermPattern TSig)) (sorted : List TermMetaId)
+@[simp] theorem coveredList_eq (S : Symbols TSig) (bound : List (GTermPattern TSig))
+    (known : GTermPattern TSig → Bool) (sorted : List TermMetaId)
     (ps : List (GTermPattern TSig)) :
-    coveredList bound sorted ps = ps.all (covered bound sorted) := by
+    coveredList S bound known sorted ps = ps.all (covered S bound known sorted) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [coveredList, ih]
+
+/-- A term without a product at an accessible position: an application that is no product, whose
+arguments that are no exponents are such terms. -/
+theorem multFree_func {exp mult f : TSig.FunSym} {args : List (GTerm TSig)}
+    (h : multFree exp mult (.func f args) = true) :
+    ¬ (f = mult ∧ args.length = 2) ∧ ∀ a ∈ accArgs exp f args, multFree exp mult a = true := by
+  match args, h with
+  | [b, e], h =>
+      simp only [multFree, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨hf, hb⟩, he⟩ := h
+      refine ⟨fun h => hf h.1, fun a ha => ?_⟩
+      rcases he with rfl | he
+      · rw [accArgs_exp, List.mem_singleton] at ha
+        exact ha ▸ hb
+      · rcases List.mem_cons.mp (accArgs_subset ha) with rfl | ha
+        · exact hb
+        · exact List.mem_singleton.mp ha ▸ he
+  | [], _ => exact ⟨by simp, by simp [accArgs]⟩
+  | [_], h => exact ⟨by simp, by simpa [multFree, accArgs] using h⟩
+  | _ :: _ :: _ :: _, h => exact ⟨by simp, by simpa [multFree, accArgs] using h⟩
+
+/-- A covered application: exposed as a whole, a product the attacker can make, or no product,
+with covered arguments where they are no exponents. -/
+theorem covered_func {S : Symbols TSig} {bound : List (GTermPattern TSig)}
+    {known : GTermPattern TSig → Bool} {sorted : List TermMetaId} {f : TSig.FunSym}
+    {args : List (GTermPattern TSig)} (h : covered S bound known sorted (.func f args) = true) :
+    .func f args ∈ bound ∨ multipliable S known (.func f args) = true ∨
+      (¬ (f = S.mult ∧ args.length = 2) ∧
+        ∀ a ∈ accArgs S.exp f args, covered S bound known sorted a = true) := by
+  match args, h with
+  | [b, e], h =>
+      simp only [covered, Bool.or_eq_true, List.contains_iff_mem] at h
+      rcases h with h | h
+      · exact .inl h
+      · split at h
+        · exact .inr (.inl h)
+        · rename_i hf
+          simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+          obtain ⟨hb, he⟩ := h
+          refine .inr (.inr ⟨fun h => hf h.1, fun a ha => ?_⟩)
+          rcases he with rfl | he
+          · rw [accArgs_exp, List.mem_singleton] at ha
+            exact ha ▸ hb
+          · rcases List.mem_cons.mp (accArgs_subset ha) with rfl | ha
+            · exact hb
+            · exact List.mem_singleton.mp ha ▸ he
+  | [], h =>
+      simp only [covered, Bool.or_eq_true, List.contains_iff_mem] at h
+      exact h.imp id fun _ => .inr ⟨by simp, by simp [accArgs]⟩
+  | [_], h =>
+      simp only [covered, Bool.or_eq_true, List.contains_iff_mem] at h
+      exact h.imp id fun h => .inr ⟨by simp, by simpa [accArgs] using h⟩
+  | _ :: _ :: _ :: _, h =>
+      simp only [covered, Bool.or_eq_true, List.contains_iff_mem] at h
+      exact h.imp id fun h => .inr ⟨by simp, by simpa [accArgs] using h⟩
+
+/-- What an application in a premise exposes: itself, and what an argument exposes, any argument
+where the carrier normalizes argument-wise, the first of an inverse or an exponentiation. -/
+theorem mem_exposed_func {S : Symbols TSig} {argwise : TSig.FunSym → Bool} {f : TSig.FunSym}
+    {args : List (GTermPattern TSig)} {q : GTermPattern TSig}
+    (h : q ∈ exposed S argwise (.func f args)) :
+    q = .func f args ∨ (argwise f = true ∧ ∃ a ∈ args, q ∈ exposed S argwise a) ∨
+      (∃ a, args = [a] ∧ f = S.inv ∧ q ∈ exposed S argwise a) ∨
+      ∃ b e, args = [b, e] ∧ f = S.exp ∧ q ∈ exposed S argwise b := by
+  match args, h with
+  | [], h => exact .inl (by simpa [exposed] using h)
+  | a :: as, h =>
+      rw [exposed, List.mem_cons] at h
+      rcases h with h | h
+      · exact .inl h
+      · by_cases hf : argwise f = true
+        · rw [ite_eq_left hf, exposedList_eq, ← List.flatMap_cons, List.mem_flatMap] at h
+          exact .inr (.inl ⟨hf, h⟩)
+        · rw [ite_eq_right hf] at h
+          by_cases hk : keepsFirst S f as.length = true
+          · rw [ite_eq_left hk] at h
+            simp only [keepsFirst, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq,
+              beq_iff_eq, List.length_eq_zero_iff] at hk
+            rcases hk with ⟨hi, hl⟩ | ⟨he, hl⟩
+            · exact .inr (.inr (.inl ⟨a, by rw [hl], hi, h⟩))
+            · match as, hl with
+              | [e], _ => exact .inr (.inr (.inr ⟨a, e, rfl, he, h⟩))
+          · rw [ite_eq_right hk] at h
+            simp at h
 
 /-- The terms of an evaluated fact pattern: its arguments, evaluated and normalized. -/
 theorem terms_evalT (T : GTheory Sig) (F : GFactPattern Sig) (ρ : Sig.TermValuation) :
@@ -91,75 +175,159 @@ theorem argwise_ne_exp (hT : FactorCarrier T S) {f : Sig.FunSym} (hf : T.argwise
   rw [hT.dh.exp_eq, hT.dh.one, hT.dh.fresh, expTop_one] at h
   cases h
 
-/-- A term without `mult` has no factor: no symbol on the way makes one. -/
+/-- **Away from a product, a factor of an application is a factor of an argument that is no
+exponent**: the carrier's law, and an exponentiation has the factors of its base. -/
+theorem afactor_arg (hT : FactorCarrier T S) {f : Sig.FunSym} {args : List Sig.GTerm}
+    {u : Sig.GTerm} (hf : ¬ (f = S.mult ∧ args.length = 2))
+    (hu : AFactor S u (T.normTerm (.func f args))) :
+    ∃ a ∈ accArgs S.exp f args, AFactor S u (T.normTerm a) := by
+  match args, hf, hu with
+  | [b, e], hf, hu =>
+      by_cases he : f = S.exp
+      · subst he
+        rw [hT.dh.exp_eq] at hu
+        exact ⟨b, by simp, afactor_expTop hu⟩
+      · rw [accArgs_of_ne he]
+        exact hT.closed f _ u hf hu
+  | [], hf, hu => exact hT.closed f _ u hf hu
+  | [_], hf, hu => exact hT.closed f _ u hf hu
+  | _ :: _ :: _ :: _, hf, hu => exact hT.closed f _ u hf hu
+
+/-- A term without a product at an accessible position has no factor: no symbol on the way makes
+one. -/
 theorem not_afactor_of_multFree (hT : FactorCarrier T S) {u : Sig.GTerm} :
-    ∀ t : Sig.GTerm, multFree S.mult t = true → ¬ AFactor S u (T.normTerm t) := by
+    ∀ t : Sig.GTerm, multFree S.exp S.mult t = true → ¬ AFactor S u (T.normTerm t) := by
   intro t
   induction t using GTerm.inductionOn with
   | fresh n => intro _; rw [hT.dh.fresh]; exact not_afactor_fresh _ _
   | const c => intro _; rw [hT.dh.const]; exact not_afactor_const _ _
   | func f args ih =>
       intro hmf hu
-      simp only [multFree, multFreeList_eq, Bool.and_eq_true, decide_eq_true_eq,
-        List.all_eq_true] at hmf
-      obtain ⟨a, ha, hua⟩ := hT.closed f args u (fun h => hmf.1 h.1) hu
-      exact ih a ha (hmf.2 a ha) hua
+      obtain ⟨hf, hargs⟩ := multFree_func hmf
+      obtain ⟨a, ha, hua⟩ := hT.afactor_arg hf hu
+      exact ih a (accArgs_subset ha) (hargs a ha) hua
 
-/-- **What a premise term exposes sits at an accessible position of its instance**: above it the
-carrier normalizes argument-wise, so the symbols on the way stay, and none is `exp`. -/
-theorem accessible_of_exposed (hT : FactorCarrier T S) (ρ : Sig.TermValuation) {w : Sig.GTerm} :
-    ∀ (p : Sig.GTermPattern) {q : Sig.GTermPattern}, q ∈ exposed T.argwise p →
-      Accessible S.exp w (T.normTerm (q.eval ρ)) → Accessible S.exp w (T.normTerm (p.eval ρ)) := by
+/-- **An inverse keeps the factors of its argument**: the argument is the inverse of the
+inverse. -/
+theorem afactor_inv_arg (hT : FactorCarrier T S) {u : Sig.GTerm} (a : Sig.GTerm)
+    (hu : AFactor S u (T.normTerm a)) : AFactor S u (T.normTerm (.func S.inv [a])) := by
+  have h := hT.dh.sound _ _ ((hasGroup hT.dh.syms).inv_inv a)
+  rw [hT.dh.inv_eq, hT.dh.inv_eq] at h
+  rw [hT.dh.inv_eq]
+  rw [← h] at hu
+  exact afactor_ginv hu
+
+/-- **An exponentiation keeps the factors of its base.** -/
+theorem afactor_exp_base (hT : FactorCarrier T S) {u : Sig.GTerm} (b e : Sig.GTerm)
+    (hu : AFactor S u (T.normTerm b)) : AFactor S u (T.normTerm (.func S.exp [b, e])) := by
+  rw [hT.dh.exp_eq]
+  exact afactor_expTop_base _ hu
+
+/-- **An instance of a premise term keeps the factors of what it exposes**: above an exposed
+term the carrier normalizes argument-wise, so the symbols on the way stay, and none is `exp`; or
+the way runs through the argument of an inverse or the base of an exponentiation. -/
+theorem afactor_of_exposed (hT : FactorCarrier T S) (ρ : Sig.TermValuation) {u : Sig.GTerm} :
+    ∀ (p : Sig.GTermPattern) {q : Sig.GTermPattern}, q ∈ exposed S T.argwise p →
+      AFactor S u (T.normTerm (q.eval ρ)) → AFactor S u (T.normTerm (p.eval ρ)) := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => intro q hq h; rw [List.mem_singleton.mp hq] at h; exact h
   | concrete t => intro q hq h; rw [List.mem_singleton.mp hq] at h; exact h
   | func f args ih =>
       intro q hq h
-      rw [exposed, List.mem_cons] at hq
-      rcases hq with rfl | hq
+      rcases mem_exposed_func hq with rfl | ⟨hf, a, ha, hqa⟩ | ⟨a, rfl, rfl, hqa⟩ |
+          ⟨b, e, rfl, rfl, hqb⟩
       · exact h
-      · split at hq
-        · rename_i hf
-          rw [exposedList_eq, List.mem_flatMap] at hq
-          obtain ⟨a, ha, hqa⟩ := hq
-          rw [GTermPattern.eval_func, T.argwise_sound f hf]
-          refine .arg ?_ (ih a ha hqa h)
-          rw [accArgs_of_ne (hT.argwise_ne_exp hf), List.map_map]
-          exact List.mem_map_of_mem (f := T.normTerm ∘ fun p => p.eval ρ) ha
-        · simp at hq
+      · rw [GTermPattern.eval_func, T.argwise_sound f hf]
+        refine (ih a ha hqa h).arg ?_
+        rw [accArgs_of_ne (hT.argwise_ne_exp hf), List.map_map]
+        exact List.mem_map_of_mem (f := T.normTerm ∘ fun p => p.eval ρ) ha
+      · exact hT.afactor_inv_arg _ (ih a (by simp) hqa h)
+      · exact hT.afactor_exp_base _ _ (ih b (by simp) hqb h)
 
-/-- **The factors of an instance of a covered term without `mult` are factors of instances of the
-exposed terms** (the paper's Lemma 12, for a term without a product). -/
+/-- **The atoms and the factors of a term the attacker can make by multiplying** are atoms of the
+signed bags of the terms it knows, or factors of them (the multiplication case of the paper's
+Lemma 13, for a product at any depth). -/
+theorem multipliable_atoms (hT : FactorCarrier T S) {known : Sig.GTermPattern → Bool}
+    {ρ : Sig.TermValuation} {u : Sig.GTerm} :
+    ∀ p : Sig.GTermPattern, multipliable S known p = true →
+      InBag u (gflat S.mult S.inv S.one (T.normTerm (p.eval ρ))) ∨
+        AFactor S u (T.normTerm (p.eval ρ)) →
+      ∃ k, known k = true ∧ (InBag u (gflat S.mult S.inv S.one (T.normTerm (k.eval ρ))) ∨
+        AFactor S u (T.normTerm (k.eval ρ))) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar x => exact fun hm hu => ⟨_, by simpa [multipliable] using hm, hu⟩
+  | concrete t => exact fun hm hu => ⟨_, by simpa [multipliable] using hm, hu⟩
+  | func f args ih =>
+      intro hm hu
+      match args, ih, hm, hu with
+      | [a, b], ih, hm, hu =>
+          simp only [multipliable, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hm
+          rcases hm with hm | ⟨⟨rfl, ha⟩, hb⟩
+          · exact ⟨_, hm, hu⟩
+          · rw [GTermPattern.eval_func, List.map_cons, List.map_cons, List.map_nil,
+              hT.dh.mul_eq] at hu
+            rcases hu with hu | hu
+            · rcases inBag_gflat_gmul hu with hu | hu
+              · exact ih a (by simp) ha (.inl hu)
+              · exact ih b (by simp) hb (.inl hu)
+            · rcases afactor_gmul hu with hu | hu | hu | hu
+              · exact ih a (by simp) ha (.inl hu)
+              · exact ih b (by simp) hb (.inl hu)
+              · exact ih a (by simp) ha (.inr hu)
+              · exact ih b (by simp) hb (.inr hu)
+      | [a], ih, hm, hu =>
+          simp only [multipliable, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hm
+          rcases hm with hm | ⟨rfl, ha⟩
+          · exact ⟨_, hm, hu⟩
+          · rw [GTermPattern.eval_func, List.map_cons, List.map_nil, hT.dh.inv_eq] at hu
+            exact ih a (by simp) ha (hu.imp inBag_gflat_ginv afactor_ginv)
+      | [], _, hm, hu =>
+          simp only [multipliable, Bool.or_eq_true, decide_eq_true_eq] at hm
+          rcases hm with hm | rfl
+          · exact ⟨_, hm, hu⟩
+          · rw [GTermPattern.eval_func, List.map_nil, hT.dh.one, gflat_one] at hu
+            rcases hu with hu | hu
+            · simp [InBag] at hu
+            · exact absurd hu (not_afactor_nil _ _)
+      | _ :: _ :: _ :: _, _, hm, hu => exact ⟨_, by simpa [multipliable] using hm, hu⟩
+
+/-- **The factors of an instance of a covered term** are factors of instances of the exposed
+terms, or atoms and factors of the terms the attacker knows (the paper's Lemma 12, read at the
+accessible positions). -/
 theorem afactor_of_covered (hT : FactorCarrier T S) {bound : List Sig.GTermPattern}
-    {sorted : List TermMetaId} {ρ : Sig.TermValuation} {u : Sig.GTerm}
-    (hsorted : ∀ x ∈ sorted, ¬ AFactor S u (T.normTerm (ρ x))) :
-    ∀ p : Sig.GTermPattern, multFreeP S.mult p = true → covered bound sorted p = true →
+    {known : Sig.GTermPattern → Bool} {sorted : List TermMetaId} {ρ : Sig.TermValuation}
+    {u : Sig.GTerm} (hsorted : ∀ x ∈ sorted, ¬ AFactor S u (T.normTerm (ρ x))) :
+    ∀ p : Sig.GTermPattern, covered S bound known sorted p = true →
       AFactor S u (T.normTerm (p.eval ρ)) →
-      ∃ q ∈ bound, AFactor S u (T.normTerm (q.eval ρ)) := by
+      (∃ q ∈ bound, AFactor S u (T.normTerm (q.eval ρ))) ∨
+        ∃ k, known k = true ∧ (InBag u (gflat S.mult S.inv S.one (T.normTerm (k.eval ρ))) ∨
+          AFactor S u (T.normTerm (k.eval ρ))) := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x =>
-      intro _ hc hu
+      intro hc hu
       simp only [covered, Bool.or_eq_true, List.contains_iff_mem] at hc
       rcases hc with hc | hc
-      · exact ⟨_, hc, hu⟩
+      · exact .inl ⟨_, hc, hu⟩
       · exact absurd hu (hsorted x hc)
   | concrete t =>
-      intro hmf _ hu
-      exact absurd hu (hT.not_afactor_of_multFree t hmf)
-  | func f args ih =>
-      intro hmf hc hu
-      simp only [covered, coveredList_eq, Bool.or_eq_true, List.contains_iff_mem,
-        List.all_eq_true] at hc
+      intro hc hu
+      simp only [covered, Bool.or_eq_true, List.contains_iff_mem] at hc
       rcases hc with hc | hc
-      · exact ⟨_, hc, hu⟩
-      · simp only [multFreeP, multFreePList_eq, Bool.and_eq_true, decide_eq_true_eq,
-          List.all_eq_true] at hmf
-        rw [GTermPattern.eval_func] at hu
-        obtain ⟨a', ha', hua⟩ := hT.closed f _ u (fun h => hmf.1 h.1) hu
-        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ha'
-        exact ih a ha (hmf.2 a ha) (hc a ha) hua
+      · exact .inl ⟨_, hc, hu⟩
+      · exact absurd hu (hT.not_afactor_of_multFree t hc)
+  | func f args ih =>
+      intro hc hu
+      rcases covered_func hc with hc | hc | ⟨hf, hargs⟩
+      · exact .inl ⟨_, hc, hu⟩
+      · exact .inr (hT.multipliable_atoms _ hc (.inr hu))
+      · rw [GTermPattern.eval_func] at hu
+        obtain ⟨a', ha', hua⟩ := hT.afactor_arg (by simpa using hf) hu
+        rw [accArgs_map, List.mem_map] at ha'
+        obtain ⟨a, ha, rfl⟩ := ha'
+        exact ih a (accArgs_subset ha) (hargs a ha) hua
 
 /-- A variable of sort public or fresh has an atom for a value, which has no factor. -/
 theorem not_afactor_pinned (_hT : FactorCarrier T S) {r : GProtocolRule Sig}
@@ -180,70 +348,46 @@ theorem not_afactor_pinned (_hT : FactorCarrier T S) {r : GProtocolRule Sig}
     | const c => rw [hv] at hu; exact not_afactor_const _ _ hu
     | func f args => rw [hv] at h; exact h
 
+/-- A term the attacker knows before the step is the term of a premise. -/
+theorem knownPremise_mem {sent : Bool} {prems : List (GFactPattern Sig)} {p : Sig.GTermPattern}
+    (h : knownPremise sent prems p = true) :
+    GFactPattern.KU p ∈ prems ∨ GFactPattern.KD p ∈ prems ∨
+      (sent = true ∧ GFactPattern.In p ∈ prems) := by
+  simpa [knownPremise, or_assoc] using h
+
 /-- **A rule that passes the check makes no factor** (the paper's Lemma 6, and the multiplication
 case of its Lemma 13).  A factor of a term the rule concludes is a factor of a term of a premise,
-or an atom of the signed bag of the term of a `KU` or `KD` premise. -/
-theorem rule_afactor (hT : FactorCarrier T S) {r : GProtocolRule Sig}
-    (hr : (multRestricted S.mult T.argwise r || multipliesKnown S.mult r) = true)
+or an atom of the signed bag of a term the attacker knows before the step. -/
+theorem rule_afactor (hT : FactorCarrier T S) {sent : Bool} {r : GProtocolRule Sig}
+    (hr : multRestricted S T.argwise sent r = true)
     {ρ : Sig.TermValuation} (hside : ∀ c ∈ r.sideConditions, c.evalT T ρ)
     {F : GFactPattern Sig} (hF : F ∈ r.conclusions) {t : Sig.GTerm}
     (ht : t ∈ (F.evalT T ρ).terms) {u : Sig.GTerm} (hu : AFactor S u t) :
     (∃ G ∈ r.premises, ∃ t' ∈ (G.evalT T ρ).terms, AFactor S u t') ∨
-      ∃ G ∈ r.premises, ∃ t', (G.evalT T ρ = .KU t' ∨ G.evalT T ρ = .KD t') ∧
-        InBag u (gflat S.mult S.inv S.one t') := by
+      ∃ p, knownPremise sent r.premises p = true ∧
+        InBag u (gflat S.mult S.inv S.one (T.normTerm (p.eval ρ))) := by
   rw [terms_evalT, List.mem_map] at ht
   obtain ⟨p, hp, rfl⟩ := ht
   have hpc : p ∈ r.conclusions.flatMap GFactPattern.termArgs := List.mem_flatMap.mpr ⟨F, hF, hp⟩
-  rcases Bool.or_eq_true _ _ ▸ hr with hr | hr
-  · -- multiplication restricted: the factor comes from an exposed term of a premise
-    have hp' := List.all_eq_true.mp hr p hpc
-    rw [Bool.and_eq_true] at hp'
-    obtain ⟨q, hq, hqu⟩ := hT.afactor_of_covered
-      (fun x hx => hT.not_afactor_pinned hside hx u) p hp'.1 hp'.2 hu
+  have premise : ∀ {G : GFactPattern Sig} {q : Sig.GTermPattern}, G ∈ r.premises →
+      q ∈ G.termArgs → AFactor S u (T.normTerm (q.eval ρ)) →
+      ∃ G ∈ r.premises, ∃ t' ∈ (G.evalT T ρ).terms, AFactor S u t' := by
+    intro G q hG hq h
+    exact ⟨G, hG, _, by rw [terms_evalT]; exact List.mem_map_of_mem hq, h⟩
+  rcases hT.afactor_of_covered (fun x hx => hT.not_afactor_pinned hside hx u) p
+      (List.all_eq_true.mp hr p hpc) hu with ⟨q, hq, hqu⟩ | ⟨k, hk, hku | hku⟩
+  · -- the factor comes from an exposed term of a premise
     rw [exposedTerms, exposedList_eq, List.mem_flatMap] at hq
     obtain ⟨p', hp'mem, hqp'⟩ := hq
     obtain ⟨G, hG, hp'G⟩ := List.mem_flatMap.mp hp'mem
-    refine .inl ⟨G, hG, T.normTerm (p'.eval ρ), ?_, ?_⟩
-    · rw [terms_evalT]; exact List.mem_map_of_mem hp'G
-    · obtain ⟨a, b, hacc, hab⟩ := hqu
-      exact ⟨a, b, hT.accessible_of_exposed ρ p' hqp' hacc, hab⟩
-  · -- a product of two known terms
-    have hp' := List.all_eq_true.mp hr p hpc
-    match p, hp', hu with
-    | .func f [p₁, p₂], hp', hu =>
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at hp'
-        obtain ⟨⟨rfl, h₁⟩, h₂⟩ := hp'
-        have known : ∀ {q : Sig.GTermPattern}, knownPremise r.premises q = true →
-            InBag u (gflat S.mult S.inv S.one (T.normTerm (q.eval ρ))) →
-            ∃ G ∈ r.premises, ∃ t', (G.evalT T ρ = .KU t' ∨ G.evalT T ρ = .KD t') ∧
-              InBag u (gflat S.mult S.inv S.one t') := by
-          intro q hq hb
-          simp only [knownPremise, Bool.or_eq_true, List.contains_iff_mem] at hq
-          rcases hq with hq | hq
-          · exact ⟨_, hq, _, .inl (by simp [GFactPattern.evalT, T.normFact_eq,
-              GFactPattern.eval, GFact.mapTerms]), hb⟩
-          · exact ⟨_, hq, _, .inr (by simp [GFactPattern.evalT, T.normFact_eq,
-              GFactPattern.eval, GFact.mapTerms]), hb⟩
-        have factor : ∀ {q : Sig.GTermPattern}, knownPremise r.premises q = true →
-            AFactor S u (T.normTerm (q.eval ρ)) →
-            ∃ G ∈ r.premises, ∃ t' ∈ (G.evalT T ρ).terms, AFactor S u t' := by
-          intro q hq hb
-          simp only [knownPremise, Bool.or_eq_true, List.contains_iff_mem] at hq
-          rcases hq with hq | hq
-          · refine ⟨_, hq, _, ?_, hb⟩
-            rw [terms_evalT]
-            exact List.mem_map_of_mem (List.mem_singleton_self q)
-          · refine ⟨_, hq, _, ?_, hb⟩
-            rw [terms_evalT]
-            exact List.mem_map_of_mem (List.mem_singleton_self q)
-        have hu' : AFactor S u
-            (gmul S.mult S.inv S.one (T.normTerm (p₁.eval ρ)) (T.normTerm (p₂.eval ρ))) := by
-          simpa [hT.dh.mul_eq] using hu
-        rcases afactor_gmul hu' with h | h | h | h
-        · exact .inr (known h₁ h)
-        · exact .inr (known h₂ h)
-        · exact .inl (factor h₁ h)
-        · exact .inl (factor h₂ h)
+    exact .inl (premise hG hp'G (hT.afactor_of_exposed ρ p' hqp' hqu))
+  · -- an atom of a known term
+    exact .inr ⟨k, hk, hku⟩
+  · -- a factor of a known term, which is the term of a premise
+    rcases knownPremise_mem hk with hk | hk | ⟨-, hk⟩
+    · exact .inl (premise hk (List.mem_singleton_self k) hku)
+    · exact .inl (premise hk (List.mem_singleton_self k) hku)
+    · exact .inl (premise hk (List.mem_singleton_self k) hku)
 
 end FactorCarrier
 
@@ -267,6 +411,12 @@ theorem KnownUpToInverse.mono {S : Symbols Sig.toGTermSignature} {s s' : GState 
     KnownUpToInverse S s' u :=
   hu.imp (Known.mono h) (Known.mono h)
 
+/-- **What the attacker sent it knows**: the term of every `In` fact of the state is known in
+it.  It holds along a run where the attacker alone sends (`sendsKnown`), and is asked only
+there. -/
+def SentKnown (sent : Bool) (s : GState Sig) : Prop :=
+  sent = true → ∀ t, GFact.In t ∈ s → Known s t
+
 /-- **What the factor invariant asks of a registry** over the DH group at `S`: its carrier has
 the accessible-factor law, and its rules pass the multiplication restriction, which the kernel
 decides. -/
@@ -274,7 +424,7 @@ structure FactorRestricted (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTe
     Prop where
   /-- the carrier is one of the DH group, with the accessible-factor law -/
   carrier : FactorCarrier registry.theory S
-  /-- every rule is multiplication restricted, or multiplies two terms it knows -/
+  /-- every rule is multiplication restricted -/
   rules : multRestrictedB S registry = true
 
 namespace FactorRestricted
@@ -295,10 +445,49 @@ private theorem persistent_subset {s s' : GState Sig} {st : GStep Sig}
   cases h
   exact fun _ hf => Finset.mem_union_left _ hf
 
+/-- The premises of a step, as instances of the rule's premises. -/
+private theorem premise_inst {s s' : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') {G : GFactPattern Sig}
+    (hG : G ∈ st.lawfulRule.rule.premises) :
+    G.evalT registry.theory st.valuation ∈ st.premise := by
+  rw [GStep.premise, Multiset.mem_coe, hst.theory_eq]
+  exact List.mem_map_of_mem hG
+
+/-- **A term the attacker knows before a step is known in the state before it**: the term of a
+`KU` or `KD` premise, or of an `In` premise where the attacker alone sends.  Its factors are
+known there too, up to inverse. -/
+theorem known_premise {sent : Bool} {s s' : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') (hs : FactorsKnown S s) (hsent : SentKnown sent s)
+    {p : Sig.GTermPattern} (hp : knownPremise sent st.lawfulRule.rule.premises p = true) :
+    Known s (registry.theory.normTerm (p.eval st.valuation)) ∧
+      ∀ w, AFactor S w (registry.theory.normTerm (p.eval st.valuation)) →
+        KnownUpToInverse S s w := by
+  have factors : ∀ {G : GFactPattern Sig}, G ∈ st.lawfulRule.rule.premises → G.termArgs = [p] →
+      ∀ w, AFactor S w (registry.theory.normTerm (p.eval st.valuation)) →
+        KnownUpToInverse S s w := by
+    intro G hG hterms w hw
+    refine hs _ (hst.premise_mem (premise_inst hst hG)) _ ?_ w hw
+    rw [terms_evalT, hterms]
+    exact List.mem_singleton_self _
+  have eval : ∀ G : GFactPattern Sig, G.evalT registry.theory st.valuation =
+      (G.eval st.valuation).mapTerms registry.theory.normTerm := fun G => by
+    rw [GFactPattern.evalT, registry.theory.normFact_eq]
+  rcases FactorCarrier.knownPremise_mem hp with hk | hk | ⟨hsent', hk⟩
+  · have hmem := premise_inst hst hk
+    rw [eval] at hmem
+    exact ⟨.inl (persistent_premise hst hmem rfl), factors hk rfl⟩
+  · have hmem := premise_inst hst hk
+    rw [eval] at hmem
+    exact ⟨.inr (persistent_premise hst hmem rfl), factors hk rfl⟩
+  · have hmem := premise_inst hst hk
+    rw [eval] at hmem
+    exact ⟨hsent hsent' _ (hst.premise_mem hmem), factors hk rfl⟩
+
 /-- **A step concludes no factor that is not known before it**, in a state whose factors are
-known. -/
+known, and whose `In` facts are where the attacker alone sends. -/
 theorem conclusion (h : FactorRestricted registry S) {s s' : GState Sig} {st : GStep Sig}
-    (hst : GTransition registry s st s') (hs : FactorsKnown S s) :
+    (hst : GTransition registry s st s') (hs : FactorsKnown S s)
+    (hsent : SentKnown (sendsKnown registry) s) :
     ∀ f ∈ st.conclusion, ∀ t ∈ f.terms, ∀ u, AFactor S u t → KnownUpToInverse S s u := by
   intro f hf t ht u hu
   have hT : st.theory = registry.theory := hst.theory_eq
@@ -310,40 +499,21 @@ theorem conclusion (h : FactorRestricted registry S) {s s' : GState Sig} {st : G
   have hside : ∀ c ∈ st.lawfulRule.rule.sideConditions, c.evalT registry.theory st.valuation := by
     have := hst.side
     rwa [GStep.sideConditionsHold, hT] at this
-  have hprem : ∀ G ∈ st.lawfulRule.rule.premises,
-      G.evalT registry.theory st.valuation ∈ st.premise := by
-    intro G hG
-    rw [GStep.premise, Multiset.mem_coe, hT]
-    exact List.mem_map_of_mem hG
-  rcases h.carrier.rule_afactor hrule hside hF ht hu with ⟨G, hG, t', ht', hu'⟩ |
-      ⟨G, hG, t', hk, hb⟩
-  · exact hs _ (hst.premise_mem (hprem G hG)) t' ht' u hu'
+  rcases h.carrier.rule_afactor hrule hside hF ht hu with ⟨G, hG, t', ht', hu'⟩ | ⟨p, hp, hb⟩
+  · exact hs _ (hst.premise_mem (premise_inst hst hG)) t' ht' u hu'
   · -- an atom of the bag of a known normal form
-    have hmem := hprem G hG
-    have hnorm : registry.theory.normTerm t' = t' := by
-      have hn : (G.evalT registry.theory st.valuation).terms.all
-          (fun x => decide (registry.theory.normTerm x = x)) = true := by
-        rw [terms_evalT]
-        simp [registry.theory.normTerm_idempotent]
-      rcases hk with hk | hk <;> rw [hk] at hn <;> simpa [GFact.terms] using hn
-    have hknown : Known s t' := by
-      rcases hk with hk | hk
-      · exact .inl (persistent_premise hst (hk ▸ hmem) rfl)
-      · exact .inr (persistent_premise hst (hk ▸ hmem) rfl)
-    have hfact : ∀ w, AFactor S w t' → KnownUpToInverse S s w := by
-      intro w hw
-      rcases hk with hk | hk
-      · exact hs _ (hst.premise_mem (hk ▸ hmem)) t' (by simp [GFact.terms]) w hw
-      · exact hs _ (hst.premise_mem (hk ▸ hmem)) t' (by simp [GFact.terms]) w hw
-    rcases h.carrier.dh.factor_cases hnorm hb with rfl | rfl | hw
-    · exact .inl hknown
-    · exact .inr hknown
+    obtain ⟨hknown, hfact⟩ := known_premise hst hs hsent hp
+    rcases h.carrier.dh.factor_cases (registry.theory.normTerm_idempotent _) hb with
+      heq | heq | hw
+    · exact .inl (heq ▸ hknown)
+    · exact .inr (heq ▸ hknown)
     · exact hfact u hw
 
 /-- **A transition keeps the factors known.** -/
 theorem transition (h : FactorRestricted registry S) {s s' : GState Sig} {st : GStep Sig}
-    (hst : GTransition registry s st s') (hs : FactorsKnown S s) : FactorsKnown S s' := by
-  have hconcl := h.conclusion hst hs
+    (hst : GTransition registry s st s') (hs : FactorsKnown S s)
+    (hsent : SentKnown (sendsKnown registry) s) : FactorsKnown S s' := by
+  have hconcl := h.conclusion hst hs hsent
   have hsub := persistent_subset hst
   cases hst with
   | mk st frame hmem htheory hside hpers =>
@@ -358,12 +528,60 @@ theorem transition (h : FactorRestricted registry S) {s s' : GState Sig} {st : G
         · rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at h2
           exact (hconcl f h2.1 t ht u hu).mono hsub
 
+/-- **A transition keeps what the attacker sent known**: a rule that concludes an `In` fact has
+its term as a known premise. -/
+theorem sentKnown_transition {s s' : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') (hs : FactorsKnown S s)
+    (hsent : SentKnown (sendsKnown registry) s) : SentKnown (sendsKnown registry) s' := by
+  intro hall t ht
+  have hsub := persistent_subset hst
+  have old : GFact.In t ∈ s → Known s' t := fun hmem => (hsent hall t hmem).mono hsub
+  have new : GFact.In t ∈ st.conclusion → Known s' t := by
+    intro hmem
+    rw [GStep.conclusion, Multiset.mem_coe, List.mem_map, hst.theory_eq] at hmem
+    obtain ⟨F, hF, hFt⟩ := hmem
+    have hrule := List.all_eq_true.mp (List.all_eq_true.mp hall _ hst.rule_mem) F hF
+    cases F with
+    | In p =>
+        obtain rfl : registry.theory.normTerm (p.eval st.valuation) = t := by
+          simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+            GFact.mapTerms] using hFt
+        exact ((known_premise (S := S) hst hs (fun _ => hsent hall) hrule).1).mono hsub
+    | Out p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms] at hFt
+    | Fr p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms] at hFt
+    | KD p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms] at hFt
+    | KU p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms] at hFt
+    | ProtoFact sym args => simp [GFactPattern.evalT, registry.theory.normFact_eq,
+        GFactPattern.eval, GFact.mapTerms] at hFt
+  cases hst with
+  | mk st frame hmem htheory hside hpers =>
+      rcases GState.mem_def.mp ht with hlin | hper
+      · rcases Multiset.mem_add.mp hlin with h1 | h2
+        · exact old (GState.mem_def.mpr (.inl (Multiset.mem_add.mpr (.inl h1))))
+        · exact new (Multiset.mem_filter.mp h2).1
+      · rcases Finset.mem_union.mp hper with h1 | h2
+        · exact old (GState.mem_def.mpr (.inr h1))
+        · rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at h2
+          exact new h2.1
+
+/-- Every state of a run from the initial state has its factors known, and knows what the
+attacker sent. -/
+theorem invariant (h : FactorRestricted registry S) {dt : GDetailedTrace Sig} {s : GState Sig}
+    (hsteps : GSteps registry initialState dt s) :
+    FactorsKnown S s ∧ SentKnown (sendsKnown registry) s := by
+  induction hsteps with
+  | refl => exact ⟨fun f hf => by simp at hf, fun _ t ht => by simp at ht⟩
+  | ext _ hlast ih =>
+      exact ⟨h.transition hlast ih.1 ih.2, sentKnown_transition hlast ih.1 ih.2⟩
+
 /-- **Every state of a run from the initial state has its factors known.** -/
 theorem factorsKnown (h : FactorRestricted registry S) {dt : GDetailedTrace Sig} {s : GState Sig}
-    (hsteps : GSteps registry initialState dt s) : FactorsKnown S s := by
-  induction hsteps with
-  | refl => intro f hf; simp at hf
-  | ext _ hlast ih => exact h.transition hlast ih
+    (hsteps : GSteps registry initialState dt s) : FactorsKnown S s :=
+  (h.invariant hsteps).1
 
 /-- **Every signed atom of a known term is known up to inverse**, in every state of a run: the
 term is the atom or its inverse, or a product whose factors are known.  This is what makes the
@@ -402,7 +620,7 @@ theorem factor_invariant {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTerm
     (hacc : Accessible S.exp (.func S.mult [a, b]) t) {u : Sig.GTerm}
     (hu : InBag u (gflat S.mult S.inv S.one (.func S.mult [a, b]))) :
     Known s u ∨ Known s (.func S.inv [u]) :=
-  h.conclusion hst (h.factorsKnown hpre) f hf t ht u ⟨a, b, hacc, hu⟩
+  h.conclusion hst (h.invariant hpre).1 (h.invariant hpre).2 f hf t ht u ⟨a, b, hacc, hu⟩
 
 /-- The factor invariant at a step of a trace: some state before the step, reached by the steps
 before it, knows the factors of what the step concludes. -/
@@ -413,6 +631,6 @@ theorem factor_invariant_at {registry : GRuleRegistry Sig} {S : Symbols Sig.toGT
       ∀ f ∈ dt[i].conclusion, ∀ t ∈ f.terms, ∀ u, AFactor S u t → KnownUpToInverse S s u := by
   obtain ⟨_, hsteps⟩ := htr
   obtain ⟨s, s', hpre, hst⟩ := hsteps.decompose hi
-  exact ⟨s, hpre, h.conclusion hst (h.factorsKnown hpre)⟩
+  exact ⟨s, hpre, h.conclusion hst (h.invariant hpre).1 (h.invariant hpre).2⟩
 
 end Tamalean.Theories.DHGroup
