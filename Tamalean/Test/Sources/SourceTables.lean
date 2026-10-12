@@ -93,7 +93,7 @@ example : ∀ e ∈ sources, e.CheckedOn registry [] D criteria.NonRedundant := 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest
 -- step of the context takes `Fr` of the query, although its goal occurs there.
 example : (sources.entry2.useAt? (.KU (mv 2)) ⟨1⟩).bind
-    (sources.entry2.casesAt? registry.theory ⟨3, 2⟩
+    (sources.entry2.casesAt? registry ⟨3, 2⟩
       [Constraint.observed (.KU (mv 2)) ⟨1⟩, .termCondition (.isFresh (mv 2))]) = none := by
   decide +kernel
 
@@ -141,12 +141,12 @@ def use : EntryUse S := ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨2�
 
 /-- **The cases of the emitted entry at the use.** -/
 def useCases : List (Supply × Ctx S) :=
-  (sources.entry0.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use).getD []
+  (sources.entry0.casesAt? registry (Supply.ofCtx useCtx) useCtx use).getD []
 
 -- The entry applies there, by the kernel's evaluation; and so does the table.
-example : sources.entry0.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use =
+example : sources.entry0.casesAt? registry (Supply.ofCtx useCtx) useCtx use =
     some useCases := by decide +kernel
-example : tableCasesAt? registry.theory sources (Supply.ofCtx useCtx) useCtx ⟨2⟩
+example : tableCasesAt? registry sources (Supply.ofCtx useCtx) useCtx ⟨2⟩
     (.KU (sencP (mv 3) (mv 4))) = some useCases := by decide +kernel
 
 /-- The steps of a case, printed. -/
@@ -183,7 +183,7 @@ theorem useCtx_extends {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
 
 /-- The cases of the entry over every trace at the use. -/
 def useCasesAll : List (Supply × Ctx S) :=
-  (sourcesAll.entry0.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use).getD []
+  (sourcesAll.entry0.casesAt? registry (Supply.ofCtx useCtx) useCtx use).getD []
 
 /-- **Over every trace**: the using context has a case in the extending form. -/
 theorem useCtx_extends_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)

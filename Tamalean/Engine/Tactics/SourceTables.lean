@@ -38,7 +38,9 @@ is false: an equational builtin), the theory's own deconstruction rules apply to
 does not tell apart, the chains multiply up to the search's bound, and the table is too large to
 use.  The command refuses such a registry.
 
-No reduction reads a table: the declarations are for a later change to use.
+`certify` and `certify_all_traces` read a table registered as a model's default
+(`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
+`CertifiedSourceTableOn`, `CertifiedSourceTable`, from `T.checked` by `SourceEntry.tableCoversOn`).
 -/
 
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
