@@ -21,7 +21,6 @@ open Tamalean.Core Tamalean.Core.Refutation.Leaf Tamalean.Theories.Multiset
 open Tamalean.Test.Redundancy.UnionElements
 
 set_option linter.unusedVariables false
-set_option maxRecDepth 8000
 
 /--
 info: Tamalean.Test.Redundancy.UnionElements.element_before_union: 1 leaf, in Lean's context and closed

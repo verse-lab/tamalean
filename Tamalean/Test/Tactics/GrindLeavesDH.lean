@@ -26,8 +26,6 @@ namespace Tamalean.Test.Tactics.GrindLeavesDH
 
 open Tamalean.Examples.DH.Certified
 
-set_option maxRecDepth 8000
-
 /--
 info: niAgreementInit_base: 8 leaves, all in Lean's context and closed
 forwardSecrecy_base: 14 leaves, all in Lean's context and closed

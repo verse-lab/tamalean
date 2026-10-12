@@ -24,8 +24,6 @@ namespace Tamalean.Test.Tactics.GrindLeavesFallback
 
 open Tamalean.Core Tamalean.Examples.DH
 
-set_option maxRecDepth 8000
-
 /-- A lemma set for the DH model that states nothing: `grind` gets the translation lemmas alone. -/
 local instance (priority := high) noLemmaSet :
     Tamalean.Core.Refutation.Leaf.LeafTheory DH.baseRegistry where
@@ -41,7 +39,6 @@ total: 8 leaves; 8 in Lean's context, 6 closed, 2 by the fallback; 0 by a reflec
 #grind_leaves certify [Tamalean.Examples.DH.Certified.niAgreementInit_base]
 
 set_option tamalean.certifyStats true in
-set_option maxHeartbeats 1000000 in
 /--
 info: certify: plan of 22 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×1, atomDistinctClash ×1), 0 eager splits, 0 merges, checked over non-redundant traces
 -/

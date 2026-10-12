@@ -32,7 +32,6 @@ private def obsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, 
 
 -- The register-collision lemma, built interactively.  This is `registerPlan`
 -- (consumes ×2 → freshUnique → contra) applied step by step.
-set_option maxRecDepth 8000 in
 theorem register_fresh_unique_interactive :
     tamarinProperty
       All a b c d n #i #j.
@@ -45,7 +44,6 @@ theorem register_fresh_unique_interactive :
 
 -- The same lemma, fully automatic: `refute` greedily chases and closes, the
 -- interactive analogue of the plan search.  No reduction is named by hand.
-set_option maxRecDepth 8000 in
 theorem register_fresh_unique_auto :
     tamarinProperty
       All a b c d n #i #j.
@@ -56,7 +54,6 @@ theorem register_fresh_unique_auto :
 -- A reachability lemma via `refute`: exercises `actionOrigin` (branching over
 -- emitter rules) and the universal-negative closer — the only emitter, `i1Send`, logs
 -- the `Fresh` witness itself — with no reduction named by hand.
-set_option maxRecDepth 8000 in
 theorem running_implies_fresh_auto :
     tamarinProperty
       All I R n #i.
@@ -89,7 +86,6 @@ indices, and a miss lists the names the context does offer.  Every step still
 runs through the verified `checkReductionR_step` — the names only *select*, they
 never trust. -/
 
-set_option maxRecDepth 8000 in
 /-- The reachability lemma, step by step, no constructor syntax: find the `Running`
 emitter, and close. -/
 theorem running_implies_fresh_named :
@@ -101,7 +97,6 @@ theorem running_implies_fresh_named :
   -- the only emitter, `i1Send`, logs the `Fresh` witness: the step closes its case in Lean's
   -- context at once
 
-set_option maxRecDepth 8000 in
 /-- The collision lemma with the named collider: the two `consumes` steps still
 name their patterns (they introduce facts, so there is nothing in the context
 to select yet), then `collide 4` is `freshUnique` on the shared nonce `?4`. -/
@@ -114,8 +109,6 @@ theorem register_fresh_unique_named :
   rstep (.consumes obsCD (.Fr (mv 4)) 7)
   collide 4
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
 /-- **Regression**: a step tactic applied in a multi-goal state (no `·` focus)
 must leave the sibling goals alone.  While the step tactics reset the whole goal
 list instead of replacing the main goal, the siblings were silently dropped: the
@@ -139,14 +132,12 @@ The fully automatic mode: reflect, run the plan search compiled, and have the ke
 check the plan it emits.  On failure it reports the exact attacker fact no source
 engages for, and the named surface above continues from `refute_enter` by hand. -/
 
-set_option maxRecDepth 8000 in
 theorem running_implies_fresh_certified :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem register_fresh_unique_certified :
     tamarinProperty
       All a b c d n #i #j.
@@ -156,13 +147,11 @@ theorem register_fresh_unique_certified :
 -- The explicit `using` below is deliberate — it shows the fully spelled-out form.
 -- Since the frontend registers the derived sources as the registry's `DefaultSources`
 -- instance (`MinimalPSK.lean`), bare `certify` is equivalent (see `TacticShowcase`).
-set_option maxRecDepth 8000 in
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
 theorem nonce_secrecy_certified : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify using DefaultSources.sources
 
-set_option maxRecDepth 8000 in
 /-- **Noninjective agreement (initiator) — stated, synthesized, checked.** -/
 theorem noninjective_agreement_A_certified :
     tamarinProperty
@@ -181,7 +170,6 @@ conjunction of the negated disjuncts, in either order; the escape used by the se
 atoms; and a witness with an ordering, `Ex #j. … & #j < #i`, a universal the context's
 producer edges refute. -/
 
-set_option maxRecDepth 8000 in
 theorem running_implies_fresh_or_finish :
     tamarinProperty
       All I R n #i.
@@ -189,7 +177,6 @@ theorem running_implies_fresh_or_finish :
         ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem running_implies_finish_or_fresh :
     tamarinProperty
       All I R n #i.
@@ -197,7 +184,6 @@ theorem running_implies_finish_or_fresh :
         ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem running_implies_fresh_or_reveal :
     tamarinProperty
       All I R n #i.
@@ -206,7 +192,6 @@ theorem running_implies_fresh_or_reveal :
           | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- **Witness ordering**: the commit's `St_I_1` producer is `i1Send`, whose `Running` sibling
 plus the producer edge witnesses `∃#j … ∧ #j < #i`. -/
 theorem commit_implies_running_before :
@@ -215,7 +200,6 @@ theorem commit_implies_running_before :
         ==> Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- **Fresh-witness ordering**: the commit's `St_I_1` producer is `i1Send`, which logs the
 `Fresh` witness itself (`minimal.spthy`'s `I_1_send`). -/
 theorem commit_implies_fresh_before :
@@ -224,8 +208,6 @@ theorem commit_implies_fresh_before :
         ==> Ex #j. Fresh(t) @ #j & #j < #i := by
   certify
 
-set_option maxHeartbeats 2000000 in
-set_option maxRecDepth 8000 in
 /-- **Ordered noninjective agreement (initiator)**: the `Running` witness is not merely
 reachable but strictly precedes the commit. -/
 theorem noninjective_agreement_A_ordered :
@@ -244,7 +226,6 @@ slots in a cycle: the commit's producer is the `Running` step (`#j = #p`) and co
 commit (`#p < #i`).  The search's closer finds the cycle through the slot equation, and
 `omega` closes the leaf in Lean's context. -/
 
-set_option maxRecDepth 8000 in
 /-- The commit is not before the `Running` it agrees with: `#i < #j`, `#j = #p`, `#p < #i`. -/
 theorem commit_not_before_running :
     tamarinProperty
