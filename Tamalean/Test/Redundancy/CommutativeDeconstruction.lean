@@ -20,6 +20,14 @@ the second argument of `⊕` (`d_xor_1`) or of `mult` (`d_mult_1`).  What is che
   silent steps are dropped, and no step of the rule at the second argument;
 * the pattern closes a context that names such a step;
 * the proofs' axioms.
+
+The Diffie-Hellman model here also leaks the product of the two names, so its rule multiplies
+and its criteria are those without normal deduction.  A third model, without the product, has
+normal deduction (`Tamalean/Test/Redundancy/NormalDeduction.lean`), which admits no
+deconstruction at `mult`: its elimination answers `d_mult_1` by the construction `ku_mult`
+before this criterion's runs, and its pattern `kdUnadmittedRule` closes every context that
+`kdSecondArgument` closes.  The criterion and its pattern stay among such a model's all the
+same.
 -/
 
 namespace Tamalean.Test.Redundancy.CommutativeDeconstruction
@@ -29,6 +37,11 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 tamarin_theory XorPairs
 builtins: xor
 rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k)]
+end
+
+tamarin_theory DhProducts
+builtins: diffie-hellman
+rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k), Out(~n * ~k)]
 end
 
 tamarin_theory DhPairs
@@ -135,7 +148,7 @@ end XorCase
 
 namespace DhCase
 
-open DhPairs
+open DhProducts
 
 private abbrev S := protocolSig
 private abbrev Term := S.GTerm
@@ -144,6 +157,7 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 /-- The carrier records `mult` as commutative; `exp` is not. -/
 example : registry.theory.commutative = [.mult] := by decide +kernel
 
+/-- The model's rule multiplies, so its criteria are those without normal deduction. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
   rfl
 
@@ -200,6 +214,71 @@ example : criteria.patterns.map (·.check
   decide +kernel
 
 end DhCase
+
+/-! ## Diffie-Hellman, with normal deduction -/
+
+namespace DhNormalCase
+
+open DhPairs
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- The model's rule does not multiply, so its criteria have normal deduction, with its four
+patterns; the criterion on the second argument and its pattern are still the last. -/
+example : criteria.patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] :=
+  rfl
+
+private def n : Term := .fresh 0
+private def k : Term := .fresh 1
+
+/-- The trace of `DhCase`: the attacker multiplies `~n` and `~k` by `d_mult_1`. -/
+private def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [n]),
+   (AttackerRules.fr S, vals [k]),
+   (Leak, vals [n, k]),
+   (AttackerRules.irecv S, vals [n]),
+   (AttackerRules.coerce S, vals [n]),
+   (AttackerRules.irecv S, vals [k]),
+   (AttackerRules.kdTheory S .mult 1 (by decide), vals [n, k]),
+   (AttackerRules.coerce S, vals [registry.theory.normTerm (.func .mult [n, k])])]
+
+private def dt : GDetailedTrace S := registry.traceOf combine
+
+example : (registry.replay combine).isSome = true := by decide +kernel
+
+/-- **Normal deduction's elimination answers `d_mult_1` by a construction**: no deconstruction at
+`mult` is admitted, so the product is built by `ku_mult` from the two names, each coerced.  This
+criterion's elimination, which runs last, finds no step to swap. -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "coerce", "ku_mult"] := by
+  decide +kernel
+
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
+  decide +kernel
+
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
+
+example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +kernel
+
+/-- **Two patterns close a context that names a step of `d_mult_1`**: normal deduction's
+`kdUnadmittedRule`, which the search meets first, and `kdSecondArgument`, which is redundant on
+this model and kept.  The rule at the exponent of `exp`, which this criterion leaves alone, is
+closed by the first. -/
+example : criteria.patterns.map (·.check
+    [.ruleAt (AttackerRules.kdTheory S .mult 1 (by decide)) ⟨0⟩]) =
+    [false, true, false, false, false, false, true] := by
+  decide +kernel
+
+example : criteria.patterns.map (·.check
+    [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨0⟩]) =
+    [false, true, false, false, false, false, false] := by
+  decide +kernel
+
+end DhNormalCase
 
 /-! ## Axioms -/
 
