@@ -38,8 +38,9 @@ exponent `a*b` of a received `'g'^(a*b)`, a product whose factors nobody knows. 
 
 The term of an `In` premise is one the attacker knows where the attacker alone sends
 (`sendsKnown`): every rule of the registry that concludes `In(t)` has `t` as the term of a `KU`,
-`KD` or `In` premise.  That is so of `isend`, the one rule of a model that concludes an `In` fact;
-in a registry where it is not, the `In` premises are left out of the known terms.
+`KD` or `In` premise, or as a product or an inverse of such terms.  That is so of `isend`, the
+one rule of a model that concludes an `In` fact; in a registry where it is not, the `In` premises
+are left out of the known terms.
 
 The attacker's own rules are checked with the model's, and all pass: `ku_mult`, `d_mult_0` and
 `d_mult_1` multiply the terms of two `KU` or `KD` premises.  The check on a registry
@@ -156,12 +157,13 @@ def knownPremise (sent : Bool) (prems : List (GFactPattern Sig)) (p : Sig.GTermP
   prems.contains (.KU p) || prems.contains (.KD p) || (sent && prems.contains (.In p))
 
 /-- **The attacker alone sends**: every rule that concludes `In(t)` has `t` as the term of a
-`KU`, `KD` or `In` premise, as `isend` has.  Then the term of an `In` fact of a state is known
-in it. -/
-def sendsKnown (registry : GRuleRegistry Sig) : Bool :=
+`KU`, `KD` or `In` premise, as `isend` has, or as a term the attacker can make from such terms by
+multiplying.  Then the signed atoms of the term of an `In` fact of a state are known in it, up to
+inverse. -/
+def sendsKnown (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun F =>
     match F with
-    | .In p => knownPremise true lr.rule.premises p
+    | .In p => multipliable S (knownPremise true lr.rule.premises) p
     | _ => true
 
 /-- **The multiplication restriction** on one rule: every conclusion term is covered by what the
@@ -176,7 +178,7 @@ def multRestricted (S : Symbols Sig.toGTermSignature) (argwise : Sig.FunSym → 
 /-- The check on one rule of a registry. -/
 def ruleRestricted (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig)
     (r : GProtocolRule Sig) : Bool :=
-  multRestricted S registry.theory.argwise (sendsKnown registry) r
+  multRestricted S registry.theory.argwise (sendsKnown S registry) r
 
 /-- **The multiplication restriction of a registry**: every rule, the attacker's included, is
 multiplication restricted. -/
