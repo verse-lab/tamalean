@@ -157,6 +157,17 @@ example : rooted theorySymbols [times (times x y) z, x] (times y z) = true ∧
     rooted theorySymbols [times x y, times y z] (times x z) = false ∧
     rooted theorySymbols [times x y, times y z] (times x (inverse z)) = true := by decide +kernel
 
+/-- **The elimination gives up above `eliminateBound`**, and the term is then not given by it.
+The square of `x` is a ninth root of a product of the three known terms, with powers up to 7,
+which is found; and a seventeenth root of the square of `x^17`, which is not looked for. -/
+example :
+    let power : P → Nat → P := fun a n => (List.replicate n a).foldr times (.func .one [])
+    rooted theorySymbols
+      [times x (times (power y 2) (power z 3)), times (power x 2) (times (power y 3) z),
+        times (power x 3) (times y (power z 2))] (times x x) = true ∧
+    rooted theorySymbols [power x 16] (times x x) = true ∧
+    rooted theorySymbols [power x 17] (times x x) = false := by decide +kernel
+
 end Given
 
 /-- **The attacker alone sends**: `isend` is the one rule that concludes an `In` fact, and it

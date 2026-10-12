@@ -2437,7 +2437,9 @@ terms'. So `[St(x*y)] --> [Out(inv(y)*inv(x))]` passes, and
 `[In(x*x), In(y*y*y)] --> [Out(y*x)]`, whose conclusion has `(x*x)*(x*x)*(x*x)*(y*y*y)*(y*y*y)`
 for a sixth power. The combination is looked for by an elimination without fractions that
 the kernel runs, and its result is checked: nothing is proved of the elimination, and that it
-finds every such combination is not.
+finds every such combination is not. It gives up where the root, or a power of a known term
+in the product, would be above 16 (`DHGroup.eliminateBound`); the term is then not given by
+it, and the rule fails unless it passes otherwise.
 
 Nothing the check asks can be dropped: for each, the test has a model that fails by one rule,
 which fails by that alone, and a run on which the rule concludes a product with a factor that

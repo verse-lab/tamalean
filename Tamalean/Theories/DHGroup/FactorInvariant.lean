@@ -382,7 +382,8 @@ theorem rooted_atoms (hT : FactorCarrier T S) {known : List Sig.GTermPattern}
     ∃ k ∈ known, InBag u (gflat S.mult S.inv S.one (T.normTerm (k.eval ρ))) ∨
       AFactor S u (T.normTerm (k.eval ρ)) := by
   simp only [rooted, Option.any_eq_true, Bool.and_eq_true, bne_iff_ne, ne_eq] at hp
-  obtain ⟨⟨n, w⟩, -, ⟨hn, hw⟩, he⟩ := hp
+  obtain ⟨⟨n, m⟩, -, ⟨hn, hw⟩, he⟩ := hp
+  generalize powers S known (m.map (- ·)) = w at hw he
   have key : ∀ v, InBag v (gflat S.mult S.inv S.one (T.normTerm (p.eval ρ))) →
       InBag v (gflat S.mult S.inv S.one (T.normTerm (w.eval ρ))) := by
     intro v hv
