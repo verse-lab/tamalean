@@ -11,7 +11,9 @@ registered public key `'g'^~x` to a fresh `~r`, and `Unblind` reads the result b
 `e` of no sort; `Gen` publishes `'g'^(~x*~y)` under `~x`, which `Recover` reads by `'g'^(e*x)` and
 `Check` by `'g'^~z`.  Tamarin 1.10.0 verifies the three lemmas in 3, 3 and 2 steps, and warns that
 `Gen`, whose conclusion multiplies two exponents, is not multiplication restricted: a
-wellformedness condition of Tamarin's that the reader does not check.
+wellformedness condition of Tamarin's.  The frontend checks it to decide whether the model gets
+normal deduction among its redundancy criteria: this one does not, as the frontend says below
+(`tamalean.criteriaInfo`), and its lemmas are proved with the criteria without it.
 
 The variants of the two exponentiations and their decomposition (`Reduction.variants`,
 `Reduction.irreducibleEq`) leave an equation between their exponents: `?e·~r = ~x·~r` for
@@ -26,6 +28,13 @@ Diffie–Hellman group's lemma set refute.
 
 namespace Tamalean.Test.Spthy
 
+/--
+info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the
+multiplication restriction: `Gen` (a product in a conclusion, or a conclusion variable that no
+premise exposes outside a symbol of the theory). Its redundancy criteria are those without it.
+-/
+#guard_msgs in
+set_option tamalean.criteriaInfo true in
 tamarin_theory_file "spthy/dh_exponent_product.spthy"
 
 namespace DHExponentProduct

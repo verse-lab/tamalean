@@ -297,9 +297,10 @@ private def freshByExp : Ctx S :=
   Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     expAt (mv 1) (mv 2) ⟨1⟩
 
-/-- The pattern closes it, the first of the model's seven, and no other closer does: over every
-trace `(~x^~k)^inv(~k)` is such a construction. -/
-example : D.patterns.map (· freshByExp) = [true, false, false, false, false, false, false] := by
+/-- The pattern closes it, the first of the model's seven, and normal deduction's `kuCancels`,
+the fifth, which asks more of a construction; no closer does: over every trace
+`(~x^~k)^inv(~k)` is such a construction. -/
+example : D.patterns.map (· freshByExp) = [true, false, false, false, true, false, false] := by
   decide +kernel
 example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
 
@@ -325,7 +326,7 @@ example : ∀ ctx ∈ [
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
-    D.patterns.map (· ctx) = [true, false, false, false, false, false, false] := by
+    D.patterns.map (· ctx) = [true, false, false, false, true, false, false] := by
   decide +kernel
 
 /-- **A construction whose conclusion is an application of a symbol of the theory to open terms

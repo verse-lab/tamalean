@@ -24,8 +24,9 @@ kernel:
 * **the criterion among a model's criteria** (`Names`): the traces they keep, and their
   elimination on a trace;
 * **the four forbidden patterns**, each on the contexts it closes and on those it must not:
-  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`; the plan checker at a
-  leaf hinted to one; and that no non-redundant trace realizes a context one closes;
+  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`, the last by a
+  construction's arguments and by what it concludes; the plan checker at a leaf hinted to one;
+  and that no non-redundant trace realizes a context one closes;
 * **a search the patterns close** (`Chains`): the secrecy of an exponent the attacker sees only
   under `'g'^·`, whose chain through `d_exp_0` used to run to the search's bound;
 * **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
@@ -387,10 +388,10 @@ example : closing (after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩
 
 /-! ### `kuCancels` -/
 
-/-- **A construction that cancels**: `ku_exp` whose base is the exponentiation `'g'^~?0` or
-`DH_neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`; `ku_inv` of the
-inverse of a fresh name, and of `one`.  The step may log the normal form of a normal
-application, `'g'^(~?0*?1)` for the first: the pattern reads the node's arguments. -/
+/-- **A construction whose arguments cancel**: `ku_exp` whose base is the exponentiation
+`'g'^~?0` or `DH_neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`;
+`ku_inv` of the inverse of a fresh name, and of `one`.  The step may log the normal form of a
+normal application, `'g'^(~?0*?1)` for the first: the pattern reads the node's arguments. -/
 example : ∀ ctx ∈ [
     .termCondition (.isFresh (mv 0)) :: kuAt .exp [expP g (mv 0), mv 1] ⟨1⟩,
     kuAt .exp [.func .DH_neutral [], mv 1] ⟨1⟩,
@@ -411,6 +412,50 @@ example : ∀ ctx ∈ [
     kuAt .mult [mv 0, mv 1] ⟨1⟩,
     kuAt .inv [mv 0] ⟨1⟩,
     kuAt .inv [.func .inv [mv 0]] ⟨1⟩],
+    closing ctx = [] := by decide +kernel
+
+/-- A step of `ku_f` at `#s`, as a reduction that adds it records it: its node, and the `KU` of
+the application it logs. -/
+private def kuLog (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+    (hf : S.isDestructor f = false := by decide) : Ctx S :=
+  kuAt f inst s hf ++ [Constraint.observed (.KU (.func f inst)) s]
+
+private def multP (a b : S.GTermPattern) : S.GTermPattern := .func .mult [a, b]
+private def invP (a : S.GTermPattern) : S.GTermPattern := .func .inv [a]
+private def oneP : S.GTermPattern := .func .one []
+private def neutralP : S.GTermPattern := .func .DH_neutral []
+
+/-- **A construction that concludes no application of its symbol**: `ku_mult` whose product the
+context equates with `DH_neutral`, with the exponentiation `'g'^~?0`, or with `inv(~?0)`;
+`ku_inv` equated with `one`; `ku_exp` equated with `inv(~?0)`.  A normal product is a product,
+a normal inverse an inverse, a normal exponentiation an exponentiation. -/
+example : ∀ ctx ∈ [
+    Constraint.eqTerm (multP (mv 1) (mv 2)) neutralP ::
+      kuLog .mult [mv 1, mv 2] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) ::
+      Constraint.eqTerm (multP (mv 1) (mv 2)) (expP g (mv 0)) :: kuLog .mult [mv 1, mv 2] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) ::
+      Constraint.eqTerm (invP (mv 0)) (multP (mv 1) (mv 2)) ::
+      kuLog .mult [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (invP (mv 1)) oneP :: kuLog .inv [mv 1] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) ::
+      Constraint.eqTerm (expP (mv 1) (mv 2)) (invP (mv 0)) :: kuLog .exp [mv 1, mv 2] ⟨1⟩],
+    closing ctx = ["kuCancels"] := by decide +kernel
+
+/-- A construction that concludes a pair is closed by normal construction's pattern too. -/
+example : closing (Constraint.eqTerm (multP (mv 1) (mv 2)) (pairP (mv 3) (mv 4)) ::
+    kuLog .mult [mv 1, mv 2] ⟨1⟩) = ["kuOffLayer", "kuCancels"] := by decide +kernel
+
+/-- **Not a construction that may conclude an application of its symbol**: `ku_exp` equated
+with `'g'^~?0`, `ku_mult` with a product or with a metavariable without a sort, and `ku_inv`
+with `inv(?0)`. -/
+example : ∀ ctx ∈ [
+    .termCondition (.isFresh (mv 0)) ::
+      Constraint.eqTerm (expP (mv 1) (mv 2)) (expP g (mv 0)) :: kuLog .exp [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (multP (mv 1) (mv 2)) (multP (mv 3) (mv 4)) ::
+      kuLog .mult [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (multP (mv 1) (mv 2)) (mv 0) :: kuLog .mult [mv 1, mv 2] ⟨1⟩,
+    Constraint.eqTerm (invP (mv 1)) (invP (mv 0)) :: kuLog .inv [mv 1] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
 /-! ### In a plan, and on a trace -/
