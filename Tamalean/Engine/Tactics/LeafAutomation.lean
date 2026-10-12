@@ -755,8 +755,18 @@ inductive Outcome where
 
 /-- **Close one leaf** `g : CtxRealized registry dt ctx → False`: clear what a leaf does not use,
 realize it (`realizeLeaf`), and run the closer (`closeRealized`), at the recursion depth
-`leafRecDepth`.  A closed leaf's proof is one auxiliary theorem.  A leaf the closer does not close
-is left realized, as a goal. -/
+`leafRecDepth`.  A closed leaf's proof is one auxiliary theorem, which the kernel checks when it
+is added.  A leaf the closer does not close is left realized, as a goal.
+
+The theorem is closed over the leaf's context with the context's let-variables unfolded
+(`zetaDelta`), which is type-correct whatever they are.  Without it, `mkAuxTheorem` first
+type-checks the proof in the elaborator (`Meta.check`) to find the let-variables it may abstract,
+and that check can cost more than `grind` and the kernel together: it decides the definitional
+equalities of `grind`'s certificates by `Meta.whnf`, which unfolds the carrier's normal form at
+the leaf's atoms.  On the leaf of `unblinded_registered` (`DHExponentProduct`) whose base is
+`DH-neutral`, the type of `grind`'s AC certificate (`Expr.denote ctx e = …`) against the equation
+over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Diffie–Hellman
+group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
 def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← clearForLeaf g
@@ -767,7 +777,7 @@ def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome :=
     match ← closeRealized realized (← cache.attrs.get) with
     | .ok _ =>
         let pf ← instantiateMVars m
-        g.assign (← mkAuxTheorem ty pf)
+        g.assign (← mkAuxTheorem ty pf (zetaDelta := true))
         return .closed
     | .error failure =>
         g.assign m
