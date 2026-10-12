@@ -48,19 +48,16 @@ namespace Tamalean.Examples.DH.Certified
 
 open Tamalean.Core Tamalean.Examples.DH
 
-set_option maxHeartbeats 1000000 in
 /-- `ni_agreement_init`, in the checker's reading over the base model, by plan search. -/
 theorem niAgreementInit_base :
     ModuloTheory.Holds DH.baseRegistry Properties.niAgreementInitFormula := by
   certify
 
-set_option maxHeartbeats 1000000 in
 /-- `ni_agreement_resp`, in the checker's reading over the base model, by plan search. -/
 theorem niAgreementResp_base :
     ModuloTheory.Holds DH.baseRegistry Properties.niAgreementRespFormula := by
   certify
 
-set_option maxHeartbeats 4000000 in
 /-- `i_agreement_init`, in the checker's reading over the base model, by plan search. -/
 theorem iAgreementInit_base :
     ModuloTheory.Holds DH.baseRegistry Properties.iAgreementInitFormula := by
@@ -96,7 +93,6 @@ theorem i_agreement_resp : Properties.iAgreementResp :=
   Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp iAgreementResp_base)
 
-set_option maxHeartbeats 1000000 in
 /-- `forward_secrecy`, in the checker's reading over the base model, by plan search. -/
 theorem forwardSecrecy_base :
     ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by

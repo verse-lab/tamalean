@@ -65,7 +65,6 @@ def table : PosTable protocolSig KeyedOrigin.SF :=
    ((Fact.St_Bob_2, 2), .free), ((Fact.St_Bob_2, 3), .free),
    ((Fact.St_Bob_2, 5), .free)]
 
-set_option maxRecDepth 100000 in
 /-- **The signature analysis passes** for the base model, every part by `decide`. -/
 theorem checked :
     KeyedOrigin.Checked view baseRegistry builtinSymbols axioms protocolRules table where
