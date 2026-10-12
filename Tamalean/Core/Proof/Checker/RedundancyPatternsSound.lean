@@ -28,7 +28,15 @@ criteria come in (`TraceSurgery.lean`):
   out for a step of that rule; the shape reads the term after the context's definitions, and the
   terms its equations equate it with, and is told which terms the context sorts;
 * `ForbiddenPattern.ofPair`, for a criterion on ordered pairs of steps (`PairwiseOrdered`): two
-  named steps of shapes the criterion rules out, at slots the context orders (`ltIdx i j`).
+  named steps of shapes the criterion rules out, at slots the context orders (`ltIdx i j`);
+* `ForbiddenPattern.ofNode`, for a criterion on single steps that reads the argument at a
+  position of the step's rule: the context has a node (`node j n`) of a shape the criterion
+  rules out; the shape reads the node's instance after the context's definitions, and is told
+  which terms the context sorts;
+* `ForbiddenPattern.ofEdge`, for a criterion on two steps one of which reads what the other
+  concluded: the context has an edge (`edge s k t l`) between two named steps whose rules and
+  positions the criterion rules out.  A realized edge is the provider assignment's
+  (`Providers`): the two facts are one, and the source is the earlier step.
 
 Each takes a shape test `bad`, evaluated by the kernel, and the author's proof that no trace
 meeting the criteria has a step (a fact, a pair of steps) of that shape.  `StepMatches` says what
@@ -324,6 +332,86 @@ def ofPair (name : String)
     obtain ⟨h₁, hm₁⟩ := stepMatches_of_holds hreal hc₁
     obtain ⟨h₂, hm₂⟩ := stepMatches_of_holds hreal hc₂
     exact sound hn _ _ h₁ h₂ hlt tv r₁ _ _ r₂ _ _ hbad hm₁ hm₂
+
+/-- **A forbidden node, read after the context's definitions**, for a criterion on single steps
+that reads the argument at a position of the step's rule: a context with a node `bad` accepts,
+under the substitution of the context's definitions and the test of the terms it sorts
+(`resolvedNodeCheck`).  The author proves that no step of a valid trace meeting the criteria
+fires the rule of a node `bad` accepts with a valuation that agrees with the node's instance at
+every parameter, under a substitution `res` that keeps the value of every pattern and a test
+`sorted` of terms valued as fresh names or public constants; those of a realized context are
+such (`resolveN_sound`, `sortedTerms_sound`), and that is what a realized node means. -/
+def ofNode (name : String) (bad : ResolvedNodeShape Sig)
+    (sound : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt → ∀ st ∈ dt,
+      ∀ tv res sorted n,
+      (∀ p : Sig.GTermPattern,
+        registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv)) →
+      (∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+        (registry.theory.normTerm (p.eval tv)).IsConst) →
+      bad res sorted n = true → st.lawfulRule = n.rule →
+      (∀ x ∈ n.rule.rule.params, registry.theory.normTerm (st.valuation x) =
+        registry.theory.normTerm ((n.σ x).eval tv)) → False) :
+    ForbiddenPattern registry NR where
+  name := name
+  check := resolvedNodeCheck registry.theory bad
+  sound {dt} hv hn ctx hchk hreal := by
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
+    have hex := Ctx.expand_holds hv.1 hreal
+    have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hex)
+      ((ctxDefs registry.theory ctx.expand).length + 1) p
+    have hsorted : ∀ p, (((sortedTerms ctx).map fun p =>
+          resolveN (ctxDefs registry.theory ctx.expand)
+            ((ctxDefs registry.theory ctx.expand).length + 1) p).contains p) = true →
+        (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+          (registry.theory.normTerm (p.eval tv)).IsConst := by
+      intro p hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp hp)
+      rw [hres q]
+      exact sortedTerms_sound hreal q hq
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | node j n =>
+        obtain ⟨h, hrule, hparams⟩ := hreal _ hc
+        exact sound hv hn _ (List.getElem_mem h) tv _ _ n hres hsorted hb hrule hparams
+    | _ => simp at hb
+
+/-- **A forbidden edge**, for a criterion on two steps one of which reads what the other
+concluded: a context with an edge between two steps it names, whose rules and positions `bad`
+accepts (`edgeCheck`).  The author proves that no trace meeting the criteria has an earlier and
+a later step of such rules with one fact at the conclusion position of the first and at the
+premise position of the second; a realized edge says that of its two steps. -/
+def ofEdge (name : String) (bad : EdgeShape Sig)
+    (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ (k₁ k₂ : Nat) (h₁ : k₁ < dt.length)
+      (h₂ : k₂ < dt.length), k₁ < k₂ → ∀ k l f,
+      bad (dt[k₁].lawfulRule, k) (dt[k₂].lawfulRule, l) = true →
+      dt[k₁].conclusion? k = some f → dt[k₂].premise? l = some f → False) :
+    ForbiddenPattern registry NR where
+  name := name
+  check := edgeCheck bad
+  sound {dt} hv hn ctx hchk hreal := by
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | edge s k t l =>
+        obtain ⟨c₁, hc₁, hb₁⟩ := List.any_eq_true.mp hb
+        cases c₁ with
+        | ruleAt r₁ s' =>
+            simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at hb₁
+            obtain ⟨rfl, c₂, hc₂, hb₂⟩ := hb₁
+            cases c₂ with
+            | ruleAt r₂ t' =>
+                simp only [Bool.and_eq_true, beq_iff_eq] at hb₂
+                obtain ⟨rfl, hbad⟩ := hb₂
+                obtain ⟨f, hlt, hcf, hpf, -⟩ := hreal _ hc
+                obtain ⟨h₁, hr₁⟩ := hreal _ hc₁
+                obtain ⟨h₂, hr₂⟩ := hreal _ hc₂
+                obtain ⟨_, hcf⟩ := GDetailedTrace.conclusion?_eq_some.mp hcf
+                obtain ⟨_, hpf⟩ := GDetailedTrace.premise?_eq_some.mp hpf
+                exact sound hn _ _ h₁ h₂ hlt k l f (by rw [hr₁, hr₂]; exact hbad) hcf hpf
+            | _ => simp at hb₂
+        | _ => simp at hb₁
+    | _ => simp at hb
 
 end ForbiddenPattern
 
