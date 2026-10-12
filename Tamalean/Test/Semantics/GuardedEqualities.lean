@@ -80,12 +80,10 @@ example : ((NNFFormula.or (.or (.atom false (.action (.ProtoAction .Secret [mv 0
       NNFFormula S).negGuard ⟨1⟩, (stepHonest.toNNF true).timeGuarded) = (false, true) := by
   decide
 
-set_option maxRecDepth 8000 in
 theorem secret_step_honest :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
   certify
 
-set_option maxRecDepth 8000 in
 set_option maxHeartbeats 1000000 in
 /-- An exists-trace lemma: `Ex A B s #i #j. Secret(A, B, s) @ #i & #j = #i & Honest(A) @ #j`. -/
 theorem step_honest_exists : ModuloTheory.Sat registry
@@ -116,7 +114,6 @@ example : ModuloTheory.Sat registry stepUnrevealed ↔
     ModuloTheory.SatNonRedundant registry stepUnrevealed :=
   ModuloTheory.sat_iff_satNonRedundant (by decide)
 
-set_option maxRecDepth 8000 in
 /-- A time point bound further out counts as guarded: `#j`, guarded here by its action too. -/
 theorem secret_honest_later :
     tamarinProperty
@@ -130,7 +127,6 @@ example : (tamarinFormula
     All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) :
     TraceFormula S).bridgeableB = true := by decide
 
-set_option maxRecDepth 8000 in
 /-- The order of the guard's atoms does not matter between actions and equalities: the actions
 are read first. -/
 theorem secret_step_honest_eq_first :
