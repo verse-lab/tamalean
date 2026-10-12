@@ -2302,9 +2302,9 @@ a model over multiset union declares a sixth on top of them, *union elements*
 (`Builtin.unionCriteria`, `RedundancyUnion.lean`), and a model over Diffie-Hellman
 or xor another, *deconstruction at the first argument of a commutative symbol*
 (`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A model over
-Diffie-Hellman whose rules do not multiply also has *normal deduction*, right after
-normal construction (`Builtin.deductionCriteria`, `RedundancyDeductionCriteria.lean`,
-below). A package
+Diffie-Hellman whose rules pass the multiplication restriction also has *normal
+deduction*, right after normal construction (`Builtin.deductionCriteria`,
+`RedundancyDeductionCriteria.lean`, below). A package
 belongs to what it is about: pairing to implicit pairing, which every model has,
 normal construction and the commutative symbols to Diffie-Hellman and xor, normal
 deduction to Diffie-Hellman, union elements to multiset union.
@@ -2628,21 +2628,23 @@ The frontend emits the requirements for a model over `diffie-hellman`
 (`{registry}NormalDeduction`, by `emitNormalDeduction`), and the kernel decides the
 multiplication restriction, the five symbols and the rules that read `KD` once per
 registry: with the criteria and their evidence that is 0.05 s of the kernel's time for
-`dh_exponent.spthy` and for KEA+ with adversarial key registration of Tamarin's CSF'12
-examples (29 rules with the attacker's), and 0.19 s for STS-MAC, whose signature check is a
-ground equation and which therefore has two registries. A model that fails a check keeps the criteria without normal deduction
+`dh_exponent.spthy`, for `dh_exponent_product.spthy` and for KEA+ with adversarial key
+registration of Tamarin's CSF'12 examples (29 rules with the attacker's), and 0.12 s for
+STS-MAC, whose signature check is a ground equation and which therefore has two
+registries. A model that fails a check keeps the criteria without normal deduction
 (`Builtin.withCommutative`), and with `set_option tamalean.criteriaInfo true` the frontend
 says which of its rules fail the restriction. Of the repository's models over
-Diffie-Hellman, 16 have the criterion, among them the signed Diffie-Hellman example,
-`dh_exponent.spthy` and the two `braces` fixtures, and 8 have not, each by a rule that fails
-the restriction (`Gen` of `dh_exponent_product.spthy`, `L2` of `FbDHG`, `P2` of `FbPrec`,
-and the models the tests write to fail it). The 24 of Tamarin's CSF'12 examples over
-Diffie-Hellman have it.
+Diffie-Hellman, 22 have the criterion, among them the signed Diffie-Hellman example,
+`dh_exponent.spthy`, `dh_exponent_product.spthy` and the two `braces` fixtures, and 9 have
+not, each by a rule that fails the restriction (`P2` of `FbPrec`, which publishes the
+product `'g'^~x * ~y`, and models the tests write to fail it); one more, whose rule reads
+below the head of a ground equation, has it for its registry without the equation only. The
+24 of Tamarin's CSF'12 examples over Diffie-Hellman have it.
 
 What it changes in a search. No plan of the repository's examples and tests changes, for a
 model over Diffie-Hellman or any other (171 plans, 45 attacks and 15 witnesses, as
 `tamalean.certifyStats` logs them), and the kernel checks the certified Diffie-Hellman
-proofs in the time it took (5.3 s). A search that failed can now end: for
+proofs in the time it took (5.2 s). A search that failed can now end: for
 `[Fr(~x)] --[Secret(~x)]-> [Out(h(~x))]` over `diffie-hellman`, the secrecy of `~x` was
 stuck at a leaf that equates `h(~x)^?k` with a fresh name, the end of a chain through
 `d_exp_0`, and is now proved by a plan of 23 nodes, 8 of whose 15 leaves the patterns close
