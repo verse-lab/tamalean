@@ -136,7 +136,6 @@ example {φ : TraceFormula S} (hb : φ.bridgeableB = true) (h : ¬ ModuloTheory.
     ¬ ModuloTheory.HoldsNonRedundant registry φ :=
   (ModuloTheory.not_holds_iff_not_holdsNonRedundant hb).mp h
 
-set_option maxRecDepth 8000 in
 /-- A hand-written statement over the model's non-redundant traces. -/
 theorem running_implies_fresh_nonRedundant :
     ModuloTheory.HoldsNonRedundant registry
@@ -144,7 +143,6 @@ theorem running_implies_fresh_nonRedundant :
         Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- A statement about `KU` over the model's non-redundant traces: the reading in which Tamarin
 proves `first_message_payload`, once the model's criteria are Tamarin's conditions. -/
 theorem first_message_payload_nonRedundant :
@@ -153,7 +151,6 @@ theorem first_message_payload_nonRedundant :
         ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. KU(x) @ #j)) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- Entered over non-redundant traces, the hypothesis `hnonredundant` is in scope. -/
 theorem running_implies_fresh_nonRedundant_steps :
     ModuloTheory.HoldsNonRedundant registry
@@ -214,7 +211,6 @@ example (dt : GDetailedTrace S) :
     userCriteria.NonRedundant dt ↔
       (True ∧ ∀ st ∈ dt, st.lawfulRule ∈ registry.rules) ∧ dt.FreshUnique := Iff.rfl
 
-set_option maxRecDepth 8000 in
 /-- A statement over the user's criteria, by `certify`. -/
 theorem register_fresh_unique_user :
     (tamarinFormula All a b c d n #i #j.
@@ -222,7 +218,6 @@ theorem register_fresh_unique_user :
       |>.HoldsNonRedundant registry userCriteria := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The same, entered over the traces the user's criteria keep: the checker over them takes the
 criteria. -/
 theorem register_fresh_unique_user_steps :
@@ -275,7 +270,6 @@ example (φ : TraceFormula S) :
     ModuloTheory.HoldsNonRedundant registry φ ↔ φ.HoldsNonRedundant registry userCriteria :=
   Iff.rfl
 
-set_option maxRecDepth 8000 in
 /-- A bridgeable lemma, entered by hand: over the traces the declared criteria keep. -/
 theorem register_fresh_unique_declared :
     tamarinProperty
@@ -311,7 +305,6 @@ section AppendNil
 local instance (priority := high) appendNilDeclared : HasRedundancyCriteria registry :=
   ⟨appendNilCriteria⟩
 
-set_option maxRecDepth 8000 in
 /-- The bridge applies: the lemma is refuted over the non-redundant traces. -/
 theorem running_implies_fresh_appendNil :
     tamarinProperty
@@ -321,7 +314,6 @@ theorem running_implies_fresh_appendNil :
   have _hn : appendNilCriteria.NonRedundant _ := hnonredundant
   certify_leaf
 
-set_option maxRecDepth 8000 in
 /-- A statement over the model's non-redundant traces needs no bridge: it is entered over them. -/
 theorem running_implies_fresh_appendNil_explicit :
     ModuloTheory.HoldsNonRedundant registry
@@ -337,7 +329,6 @@ end AppendNil
 
 Over non-redundant traces, through the bridge, whatever the plan needs: the tactic decides. -/
 
-set_option maxRecDepth 8000 in
 /-- A bridgeable lemma, by `certify`: through the bridge, its plan checked over non-redundant
 traces. -/
 theorem running_implies_fresh :
@@ -346,7 +337,6 @@ theorem running_implies_fresh :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The same lemma entered by hand: through the same bridge, with `hnonredundant` in scope. -/
 theorem running_implies_fresh_bridged :
     tamarinProperty
@@ -356,7 +346,6 @@ theorem running_implies_fresh_bridged :
   have _hn := hnonredundant
   certify_leaf
 
-set_option maxRecDepth 8000 in
 /-- The same lemma over normalized traces (`TraceFormula.Holds`): through the bridge from that
 statement (`RedundancyCriteria.holds_iff`). -/
 theorem running_implies_fresh_normalized :
@@ -365,7 +354,6 @@ theorem running_implies_fresh_normalized :
         registry := by
   certify
 
-set_option maxHeartbeats 1000000 in
 /-- A lemma of the Diffie-Hellman model, `ni_agreement_init` over its base model, entered by
 hand: over its non-redundant traces, through the bridge. -/
 theorem dh_ni_agreement_init_bridged :
@@ -466,7 +454,6 @@ example : (tamarinFormula All I R n #i.
     Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds bare := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- Over every trace it is proved as it stands, with no criteria. -/
 theorem running_implies_fresh_bare : (tamarinFormula All I R n #i.
     Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds bare := by

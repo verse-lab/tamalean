@@ -159,7 +159,6 @@ section Declared
 
 local instance (priority := high) declared : HasRedundancyCriteria registry := ⟨criteria⟩
 
-set_option maxRecDepth 8000 in
 /-- **A bridgeable lemma, refuted over the traces without equality checks**: the tactics cross the
 bridge for these criteria, whose elimination changes traces. -/
 theorem running_implies_fresh :
@@ -170,7 +169,6 @@ theorem running_implies_fresh :
   have _hn : criteria.NonRedundant _ := hnonredundant
   certify_leaf
 
-set_option maxRecDepth 8000 in
 /-- The same by `certify`, which crosses the same bridge and has its plan checked over the same
 traces. -/
 theorem running_implies_fresh_certify :
@@ -179,7 +177,6 @@ theorem running_implies_fresh_certify :
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- A hand-written statement over the traces without equality checks… -/
 theorem running_implies_fresh_nonRedundant :
     ModuloTheory.HoldsNonRedundant registry

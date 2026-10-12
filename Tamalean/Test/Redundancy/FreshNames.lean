@@ -283,7 +283,6 @@ private abbrev kuHc : TraceFormula S :=
   .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.concrete (.const "c")])) ⟨0⟩)
     (.exT ⟨1⟩ (.and (.action (.KU (.concrete (.const "c"))) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
-set_option maxRecDepth 8000 in
 /-- **`KU(h('c'))` follows `KU('c')`, over non-redundant traces**: Tamarin's reading of the lemma,
 where no message without a fresh name is deconstructed.  `certify` solves `KU(h('c'))` by the rules
 that log it: the `coerce` branch is closed by `kdFresh`, `pub` and `gen_fresh` by the checker
@@ -292,7 +291,6 @@ that log it: the `coerce` branch is closed by `kdFresh`, `pub` and `gen_fresh` b
 theorem ku_h_c : ModuloTheory.HoldsNonRedundant registry kuHc := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The search's plan, `solveAction [• | • | •]`: where `KU(h('c'))` came from, each case closed
 at once, the `ku_h` one by its premise `KU('c')`, logged before it when its node is added. -/
 example : ModuloTheory.HoldsNonRedundant registry kuHc := by

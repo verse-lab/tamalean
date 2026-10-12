@@ -339,7 +339,6 @@ example : (match Search.eagerSplitMoves registry criteria.checkerData
 
 /-! ## A lemma on `KU`, in Tamarin's reading -/
 
-set_option maxRecDepth 8000 in
 /-- **`KU(<'1', x>) ⇒ KU(x)` over non-redundant traces**: Tamarin's reading of the lemma, where no
 pair is coerced.  `certify` splits the logged pair into its components' `KU`, and the component's
 `KU(x)` contradicts the negated consequent: a plan of one step.  Over every trace the same
@@ -376,7 +375,6 @@ elab (name := guardPlanExactly) "guard_plan_exactly " tags:str* : tactic => do
 -- A check by design, which leaves the goal as it is.
 #allow_unused_tactic! Tamalean.Test.Redundancy.Pairing.guardPlanExactly
 
-set_option maxRecDepth 8000 in
 /-- The search's plan is the split, alone: the component's `KU` contradicts the negated
 consequent, so its one branch closes at once. -/
 example :
@@ -386,7 +384,6 @@ example :
   guard_plan_exactly "kuImplicit"
   certify_leaf
 
-set_option maxRecDepth 8000 in
 /-- **The same lemma with the pair behind a variable**, `KU(p) & p = <'1', x> ⇒ KU(x)`: the search
 splits `KU(p)` as the pair the equation makes it, and that is its whole plan. -/
 theorem ku_pair_component_eq :
@@ -394,7 +391,6 @@ theorem ku_pair_component_eq :
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   certify
 
-set_option maxRecDepth 8000 in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
@@ -408,14 +404,12 @@ theorem ku_pair_component_before :
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The same lemma over a multiset model's non-redundant traces, by the same one split. -/
 theorem mset_ku_pair_component :
     ModuloTheory.HoldsNonRedundant Tamalean.Test.Frontend.Builtins.FbMset.registry
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- …and over a ground-equation model's. -/
 theorem ground_ku_pair_component :
     ModuloTheory.HoldsNonRedundant Tamalean.Test.Frontend.GroundEquations.GrPair.registry
@@ -436,7 +430,6 @@ not apply to it: its formula mentions `KU`.
 trace with `certify_all_traces`.
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
 -- search (`Tamalean/Test/FullAttacker/Frontend.lean`).

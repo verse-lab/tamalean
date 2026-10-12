@@ -202,14 +202,12 @@ example : (normalEliminate registry inT (registry.traceOf rebuilt)).map (·.lawf
 private abbrev kuPair : TraceFormula S :=
   tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j
 
-set_option maxRecDepth 8000 in
 /-- **`KU(<'1', x>) ⇒ KU(x)` over the non-redundant traces of a DH model**: no construction
 cancels to the pair, so the logged pair splits into its components' `KU`, and the component's
 contradicts the negated consequent: a plan of one step, as for MinimalPSK (`Pairing`). -/
 theorem ku_pair_component : ModuloTheory.HoldsNonRedundant registry kuPair := by
   certify
 
-set_option maxRecDepth 8000 in
 example : ModuloTheory.HoldsNonRedundant registry kuPair := by
   refute_enter
   guard_plan_exactly "kuImplicit"
@@ -330,12 +328,10 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 private abbrev kuPair : TraceFormula S :=
   tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j
 
-set_option maxRecDepth 8000 in
 /-- **`KU(<'1', x>) ⇒ KU(x)` over the non-redundant traces of an xor model**, in one split. -/
 theorem ku_pair_component : ModuloTheory.HoldsNonRedundant registry kuPair := by
   certify
 
-set_option maxRecDepth 8000 in
 example : ModuloTheory.HoldsNonRedundant registry kuPair := by
   refute_enter
   guard_plan_exactly "kuImplicit"

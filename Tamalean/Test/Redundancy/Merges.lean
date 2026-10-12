@@ -302,7 +302,6 @@ example : (Search.mergeMoves registry criteria.checkerData kdDefCtx.tail).isEmpt
 
 /-! ## Tamarin's N5↑, read as a lemma -/
 
-set_option maxRecDepth 8000 in
 /-- **A `KU` is logged once, over non-redundant traces**: Tamarin's reading of the lemma, where the
 attacker derives each `KU` fact once.  `certify` merges the two loggings, and the equality of
 their slots contradicts the negated consequent: a plan of one step. -/
@@ -311,7 +310,6 @@ theorem ku_once :
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The search's plan is the merge, alone. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
@@ -334,7 +332,6 @@ not apply to it: its formula mentions `KU`.
 trace with `certify_all_traces`.
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
 -- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
@@ -376,7 +373,6 @@ constraints: #0 ≠ #1
 traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
 -- search (`Tamalean/Test/FullAttacker/Frontend.lean`).

@@ -301,7 +301,6 @@ the union he received. -/
 theorem element_before_union_every_trace : ¬ Lemmas.element_before_union := by
   witness Traces.coerced
 
-set_option maxRecDepth 8000 in
 /-- **Over the model's non-redundant traces it holds**: Tamarin's reading, and `certify` proves
 it.  The step that logged `Sent(a, b)` is `R`, so `a` is a fresh name; the split of the logged
 union adds the logged `KU(a)` before it, which contradicts the negated consequent. -/
@@ -321,7 +320,6 @@ need that split, and the plan does not keep it.
 info: certify: plan of 3 nodes, 1 leaf, closed in Lean's context, 1 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 example :
     ModuloTheory.HoldsNonRedundant registry
@@ -329,7 +327,6 @@ example :
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The same proof, step by step. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
@@ -348,7 +345,6 @@ private def publicFormula : TraceFormula S :=
 example : Lemmas.public_element_before_union =
     ModuloTheory.Holds registry.withDestructorConstructions publicFormula := rfl
 
-set_option maxRecDepth 8000 in
 /-- The public element too, which needs no sort from the rule: the first split gives it. -/
 theorem public_element_before_union :
     ModuloTheory.HoldsNonRedundant registry
@@ -356,7 +352,6 @@ theorem public_element_before_union :
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU("c") @ #j & #j < #i) := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The other fresh element. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
@@ -436,7 +431,6 @@ example : Witness.nonRedundantB registry criteria.checkerData Traces.coerced = t
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the criteria keep it, and `certify` has one for the built-in criteria without normal construction alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include union elements (a model over multiset union), which that check does not decide.
 -/
 #guard_msgs (substring := true) in
-set_option maxRecDepth 8000 in
 example :
     ¬ ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All a b #k #i.
@@ -524,7 +518,6 @@ error: certify: stuck: the leaf is not solved, and the search has no move for th
   outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`); the model has an equational builtin; the criteria are not the four built-in ones
 -/
 #guard_msgs (substring := true) in
-set_option maxRecDepth 8000 in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x y #i. KU(mun(x, y)) @ #i ==> Ex #j. KU(x) @ #j & #j < #i) := by
