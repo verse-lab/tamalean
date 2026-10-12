@@ -33,6 +33,18 @@ normalized to a term that is no longer an application of a symbol of the theory 
   The replacement concludes what the step concluded, logs only `KU` actions, and has no
   construction at all, so the trace stays valid with the same `kuFreeLabels`
   (`normalEliminate_valid`) and meets the criterion (`normalEliminate_criterion`).
+* **The checker hook**: the forbidden pattern `kuOffLayer` (`ForbiddenPattern.ofLoggedResolved`):
+  a context that names a step of the construction rule of a symbol of the theory and logs at its
+  slot the `KU` of a term off the theory's layer.  An attacker's step records no conclusion; a
+  construction logs the `KU` of the term it concludes, so the pattern reads that action, after
+  the context's definitions, and the terms the context's equations equate the logged term with.
+  A term is off the layer under every valuation when the context sorts it (a fresh name, a public
+  constant), when it is an application of a constructor outside the theory, whose root the
+  carrier keeps off the layer, or when it is closed with a normal form off the layer
+  (`offLayerPattern`).  An application of a symbol of the theory to open terms may normalize to
+  anything, and is not such a term.  Under Diffie-Hellman the cases "`KU(~x)` by `ku_exp`, by
+  `ku_mult`, by `ku_inv`" of a fresh name have that shape, and the checker over non-redundant
+  traces closes them.
 * **What it needs of a registry** (`NormalConstruction.Requirements`): the default attacker
   followed by protocol rules, fresh names from `fr` alone, `coerce`, a symbol predicate `inT`
   whose symbols are constructors that are not argument-wise and have the theory's deconstruction
@@ -249,6 +261,13 @@ theorem construction_label_isKU : ∀ a ∈ st.label, a.isKU = true := by
     List.mem_singleton] at ha
   subst ha
   simp [evalT_actKU, GAction.isKU]
+
+/-- …the `KU` of the term it concludes, and nothing else… -/
+theorem construction_mem_label {a : GAction Sig} :
+    a ∈ st.label ↔
+      a = GAction.KU (st.theory.normTerm (.func g (constructionArgs st.valuation g))) := by
+  rw [GStep.label, hr]
+  simp [AttackerRules.kuApplyRule, evalT_actKU, constructionArgs, Function.comp_def]
 
 /-- …and has the premise `KU` of each normalized argument. -/
 theorem construction_mem_premise {k : Nat} (hk : k < Sig.funArity g) :
@@ -945,11 +964,90 @@ theorem normalEliminate_criterion {dt : GDetailedTrace Sig} (htr : registry.Deta
 
 end Eliminate
 
+/-! ## The forbidden pattern `kuOffLayer` -/
+
+section Pattern
+
+variable (inT : Sig.FunSym → Bool)
+
+/-- The rule is the construction rule of a symbol of the theory. -/
+def theoryConstructionRule (r : GLawfulProtocolRule Sig) : Bool :=
+  match r.rule.conclusions with
+  | [.KU (.func g _)] => inT g && decide (r.rule = AttackerRules.kuApplyRule Sig g)
+  | _ => false
+
+variable {inT} in
+theorem theoryConstructionRule_spec {r : GLawfulProtocolRule Sig}
+    (h : theoryConstructionRule inT r = true) :
+    ∃ g, inT g = true ∧ r.rule = AttackerRules.kuApplyRule Sig g := by
+  unfold theoryConstructionRule at h
+  split at h
+  · rename_i g _ _
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    exact ⟨g, h⟩
+  · cases h
+
+/-- **The pattern denotes a term off the theory's layer**, under every valuation that realizes
+the context: a term the context sorts, which stands for a fresh name or a public constant; an
+application of a constructor outside the theory, whose root the carrier keeps off the layer
+(`GTheory.OffLayerRoots`); or a closed term whose normal form is off the layer.  An application
+of a symbol of the theory may normalize to anything, and so may an application of a destructor
+and a metavariable without a sort. -/
+def offLayerPattern (T : GTheory Sig) : ForbiddenPattern.SortedTermShape Sig := fun sorted p =>
+  sorted p || match p with
+    | .func f _ => !Sig.isDestructor f && !inT f
+    | .concrete t => !onLayer inT (T.normTerm t)
+    | .metaVar _ => false
+
+/-- A pattern `offLayerPattern` accepts is valued off the layer, under a test `sorted` of terms
+valued as fresh names or public constants. -/
+theorem offLayerPattern_sound {registry : GRuleRegistry Sig}
+    (hn : NormalConstruction.Requirements registry) {tv : Sig.TermValuation}
+    {sorted : Sig.GTermPattern → Bool}
+    (hsorted : ∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (p.eval tv)).IsConst)
+    {p : Sig.GTermPattern} (h : offLayerPattern hn.inT registry.theory sorted p = true) :
+    onLayer hn.inT (registry.theory.normTerm (p.eval tv)) = false := by
+  simp only [offLayerPattern, Bool.or_eq_true] at h
+  rcases h with h | h
+  · cases hN : registry.theory.normTerm (p.eval tv) with
+    | fresh _ => rfl
+    | const _ => rfl
+    | func f args =>
+        have := hsorted p h
+        rw [hN] at this
+        simp [GTerm.IsFresh, GTerm.IsConst] at this
+  · cases p with
+    | func f as =>
+        simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
+        exact (hn.roots f h.1 h.2 _).1
+    | concrete t => simpa using h
+    | metaVar _ => simp at h
+
+/-- **The forbidden pattern `kuOffLayer`**: a context that names a step of the construction rule
+of a symbol of the theory and logs at its slot the `KU` of a term off the theory's layer
+(`offLayerPattern`), read after the context's definitions, or of a term that one of its
+equations equates with such a term.  A construction logs the `KU` of the term it concludes, which
+is on the layer on every trace the criterion keeps. -/
+def kuOffLayer {registry : GRuleRegistry Sig} (hn : NormalConstruction.Requirements registry)
+    (Pre : GDetailedTrace Sig → Prop) :
+    ForbiddenPattern registry fun dt => Pre dt ∧ normalConstructionCriterion hn.inT dt :=
+  ForbiddenPattern.ofLoggedResolved "kuOffLayer" (theoryConstructionRule hn.inT)
+    (offLayerPattern hn.inT registry.theory)
+    fun h st hst tv _ _ hsorted hrule hbad hlog => by
+      obtain ⟨g, hg, hr⟩ := theoryConstructionRule_spec hrule
+      have hon := h.2 st hst g hg hr _ ((construction_mem_conclusion hr).mpr rfl)
+      rw [construction_mem_label hr, GAction.KU.injEq] at hlog
+      rw [← hlog, offLayerPattern_sound hn hsorted hbad] at hon
+      cases hon
+
+end Pattern
+
 /-! ## The package -/
 
 /-- **The normal-construction criterion as a redundancy criterion**, for the theory symbols of a
 registry that passes its requirements, as the first criterion: its elimination has nothing
-earlier to keep. -/
+earlier to keep.  Its forbidden pattern is `kuOffLayer`. -/
 def normalConstruction (registry : GRuleRegistry Sig) (hn : NormalConstruction.Requirements registry) :
     RedundancyStep registry (fun _ => True) where
   criterion := normalConstructionCriterion hn.inT
@@ -958,6 +1056,7 @@ def normalConstruction (registry : GRuleRegistry Sig) (hn : NormalConstruction.R
   establishes _ hv _ := normalEliminate_criterion hn hv.1
   preserves _ _ _ := trivial
   labels dt _ _ := kuFreeLabels_normalEliminate hn dt
+  patterns := [kuOffLayer hn _]
 
 /-! ## How it composes with pairing -/
 

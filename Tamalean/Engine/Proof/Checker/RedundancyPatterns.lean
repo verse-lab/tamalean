@@ -23,6 +23,12 @@ applies it where its test needs it.  A shape of facts is read the same way
 it records as a conclusion of a step, and is also told which metavariables the context makes
 public constants (`constMetas`), which stand for no fresh name.
 
+An attacker's step records no conclusion: what a context has of one is its rule, its premises and
+the `KU` it logs, which stands next to its node.  A shape of the term such a step logs is read
+off that action (`SortedTermShape`, checked by `resolvedLogCheck`), after the context's
+definitions, and off the terms its equations equate the logged term with; it is told which terms
+the context sorts (`sortedTerms`), which stand for a fresh name or a public constant.
+
 The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 -/
 
@@ -94,6 +100,48 @@ def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx
   ex.any fun c => match c with
     | .factInState F _ | .conclusionAt F _ =>
         bad (fun p => resolveN defs.get (defs.get.length + 1) p) (fun m => pub.get.contains m) F
+    | _ => false
+
+/-- The terms whose `KU` a context logs at slot `j` (`KU t @ #j` observed). -/
+def loggedKUAt (ctx : Ctx Sig) (j : TimeMetaId) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .formula (.atom true (.action (.KU t) s)) => if s = j then some t else none
+    | _ => none
+
+/-- The terms a context sorts: those with a condition `isFresh` or `isConst`, each of which
+stands for a fresh name or for a public constant. -/
+def sortedTerms (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .termCondition (.isFresh p) => some p
+    | .termCondition (.isConst p) => some p
+    | _ => none
+
+/-- A shape of terms read after a context's definitions: it is given the test of the terms the
+context sorts, which stand for a fresh name or a public constant. -/
+abbrev SortedTermShape (Sig : GProtocolSignature) :=
+  (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool
+
+/-- **The check of a forbidden logged term read after the context's definitions**: the context's
+expansion names a step (`ruleAt r j`) of a rule `rule` accepts, and logs at its slot the `KU` of
+a term (`KU t @ #j`) that `bad` accepts after the substitution of the context's definitions, or
+that a positive equation of the context (`ctxEqPairs`) equates with a term `bad` accepts, both
+sides after the substitution.  `bad` is given the test of the terms the context sorts
+(`sortedTerms`), after the substitution too.  The definitions are computed for a step of such a
+rule that logs a `KU` only, and once. -/
+def resolvedLogCheck (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
+    (bad : SortedTermShape Sig) (ctx : Ctx Sig) : Bool :=
+  let ex := ctx.expand
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
+  let res := fun p => resolveN defs.get (defs.get.length + 1) p
+  let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ex).map res
+  let eqs : Thunk (List (Sig.GTermPattern × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => (ctxEqPairs T ex).map fun e => (res e.1, res e.2)
+  let off := fun p => bad (fun q => sorted.get.contains q) p
+  ex.any fun c => match c with
+    | .ruleAt r j =>
+        rule r && (loggedKUAt ex j).any fun t =>
+          off (res t) || eqs.get.any fun e =>
+            (decide (e.1 = res t) && off e.2) || (decide (e.2 = res t) && off e.1)
     | _ => false
 
 end ForbiddenPattern
