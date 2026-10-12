@@ -26,7 +26,11 @@ records the group of exponents:
    a solution, closed in Lean's context by the coefficients of the Diffie–Hellman group's lemma
    set: a fresh name equal to a product of two names, or to the inverse of one, and
    `~x·~y = ~x·~z` for distinct `~y`, `~z`;
-5. the axioms of the soundness theorems and of the group's law.
+5. **a metavariable that leaves the context stays taken**: the case of a solution drops the
+   equation, and with it a metavariable that occurs nowhere else; the plan checker carries the
+   supply of new names down the plan, so a reduction after it takes its new metavariable above
+   that one, and the plan is in the extending form;
+6. the axioms of the soundness theorems and of the group's law.
 -/
 
 namespace Tamalean.Test.Checker.SolveFor
@@ -164,8 +168,9 @@ end Reduction
 section Search
 
 /-- The move, if it is a solution, with its cases. -/
-private def asSolution : Reduction S × List (Ctx S) → Option (Pat × Pat × Nat × Pat × List (Ctx S))
-  | (.solveFor l r x t, cases) => some (l, r, x.val, t, cases)
+private def asSolution :
+    Reduction S × List (Supply × Ctx S) → Option (Pat × Pat × Nat × Pat × List (Ctx S))
+  | (.solveFor l r x t, cases) => some (l, r, x.val, t, caseCtxs cases)
   | _ => none
 
 -- the newest unsorted metavariable is `?3`, with coefficient `-1`: its solution, read off the
@@ -259,7 +264,87 @@ example (dt : GDetailedTrace S) :
 
 end Proofs
 
-/-! ## 5. Axioms -/
+/-! ## 5. A metavariable that leaves the context stays taken -/
+
+section Supply
+
+/-- `∃ x. x = ?0`, with its bound variable named `?2`. -/
+private def someEq : NNFFormula S := .exM .msg ⟨2⟩ (.atom true (.mEq (mv 2) (mv 0)))
+
+/-- `?0·?9 = ?1·?9` next to the existential: `?9` occurs in the equation only. -/
+private def dropping : Ctx S :=
+  [.formula someEq, eq (multP (mv 0) (mv 9)) (multP (mv 1) (mv 9))]
+
+/-- The solution `?0 = ?1`. -/
+private def solve : Reduction S :=
+  .solveFor (multP (mv 0) (mv 9)) (multP (mv 1) (mv 9)) ⟨0⟩ (mv 1)
+
+/-- Its case: the equation is gone, and `?9` with it. -/
+private def solved : Ctx S := [eq (mv 0) (mv 1), .formula someEq]
+
+/-- The supply a plan on the context starts from, its ceilings: the metavariables up to `?9`. -/
+example : Supply.ofCtx dropping = ⟨10, 0⟩ := by decide +kernel
+
+/-- **The case keeps the supply.**  Its own ceilings are lower: a scan of it would give `?3` for
+the next metavariable. -/
+example : checkReductionFrom registry [] (Supply.ofCtx dropping) dropping solve =
+    some [(⟨10, 0⟩, solved)] := by decide +kernel
+
+example : Supply.ofCtx solved = ⟨3, 0⟩ := by decide +kernel
+
+/-- The plan: the solution, then the existential opened, then a leaf in Lean's context. -/
+private def droppingPlan : LeafPlan S :=
+  .reduce solve [.reduce (.openExistsMsg someEq) [.leaf .lean]]
+
+/-- Its leaf: the existential is opened at `?10`, the supply's next, above `?9`. -/
+private def droppingLeaf : Ctx S := .formula (.atom true (.mEq (mv 10) (mv 0))) :: solved
+
+/-- **Down a plan, a metavariable that left the context is not taken again.** -/
+example : checkLeafPlan registry [] (RedundancyCriteria.none (registry := registry)).checkerData
+    dropping droppingPlan = some [droppingLeaf] := by decide +kernel
+
+/-- On the case by itself, as a step tactic checks a reduction, the supply is the case's
+ceilings, and the existential is opened at `?3`. -/
+example : checkReduction registry [] solved (.openExistsMsg someEq) =
+    some [.formula (.atom true (.mEq (mv 3) (mv 0))) :: solved] := by decide +kernel
+
+-- the search goes to the case with the case's supply, and takes its next move from it, as the
+-- plan checker will: the existential opened at `?10`
+#guard (Search.acceptedMoves registry [] {} solved {} ⟨10, 0⟩).head?.map (·.2) ==
+  some [(⟨11, 0⟩, droppingLeaf)]
+
+/-- **The plan is in the extending form**, with the solution in it: valuations under which the
+context holds extend to valuations under which the leaf holds, and the two agree on every
+metavariable below the context's ceiling, on `?9` too, which the leaf does not mention. -/
+example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt)
+    {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π)
+    {tv : S.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ dropping, x.holds registry dt tv iv π) :
+    ∃ tv' iv', (∀ m : TermMetaId, m.val < 10 → tv' m = tv m) ∧
+      ∀ x ∈ droppingLeaf, x.holds registry dt tv' iv' π := by
+  obtain ⟨leaf, hleaf, tv', iv', htv, -, h⟩ :=
+    checkLeafPlan_extends_all registry [] (by simp) (by simp) hv hπ (plan := droppingPlan)
+      (ctx := dropping) (leaves := [droppingLeaf]) (by decide +kernel) henv
+  rw [List.mem_singleton] at hleaf
+  subst hleaf
+  have hceil : ctxTermCeil dropping = 10 := by decide +kernel
+  exact ⟨tv', iv', fun m hm => htv m (hceil ▸ hm), h⟩
+
+end Supply
+
+/-! ## 6. Axioms -/
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms solveFor_extends
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_extends_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkLeafPlan_extends_all
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,

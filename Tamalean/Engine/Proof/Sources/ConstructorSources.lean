@@ -155,24 +155,24 @@ def positionCase (rules : List Nat) (op t : Sig.GTermPattern) (ceil : Nat)
 `t`. -/
 def compoundKDCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (t : Sig.GTermPattern) (ctx : Ctx Sig) : List (FactSourceCase Sig) :=
+    (t : Sig.GTermPattern) (next : Supply) : List (FactSourceCase Sig) :=
   let rules := moveRules registry axioms
   registry.rules.flatMap fun lr =>
     lr.rule.conclusions.flatMap fun fp =>
       match fp with
       | .Out op =>
           (collectSub (keyedMovesOf (Sig := Sig) axioms) op).filterMap
-            (positionCase rules op t (ctxTermCeil ctx))
+            (positionCase rules op t next.term)
       | _ => []
 
 /-- **The cases of `KU(f(args))`**: constructed from the arguments, or extracted. -/
 def compoundKUCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (f : Sig.FunSym) (args : List Sig.GTermPattern) (ctx : Ctx Sig) :
+    (f : Sig.FunSym) (args : List Sig.GTermPattern) (next : Supply) :
     List (FactSourceCase Sig) :=
   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
     derivation := some .construct }
-    :: compoundKDCases registry axioms (.func f args) ctx
+    :: compoundKDCases registry axioms (.func f args) next
 
 /-- A variable position carries the atomicity flag; other positions pass. -/
 def varAtomic (atomic : TermMetaId → Bool) : Sig.GTermPattern → Bool

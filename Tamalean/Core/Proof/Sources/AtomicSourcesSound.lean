@@ -200,7 +200,7 @@ theorem honestFresh_KU_source_KD_or_super {registry : GRuleRegistry Sig}
 theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)
     (hwf : registry.frFromFresh) (hfs : registry.theory.FreshSafe) (t : Sig.GTermPattern) :
     (honestFreshKURefined registry hstd hwf hfs t).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   simp only [honestFreshKUAlternatives] at hcases
   cases hslot : honestFreshSlot? t ctx with
   | none => rw [hslot] at hcases; simp at hcases
@@ -217,7 +217,7 @@ theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List S
       have hKD := honestFresh_KU_source_KD hstd hwf htr hfu hpre huse hKU' hfs
       refine ⟨{ description := "honest fresh value learned via KD",
                 ingredientFacts := [.KD t], derivation := some .lift }, by simp, ?_⟩
-      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv
+      refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext
         (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
       intro G hG
       simp only [List.mem_singleton] at hG

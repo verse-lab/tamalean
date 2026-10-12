@@ -189,12 +189,14 @@ What this is, and is not:
   ends out of fuel. The search splits each side of an equation once per path;
 - **the case of `solveFor` may lack a metavariable of its context**: one that
   occurs only in the equation and cancels there (`?0·?9 = ?1·?9` gives
-  `?0 = ?1`). The case says what the context says of the same valuation, which
-  is what a refutation needs. But a later reduction takes its new
-  metavariables from the case's ceiling, and may take `?9` again: the case is
-  in the form that extends the valuation only where it keeps the term ceiling
-  (`solveFor_extends`), and the plan checker's theorem in that form is about
-  the plans with no `solveFor` (`checkLeafPlan_extends`);
+  `?0 = ?1`). The case says what the context says of the same valuation
+  (`solveFor_extends`). Down a plan the name stays taken: the plan checker
+  carries the supply of new names from the root, which only grows, so a later
+  reduction takes its new metavariables above `?9`, and the plan checker's
+  theorem in the form that extends the valuation is about every plan
+  (`checkLeafPlan_extends`). A step tactic checks one reduction on a context
+  by itself, from the context's ceilings: on the case alone `?9` is free
+  again (`Tamalean/Test/Checker/SolveFor.lean` has both);
 - **equations between exponents are solved only for a variable of
   coefficient `1` or `-1`**. The other linear moves over the integers (a
   change of variables for other coefficients, a root `z^g = d^g`) are not

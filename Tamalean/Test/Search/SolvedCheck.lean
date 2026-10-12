@@ -257,7 +257,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
       if leafCloses registry ctx then ([], true) else
       match acceptedMoves registry DefaultSources.sources D ctx memo with
       | (r, [c]) :: _ =>
-          let rest := movesFrom n c (memo.update registry DefaultSources.sources ctx r)
+          let rest := movesFrom n c.2 (memo.update registry DefaultSources.sources ctx r)
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 

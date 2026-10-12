@@ -839,11 +839,12 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {next : Supply} (hnext : next.Bounds ctx)
     {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     {val : Sig.TermValuation} {σ' : TermMetaId → Sig.GTermPattern}
     (hcompose : ∀ id, registry.theory.normTerm ((σ' id).eval
-      (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
+      (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩ else tv id2))
       = val id)
     {op : Sig.GTermPattern} {kpats : List Sig.GTermPattern} {o : Sig.GTerm}
     {keys : List Sig.GTerm}
@@ -853,24 +854,24 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     (hkeys : ∀ k ∈ keys, ReachableFactBefore registry dt (iv querySlot) (GFact.KU k))
     (desc : String) {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
     (heqs : ∀ e ∈ eqs, registry.theory.TermEq
-      (e.1.eval (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+      (e.1.eval (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
         else tv id2))
-      (e.2.eval (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+      (e.2.eval (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
         else tv id2)))
     (d : Option DerivationShape) :
     CtxRealized registry dt
       (({ description := desc
           ingredientFacts := .Out (op.subst σ') :: kpats.map (fun k => .KU (k.subst σ'))
           equations := eqs
-          derivation := d } : FactSourceCase Sig).materialize querySlot ctx) := by
-  refine FactSourceCase.realized_of_reachable_eqs _ tv iv hπ henv hq
-    (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2)
+          derivation := d } : FactSourceCase Sig).materialize querySlot next.slot ctx) := by
+  refine FactSourceCase.realized_of_reachable_eqs _ tv iv hπ henv hnext hq
+    (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩ else tv id2)
     (fun c hc id hid => by
-      show (if ctxTermCeil ctx ≤ id.val then val ⟨id.val - ctxTermCeil ctx⟩ else tv id) = tv id
-      rw [ite_eq_right (by have := le_ctxTermCeil_of_mem hc hid; omega)]) ?_ heqs
+      show (if next.term ≤ id.val then val ⟨id.val - next.term⟩ else tv id) = tv id
+      rw [ite_eq_right (by have := hnext.term_lt hc hid; omega)]) ?_ heqs
   have hbridge : ∀ x : Sig.GTermPattern, ok x = true →
       registry.theory.normTerm ((x.subst σ').eval
-        (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+        (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
           else tv id2)) = x.eval val := by
     intro x hx
     rw [GTermPattern.eval_subst, hlaw.normTerm_eval _ x hx]
@@ -879,7 +880,7 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
   rcases List.mem_cons.mp hF with rfl | hF'
   · -- the anchor output
     have hfact : (GFactPattern.Out (op.subst σ')).evalT registry.theory
-        (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+        (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
           else tv id2) = GFact.Out o := by
       rw [GFactPattern.evalT, registry.theory.normFact_eq]
       simp only [GFactPattern.eval, GFact.mapTerms]
@@ -890,7 +891,7 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     rw [List.mem_map] at hF'
     obtain ⟨kpat, hkmem, rfl⟩ := hF'
     have hfact : (GFactPattern.KU (kpat.subst σ')).evalT registry.theory
-        (fun id2 => if ctxTermCeil ctx ≤ id2.val then val ⟨id2.val - ctxTermCeil ctx⟩
+        (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
           else tv id2) = GFact.KU (kpat.eval val) := by
       rw [GFactPattern.evalT, registry.theory.normFact_eq]
       simp only [GFactPattern.eval, GFact.mapTerms]
@@ -939,6 +940,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, Constraint.holds registry dt tv iv π c)
+    {next : Supply} (hnext : next.Bounds ctx)
     {slot : TimeMetaId} {R : GLawfulProtocolRule Sig}
     (hguard : honestFreshSlotRule? t ctx = some (slot, R))
     (hpinok : pinPatternOK ok R slot ctx = true)
@@ -946,8 +948,8 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     {b : Nat} (hble : b ≤ iv querySlot)
     {state : GState Sig} (hpre : GSteps registry initialState (dt.take b) state)
     (hKD : (GFactPattern.KD t).evalT registry.theory tv ∈ state) :
-    ∃ sourceCase ∈ freshKDCases registry axioms t R slot ctx shape,
-      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ freshKDCases registry axioms t R slot next ctx shape,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   have hKD' : GFact.KD (t.eval fun m => registry.theory.normTerm (tv m)) ∈ state := by
     rw [hlaw.factEvalT tv (.KD t) (by simpa using hokt)] at hKD
     simpa [GFactPattern.eval] using hKD
@@ -965,8 +967,8 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     rw [hruleEq]
     exact AtomicSources.ne_genFresh_of_isGenFreshRule_false hgfR
   -- t's metavariables are context metavariables
-  have htmetas : ∀ id ∈ t.metas, id.val < ctxTermCeil ctx := fun id hid =>
-    le_ctxTermCeil_of_mem hfrC (by simpa [Constraint.termMetas] using hid)
+  have htmetas : ∀ id ∈ t.metas, id.val < next.term := fun id hid =>
+    hnext.term_lt hfrC (by simpa [Constraint.termMetas] using hid)
   -- the keyed provenance, at the analysis bound, then weakened below the query slot
   obtain ⟨o, keys, hOutb, hnormo, hchain, hkeysb⟩ :=
     kd_keyed_of_out_law hstd hlaw hpat.kd hpat.ku htr _ hpre hKD'
@@ -1018,9 +1020,9 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     -- the composed substitution normalizes to the producer's normalized valuation
     have hcompose : ∀ id,
         registry.theory.normTerm
-          ((caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t id).eval
-            (fun id2 => if ctxTermCeil ctx ≤ id2.val
-              then registry.theory.normTerm ((dt[p]'hp).valuation ⟨id2.val - ctxTermCeil ctx⟩)
+          ((caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (next.term) t id).eval
+            (fun id2 => if next.term ≤ id2.val
+              then registry.theory.normTerm ((dt[p]'hp).valuation ⟨id2.val - next.term⟩)
               else tv id2))
         = registry.theory.normTerm ((dt[p]'hp).valuation id) := by
       intro id
@@ -1043,13 +1045,13 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
           · rw [ite_eq_left hsome]
             -- the bound pattern's metas are context metas
             obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hsome
-            have hvmetas : ∀ m ∈ v.metas, m.val < ctxTermCeil ctx := by
+            have hvmetas : ∀ m ∈ v.metas, m.val < next.term := by
               intro m hm
               have hb := List.all_eq_true.mp hall _ (lookup_mem hv)
               have hmF : m ∈ F'.metas := by
                 have := List.all_eq_true.mp hb m hm
                 simpa using this
-              exact le_ctxTermCeil_of_mem hpremC (by simpa [Constraint.termMetas] using hmF)
+              exact hnext.term_lt hpremC (by simpa [Constraint.termMetas] using hmF)
             have hts : σ.toSubst id = v := by simp [Bindings.toSubst, hv]
             rw [hts, GTermPattern.eval_congr v (tv₂ := tv)
               (fun m hm => by rw [ite_eq_right (by have := hvmetas m hm; omega)])]
@@ -1077,9 +1079,9 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     refine ⟨{ description := "derived: extracted from the honest output"
               ingredientFacts :=
                 .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
-                    (ctxTermCeil ctx) t))
+                    (next.term) t))
                   :: q.2.map (fun k => .KU (k.subst
-                    (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (ctxTermCeil ctx) t)))
+                    (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (next.term) t)))
               derivation := some (shape (rulePath (moveRules registry axioms) q.path)) },
       ?_, ?_⟩
     · rw [freshKDCases]
@@ -1088,14 +1090,15 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       dsimp only
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
       rw [ite_eq_left hflag, ite_eq_left (by rw [hRR])]
-    · exact realize_case_law hπ henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+    · exact realize_case_law hπ henv hnext hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut'
+        hkeys _
         (by simp) _
   · -- ungated case: the reached position is not the rule's own freshness resource
     have hcompose : ∀ id,
         registry.theory.normTerm
-          ((caseSubst q.1 none (ctxTermCeil ctx) t id).eval
-            (fun id2 => if ctxTermCeil ctx ≤ id2.val
-              then registry.theory.normTerm ((dt[p]'hp).valuation ⟨id2.val - ctxTermCeil ctx⟩)
+          ((caseSubst q.1 none (next.term) t id).eval
+            (fun id2 => if next.term ≤ id2.val
+              then registry.theory.normTerm ((dt[p]'hp).valuation ⟨id2.val - next.term⟩)
               else tv id2))
         = registry.theory.normTerm ((dt[p]'hp).valuation id) := by
       intro id
@@ -1113,8 +1116,8 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
         exact registry.theory.normTerm_idempotent _
     refine ⟨{ description := "derived: received in an output"
               ingredientFacts :=
-                .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
-                  :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (ctxTermCeil ctx) t)))
+                .Out (op.subst (caseSubst q.1 none (next.term) t))
+                  :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (next.term) t)))
               derivation := some (shape (rulePath (moveRules registry axioms) q.path)) },
       ?_, ?_⟩
     · rw [freshKDCases]
@@ -1123,7 +1126,8 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       dsimp only
       refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
       rw [ite_eq_right hflag]
-    · exact realize_case_law hπ henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+    · exact realize_case_law hπ henv hnext hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut'
+        hkeys _
         (by simp) _
 
 /-- **The coercion is the only source of construction knowledge for an honest nonce, at the
@@ -1228,12 +1232,13 @@ private theorem freshKUFlat_analysis_law (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, Constraint.holds registry dt tv iv π c)
+    {next : Supply} (hnext : next.Bounds ctx)
     {slot : TimeMetaId} {R : GLawfulProtocolRule Sig}
     (hguard : honestFreshSlotRule? t ctx = some (slot, R))
     (hpinok : pinPatternOK ok R slot ctx = true)
     {querySlot : TimeMetaId} (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx) :
-    ∃ sourceCase ∈ freshKDCases registry axioms t R slot ctx .extractLift,
-      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ freshKDCases registry axioms t R slot next ctx .extractLift,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   obtain ⟨hfrC, hruleC, hgfR⟩ := honestFreshSlotRule?_mem hguard
   obtain ⟨hslotLen, hfrCons⟩ := henv _ hfrC
   obtain ⟨_, hruleEq⟩ := henv _ hruleC
@@ -1256,7 +1261,7 @@ private theorem freshKUFlat_analysis_law (registry : GRuleRegistry Sig)
     simpa [registry.theory.normFact_eq, GFact.mapTerms,
       hlaw.normTerm_evalN tv hokt] using! hKDj
   exact freshKD_analysis_law registry axioms ps hrules hps hdecon hpayload hflat hlaw harg hpat
-    hwalk atomic hatomOK horacle hwf t hokt .extractLift htr hfu hπ henv hguard hpinok
+    hwalk atomic hatomOK horacle hwf t hokt .extractLift htr hfu hπ henv hnext hguard hpinok
     (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
     (Nat.le_of_lt hj) hprej hKDj'
 
@@ -1287,10 +1292,10 @@ def derivedFreshKD_along (registry : GRuleRegistry Sig)
     (_hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) (_hokt : t.argwiseAlong argwise = true) :
     RefinedSources registry (.KD t) where
-  alternatives := fun ctx =>
+  alternatives := fun next ctx =>
     (honestFreshSlotRule? t ctx).bind fun sr =>
       if pinPatternOK (GTermPattern.argwiseAlong argwise) sr.2 sr.1 ctx then
-        some (freshKDCases registry axioms t sr.2 sr.1 ctx)
+        some (freshKDCases registry axioms t sr.2 sr.1 next ctx)
       else none
 
 /-- The certificate of `derivedFreshKD_along`. -/
@@ -1312,7 +1317,7 @@ theorem derivedFreshKD_along_sound (registry : GRuleRegistry Sig)
     (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
     (derivedFreshKD_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
       hatomOK horacle hwf t hokt).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   dsimp only at hcases
   rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
   · exact Option.noConfusion rfl (heq_of_eq hcases)
@@ -1329,7 +1334,7 @@ theorem derivedFreshKD_along_sound (registry : GRuleRegistry Sig)
   · exact freshKD_analysis_law registry axioms ps hrules hps hdecon hpayload hflat
       hal.patternLaw (argClosed_argwiseAlong argwise)
       (keyedPatternsOK_of_keyedPatternsB hkeyed)
-      hwalk atomic hatomOK horacle hwf t hokt .extract htr hfu hπ henv hguard hpinok
+      hwalk atomic hatomOK horacle hwf t hokt .extract htr hfu hπ henv hnext hguard hpinok
       (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas]))
       (Nat.le_refl _) hpre hKD
 
@@ -1355,10 +1360,10 @@ def derivedFreshKUFlat_along (registry : GRuleRegistry Sig)
     (_hwf : registry.frFromFresh)
     (t : Sig.GTermPattern) (_hokt : t.argwiseAlong argwise = true) :
     RefinedSources registry (.KU t) where
-  alternatives := fun ctx =>
+  alternatives := fun next ctx =>
     (honestFreshSlotRule? t ctx).bind fun sr =>
       if pinPatternOK (GTermPattern.argwiseAlong argwise) sr.2 sr.1 ctx then
-        some (freshKDCases registry axioms t sr.2 sr.1 ctx .extractLift)
+        some (freshKDCases registry axioms t sr.2 sr.1 next ctx .extractLift)
       else none
 
 /-- The certificate of `derivedFreshKUFlat_along`. -/
@@ -1380,7 +1385,7 @@ theorem derivedFreshKUFlat_along_sound (registry : GRuleRegistry Sig)
     (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
     (derivedFreshKUFlat_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout
       atomic hatomOK horacle hwf t hokt).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   dsimp only at hcases
   rcases hguard : honestFreshSlotRule? t ctx with _ | ⟨slot, R⟩ <;> rw [hguard] at hcases
   · exact Option.noConfusion rfl (heq_of_eq hcases)
@@ -1397,7 +1402,7 @@ theorem derivedFreshKUFlat_along_sound (registry : GRuleRegistry Sig)
       hal.patternLaw (argClosed_argwiseAlong argwise)
       (keyedPatternsOK_of_keyedPatternsB hkeyed)
       hwalk atomic hatomOK horacle hwf t hokt
-      htr hfu hπ henv hguard hpinok hknow
+      htr hfu hπ henv hnext hguard hpinok hknow
 
 /-- **The flattened anchored `KU` source, at the law level.**  The coercion hop *and* the
 anchored `KD` hop are pre-composed, so `KU(f args)` splits directly into `[Out (f args)]`
@@ -1417,7 +1422,7 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     (hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt (.func f args)) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
+    ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored, flat)",
                ingredientFacts := [.Out (.func f args)],
                derivation := some (.extractLift []) },
@@ -1428,8 +1433,8 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
       Constraint.factInState (GFactPattern.KU (.func f args)) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
       ∃ sourceCase ∈ cases,
-        CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+        CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   simp only [Option.some.injEq] at hcases
   subst hcases
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
@@ -1455,7 +1460,7 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     refine ⟨{ description := "received (anchored, flat)",
               ingredientFacts := [.Out (.func f args)],
               derivation := some (.extractLift []) }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro G hG
     simp only [List.mem_singleton] at hG
     subst G
@@ -1512,7 +1517,7 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU,
               derivation := some .construct }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro G hG
     rw [List.mem_map] at hG
     obtain ⟨a, ha, rfl⟩ := hG
@@ -1553,7 +1558,7 @@ def anchoredKUFlat_along (registry : GRuleRegistry Sig) (_hstd : registry.Standa
     (_hmax : ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
       SelfAnchored registry dt (.func f args)) :
     RefinedSources registry (.KU (.func f args)) where
-  alternatives := fun _ =>
+  alternatives := fun _ _ =>
     some [{ description := "received (anchored, flat)",
             ingredientFacts := [.Out (.func f args)],
             derivation := some (.extractLift []) },

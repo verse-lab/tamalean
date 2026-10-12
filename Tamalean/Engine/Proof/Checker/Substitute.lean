@@ -93,16 +93,19 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by
 `t` in every other constraint (`Constraint.substitute`).  The equation is one the context
 records, which stays where it is; or one it has below symbols at which the carrier normalizes
-argument-wise (`ctxEqPairs`), which the case then states in front. -/
-def checkSubstituteReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
-    (t : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+argument-wise (`ctxEqPairs`), which the case then states in front.  The case has no name the
+context lacks, but those of `t` where the case states the equation, so its supply is the
+context's, raised above the equation's names there. -/
+def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if t.metas.contains x then none
   else if ctx.contains (Constraint.eqTerm (.metaVar x) t)
       || ctx.contains (Constraint.eqTerm t (.metaVar x)) then
-    some [ctx.map (Constraint.substitute registry.theory x t)]
+    some [(next, ctx.map (Constraint.substitute registry.theory x t))]
   else if (ctxEqPairs registry.theory ctx).any fun e =>
       decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x)) then
-    some [Constraint.eqTerm (.metaVar x) t :: ctx.map (Constraint.substitute registry.theory x t)]
+    some [next.case [Constraint.eqTerm (.metaVar x) t]
+      (ctx.map (Constraint.substitute registry.theory x t))]
   else none
 
 end Tamalean.Core.Refutation.Checker

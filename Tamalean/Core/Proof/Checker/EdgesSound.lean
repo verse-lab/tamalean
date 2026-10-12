@@ -90,11 +90,12 @@ assignment names one conclusion (DG2₁); out of one linear conclusion, it suppl
 (DG3).  Where the indices that must be equal differ, the context holds nowhere; otherwise the one
 case adds an equality of time points that the context's valuations have. -/
 theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {e₁ e₂ : EdgePos} {ctxs : List (Ctx Sig)}
-    (hred : checkEdgeUniqueReduction ctx e₁ e₂ = some ctxs)
+    {next : Supply} {ctx : Ctx Sig} {e₁ e₂ : EdgePos} {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
+    (hred : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   obtain ⟨s, k, t, l⟩ := e₁
   obtain ⟨s', k', t', l'⟩ := e₂
   simp only [checkEdgeUniqueReduction] at hred
@@ -109,7 +110,7 @@ theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
     simp only [Option.some.injEq, Prod.mk.injEq] at hπ₂
     simp only [Option.some.injEq] at hred
     subst hred
-    exact ⟨_, List.mem_singleton_self _, .cons henv (eqIdx_holds hπ₂.1)⟩
+    exact ⟨_, List.mem_singleton_self _, .cons hnext henv (eqIdx_holds hπ₂.1)⟩
   · -- into one premise, from two conclusion indices: no realization
     simp only [Bool.and_eq_true] at hmem hpre
     obtain ⟨f, _, _, _, hπ₁⟩ := edge_holds henv hmem.1
@@ -134,7 +135,7 @@ theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
     obtain ⟨htt, _⟩ := hπ.linear_supplies_one hc₁ hlinf hp₁ hp₂ hπ₁ hπ₂
     simp only [Option.some.injEq] at hred
     subst hred
-    exact ⟨_, List.mem_singleton_self _, .cons henv (eqIdx_holds htt)⟩
+    exact ⟨_, List.mem_singleton_self _, .cons hnext henv (eqIdx_holds htt)⟩
   · -- out of one linear conclusion, into two premise indices: no realization
     simp only [Bool.and_eq_true, Bool.or_eq_true] at hmem hconc
     obtain ⟨⟨hkk, hs⟩, hlin⟩ := hconc
@@ -153,11 +154,12 @@ theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 /-- **`edgeUnique` soundness**: a realized context has a realized case
 (`edgeUnique_extends`). -/
 theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (e₁ e₂ : EdgePos) (ctxs : List (Ctx Sig))
-    (hred : checkEdgeUniqueReduction ctx e₁ e₂ = some ctxs)
+    {next : Supply} (ctx : Ctx Sig) (e₁ e₂ : EdgePos) (cases : List (Supply × Ctx Sig))
+    (hnext : next.Bounds ctx)
+    (hred : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  realized_of_caseExtends hπ (edgeUnique_extends registry hred hπ henv)
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (edgeUnique_extends registry hnext hred hπ henv)
 
 end Tamalean.Core.Refutation.Checker

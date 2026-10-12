@@ -21,7 +21,7 @@ example :
     let A : GActionPattern Sig := .K (.concrete t)
     let L : GFactPattern Sig := .KU (.concrete t)
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
-    checkConsumesReduction registry [.observed A ⟨0⟩] A L 0 =
+    checkReduction registry [] [.observed A ⟨0⟩] (.consumes A L 0) =
       some [[.factInState L ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
 
@@ -30,7 +30,7 @@ example :
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
-    actionOriginBranches registry ctx A ⟨0⟩ =
+    caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
@@ -52,7 +52,7 @@ example (f : Sig.FunSym) :
         argwise_sound := by simp }
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.isend Sig], theory := theory }
-    actionOriginBranches registry ctx A ⟨0⟩ =
+    caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed A ⟨0⟩,
         .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
@@ -67,7 +67,7 @@ example (f : Sig.FunSym) :
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
-    actionOriginBranches registry ctx A ⟨0⟩ =
+    caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [x]⟩,
         .termCondition (.isConst x), .observed (.KU x) ⟨0⟩,
         .eqTerm x t, .observed A ⟨0⟩]] := by
@@ -87,7 +87,7 @@ example :
         argwise_sound := by simp }
     let registry : GRuleRegistry Sig :=
       { rules := [AttackerRules.pub Sig], theory := theory }
-    actionOriginBranches registry ctx A ⟨0⟩ =
+    caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
   rfl
@@ -115,7 +115,7 @@ example :
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
-    producerBranches registry [] ctx F ⟨0⟩ =
+    caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩) =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.isend Sig, [t]⟩,
         .observed (.K t) ⟨1⟩, .observed (.KU t) ⟨2⟩, .ltIdx ⟨2⟩ ⟨1⟩,
         .factInState F ⟨0⟩]] := by
@@ -126,7 +126,7 @@ example :
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
-    (producerBranches registry [] ctx F ⟨0⟩).map Ctx.expand =
+    (caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩)).map Ctx.expand =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.isend Sig) ⟨1⟩,
         .factInState (.KU t) ⟨1⟩, .premiseAt (.KU t) ⟨1⟩,
         .observed (.K t) ⟨1⟩, .observed (.KU t) ⟨2⟩, .ltIdx ⟨2⟩ ⟨1⟩,
@@ -138,7 +138,7 @@ example :
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
-    producerBranches registry [] ctx F ⟨0⟩ =
+    caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩) =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨1⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed (.KU t) ⟨1⟩,
         .factInState F ⟨0⟩]] := by
@@ -149,7 +149,7 @@ example :
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
-    (producerBranches registry [] ctx F ⟨0⟩).map Ctx.expand =
+    (caseCtxs (producerBranches registry [] (Supply.ofCtx ctx) ctx F ⟨0⟩)).map Ctx.expand =
       [[.ltIdx ⟨1⟩ ⟨0⟩, .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩,
         .factInState (.Fr t) ⟨1⟩, .frPremise t ⟨1⟩, .observed (.KU t) ⟨1⟩,
         .ruleAt (AttackerRules.fr Sig) ⟨2⟩, .termCondition (.isFresh t),
@@ -164,7 +164,8 @@ example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
       .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
     checkReduction registry [] [.formula phi] (.openExistsAction phi) =
       some [[.observed A ⟨1⟩, .formula phi]] := by
-  simp [checkReduction, checkOpenExistsAction, ctxSlotCeil,
+  simp [checkReduction, checkReductionFrom, checkOpenExistsAction, Supply.ofCtx, Supply.case,
+    caseCtxs, ctxSlotCeil,
     Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
     FormulaAtom.toTrace, TraceFormula.timeMetas]
 

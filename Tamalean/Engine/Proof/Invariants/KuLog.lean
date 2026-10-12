@@ -36,10 +36,11 @@ variable {Sig : GProtocolSignature}
 /-- **The `kuLog t s` reduction**: the context's reachable `KU t` at `#s` was logged as the
 action `KU t` at a fresh slot before `#s`, when every rule concluding `KU p` logs `KU p`. -/
 def checkKuLogReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if E.kuLogged && ctx.expand.contains (.factInState (.KU t) s) then
-    let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-    some [[Constraint.observed (.KU t) p, Constraint.ltIdx p s] ++ ctx]
+    let p : TimeMetaId := ⟨next.slot⟩
+    some [next.case [Constraint.observed (.KU t) p, Constraint.ltIdx p s] ctx]
   else none
 
 /-! ## A logged `KU` is reachable right after its step -/
@@ -60,11 +61,12 @@ in `Theory/Constraint/Solver/Goals.hs`), whose premises lie before `#j` (`DG2_{2
 `Reduction.hs`).  Here the producing step lies at or before `#j`, which gives the ordering
 reasoning (`before`) the same consequences for everything that step needs. -/
 def checkKuFactReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if E.kuConcluded && ctx.expand.contains (Constraint.observed (.KU t) j) then
-    let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-    some [[Constraint.factInState (.KU t) p, Constraint.ltIdx j p,
-      Constraint.adjacent j p ⟨ctxSlotCeil ctx + 1⟩] ++ ctx]
+    let p : TimeMetaId := ⟨next.slot⟩
+    some [next.case [Constraint.factInState (.KU t) p, Constraint.ltIdx j p,
+      Constraint.adjacent j p ⟨next.slot + 1⟩] ctx]
   else none
 
 /-! ## A received message was sent: `In t` comes from the attacker's `isend` -/
@@ -74,11 +76,12 @@ slot `#p` before `#s`, which logged `K t` and had `KU t` available, when every r
 `In` is the attacker's `isend`.  Tamarin inserts this `isend` node as soon as an `In` premise
 appears. -/
 def checkInLogReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if E.inOnlyFromSend && ctx.expand.contains (.factInState (.In t) s) then
-    let p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
-    some [[Constraint.observed (.K t) p, Constraint.factInState (.KU t) p,
-      Constraint.ltIdx p s] ++ ctx]
+    let p : TimeMetaId := ⟨next.slot⟩
+    some [next.case [Constraint.observed (.K t) p, Constraint.factInState (.KU t) p,
+      Constraint.ltIdx p s] ctx]
   else none
 
 end Tamalean.Core.Refutation.Checker

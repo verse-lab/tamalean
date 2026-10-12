@@ -319,7 +319,7 @@ def factGrounds (registry : GRuleRegistry Sig) : GFactPattern Sig → Bool
 `KU`/`KD` (a bare metavariable or constant) returns `none` — pub/genFresh cannot be
 generically excluded there, so those fall back to a user refinement. -/
 def derivedAlternatives (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
-    (ctx : Ctx Sig) : Option (List (FactSourceCase Sig)) :=
+    (next : Supply) : Option (List (FactSourceCase Sig)) :=
   match F with
   | .KU (.func f args) =>
       -- coerce from KD, or construct from the parts.  We always list `construct`; for a
@@ -333,10 +333,10 @@ def derivedAlternatives (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
       -- the one-step obligation we must list *every* matching deconstruction (no pruning),
       -- and the parts of a rule's carrier/keys not pinned by matching `rhs` against `t`
       -- (e.g. the decryption key) become **fresh** metavariables — allocated by shifting
-      -- the rule's metavariables above `ctxTermCeil ctx` — so the realize can extend the
-      -- valuation to the producer's actual carrier without clashing with `ctx`.
+      -- the rule's metavariables above the supply's next one, `next.term` — so the realize can
+      -- extend the valuation to the producer's actual carrier without clashing with the context.
       let t : Sig.GTermPattern := .func f args
-      let ceil := ctxTermCeil ctx
+      let ceil := next.term
       let receivedCase : FactSourceCase Sig := { description := "received", ingredientFacts := [.Out t] }
       let deconCases : List (FactSourceCase Sig) :=
         (deconstructionRules registry).filterMap fun r =>
@@ -373,7 +373,7 @@ def derivedRefinement_along (registry : GRuleRegistry Sig) (_hstd : registry.Sta
     {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
     (F : GFactPattern Sig) (_hgate : derivedGateAlong registry argwise F = true) :
     RefinedSources registry F where
-  alternatives := derivedAlternatives registry F
+  alternatives := fun next _ => derivedAlternatives registry F next
 
 /-- **Derived sources under the pattern-local gate**: the `rawSources` covering, refined
 **only when `F` grounds** (otherwise `refined = none`, so `hasRefinement` stays false and the

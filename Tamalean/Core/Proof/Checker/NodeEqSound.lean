@@ -89,11 +89,12 @@ theorem paramEquations_sound (T : GTheory Sig) {tv : Sig.TermValuation} {n₁ n�
 node at one with a node at the other is one instance (`node_unique`): one rule, which leaves the
 case, and equal parameters, so the equations it adds hold under the context's valuations. -/
 theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {s t : TimeMetaId} {ctxs : List (Ctx Sig)}
-    (hred : checkNodeEqReduction ctx s t = some ctxs)
+    {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId} {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
+    (hred : checkNodeEqReduction next ctx s t = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   simp only [checkNodeEqReduction] at hred
   split_ifs at hred with hst
   -- the two slots are one time point
@@ -119,7 +120,7 @@ theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     rw [hps] at huniq
     simp only [nodeEqBranches]
     rw [ite_eq_left (List.all_eq_true.mpr fun q hq => decide_eq_true (huniq q hq).1)]
-    refine ⟨_, List.mem_singleton_self _, .append henv fun c hc => ?_⟩
+    refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
     obtain ⟨q, hq, he⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp he)
     have := paramEquations_sound registry.theory (huniq q hq).2 he
@@ -128,12 +129,13 @@ theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 
 /-- **`nodeEq` soundness**: a realized context has a realized case (`nodeEq_extends`). -/
 theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkNodeEqReduction ctx s t = some ctxs)
+    {next : Supply} (ctx : Ctx Sig) (s t : TimeMetaId) (cases : List (Supply × Ctx Sig))
+    (hnext : next.Bounds ctx)
+    (hred : checkNodeEqReduction next ctx s t = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  realized_of_caseExtends hπ (nodeEq_extends registry hred henv)
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (nodeEq_extends registry hnext hred henv)
 
 end Tamalean.Core.Refutation.Checker

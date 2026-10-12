@@ -49,13 +49,17 @@ def isEquationOf (l r : Sig.GTermPattern) (c : Constraint Sig) : Bool :=
 /-- **The `solveFor l r x t` reduction**: the context has the equation `l = r` (in either
 orientation), `?x` does not occur in `t`, and under a carrier that compares open terms, `?x · t⁻¹`
 and `l · r⁻¹` are equal modulo the theory in a group the carrier records.  One case: the context
-with the equation replaced by the definition `?x = t`. -/
-def checkSolveForReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (l r : Sig.GTermPattern)
-    (x : TermMetaId) (t : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+with the equation replaced by the definition `?x = t`.  A metavariable that leaves the context
+with the equation stays below the case's supply, which is the context's, raised above the names
+of the definition: no later reduction takes it for a new one. -/
+def checkSolveForReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
   if !t.metas.contains x && ctx.any (isEquationOf l r) && T.openSubst
       && T.groups.any (fun G => openEq T (G.divP (.metaVar x) t) (G.divP l r)) then
-    some [Constraint.eqTerm (.metaVar x) t :: ctx.filter (fun c => !isEquationOf l r c)]
+    some [next.case [Constraint.eqTerm (.metaVar x) t]
+      (ctx.filter (fun c => !isEquationOf l r c))]
   else none
 
 end Tamalean.Core.Refutation.Checker

@@ -286,15 +286,16 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, Constraint.holds registry dt tv iv π c)
+    {next : Supply} (hnext : next.Bounds ctx)
     (htmetas : ∀ id ∈ (GTermPattern.func f args : Sig.GTermPattern).metas,
-      id.val < ctxTermCeil ctx)
+      id.val < next.term)
     {querySlot : TimeMetaId} (hq' : querySlot.val < ctxSlotCeil ctx)
     {b : Nat} (hble : b ≤ iv querySlot)
     {state : GState Sig} (hpre : GSteps registry initialState (dt.take b) state)
     (hKD : GFact.KD ((GTermPattern.func f args : Sig.GTermPattern).eval
       fun m => registry.theory.normTerm (tv m)) ∈ state) :
-    ∃ sourceCase ∈ compoundKDCases registry axioms (.func f args) ctx,
-      CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    ∃ sourceCase ∈ compoundKDCases registry axioms (.func f args) next,
+      CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
   set t : Sig.GTermPattern := .func f args with ht
   set tvN : Sig.TermValuation := fun m => registry.theory.normTerm (tv m) with htvN
@@ -349,15 +350,15 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
   -- the composed substitution normalizes to the producer's normalized valuation
   have hcompose : ∀ id,
       registry.theory.normTerm
-        ((linkSubst (positionBind q.1 t) (ctxTermCeil ctx) id).eval
-          (fun id2 => if ctxTermCeil ctx ≤ id2.val
-            then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2))
+        ((linkSubst (positionBind q.1 t) (next.term) id).eval
+          (fun id2 => if next.term ≤ id2.val
+            then val ⟨id2.val - next.term⟩ else tv id2))
       = val id := by
     intro id
     have hfresh : registry.theory.normTerm
-        ((GTermPattern.metaVar ⟨id.val + ctxTermCeil ctx⟩ : Sig.GTermPattern).eval
-          (fun id2 => if ctxTermCeil ctx ≤ id2.val
-            then val ⟨id2.val - ctxTermCeil ctx⟩ else tv id2)) = val id := by
+        ((GTermPattern.metaVar ⟨id.val + next.term⟩ : Sig.GTermPattern).eval
+          (fun id2 => if next.term ≤ id2.val
+            then val ⟨id2.val - next.term⟩ else tv id2)) = val id := by
       simp only [GTermPattern.eval]
       rw [ite_eq_left (Nat.le_add_left _ _), Nat.add_sub_cancel]
       exact registry.theory.normTerm_idempotent _
@@ -367,7 +368,7 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
       have hts : (positionBind q.1 t).toSubst id = w := by simp [Bindings.toSubst, hw]
       obtain ⟨hmem, hall⟩ := List.mem_filter.mp (lookup_mem hw)
       -- the bound pattern's variables are the query's, hence context variables
-      have hwmetas : ∀ m ∈ w.metas, m.val < ctxTermCeil ctx := fun m hm =>
+      have hwmetas : ∀ m ∈ w.metas, m.val < next.term := fun m hm =>
         htmetas m (by simpa using List.all_eq_true.mp hall m hm)
       rw [hts, GTermPattern.eval_congr w (tv₂ := tv)
         (fun m hm => by rw [ite_eq_right (by have := hwmetas m hm; omega)])]
@@ -382,11 +383,11 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
   -- the realized case is in the list
   refine ⟨{ description := "extracted from an output"
             ingredientFacts :=
-              .Out (op.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx)))
+              .Out (op.subst (linkSubst (positionBind q.1 t) (next.term)))
                 :: q.2.map (fun k =>
-                  .KU (k.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx))))
+                  .KU (k.subst (linkSubst (positionBind q.1 t) (next.term))))
             equations :=
-              positionEq (q.1.subst (linkSubst (positionBind q.1 t) (ctxTermCeil ctx))) t
+              positionEq (q.1.subst (linkSubst (positionBind q.1 t) (next.term))) t
             derivation := some (.extractLift (rulePath (moveRules registry axioms) q.path)) },
     ?_, ?_⟩
   · rw [compoundKDCases]
@@ -395,7 +396,8 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     dsimp only
     refine List.mem_filterMap.mpr ⟨q, hqmem, ?_⟩
     simp [positionCase, hnotvar, hnoclash]
-  · exact realize_case_law hπ henv hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut' hkeys _
+  · exact realize_case_law hπ henv hnext hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut'
+      hkeys _
       (positionEq_holds hcompose hcval
         (fun m hm => ite_eq_right (by have := htmetas m hm; omega))) _
 
@@ -420,20 +422,20 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
     (f : Sig.FunSym) (args : List Sig.GTermPattern)
     (hokq : ok (GTermPattern.func f args : Sig.GTermPattern) = true) :
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ {ctx : Ctx Sig} {querySlot : TimeMetaId},
+    ∀ {next : Supply} {ctx : Ctx Sig} {querySlot : TimeMetaId}, next.Bounds ctx →
       Constraint.factInState (GFactPattern.KU (.func f args)) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
-      ∃ sourceCase ∈ compoundKUCases registry axioms f args ctx,
-        CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
-  intro dt htr _ ctx querySlot hknow hreal
+      ∃ sourceCase ∈ compoundKUCases registry axioms f args next,
+        CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
+  intro dt htr _ next ctx querySlot hnext hknow hreal
   have hstd : registry.Standard := ⟨hpayload, axioms, ps, hrules, hps, hdecon⟩
   have hkuOK : KUPatternsOK registry ok := hpat.ku
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   have hq : querySlot.val < ctxSlotCeil ctx :=
     slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
   have htmetas : ∀ id ∈ (GTermPattern.func f args : Sig.GTermPattern).metas,
-      id.val < ctxTermCeil ctx := fun id hid =>
-    le_ctxTermCeil_of_mem hknow (by simpa [Constraint.termMetas] using hid)
+      id.val < next.term := fun id hid =>
+    hnext.term_lt hknow (by simpa [Constraint.termMetas] using hid)
   have hokargs : ∀ a ∈ args, ok a = true := harg f args hokq
   obtain ⟨state, hpre, hKU⟩ := henv _ hknow
   have hKU' : GFact.KU ((GTermPattern.func f args : Sig.GTermPattern).eval
@@ -473,8 +475,8 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
       · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq] using
           hevalT (.KD AttackerRules.x) (by simpa using hlaw.metaVar AttackerRules.x_id)
     obtain ⟨sc, hsc, hreal'⟩ := compoundKD_analysis_law registry axioms ps hrules hps hdecon
-      hpayload hflat hlaw harg hpat hwalk atomic hatomOK horacle f args htr hπ henv htmetas hq
-      (Nat.le_of_lt hpi) hpre0 hKDstate
+      hpayload hflat hlaw harg hpat hwalk atomic hatomOK horacle f args htr hπ henv hnext htmetas
+      hq (Nat.le_of_lt hpi) hpre0 hKDstate
     exact ⟨sc, List.mem_cons_of_mem _ hsc, hreal'⟩
   · -- pub: a compound term is not a constant
     exact absurd (AttackerRules.pub_concludes_const hp hpub hconcl hside)
@@ -500,7 +502,7 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU,
               derivation := some .construct }, List.mem_cons_self, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro G hG
     rw [List.mem_map] at hG
     obtain ⟨a, ha, rfl⟩ := hG
@@ -550,9 +552,9 @@ def compoundKUFlat_along (registry : GRuleRegistry Sig)
       Anchoring.AtomicOracleNorm registry atomic dt)
     (t : Sig.GTermPattern) (_hokt : t.argwiseAlong argwise = true) :
     RefinedSources registry (.KU t) where
-  alternatives := fun ctx =>
+  alternatives := fun next _ =>
     match t with
-    | .func f args => some (compoundKUCases registry axioms f args ctx)
+    | .func f args => some (compoundKUCases registry axioms f args next)
     | _ => none
 
 /-- The certificate of `compoundKUFlat_along`. -/
@@ -573,7 +575,7 @@ theorem compoundKUFlat_along_sound (registry : GRuleRegistry Sig)
     (t : Sig.GTermPattern) (hokt : t.argwiseAlong argwise = true) :
     (compoundKUFlat_along registry axioms ps hrules hps hdecon hpayload hflat hal hwfout atomic
       hatomOK horacle t hokt).Sound := by
-  intro dt htr hfu ctx cases hcases querySlot hknow hreal
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
   rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
   obtain ⟨hkeyed, hwalk⟩ := hwfout
   cases t with
@@ -585,7 +587,7 @@ theorem compoundKUFlat_along_sound (registry : GRuleRegistry Sig)
       exact compoundKU_sound_law registry axioms ps hrules hps hdecon hpayload hflat
         hal.patternLaw (argClosed_argwiseAlong argwise)
         (keyedPatternsOK_of_keyedPatternsB hkeyed) hwalk atomic hatomOK horacle f args hokt
-        htr hfu hknow hreal
+        htr hfu hnext hknow hreal
 
 /-- **One schema per constructor symbol**: `KU(f(?0, …, ?n-1))`, refined by
 `compoundKUFlat_along` when the matched query is built from symbols the carrier is argument-wise

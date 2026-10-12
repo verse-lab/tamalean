@@ -140,8 +140,8 @@ def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 argument-wise heads, `ctxEqPairs`), whose sides denote the same terms as the irreducible
 applications `p` and `q` of one symbol, with as many arguments (`sameValue`, after
 substituting the definitions): one case, with the equations of their arguments. -/
-def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (l r p q : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (l r p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if registry.theory.openSubst
       && (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r)))
       && ctx.contains (.irreducible p) && ctx.contains (.irreducible q) then
@@ -152,7 +152,7 @@ def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
         if decide (f = g) && as.length == bs.length
             && sameValue registry.theory (res l) (res p)
             && sameValue registry.theory (res r) (res q) then
-          some [(as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2) ++ ctx]
+          some [next.case ((as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
         else none
     | _, _ => none
   else none
@@ -216,22 +216,24 @@ metavariables from `k` on: the equations of the arguments with the variant's arg
 (those that are not one pattern on both sides), its side equations, its normal-form patterns,
 and the equation of its result with `r` (unless the result is `side` itself). -/
 def variantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
-    (side r : Sig.GTermPattern) (c : Variant Sig.toGTermSignature) (ctx : Ctx Sig) : Ctx Sig :=
+    (side r : Sig.GTermPattern) (c : Variant Sig.toGTermSignature) (next : Supply)
+    (ctx : Ctx Sig) : Supply × Ctx Sig :=
   let θ := variantSubst T k c.args args
-  ((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
-      (fun ap => Constraint.eqTerm ap.1 ap.2)
-    ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
-    ++ c.normal.map (fun p => Constraint.irreducible (p.subst θ))
-    ++ (if c.result.subst θ = side then [] else [Constraint.eqTerm (c.result.subst θ) r])
-    ++ ctx
+  next.case
+    (((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
+        (fun ap => Constraint.eqTerm ap.1 ap.2)
+      ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
+      ++ c.normal.map (fun p => Constraint.irreducible (p.subst θ))
+      ++ (if c.result.subst θ = side then [] else [Constraint.eqTerm (c.result.subst θ) r]))
+    ctx
 
 /-- **The `variants l r` reduction**: the context's equation between `l` and `r`, in either
 order (split along argument-wise heads, `ctxEqPairs`), whose side `l` resolves to an application
 `f(args)` of a symbol with a table of variants in the carrier (`GTheory.variants`): one case per
-variant that is not pruned (`variantBranch`, `variantPruned`).  The new metavariables are above
-the context's and the resolved side's. -/
-def checkVariantsReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (l r : Sig.GTermPattern) : Option (List (Ctx Sig)) :=
+variant that is not pruned (`variantBranch`, `variantPruned`).  The new metavariables are from
+the context's supply, and above the resolved side's. -/
+def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if (ctxEqPairs registry.theory ctx).any
       (fun e => decide (e = (l, r)) || decide (e = (r, l))) then
     let defs := ctxDefs registry.theory ctx
@@ -241,9 +243,9 @@ def checkVariantsReduction (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
         match variantsOf registry.theory f args.length with
         | some V =>
             let atoms := closeUnderDefs defs n (atomMetas ctx)
-            let k := max (ctxTermCeil ctx) (metaCeil (args.flatMap (·.metas) ++ r.metas))
+            let k := max next.term (metaCeil (args.flatMap (·.metas) ++ r.metas))
             some ((V.cases.filter fun c => !variantPruned registry.theory atoms args c).map
-              fun c => variantBranch registry.theory k args (.func f args) r c ctx)
+              fun c => variantBranch registry.theory k args (.func f args) r c next ctx)
         | none => none
     | _ => none
   else none

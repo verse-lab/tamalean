@@ -52,21 +52,23 @@ def nodePairs (ctx : Ctx Sig) (s t : TimeMetaId) : List (Node Sig × Node Sig) :
 /-- **The cases of two nodes at one time point**, for the pairs `ps`: none if a pair has two
 rules; otherwise one, which adds the equations of their parameters (`Node.paramEquations`), each
 once. -/
-def nodeEqBranches (ps : List (Node Sig × Node Sig)) (ctx : Ctx Sig) : List (Ctx Sig) :=
+def nodeEqBranches (ps : List (Node Sig × Node Sig)) (next : Supply) (ctx : Ctx Sig) :
+    List (Supply × Ctx Sig) :=
   if ps.all fun p => decide (p.1.rule = p.2.rule) then
-    [((ps.flatMap fun p => p.1.paramEquations p.2).eraseDups.map fun e =>
-      Constraint.eqTerm e.1 e.2) ++ ctx]
+    [next.case ((ps.flatMap fun p => p.1.paramEquations p.2).eraseDups.map fun e =>
+      Constraint.eqTerm e.1 e.2) ctx]
   else []
 
 /-- **The `nodeEq s t` reduction**: `s` and `t` are one slot, or two of one class of the context's
 slot equations, and the context records a node at each; its cases are `nodeEqBranches` of every
 pair of a node at `s` with a node at `t`. -/
-def checkNodeEqReduction (ctx : Ctx Sig) (s t : TimeMetaId) : Option (List (Ctx Sig)) :=
+def checkNodeEqReduction (next : Supply) (ctx : Ctx Sig) (s t : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if decide (s = t) ||
       (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val) then
     match nodePairs ctx s t with
     | [] => none
-    | ps => some (nodeEqBranches ps ctx)
+    | ps => some (nodeEqBranches ps next ctx)
   else none
 
 end Tamalean.Core.Refutation.Checker

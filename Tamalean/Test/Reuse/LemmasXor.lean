@@ -105,7 +105,8 @@ example : matchActionPat (run (mv 50) (mv 51)) (run (xr (mv 1) (xr (mv 2) (mv 2)
 checker refutes both guards and the consequence, so the branch closes. -/
 example : isInstance (seed fTag) [(⟨51⟩, mv 3), (⟨50⟩, mv 1)] ρ2
     (saturationMove? registry ctxN {}) = true := by decide
-example : checkInstantiateReduction registry ctxN (seed fTag) [(⟨51⟩, mv 3), (⟨50⟩, mv 1)] ρ2 =
+example : checkReduction registry [] ctxN
+    (.instantiate (seed fTag) [(⟨51⟩, mv 3), (⟨50⟩, mv 1)] ρ2) =
     some [] := by decide
 
 /-- The unit alone: a key `?1 ⊕ zero`. -/

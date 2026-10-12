@@ -308,7 +308,7 @@ def siteCase (t : Sig.GTermPattern) (off : Nat)
 /-- **The alternatives for `KU(t)`**, when the context pins `t` as a name an honest rule
 `Rs` consumed: one case per terminal site of the exposure analysis for `Rs`'s names. -/
 def exposureAlternatives (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (unions : List Sig.FunSym) (t : Sig.GTermPattern) (ctx : Ctx Sig) :
+    (unions : List Sig.FunSym) (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) :
     Option (List (FactSourceCase Sig)) :=
   match AtomicSources.honestFreshSlot? t ctx with
   | none => none
@@ -320,7 +320,7 @@ def exposureAlternatives (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
       let P := cleanPositions argw opn unions Rs registry.rules
       if coverCheck argw opn unions P Rs registry.rules then
         some ((terminalSites argw opn unions P Rs registry.rules).map
-          (siteCase t (ctxTermCeil ctx)))
+          (siteCase t next.term))
       else none
 
 /-! ## Precomputed analyses
@@ -355,7 +355,7 @@ def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : L
 
 /-- The alternatives for `KU(t)` read off a precomputed table. -/
 def tableAlternatives (table : List (ExposureEntry Sig)) (t : Sig.GTermPattern)
-    (ctx : Ctx Sig) : Option (List (FactSourceCase Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) : Option (List (FactSourceCase Sig)) :=
   match AtomicSources.honestFreshSlot? t ctx with
   | none => none
   | some s =>
@@ -365,7 +365,7 @@ def tableAlternatives (table : List (ExposureEntry Sig)) (t : Sig.GTermPattern)
       -- the name comparison first: cheap, and it fails for every entry but one
       match table.find? (fun e => e.rule.rule.name == Rs.rule.name && decide (e.rule = Rs)) with
       | none => none
-      | some e => some (e.sites.map (siteCase t (ctxTermCeil ctx)))
+      | some e => some (e.sites.map (siteCase t next.term))
 
 /-- **The exposure refinement** for `KU(t)`, from a precomputed table. -/
 def tableRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
@@ -388,9 +388,9 @@ def exposureRefined (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
 /-- Two refinements of one query, the second consulted when the first declines. -/
 def _root_.Tamalean.Core.RefinedSources.orElse {registry : GRuleRegistry Sig}
     {F : GFactPattern Sig} (r₁ r₂ : RefinedSources registry F) : RefinedSources registry F where
-  alternatives := fun ctx => match r₁.alternatives ctx with
+  alternatives := fun next ctx => match r₁.alternatives next ctx with
     | some cases => some cases
-    | none => r₂.alternatives ctx
+    | none => r₂.alternatives next ctx
 
 /-- A source for every `KU` query: the raw sources, with the given refinement. -/
 def kuSources (registry : GRuleRegistry Sig)

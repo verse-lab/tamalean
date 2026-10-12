@@ -138,9 +138,9 @@ example : checkCloserT freeReg betweenCtx .contra = true := by decide
 slot in between, whose two disjuncts the context refutes (`instantiate`).  The search proposes
 no such instance: the adjacency has no action and no equation for it to match. -/
 example :
-    checkInstantiateReduction freeReg betweenCtx
-      (.allT ⟨9⟩ (.or (.atom false (.tLt ⟨0⟩ ⟨9⟩)) (.atom false (.tLt ⟨9⟩ ⟨1⟩)))) []
-      [(⟨9⟩, ⟨5⟩)] = some [] := by decide
+    checkReduction freeReg [] betweenCtx
+      (.instantiate (.allT ⟨9⟩ (.or (.atom false (.tLt ⟨0⟩ ⟨9⟩)) (.atom false (.tLt ⟨9⟩ ⟨1⟩)))) []
+      [(⟨9⟩, ⟨5⟩)]) = some [] := by decide
 
 /-- The slot in between may be reached through an equality, or through a chain. -/
 example :

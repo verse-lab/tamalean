@@ -192,8 +192,8 @@ argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch
 that is it after the context's definitions (`KU(?x)` with `?x = f(a₁, …, aₙ)` among the
 equations).  Tamarin's `insertAction` (`requiresKU`, `Theory/Constraint/Solver/Reduction.hs`). -/
 def checkKuImplicitReduction (registry : GRuleRegistry Sig)
-    (transparent : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern)
-    (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (transparent : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
   match t with
   | .func f as =>
       if transparent.any (fun p => p.1 == f && p.2 == as.length) && registry.theory.argwise f &&
@@ -201,7 +201,7 @@ def checkKuImplicitReduction (registry : GRuleRegistry Sig)
             (let defs := ctxDefs registry.theory ctx.expand
               let res := resolveN defs (defs.length + 1)
               logsKUAfter res ctx.expand (res (.func f as)) j)) then
-        some [kuImplicitAdded (ctxSlotCeil ctx) j 0 as ++ ctx]
+        some [next.case (kuImplicitAdded next.slot j 0 as) ctx]
       else none
   | _ => none
 
@@ -260,7 +260,8 @@ is it after the context's definitions (`KU(?x)` with `?x = u(a, b)` among the eq
 `KU(u(?x, b))` with `?x = a`), as for a transparent application.  Tamarin's `insertAction` at a
 union. -/
 def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   match t with
   | .func u [a, b] =>
       if unions.contains u &&
@@ -268,9 +269,9 @@ def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunS
             (let defs := ctxDefs registry.theory ctx.expand
               let res := resolveN defs (defs.length + 1)
               logsKUAfter res ctx.expand (res (.func u [a, b])) j)) then
-        some [kuImplicitAdded (ctxSlotCeil ctx) j 0
+        some [next.case (kuImplicitAdded next.slot j 0
           ((unionPatternParts u (.func u [a, b])).filter
-            (elementPattern registry u ctx.expand)) ++ ctx]
+            (elementPattern registry u ctx.expand))) ctx]
       else none
   | _ => none
 
@@ -285,23 +286,25 @@ the ordering reasoning read (`before` follows it). -/
 /-- **The `kuUnique t i j` reduction**, when `enabled`: the context's `KU t` logged at `#i` and at
 `#j`, two distinct slots, was logged by one step: one branch, which adds `#i = #j`.  The two
 loggings are of `t` as recorded, or of patterns that are `t` after the context's definitions. -/
-def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx : Ctx Sig)
-    (t : Sig.GTermPattern) (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
+def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next : Supply)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if enabled && decide (i ≠ j) &&
       ((ctx.expand.contains (Constraint.observed (.KU t) i)
           && ctx.expand.contains (Constraint.observed (.KU t) j)) ||
         (let defs := ctxDefs registry.theory ctx.expand
           let res := resolveN defs (defs.length + 1)
           logsKUAfter res ctx.expand (res t) i && logsKUAfter res ctx.expand (res t) j)) then
-    some [Constraint.eqIdx i j :: ctx]
+    some [next.case [Constraint.eqIdx i j] ctx]
   else none
 
 /-- **The `kdUnique t i j` reduction**, when `enabled`: the steps at `#i` and at `#j`, two distinct
 slots, both conclude `KD t`, so they are one step: one branch, which adds `#i = #j`.  The two
 conclusions are of `t` as recorded, or of patterns that are `t` after the context's
 definitions. -/
-def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx : Ctx Sig)
-    (t : Sig.GTermPattern) (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
+def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next : Supply)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if enabled && decide (i ≠ j) &&
       ((ctx.expand.contains (Constraint.conclusionAt (.KD t) i)
           && ctx.expand.contains (Constraint.conclusionAt (.KD t) j)) ||
@@ -309,7 +312,7 @@ def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (ctx 
           let res := resolveN defs (defs.length + 1)
           concludesKDAfter res ctx.expand (res t) i &&
             concludesKDAfter res ctx.expand (res t) j)) then
-    some [Constraint.eqIdx i j :: ctx]
+    some [next.case [Constraint.eqIdx i j] ctx]
   else none
 
 /-! ## Deconstruction before construction
@@ -340,14 +343,16 @@ def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat
 /-- `kdBeforeKu t i j` for a logged `KU` at `#j` and a `KD` at `#i` that the context's expansion
 records under patterns that are `t` after its definitions. -/
 def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
-    (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) : Option (List (Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   let defs := ctxDefs registry.theory ctx.expand
   let res := resolveN defs (defs.length + 1)
   if logsKUAfter res ctx.expand (res t) j then
     if concludesKDAfter res ctx.expand (res t) i then
-      some [(Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx]
+      some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
     else if holdsKDAfter res ctx.expand (res t) i then
-      some [(Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx]
+      some [next.case (Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j)
+        ctx]
     else none
   else none
 
@@ -357,42 +362,63 @@ the state at `#j`); and the step at `#j` is a `coerce` when `t` is no transparen
 The `KU` and the `KD` are of `t` as recorded, or of patterns that are `t` after the context's
 definitions (`kdBeforeKuAfter`). -/
 def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
-    (heads : List (Sig.FunSym × Nat)) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
-    Option (List (Ctx Sig)) :=
+    (heads : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
+    (i j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
   if enabled then
     if ctx.expand.contains (Constraint.observed (.KU t) j) then
       if ctx.expand.contains (.conclusionAt (.KD t) i) then
-        some [(Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ++ ctx]
+        some [next.case (Constraint.ltIdx i j :: coerceAtSlot registry heads t j) ctx]
       else if ctx.expand.contains (.factInState (.KD t) i) then
-        some [(Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j) ++ ctx]
-      else kdBeforeKuAfter registry heads ctx t i j
-    else kdBeforeKuAfter registry heads ctx t i j
+        some [next.case (Constraint.factInState (.KD t) j :: coerceAtSlot registry heads t j)
+          ctx]
+      else kdBeforeKuAfter registry heads next ctx t i j
+    else kdBeforeKuAfter registry heads next ctx t i j
   else none
 
 /-! ## The checker -/
 
-/-- One reduction over the traces the criteria keep, with their data `D`: eager splitting for
-the heads and the union symbols it names, the merges and the ordering it enables, every other
-reduction by `checkReduction`, with the registry's evidence.
+/-- One reduction over the traces the criteria keep, with their data `D` and the supply `next`
+of the context: eager splitting for the heads and the union symbols it names, the merges and the
+ordering it enables, every other reduction by `checkReductionFrom`, with the registry's evidence.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
 the arm accepts the reduction only for what the evidence covers, and its soundness arm in
 `checkReductionR_sound` uses the evidence's proof with `hn`. -/
-def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    Reduction Sig → Option (List (Ctx Sig))
+def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
   | .kuImplicit t j =>
-      (checkKuImplicitReduction registry D.transparent ctx t j).orElse fun _ =>
-        checkKuUnionReduction registry D.unions ctx t j
-  | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique ctx t i j
-  | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique ctx t i j
-  | .kdBeforeKu t i j => checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent ctx t i j
-  | r => checkReduction registry refs ctx r
+      (checkKuImplicitReduction registry D.transparent next ctx t j).orElse fun _ =>
+        checkKuUnionReduction registry D.unions next ctx t j
+  | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique next ctx t i j
+  | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique next ctx t i j
+  | .kdBeforeKu t i j =>
+      checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent next ctx t i j
+  | r => checkReductionFrom registry refs next ctx r
 
-/-- `checkReductionR` with the cases the syntactic closer closes removed, on their expansions,
-as `checkReductionPruned` removes them and the search prunes them (`Search.prunedCasesR`).  The
-kernel does not run it. -/
+/-- **One reduction over the traces the criteria keep, on a context by itself**:
+`checkReductionFromR` from the context's ceilings (`Supply.ofCtx`), the cases without their
+supplies.  What a step tactic checks (`checkReductionR_step`); a plan carries the supply down
+from its root (`checkLeafPlanFrom`). -/
+def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (r : Reduction Sig) : Option (List (Ctx Sig)) :=
+  (checkReductionFromR registry refs D (Supply.ofCtx ctx) ctx r).map caseCtxs
+
+/-- `checkReductionFromR` with the cases the syntactic closer closes removed, on their
+expansions, as `checkReductionPrunedFrom` removes them and the search prunes them
+(`Search.prunedCasesR`).  The kernel does not run it. -/
+def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
+  (checkReductionFromR registry refs D next ctx r).map
+    (·.filter (fun br =>
+      !checkCloserF registry.theory.freshSafe br.2.expand .contra
+        registry.theory.constructorStructural))
+
+/-- `checkReductionR` with the cases the syntactic closer closes removed, for a context by
+itself: the contexts of `checkReductionPrunedFromR`'s cases, from the context's ceilings. -/
 def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Reduction Sig) : Option (List (Ctx Sig)) :=
@@ -415,25 +441,33 @@ def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
 
 mutual
-/-- A plan judgement over non-redundant traces: `checkPlan`, with `checkReductionPrunedR` and
-`checkCloserR`, both on the contexts' expansions, as the search's (`Search.planChecksR`). -/
-def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    Plan Sig → Bool
+/-- A plan judgement over non-redundant traces: `checkPlanFrom`, with
+`checkReductionPrunedFromR` and `checkCloserR`, both on the contexts' expansions, as the search's
+(`Search.planChecksR`). -/
+def checkPlanFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Plan Sig → Bool
   | .close .contra => checkCloserR registry D ctx.expand
   | .reduce r cases =>
-      match checkReductionPrunedR registry refs D ctx r with
+      match checkReductionPrunedFromR registry refs D next ctx r with
       | none => false
       | some ctxs =>
-          ctxs.length == cases.length && checkPlanListR registry refs D ctxs cases
-/-- Companion of `checkPlanR`, as `checkPlanList` is of `checkPlan`. -/
-def checkPlanListR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+          ctxs.length == cases.length && checkPlanListFromR registry refs D ctxs cases
+/-- Companion of `checkPlanFromR`, as `checkPlanListFrom` is of `checkPlanFrom`. -/
+def checkPlanListFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    List (Ctx Sig) → List (Plan Sig) → Bool
+    List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
-  | ctx :: ctxs, plan :: plans =>
-      checkPlanR registry refs D ctx plan && checkPlanListR registry refs D ctxs plans
+  | c :: ctxs, plan :: plans =>
+      checkPlanFromR registry refs D c.1 c.2 plan && checkPlanListFromR registry refs D ctxs plans
 end
+
+/-- The plan judgement over non-redundant traces on a context by itself: `checkPlanFromR`, from
+the context's ceilings. -/
+def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (plan : Plan Sig) : Bool :=
+  checkPlanFromR registry refs D (Supply.ofCtx ctx) ctx plan
 
 end Tamalean.Core.Refutation.Checker

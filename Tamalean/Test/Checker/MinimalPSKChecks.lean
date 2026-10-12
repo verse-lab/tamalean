@@ -94,7 +94,8 @@ private def kuSourceCtx : Ctx protocolSig :=
 
 example :
     checkReduction registry [anyKUSources] kuSourceCtx (.producer (.KU (mv 17))) =
-      some (producerBranches registry [anyKUSources] kuSourceCtx (.KU (mv 17)) ⟨0⟩) := by
+      some (caseCtxs (producerBranches registry [anyKUSources] (Supply.ofCtx kuSourceCtx)
+        kuSourceCtx (.KU (mv 17)) ⟨0⟩)) := by
   rfl
 
 example : (anyKUSources.resolve? (.KU (mv 17))).isSome = true := by

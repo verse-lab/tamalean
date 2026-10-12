@@ -64,7 +64,8 @@ private def val (l : List Term) : S.TermValuation := fun id => l.getD id.val (.c
 
 /-- The cases the model's default sources give the query `F` in the context `ctx`. -/
 private def casesOf (F : GFactPattern S) (ctx : Ctx S) : List (FactSourceCase S) :=
-  ((registry.resolveSources DefaultSources.sources F).refined.bind (·.alternatives ctx)).getD []
+  ((registry.resolveSources DefaultSources.sources F).refined.bind
+    (·.alternatives (Supply.ofCtx ctx) ctx)).getD []
 
 /-- The steps of the `i`-th case of the query `F` at the instance `tv`, with nothing known. -/
 private def stepsOf (F : GFactPattern S) (ctx : Ctx S) (i : Nat) (tv : List Term)
@@ -244,7 +245,7 @@ example : (casesOf (.KU (pairP (mv 1) (mv 2))) anyPairCtx).map (·.equations) =
      [(pairP (constP "2") (hashP (mv 7)), pairP (mv 1) (mv 2))]] := by decide +kernel
 
 example : ((casesOf (.KU (pairP (mv 1) (mv 2))) anyPairCtx)[1]?.map
-      (·.materialize ⟨4⟩ anyPairCtx)).bind (·.head?) =
+      (·.materialize ⟨4⟩ (ctxSlotCeil anyPairCtx) anyPairCtx)).bind (·.head?) =
     some (Constraint.eqTerm (pairP (constP "1") (mv 2)) (pairP (mv 1) (mv 2))) := by
   decide +kernel
 

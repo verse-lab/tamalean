@@ -251,7 +251,7 @@ cases of the exposure analysis, which cover and record no derivation
 /-- The cases the model's default sources give `KU(?i)`. -/
 private def casesOf (i : Nat) : List (FactSourceCase S) :=
   ((registry.resolveSources DefaultSources.sources (.KU (mv i))).refined.bind
-    (·.alternatives (stepCtx (.KU (mv i))))).getD []
+    (·.alternatives (Supply.ofCtx (stepCtx (.KU (mv i)))) (stepCtx (.KU (mv i))))).getD []
 
 example : (casesOf 0).map (·.description) = ["extracted from the output of R", "R outputs it",
     "R outputs it", "R outputs it", "R outputs it"] := by decide +kernel
@@ -309,7 +309,7 @@ private def tagCtx (i : Nat) : Ctx L :=
 /-- The cases LAK06's default sources give `KU(?i)` there. -/
 private def casesOf (i : Nat) : List (FactSourceCase L) :=
   ((registry.resolveSources DefaultSources.sources (.KU (mv i))).refined.bind
-    (·.alternatives (tagCtx i))).getD []
+    (·.alternatives (Supply.ofCtx (tagCtx i)) (tagCtx i))).getD []
 
 /-- The rules of an `extractLift` path, by name, with the argument each selects. -/
 private def path : Option DerivationShape → Option (List (String × Nat))

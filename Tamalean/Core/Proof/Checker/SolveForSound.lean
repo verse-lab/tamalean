@@ -17,12 +17,12 @@ The other constraints of the case are the context's.  Back, the definition makes
 unit in the same way, and the equation holds: the case says exactly what the context says
 (`checkSolveForReduction_iff`).
 
-The case is in the form that extends the valuation under a hypothesis (`solveFor_extends`).  It
-holds under the context's valuations and has the context's slots, but not always its
-metavariables: the equation it drops may be the only constraint with one, which cancels in
-`l · r⁻¹` and so is not in the definition either.  From `?0·?9 = ?1·?9` the case is `?0 = ?1`.  A
-later reduction takes its new metavariables from the case's ceiling, and may take `?9` again; so
-the hypothesis is that the case has the context's term ceiling at least.
+The case is in the form that extends the valuation (`solveFor_extends`): it holds under the
+context's valuations, and its supply is the context's, raised above the names of the definition.
+The case does not have every metavariable of the context: the equation it drops may be the only
+constraint with one, which cancels in `l · r⁻¹` and so is not in the definition either.  From
+`?0·?9 = ?1·?9` the case is `?0 = ?1`.  The supply does not come down with it: a later reduction
+takes its new metavariables from the supply, above `?9`, and not from the case's ceiling.
 
 The code they are about is in `SolveFor.lean`.
 -/
@@ -37,10 +37,12 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-- **What the reduction checks**: an equation the context has, a definition without `?x` on
 the right, and one normal form of `?x · t⁻¹` and `l · r⁻¹` under every valuation, in a group the
 carrier has the law for. -/
-theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern} {ctxs : List (Ctx Sig)}
-    (hred : checkSolveForReduction registry ctx l r x t = some ctxs) :
-    ctxs = [Constraint.eqTerm (.metaVar x) t :: ctx.filter (fun c => !isEquationOf l r c)] ∧
+theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)}
+    (hred : checkSolveForReduction registry next ctx l r x t = some cases) :
+    cases = [next.case [Constraint.eqTerm (.metaVar x) t]
+        (ctx.filter (fun c => !isEquationOf l r c))] ∧
       (∃ c ∈ ctx, isEquationOf l r c = true) ∧
       ∃ G ∈ registry.theory.groups, ∀ tv : Sig.TermValuation,
         registry.theory.normTerm (G.mulT (tv x) (G.invT (t.eval tv))) =
@@ -72,11 +74,12 @@ theorem isEquationOf_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
 exactly when it realizes the context, with the same provider assignment.  The definition implies
 the equation it replaces. -/
 theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
-    {ctxs : List (Ctx Sig)} (hred : checkSolveForReduction registry ctx l r x t = some ctxs)
+    {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId}
+    {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hred : checkSolveForReduction registry next ctx l r x t = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
-    ∃ ctx', ctxs = [ctx'] ∧
-      ((∀ c ∈ ctx', c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
+    ∃ c', cases = [c'] ∧
+      ((∀ c ∈ c'.2, c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
   obtain ⟨rfl, ⟨c₀, hc₀, he₀⟩, G, hG, hcmp⟩ := checkSolveForReduction_cases hred
   have hlaw := registry.theory.groups_sound G hG
   have hc : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
@@ -100,44 +103,35 @@ theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetaile
     · exact hall c (List.mem_filter.mp hc').1
 
 /-- **`solveFor`, extending the valuation**: its one case holds under the context's valuations
-(`checkSolveForReduction_iff`), and has the context's slots: the constraints it drops are
-equations.  It drops the equation it solves, and with it a metavariable that occurs in no other
-constraint and not in the definition: the case is in the extending form when it has the
-context's term ceiling at least. -/
+(`checkSolveForReduction_iff`).  Its supply is the context's, raised above the names of the
+definition, and bounds it: the rest of the case is constraints of the context.  The equation it
+drops, and a metavariable that occurs in no other constraint and not in the definition, stay
+below the supply. -/
 theorem solveFor_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
-    {ctxs : List (Ctx Sig)} (hred : checkSolveForReduction registry ctx l r x t = some ctxs)
-    (hceil : ∀ ctx' ∈ ctxs, ctxTermCeil ctx ≤ ctxTermCeil ctx')
+    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {l r : Sig.GTermPattern}
+    {x : TermMetaId} {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hred : checkSolveForReduction registry next ctx l r x t = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
-  obtain ⟨ctx', hctxs, hiff⟩ := checkSolveForReduction_iff (π := π) (dt := dt) registry hred tv iv
-  have hctx' := (checkSolveForReduction_cases hred).1.symm.trans hctxs
-  rw [List.cons.injEq] at hctx'
-  subst hctxs
-  refine ⟨ctx', List.mem_singleton_self _, hceil _ (List.mem_singleton_self _),
-    ctxSlotCeil_le_of fun c hc y hy => ?_, extends_of_holds (hiff.mpr henv)⟩
-  rw [← hctx'.1]
-  by_cases he : isEquationOf l r c = true
-  · -- an equation has no slot
-    simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq] at he
-    rcases he with rfl | rfl <;>
-      simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
-  · exact slot_lt_ctxSlotCeil
-      (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hc, by simpa using he⟩)) hy
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
+  obtain ⟨c', hcases, hiff⟩ := checkSolveForReduction_iff (π := π) (dt := dt) registry hred tv iv
+  have hc' := (checkSolveForReduction_cases hred).1.symm.trans hcases
+  rw [List.cons.injEq] at hc'
+  obtain ⟨rfl, -⟩ := hc'
+  exact ⟨_, hcases ▸ List.mem_singleton_self _,
+    .of_agree (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1)
+      ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, hiff.mpr henv⟩⟩
 
 /-- **`solveFor` soundness**: the valuations that realize the context realize its one case, with
-the same provider assignment.  Not through `solveFor_extends`, whose hypothesis on the term
-ceiling a refutation does not need. -/
+the same provider assignment (`solveFor_extends`). -/
 theorem checkSolveForReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern)
-    (ctxs : List (Ctx Sig)) (hred : checkSolveForReduction registry ctx l r x t = some ctxs)
+    {next : Supply} (ctx : Ctx Sig) (hnext : next.Bounds ctx) (l r : Sig.GTermPattern)
+    (x : TermMetaId) (t : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
+    (hred : checkSolveForReduction registry next ctx l r x t = some cases)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
-  obtain ⟨ctx', rfl, hiff⟩ := checkSolveForReduction_iff (π := π) registry hred tv iv
-  exact ⟨ctx', List.mem_singleton_self _, tv, iv, π, hπ, hiff.mpr henv⟩
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (solveFor_extends registry hnext hred henv)
 
 end Tamalean.Core.Refutation.Checker

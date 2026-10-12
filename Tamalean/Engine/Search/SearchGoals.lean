@@ -190,12 +190,12 @@ def firstBest (rank : α → Nat) : List α → Option α
 
 /-! ## The goal table -/
 
-/-- The status of a goal the move `r` works on: `open` when the checker accepts it with progress
-(as `acceptedMoves` does), `solved` when it accepts it and it adds nothing the context does not
-hold, `blocked` when it refuses it. -/
+/-- The status of a goal the move `r` works on, at `ctx` whose supply is `next`: `open` when the
+checker accepts it with progress (as `acceptedMoves` does), `solved` when it accepts it and it
+adds nothing the context does not hold, `blocked` when it refuses it. -/
 def moveStatus (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (r : Reduction Sig) : GoalStatus Sig :=
-  match prunedCases registry refs ctx r with
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : GoalStatus Sig :=
+  match prunedCases registry refs next ctx r with
   | none => .blocked (.notAccepted r)
   | some [] => .open [r]
   | some ctxs => if progresses ctx ctxs then .open [r] else .solved
@@ -203,26 +203,27 @@ def moveStatus (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
 /-- The source refinement that matches the attacker fact `F` first (the one `resolveSources`
 takes) and gives it no finite source cases in `ctx`, described. -/
 def declinedBy (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (ctx : Ctx Sig) (F : GFactPattern Sig) : List String :=
+    (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) : List String :=
   match refs.zipIdx.find? (fun (r, _) => (matchFactPat r.pattern F []).isSome) with
   | none => []
   | some (r, i) =>
       let why := match (registry.resolveSources refs F).refined with
-        | some rs => if (rs.alternatives (readCtx ctx)).isSome then none
+        | some rs =>
+            if (rs.alternatives next (readCtx ctx)).isSome then none
             else some "declines this context"
         | none => some "has no refinement"
       why.toList.map fun why =>
         s!"the source refinement for {r.pattern} (#{i + 1} of the {refs.length} in use) \
 matches it but {why}"
 
-/-- The goal table of `ctx`, whose path's bookkeeping is `memo`: its formulas, its observed
-actions, its reachable facts, the pending instance of a guarded universal, and the equations a
-move solves, each with its status as the move generators' gates decide it. -/
+/-- The goal table of `ctx`, whose path's bookkeeping is `memo` and whose supply is `next`: its
+formulas, its observed actions, its reachable facts, the pending instance of a guarded universal,
+and the equations a move solves, each with its status as the move generators' gates decide it. -/
 def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (GoalKey Sig × GoalStatus Sig) :=
   -- the checker's cases are those of the context as it is; the goals are read off its expansion
-  let status := moveStatus registry refs ctx
+  let status := moveStatus registry refs next ctx
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
@@ -250,8 +251,8 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
-    let gate := match premiseGate registry refs D ctx memo F with
-      | .lastResort => lastResortGate registry refs D ctx memo worth F
+    let gate := match premiseGate registry refs D ctx memo F next with
+      | .lastResort => lastResortGate registry refs D ctx memo worth F next
       | g => g
     (GoalKey.premise F s,
       if !notSent ctx memo (.producer F) then GoalStatus.solved else
@@ -276,17 +277,17 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           | none =>
             match F with
             | .KU t => if trivialKU t then .trivial
-                else .blocked (.noSource F (declinedBy registry refs ctx F))
-            | _ => .blocked (.noSource F (declinedBy registry refs ctx F)))
+                else .blocked (.noSource F (declinedBy registry refs next ctx F))
+            | _ => .blocked (.noSource F (declinedBy registry refs next ctx F)))
   let satKey := fun (r : Reduction Sig) => match r with
     | .instantiate φ σ ρ => GoalKey.inst φ σ ρ
     | .kuLog t s => .log true t s
     | .inLog t s => .log false t s
     | _ => .formula .tt
-  let saturation := match saturationMove? registry ctx memo with
+  let saturation := match saturationMove? registry ctx memo (next := next) with
     | some r => [(satKey r, status r)]
     | none =>
-        match saturationMove? registry ctx memo (chainBound := false) with
+        match saturationMove? registry ctx memo (chainBound := false) (next := next) with
         | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
         | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
@@ -336,12 +337,13 @@ table alone ranks it, without the solved check: out of fuel 0, a blocked goal by
 and 5 for a leaf where no goal is open or blocked. -/
 def tableRank (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Nat :=
-  let next := if l.fuelOut || l.unexplored then (acceptedMoves registry refs D l.ctx l.memo).head?
+  let move := if l.fuelOut || l.unexplored then
+      (acceptedMoves registry refs D l.ctx l.memo l.next).head?
     else none
-  match next with
+  match move with
   | some _ => 0
   | none =>
-      match blockedGoal (openGoals registry refs D l.ctx l.memo) with
+      match blockedGoal (openGoals registry refs D l.ctx l.memo l.next) with
       | some (_, b) => b.priority
       | none => 5
 
@@ -384,11 +386,11 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .openChainAt s k t l => [.chainStep s k t l]
   | _ => []
 
-/-- The checker over the traces the criteria keep accepts the move `r` at `ctx`, with progress:
-it closes every case, or adds a constraint the context does not hold. -/
+/-- The checker over the traces the criteria keep accepts the move `r` at `ctx`, whose supply is
+`next`, with progress: it closes every case, or adds a constraint the context does not hold. -/
 def acceptsMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
-  match prunedCasesR registry refs D ctx r with
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
+  match prunedCasesR registry refs D next ctx r with
   | some [] => true
   | some ctxs => progresses ctx ctxs
   | none => false
@@ -445,17 +447,17 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (recorded : Bool)
     (l : OpenLeaf Sig) : Verdict Sig :=
   match SolvedForm.leafFailure registry refs D lemmas l with
-  | none => { deadEnd := .solved, goals := openGoals registry refs D l.ctx l.memo }
+  | none => { deadEnd := .solved, goals := openGoals registry refs D l.ctx l.memo l.next }
   | some f =>
-      let next := if l.fuelOut || l.unexplored then
-          (acceptedMoves registry refs D l.ctx l.memo).head?
+      let move := if l.fuelOut || l.unexplored then
+          (acceptedMoves registry refs D l.ctx l.memo l.next).head?
         else none
-      match next with
+      match move with
       | some (r, _) =>
           { deadEnd := if l.unexplored then .unexplored (some r) else .fuel (some r),
             unsolved := some f }
       | none =>
-          let goals := openGoals registry refs D l.ctx l.memo
+          let goals := openGoals registry refs D l.ctx l.memo l.next
           if !recorded then
             match blockedGoal goals with
             | some (g, b) => { deadEnd := .withheld g b, goals }
@@ -465,7 +467,7 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
               | .inexact F s case =>
                   DeadEnd.withheld (.premise F s) (.inexact (sourceOf refs F) case)
               | f =>
-                  match (answers l.ctx f).find? (acceptsMove registry refs D l.ctx) with
+                  match (answers l.ctx f).find? (acceptsMove registry refs D l.next l.ctx) with
                   | some r =>
                       match gateOf goals r with
                       | some (g, b) => .withheld g b
@@ -1066,10 +1068,12 @@ def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Fa
       ++ rest
 
 /-- The dead end of the leaf `ctx`, as the step tactics see it (no recorded path, a fresh
-memo, no seeded lemma named), when no move is accepted there. -/
+memo, the context's ceilings for its supply, no seeded lemma named), when no move is accepted
+there. -/
 def nodeFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Failure Sig :=
-  let v := leafDeadEnd registry refs D [] false { ctx, memo := {}, fuelOut := false }
+  let v := leafDeadEnd registry refs D [] false
+    { next := Supply.ofCtx ctx, ctx, memo := {}, fuelOut := false }
   { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := ctx, memo := {}, path := []
     others := v.goals }
 
@@ -1101,18 +1105,19 @@ inductive NodeStep where
   | stuck (report : String)
   deriving Inhabited
 
-/-- What bare `chase` does at `ctx`: what the greedy search does at its root — close the leaf if
-it closes at once, else take the first accepted move. -/
+/-- What bare `chase` does at `ctx`: what the greedy search does at its root, from the context's
+ceilings — close the leaf if it closes at once, else take the first accepted move. -/
 def nodeStep (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Except String NodeStep :=
-  match closingPlan? registry refs ctx D.eagerSubstitution with
+  let next := Supply.ofCtx ctx
+  match closingPlan? registry refs next ctx D.eagerSubstitution with
   | some p =>
       match leafPlanData registry refs D ctx p with
       | .ok d => .ok (.closes d)
       | .error e => .error s!"the closing plan: {e}"
   | none =>
-      match acceptedMoves registry refs D ctx {} with
+      match acceptedMoves registry refs D ctx {} next with
       | (r, _) :: _ =>
           match Checker.encRed registry r with
           | some d => .ok (.move d)
@@ -1124,7 +1129,7 @@ take next, or, when there is none, the dead end. -/
 def nodeReport (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     String :=
-  match acceptedMoves registry refs D ctx {} with
+  match acceptedMoves registry refs D ctx {} (Supply.ofCtx ctx) with
   | (r, _) :: _ =>
       let (pr, raw) := leafPrinters registry ctx
       s!"this leaf is no dead end: the search's next move here: {moveText pr raw ctx r}"
@@ -1135,7 +1140,7 @@ def nodeReport (registry : GRuleRegistry Sig)
 def nodeDeadEnd? (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option String :=
-  match acceptedMoves registry refs D ctx {} with
+  match acceptedMoves registry refs D ctx {} (Supply.ofCtx ctx) with
   | _ :: _ => none
   | [] =>
       let f := nodeFailure registry refs D ctx

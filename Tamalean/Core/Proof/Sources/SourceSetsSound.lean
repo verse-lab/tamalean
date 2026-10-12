@@ -160,12 +160,14 @@ equations.
 
 `tv'` may assign case-local existential term metavariables.  `hagree` ensures
 that this extension does not change the old context.  The theorem allocates and
-assigns every fresh time slot introduced by `materialize`, so protocol source
+assigns every fresh time slot introduced by `materialize`, from the next slot of a supply that
+bounds the context, so protocol source
 proofs only have to provide the semantic reachable facts, and that the equations hold. -/
 theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {next : Supply} (hnext : next.Bounds ctx)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
@@ -173,32 +175,35 @@ theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv'))
     (heqs : ∀ e ∈ sourceCase.equations,
       registry.theory.TermEq (e.1.eval tv') (e.2.eval tv')) :
-    CtxRealized registry dt (sourceCase.materialize querySlot ctx) := by
+    CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv π := by
     intro c hc
     rw [Constraint.holds_congr registry dt iv c (hagree c hc)]
     exact hctx c hc
   obtain ⟨iv', _, hreal⟩ := materializeFrom_realized_of_reachable
-    tv' iv hctx' (Nat.le_refl _) hq sourceCase.ingredientFacts hreachable
+    tv' iv hctx' hnext.2 (Nat.lt_of_lt_of_le hq hnext.2) sourceCase.ingredientFacts hreachable
   refine ⟨tv', iv', π, hπ, fun c hc => ?_⟩
-  rcases List.mem_append.mp hc with hc | hc
+  simp only [FactSourceCase.materialize, FactSourceCase.added, List.append_assoc,
+    List.mem_append] at hc
+  rcases hc with hc | hc
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
     exact heqs e he
-  · exact hreal c hc
+  · exact hreal c (List.mem_append.mpr hc)
 
 /-- `realized_of_reachable_eqs` for a case without equations. -/
 theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {next : Supply} (hnext : next.Bounds ctx)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (tv' : Sig.TermValuation)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv'))
     (hnone : sourceCase.equations = []) :
-    CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
-  sourceCase.realized_of_reachable_eqs tv iv hπ hctx hq tv' hagree hreachable
+    CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) :=
+  sourceCase.realized_of_reachable_eqs tv iv hπ hctx hnext hq tv' hagree hreachable
     (by simp [hnone])
 
 /-- Specialization of `realized_of_reachable` when a source case introduces no
@@ -207,19 +212,20 @@ theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {next : Supply} (hnext : next.Bounds ctx)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv))
     (hnone : sourceCase.equations = []) :
-    CtxRealized registry dt (sourceCase.materialize querySlot ctx) :=
-  sourceCase.realized_of_reachable tv iv hπ hctx hq tv
+    CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) :=
+  sourceCase.realized_of_reachable tv iv hπ hctx hnext hq tv
     (by simp) hreachable hnone
 
 end FactSourceCase
 
 /-- **The certificate of a refined source query**: on a valid trace, a realized context that
-places `F` in a state, and for which `alternatives` returns `cases`, is realized by one of the
-cases' materializations.
+places `F` in a state, and for which `alternatives` returns `cases` from a supply that bounds the
+context, is realized by one of the cases' materializations, at the supply's next slot.
 
 It is stated by matching on the refinement, so that the certificate of a definition that builds
 one unfolds to a statement about that definition's own `alternatives`.  The certificate is also
@@ -230,12 +236,12 @@ def RefinedSources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig} :
     RefinedSources registry F → Prop
   | ⟨alternatives⟩ =>
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
-    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      alternatives ctx = some cases →
+    ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
+      alternatives next ctx = some cases →
       ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
       CtxRealized registry dt ctx →
       ∃ sourceCase ∈ cases,
-        CtxRealized registry dt (sourceCase.materialize querySlot ctx)
+        CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx)
 
 /-- **More cases keep a cover**: the cases of a sound refinement are among those of
 `withCases`. -/
@@ -244,9 +250,9 @@ theorem RefinedSources.Sound.withCases {registry : GRuleRegistry Sig} {F : GFact
     (extra : Ctx Sig → List (FactSourceCase Sig)) : (R.withCases extra).Sound := by
   cases R with
   | mk alternatives =>
-      intro dt htr hfu ctx cases halt slot hmem hreal
+      intro dt htr hfu next ctx cases hnext halt slot hmem hreal
       obtain ⟨own, hown, rfl⟩ := Option.map_eq_some_iff.mp halt
-      obtain ⟨c, hc, hr⟩ := hR htr hfu hown hmem hreal
+      obtain ⟨c, hc, hr⟩ := hR htr hfu hnext hown hmem hreal
       exact ⟨c, List.mem_append_right _ hc, hr⟩
 
 /-- **The certificate of a source set**: its rules are registry rules that cover every producer
@@ -536,12 +542,12 @@ def RefinedSources.SoundOn {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (NR : GDetailedTrace Sig → Prop) : RefinedSources registry F → Prop
   | ⟨alternatives⟩ =>
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → NR dt →
-    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      alternatives ctx = some cases →
+    ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
+      alternatives next ctx = some cases →
       ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
       CtxRealized registry dt ctx →
       ∃ sourceCase ∈ cases,
-        CtxRealized registry dt (sourceCase.materialize querySlot ctx)
+        CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx)
 
 /-- **The certificate of a source set over the traces `NR` keeps**: its rules are registry rules
 that cover every producer of an `F`-match there (`SourcesCoveredOn`), and its refinement, if any,
@@ -715,29 +721,30 @@ end SoundOn
 
 `…SoundOn NR` says that a context realized on a trace has a case realized, by some valuation.
 `…ExtendsOn NR` says more: from valuations under which the context holds, valuations that agree
-with them below the context's ceilings under which the case, materialized on the context, holds.
+with them below the context's supply under which the case, materialized on the context, holds.
 The checker's `producer` reductions are in the extending form for the refinements certified so
 (`producer_extendsOn`); the raw sources have no refinement, so they are
 (`GRuleRegistry.resolveSources_extendsOn`). -/
 
 /-- **The certificate of a refined source query in the extending form**, on the traces `NR`
 keeps: from valuations under which a context with the query holds, with a provider assignment of
-the trace, valuations that agree with them below the context's ceilings, under which one of the
-cases, materialized on the context, holds with the same provider assignment. -/
+the trace, valuations that agree with them below a supply that bounds the context, under which one
+of the cases the refinement gives from that supply, materialized on the context, holds with the
+same provider assignment. -/
 def RefinedSources.ExtendsOn {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (NR : GDetailedTrace Sig → Prop) : RefinedSources registry F → Prop
   | ⟨alternatives⟩ =>
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → NR dt →
-    ∀ {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)},
-      alternatives ctx = some cases →
+    ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
+      alternatives next ctx = some cases →
       ∀ {querySlot : TimeMetaId}, Constraint.factInState F querySlot ∈ ctx →
       ∀ {π : Nat → Nat → Option (Nat × Nat)}, Providers dt π →
       ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
         (∀ c ∈ ctx, c.holds registry dt tv iv π) →
         ∃ sourceCase ∈ cases, ∃ tv' iv',
-          (∀ m : TermMetaId, m.val < ctxTermCeil ctx → tv' m = tv m) ∧
-          (∀ x : TimeMetaId, x.val < ctxSlotCeil ctx → iv' x = iv x) ∧
-          ∀ c ∈ sourceCase.materialize querySlot ctx, c.holds registry dt tv' iv' π
+          (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
+          (∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x) ∧
+          ∀ c ∈ sourceCase.materialize querySlot next.slot ctx, c.holds registry dt tv' iv' π
 
 /-- **A source set's refinement in the extending form**, on the traces `NR` keeps. -/
 def Sources.ExtendsOn {registry : GRuleRegistry Sig} {F : GFactPattern Sig}

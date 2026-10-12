@@ -245,12 +245,12 @@ def cases (sym : Sig.FunSym) (m k : Sig.GTermPattern) : List (FactSourceCase Sig
 /-- The refined sources of `KU(sym(m, k))`. -/
 def refinedKU (_hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
     RefinedSources registry (.KU (.func V.sym [m, k])) where
-  alternatives := fun _ => some (cases V.sym m k)
+  alternatives := fun _ _ => some (cases V.sym m k)
 
 /-- The refined sources of `KD(sym(m, k))`. -/
 def refinedKD (_hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
     RefinedSources registry (.KD (.func V.sym [m, k])) where
-  alternatives := fun _ => some (cases V.sym m k)
+  alternatives := fun _ _ => some (cases V.sym m k)
 
 abbrev mv (i : Nat) : Sig.GTermPattern := .metaVar ⟨i⟩
 

@@ -90,7 +90,7 @@ theorem ku_opaque_sources_weak (f : Fun) (hf : rtheory.isOpaque f = true) (args 
 /-- The source alternatives for any combined-opaque constructor, over the full theory:
 three cases. -/
 def nonExpKUAlternatives (f : Fun) (args : List TermPattern)
-    (ctx : Refutation.Checker.Ctx protocolSig) :
+    (next : Refutation.Checker.Supply) :
     Option (List (FactSourceCase protocolSig)) :=
   some [
     { description := s!"{protocolSig.funName f} learned via KD"
@@ -98,19 +98,19 @@ def nonExpKUAlternatives (f : Fun) (args : List TermPattern)
     { description := s!"{protocolSig.funName f} constructed from its arguments"
       ingredientFacts := args.map GFactPattern.KU },
     { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
-      ingredientFacts := [.KU (.metaVar ⟨Refutation.Checker.ctxTermCeil ctx⟩)] }]
+      ingredientFacts := [.KU (.metaVar ⟨next.term⟩)] }]
 
 /-- Package `ku_opaque_sources_weak` in the source-refinement interface consumed by
-the checked search.  The third case introduces one fresh metavariable (above the
-context's ceiling) for the earlier-known term the query collapsed out of. -/
+the checked search.  The third case introduces one fresh metavariable (the next of the
+context's supply) for the earlier-known term the query collapsed out of. -/
 def nonExpKURefined (f : Fun) (_hf : rtheory.isOpaque f = true) (args : List TermPattern) :
     RefinedSources registry (.KU (.func f args)) where
-  alternatives := nonExpKUAlternatives f args
+  alternatives := fun next _ => nonExpKUAlternatives f args next
 
 /-- The certificate of `nonExpKURefined`. -/
 theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args : List TermPattern) :
     (nonExpKURefined f hf args).Sound := by
-  intro dt htr _hfu ctx cases hcases querySlot hknowledge hreal
+  intro dt htr _hfu next ctx cases hnext hcases querySlot hknowledge hreal
   simp only [nonExpKUAlternatives, Option.some.injEq] at hcases
   subst cases
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
@@ -127,7 +127,7 @@ theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args :
   · refine ⟨
       { description := s!"{protocolSig.funName f} learned via KD"
         ingredientFacts := [.KD (.func f args)] }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro F hF
     simp only [List.mem_singleton] at hF
     subst F
@@ -137,7 +137,7 @@ theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args :
   · refine ⟨
       { description := s!"{protocolSig.funName f} constructed from its arguments"
         ingredientFacts := args.map GFactPattern.KU }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hq ?_ rfl
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     intro F hF
     rw [List.mem_map] at hF
     obtain ⟨a, ha, rfl⟩ := hF
@@ -149,12 +149,12 @@ theorem nonExpKURefined_sound (f : Fun) (hf : rtheory.isOpaque f = true) (args :
   · -- collapsed out of `u`: one fresh metavariable, valued `u`
     refine ⟨
       { description := s!"{protocolSig.funName f} collapsed out of an earlier-known term"
-        ingredientFacts := [.KU (.metaVar ⟨Refutation.Checker.ctxTermCeil ctx⟩)] },
+        ingredientFacts := [.KU (.metaVar ⟨next.term⟩)] },
       by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hq
-      (tv.set ⟨Refutation.Checker.ctxTermCeil ctx⟩ u) ?_ ?_ rfl
+    refine FactSourceCase.realized_of_reachable _ tv iv hπ henv hnext hq
+      (tv.set ⟨next.term⟩ u) ?_ ?_ rfl
     · intro c hc id hid
-      have hlt := Refutation.Checker.le_ctxTermCeil_of_mem hc hid
+      have hlt := hnext.term_lt hc hid
       simp only [TermValuation.set]
       rw [ite_eq_right]
       intro h; subst h; simp at hlt

@@ -332,7 +332,7 @@ private def accepted (ctx : Ctx S) : List (String × Nat) :=
 
 private def step (ctx : Ctx S) : Ctx S :=
   match acceptedMoves registry [] {} ctx {} with
-  | (_, [c]) :: _ => c
+  | (_, [c]) :: _ => c.2
   | _ => ctx
 
 private def twoInstances : Ctx S :=

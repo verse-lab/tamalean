@@ -138,12 +138,19 @@ def materializeFrom (querySlot : TimeMetaId) (nextSlot : Nat) :
       Constraint.factInState F ⟨nextSlot⟩ :: Constraint.ltIdx ⟨nextSlot⟩ querySlot ::
         materializeFrom querySlot (nextSlot + 1) rest
 
-/-- The constraints of a case: its equations, as term equations, and its ingredient facts
-(`materializeFrom`), in front of the old context. -/
-def materialize (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId)
-    (ctx : Ctx Sig) : Ctx Sig :=
+/-- **The constraints of a case**: its equations, as term equations, and its ingredient facts at
+the slots from `nextSlot` on (`materializeFrom`). -/
+def added (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId) (nextSlot : Nat) :
+    Ctx Sig :=
   sourceCase.equations.map (fun e => Constraint.eqTerm e.1 e.2)
-    ++ (materializeFrom querySlot (ctxSlotCeil ctx) sourceCase.ingredientFacts ++ ctx)
+    ++ materializeFrom querySlot nextSlot sourceCase.ingredientFacts
+
+/-- The case on the context `ctx`: its constraints (`added`), with the slots of its ingredient
+facts from `nextSlot` on, in front of the old context.  The checker gives the next slot of the
+context's supply. -/
+def materialize (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId) (nextSlot : Nat)
+    (ctx : Ctx Sig) : Ctx Sig :=
+  sourceCase.added querySlot nextSlot ++ ctx
 
 end FactSourceCase
 
@@ -152,21 +159,23 @@ end FactSourceCase
 `alternatives` is allowed to inspect the current context, so a protocol lemma
 may apply only when its provenance hypotheses are present.  Its output is
 nevertheless restricted to `FactSourceCase`: the checker itself materializes only
-reachable ingredient facts at independent fresh slots.  Case-local existential
-term metavariables are conventionally allocated from `ctxTermCeil ctx` onward.
+reachable ingredient facts at independent fresh slots.  It is given the supply of the context
+(`Supply`), and takes the term metavariables that are local to a case from it: from `next.term` on.
+It does not scan the context for its ceiling.
 
 This is the data the checker reads; its certificate is `RefinedSources.Sound`. -/
 structure RefinedSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
-  alternatives : Ctx Sig → Option (List (FactSourceCase Sig))
+  alternatives : Supply → Ctx Sig → Option (List (FactSourceCase Sig))
 
 /-- **A refinement with further cases in front of its own**, where it gives any.  The cases
 `extra` need not cover anything: a list that covers still covers with more cases
 (`RefinedSources.Sound.withCases`).  They are for cases that say more than the covering ones,
-such as a recorded derivation, and that the search should try first. -/
+such as a recorded derivation, and that the search should try first; they read the context, and
+take no new name. -/
 def RefinedSources.withCases {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (R : RefinedSources registry F) (extra : Ctx Sig → List (FactSourceCase Sig)) :
     RefinedSources registry F where
-  alternatives := fun ctx => (R.alternatives ctx).map (extra ctx ++ ·)
+  alternatives := fun next ctx => (R.alternatives next ctx).map (extra ctx ++ ·)
 
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules.  A user
 refinement may additionally attach a transitive AND-OR refinement; raw sources leave that

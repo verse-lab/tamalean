@@ -96,13 +96,13 @@ private def unexplained : SourceRefinement registry where
   pattern := .KU (.metaVar ⟨0⟩)
   sourcesFor := fun σ =>
     { registry.rawSources ((GFactPattern.KU (.metaVar ⟨0⟩)).subst σ.toSubst) with
-      refined := some ⟨fun _ => some [known]⟩ }
+      refined := some ⟨fun _ _ => some [known]⟩ }
 
 /-- It is not exact: its case records no derivation. -/
 theorem unexplained_not_exact : ¬ unexplained.Exact := by
   intro h
   have hR : ∀ R ∈ (unexplained.sourcesFor []).refined, R.Exact := h []
-  obtain ⟨d, hd, -⟩ := hR ⟨fun _ => some [known]⟩ rfl [] [known] rfl known
+  obtain ⟨d, hd, -⟩ := hR ⟨fun _ _ => some [known]⟩ rfl ⟨0, 0⟩ [] [known] rfl known
     (List.mem_singleton_self _)
   cases hd
 
@@ -141,7 +141,8 @@ private def val (l : List Term) : S.TermValuation := fun id => l.getD id.val (.c
 
 /-- The cases the model's default sources give the query `F` in the context `ctx`. -/
 private def casesOf (F : GFactPattern S) (ctx : Ctx S) : List (FactSourceCase S) :=
-  ((registry.resolveSources DefaultSources.sources F).refined.bind (·.alternatives ctx)).getD []
+  ((registry.resolveSources DefaultSources.sources F).refined.bind
+    (·.alternatives (Supply.ofCtx ctx) ctx)).getD []
 
 /-- The names of the steps' rules. -/
 private def names (steps : List (StepD S)) : List String :=
@@ -210,11 +211,11 @@ private theorem case_certified {F : GFactPattern S} {ctx : Ctx S} {i : Nat}
   cases hR : (registry.resolveSources DefaultSources.sources F).refined with
   | none => simp [hR] at hmem
   | some R =>
-      cases hcs : R.alternatives ctx with
+      cases hcs : R.alternatives (Supply.ofCtx ctx) ctx with
       | none => simp [hR, hcs] at hmem
       | some cases =>
           simp only [hR, Option.bind_some, hcs, Option.getD_some] at hmem
-          exact hS R hR ctx cases hcs c hmem
+          exact hS R hR _ ctx cases hcs c hmem
 
 /-- **The steps of a derived case run**: at the instance `tv` of the `i`-th case of the query
 `F`, from a state that supplies the case's ingredient facts and that the knowledge agrees with,

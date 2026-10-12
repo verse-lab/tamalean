@@ -1788,12 +1788,13 @@ theorem FactSourceCase.derivationSound {registry : GRuleRegistry Sig}
 
 /-! ## Exact sources -/
 
-/-- **The derivation certificate of a refined source query**: every case it returns records a
-derivation, with its certificate (`FactSourceCase.DerivationSound`) under every criteria data.
-A case without a recorded derivation makes the query not exact. -/
+/-- **The derivation certificate of a refined source query**: every case it returns, from any
+supply, records a derivation, with its certificate (`FactSourceCase.DerivationSound`) under every
+criteria data.  A case without a recorded derivation makes the query not exact. -/
 def RefinedSources.Exact {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
     (R : RefinedSources registry F) : Prop :=
-  ∀ (ctx : Ctx Sig) (cases : List (FactSourceCase Sig)), R.alternatives ctx = some cases →
+  ∀ (next : Supply) (ctx : Ctx Sig) (cases : List (FactSourceCase Sig)),
+    R.alternatives next ctx = some cases →
     ∀ c ∈ cases, ∃ d, c.derivation = some d ∧
       ∀ D : CriteriaData Sig, c.DerivationSound registry D F d
 
@@ -1819,11 +1820,11 @@ the equations is exact, over a structural normalizer. -/
 theorem RefinedSources.exact_of_recorded {registry : GRuleRegistry Sig}
     (hs : registry.theory.ConstructorStructural) {F : GFactPattern Sig}
     {R : RefinedSources registry F}
-    (h : ∀ ctx cases, R.alternatives ctx = some cases → ∀ c ∈ cases,
+    (h : ∀ next ctx cases, R.alternatives next ctx = some cases → ∀ c ∈ cases,
       ∃ d, c.derivation = some d ∧ d.modulo = false) :
     R.Exact := by
-  intro ctx cases hcases c hc
-  obtain ⟨d, hd, hm⟩ := h ctx cases hcases c hc
+  intro next ctx cases hcases c hc
+  obtain ⟨d, hd, hm⟩ := h next ctx cases hcases c hc
   exact ⟨d, hd, fun D => FactSourceCase.derivationSound hs D F c d hm⟩
 
 /-- **The raw sources, refined under a condition, are exact** when the refinement is. -/

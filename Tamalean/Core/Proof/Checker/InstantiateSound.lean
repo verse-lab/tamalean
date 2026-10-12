@@ -297,26 +297,28 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
 /-- **Opening a time existential whole, extending the valuation**: its body, with the bound slot
 renamed to the new one, which takes the witness. -/
 theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig} {ctxs : List (Ctx Sig)}
+    {next : Supply} {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig}
+    {cases : List (Supply × Ctx Sig)}
     (hm : Constraint.formula (.exT bound body) ∈ ctx)
-    (h : openExistsGeneral ctx bound body = some ctxs) {tv : Sig.TermValuation}
+    (hnext : next.Bounds ctx)
+    (h : openExistsGeneral next ctx bound body = some cases) {tv : Sig.TermValuation}
     {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   set T := registry.theory
   simp only [openExistsGeneral] at h
   split_ifs at h with hcap
   simp only [Option.some.injEq] at h
   subst h
   obtain ⟨k, hk⟩ : ∃ k, body.evalT T dt tv (iv.set bound k) := henv _ hm
-  set p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+  set p : TimeMetaId := ⟨next.slot⟩
   set ρ : TimeMetaId → TimeMetaId := fun j => if j = bound then p else j
   have hfresh : ∀ c ∈ ctx, ∀ u ∈ c.timeMetas, u ≠ p := by
     intro c hc u hu hup
-    have := slot_lt_ctxSlotCeil hc hu
+    have := hnext.slot_lt hc hu
     rw [hup] at this
     exact Nat.lt_irrefl _ this
   refine ⟨_, List.mem_singleton_self _,
-    .cons_agree henv (fun _ _ => rfl) (set_ceil_agree ctx iv k) ?_⟩
+    .cons_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) ?_⟩
   show (body.subst (fun y => .metaVar y) ρ).evalT T dt tv (iv.set p k)
   rw [NNFFormula.evalT_subst T dt body _ ρ tv (iv.set p k) hcap]
   rw [NNFFormula.evalT_normalizeTv] at hk
@@ -331,13 +333,15 @@ theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailed
     simp [ρ, TimeValuation.set, hjb, hjp]
 
 theorem openExistsGeneral_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig} {ctxs : List (Ctx Sig)}
+    {next : Supply} {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig}
+    {cases : List (Supply × Ctx Sig)}
     (hm : Constraint.formula (.exT bound body) ∈ ctx)
-    (h : openExistsGeneral ctx bound body = some ctxs) (tv : Sig.TermValuation)
+    (hnext : next.Bounds ctx)
+    (h : openExistsGeneral next ctx bound body = some cases) (tv : Sig.TermValuation)
     (iv : TimeValuation) (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  realized_of_caseExtends hπ (openExistsGeneral_extends registry hm h henv)
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (openExistsGeneral_extends registry hm hnext h henv)
 
 end Refutation.Checker
 

@@ -221,7 +221,7 @@ def nextSteps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   let solved := fun (F : GFactPattern Sig) =>
     let occs := (Search.factInStateList (Search.readCtx ctx)).filter (·.1 == F)
     !occs.isEmpty && occs.all fun (F', s) => Search.hasProducerAt ctx F' s
-  let moves := (Search.acceptedMoves registry refs D ctx {}).filter fun m =>
+  let moves := (Search.acceptedMoves registry refs D ctx {} (Supply.ofCtx ctx)).filter fun m =>
     match m.1 with
     | .producer F => !solved F
     | _ => true

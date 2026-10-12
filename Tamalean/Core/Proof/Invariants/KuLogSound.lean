@@ -27,12 +27,13 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-- **`kuLog`, extending the valuation**: the step that concluded the reachable `KU t` logged it,
 at the new slot. -/
 theorem kuLog_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
-    {t : Sig.GTermPattern} {s : TimeMetaId} {ctxs : List (Ctx Sig)}
-    (hred : checkKuLogReduction registry ctx t s = some ctxs)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} {ctx : Ctx Sig}
+    {t : Sig.GTermPattern} {s : TimeMetaId} {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
+    (hred : checkKuLogReduction registry next ctx t s = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   have hview := Ctx.expand_holds htr henv
   simp only [checkKuLogReduction] at hred
   split_ifs at hred with hg
@@ -51,13 +52,13 @@ theorem kuLog_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence regis
       simp only [evalT_KU, GFact.KU.injEq] at hev
       have hlab : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[j]'hj).label :=
         GStep.mem_label.mpr ⟨_, hlog, by simp [hev]⟩
-      set p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+      set p : TimeMetaId := ⟨next.slot⟩
       have hsp : s ≠ p := fun h => by
-        have := slot_lt_ctxSlotCeil_expand hmem (s := s) (by simp [Constraint.timeMetas])
+        have := hnext.slot_lt_expand hmem (s := s) (by simp [Constraint.timeMetas])
         rw [h] at this
         exact Nat.lt_irrefl _ this
-      refine ⟨_, List.mem_singleton_self _, .append_agree (iv' := TimeValuation.set iv p j) henv
-        (fun _ _ => rfl) (set_ceil_agree ctx iv j) fun c hc => ?_⟩
+      refine ⟨_, List.mem_singleton_self _, .append_agree (iv' := TimeValuation.set iv p j) hnext
+        henv (fun _ _ => rfl) (set_next_agree next iv j) fun c hc => ?_⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl
       · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
@@ -70,14 +71,15 @@ theorem kuLog_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence regis
 
 /-- **`kuLog` soundness**: a realized context has a realized case (`kuLog_extends`). -/
 theorem checkKuLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId)
-    (ctxs : List (Ctx Sig))
-    (hred : checkKuLogReduction registry ctx t s = some ctxs)
+    (cases : List (Supply × Ctx Sig))
+    (hnext : next.Bounds ctx)
+    (hred : checkKuLogReduction registry next ctx t s = some cases)
     (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
-  realized_of_caseExtends hπ (kuLog_extends registry htr hred henv)
+  realized_of_caseExtends hπ (kuLog_extends registry htr hnext hred henv)
 
 /-! ## A step's conclusions are available after it -/
 
@@ -96,12 +98,13 @@ theorem avail_after {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 /-- **`kuFact`, extending the valuation**: a logged `KU t` is reachable right after its step, at
 the new slot. -/
 theorem kuFact_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} {ctx : Ctx Sig}
     {t : Sig.GTermPattern} {j : TimeMetaId}
-    {ctxs : List (Ctx Sig)} (hred : checkKuFactReduction registry ctx t j = some ctxs)
+    {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
+    (hred : checkKuFactReduction registry next ctx t j = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   have hview := Ctx.expand_holds htr henv
   simp only [checkKuFactReduction] at hred
   split_ifs at hred with hg
@@ -123,25 +126,25 @@ theorem kuFact_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
           (dt[iv j]'hj).conclusion :=
         GStep.mem_conclusion.mpr ⟨_, hcon, by simp [hev]⟩
       obtain ⟨st, hst, hin⟩ := avail_after htr hj hconcl
-      set p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+      set p : TimeMetaId := ⟨next.slot⟩
       have hjp : j ≠ p := fun h => by
-        have := slot_lt_ctxSlotCeil_expand hmem (s := j) (by simp [Constraint.observed,
+        have := hnext.slot_lt_expand hmem (s := j) (by simp [Constraint.observed,
           Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.timeMetas])
         rw [h] at this
         exact Nat.lt_irrefl _ this
-      have hjk : j ≠ ⟨ctxSlotCeil ctx + 1⟩ := by
+      have hjk : j ≠ ⟨next.slot + 1⟩ := by
         intro h
-        have := slot_lt_ctxSlotCeil_expand hmem (s := j) (by simp [Constraint.observed,
+        have := hnext.slot_lt_expand hmem (s := j) (by simp [Constraint.observed,
           Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.timeMetas])
         rw [h] at this
         exact Nat.lt_irrefl _ (Nat.lt_of_succ_lt this)
-      have hpk : p ≠ ⟨ctxSlotCeil ctx + 1⟩ := by
+      have hpk : p ≠ ⟨next.slot + 1⟩ := by
         simp [p]
       refine ⟨_, List.mem_singleton_self _,
-        .append_agree (iv' := TimeValuation.set iv p (iv j + 1)) henv (fun _ _ => rfl)
-          (set_ceil_agree ctx iv (iv j + 1)) fun c hc => ?_⟩
+        .append_agree (iv' := TimeValuation.set iv p (iv j + 1)) hnext henv (fun _ _ => rfl)
+          (set_next_agree next iv (iv j + 1)) fun c hc => ?_⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl | rfl
       · refine ⟨st, ?_, by simpa [evalT_KU] using hin⟩
@@ -158,25 +161,27 @@ theorem kuFact_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
 
 /-- **`kuFact` soundness**: a realized context has a realized case (`kuFact_extends`). -/
 theorem checkKuFactReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (j : TimeMetaId)
-    (ctxs : List (Ctx Sig)) (hred : checkKuFactReduction registry ctx t j = some ctxs)
+    (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
+    (hred : checkKuFactReduction registry next ctx t j = some cases)
     (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
-  realized_of_caseExtends hπ (kuFact_extends registry htr hred henv)
+  realized_of_caseExtends hπ (kuFact_extends registry htr hnext hred henv)
 
 /-! ## A received message was sent: `In t` comes from the attacker's `isend` -/
 
 /-- **`inLog`, extending the valuation**: the step that sent the received `In t` is the attacker's
 `isend`, at the new slot. -/
 theorem inLog_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} {ctx : Ctx Sig}
     {t : Sig.GTermPattern} {s : TimeMetaId}
-    {ctxs : List (Ctx Sig)} (hred : checkInLogReduction registry ctx t s = some ctxs)
+    {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
+    (hred : checkInLogReduction registry next ctx t s = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   have hview := Ctx.expand_holds htr henv
   simp only [checkInLogReduction] at hred
   split_ifs at hred with hg
@@ -211,13 +216,13 @@ theorem inLog_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence regis
       obtain ⟨_final, hsteps⟩ := htr'
       obtain ⟨s0, _s1, hpre0, htrans⟩ := hsteps.decompose hj
       have hKUin := htrans.premise_avail _ hprem
-      set p : TimeMetaId := ⟨ctxSlotCeil ctx⟩
+      set p : TimeMetaId := ⟨next.slot⟩
       have hsp : s ≠ p := fun h => by
-        have := slot_lt_ctxSlotCeil_expand hmem (s := s) (by simp [Constraint.timeMetas])
+        have := hnext.slot_lt_expand hmem (s := s) (by simp [Constraint.timeMetas])
         rw [h] at this
         exact Nat.lt_irrefl _ this
-      refine ⟨_, List.mem_singleton_self _, .append_agree (iv' := TimeValuation.set iv p j) henv
-        (fun _ _ => rfl) (set_ceil_agree ctx iv j) fun c hc => ?_⟩
+      refine ⟨_, List.mem_singleton_self _, .append_agree (iv' := TimeValuation.set iv p j) hnext
+        henv (fun _ _ => rfl) (set_next_agree next iv j) fun c hc => ?_⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl | rfl
       · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
@@ -233,12 +238,13 @@ theorem inLog_extends (registry : GRuleRegistry Sig) [E : RegistryEvidence regis
 
 /-- **`inLog` soundness**: a realized context has a realized case (`inLog_extends`). -/
 theorem checkInLogReduction_sound (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (ctx : Ctx Sig)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId)
-    (ctxs : List (Ctx Sig)) (hred : checkInLogReduction registry ctx t s = some ctxs)
+    (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
+    (hred : checkInLogReduction registry next ctx t s = some cases)
     (hreal : CtxRealized registry dt ctx) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
-  realized_of_caseExtends hπ (inLog_extends registry htr hred henv)
+  realized_of_caseExtends hπ (inLog_extends registry htr hnext hred henv)
 
 end Tamalean.Core.Refutation.Checker

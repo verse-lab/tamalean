@@ -259,7 +259,7 @@ that the same cases answer, `derivedFreshKUFlat_along`).  The position is the qu
 def freshKDCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (t : Sig.GTermPattern) (R : GLawfulProtocolRule Sig) (slot : TimeMetaId)
-    (ctx : Ctx Sig) (shape : List (Nat × Nat) → DerivationShape := .extract) :
+    (next : Supply) (ctx : Ctx Sig) (shape : List (Nat × Nat) → DerivationShape := .extract) :
     List (FactSourceCase Sig) :=
   let rules := moveRules registry axioms
   registry.rules.flatMap fun lr =>
@@ -272,18 +272,18 @@ def freshKDCases (registry : GRuleRegistry Sig)
                 some { description := "derived: extracted from the honest output"
                        ingredientFacts :=
                          .Out (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
-                             (ctxTermCeil ctx) t))
+                             next.term t))
                            :: q.2.map (fun k => .KU (k.subst
                              (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
-                               (ctxTermCeil ctx) t)))
+                               next.term t)))
                        derivation := some (shape (rulePath rules q.path)) }
               else none
             else
               some { description := "derived: received in an output"
                      ingredientFacts :=
-                       .Out (op.subst (caseSubst q.1 none (ctxTermCeil ctx) t))
+                       .Out (op.subst (caseSubst q.1 none next.term t))
                          :: q.2.map (fun k => .KU (k.subst
-                           (caseSubst q.1 none (ctxTermCeil ctx) t)))
+                           (caseSubst q.1 none next.term t)))
                      derivation := some (shape (rulePath rules q.path)) }
       | _ => []
 
