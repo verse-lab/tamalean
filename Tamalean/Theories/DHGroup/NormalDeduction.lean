@@ -1,4 +1,4 @@
-import Tamalean.Theories.DHGroup.DeductionClosure
+import Tamalean.Theories.DHGroup.DeductionPatterns
 import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 
 /-!
@@ -71,7 +71,7 @@ def requirements : NormalDeduction.Requirements registry where
   onLayer := onLayer_of_normalApp C.dh C.ok
   closure := C.closure
   commutative _ _ _ _ _ := by simp [deduction, admits]
-  patterns := .none _ _
+  patterns := C.patterns
 
 /-- **The elimination**: the counterpart of a trace that meets the criterion. -/
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=

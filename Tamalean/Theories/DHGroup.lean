@@ -17,4 +17,5 @@ import Tamalean.Theories.DHGroup.MultRestricted
 import Tamalean.Theories.DHGroup.FactorInvariant
 import Tamalean.Theories.DHGroup.Deduction
 import Tamalean.Theories.DHGroup.DeductionClosure
+import Tamalean.Theories.DHGroup.DeductionPatterns
 import Tamalean.Theories.DHGroup.NormalDeduction
