@@ -14,7 +14,8 @@ declarations.
   over every trace.
 
 **What runs where.**  The unfolding (`Search.unfoldTableData`) runs compiled, in the elaborator,
-and hands over signature-independent data, as the search hands over a plan to `certify`.  The
+with the fuel and the premise depth of the options `tamalean.sourceTableFuel` (default `0`) and
+`tamalean.sourceTableDepth` (default `4`), and hands over signature-independent data, as the search hands over a plan to `certify`.  The
 command rebuilds each entry as a literal term and emits:
 
 * `T.entry<k>`, the entry (`SourceEntry`), a definition;
@@ -52,6 +53,24 @@ register_option tamalean.sourceTableStats : Bool := {
   defValue := false
   descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
     kernel's plan check and of the closed leaves' proofs (measurements only)"
+}
+
+/-- **The fuel of the search that drops a branch** when a table is computed
+(`Search.dropOrKeep`): with `0`, the default, the search takes only the steps that cost none
+(`Memo.freeStep`).  On the models tried more fuel dropped nothing more, and only cost time. -/
+register_option tamalean.sourceTableFuel : Nat := {
+  defValue := 0
+  descr := "the fuel of the search that drops a branch of a source table's entry (default 0: \
+    only the steps that cost no fuel)"
+}
+
+/-- **The premise depth** when a table is computed: the protocol-fact premises with at most one
+producer are solved through at most this many edges from the receiving step
+(`Search.singleProducerMove?`).  Default `4`. -/
+register_option tamalean.sourceTableDepth : Nat := {
+  defValue := 4
+  descr := "how many edges from the receiving step the protocol-fact premises with at most one \
+    producer are solved through, when a source table is computed (default 4)"
 }
 
 namespace Tamalean.Core.Refutation.Interactive
@@ -271,7 +290,9 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let T : TableArgs := { sig, registry, A, criteria?, NR }
     -- the unfolding runs compiled, here in the elaborator
     let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
-        #[registry, ← withTheoryLeaves registry A.D, mkNatLit 0, mkNatLit 4]) with
+        #[registry, ← withTheoryLeaves registry A.D,
+          mkNatLit (tamalean.sourceTableFuel.get (← getOptions)),
+          mkNatLit (tamalean.sourceTableDepth.get (← getOptions))]) with
       | .ok t => pure t
       | .error e => throwError "source_table: {e}"
     let sc ← mkSymCtx "source_table" sig registry
