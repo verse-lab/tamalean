@@ -27,10 +27,10 @@ The proof follows the paper's.
   premise's instance (`FactorCarrier.accessible_of_exposed`), since the carrier normalizes
   argument-wise above it.  For a rule that multiplies two known terms, a factor is an atom of the
   bag of one of the two, or one of their factors (`afactor_gmul`).
-* **Along a run** (`FactorRestricted.transition`, `GSteps.factorsKnown`), by induction: the
-  premises of a step are in the state before it, where their factors are known; an atom of the bag
-  of a known normal form is that term, its inverse's argument, or a factor of it
-  (`DHCarrier.factor_cases`); and what is known stays known.
+* **Along a run** (`FactorRestricted.transition`, `FactorRestricted.factorsKnown`), by
+  induction: the premises of a step are in the state before it, where their factors are known;
+  an atom of the bag of a known normal form is that term, its inverse's argument, or a factor of
+  it (`DHCarrier.factor_cases`); and what is known stays known.
 
 `FactorRestricted registry S` is what a registry must satisfy: its carrier has the
 accessible-factor law (`FactorCarrier`, which holds of every carrier the frontend builds over
