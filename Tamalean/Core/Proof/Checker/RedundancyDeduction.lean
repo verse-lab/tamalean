@@ -1,4 +1,5 @@
 import Tamalean.Core.Proof.Checker.RedundancyNormal
+import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 import Tamalean.Core.NonRedundant.Known
 
 /-!
@@ -28,7 +29,7 @@ Here the restriction is one redundancy criterion per theory, **normal deduction*
 
 This file has the criterion and the vocabulary its elimination is proved with, for every theory:
 
-* **attacker steps as data** (`constructionStep`, `deconstructionStep`, with `coerceStep`), each
+* **attacker steps as data** (`deconstructionStep`, with `coerceStep` and `kuStep`), each
   with the facts that it runs where its premises are and what it concludes;
 * **extending a run** (`Extends`): a block of attacker steps that runs from the state the run
   ends in, only adds facts, logs only `KU`, and with which the run still meets the criterion;
@@ -334,11 +335,6 @@ section Steps
 
 variable (registry : GRuleRegistry Sig)
 
-/-- `ku_g(args)`, as a step. -/
-def constructionStep (g : Sig.FunSym) (hg : Sig.isDestructor g = false)
-    (args : List Sig.GTerm) : GStep Sig :=
-  ⟨AttackerRules.kuApply Sig g hg, argVal args, registry.theory⟩
-
 /-- `d_g_i(args)`, as a step: `KD` of the `i`-th of `args` and `KU` of the others. -/
 def deconstructionStep (g : Sig.FunSym) (i : Nat) (hg : Sig.isDestructor g = false)
     (args : List Sig.GTerm) : GStep Sig :=
@@ -367,7 +363,7 @@ theorem ProtocolSplit.kuApply_mem {axioms : List (GLawfulRewriteRule Sig.toGTerm
     List.mem_attach _ _, rfl⟩
 
 /-- A `coerce` fires where `KD` of its normal term is, and concludes `KU` of it. -/
-theorem coerceStep_runs (hco : AttackerRules.coerce Sig ∈ registry.rules) {v : Sig.GTerm}
+theorem coerceStep_fires (hco : AttackerRules.coerce Sig ∈ registry.rules) {v : Sig.GTerm}
     (hv : registry.theory.normTerm v = v) {t : GState Sig} (hKD : GFact.KD v ∈ t.persistent) :
     ∃ t', GTransition registry t (coerceStep registry v) t' ∧ t.Le t' ∧
       GFact.KU v ∈ t'.persistent := by
@@ -390,23 +386,23 @@ theorem coerceStep_runs (hco : AttackerRules.coerce Sig ∈ registry.rules) {v :
 
 /-- A construction fires where `KU` of its normalized arguments is, and concludes `KU` of the
 normal form of the application. -/
-theorem constructionStep_runs {g : Sig.FunSym} {hg : Sig.isDestructor g = false}
+theorem kuStep_fires {g : Sig.FunSym} {hg : Sig.isDestructor g = false}
     (hmem : AttackerRules.kuApply Sig g hg ∈ registry.rules) {args : List Sig.GTerm}
     (hlen : args.length = Sig.funArity g) {t : GState Sig}
     (hargs : ∀ a ∈ args, GFact.KU (registry.theory.normTerm a) ∈ t.persistent) :
-    ∃ t', GTransition registry t (constructionStep registry g hg args) t' ∧ t.Le t' ∧
+    ∃ t', GTransition registry t (kuStep registry g hg args) t' ∧ t.Le t' ∧
       GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent := by
-  have hprem : ∀ f ∈ (constructionStep registry g hg args).premise, ∃ a ∈ args,
+  have hprem : ∀ f ∈ (kuStep registry g hg args).premise, ∃ a ∈ args,
       f = GFact.KU (registry.theory.normTerm a) := by
     intro f hf
     rw [GStep.premise] at hf
-    simp only [constructionStep, AttackerRules.kuApply, AttackerRules.kuApplyRule,
+    simp only [kuStep, AttackerRules.kuApply, AttackerRules.kuApplyRule,
       Multiset.mem_coe, List.map_map, List.mem_map, List.mem_range, Function.comp_def] at hf
     obtain ⟨k, hk, rfl⟩ := hf
     refine ⟨args[k]'(hlen ▸ hk), List.getElem_mem _, ?_⟩
     simp [evalT_KU, argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (hlen ▸ hk)]
   obtain ⟨t', htr, hle, hconc⟩ := fire_available registry
-    (st := constructionStep registry g hg args) hmem rfl rfl
+    (st := kuStep registry g hg args) hmem rfl rfl
     (by
       apply Multiset.filter_eq_nil.mpr
       intro f hf
@@ -423,7 +419,7 @@ theorem constructionStep_runs {g : Sig.FunSym} {hg : Sig.isDestructor g = false}
 
 /-- A deconstruction fires where `KD` of its normalized argument at the position and `KU` of
 the others are, and concludes `KD` of the normal form of the application. -/
-theorem deconstructionStep_runs {g : Sig.FunSym} {i : Nat} {hg : Sig.isDestructor g = false}
+theorem deconstructionStep_fires {g : Sig.FunSym} {i : Nat} {hg : Sig.isDestructor g = false}
     (hmem : AttackerRules.kdTheory Sig g i hg ∈ registry.rules) {args : List Sig.GTerm}
     (hlen : args.length = Sig.funArity g) {t : GState Sig}
     (hargs : ∀ k (hk : k < args.length),
@@ -499,7 +495,7 @@ theorem Extends.coerce (hco : AttackerRules.coerce Sig ∈ registry.rules)
     {acc : GDetailedTrace Sig} (hacc : normalDeduction D acc) {v : Sig.GTerm}
     (hv : registry.theory.normTerm v = v) {t : GState Sig} (hKD : GFact.KD v ∈ t.persistent) :
     ∃ t', Extends registry D acc t [coerceStep registry v] t' ∧ GFact.KU v ∈ t'.persistent := by
-  obtain ⟨t', htr, hle, hKU⟩ := coerceStep_runs hco hv hKD
+  obtain ⟨t', htr, hle, hKU⟩ := coerceStep_fires hco hv hKD
   have hout : OutsideTheory D (coerceStep registry v) := outsideTheory_of_coerce rfl
   refine ⟨t', Extends.single hacc htr hle hout.normal (fun a _ g _ _ hb => ?_)
     (coerce_label_isKU rfl), hKU⟩
@@ -513,10 +509,10 @@ theorem Extends.construction {g : Sig.FunSym} {hg : Sig.isDestructor g = false}
     {t : GState Sig}
     (hargs : ∀ a ∈ args, GFact.KU (registry.theory.normTerm a) ∈ t.persistent)
     (hnormal : D.inT g = true → D.normalApp g (args.map registry.theory.normTerm) = true) :
-    ∃ t', Extends registry D acc t [constructionStep registry g hg args] t' ∧
+    ∃ t', Extends registry D acc t [kuStep registry g hg args] t' ∧
       GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent := by
-  obtain ⟨t', htr, hle, hKU⟩ := constructionStep_runs hmem hlen hargs
-  have hrule : (constructionStep registry g hg args).lawfulRule.rule =
+  obtain ⟨t', htr, hle, hKU⟩ := kuStep_fires hmem hlen hargs
+  have hrule : (kuStep registry g hg args).lawfulRule.rule =
       AttackerRules.kuApplyRule Sig g := rfl
   refine ⟨t', Extends.single hacc htr hle ⟨fun g' hg' hr => ?_, fun g' i _ _ hr => ?_⟩
     (fun a _ g' _ _ hb => ?_) (construction_label_isKU hrule), hKU⟩
@@ -545,7 +541,7 @@ theorem Extends.deconstruction {g : Sig.FunSym} {i : Nat} {hg : Sig.isDestructor
         GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion) :
     ∃ t', Extends registry D acc t [deconstructionStep registry g i hg args] t' ∧
       GFact.KD (registry.theory.normTerm (.func g args)) ∈ t'.persistent := by
-  obtain ⟨t', htr, hle, hKD⟩ := deconstructionStep_runs hmem hlen hargs
+  obtain ⟨t', htr, hle, hKD⟩ := deconstructionStep_fires hmem hlen hargs
   have hrule : (deconstructionStep registry g i hg args).lawfulRule.rule =
       AttackerRules.kdTheoryRule Sig g i := rfl
   refine ⟨t', Extends.single hacc htr hle ⟨fun g' _ hr => ?_, fun g' i' _ _ hr => ?_⟩
