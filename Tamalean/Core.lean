@@ -85,6 +85,7 @@ import Tamalean.Core.FullAttacker.Instance
 import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Theory.SpineSpec

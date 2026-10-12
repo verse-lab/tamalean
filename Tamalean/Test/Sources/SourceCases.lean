@@ -1,0 +1,275 @@
+import Tamalean.Core
+import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# Source tables: a hand-written entry, its cases at a use, and the covering theorem
+
+On `chain_wrapped.spthy`, a model without an equational builtin, the entry of the bare goal
+`KU(senc(?0, ?1))` logged at `#0`, with a plan written by hand: `solveAction` on the goal, and
+`solvePremise` on the `KD` premise of its `coerce` case, which leaves the receiving step and the
+chain from it.  The plan checker returns four leaves: the `coerce` case with its chain, the
+cases of `pub` and `gen_fresh`, which are contradictory, and the construction by `ku_senc`.
+
+* **The certificate** (`SourceEntry.CheckedOn`): the kernel evaluates the plan checker on the
+  goal and compares its leaves with the entry's; the two closed leaves are closed in Lean's
+  context (`grind_leaf`), as the leaves of any plan.  With the model's criteria, and with the
+  data of no criteria.
+* **A case at a use**: in a context with `KU(senc(?3, ?4)) @ #2`, whose supply is `?5`, `#3`,
+  the goal's `?0`, `?1`, `#0` become `?3`, `?4`, `#2`, and the local names move above the
+  supply: the receiving step is at `#3` and receives `?5`.  The case keeps its nodes, and its
+  chain is a `chain` constraint of the using context.
+* **The covering theorem instantiated** (`SourceEntry.covers`, `SourceEntry.covers_all`): the
+  using context, realized on a valid trace, has one of the two cases realized; over the traces
+  the criteria keep, and over every trace.
+* **The guard**: the entry of a fresh name declines where no honest step of the context takes
+  `Fr` of the query, and applies where one does.
+-/
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+namespace Tamalean.Test.Sources.SourceCases
+
+tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
+
+namespace ChainWrapped
+
+private abbrev S := protocolSig
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+private abbrev D : CriteriaData S := criteria.checkerData
+private abbrev DAll : CriteriaData S :=
+  (RedundancyCriteria.none (registry := registry)).checkerData
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def sencP (m k : S.GTermPattern) : S.GTermPattern := .func .senc [m, k]
+
+/-- A context, printed. -/
+private def render (ctx : Ctx S) : List String :=
+  ctx.map (Search.constraintText Graph.Printer.plain)
+
+/-! ## The entry -/
+
+/-- The bare goal: `KU(senc(?0, ?1))` logged at `#0`. -/
+def goal : Ctx S := [Constraint.observed (.KU (sencP (mv 0) (mv 1))) ⟨0⟩]
+
+/-- The plan, by hand: the rules that log the goal, and under `coerce` the step that receives a
+message with the chain from it. -/
+def plan : LeafPlan S :=
+  .reduce (.solveAction ⟨0⟩ (.KU (sencP (mv 0) (mv 1))))
+    [.reduce (.solvePremise ⟨0⟩ 0) [.leaf .lean], .leaf .lean, .leaf .lean, .leaf .lean]
+
+/-- The leaves the plan checker returns, with the criteria's data. -/
+def leaves : List (Ctx S) := (checkLeafPlan registry [] D goal plan).getD []
+
+/-- **The entry**: the cases of `pub` and `gen_fresh` are closed. -/
+def entry : SourceEntry S := { goal, plan, leaves := leaves.zip [false, true, true, false] }
+
+-- The plan checker returns the entry's leaves: what the kernel evaluates once per entry.
+example : entry.checks registry [] D = true := by decide +kernel
+
+#guard entry.cases.map render ==
+  [["the step irecv(?2) at #1", "the conclusion KD(?2) at #1",
+      "the chain from conclusion 0 at #1 to premise 0 at #0",
+      "the step coerce(senc(?0, ?1)) at #0", "KU(senc(?0, ?1)) @ #0", "KU(senc(?0, ?1)) @ #0"],
+    ["the step ku_senc(?0, ?1) at #0", "KU(senc(?0, ?1)) @ #0", "KU(?0) @ #1", "#1 < #0",
+      "KU(?1) @ #3", "#3 < #0", "KU(senc(?0, ?1)) @ #0"]]
+
+#guard entry.closed.map render ==
+  [["the step pub(?2) at #0", "isConst(?2)", "KU(?2) @ #0", "?2 = senc(?0, ?1)",
+      "KU(senc(?0, ?1)) @ #0"],
+    ["the step gen_fresh(senc(?0, ?1)) at #0", "KU(senc(?0, ?1)) @ #0",
+      "the step fr(senc(?0, ?1)) at #1", "isFresh(senc(?0, ?1))",
+      "FreshBuiltin(senc(?0, ?1)) @ #1", "the edge from conclusion 0 at #1 to premise 0 at #0",
+      "KU(senc(?0, ?1)) @ #0"]]
+
+/-! ## The closed leaves, in Lean's context -/
+
+/-- A public constant is no encryption. -/
+theorem pub_closed (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) :
+    CtxRealized registry dt leaves[1]! → False := by
+  grind_leaf
+
+/-- A fresh name is no encryption. -/
+theorem genFresh_closed (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) :
+    CtxRealized registry dt leaves[2]! → False := by
+  grind_leaf
+
+/-- The closed leaves are contradictory on every valid trace. -/
+theorem closed_leaves : ∀ l ∈ entry.closed, ∀ {dt : GDetailedTrace S},
+    registry.DetailedTraces dt → CtxRealized registry dt l → False := by
+  intro l hl dt htr
+  have h : entry.closed = [leaves[1]!, leaves[2]!] := by decide +kernel
+  rw [h] at hl
+  rcases List.mem_cons.mp hl with rfl | hl
+  · exact pub_closed dt htr
+  · rw [List.mem_singleton.mp hl]
+    exact genFresh_closed dt htr
+
+/-- **The entry's certificate over the traces the criteria keep.** -/
+theorem entry_checked : entry.CheckedOn registry [] D criteria.NonRedundant where
+  checks := by decide +kernel
+  closed := fun l hl _ hv _ => closed_leaves l hl hv.1
+
+/-! ## A case at a use -/
+
+/-- A using context: the goal's action at other names, `KU(senc(?3, ?4)) @ #2`, and one more
+constraint.  Its supply is `?5`, `#3`. -/
+def useCtx : Ctx S :=
+  [Constraint.observed (.KU (sencP (mv 3) (mv 4))) ⟨2⟩, Constraint.observed (.KU (mv 3)) ⟨1⟩]
+
+example : Supply.ofCtx useCtx = ⟨5, 3⟩ := by decide +kernel
+
+/-- The use: `?0 ↦ ?3`, `?1 ↦ ?4`, `#0 ↦ #2`. -/
+def use : EntryUse S := ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨2⟩)]⟩
+
+-- It is the match of the goal's action against the context's.
+#guard (entry.useAt? (.KU (sencP (mv 3) (mv 4))) ⟨2⟩).map (fun u => (u.terms, u.slots)) ==
+  some (use.terms, use.slots)
+
+/-- **The entry's cases at the use.** -/
+def useCases : List (Supply × Ctx S) :=
+  (entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use).getD []
+
+-- The entry applies there, by the kernel's evaluation.
+example : entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use = some useCases := by
+  decide +kernel
+
+-- The goal's names are the use's, the local ones are above the supply, and the goal's own
+-- action is not added again.
+#guard useCases.map (fun c => (c.1, render c.2)) ==
+  [(⟨6, 4⟩, ["the step irecv(?5) at #3", "the conclusion KD(?5) at #3",
+      "the chain from conclusion 0 at #3 to premise 0 at #2",
+      "the step coerce(senc(?3, ?4)) at #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"]),
+    (⟨5, 6⟩, ["the step ku_senc(?3, ?4) at #2", "KU(?3) @ #3", "#3 < #2", "KU(?4) @ #5",
+      "#5 < #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"])]
+
+-- **A case's chain is a chain of the using context**, between the renamed positions, and its
+-- steps are nodes.
+example : useCases.head?.map (fun c => decide (Constraint.chain ⟨3⟩ 0 ⟨2⟩ 0 ∈ c.2)) =
+    some true := by decide +kernel
+example : useCases.map (fun c => (c.2.filter Constraint.isNode).length) = [2, 1] := by
+  decide +kernel
+
+-- A table gives the cases of its first entry that applies, and none for a goal no entry has.
+example : tableCasesAt? registry.theory [entry] (Supply.ofCtx useCtx) useCtx ⟨2⟩
+    (.KU (sencP (mv 3) (mv 4))) = some useCases := by decide +kernel
+example : tableCasesAt? registry.theory [entry] (Supply.ofCtx useCtx) useCtx ⟨1⟩
+    (.KU (mv 3)) = none := by decide +kernel
+
+-- The entry declines where its goal does not occur, and where the use is not below the supply.
+example : entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx
+    ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨1⟩)]⟩ = none := by decide +kernel
+example : entry.casesAt? registry.theory ⟨4, 3⟩ useCtx use = none := by decide +kernel
+
+/-! ## The covering theorem, instantiated -/
+
+/-- **Over the traces the criteria keep**: where the using context is realized, one of the two
+cases at the use is. -/
+theorem useCtx_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt useCtx) :
+    ∃ c ∈ useCases, CtxRealized registry dt c.2 :=
+  SourceEntry.covers_realized registry [] criteria (by simp) (by simp) entry_checked hv hn
+    (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) hreal
+
+/-- The same in the extending form: a case holds under valuations that agree with the using
+context's below its supply. -/
+theorem useCtx_extends {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π)
+    {tv : S.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
+    ∃ c ∈ useCases, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
+  SourceEntry.covers registry [] criteria (by simp) (by simp) entry_checked hv hn hπ
+    (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) henv
+
+/-! ## Over every trace: the same entry, checked with the data of no criteria -/
+
+-- The plan checker returns the same leaves with the data of no criteria.
+example : checkLeafPlan registry [] DAll goal plan = some leaves := by decide +kernel
+
+/-- **The entry's certificate over every trace.** -/
+theorem entry_checked_all : entry.CheckedOn registry [] DAll fun _ => True where
+  checks := by decide +kernel
+  closed := fun l hl _ hv _ => closed_leaves l hl hv.1
+
+/-- **Over every trace**: the using context has a case in the extending form. -/
+theorem useCtx_extends_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π)
+    {tv : S.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ useCtx, c.holds registry dt tv iv π) :
+    ∃ c ∈ useCases, CaseExtends registry dt π (Supply.ofCtx useCtx) tv iv c :=
+  SourceEntry.covers_all registry [] (by simp) (by simp) entry_checked_all hv hπ
+    (Supply.ofCtx_bounds useCtx) (u := use) (by decide +kernel) henv
+
+/-! ## The guard of a fresh name's entry -/
+
+/-- The entry of a fresh name `KU(?0)`, `isFresh ?0`, with the plan that is one leaf: its one
+case is the goal.  It has the guard of the atomic source. -/
+def freshEntry : SourceEntry S :=
+  { goal := [Constraint.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
+    plan := .leaf .lean
+    leaves := [([Constraint.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))], false)]
+    guard := honestFreshGuard (mv 0) }
+
+example : freshEntry.checks registry [] D = true := by decide +kernel
+
+/-- A context with the goal and no honest step: the name's `KU`, and the name fresh. -/
+def noStep : Ctx S :=
+  [Constraint.observed (.KU (mv 2)) ⟨1⟩, .termCondition (.isFresh (mv 2))]
+
+/-- The same with the step of `Sec` that takes `Fr` of the name: `Secret(?2) @ #0` solved. -/
+def withStep : Ctx S :=
+  ((checkReductionR registry [] D
+    (Constraint.observed (.ProtoAction .Secret [mv 2]) ⟨0⟩ :: noStep)
+    (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 2]))).getD []).headD []
+
+#guard render withStep ==
+  ["the step Sec(?2) at #0", "isFresh(?2)", "Secret(?2) @ #0", "the step fr(?2) at #2",
+    "isFresh(?2)", "FreshBuiltin(?2) @ #2", "the edge from conclusion 0 at #2 to premise 0 at #0",
+    "Secret(?2) @ #0", "KU(?2) @ #1", "isFresh(?2)"]
+
+-- **Without an honest step that takes `Fr` of the query the entry declines**, although its goal
+-- occurs; with the step it applies.
+example : (freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+    (freshEntry.casesAt? registry.theory (Supply.ofCtx noStep) noStep) = none := by
+  decide +kernel
+example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+    (freshEntry.casesAt? registry.theory (Supply.ofCtx withStep) withStep)).isSome = true := by
+  decide +kernel
+
+end ChainWrapped
+
+/-! ## Axioms -/
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.SourceEntry.covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SourceEntry.covers
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.SourceEntry.covers_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SourceEntry.covers_all
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.tableCasesAt?_covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms tableCasesAt?_covers
+
+/--
+info: 'Tamalean.Test.Sources.SourceCases.ChainWrapped.useCtx_covered' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms ChainWrapped.useCtx_covered
+
+/--
+info: 'Tamalean.Test.Sources.SourceCases.ChainWrapped.useCtx_extends_all' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms ChainWrapped.useCtx_extends_all
+
+end Tamalean.Test.Sources.SourceCases

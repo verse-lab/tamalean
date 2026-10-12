@@ -63,6 +63,7 @@ import Tamalean.Engine.Proof.Sources.FreshSourcesWeak
 import Tamalean.Engine.Proof.Sources.KeyedExtraction
 import Tamalean.Engine.Proof.Sources.RawSources
 import Tamalean.Engine.Proof.Sources.RegistrySources
+import Tamalean.Engine.Proof.Sources.SourceCases
 import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.TheoryExtraction
 import Tamalean.Engine.Proof.Uniqueness.LineageCheck
