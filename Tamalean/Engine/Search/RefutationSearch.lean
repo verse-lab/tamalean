@@ -1981,15 +1981,18 @@ def rawChaseBound : Nat := 3
 /-- **A `KU t` in the state at `slot`, by the source table**: logging it (`kuLog`) where an entry
 of the table applies to the logged `KU t` at the new slot, whose `solveAction` then takes the
 entry's cases (`originMove?`), as Tamarin solves a `KU` premise as a `KU` goal by its sources.
-None where the table has no entry for it, and where the context logs `KU t` before `slot`
-already: that logging is the goal, and the fact needs no chase of its own. -/
+`some none` where the context logs `KU t` before `slot` already, at a step it has or that an entry
+applies to: that logging is the goal, and the fact needs no chase of its own; `none` where the
+table has no entry for it, and the fact is chased by the rules. -/
 def tableKuLog? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (slot : TimeMetaId) : Option (Option (Reduction Sig)) :=
   if D.table.isEmpty then none else
   let rc := readCtx ctx
   if rc.any (fun c => match c with
-      | .formula (.atom true (.action (.KU t') p)) => t' == t && rc.contains (.ltIdx p slot)
+      | .formula (.atom true (.action (.KU t') p)) =>
+          t' == t && rc.contains (.ltIdx p slot) && (hasRuleAt rc p
+            || (tableSolveActionCases? registry D.table next ctx p (.KU t)).isSome)
       | _ => false) then some none else
   let r := Reduction.kuLog t slot
   match checkReductionFrom registry [] next ctx r with
