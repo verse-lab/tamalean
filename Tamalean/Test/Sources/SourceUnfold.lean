@@ -24,10 +24,11 @@ On `minimal.spthy`, the running example:
   (the keys of the chain's steps and the messages of the `In` premises), and a chain that is
   left.  With the criteria the cases are those of Tamarin 1.10.0's sources of `KU(senc(t1, t2))`,
   `KU(h(t))` and `KU(~t)` (three, two and three cases, with the same open `KU` goals);
-* **over every trace** there is an entry for the pair too, and the entry of a fresh name has two
-  cases more, in which the name would be a public constant: no closer of the search reads a
-  fresh-sorted metavariable equated with a constant, and the fresh-names pattern, which closes
-  the step that concludes `KD('1')`, is the criteria's;
+* **over every trace** there is an entry for the pair too.  The entry of a fresh name has the
+  same three cases: the two branches in which the chain ends at the constant of the pair, and
+  the name would be a public constant, are closed leaves (`Search.sortConflict`, a term sorted
+  fresh that the context's definitions make a constant), where with the criteria the
+  fresh-names pattern closes the step that concludes `KD('1')` before the chain ends;
 * **without the premises solved** (`depth := 0`) `Reveal_psk`'s output `psk` has no sort, and its
   case is a partial deconstruction in every entry: the chain waits at the variable.  With them,
   `Register_psk` makes it a fresh name, and the chain ends;
@@ -86,7 +87,7 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 
 -- the cases, per entry
 #guard table.map (·.entry.cases.length) == [3, 2, 3]
-#guard tableAll.map (·.entry.cases.length) == [3, 2, 3, 5]
+#guard tableAll.map (·.entry.cases.length) == [3, 2, 3, 3]
 
 -- the fuel of the bounded search drops no branch of this model
 #guard [1, 2, 3].all fun fuel =>
@@ -138,11 +139,9 @@ KU(pair(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 3
   KU(pair($1, ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?1), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
   KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 5 cases, 15 closed at once, 0 dropped by the search, plan of 38 nodes
+KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 38 nodes
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
-  KU($1) by coerce | I_1_send sends Out(senc(pair($1, ~?6), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_fst | open KU: ~?5
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
-  KU($2) by coerce | B_2_send sends Out(senc(pair($2, h(?6)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_fst | open KU: senc(pair($1, ?6), ~?5), ~?5
   KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in

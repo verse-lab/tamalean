@@ -13,8 +13,9 @@ in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedO
 
 * **`minimal.spthy`**, the running example: with the criteria, the three entries of
   `KU(senc(t1, t2))`, `KU(h(t))` and `KU(~t)`, with the cases of Tamarin's sources (three, two
-  and three), and 35 closed leaves, all proved; over every trace, the pair's entry too, and 45
-  closed leaves.  The emitted entries are the unfolding's, and their certificates have the
+  and three), and 35 closed leaves, all proved; over every trace, the pair's entry too, and 47
+  closed leaves, two of them the branches of the fresh name's entry in which the name would be
+  a public constant.  The emitted entries are the unfolding's, and their certificates have the
   axioms of an ordinary proof.
 * **An emitted entry at a use**: the cases of the entry of `KU(senc(?0, ?1))` at
   `KU(senc(?3, ?4)) @ #2`, which the kernel computes (`SourceEntry.casesAt?`), with their steps
@@ -112,11 +113,9 @@ KU(pair(?0, ?1)): 3 cases, 10 closed leaves
   KU(pair($1, ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?1), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
   KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 5 cases, 15 closed leaves
+KU(~?0): 3 cases, 17 closed leaves
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
-  KU($1) by coerce | I_1_send sends Out(senc(pair($1, ~?6), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_fst | open KU: ~?5
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
-  KU($2) by coerce | B_2_send sends Out(senc(pair($2, h(?6)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_fst | open KU: senc(pair($1, ?6), ~?5), ~?5
   KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in

@@ -1287,7 +1287,9 @@ What does not exist:
   discharges that leaf: the sort closer reads a sort on a term that is no atom, and a head that
   an equation cannot have. The search judges it closed (`Search.sortConflict`), and Lean's
   automation closes it, where the translation lemma `Leaf.isFresh_isConst` says that no
-  term is both (§4.1);
+  term is both (§4.1). The same judgement reads a term sorted fresh that the context's
+  definitions make a public constant, as where a chain ends at a constant of a message and
+  the goal is a fresh name;
 - the cost in the kernel of the chain on terms is measured, and not yet reduced: a
   context holds about eighteen constraints for a chain of one step, every reduction
   scans the context, and the plan of the first model (16 nodes) takes six times as
