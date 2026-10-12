@@ -1,15 +1,17 @@
 import Tamalean.Engine.Proof.Checker.NodeEq
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Core.Proof.Constraints.Extending
 
 /-!
 # Two nodes at one time point: the proof
 
-`nodeEq_sound`: a context realized on a trace realizes one case of `nodeEq s t`.  The two slots
-are one time point (`slotClasses_sound`), so every node at `s` and every node at `t` are one
-instance (`node_unique`): their rules are equal, which rules out the case with none, and their
-parameters' patterns are equal modulo the theory, which is what the one case adds.  The code it is
-about is in `NodeEq.lean`.
+`nodeEq_extends`: one case of `nodeEq s t` holds under the valuations under which the context
+does.  The two slots are one time point (`slotClasses_sound`), so every node at `s` and every node
+at `t` are one instance (`node_unique`): their rules are equal, which rules out the case with
+none, and their parameters' patterns are equal modulo the theory, which is what the one case adds.
+So a context realized on a trace realizes that case (`nodeEq_sound`).  The code it is about is in
+`NodeEq.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -83,16 +85,15 @@ theorem paramEquations_sound (T : GTheory Sig) {tv : Sig.TermValuation} {n₁ n�
   cases hxe
   exact h x hx
 
-/-- **`nodeEq` soundness**: the two slots are one time point, so every pair of a node at one with
-a node at the other is one instance (`node_unique`): one rule, which leaves the case, and equal
-parameters, which realize the equations it adds. -/
-theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
+/-- **`nodeEq`, extending the valuation**: the two slots are one time point, so every pair of a
+node at one with a node at the other is one instance (`node_unique`): one rule, which leaves the
+case, and equal parameters, so the equations it adds hold under the context's valuations. -/
+theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {s t : TimeMetaId} {ctxs : List (Ctx Sig)}
     (hred : checkNodeEqReduction ctx s t = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   simp only [checkNodeEqReduction] at hred
   split_ifs at hred with hst
   -- the two slots are one time point
@@ -118,13 +119,21 @@ theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     rw [hps] at huniq
     simp only [nodeEqBranches]
     rw [ite_eq_left (List.all_eq_true.mpr fun q hq => decide_eq_true (huniq q hq).1)]
-    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, fun c hc => ?_⟩
-    rcases List.mem_append.mp hc with hc | hc
-    · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
-      obtain ⟨q, hq, he⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp he)
-      have := paramEquations_sound registry.theory (huniq q hq).2 he
-      simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-        GTheory.TermEq] using this
-    · exact henv c hc
+    refine ⟨_, List.mem_singleton_self _, .append henv fun c hc => ?_⟩
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
+    obtain ⟨q, hq, he⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp he)
+    have := paramEquations_sound registry.theory (huniq q hq).2 he
+    simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+      GTheory.TermEq] using this
+
+/-- **`nodeEq` soundness**: a realized context has a realized case (`nodeEq_extends`). -/
+theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
+    (hred : checkNodeEqReduction ctx s t = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  realized_of_caseExtends hπ (nodeEq_extends registry hred henv)
 
 end Tamalean.Core.Refutation.Checker

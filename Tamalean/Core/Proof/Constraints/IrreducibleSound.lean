@@ -1,20 +1,22 @@
 import Tamalean.Engine.Proof.Constraints.Irreducible
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Theory.VariantsSound
 
 /-!
 # Irreducible applications, and the variants of a symbol: the proofs
 
 The soundness of the two reductions that read the normal-form condition
-(`Constraint.irreducible`): decomposition under irreducibility
-(`checkIrreducibleEqReduction_sound`), and the split on the variants of an application
-(`checkVariantsReduction_sound`).  The split is a covering argument: every solution of the
-equation, which is a valuation realizing the context, extends to the new metavariables of one of
-the cases.  The case, and the values of its metavariables, come from the carrier's law
-(`SymbolVariants.Cover`); the case is not pruned, since its argument equations hold
-(`variantPruned_false`); nothing is claimed about the cases a solution does not reach.  The code
-they are about is in `Irreducible.lean`.
+(`Constraint.irreducible`), in the form that extends the valuation: decomposition under
+irreducibility (`irreducibleEq_extends`), and the split on the variants of an application
+(`variants_extends`); that a realized context has a realized case follows
+(`checkIrreducibleEqReduction_sound`, `checkVariantsReduction_sound`).  The split is a covering
+argument: every solution of the equation, which is a valuation realizing the context, extends to
+the new metavariables of one of the cases.  The case, and the values of its metavariables, come
+from the carrier's law (`SymbolVariants.Cover`); the case is not pruned, since its argument
+equations hold (`variantPruned_false`); nothing is claimed about the cases a solution does not
+reach.  The code they are about is in `Irreducible.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -72,16 +74,15 @@ theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig
       registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (b.eval tv) := by
   simp [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq]
 
-/-- **`irreducibleEq` soundness**: the normal forms of the equation's sides are the instances of
-the two irreducible applications under the normal forms, so their arguments agree there, and
-hence modulo the theory. -/
-theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
-    (ctxs : List (Ctx Sig)) (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
+/-- **`irreducibleEq`, extending the valuation**: the normal forms of the equation's sides are the
+instances of the two irreducible applications under the normal forms, so their arguments agree
+there, and hence modulo the theory, under the context's valuations. -/
+theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} {ctx : Ctx Sig} {l r p q : Sig.GTermPattern}
+    {ctxs : List (Ctx Sig)} (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   unfold checkIrreducibleEqReduction at hred
   split_ifs at hred with hg
   simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem]
@@ -107,15 +108,23 @@ theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
         hres, hres]
       exact hlr
     simp only [GTermPattern.eval_func, GTerm.func.injEq, true_and] at hpq
-    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
-    intro c hc
-    rcases List.mem_append.mp hc with hc | hc
-    · obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
-      have := eq_of_mem_zip_of_map_eq (·.eval (normVal registry.theory tv)) hpq hab
-      rw [eqTerm_holds_iff, ← normTerm_eval_normVal registry.theory tv a,
-        ← normTerm_eval_normVal registry.theory tv b]
-      exact congrArg registry.theory.normTerm this
-    · exact henv c hc
+    refine ⟨_, List.mem_singleton_self _, .append henv fun c hc => ?_⟩
+    obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
+    have := eq_of_mem_zip_of_map_eq (·.eval (normVal registry.theory tv)) hpq hab
+    rw [eqTerm_holds_iff, ← normTerm_eval_normVal registry.theory tv a,
+      ← normTerm_eval_normVal registry.theory tv b]
+    exact congrArg registry.theory.normTerm this
+
+/-- **`irreducibleEq` soundness**: a realized context has a realized case
+(`irreducibleEq_extends`). -/
+theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
+    (ctxs : List (Ctx Sig)) (hred : checkIrreducibleEqReduction registry ctx l r p q = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  realized_of_caseExtends hπ (irreducibleEq_extends registry hred henv)
 
 /-! ## The variants of an application -/
 
@@ -179,12 +188,9 @@ theorem realized_of_extend (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
     (hk : ctxTermCeil ctx ≤ k) (hag : ∀ m : TermMetaId, m.val < k → tv' m = tv m)
     (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {new : Ctx Sig}
-    (hnew : ∀ c ∈ new, c.holds registry dt tv' iv π) : CtxRealized registry dt (new ++ ctx) := by
-  refine ⟨tv', iv, π, hπ, fun c hc => ?_⟩
-  rcases List.mem_append.mp hc with hc | hc
-  · exact hnew c hc
-  · exact (Constraint.holds_congr registry dt iv c fun id hid =>
-      hag id (Nat.lt_of_lt_of_le (le_ctxTermCeil_of_mem hc hid) hk)).mpr (henv c hc)
+    (hnew : ∀ c ∈ new, c.holds registry dt tv' iv π) : CtxRealized registry dt (new ++ ctx) :=
+  (CaseExtends.append_agree henv (fun m hm => hag m (Nat.lt_of_lt_of_le hm hk))
+    (fun _ _ => rfl) hnew).realized hπ
 
 /-- **The instantiation of a variant agrees with the law's values**: under the normal forms of
 the extended valuation, every metavariable of the variant denotes its value in `σ`.  A new
@@ -281,17 +287,17 @@ theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
     exact mayBeHeaded_sound T hat g a hm bs (heq.trans hbs)
   · simp
 
-/-- **`variants` soundness**: the context's equation between `l` and `r` holds under the
-realizing valuation, and `l` resolves to `f(args)`.  The table's law gives a variant and values
-of its metavariables for the arguments' normal forms; the valuation extended by them at the new
-metavariables realizes that variant's case, which is not pruned (`variantPruned_false`). -/
-theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
+/-- **`variants`, extending the valuation**: the context's equation between `l` and `r` holds
+under the context's valuation, and `l` resolves to `f(args)`.  The table's law gives a variant and
+values of its metavariables for the arguments' normal forms; the valuation extended by them at
+the new metavariables, above the context's ceiling, realizes that variant's case, which is not
+pruned (`variantPruned_false`). -/
+theorem variants_extends (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {ctxs : List (Ctx Sig)}
     (hred : checkVariantsReduction registry ctx l r = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   unfold checkVariantsReduction at hred
   split_ifs at hred with hmem
   simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hmem
@@ -344,8 +350,8 @@ theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
     rw [← normTerm_eval_normVal, hpat p hp]
   refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by
       rw [variantPruned_false registry.theory hat hn hmatch]; rfl⟩, rfl⟩,
-    realized_of_extend registry (tv' := extendVal tv σ k) hck (fun m hm => extendVal_lt hm) hπ henv
-      ?_⟩
+    .append_agree (tv' := extendVal tv σ k) henv
+      (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
   intro cst hcst
   simp only [List.mem_append] at hcst
   rcases hcst with ((hcst | hcst) | hcst) | hcst
@@ -379,5 +385,15 @@ theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
       exact registry.theory.normFunc_congr _ _ _ (by
         rw [List.map_map, List.map_map]
         exact List.map_congr_left fun a _ => registry.theory.normTerm_idempotent _)
+
+/-- **`variants` soundness**: a realized context has a realized case (`variants_extends`). -/
+theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (l r : Sig.GTermPattern) (ctxs : List (Ctx Sig))
+    (hred : checkVariantsReduction registry ctx l r = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  realized_of_caseExtends hπ (variants_extends registry hred henv)
 
 end Tamalean.Core.Refutation.Checker

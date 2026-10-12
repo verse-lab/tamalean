@@ -4,12 +4,13 @@ import Tamalean.Core.Proof.Checker.NodeEqSound
 /-!
 # Soundness of edge uniqueness
 
-`edgeUnique_sound`: the reduction `edgeUnique e₁ e₂` (`Edges.lean`) is sound on every trace.  Two
-edges into one premise name its provider, which the provider assignment gives once
-(`Providers.provider_unique`); two edges out of one linear conclusion name two premises it
-supplies, which are one (`Providers.linear_supplies_one`).  The conclusion is linear because the
-node at its step says so: the node's conclusion pattern there is linear, and evaluation keeps the
-head of a fact.
+`edgeUnique_extends`: the case of the reduction `edgeUnique e₁ e₂` (`Edges.lean`) holds under the
+valuations under which the context does, on every trace; so the reduction is sound
+(`edgeUnique_sound`).  Two edges into one premise name its provider, which the provider assignment
+gives once (`Providers.provider_unique`); two edges out of one linear conclusion name two premises
+it supplies, which are one (`Providers.linear_supplies_one`).  The conclusion is linear because
+the node at its step says so: the node's conclusion pattern there is linear, and evaluation keeps
+the head of a fact.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -84,16 +85,16 @@ private theorem eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace 
   · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
       using h.symm
 
-/-- **`edgeUnique` soundness**, on every trace: into one premise, the provider assignment names
-one conclusion (DG2₁); out of one linear conclusion, it supplies one premise (DG3).  Where the
-indices that must be equal differ, the context is realized nowhere; otherwise the one case adds
-an equality of time points that the realization has. -/
-theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (ctx : Ctx Sig) (e₁ e₂ : EdgePos) (ctxs : List (Ctx Sig))
+/-- **`edgeUnique`, extending the valuation**, on every trace: into one premise, the provider
+assignment names one conclusion (DG2₁); out of one linear conclusion, it supplies one premise
+(DG3).  Where the indices that must be equal differ, the context holds nowhere; otherwise the one
+case adds an equality of time points that the context's valuations have. -/
+theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {e₁ e₂ : EdgePos} {ctxs : List (Ctx Sig)}
     (hred : checkEdgeUniqueReduction ctx e₁ e₂ = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
+    {tv : Sig.TermValuation} {iv : TimeValuation} (hπ : Providers dt π)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' := by
+    ∃ ctx' ∈ ctxs, CaseExtends registry dt π ctx tv iv ctx' := by
   obtain ⟨s, k, t, l⟩ := e₁
   obtain ⟨s', k', t', l'⟩ := e₂
   simp only [checkEdgeUniqueReduction] at hred
@@ -108,11 +109,7 @@ theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     simp only [Option.some.injEq, Prod.mk.injEq] at hπ₂
     simp only [Option.some.injEq] at hred
     subst hred
-    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
-    intro c hc
-    rcases List.mem_cons.mp hc with rfl | hc
-    · exact eqIdx_holds hπ₂.1
-    · exact henv c hc
+    exact ⟨_, List.mem_singleton_self _, .cons henv (eqIdx_holds hπ₂.1)⟩
   · -- into one premise, from two conclusion indices: no realization
     simp only [Bool.and_eq_true] at hmem hpre
     obtain ⟨f, _, _, _, hπ₁⟩ := edge_holds henv hmem.1
@@ -137,11 +134,7 @@ theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     obtain ⟨htt, _⟩ := hπ.linear_supplies_one hc₁ hlinf hp₁ hp₂ hπ₁ hπ₂
     simp only [Option.some.injEq] at hred
     subst hred
-    refine ⟨_, List.mem_singleton_self _, tv, iv, π, hπ, ?_⟩
-    intro c hc
-    rcases List.mem_cons.mp hc with rfl | hc
-    · exact eqIdx_holds htt
-    · exact henv c hc
+    exact ⟨_, List.mem_singleton_self _, .cons henv (eqIdx_holds htt)⟩
   · -- out of one linear conclusion, into two premise indices: no realization
     simp only [Bool.and_eq_true, Bool.or_eq_true] at hmem hconc
     obtain ⟨⟨hkk, hs⟩, hlin⟩ := hconc
@@ -156,5 +149,15 @@ theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
       · exact linearConclusionAt_sound registry henv hlin (by rw [← hss]; exact hc₁)
     obtain ⟨_, hll⟩ := hπ.linear_supplies_one hc₁ hlinf hp₁ hp₂ hπ₁ hπ₂
     exact absurd (by simpa using hll) hl
+
+/-- **`edgeUnique` soundness**: a realized context has a realized case
+(`edgeUnique_extends`). -/
+theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (e₁ e₂ : EdgePos) (ctxs : List (Ctx Sig))
+    (hred : checkEdgeUniqueReduction ctx e₁ e₂ = some ctxs)
+    (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
+  realized_of_caseExtends hπ (edgeUnique_extends registry hred hπ henv)
 
 end Tamalean.Core.Refutation.Checker
