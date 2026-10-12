@@ -45,12 +45,12 @@ variable {TSig : GTermSignature}
 /-! ## Accessible positions -/
 
 /-- The arguments of an application that are not exponents: all of them, except the second of a
-binary `exp`. -/
-def accArgs (exp f : TSig.FunSym) : List (GTerm TSig) → List (GTerm TSig)
+binary `exp`.  Of terms, and of the patterns of a rule. -/
+def accArgs {α : Type} (exp f : TSig.FunSym) : List α → List α
   | [b, e] => if f = exp then [b] else [b, e]
   | args => args
 
-theorem accArgs_subset {exp f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
+theorem accArgs_subset {α : Type} {exp f : TSig.FunSym} {args : List α} {a : α}
     (h : a ∈ accArgs exp f args) : a ∈ args := by
   match args, h with
   | [], h => exact h
@@ -62,7 +62,7 @@ theorem accArgs_subset {exp f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTe
       · exact h
   | _ :: _ :: _ :: _, h => exact h
 
-theorem accArgs_of_ne {exp f : TSig.FunSym} (h : f ≠ exp) (args : List (GTerm TSig)) :
+theorem accArgs_of_ne {α : Type} {exp f : TSig.FunSym} (h : f ≠ exp) (args : List α) :
     accArgs exp f args = args := by
   match args with
   | [] => rfl
@@ -70,9 +70,18 @@ theorem accArgs_of_ne {exp f : TSig.FunSym} (h : f ≠ exp) (args : List (GTerm 
   | [b, e] => simp [accArgs, h]
   | _ :: _ :: _ :: _ => rfl
 
-@[simp] theorem accArgs_exp (exp : TSig.FunSym) (b e : GTerm TSig) :
+@[simp] theorem accArgs_exp {α : Type} (exp : TSig.FunSym) (b e : α) :
     accArgs exp exp [b, e] = [b] := by
   simp [accArgs]
+
+/-- The arguments that are not exponents, of a list of images. -/
+theorem accArgs_map {α β : Type} (exp f : TSig.FunSym) (g : α → β) (args : List α) :
+    accArgs exp f (args.map g) = (accArgs exp f args).map g := by
+  match args with
+  | [] => rfl
+  | [_] => rfl
+  | [b, e] => by_cases h : f = exp <;> simp [accArgs, h]
+  | _ :: _ :: _ :: _ => rfl
 
 /-- `p` is at an **accessible position** of `t`: no exponent lies on the way down to it
 (CSF'12, extended version, Definition 2). -/
@@ -333,6 +342,22 @@ theorem afactor_gmul {u a b : GTerm TSig} (h : AFactor S u (gmul S.mult S.inv S.
     · exact .inr (.inr (.inl (afactor_of_gflat a hv hu)))
     · exact .inr (.inr (.inr (afactor_of_gflat b hv hu)))
 
+/-- The signed atoms of a product are atoms of its two arguments. -/
+theorem inBag_gflat_gmul {u a b : GTerm TSig}
+    (h : InBag u (gflat S.mult S.inv S.one (gmul S.mult S.inv S.one a b))) :
+    InBag u (gflat S.mult S.inv S.one a) ∨ InBag u (gflat S.mult S.inv S.one b) := by
+  unfold gmul at h
+  rw [gflat_gNF (atoms_gadd_gflat a b)] at h
+  exact inBag_gadd (mem_nfPair h)
+
+/-- The signed atoms of an inverse are those of its argument. -/
+theorem inBag_gflat_ginv {u a : GTerm TSig}
+    (h : InBag u (gflat S.mult S.inv S.one (ginv S.mult S.inv S.one a))) :
+    InBag u (gflat S.mult S.inv S.one a) := by
+  unfold ginv at h
+  rw [gflat_gNF (atoms_swap_gflat a)] at h
+  exact (mem_nfPair h).symm
+
 /-- **An inverse makes no factor.** -/
 theorem afactor_ginv {u a : GTerm TSig} (h : AFactor S u (ginv S.mult S.inv S.one a)) :
     AFactor S u a := by
@@ -358,6 +383,23 @@ theorem afactor_expTop {mul : GTerm TSig → GTerm TSig → GTerm TSig} {u b e :
     · exact afactor_exp.mpr (afactor_exp.mp h)
   · rw [expTop_other he hb hna] at h
     exact afactor_exp.mp h
+
+/-- …and keeps them all: a factor of the base is a factor of the exponentiation. -/
+theorem afactor_expTop_base {mul : GTerm TSig → GTerm TSig → GTerm TSig} {u b : GTerm TSig}
+    (e : GTerm TSig) (h : AFactor S u b) :
+    AFactor S u (expTop S.exp S.one S.neutral mul b e) := by
+  by_cases he : e = .func S.one []
+  · subst he; rwa [expTop_one]
+  by_cases hb : b = .func S.neutral []
+  · subst hb; exact absurd h (not_afactor_nil _ _)
+  by_cases hna : Spine.IsApp S.exp b
+  · obtain ⟨b', e', rfl⟩ := hna
+    rw [expTop_exp he]
+    split
+    · exact afactor_exp.mp h
+    · exact afactor_exp.mpr (afactor_exp.mp h)
+  · rw [expTop_other he hb hna]
+    exact afactor_exp.mpr h
 
 /-! ## The accessible-factor law -/
 
