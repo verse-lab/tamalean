@@ -1,0 +1,190 @@
+import Tamalean.Engine.Proof.Checker.Rename
+import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+import Tamalean.Engine.Proof.Sources.AtomicSources
+
+/-!
+# Source tables: an entry as a checked plan, and its cases at a use
+
+Tamarin precomputes *sources*: it solves a goal such as `KU(senc(t1, t2))` or `KU(~t)` once, on
+an empty constraint system, and stores the cases.  Here a table entry (`SourceEntry`) is a
+**checked plan**: a plan with an explicit leaf for every case (`LeafPlan`), run on the bare goal
+with the reductions every plan uses.  The leaves the plan checker returns for it
+(`checkLeafPlan`) are the entry's: the open ones are its **cases**, each a context with the
+nodes, the edges, the chains, the equations and the `KU` actions the reductions recorded, a
+chain that waits at a message variable included; the contradictory ones are **closed leaves**,
+obligations the entry's certificate discharges and no case.
+
+**A case at a use.**  A use of the goal in a context binds the goal's metavariables to patterns
+of the context and its slots to slots of the context (`EntryUse`).  A case is renamed there
+(`Constraint.rename`, `useSubst`, `useSlots`): a metavariable or slot of the goal becomes the
+use's, and a local one moves above the using context's supply.  The renamed constraints the
+context does not have yet are added in front of it, with the supply raised above them
+(`SourceEntry.caseAt`), as a case of a reduction is.  The entry gives its cases
+(`SourceEntry.casesAt?`) where the goal occurs in the context, the use is below the context's
+supply, the renaming is safe for every case, and the entry's guard holds
+(`SourceEntry.appliesAt`); elsewhere it declines with `none`, as a source refinement does
+(`RefinedSources.alternatives`).
+
+**The guard** of an entry is a test of the using context that only makes the entry decline, so
+no certificate reads it.  The entry of a fresh name has the guard of today's atomic source
+(`honestFreshGuard`): an honest step of the context takes `Fr` of the query.
+
+A table is a list of entries; the cases of an action goal are those of the first entry that
+applies to it (`tableCasesAt?`), and `none` leaves the goal to the other sources.
+
+The certificate of an entry (`SourceEntry.CheckedOn`) and the covering theorem
+(`SourceEntry.covers`) are in `SourceCasesSound.lean`.
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **An entry of a source table**: the bare goal, the plan run on it, and the leaves the plan
+checker returns for the plan on the goal, in the plan's order, each with whether it is closed
+(contradictory: an obligation, and no case).  The guard, given the use's patterns for the goal's
+metavariables and the using context, says whether the entry applies there; it is `true`
+everywhere unless an entry sets it. -/
+structure SourceEntry (Sig : GProtocolSignature) where
+  /-- The bare goal. -/
+  goal : Ctx Sig
+  /-- The plan run on the goal, with a leaf for every case. -/
+  plan : LeafPlan Sig
+  /-- The leaves of the plan on the goal, in its order; `true`: closed. -/
+  leaves : List (Ctx Sig × Bool)
+  /-- Whether the entry applies at a use, besides the goal occurring there. -/
+  guard : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool := fun _ _ => true
+
+namespace SourceEntry
+
+/-- The contexts of the entry's leaves, as the plan checker returns them. -/
+def leafCtxs (e : SourceEntry Sig) : List (Ctx Sig) :=
+  e.leaves.map (·.1)
+
+/-- **The cases of the entry**: its open leaves. -/
+def cases (e : SourceEntry Sig) : List (Ctx Sig) :=
+  e.leaves.filterMap fun l => if l.2 then none else some l.1
+
+/-- **The closed leaves of the entry**: the obligations of its certificate. -/
+def closed (e : SourceEntry Sig) : List (Ctx Sig) :=
+  e.leaves.filterMap fun l => if l.2 then some l.1 else none
+
+/-- **The plan checker returns the entry's leaves** for its plan on its goal, with the sources
+`refs` and the criteria's data `D` (the data of no criteria: the entry over every trace).  What
+the kernel evaluates once per entry. -/
+def checks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (e : SourceEntry Sig) :
+    Bool :=
+  decide (checkLeafPlan registry refs D e.goal e.plan = some e.leafCtxs)
+
+end SourceEntry
+
+/-- **A use of an entry's goal in a context**: the patterns of the context for the goal's
+metavariables, and the slots of the context for the goal's slots. -/
+structure EntryUse (Sig : GProtocolSignature) where
+  /-- The use's pattern for each metavariable of the goal. -/
+  terms : Bindings Sig
+  /-- The use's slot for each slot of the goal. -/
+  slots : List (TimeMetaId × TimeMetaId)
+
+/-- The use's pattern for a metavariable of the goal (`Bindings.toSubst`). -/
+def EntryUse.termOf (u : EntryUse Sig) : TermMetaId → Sig.GTermPattern :=
+  u.terms.toSubst
+
+/-- The use's slot for a slot of the goal; a slot the use does not list is itself. -/
+def EntryUse.slotOf (u : EntryUse Sig) : TimeMetaId → TimeMetaId :=
+  fun x => ((u.slots.find? fun p => decide (p.1 = x)).map (·.2)).getD x
+
+namespace SourceEntry
+
+/-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable or
+slot of the goal (below the goal's ceilings) becomes the use's, a local one moves from the goal's
+ceilings up to the supply (`useSubst`, `useSlots`). -/
+def renameAt (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
+    Constraint Sig → Constraint Sig :=
+  Constraint.rename (useSubst u.termOf (ctxTermCeil e.goal) next.term)
+    (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
+
+/-- **A case at a use**: the case's constraints, renamed (`renameAt`), that the using context
+does not have yet, in front of the context, with the supply raised above them (`Supply.case`).
+The goal's own constraints are in the context already, so a case adds what a reduction would
+have added there: its nodes, edges, chains, equations and actions. -/
+def caseAt (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig)
+    (leaf : Ctx Sig) : Supply × Ctx Sig :=
+  next.case ((leaf.map (e.renameAt next u)).filter fun c => !ctx.contains c) ctx
+
+/-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
+and slots replaced by the use's, is in the context's expansion (`Ctx.expand`, through which a
+reduction reads its goal), and that replacement means what it says (`Constraint.renameSafe`). -/
+def goalAt (T : GTheory Sig) (e : SourceEntry Sig) (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+  e.goal.all fun c =>
+    c.renameSafe T u.termOf u.slotOf && ctx.expand.contains (c.rename u.termOf u.slotOf)
+
+/-- **The use is below the supply**: the use's pattern for each metavariable of the goal has its
+metavariables below `next.term`, and its slot for each slot of the goal is below `next.slot`.  So
+the local names of a case, moved above the supply, meet none of the use's. -/
+def useBelow (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
+  ((List.range (ctxTermCeil e.goal)).all fun m =>
+      (u.termOf ⟨m⟩).metas.all fun y => decide (y.val < next.term))
+    && (List.range (ctxSlotCeil e.goal)).all fun x => decide ((u.slotOf ⟨x⟩).val < next.slot)
+
+/-- **The renaming at the use is safe for every case** (`Constraint.renameSafe`): no binder of a
+case's formula captures a variable of a use's pattern, and the substitutes under a normal-form
+condition have normal-form instances. -/
+def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
+    Bool :=
+  e.cases.all fun leaf => leaf.all fun c =>
+    c.renameSafe T (useSubst u.termOf (ctxTermCeil e.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
+
+/-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal
+occurs there, the use is below the supply, the renaming is safe for every case, and the entry's
+guard holds. -/
+def appliesAt (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) : Bool :=
+  e.goalAt T ctx u && e.useBelow next u && e.casesSafe T next u && e.guard u.termOf ctx
+
+/-- **The cases of the entry at a use**: each case at the use (`caseAt`), in the entry's order,
+where the entry applies (`appliesAt`); `none` where it does not, and the entry declines. -/
+def casesAt? (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
+  if e.appliesAt T next ctx u then some (e.cases.map (e.caseAt next ctx u)) else none
+
+/-- The action of the entry's goal with its slot: the goal's first constraint, where it is an
+action logged at a slot. -/
+def goalAction? (e : SourceEntry Sig) : Option (GActionPattern Sig × TimeMetaId) :=
+  match e.goal with
+  | .formula (.atom true (.action A s)) :: _ => some (A, s)
+  | _ => none
+
+/-- **The use of the entry at an action goal** `A` logged at `s`: the match of the goal's action
+against `A` (`matchActionPat`) for the metavariables, and `s` for the goal's slot; `none` where
+the goal's action does not match `A`. -/
+def useAt? (e : SourceEntry Sig) (A : GActionPattern Sig) (s : TimeMetaId) :
+    Option (EntryUse Sig) :=
+  match e.goalAction? with
+  | some (A₀, s₀) => (matchActionPat A₀ A []).map fun σ => ⟨σ, [(s₀, s)]⟩
+  | none => none
+
+end SourceEntry
+
+/-- **The guard of the entry of a fresh name** whose goal is `KU(q)`: an honest step of the using
+context takes `Fr` of the use's pattern for `q` (`AtomicSources.honestFreshSlot?`), read on the
+context as a source refinement reads it (`Ctx.sourceView`).  The test of the atomic source
+(`AtomicSources.honestFreshKUAlternatives`), as it is. -/
+def honestFreshGuard (q : Sig.GTermPattern) :
+    (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool :=
+  fun θ ctx => (AtomicSources.honestFreshSlot? (q.subst θ) ctx.sourceView).isSome
+
+/-- **The cases of a table at an action goal** `A` logged at `s`, in the context `ctx` whose
+supply is `next`: those of the first entry that has a use there (`SourceEntry.useAt?`) and
+applies (`SourceEntry.casesAt?`); `none` where no entry does, and the goal is left to the other
+sources. -/
+def tableCasesAt? (T : GTheory Sig) (table : List (SourceEntry Sig)) (next : Supply)
+    (ctx : Ctx Sig) (s : TimeMetaId) (A : GActionPattern Sig) :
+    Option (List (Supply × Ctx Sig)) :=
+  table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? T next ctx)
+
+end Tamalean.Core.Refutation.Checker
