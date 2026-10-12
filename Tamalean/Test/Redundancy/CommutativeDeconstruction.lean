@@ -68,8 +68,9 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt :=
   Builtin.nonRedundant_iff_commutative
 
-/-- …with its pattern after pairing's. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
+/-- …with its pattern after normal construction's and pairing's. -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+  rfl
 
 private def n : Term := .fresh 0
 private def k : Term := .fresh 1
@@ -121,11 +122,11 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 /-- **The pattern closes a context that names a step of `d_xor_1`**, and not one that names a
 step of `d_xor_0`. -/
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .xor 1 (by decide)) ⟨0⟩]) = [false, true] := by
+    [.ruleAt (AttackerRules.kdTheory S .xor 1 (by decide)) ⟨0⟩]) = [false, false, true] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .xor 0 (by decide)) ⟨0⟩]) = [false, false] := by
+    [.ruleAt (AttackerRules.kdTheory S .xor 0 (by decide)) ⟨0⟩]) = [false, false, false] := by
   decide +kernel
 
 end XorCase
@@ -143,7 +144,8 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 /-- The carrier records `mult` as commutative; `exp` is not. -/
 example : registry.theory.commutative = [.mult] := by decide +kernel
 
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+  rfl
 
 private def n : Term := .fresh 0
 private def k : Term := .fresh 1
@@ -190,11 +192,11 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 /-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
 `exp`, which is not commutative, stays. -/
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .mult 1 (by decide)) ⟨0⟩]) = [false, true] := by
+    [.ruleAt (AttackerRules.kdTheory S .mult 1 (by decide)) ⟨0⟩]) = [false, false, true] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨0⟩]) = [false, false] := by
+    [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨0⟩]) = [false, false, false] := by
   decide +kernel
 
 end DhCase

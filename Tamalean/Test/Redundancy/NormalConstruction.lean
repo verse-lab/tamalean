@@ -40,6 +40,14 @@ What is checked here, for both:
 * a goal over the Diffie-Hellman model's non-redundant traces that a trace would prove, which
   `certify` refuses: the proof that the criteria keep a witness's trace does not cover normal
   construction;
+* the forbidden pattern `kuOffLayer`: it closes a context in which `ku_exp`, or `ku_xor`,
+  concludes a fresh name, a public name, a constant or a pair, as the context says by a sort,
+  by an equation or by the `KU` it logs at the step, and nothing else closes it; it does not
+  close a construction whose conclusion is an application of a symbol of the theory to open
+  terms, which may normalize to anything; of the sources of a fresh name by the rules, it
+  closes the constructions at the symbols of the theory;
+* the secrecy of a name that no rule sends, on a model of each theory, which `certify` proves
+  with those cases closed by the pattern;
 * the proofs' axioms.
 -/
 
@@ -60,6 +68,16 @@ builtins: xor
 rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(<'1', ~n> ⊕ ~k), Out(~k)]
 end
 
+tamarin_theory DhSecret
+builtins: diffie-hellman
+rule Gen: [Fr(~n)] --[Secret(~n)]-> []
+end
+
+tamarin_theory XorSecret
+builtins: xor
+rule Gen: [Fr(~n)] --[Secret(~n)]-> []
+end
+
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
@@ -71,6 +89,12 @@ private def collapsing {S : GProtocolSignature} (registry : GRuleRegistry S)
   (dt.filter fun st => match theoryConstruction? inT st with
     | some g => !onLayer inT (registry.theory.normTerm (.func g (constructionArgs st.valuation g)))
     | none => false).length
+
+/-- The rules of the steps a context records as nodes. -/
+private def stepRules {S : GProtocolSignature} (ctx : Ctx S) : List String :=
+  ctx.filterMap fun c => match c with
+    | .node _ n => some n.rule.rule.name
+    | _ => none
 
 /-! ## Diffie-Hellman -/
 
@@ -98,8 +122,9 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt :=
   Builtin.nonRedundant_iff_commutative
 
-/-- The patterns are pairing's and the second argument's. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
+/-- The patterns are normal construction's, pairing's and the second argument's. -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+  rfl
 
 /-- **The checker's evidence the model registers splits `pair` eagerly**, as for a model without
 an equational builtin; the merges too. -/
@@ -249,6 +274,81 @@ example : ¬ ModuloTheory.HoldsNonRedundant registry
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   certify
 
+/-! ### The forbidden pattern `kuOffLayer` -/
+
+private abbrev D : CriteriaData S := criteria.checkerData
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+
+/-- A step of `ku_exp` on `a` and `b` at `#s`, `[KU(a), KU(b)] --[KU(a^b)]-> [KU(a^b)]`, as a
+reduction that adds it records it: its node, and the `KU` it logs. -/
+private def expAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+  [.node s ⟨AttackerRules.kuApply S .exp (by decide), [a, b]⟩,
+    Constraint.observed (.KU (expP a b)) s]
+
+/-- **`ku_exp` concluding a fresh name**: the step `ku_exp(?1, ?2)` at `#1`, with `?1^?2 = ?0`
+for a fresh name `?0`. -/
+private def freshByExp : Ctx S :=
+  Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
+    expAt (mv 1) (mv 2) ⟨1⟩
+
+/-- The pattern closes it, the first of the model's three, and no other closer does: over every
+trace `(~x^~k)^inv(~k)` is such a construction. -/
+example : D.patterns.map (· freshByExp) = [true, false, false] := by decide +kernel
+example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
+
+/-- So does the plan checker, at a leaf hinted to the pattern. -/
+example : checkLeafPlan registry [] D freshByExp (.leaf (.closer (.pattern 0))) = some [] := by
+  decide +kernel
+
+/-- No valid non-redundant trace realizes it (`NamedCloser.check_sound` on the pattern). -/
+theorem freshByExp_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt freshByExp := fun h =>
+  NamedCloser.check_sound hv hn (c := .pattern 0) (by decide +kernel) h
+
+/-- **The other conclusions it closes**: the fresh name once its definition is substituted
+(`isFresh(?1^?2)`), a public name, a constant, and a pair, an application of a constructor
+outside the theory, each equated with `?1^?2`; and a fresh name whose `KU` the context logs at
+the step itself, with no equation. -/
+example : ∀ ctx ∈ [
+    .termCondition (.isFresh (expP (mv 1) (mv 2))) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isConst (mv 0)) ::
+      expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.concrete (.const "c")) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (.func .pair [mv 3, mv 4]) (expP (mv 1) (mv 2)) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
+      expAt (mv 1) (mv 2) ⟨1⟩],
+    D.patterns.map (· ctx) = [true, false, false] := by decide +kernel
+
+/-- **A construction whose conclusion is an application of a symbol of the theory to open terms
+is not closed**: it may normalize to anything.  So `ku_exp(?1, ?2)` by itself; with a fresh name
+`?0` the context relates to nothing; with `?1^?2 = ?0` for a `?0` without a sort; with
+`?1^?2 = ?3 * ?4`, a product; and with `?1^?2 = fst(?3)`, an application of a destructor, which
+may normalize to anything too. -/
+example : ∀ ctx ∈ [
+    expAt (mv 1) (mv 2) ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .mult [mv 3, mv 4]) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .fst [mv 3]) :: expAt (mv 1) (mv 2) ⟨1⟩],
+    checkCloserR registry D ctx = false := by decide +kernel
+
+/-- A fresh name `?0` in the attacker's knowledge at `#0`. -/
+private def knowsFresh : Ctx S :=
+  [.factInState (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
+
+/-- **The sources of a fresh name by the rules**, one case per rule that concludes `KU`, each with
+the search's leaf test without the patterns and with them: the pattern closes the constructions
+`ku_exp`, `ku_mult` and `ku_inv`, which nothing else closes; a clash of sorts closes the
+constructions of the constants `one` and `DH_neutral` and of a pair. -/
+example : ((checkReductionR registry [] D knowsFresh (.producer (.KU (mv 0)))).getD []).map
+    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
+      checkCloserR registry D c.expand)) =
+    [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
+      (["ku_exp"], false, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
+      (["ku_one"], true, true), (["ku_DH_neutral"], true, true), (["ku_pair"], true, true)] := by
+  decide +kernel
+
 end DhCase
 
 /-! ## xor -/
@@ -355,7 +455,80 @@ theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
     decide +kernel
   exact hku j hj (by simpa [hn] using hjl)
 
+/-! ### The forbidden pattern `kuOffLayer` -/
+
+private abbrev D : CriteriaData S := criteria.checkerData
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
+
+/-- A step of `ku_xor` on `a` and `b` at `#s`, with the `KU` it logs. -/
+private def xorAt (a b : S.GTermPattern) (s : TimeMetaId) : Ctx S :=
+  [.node s ⟨AttackerRules.kuApply S .xor (by decide), [a, b]⟩,
+    Constraint.observed (.KU (xorP a b)) s]
+
+/-- **`ku_xor` concluding a fresh name**: the step `ku_xor(?1, ?2)` at `#1`, with `?1 ⊕ ?2 = ?0`
+for a fresh name `?0`. -/
+private def freshByXor : Ctx S :=
+  Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
+    xorAt (mv 1) (mv 2) ⟨1⟩
+
+/-- The pattern closes it, and no other closer does: over every trace `(~x ⊕ ~k) ⊕ ~k` is such
+a construction. -/
+example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+  rfl
+example : D.patterns.map (· freshByXor) = [true, false, false] := by decide +kernel
+example : checkCloserR registry { D with patterns := [] } freshByXor = false := by decide +kernel
+
+theorem freshByXor_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt freshByXor := fun h =>
+  NamedCloser.check_sound hv hn (c := .pattern 0) (by decide +kernel) h
+
+/-- A sum of open terms may normalize to anything: `ku_xor(?1, ?2)` by itself, and with
+`?1 ⊕ ?2 = ?0` for a `?0` without a sort, are not closed. -/
+example : ∀ ctx ∈ [
+    xorAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: xorAt (mv 1) (mv 2) ⟨1⟩],
+    checkCloserR registry D ctx = false := by decide +kernel
+
+/-- **The sources of a fresh name by the rules**: the pattern closes the construction `ku_xor`,
+which nothing else closes. -/
+example : ((checkReductionR registry []  D
+      [.factInState (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
+      (.producer (.KU (mv 0)))).getD []).map
+    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,
+      checkCloserR registry D c.expand)) =
+    [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
+      (["ku_xor"], false, true), (["ku_zero"], true, true), (["ku_pair"], true, true)] := by
+  decide +kernel
+
 end XorCase
+
+/-! ## The pattern in a search
+
+A name that no rule sends is secret.  The search asks where the attacker's `KU(~n)` comes from:
+a `coerce` of a received message, of which there is none; `pub` and `gen_fresh`, which do not
+make a name a rule generated; and a construction at a symbol of the theory that cancels to `~n`,
+whose arguments' `KU` are goals of the same kind without end.  The criteria keep no trace with
+such a construction, and the pattern closes those cases: three under Diffie-Hellman (`ku_exp`,
+`ku_mult`, `ku_inv`), one under xor (`ku_xor`). -/
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 15 nodes, 8 leaves (5 closed in Lean's context, 3 by a reflected closer: forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+theorem dh_secret : ModuloTheory.Holds DhSecret.registry
+    (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
+  certify
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 12 nodes, 5 leaves (4 closed in Lean's context, 1 by a reflected closer: forbidden pattern 0 ×1), 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+theorem xor_secret : ModuloTheory.Holds XorSecret.registry
+    (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
+  certify
 
 /-! ## Which models get the criterion -/
 
@@ -391,7 +564,10 @@ run_meta do
       ``Tamalean.Core.normalConstructionCriterion_of_structural,
       ``Tamalean.Core.transparentSplit_normal, ``Tamalean.Core.transparentSplit_of,
       ``Tamalean.Core.Builtin.normalEvidence_sound, ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_normal] do
+      ``Tamalean.Core.Builtin.nonRedundant_iff_normal, ``Tamalean.Core.kuOffLayer,
+      ``Tamalean.Core.offLayerPattern_sound, ``Tamalean.Core.ForbiddenPattern.ofLoggedResolved,
+      ``DhCase.freshByExp_unrealized, ``XorCase.freshByXor_unrealized, ``dh_secret,
+      ``xor_secret] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
@@ -400,5 +576,6 @@ run_meta do
 #print axioms XorCase.ku_pair_component
 #print axioms Tamalean.Core.normalEliminate_valid
 #print axioms Tamalean.Core.transparentSplit_normal
+#print axioms Tamalean.Core.kuOffLayer
 
 end Tamalean.Test.Redundancy.NormalConstruction
