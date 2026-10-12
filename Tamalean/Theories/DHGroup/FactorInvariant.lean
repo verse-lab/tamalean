@@ -26,10 +26,14 @@ The proof follows the paper's, for a check that asks less than the paper's defin
   of a term the attacker knows before the step.  At an accessible position of a conclusion that
   is no product, the factors come from the arguments that are no exponents
   (`FactorCarrier.afactor_arg`: the carrier's accessible-factor law, and an exponentiation has
-  the factors of its base), down to a variable or a term that a premise exposes, whose factors an
-  instance of the premise keeps (`FactorCarrier.afactor_of_exposed`).  At a product the attacker
-  can make, a factor is an atom of the bag of one of the known terms it is made of, or one of
-  their factors (`FactorCarrier.multipliable_atoms`, by `afactor_gmul`).
+  the factors of its base), down to the terms given to the rule (`FactorCarrier.afactor_of_covered`,
+  `FactorCarrier.afactor_of_given`).  A term that a premise exposes has its factors kept by an
+  instance of the premise (`FactorCarrier.afactor_of_exposed`).  A term the attacker can make by
+  multiplying has, for a factor, an atom of the bag of one of the known terms it is made of, or
+  one of their factors (`FactorCarrier.multipliable_atoms`, by `afactor_gmul`).  And these two are
+  read modulo the group laws: two patterns with the same signed bag have the same instances, up
+  to the carrier (`FactorCarrier.sameProduct_sound`), and an atom of a normal form has a non-zero
+  exponent in it, hence in a power of it (`FactorCarrier.rooted_atoms`).
 * **Along a run** (`FactorRestricted.transition`, `FactorRestricted.factorsKnown`), by
   induction: the premises of a step are in the state before it, where their factors are known;
   an atom of the bag of a known normal form is that term, its inverse's argument, or a factor of
