@@ -13,3 +13,5 @@ import Tamalean.Theories.DHGroup.Exposure
 import Tamalean.Theories.DHGroup.Leaves
 import Tamalean.Theories.DHGroup.Swap
 import Tamalean.Theories.DHGroup.Factors
+import Tamalean.Theories.DHGroup.MultRestricted
+import Tamalean.Theories.DHGroup.FactorInvariant

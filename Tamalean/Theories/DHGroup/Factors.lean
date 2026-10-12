@@ -493,11 +493,28 @@ theorem OverDH.factorCarrier {R : RTheory Sig.toGTermSignature}
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
     exact ⟨a, ha, hu⟩
 
-/-- The law, for the builtin with a model's destructor equations. -/
-theorem AFactorsClosed.rtheory_withDestructors (S : Symbols Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hd : D.DisjointFrom (rtheory S)) :
-    AFactorsClosed S (destrTop (rtheory S) D) :=
-  (rtheory_afactorsClosed S).withDestructors hd ((rtheory_overDH S).inTheory _ (.inl rfl))
+/-- **Tamarin's full DH theory with a model's destructor equations** has the law: the carrier of
+a model over `diffie-hellman`. -/
+theorem FactorCarrier.withDestructors (S : Symbols Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
+    (hd : D.DisjointFrom (rtheory S)) :
+    FactorCarrier (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (rtheory S) D hc hd))
+      S :=
+  ((rtheory_overDH S).withDestructors D hc hd).factorCarrier
+    ((rtheory_afactorsClosed S).withDestructors hd ((rtheory_overDH S).inTheory _ (.inl rfl)))
+
+/-- …and with the model's ground equations on top: the carrier of a model over `diffie-hellman`
+that has ground equations. -/
+theorem FactorCarrier.withGround (S : Symbols Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
+    (hd : D.DisjointFrom (rtheory S)) (G : GroundRules Sig.toGTermSignature)
+    (hB : (RTheory.withDestructors (rtheory S) D hc hd).AlienSubterm)
+    (hG : G.DisjointFrom (RTheory.withDestructors (rtheory S) D hc hd)) :
+    FactorCarrier (GTheory.ofRTheory (Sig := Sig)
+      (RTheory.withGround (RTheory.withDestructors (rtheory S) D hc hd) G hB hG)) S :=
+  (((rtheory_overDH S).withDestructors D hc hd).withGround G hB hG).factorCarrier
+    (((rtheory_afactorsClosed S).withDestructors hd
+      ((rtheory_overDH S).inTheory _ (.inl rfl))).withGround)
 
 namespace DHCarrier
 
