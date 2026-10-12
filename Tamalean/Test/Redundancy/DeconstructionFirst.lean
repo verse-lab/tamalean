@@ -407,8 +407,9 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``Build.ku_before_echo
-  unless consts.contains ``checkLeafPlan_sound do
-    throwError "the proof of ku_before_echo does not mention checkLeafPlan_sound"
+  -- the model has no default sources, so the frontend registers its source table
+  unless consts.contains ``checkLeafPlan_sound_table do
+    throwError "the proof of ku_before_echo does not mention checkLeafPlan_sound_table"
 
 -- Lean's axioms only.
 run_meta do

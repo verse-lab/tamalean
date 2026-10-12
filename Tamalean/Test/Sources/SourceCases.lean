@@ -346,8 +346,8 @@ info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eage
 -/
 #guard_msgs in
 /-- **`certify` with the table**: the search and the kernel read it with the criteria's data, and
-the proof goes through `checkLeafPlan_sound_table`.  The search solves the attacker's `KU(~s)` by
-`producer`, not by `solveAction`, so the plan is the one without the table
+the proof goes through `checkLeafPlan_sound_table`.  This table has no entry for a fresh name, so
+the search solves the attacker's `KU(~s)` by `producer`, and the plan is the one without a table
 (`Test/Checker/Chains.lean`). -/
 theorem secret_with_table : Lemmas.secret := by
   certify

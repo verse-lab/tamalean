@@ -255,6 +255,12 @@ class CertifiedSourceTableOn (registry : GRuleRegistry Sig) [RegistryEvidence re
     (NR : GDetailedTrace Sig → Prop) (table : List (SourceEntry Sig)) : Prop where
   covers : TableCoversOn registry NR table
 
+/-- The empty table is certified: a registry that registers it is checked as one without a
+table. -/
+instance CertifiedSourceTable.nil {registry : GRuleRegistry Sig} [RegistryEvidence registry] :
+    CertifiedSourceTable registry [] :=
+  ⟨@TableCoversOn.nil _ registry _ _⟩
+
 /-- A table certified over every trace covers its goals on the traces any predicate keeps. -/
 theorem CertifiedSourceTable.coversOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) (NR : GDetailedTrace Sig → Prop)

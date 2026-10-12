@@ -25,9 +25,14 @@ On the three models of `KdChains.lean`, by the kernel:
   realizes the case of `solvePremise` and the case of `chainStep` for `kd_adec`, under valuations
   and a provider assignment written by hand (`Witness.realizesB`, which walks a chain back along
   the provider assignment), and not with the chain's start at the reception of the key;
-* **`certify`** on the four models without sources: it proves `secret` of `chain_wrapped.spthy`
-  and of `chain_aenc.spthy` and, as `certify_all_traces`, `got_origin`; it finds the attacks on
-  `secret_no_escape` and on `secret` of `deep.spthy`, and the witness of `secret_reachable`;
+* **`certify`** on the four models: it proves `secret` of `chain_wrapped.spthy` and of
+  `chain_aenc.spthy` and, as `certify_all_traces`, `got_origin`; it finds the attacks on
+  `secret_no_escape` and on `secret` of `deep.spthy`, and the witness of `secret_reachable`.
+  `chain_wrapped`, `chain_aenc` and `deep` have no default sources, so the frontend registers
+  their source tables, whose entries solve the attacker's `KU` goals; with the empty table
+  registered instead, the search solves them by the rules and by chains, as before tables, with
+  the same verdicts and larger plans.  `chain_origin` has default sources and no table: `got_origin`
+  is proved with its tables registered by hand too;
 * **the three hand plans of `KdChains.lean` restated** with chains between positions: `secret` of
   `chain_wrapped.spthy` and of `chain_aenc.spthy` over non-redundant traces, `got_origin` of
   `chain_origin.spthy` over every trace, with the same cases and the same open leaves; the
@@ -294,14 +299,32 @@ example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
 
 set_option tamalean.certifyStats true in
 /--
+info: certify: plan of 10 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` proves `secret`**, with the model's source table, which the frontend registers:
+the attacker's `KU(~s)` is solved by the entry of a fresh name (`solveAction`), whose cases have
+the sending step `Setup` and `gen_fresh`. -/
+theorem secret_certified : Lemmas.secret := by
+  certify
+
+section NoTable
+
+/-- The empty table, in place of the model's. -/
+local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
+
+set_option tamalean.certifyStats true in
+/--
 info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
-/-- **`certify` proves `secret`**: the attacker's `KU(~s)` has no source, so the search solves it
-by the rules (`producer`), the `KD` premise of the `coerce` by a chain (`solvePremise`), the
-receiving node's output by an edge, and unfolds the chain (`chainStep`). -/
-theorem secret_certified : Lemmas.secret := by
+/-- **Without the table** the attacker's `KU(~s)` has no source, so the search solves it by the
+rules (`producer`), the `KD` premise of the `coerce` by a chain (`solvePremise`), the receiving
+node's output by an edge, and unfolds the chain (`chainStep`). -/
+theorem secret_certified_rules : Lemmas.secret := by
   certify
+
+end NoTable
 
 end ChainWrapped
 
@@ -445,13 +468,35 @@ theorem secret : Lemmas.secret := by
 
 set_option tamalean.certifyStats true in
 /--
+info: certify: plan of 27 nodes, 9 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
+of `aenc` have the cases with the chain for the attacker's `KU` of the long-term key, which
+decrypts the secret. -/
+theorem secret_certified : Lemmas.secret := by
+  certify
+
+section NoTable
+
+/-- The empty table, in place of the model's. -/
+local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
+
+set_option tamalean.certifyStats true in
+/--
 info: certify: plan of 77 nodes, 35 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
-/-- **`certify` proves `secret`**, with a second chain for the attacker's `KU` of the long-term
-key, which decrypts the secret. -/
-theorem secret_certified : Lemmas.secret := by
+/-- **Without the table**, by the rules and by chains, with a second chain for the attacker's
+`KU` of the long-term key. -/
+theorem secret_certified_rules : Lemmas.secret := by
   certify
+
+/-- **The attack on `secret_no_escape` without the table**: the same trace. -/
+theorem secret_no_escape_false_rules : ¬ Lemmas.secret_no_escape := by
+  certify
+
+end NoTable
 
 /-- **`certify` finds the attack on `secret_no_escape`**, which Tamarin 1.8.0 finds too (5
 steps there): the key is revealed, received and coerced, the ciphertext received and decrypted.
@@ -510,6 +555,29 @@ info: certify_all_traces: plan of 9 nodes, 3 leaves, all closed in Lean's contex
 the registry's evidence and no criteria. -/
 theorem got_origin_certified : ModuloTheory.Holds registry gotOriginFormula := by
   certify_all_traces
+
+section Table
+
+/-! The model has default sources, so the frontend registers no table; here its table over
+every trace is emitted and registered by hand. -/
+
+source_table_all_traces tableAll for registry
+
+local instance : DefaultSourceTable registry := ⟨tableAll⟩
+local instance : CertifiedSourceTable registry tableAll :=
+  ⟨SourceEntry.tableCoversOn_all registry [] (by simp) (by simp) tableAll.checked⟩
+
+set_option tamalean.certifyStats true in
+/--
+info: certify_all_traces: plan of 6 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+-/
+#guard_msgs in
+/-- **With the table over every trace**: the attacker's `KU(h(?0))` is solved by the entry of
+`h`, whose cases are the construction and the chain from `Send`'s output. -/
+theorem got_origin_by_table : ModuloTheory.Holds registry gotOriginFormula := by
+  certify_all_traces
+
+end Table
 
 end ChainOrigin
 
