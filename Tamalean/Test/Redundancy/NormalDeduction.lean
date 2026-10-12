@@ -10,14 +10,24 @@ Every valid trace of a model over Diffie–Hellman whose rules do not multiply h
 whose steps at the theory's symbols are Tamarin's: constructions in normal form, deconstructions
 of an exponentiation at the base and of an inverse only, and no exponentiation after another
 (`DHGroup.DeductionRequirements.eliminate`, with `eliminate_valid`, `eliminate_criterion`,
-`kuFreeLabels_eliminate`).  The criterion is not among a model's criteria yet: what is checked
-here is the elimination and its theorems, by the kernel.
+`kuFreeLabels_eliminate`).  Such a model has the criterion among its redundancy criteria
+(`Builtin.deductionCriteria`), right after normal construction.  What is checked here, by the
+kernel:
 
 * **the tests of the criterion** on terms: which products, inverses and exponentiations are
   normal applications;
-* **the requirements**, decided by the kernel, for the models below and for two of the
-  repository's (`dh_exponent.spthy`, and the signed Diffie–Hellman example with its ground
-  equation);
+* **the requirements**, which the frontend emits and the kernel decides
+  (`registryNormalDeduction`), for the models below and for two of the repository's
+  (`dh_exponent.spthy`, and the signed Diffie–Hellman example with its ground equation); a model
+  whose rule multiplies has none, keeps the criteria without normal deduction, and the frontend
+  says which rule fails the multiplication restriction (`tamalean.criteriaInfo`);
+* **the criterion among a model's criteria** (`Names`): the traces they keep, and their
+  elimination on a trace;
+* **the four forbidden patterns**, each on the contexts it closes and on those it must not:
+  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`; the plan checker at a
+  leaf hinted to one; and that no non-redundant trace realizes a context one closes;
+* **a search the patterns close** (`Chains`): the secrecy of an exponent the attacker sees only
+  under `'g'^·`, whose chain through `d_exp_0` used to run to the search's bound;
 * **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
   and the criterion, on
   - two exponentiations in a row whose merged exponent cancels to a name (`Names.regress`):
@@ -64,12 +74,15 @@ open DhNames
 private abbrev S := protocolSig
 private abbrev Term := S.GTerm
 
-/-- **The requirements**, each decided by the kernel but for the carrier's laws: normal
-construction's (emitted by the frontend), the multiplication restriction, the five symbols, and
+/-- **The requirements**, as the frontend emits them, each decided by the kernel but for the
+carrier's laws: normal construction's, the multiplication restriction, the five symbols, and
 the rules that read `KD`. -/
-def requirements : DeductionRequirements registry theorySymbols :=
-  ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
-    by decide +kernel, by decide +kernel⟩
+example : registryNormalDeduction =
+    ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
+      by decide +kernel, by decide +kernel⟩ := rfl
+
+private abbrev requirements : DeductionRequirements registry theorySymbols :=
+  registryNormalDeduction
 
 private def nf (t : Term) : Term := registry.theory.normTerm t
 private def a : Term := .fresh 0
@@ -214,7 +227,243 @@ example : registry.ValidTrace (requirements.eliminate chain) ∧
 example : (requirements.eliminate chain).kuFreeLabels.getLast? =
     some ({GAction.K gabh} : ActionLabel S.toGActionSignature) := by decide +kernel
 
+/-! ### The criterion among the model's criteria -/
+
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+/-- **The traces the model's criteria keep**: normal construction, normal deduction right after
+it, no coerced pair, the merges, and no step of the deconstruction rule at the second argument
+of `mult`. -/
+example (dt : GDetailedTrace S) :
+    criteria.NonRedundant dt ↔
+      normalConstructionCriterion registryNormalConstruction.inT dt ∧
+        normalDeduction requirements.tests dt ∧
+        pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt :=
+  Builtin.nonRedundant_iff_deduction
+
+/-- The checker's evidence for them: eager splitting of `pair`, and the merges. -/
+example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
+    Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
+    Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true := by decide
+
+/-- **The criteria's elimination on the three traces** has the steps of normal deduction's: the
+later eliminations find no coerced pair, nothing derived twice and no step at the second
+argument of `mult`. -/
+example : names (criteria.eliminate regress) = names (requirements.eliminate regress) ∧
+    names (criteria.eliminate chain) = names (requirements.eliminate chain) ∧
+    names (criteria.eliminate extra) = names (requirements.eliminate extra) := by decide +kernel
+
+/-- The same from the elimination's specification: a valid trace the criteria keep, with the
+labels of the original. -/
+theorem eliminate_chain : registry.ValidTrace (criteria.eliminate chain) ∧
+    criteria.NonRedundant (criteria.eliminate chain) ∧
+    (criteria.eliminate chain).kuFreeLabels = chain.kuFreeLabels :=
+  criteria.eliminate_spec chain chain_valid
+
 end Names
+
+/-! ## The forbidden patterns -/
+
+namespace Patterns
+
+open DhNames Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+private abbrev S := protocolSig
+private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+private abbrev D : CriteriaData S := criteria.checkerData
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+private def g : S.GTermPattern := .concrete (.const "g")
+
+/-- The model's patterns: normal construction's, normal deduction's four, pairing's and the
+second argument's. -/
+example : criteria.patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] := rfl
+
+/-- The patterns that close a context, by name. -/
+private def closing (ctx : Ctx S) : List String :=
+  (criteria.patterns.filter (·.check ctx)).map (·.name)
+
+/-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
+private def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)
+    (hf : S.isDestructor f = false := by decide) : Ctx S :=
+  [.node s ⟨AttackerRules.kdTheory S f i hf, inst⟩]
+
+/-- A node of the construction rule of `f`, at `#s`. -/
+private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
+    (hf : S.isDestructor f = false := by decide) : Ctx S :=
+  [.node s ⟨AttackerRules.kuApply S f hf, inst⟩]
+
+/-! ### `kdUnadmittedRule` -/
+
+/-- **A step of a rule without an admitted instance**: the rule at the exponent of `exp`
+(`d_exp_1`) and the two at `mult`, whatever their arguments.  The second argument's own pattern
+closes `d_mult_1` too. -/
+example : closing (dAt .exp 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
+    closing (dAt .mult 0 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
+    closing (dAt .mult 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] ∧
+    closing [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨1⟩] = ["kdUnadmittedRule"] := by
+  decide +kernel
+
+/-- **Not the rules that have admitted instances**: `d_exp_0` and `d_inv_0` on arguments of
+which the context says nothing. -/
+example : closing (dAt .exp 0 [mv 0, mv 1] ⟨1⟩) = [] ∧ closing (dAt .inv 0 [mv 0] ⟨1⟩) = [] := by
+  decide +kernel
+
+/-! ### `kdUnadmittedPremise` -/
+
+/-- **`d_exp_0` of a term that is no exponentiation**: a pair, a fresh name, a public name, the
+constant `'g'`, the inverse of a constant, `one`; and a metavariable that the context's
+equations define as a pair. -/
+example : ∀ ctx ∈ [
+    dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
+    .termCondition (.isConst (mv 0)) :: dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
+    dAt .exp 0 [g, mv 2] ⟨1⟩,
+    dAt .exp 0 [.func .inv [g], mv 2] ⟨1⟩,
+    dAt .exp 0 [.func .one [], mv 2] ⟨1⟩,
+    Constraint.eqTerm (mv 5) (pairP (mv 0) (mv 1)) :: dAt .exp 0 [mv 5, mv 2] ⟨1⟩],
+    closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
+
+/-- **Not what may be an exponentiation**: `'g'^?0`; a metavariable without a sort; a product,
+which is `'g'^~x` at `?0 = 'g'^~x`, `?1 = one`; an inverse, which is one at
+`?0 = inv('g'^~x)`; and an application of a destructor, which may normalize to anything. -/
+example : ∀ ctx ∈ [
+    dAt .exp 0 [expP g (mv 0), mv 2] ⟨1⟩,
+    dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
+    dAt .exp 0 [.func .mult [mv 0, mv 1], mv 2] ⟨1⟩,
+    dAt .exp 0 [.func .inv [mv 0], mv 2] ⟨1⟩,
+    dAt .exp 0 [.func .fst [mv 0], mv 2] ⟨1⟩],
+    closing ctx = [] := by decide +kernel
+
+/-- **`d_inv_0` of a term that is no inverse**: a pair, a fresh name, the exponentiation
+`'g'^~?0`, and a tower of exponentiations over `'g'` or over a pair, whose normal form is the
+base or an exponentiation of it whatever the exponents are. -/
+example : ∀ ctx ∈ [
+    dAt .inv 0 [pairP (mv 0) (mv 1)] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: dAt .inv 0 [mv 0] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: dAt .inv 0 [expP g (mv 0)] ⟨1⟩,
+    dAt .inv 0 [expP (expP g (mv 0)) (mv 1)] ⟨1⟩,
+    dAt .inv 0 [expP (expP (pairP (mv 3) (mv 4)) (mv 0)) (mv 1)] ⟨1⟩],
+    closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
+
+/-- **Not what may be an inverse**: `inv(?0)`; a metavariable without a sort; a product; an
+exponentiation of a metavariable, and a tower over `inv('g')`, which is `inv('g')` when the
+exponents cancel. -/
+example : ∀ ctx ∈ [
+    dAt .inv 0 [.func .inv [mv 0]] ⟨1⟩,
+    dAt .inv 0 [mv 0] ⟨1⟩,
+    dAt .inv 0 [.func .mult [mv 0, mv 1]] ⟨1⟩,
+    dAt .inv 0 [expP (mv 0) (mv 1)] ⟨1⟩,
+    dAt .inv 0 [expP (expP (.func .inv [g]) (mv 0)) (mv 1)] ⟨1⟩],
+    closing ctx = [] := by decide +kernel
+
+/-! ### `kdTwice` -/
+
+/-- Two deconstructions in a row on `'g'^?0`: `d_exp_0` with `?1` at `#1`, and `d` at `#2`. -/
+private def after (second : Ctx S) (link : List (Constraint S)) : Ctx S :=
+  dAt .exp 0 [expP g (mv 0), mv 1] ⟨1⟩ ++ second ++ link
+
+/-- `d_exp_0` at `#1` supplies the `KD` premise of `d_exp_0` at `#2`. -/
+private def twiceCtx : Ctx S :=
+  after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]
+
+/-- **An edge from the conclusion of `d_exp_0` into the `KD` premise of `d_exp_0`.** -/
+example : closing twiceCtx = ["kdTwice"] := by decide +kernel
+
+/-- **Not two `d_exp_0` steps the context only orders**: the later one may read a `KD` that
+another step concluded.  Nor an edge between `d_exp_0` and `d_inv_0`, either way: the inverse of
+`inv(~w)^(~e*~f)`'s base is taken after an exponentiation
+(`Restricted.cancelling`). -/
+example : closing (after (dAt .exp 0 [expP (expP g (mv 0)) (mv 1), mv 2] ⟨2⟩)
+      [Constraint.ltIdx ⟨1⟩ ⟨2⟩]) = [] ∧
+    closing (after (dAt .inv 0 [mv 3] ⟨2⟩) [.edge ⟨1⟩ 0 ⟨2⟩ 0]) = [] ∧
+    closing (dAt .inv 0 [mv 3] ⟨1⟩ ++ dAt .exp 0 [mv 4, mv 1] ⟨2⟩ ++ [.edge ⟨1⟩ 0 ⟨2⟩ 0]) =
+      [] := by
+  decide +kernel
+
+/-! ### `kuCancels` -/
+
+/-- **A construction that cancels**: `ku_exp` whose base is the exponentiation `'g'^~?0` or
+`DH_neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`; `ku_inv` of the
+inverse of a fresh name, and of `one`.  The step may log the normal form of a normal
+application, `'g'^(~?0*?1)` for the first: the pattern reads the node's arguments. -/
+example : ∀ ctx ∈ [
+    .termCondition (.isFresh (mv 0)) :: kuAt .exp [expP g (mv 0), mv 1] ⟨1⟩,
+    kuAt .exp [.func .DH_neutral [], mv 1] ⟨1⟩,
+    kuAt .exp [mv 0, .func .one []] ⟨1⟩,
+    kuAt .mult [.func .one [], mv 1] ⟨1⟩,
+    kuAt .mult [mv 1, .func .one []] ⟨1⟩,
+    .termCondition (.isFresh (mv 0)) :: kuAt .inv [.func .inv [mv 0]] ⟨1⟩,
+    kuAt .inv [.func .one []] ⟨1⟩],
+    closing ctx = ["kuCancels"] := by decide +kernel
+
+/-- **Not a construction that may be normal**: on metavariables without a sort; `ku_exp` whose
+base is `?0^?1` or `'g'^?1`, which is `?0` or `'g'` at `?1 = one`; `ku_inv` of `inv(?0)`, which
+is a product at `?0 = inv(~a*~b)`. -/
+example : ∀ ctx ∈ [
+    kuAt .exp [mv 0, mv 1] ⟨1⟩,
+    kuAt .exp [expP (mv 0) (mv 1), mv 2] ⟨1⟩,
+    kuAt .exp [expP g (mv 1), mv 2] ⟨1⟩,
+    kuAt .mult [mv 0, mv 1] ⟨1⟩,
+    kuAt .inv [mv 0] ⟨1⟩,
+    kuAt .inv [.func .inv [mv 0]] ⟨1⟩],
+    closing ctx = [] := by decide +kernel
+
+/-! ### In a plan, and on a trace -/
+
+/-- **The plan checker closes a leaf hinted to each of the four**, on the context with its
+nodes: a pattern is given the context itself. -/
+example : checkLeafPlan registry [] D (dAt .exp 1 [mv 0, mv 1] ⟨1⟩)
+      (.leaf (.closer (.pattern 1))) = some [] ∧
+    checkLeafPlan registry [] D (dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩)
+      (.leaf (.closer (.pattern 2))) = some [] ∧
+    checkLeafPlan registry [] D twiceCtx (.leaf (.closer (.pattern 3))) = some [] ∧
+    checkLeafPlan registry [] D (kuAt .mult [.func .one [], mv 1] ⟨1⟩)
+      (.leaf (.closer (.pattern 4))) = some [] := by
+  decide +kernel
+
+/-- **No valid trace the criteria keep realizes two exponentiations in a row**
+(`NamedCloser.check_sound` on the pattern). -/
+theorem twice_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt twiceCtx := fun h =>
+  NamedCloser.check_sound hv hn (c := .pattern 3) (by decide +kernel) h
+
+end Patterns
+
+/-! ## A search the patterns close -/
+
+tamarin_theory DhHash
+builtins: diffie-hellman, hashing
+rule Gen: [Fr(~x)] --[Secret(~x)]-> [Out(h(~x))]
+end
+
+namespace Chains
+
+open DhHash
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 23 nodes, 15 leaves (7 closed in Lean's context, 8 by a reflected closer: forbidden pattern 2 ×2, forbidden pattern 1 ×3, forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **The secrecy of a name the attacker sees only under a hash**, in a model over
+Diffie–Hellman.  The attacker's `KU(~x)` has no source, so the search solves it by the rules:
+the constructions at `exp`, `mult` and `inv` conclude no fresh name (`kuOffLayer`), and the
+`coerce` reads a `KD` that a chain from the received `h(~x)` supplies.  The chain's first link
+is the end, which equates `h(~x)` with a fresh name, or a deconstruction: `d_exp_1`, `d_mult_0`
+and `d_mult_1` have no admitted instance (`kdUnadmittedRule`), and `h(~x)` is neither an
+exponentiation nor an inverse (`kdUnadmittedPremise`, for `d_exp_0` and `d_inv_0`).  Without
+the patterns the chain went on through `d_exp_0`, from `h(~x)^?k`, and the search stopped at the
+leaf that equates that term with the fresh name. -/
+theorem exponent_secret : tamarinProperty
+    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j) := by
+  certify
+
+end Chains
 
 /-! ## Constructions that cancel, then two exponentiations -/
 
@@ -231,9 +480,8 @@ open DhRestricted
 private abbrev S := protocolSig
 private abbrev Term := S.GTerm
 
-def requirements : DeductionRequirements registry theorySymbols :=
-  ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
-    by decide +kernel, by decide +kernel⟩
+private abbrev requirements : DeductionRequirements registry theorySymbols :=
+  registryNormalDeduction
 
 private def nf (t : Term) : Term := registry.theory.normTerm t
 private def w : Term := .fresh 0
@@ -315,10 +563,10 @@ private abbrev S := protocolSig
 private abbrev Term := S.GTerm
 
 /-- The model's destruction rules are Tamarin's two for the equation, `kd_dec` and
-`kd_0_0_dec_enc`; the walk down the carrier of the first is closed by the second. -/
-def requirements : DeductionRequirements registry theorySymbols :=
-  ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
-    by decide +kernel, by decide +kernel⟩
+`kd_0_0_dec_enc`; the walk down the carrier of the first is closed by the second, so the
+frontend's requirements exist. -/
+private abbrev requirements : DeductionRequirements registry theorySymbols :=
+  registryNormalDeduction
 
 private def nf (t : Term) : Term := registry.theory.normTerm t
 private def s : Term := .fresh 0
@@ -372,6 +620,13 @@ end Deep
 
 /-! ## Why the rules must not multiply -/
 
+/--
+info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the
+multiplication restriction: `Leak` (a product in a conclusion, or a conclusion variable that no
+premise exposes outside a symbol of the theory). Its redundancy criteria are those without it.
+-/
+#guard_msgs in
+set_option tamalean.criteriaInfo true in
 tamarin_theory DhProduct
 builtins: diffie-hellman
 rule Leak: [Fr(~a), Fr(~b), Fr(~h)] --[Secret(~a)]-> [Out(~a * ~b), Out(~b), Out(~h)]
@@ -394,8 +649,12 @@ private def hab : Term := nf (.func .exp [h, ab])
 private def ha : Term := nf (.func .exp [h, a])
 
 /-- The rule publishes a product: the model fails the multiplication restriction, so it has no
-`DeductionRequirements`. -/
+`DeductionRequirements`, as the frontend says above, and its criteria are those without normal
+deduction. -/
 example : unrestrictedRules theorySymbols registry = ["Leak"] := by decide +kernel
+
+example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
+    ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] := rfl
 
 /-- The attacker receives `~a*~b`, `~b` and `~h`, and takes `d_exp_0(~h, ~a*~b)` and
 `d_exp_0(~h^(~a*~b), inv(~b))`, which conclude `~h^~a`. -/
@@ -500,19 +759,35 @@ section Models
 
 open Tamalean.Test.Spthy
 
-/-- **The requirements of `dh_exponent.spthy`**, by the kernel… -/
-def dhExponent_requirements :
-    DeductionRequirements DHExponent.registry DHExponent.theorySymbols :=
-  ⟨DHExponent.registryNormalConstruction,
-    ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩, by decide +kernel,
-    by decide +kernel⟩
+/-- **The requirements of `dh_exponent.spthy`**, as the frontend emits them… -/
+example : DHExponent.registryNormalDeduction =
+    ⟨DHExponent.registryNormalConstruction,
+      ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩, by decide +kernel,
+      by decide +kernel⟩ := rfl
 
 open Tamalean.Examples.DH in
 /-- …and of the signed Diffie–Hellman example, whose signature check is a ground equation: its
-rule has no `KD` premise. -/
-def dh_requirements : DeductionRequirements DH.registry DH.theorySymbols :=
-  ⟨DH.registryNormalConstruction, ⟨FactorCarrier.withGround _ _ _ _ _ _ _, by decide +kernel⟩,
-    by decide +kernel, by decide +kernel⟩
+rule has no `KD` premise.  Both of its registries have them: the model without the ground
+equation, and the model. -/
+example : DH.registryNormalDeduction =
+      ⟨DH.registryNormalConstruction, ⟨FactorCarrier.withGround _ _ _ _ _ _ _, by decide +kernel⟩,
+        by decide +kernel, by decide +kernel⟩ ∧
+    DH.baseRegistryNormalDeduction =
+      ⟨DH.baseRegistryNormalConstruction,
+        ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩, by decide +kernel,
+        by decide +kernel⟩ :=
+  ⟨rfl, rfl⟩
+
+/-- Their criteria are those with normal deduction. -/
+example : (HasRedundancyCriteria.criteria (registry := DHExponent.registry)).patterns.map
+      (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] := rfl
+
+open Tamalean.Examples.DH in
+example : (HasRedundancyCriteria.criteria (registry := DH.registry)).patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] := rfl
 
 end Models
 
@@ -534,9 +809,20 @@ run_meta do
       ``Tamalean.Theories.DHGroup.DeductionRequirements.kuFreeLabels_eliminate,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.normalConstruction_of_normalDeduction,
       ``Tamalean.Core.NormalDeduction.rebaseOnto_spec,
-      ``Names.requirements, ``Restricted.requirements, ``Deep.requirements,
-      ``dhExponent_requirements,
-      ``dh_requirements, ``Names.chain_valid] do
+      ``DhNames.registryNormalDeduction, ``DhRestricted.registryNormalDeduction,
+      ``DhDeep.registryNormalDeduction, ``Tamalean.Test.Spthy.DHExponent.registryNormalDeduction,
+      ``Tamalean.Examples.DH.DH.registryNormalDeduction, ``Names.chain_valid,
+      ``Tamalean.Core.normalDeduction_pairingEliminate,
+      ``Tamalean.Core.normalDeduction_commutativeEliminate,
+      ``Tamalean.Core.NormalDeduction.step, ``Tamalean.Core.Builtin.deductionCriteria,
+      ``Tamalean.Core.Builtin.deductionEvidence_sound,
+      ``Tamalean.Core.NormalDeduction.unadmittedRule,
+      ``Tamalean.Core.NormalDeduction.unadmittedPremise, ``Tamalean.Core.NormalDeduction.twice,
+      ``Tamalean.Core.NormalDeduction.cancelling,
+      ``Tamalean.Core.ForbiddenPattern.ofNode, ``Tamalean.Core.ForbiddenPattern.ofEdge,
+      ``Tamalean.Theories.DHGroup.DeductionRequirements.patterns,
+      ``Tamalean.Theories.DHGroup.DeductionRequirements.tower_normal,
+      ``Patterns.twice_unrealized, ``Names.eliminate_chain, ``Chains.exponent_secret] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
