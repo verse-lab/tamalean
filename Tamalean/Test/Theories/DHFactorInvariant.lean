@@ -8,22 +8,26 @@ import Tamalean.Test.Spthy.DHExponentProduct
 
 Tamarin's normal-form conditions on the attacker's Diffie–Hellman steps hold for models whose
 rules do not multiply, which Tamarin checks (`multRestrictedReport'`).  For the registries that
-pass the check, `DHGroup.factor_invariant` says that the attacker knows, up to inverse, every
-factor of every product a concluded fact exposes.  What is checked here:
+pass Tamalean's check (`multRestrictedB`), `DHGroup.factor_invariant` says that the attacker
+knows, up to inverse, every factor of every product a concluded fact exposes.  The check asks no
+more than the proof of that needs.  What is checked here:
 
 * **the check on the shapes of a rule** (`Shapes`): which rules are multiplication restricted and
   which are not, with the attacker's own rules among the ones that pass;
-* **the check on the repository's models**, by the kernel: `dh_exponent.spthy` and the signed
+* **the check on the repository's models**, by the kernel: `dh_exponent.spthy`,
+  `dh_exponent_product.spthy`, whose rule `Gen` publishes `'g'^(~x*~y)`, and the signed
   Diffie–Hellman example pass, with their ground layer and with the full attacker's destructor
-  constructions; `dh_exponent_product.spthy` fails by its rule `Gen`, which publishes
-  `'g'^(~x*~y)`;
+  constructions;
 * **the requirement** `FactorRestricted`, for a carrier with destructor equations and for one
   with ground equations on top;
 * **the invariant on a trace** (`Leaks`): the attacker multiplies two received names, and the
   theorem gives that each factor of the product is known before the step;
-* **why a product in a premise exposes nothing** (`Splits`): on a trace of
-  `[In(x*y)] --> [Out(x)]` the rule sends `~a*inv(~b)` after reading `~a`, and neither `~b` nor
-  its inverse is known;
+* **that the check asks nothing it could drop**: for each thing it still asks, a rule that fails
+  it alone and a run on which the rule concludes a product with a factor nobody knows.  A
+  variable that the premises have only in an exponent (`Exponents`), only as a factor of a
+  product (`Splits`), or only below a destructor (`Projects`); a product of terms the attacker
+  does not know (`Names`), or knows only as the parts of a term (`Pairs`), or has as `In`
+  premises in a registry where a rule other than the attacker's sends (`Sends`);
 * the accessible positions of a term, and the proofs' axioms.
 -/
 
@@ -34,6 +38,14 @@ open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 private def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
+
+/-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
+private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
+    (r : GLawfulProtocolRule S) : GRuleRegistry S where
+  rules := registry.rules ++ [r]
+  theory := registry.theory
+  constructorOnly := false
+  constructorOnly_sound := fun h => absurd h Bool.false_ne_true
 
 /-! ## The shapes of a rule -/
 
@@ -46,41 +58,80 @@ rule Inverse: [ In(x) ] --> [ Out(inv(x)) ]
 rule Key: [ Fr(~x) ] --> [ !Pk($A, 'g'^~x), Out('g'^~x) ]
 rule Repeat: [ !Pk(A, 'g'^e) ] --> [ Out(h('g'^e)) ]
 rule Both: [ In(x*y), In(x) ] --> [ Out(x) ]
-rule Product: [ In(x), In(y) ] --> [ Out(x*y) ]
 rule ExponentProduct: [ Fr(~x), Fr(~y) ] --> [ Out('g'^(~x*~y)) ]
+rule ExponentOnly: [ In('g'^e), In(x) ] --> [ Out(x^(e*e)) ]
+rule Same: [ St(x*y) ] --> [ Out(h(x*y)) ]
+rule Base: [ In(x^y) ] --> [ Out(x) ]
+rule Inverted: [ In(inv(x)) ] --> [ Out(x) ]
+rule Product: [ In(x), In(y) ] --> [ Out(x*y) ]
+rule Quotient: [ In(x), In(y) ] --> [ Out(h(<x*inv(y), 'g'^x>)) ]
 rule Exponent: [ In('g'^e) ] --> [ Out(e) ]
 rule Split: [ In(x*y) ] --> [ Out(x) ]
 rule Under: [ In(h(x*y)) ] --> [ Out(x) ]
+rule Names: [ Fr(~x), Fr(~y) ] --> [ Out(~x*~y) ]
+rule Stored: [ St(x), In(y) ] --> [ Out(x*y) ]
+rule Paired: [ In(<x, y>) ] --> [ Out(x*y) ]
+rule Constant: [ In(x) ] --> [ Out(x*'g') ]
+rule Reordered: [ In(x*y) ] --> [ Out(y*x) ]
 end
 
 namespace Shapes
 
-/-- **Six rules pass and five do not.**  A conclusion may exponentiate and invert what the
-premises expose (`Power`, `Inverse`), and repeat a theory term of a premise as a whole
-(`Repeat`).  It may not multiply, in an exponent either (`Product`, `ExponentProduct`); nor use a
-variable that the premises have only below a symbol of the theory: an exponent (`Exponent`) or a
-factor of a product (`Split`, `Under`), unless a premise exposes it elsewhere (`Both`). -/
+/-- **Thirteen rules pass and eight do not.**
+
+A conclusion may exponentiate and invert what the premises expose (`Power`, `Inverse`), and
+repeat a term of a premise as a whole, a product too (`Repeat`, `Same`).  An exponent of a
+conclusion may hold anything: a product (`ExponentProduct`), or a variable that the premises have
+in an exponent only (`ExponentOnly`).  A premise exposes the base of an exponentiation and the
+argument of an inverse (`Base`, `Inverted`).  And a conclusion may multiply and invert terms the
+attacker knows, at any depth (`Product`, `Quotient`).
+
+A conclusion may not use, outside an exponent, a variable that the premises have only below a
+symbol of the theory: an exponent (`Exponent`) or a factor of a product (`Split`, `Under`), unless
+a premise exposes it elsewhere (`Both`).  Nor multiply a term the attacker does not know before
+the step: a fresh name or a public constant (`Names`, `Constant`), a term of a state fact
+(`Stored`), a part of a known term (`Paired`).  The check is syntactic: it does not see that
+`y*x` is the product `x*y` it has received (`Reordered`). -/
 example : unrestrictedRules theorySymbols registry =
-    ["Product", "ExponentProduct", "Exponent", "Split", "Under"] := by decide +kernel
+    ["Exponent", "Split", "Under", "Names", "Stored", "Paired", "Constant", "Reordered"] := by
+  decide +kernel
 
 example : multRestrictedB theorySymbols registry = false := by decide +kernel
 
-/-- What a premise exposes: itself and, below `pair`, its components; an exponentiation as a
-whole. -/
-example : exposed registry.theory.argwise
-    (.func .pair [.metaVar ⟨0⟩, .func .exp [.concrete (.const "g"), .metaVar ⟨1⟩]]) =
-    [.func .pair [.metaVar ⟨0⟩, .func .exp [.concrete (.const "g"), .metaVar ⟨1⟩]],
-      .metaVar ⟨0⟩, .func .exp [.concrete (.const "g"), .metaVar ⟨1⟩]] := by decide +kernel
+/-- What a premise exposes: itself and, below `pair`, its components; of an exponentiation the
+base, not the exponent; the argument of an inverse; a product as a whole. -/
+example : exposed theorySymbols registry.theory.argwise
+    (.func .pair [.func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func .inv [.func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]]]) =
+    [.func .pair [.func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+        .func .inv [.func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]]],
+      .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨0⟩,
+      .func .inv [.func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]],
+      .func .mult [.metaVar ⟨2⟩, .metaVar ⟨3⟩]] := by decide +kernel
 
-/-- **The attacker's rules pass**: all are multiplication restricted but the three that conclude
-a product, which multiply two terms they know. -/
+/-- **The attacker's rules pass**, the three that conclude a product among them: `ku_mult`,
+`d_mult_0` and `d_mult_1` multiply the terms of two `KU` or `KD` premises. -/
 example : (registry.rules.filter fun lr =>
-      !multRestricted theorySymbols.mult registry.theory.argwise lr.rule).map (·.name) =
-    ["ku_mult", "d_mult_0", "d_mult_1", "Product", "ExponentProduct", "Exponent", "Split",
-      "Under"] := by decide +kernel
+      decide (lr.role = .attacker) && !ruleRestricted theorySymbols registry lr.rule).map
+    (·.name) = [] := by decide +kernel
 
-example : (registry.rules.filter fun lr => multipliesKnown theorySymbols.mult lr.rule).map
-    (·.name) = ["iequality", "ku_mult", "d_mult_0", "d_mult_1"] := by decide +kernel
+/-- What the attacker can multiply: the terms it knows, and their products and inverses. -/
+example :
+    let known := knownPremise (Sig := protocolSig) true [.In (.metaVar ⟨0⟩), .KU (.metaVar ⟨1⟩)]
+    multipliable theorySymbols known
+        (.func .mult [.metaVar ⟨0⟩, .func .inv [.func .mult [.metaVar ⟨1⟩, .func .one []]]]) =
+      true ∧
+    multipliable theorySymbols known (.func .mult [.metaVar ⟨0⟩, .metaVar ⟨2⟩]) = false := by
+  decide +kernel
+
+/-- **The attacker alone sends**: `isend` is the one rule that concludes an `In` fact, and it
+has the term as a `KU` premise.  So the term of an `In` premise is one the attacker knows; were
+it not, the two rules that multiply what they received would fail too. -/
+example : sendsKnown registry = true ∧
+    (registry.rules.filter fun lr =>
+      !multRestricted theorySymbols registry.theory.argwise false lr.rule).map (·.name) =
+    ["Product", "Quotient", "Exponent", "Split", "Under", "Names", "Stored", "Paired",
+      "Constant", "Reordered"] := by decide +kernel
 
 end Shapes
 
@@ -95,10 +146,10 @@ of its parts. -/
 example : unrestrictedRules DHExponent.theorySymbols DHExponent.registry = [] := by
   decide +kernel
 
-/-- `dh_exponent_product.spthy` fails by `Gen`, which publishes `'g'^(~x*~y)`.  `Unblind` and
-`Recover`, which read a product in an exponent and conclude nothing, pass. -/
-example : unrestrictedRules DHExponentProduct.theorySymbols DHExponentProduct.registry =
-    ["Gen"] := by decide +kernel
+/-- `dh_exponent_product.spthy` passes: the product that `Gen` publishes, in `'g'^(~x*~y)`, is
+an exponent.  `Unblind` and `Recover`, which read a product in an exponent, conclude nothing. -/
+example : unrestrictedRules DHExponentProduct.theorySymbols DHExponentProduct.registry = [] := by
+  decide +kernel
 
 open Tamalean.Examples.DH in
 /-- The signed Diffie–Hellman example passes, over its whole theory and without its ground
@@ -110,6 +161,11 @@ example : unrestrictedRules DH.theorySymbols DH.registry = [] ∧
 
 /-- **The requirement of the invariant**, for a model with destructor equations… -/
 theorem dhExponent_restricted : FactorRestricted DHExponent.registry DHExponent.theorySymbols :=
+  ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
+
+/-- …for one whose rules multiply in an exponent… -/
+theorem dhExponentProduct_restricted :
+    FactorRestricted DHExponentProduct.registry DHExponentProduct.theorySymbols :=
   ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
 open Tamalean.Examples.DH in
@@ -181,7 +237,13 @@ example : ((registry.replay received).map fun s =>
 
 end Leaks
 
-/-! ## A product in a premise exposes nothing -/
+/-! ## What the check still asks
+
+For each thing the check asks, a model that fails by one rule, which fails by that alone, and a
+run of the model on which the rule concludes a product with a factor that nobody knows, itself or
+its inverse, before the step: the invariant fails, so the check cannot drop it. -/
+
+/-! ### A product in a premise exposes no factor -/
 
 tamarin_theory Splits
 builtins: diffie-hellman
@@ -230,6 +292,252 @@ example : ((registry.replay received).map fun s =>
 
 end Splits
 
+/-! ### An exponent in a premise is not exposed -/
+
+tamarin_theory Exponents
+builtins: diffie-hellman
+rule Leak: [ Fr(~a), Fr(~b) ] --> [ Out('g'^(~a*~b)) ]
+rule Exponent: [ In('g'^e) ] --> [ Out(e) ]
+end
+
+namespace Exponents
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+/-- The model fails by `Exponent`; `Leak`, which multiplies in an exponent, passes. -/
+example : unrestrictedRules theorySymbols registry = ["Exponent"] := by decide +kernel
+
+private def a : Term := .fresh 0
+private def b : Term := .fresh 1
+private def ab : Term := .func .mult [a, b]
+private def gab : Term := .func .exp [.const "g", ab]
+
+/-- The attacker receives `'g'^(~a*~b)` and sends it back… -/
+private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [a]),
+   (AttackerRules.fr S, vals [b]),
+   (Leak, vals [a, b]),
+   (AttackerRules.irecv S, vals [gab]),
+   (AttackerRules.coerce S, vals [gab]),
+   (AttackerRules.isend S, vals [gab])]
+
+/-- …and `Exponent` sends its exponent. -/
+private def exponent : GLawfulProtocolRule S × S.TermValuation :=
+  (Exponent, vals [ab])
+
+example : (registry.replay (received ++ [exponent])).isSome = true := by decide +kernel
+
+example : ((registry.traceOf (received ++ [exponent])).getLast?.map (·.conclusion)) =
+    some {GFact.Out ab} := by decide +kernel
+
+/-- The attacker knows `'g'^(~a*~b)` before the step, and neither name nor its inverse. -/
+example : ((registry.replay received).map fun s =>
+    (decide (Known s gab), decide (KnownUpToInverse theorySymbols s a),
+      decide (KnownUpToInverse theorySymbols s b))) = some (true, false, false) := by
+  decide +kernel
+
+end Exponents
+
+/-! ### A destructor in a premise exposes nothing -/
+
+tamarin_theory Projects
+builtins: diffie-hellman
+rule Leak: [ Fr(~c) ] --> [ Out(~c) ]
+end
+
+namespace Projects
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+/-- `[In(fst(x))] --> [Out(x)]`: a rule that reads the first component of a pair and sends the
+pair.  A model's rule applies no destructor, so it is added as a rule of the attacker's role. -/
+private def unproject : GLawfulProtocolRule S where
+  rule :=
+    { name := "Unproject"
+      params := [⟨0⟩]
+      premises := [.In (.func .fst [.metaVar ⟨0⟩])]
+      actions := []
+      conclusions := [.Out (.metaVar ⟨0⟩)] }
+  role := .attacker
+
+private def projecting : GRuleRegistry S := withRule registry unproject
+
+example : unrestrictedRules theorySymbols projecting = ["Unproject"] := by decide +kernel
+
+private def a : Term := .fresh 1
+private def b : Term := .fresh 2
+private def c : Term := .fresh 0
+private def ab : Term := .func .mult [a, b]
+private def pair : Term := .func .pair [c, ab]
+
+/-- The attacker receives `~c` and sends it back… -/
+private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [c]),
+   (Leak, vals [c]),
+   (AttackerRules.irecv S, vals [c]),
+   (AttackerRules.coerce S, vals [c]),
+   (AttackerRules.isend S, vals [c])]
+
+/-- …and the rule reads it as the first component of `<~c, ~a*~b>`, which it sends. -/
+private def projected : GLawfulProtocolRule S × S.TermValuation :=
+  (unproject, vals [pair])
+
+example : (projecting.replay (received ++ [projected])).isSome = true := by decide +kernel
+
+example : ((projecting.traceOf (received ++ [projected])).getLast?.map (·.conclusion)) =
+    some {GFact.Out pair} := by decide +kernel
+
+example : ((projecting.replay received).map fun s =>
+    (decide (Known s c), decide (KnownUpToInverse theorySymbols s a),
+      decide (KnownUpToInverse theorySymbols s b))) = some (true, false, false) := by
+  decide +kernel
+
+end Projects
+
+/-! ### A product of terms nobody knows -/
+
+tamarin_theory Names
+builtins: diffie-hellman
+rule Names: [ Fr(~x), Fr(~y) ] --> [ Out(~x*~y) ]
+end
+
+namespace Names
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+example : unrestrictedRules theorySymbols registry = ["Names"] := by decide +kernel
+
+private def x : Term := .fresh 0
+private def y : Term := .fresh 1
+private def xy : Term := .func .mult [x, y]
+
+private def generated : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [x]),
+   (AttackerRules.fr S, vals [y])]
+
+/-- The rule sends the product of two names it has just generated. -/
+private def names : GLawfulProtocolRule S × S.TermValuation :=
+  (Names, vals [x, y])
+
+example : (registry.replay (generated ++ [names])).isSome = true := by decide +kernel
+
+example : ((registry.traceOf (generated ++ [names])).getLast?.map (·.conclusion)) =
+    some {GFact.Out xy} := by decide +kernel
+
+example : ((registry.replay generated).map fun s =>
+    (decide (KnownUpToInverse theorySymbols s x), decide (KnownUpToInverse theorySymbols s y))) =
+    some (false, false) := by decide +kernel
+
+end Names
+
+/-! ### A term the attacker knows is known as a whole -/
+
+tamarin_theory Pairs
+builtins: diffie-hellman
+rule Leak: [ Fr(~a), Fr(~b) ] --> [ Out(<~a, ~b>) ]
+rule Paired: [ In(<x, y>) ] --> [ Out(x*y) ]
+end
+
+namespace Pairs
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+example : unrestrictedRules theorySymbols registry = ["Paired"] := by decide +kernel
+
+private def a : Term := .fresh 0
+private def b : Term := .fresh 1
+private def ab : Term := .func .mult [a, b]
+private def pair : Term := .func .pair [a, b]
+
+/-- The attacker receives the pair `<~a, ~b>` and sends it back, without taking it apart… -/
+private def received : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [a]),
+   (AttackerRules.fr S, vals [b]),
+   (Leak, vals [a, b]),
+   (AttackerRules.irecv S, vals [pair]),
+   (AttackerRules.coerce S, vals [pair]),
+   (AttackerRules.isend S, vals [pair])]
+
+/-- …and `Paired` sends the product of its components. -/
+private def paired : GLawfulProtocolRule S × S.TermValuation :=
+  (Paired, vals [a, b])
+
+example : (registry.replay (received ++ [paired])).isSome = true := by decide +kernel
+
+example : ((registry.traceOf (received ++ [paired])).getLast?.map (·.conclusion)) =
+    some {GFact.Out ab} := by decide +kernel
+
+/-- The attacker knows the pair before the step, and neither component nor its inverse. -/
+example : ((registry.replay received).map fun s =>
+    (decide (Known s pair), decide (KnownUpToInverse theorySymbols s a),
+      decide (KnownUpToInverse theorySymbols s b))) = some (true, false, false) := by
+  decide +kernel
+
+end Pairs
+
+/-! ### The term of an `In` premise is known where the attacker alone sends -/
+
+tamarin_theory Sends
+builtins: diffie-hellman
+rule Product: [ In(x), In(y) ] --> [ Out(x*y) ]
+end
+
+namespace Sends
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+/-- The model passes: `Product` multiplies two terms it received, which the attacker sent. -/
+theorem restricted : FactorRestricted registry theorySymbols :=
+  ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
+
+/-- `[Fr(x)] --> [In(x)]`: a rule that sends a name the attacker does not know.  A model's rule
+concludes no `In` fact, so it is added as a rule of the attacker's role. -/
+private def inject : GLawfulProtocolRule S where
+  rule :=
+    { name := "Inject"
+      params := [⟨0⟩]
+      premises := [.Fr (.metaVar ⟨0⟩)]
+      actions := []
+      conclusions := [.In (.metaVar ⟨0⟩)] }
+  role := .attacker
+
+private def injecting : GRuleRegistry S := withRule registry inject
+
+/-- With it the attacker no longer sends alone, and `Product` fails: the terms of its `In`
+premises do not count as known. -/
+example : sendsKnown registry = true ∧ sendsKnown injecting = false ∧
+    unrestrictedRules theorySymbols injecting = ["Product"] := by decide +kernel
+
+private def x : Term := .fresh 0
+private def y : Term := .fresh 1
+private def xy : Term := .func .mult [x, y]
+
+private def injected : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(AttackerRules.fr S, vals [x]),
+   (AttackerRules.fr S, vals [y]),
+   (inject, vals [x]),
+   (inject, vals [y])]
+
+/-- `Product` multiplies the two names that were sent past the attacker. -/
+private def product : GLawfulProtocolRule S × S.TermValuation :=
+  (Product, vals [x, y])
+
+example : (injecting.replay (injected ++ [product])).isSome = true := by decide +kernel
+
+example : ((injecting.traceOf (injected ++ [product])).getLast?.map (·.conclusion)) =
+    some {GFact.Out xy} := by decide +kernel
+
+example : ((injecting.replay injected).map fun s =>
+    (decide (KnownUpToInverse theorySymbols s x), decide (KnownUpToInverse theorySymbols s y))) =
+    some (false, false) := by decide +kernel
+
+end Sends
+
 /-! ## Accessible positions -/
 
 section Positions
@@ -265,13 +573,14 @@ run_meta do
       ``Tamalean.Theories.DHGroup.factor_invariant_at,
       ``Tamalean.Theories.DHGroup.FactorRestricted.atoms_known,
       ``Tamalean.Theories.DHGroup.FactorRestricted.factorsKnown,
+      ``Tamalean.Theories.DHGroup.FactorRestricted.invariant,
       ``Tamalean.Theories.DHGroup.FactorCarrier.rule_afactor,
       ``Tamalean.Theories.DHGroup.FactorCarrier.withDestructors,
       ``Tamalean.Theories.DHGroup.FactorCarrier.withGround,
       ``Tamalean.Theories.DHGroup.top_afactorsClosed,
       ``Tamalean.Theories.DHGroup.DHCarrier.factor_cases,
-      ``dhExponent_restricted, ``dh_restricted, ``dhFull_restricted, ``Leaks.restricted,
-      ``Leaks.factors_known] do
+      ``dhExponent_restricted, ``dhExponentProduct_restricted, ``dh_restricted,
+      ``dhFull_restricted, ``Leaks.restricted, ``Leaks.factors_known, ``Sends.restricted] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
