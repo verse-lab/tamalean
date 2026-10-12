@@ -70,6 +70,8 @@ def requirements : NormalDeduction.Requirements registry where
   single := by simp [deduction, C.ok.exp, C.ok.arity_exp]
   onLayer := onLayer_of_normalApp C.dh C.ok
   closure := C.closure
+  commutative _ _ _ _ _ := by simp [deduction, admits]
+  patterns := .none _ _
 
 /-- **The elimination**: the counterpart of a trace that meets the criterion. -/
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
