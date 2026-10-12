@@ -2449,8 +2449,9 @@ concludes only knowledge the new run has is answered by nothing (every `coerce`,
 equality check); a construction or a deconstruction at a theory symbol, at any argument, by
 the theory's closure (`TheoryClosure`: from known arguments, steps that meet the criterion
 and after which the application's normal form is known); a destruction by itself where the
-new run has its carrier as `KD`, and by nothing where it has it only as `KU`, since the
-carrier was then built from the conclusion's term; every other step by itself, after a
+new run has its carrier as `KD`, and where it has it only as `KU`, by nothing or by the
+deconstruction rule further down its equation, since the carrier was then built from its
+arguments; every other step by itself, after a
 `coerce` of each `KU` premise the new run has only as `KD`. A step that would derive a `KU`
 or a `KD` fact again is left out as a block is appended, so the new run meets the merges as
 it grows, which the closure at `exp` reads. For a registry with the requirements the result
@@ -2470,13 +2471,16 @@ and takes one exponentiation with the merged exponent where `d_exp_0` concluded 
 (CSF'12, extended version, pp. 29–32). The requirements (`DHGroup.DeductionRequirements`)
 are normal construction's, the multiplication restriction, that the theory symbols are the
 five of the DH group, and that every rule that reads `KD` is `coerce`, the equality check,
-a deconstruction rule of a theory symbol, or a destruction whose carrier is an application
-of an argument-wise symbol with the conclusion's term among its arguments; the kernel
+a deconstruction rule of a theory symbol, or a destruction whose walk down its carrier is
+closed (`NormalDeduction.walkOk`: the symbols on the way to the conclusion's term are
+argument-wise, and the registry has the deconstruction rule of every level); the kernel
 decides each but the carrier's laws, and `dh_exponent.spthy` and the signed Diffie-Hellman
-example pass. Every builtin's destructor equation has that shape; an equation whose
-right-hand side sits deeper in its carrier (`dec(enc(g(x), k), k) = x`) has not, and a model
-with one fails the requirements. A model that publishes a product fails them by the
-restriction, and there the criterion would lose traces: after `Out(~a*~b)` and `Out(~b)` the
+example pass. For an equation whose right-hand side sits deeper in its carrier
+(`dec(enc(g(x), k), k) = x`) a destruction of a term the new run has only as `KU` is moved
+onto the rule one or more levels down (`rebaseOnto`, as deconstruction before
+construction's `rebaseWalk`, under a normalizer that is argument-wise on the path only). A
+model that publishes a product fails the requirements by the restriction, and there the
+criterion would lose traces: after `Out(~a*~b)` and `Out(~b)` the
 attacker knows `~a` only by a deconstruction of the product
 (`Tamalean/Test/Redundancy/NormalDeduction.lean`, where the kernel evaluates the elimination
 on traces). Not done: the criterion as a `RedundancyStep` of a model, between normal

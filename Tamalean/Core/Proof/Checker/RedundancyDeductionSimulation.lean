@@ -25,9 +25,13 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
   - a construction or a deconstruction at a theory symbol, at any argument, admitted or not:
     the theory's closure (`TheoryClosure`), whose arguments are known in the new run;
   - a destruction (`[KD c, KU k₁, …] --> [KD ρ]`) whose carrier the new run has as `KD`: the
-    same step, after a `coerce` of each key it has only as `KD`; where the new run has the
-    carrier only as `KU`, nothing: the carrier is flat for the conclusion, so it was built from
-    it by its head's construction rule (`ku_only_argwise`);
+    same step, after a `coerce` of each key it has only as `KD`.  Where the new run has the
+    carrier only as `KU`, it was built from its arguments by its head's construction rule
+    (`ku_only_argwise`), and the walk down the carrier (`rebaseOnto`, on the registry's closed
+    walks, `walkOk`) answers: nothing where the conclusion's term is such an argument, as for
+    every builtin's equation; the deconstruction rule one or more levels down the equation,
+    whose `KD` premise the new run has, for a right-hand side that sits deeper
+    (`dec(enc(g(x), k), k) = x`);
   - every other step (a protocol step, `fr`, `isend`, `irecv`, `pub`, `gen_fresh`, a
     construction outside the theory): the same step, after a `coerce` of each `KU` premise the
     new run has only as `KD`.
@@ -42,7 +46,8 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some)
+  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
+  coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
 
 variable {Sig : GProtocolSignature}
 
@@ -170,6 +175,34 @@ def coerceMissing (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace S
     if kuConcludedIn acc (registry.theory.normTerm (p.eval st.valuation)) then none
     else some (coerceStep registry (registry.theory.normTerm (p.eval st.valuation)))
 
+/-- **The rule a destruction is moved onto**, when the new run has its carrier only as `KU`:
+the walk down the carrier (`walkOk`), from the `KD` premise `p` with the `KU` premises `keys`,
+for the conclusion `KD ρ` at the valuation `v`.  The rule that covers the destruction one level
+down, once the run has its `KD` premise (or it has none); otherwise the walk goes one level
+further down.  `none` where the conclusion's term is known: it is the argument on the path, or
+a `KU` premise one level down. -/
+def rebaseOnto (acc : GDetailedTrace Sig) (v : Sig.TermValuation) (ρ : Sig.GTermPattern) :
+    Nat → Sig.GTermPattern → List Sig.GTermPattern → Option (GLawfulProtocolRule Sig)
+  | 0, _, _ => none
+  | n + 1, p, keys =>
+      match p with
+      | .func _ cs =>
+          match cs.findIdx? (ρ.occursIn ·) with
+          | some i =>
+              match cs[i]? with
+              | some q =>
+                  if decide (q = ρ) || (keys ++ cs.eraseIdx i).contains ρ then none
+                  else
+                    match coverRule? registry.rules q (keys ++ cs.eraseIdx i) ρ with
+                    | some lr =>
+                        if !readsKD lr.rule ||
+                            kdConcludedIn acc (registry.theory.normTerm (q.eval v)) then some lr
+                        else rebaseOnto acc v ρ n q (keys ++ cs.eraseIdx i)
+                    | none => none
+              | none => none
+          | none => none
+      | _ => none
+
 variable {registry}
 
 /-- What `skippable` says of a step of the registry's theory. -/
@@ -269,10 +302,15 @@ def answerWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     | some g => block acc g ((constructionArgs st.valuation g).map registry.theory.normTerm)
     | none =>
         match destruction? st.lawfulRule.rule with
-        | some (c, _, _) =>
+        | some (c, keys, ρ) =>
             if kdConcludedIn acc (registry.theory.normTerm (c.eval st.valuation)) then
               coerceMissing registry acc st ++ [st]
-            else []
+            else
+              match rebaseOnto registry acc st.valuation ρ walkFuel c keys with
+              | some lr =>
+                  coerceMissing registry acc { st with lawfulRule := lr } ++
+                    [{ st with lawfulRule := lr }]
+              | none => []
         | none => coerceMissing registry acc st ++ [st]
 
 /-- **The elimination, as a function**: a fold over the trace that keeps the new trace built so
@@ -326,6 +364,85 @@ theorem sameStep_spec (hacc : GSteps registry initialState acc t)
     exact normalDeduction_snoc_outside (fun g hg => hr.single_spec hg) ext.criterion hout
   · rw [GDetailedTrace.kuFreeLabels_append, kuFreeLabels_eq_nil_of_silent ext.silent,
       List.nil_append]
+
+include hr in
+/-- **What the walk gives.**  On a run that meets the criterion, for a pattern `p` with a closed
+walk whose instance the run has only as `KU`, and keys whose instances it knows: where the walk
+returns no rule, the instance of `ρ` is known; where it returns a rule, that is a rule of the
+registry with the one conclusion `KD ρ`, no action and no side condition, no deconstruction rule
+of a theory symbol, whose `KD` premise the run has and whose `KU` premises it knows. -/
+theorem rebaseOnto_spec (hacc : GSteps registry initialState acc t)
+    (hcrit : normalDeduction hr.deduction acc) {v : Sig.TermValuation} {ρ : Sig.GTermPattern} :
+    ∀ (n : Nat) (p : Sig.GTermPattern) (keys : List Sig.GTermPattern),
+      walkOk registry hr.deduction.inT ρ n p keys = true →
+      GFact.KU (registry.theory.normTerm (p.eval v)) ∈ t.persistent →
+      GFact.KD (registry.theory.normTerm (p.eval v)) ∉ t.persistent →
+      (∀ k ∈ keys, Known t (registry.theory.normTerm (k.eval v))) →
+      (rebaseOnto registry acc v ρ n p keys = none →
+        Known t (registry.theory.normTerm (ρ.eval v))) ∧
+      ∀ lr, rebaseOnto registry acc v ρ n p keys = some lr →
+        lr ∈ registry.rules ∧ lr.rule.actions = [] ∧ lr.rule.sideConditions = [] ∧
+        lr.rule.conclusions = [.KD ρ] ∧
+        (theoryDeconstruction? hr.deduction.inT lr.rule).isNone = true ∧
+        ∀ P ∈ lr.rule.premises,
+          (∃ q, P = .KD q ∧ GFact.KD (registry.theory.normTerm (q.eval v)) ∈ t.persistent) ∨
+            ∃ k, P = .KU k ∧ Known t (registry.theory.normTerm (k.eval v)) := by
+  intro n
+  induction n with
+  | zero => intro p keys hw; simp [walkOk] at hw
+  | succ n ih =>
+    intro p keys hw hku hkd hkeys
+    obtain ⟨f, cs, i, q, rfl, hf, hi, hq, hcase⟩ := walkOk_succ hw
+    have hqcs : q ∈ cs := List.mem_of_getElem? hq
+    -- the carrier was built from its arguments, which are known by construction
+    rw [GTermPattern.eval_func, registry.theory.argwise_sound f hf, List.map_map] at hku hkd
+    have hcs : ∀ c ∈ cs, GFact.KU (registry.theory.normTerm (c.eval v)) ∈ t.persistent :=
+      fun c hc => ku_only_argwise hr.normal hacc
+        (hr.normalConstruction_of_normalDeduction ⟨t, hacc⟩ hcrit) hku hkd hf _
+        (List.mem_map.mpr ⟨c, hc, rfl⟩)
+    have hkeys' : ∀ k ∈ keys ++ cs.eraseIdx i,
+        Known t (registry.theory.normTerm (k.eval v)) := by
+      intro k hk
+      rcases List.mem_append.mp hk with hk | hk
+      · exact hkeys k hk
+      · exact .inl (hcs k (List.mem_of_mem_eraseIdx hk))
+    simp only [rebaseOnto, hi, hq]
+    by_cases hdone : (decide (q = ρ) || (keys ++ cs.eraseIdx i).contains ρ) = true
+    · -- the conclusion's term is the argument on the path, or a `KU` premise one level down
+      rw [ite_eq_left hdone]
+      refine ⟨fun _ => ?_, fun lr h => by cases h⟩
+      rcases Bool.or_eq_true _ _ ▸ hdone with hqρ | hmem
+      · rw [← of_decide_eq_true hqρ]
+        exact .inl (hcs q hqcs)
+      · exact hkeys' ρ (List.contains_iff_mem.mp hmem)
+    · rw [ite_eq_right hdone]
+      rcases hcase with hqρ | hρk | ⟨lr, hlr, hnone, hw'⟩
+      · exact absurd (by rw [decide_eq_true hqρ, Bool.true_or]) hdone
+      · exact absurd (by rw [hρk, Bool.or_true]) hdone
+      · obtain ⟨hmem, hcv⟩ := coverRule?_spec hlr
+        obtain ⟨ha, hsc, hcc, hprem⟩ := covers_spec hcv
+        simp only [hlr]
+        by_cases hfire : (!readsKD lr.rule ||
+            kdConcludedIn acc (registry.theory.normTerm (q.eval v))) = true
+        · -- the covering rule fires
+          rw [ite_eq_left hfire]
+          refine ⟨fun h => (by cases h), fun lr' h => ?_⟩
+          cases h
+          refine ⟨hmem, ha, hsc, hcc, hnone, fun P hP => ?_⟩
+          rcases hprem P hP with rfl | ⟨k, hk, rfl⟩
+          · refine .inl ⟨q, rfl, ?_⟩
+            simp only [Bool.or_eq_true, Bool.not_eq_true'] at hfire
+            rcases hfire with hno | hk
+            · exact absurd hP (not_kd_of_readsKD_false hno)
+            · exact (kd_mem_iff hacc).mpr hk
+          · exact .inr ⟨k, rfl, hkeys' k hk⟩
+        · -- the argument on the path is known only by construction too: one level further down
+          rw [ite_eq_right hfire]
+          simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, Bool.not_eq_true,
+            Bool.not_eq_false] at hfire
+          exact ih q _ hw' (hcs q hqcs) (fun h => by
+            rw [(kd_mem_iff hacc).mp h] at hfire
+            exact absurd hfire.2 (by simp)) hkeys'
 
 /-- **The answer of a step simulates it**: it runs from the new run's state to one that answers
 the state the step leads to, the new run with it meets the criterion, and it has the step's
@@ -405,7 +522,7 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
       | some cρ =>
           -- a destruction: the same step where the new run has its carrier as `KD`
           obtain ⟨c, keys, ρ⟩ := cρ
-          obtain ⟨hact, -, hconcl, hcmem, -, -⟩ := destruction?_spec hd
+          obtain ⟨hact, -, hconcl, hcmem, -, hkeys⟩ := destruction?_spec hd
           have hcprem : GFact.KD (registry.theory.normTerm (c.eval st.valuation)) ∈ st.premise :=
             GStep.mem_premise.mpr ⟨_, hcmem, by rw [hth, evalT_KD]⟩
           by_cases hk : kdConcludedIn acc (registry.theory.normTerm (c.eval st.valuation)) = true
@@ -413,36 +530,108 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
             refine sameStep_spec hr hacc hcrit hst ha hout fun u hu => ?_
             rw [← hth, (GStep.kd_of_destruction hd u).1.mp hu] at hk
             exact (kd_mem_iff hacc).mpr hk
-          · -- the carrier is known only by construction: it was built from the conclusion's term
+          · -- the carrier is known only by construction: the walk down it
             simp only [hk, Bool.false_eq_true, ↓reduceIte]
             have hlab : ∀ a ∈ st.label, a.isKU = true := by
               intro a ha'; rw [GStep.label, hact] at ha'; simp at ha'
-            refine skip hlab fun f hf => ?_
-            rw [DeconstructionFirst.mem_conclusion_of_eq hconcl, hth, evalT_KD] at hf
-            refine ⟨_, .inr hf, .inl ?_⟩
+            have hconc : ∀ f ∈ st.conclusion,
+                f = GFact.KD (registry.theory.normTerm (ρ.eval st.valuation)) := by
+              intro f hf
+              rwa [DeconstructionFirst.mem_conclusion_of_eq hconcl, hth, evalT_KD] at hf
             have hkd : GFact.KD (registry.theory.normTerm (c.eval st.valuation)) ∉ t.persistent :=
               fun h => hk ((kd_mem_iff hacc).mp h)
             have hku : GFact.KU (registry.theory.normTerm (c.eval st.valuation)) ∈ t.persistent := by
               rcases ha.2.2 _ (.inr (hst.persistent_premise hcprem rfl)) with h | h
               · exact h
               · exact absurd h hkd
-            rcases hr.reader hst.rule_mem (readsKD_of_mem hcprem) with hco | hie | ⟨c', keys', ρ', hd', hflat⟩
+            have hkeysK : ∀ k ∈ keys, Known t (registry.theory.normTerm (k.eval st.valuation)) := by
+              intro k hk'
+              refine ha.2.2 _ (.inl (hst.persistent_premise ?_ rfl))
+              exact GStep.mem_premise.mpr ⟨_, hkeys k hk', by rw [hth, evalT_KU]⟩
+            rcases hr.reader hst.rule_mem (readsKD_of_mem hcprem) with
+              hco | hie | ⟨c', keys', ρ', hd', hwalk⟩
             · rw [hco] at hd; simp [destruction?, AttackerRules.coerce] at hd
             · rw [hie] at hd; simp [destruction?, AttackerRules.iequality] at hd
             · rw [hd] at hd'
-              obtain ⟨rfl, -, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
-              rcases hflat with hdec | hflat
+              obtain ⟨rfl, rfl, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
+              rcases hwalk with hdec | hwalk
               · obtain ⟨⟨g, i⟩, hgi⟩ := Option.isSome_iff_exists.mp hdec
                 obtain ⟨hg, hi, hrule⟩ := theoryDeconstruction?_eq_some hgi
                 exact absurd hrule (hout.2 g i hg hi)
-              · match c, hflat, hku, hkd with
-                | .func f cs, hflat, hku, hkd =>
-                    simp only [flatCarrier, Bool.and_eq_true, List.contains_iff_mem] at hflat
-                    rw [GTermPattern.eval_func, registry.theory.argwise_sound f hflat.1] at hku hkd
-                    refine ku_only_argwise hr.normal hacc
-                      (hr.normalConstruction_of_normalDeduction ⟨t, hacc⟩ hcrit) hku hkd hflat.1 _ ?_
-                    rw [List.map_map]
-                    exact List.mem_map.mpr ⟨ρ, hflat.2, rfl⟩
+              · obtain ⟨hnone, hsome⟩ := rebaseOnto_spec hr hacc hcrit walkFuel c keys hwalk hku
+                  hkd hkeysK
+                cases hw : rebaseOnto registry acc st.valuation ρ walkFuel c keys with
+                | none =>
+                    -- the conclusion's term is known
+                    exact skip hlab fun f hf => ⟨_, .inr (hconc f hf), hnone hw⟩
+                | some lr =>
+                    -- a deconstruction rule further down concludes it
+                    obtain ⟨hmem, hla, hlsc, hlc, hlnone, hlprem⟩ := hsome lr hw
+                    simp only []
+                    have hprem' : ∀ f ∈ ({ st with lawfulRule := lr } : GStep Sig).premise,
+                        (∃ u, f = GFact.KD u ∧ GFact.KD u ∈ t.persistent) ∨
+                          ∃ u, f = GFact.KU u ∧ Known t u := by
+                      intro f hf
+                      obtain ⟨P, hP, rfl⟩ := GStep.mem_premise.mp hf
+                      rcases hlprem P hP with ⟨q, rfl, hq⟩ | ⟨k, rfl, hk'⟩
+                      · refine .inl ⟨_, ?_, hq⟩
+                        show (GFactPattern.KD q).evalT st.theory st.valuation = _
+                        rw [hth, evalT_KD]
+                      · refine .inr ⟨_, ?_, hk'⟩
+                        show (GFactPattern.KU k).evalT st.theory st.valuation = _
+                        rw [hth, evalT_KU]
+                    obtain ⟨t₁, ext, hKU⟩ := coerceMissing_extends (D := hr.deduction)
+                      hr.normal.coerce_mem hacc hcrit (st := { st with lawfulRule := lr }) hth
+                      (fun u hu => by
+                        rcases hprem' _ hu with ⟨u', h, -⟩ | ⟨u', h, hk'⟩
+                        · cases h
+                        · cases h; exact hk')
+                    obtain ⟨t₂, htr, hle₂, hc₂⟩ := fire_available registry
+                      (st := { st with lawfulRule := lr }) hmem hth hlsc
+                      (by
+                        apply Multiset.filter_eq_nil.mpr
+                        intro f hf
+                        rcases hprem' f hf with ⟨u, rfl, -⟩ | ⟨u, rfl, -⟩ <;> simp)
+                      (by
+                        intro f hf
+                        rcases hprem' f hf with ⟨u, rfl, h⟩ | ⟨u, rfl, -⟩
+                        · exact ext.le.2 h
+                        · exact hKU u hf)
+                    have hout' : OutsideTheory hr.deduction
+                        ({ st with lawfulRule := lr } : GStep Sig) := by
+                      refine ⟨fun g _ hrule => ?_, fun g i hg hi hrule => ?_⟩
+                      · have := congrArg GProtocolRule.conclusions hrule
+                        change lr.rule.conclusions = _ at this
+                        simp [hlc, AttackerRules.kuApplyRule] at this
+                      · have := theoryDeconstruction?_isSome hg hi hrule
+                        change (theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true at this
+                        rw [Option.isNone_iff_eq_none.mp hlnone] at this
+                        cases this
+                    have hlab' : ∀ a ∈ ({ st with lawfulRule := lr } : GStep Sig).label,
+                        a.isKU = true := by
+                      intro a ha'
+                      obtain ⟨A, hA, -⟩ := GStep.mem_label.mp ha'
+                      have hA' : A ∈ lr.rule.actions := hA
+                      rw [hla] at hA'
+                      cases hA'
+                    have hKDρ : GFact.KD (registry.theory.normTerm (ρ.eval st.valuation)) ∈
+                        t₂.persistent := by
+                      refine hc₂ _ (GStep.mem_conclusion.mpr ⟨.KD ρ, ?_, ?_⟩) rfl
+                      · show GFactPattern.KD ρ ∈ lr.rule.conclusions
+                        rw [hlc]
+                        exact List.mem_singleton_self _
+                      · show (GFactPattern.KD ρ).evalT st.theory st.valuation = _
+                        rw [hth, evalT_KD]
+                    refine ⟨t₂, ext.run.append (GSteps.single htr),
+                      ha.of_known_conclusions hst (ext.le.trans hle₂) fun f hf =>
+                        ⟨_, .inr (hconc f hf), .inr hKDρ⟩, ?_, ?_⟩
+                    · rw [← List.append_assoc]
+                      exact normalDeduction_snoc_outside (fun g hg => hr.single_spec hg)
+                        ext.criterion hout'
+                    · rw [GDetailedTrace.kuFreeLabels_append,
+                        kuFreeLabels_eq_nil_of_silent ext.silent, List.nil_append,
+                        GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab',
+                        GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab]
       | none =>
           -- any other step reads no `KD`: the same step
           simp only []

@@ -48,7 +48,7 @@ variable {Sig : GProtocolSignature}
 * the theory symbols are the five symbols of the DH group, with their arities (`symbols`,
   decided by the kernel);
 * every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
-  symbol, or a destruction with a flat carrier (`readers`, decided by the kernel). -/
+  symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
 structure DeductionRequirements (registry : GRuleRegistry Sig)
     (S : Symbols Sig.toGTermSignature) : Type where
   normal : NormalConstruction.Requirements registry

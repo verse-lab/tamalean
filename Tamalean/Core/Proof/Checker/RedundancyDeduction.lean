@@ -51,7 +51,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  kuConcludedIn_iff kdConcludedIn_iff destruction? readsKD)
+  kuConcludedIn_iff kdConcludedIn_iff destruction? readsKD coverRule? walkFuel)
 
 variable {Sig : GProtocolSignature}
 
@@ -927,23 +927,78 @@ structure TheoryClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
 
 namespace NormalDeduction
 
-/-- **The carrier of a destruction is flat for its conclusion**: an application of an
-argument-wise symbol, one of whose arguments is the conclusion's term.  A carrier known only by
-construction was then built from that term. -/
-def flatCarrier (T : GTheory Sig) (c ρ : Sig.GTermPattern) : Bool :=
-  match c with
-  | .func f cs => T.argwise f && cs.contains ρ
-  | _ => false
+/-- **The walk down a destruction's carrier is closed**, from the `KD` premise `p` of a
+destruction with `KU` premises `keys` and conclusion `KD ρ`: `p` is an application of an
+argument-wise symbol, and the first argument `q` of `p` on the path to `ρ` is `ρ`; or `ρ` is
+among the `KU` premises of the rule one level down (`keys` and the other arguments of `p`); or
+a rule of the registry that is no deconstruction rule of a theory symbol covers the rule one
+level down, and the walk is closed from `q`.  A carrier known only by construction was built
+from its arguments by its head's rule, so the conclusion's term is known, or the covering rule
+concludes it from an argument the attacker has as `KD`.  It is `DeconstructionFirst.walkClosed`
+for a normalizer that is argument-wise on the path only. -/
+def walkOk (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool) (ρ : Sig.GTermPattern) :
+    Nat → Sig.GTermPattern → List Sig.GTermPattern → Bool
+  | 0, _, _ => false
+  | n + 1, p, keys =>
+      match p with
+      | .func f cs =>
+          registry.theory.argwise f &&
+            match cs.findIdx? (ρ.occursIn ·) with
+            | some i =>
+                match cs[i]? with
+                | some q =>
+                    decide (q = ρ) || (keys ++ cs.eraseIdx i).contains ρ ||
+                      match coverRule? registry.rules q (keys ++ cs.eraseIdx i) ρ with
+                      | some lr =>
+                          (theoryDeconstruction? inT lr.rule).isNone &&
+                            walkOk registry inT ρ n q (keys ++ cs.eraseIdx i)
+                      | none => false
+                | none => false
+            | none => false
+      | _ => false
+
+/-- One level of a closed walk. -/
+theorem walkOk_succ {registry : GRuleRegistry Sig} {inT : Sig.FunSym → Bool}
+    {ρ p : Sig.GTermPattern} {n : Nat} {keys : List Sig.GTermPattern}
+    (h : walkOk registry inT ρ (n + 1) p keys = true) :
+    ∃ f cs i q, p = .func f cs ∧ registry.theory.argwise f = true ∧
+      cs.findIdx? (ρ.occursIn ·) = some i ∧ cs[i]? = some q ∧
+      (q = ρ ∨ (keys ++ cs.eraseIdx i).contains ρ = true ∨
+        ∃ lr, coverRule? registry.rules q (keys ++ cs.eraseIdx i) ρ = some lr ∧
+          (theoryDeconstruction? inT lr.rule).isNone = true ∧
+          walkOk registry inT ρ n q (keys ++ cs.eraseIdx i) = true) := by
+  unfold walkOk at h
+  split at h
+  · rename_i f cs
+    rw [Bool.and_eq_true] at h
+    obtain ⟨hf, h⟩ := h
+    split at h
+    · rename_i i hi
+      split at h
+      · rename_i q hq
+        simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+        refine ⟨f, cs, i, q, rfl, hf, hi, hq, ?_⟩
+        rcases h with (h | h) | h
+        · exact .inl h
+        · exact .inr (.inl h)
+        · split at h
+          · rename_i lr hlr
+            rw [Bool.and_eq_true] at h
+            exact .inr (.inr ⟨lr, hlr, h.1, h.2⟩)
+          · cases h
+      · cases h
+    · cases h
+  · cases h
 
 /-- **What the criterion needs of a rule that reads `KD`**: it is `coerce`, the equality check,
-a deconstruction rule of a theory symbol, or a destruction with a flat carrier. -/
+a deconstruction rule of a theory symbol, or a destruction whose walk is closed. -/
 def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     (lr : GLawfulProtocolRule Sig) : Bool :=
   !readsKD lr.rule || decide (lr = AttackerRules.coerce Sig) ||
     decide (lr = AttackerRules.iequality Sig) ||
     match destruction? lr.rule with
-    | some (c, _, ρ) =>
-        (theoryDeconstruction? inT lr.rule).isSome || flatCarrier registry.theory c ρ
+    | some (c, keys, ρ) =>
+        (theoryDeconstruction? inT lr.rule).isSome || walkOk registry inT ρ walkFuel c keys
     | none => false
 
 /-- **A registry's evidence that it passes the criterion's requirements**:
@@ -952,7 +1007,7 @@ def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
 * normal construction's requirements for those symbols (`split`, `ok`, `layer`, `roots`:
   `NormalConstruction.Requirements`, as `normal`);
 * every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
-  symbol or a destruction with a flat carrier (`readers`, decided by the kernel);
+  symbol or a destruction whose walk is closed (`readers`, `walkOk`, decided by the kernel);
 * a symbol whose deconstruction does not follow itself is a theory symbol with an argument
   (`single`, decided by the kernel);
 * a normal application at a theory symbol concludes a term on the theory's layer (`onLayer`),
@@ -985,13 +1040,13 @@ theorem single_spec {g : Sig.FunSym} (hg : g ∈ hr.deduction.single) :
   simpa using List.all_eq_true.mp hr.single g hg
 
 /-- **A rule that reads `KD`** is `coerce`, the equality check, a deconstruction rule of a
-theory symbol, or a destruction with a flat carrier. -/
+theory symbol, or a destruction whose walk is closed. -/
 theorem reader {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
     (hrd : readsKD lr.rule = true) :
     lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.iequality Sig ∨
       ∃ c keys ρ, destruction? lr.rule = some (c, keys, ρ) ∧
         ((theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true ∨
-          flatCarrier registry.theory c ρ = true) := by
+          walkOk registry hr.deduction.inT ρ walkFuel c keys = true) := by
   have h := List.all_eq_true.mp hr.readers lr hmem
   simp only [readerOkB, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
   rcases h with ((h | h) | h) | h

@@ -32,9 +32,11 @@ The requirements, and how each is decided for a model:
   the carrier's accessible-factor law (`FactorCarrier.withDestructors`, `.withGround`);
 * `symbols`: the theory symbols are the five of the DH group, with their arities (the kernel);
 * `readers`: every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule
-  of a theory symbol, or a destruction whose carrier is an application of an argument-wise
-  symbol to the conclusion's term among its arguments (the kernel): every builtin's destructor
-  equation is of that shape; an equation whose right-hand side sits deeper is not.
+  of a theory symbol, or a destruction whose walk down its carrier is closed
+  (`NormalDeduction.walkOk`, the kernel): the symbols on the way to the conclusion's term are
+  argument-wise, and the registry has the deconstruction rule of every level.  The rules the
+  frontend derives from a model's equations are of that kind, deeper right-hand sides
+  included.
 -/
 
 namespace Tamalean.Theories.DHGroup

@@ -29,6 +29,9 @@ here is the elimination and its theorems, by the kernel.
   - constructions that cancel, followed by two exponentiations (`Restricted.cancelling`): the
     inverse of the product of the exponents is built, one exponentiation with it gives the
     inverse of a name, and `d_inv_0` the name;
+  - a destruction of a ciphertext that the counterpart has only by construction, for an
+    equation whose right-hand side sits two levels down (`Deep.deep`): the deconstruction rule
+    one level down the equation, from the part the attacker received;
 * **why the rules must not multiply** (`Product`, `ProductBase`): on a model that outputs a
   product the check fails, and the elimination, which is still a function, returns steps that
   are no trace: the merged exponent `~a` is `(~a*~b)*inv(~b)`, which no normal step derives;
@@ -295,6 +298,78 @@ example : ((requirements.eliminate cancelling).filter fun st =>
 
 end Restricted
 
+/-! ## A destruction of a term the counterpart has only by construction -/
+
+tamarin_theory DhDeep
+builtins: diffie-hellman
+functions: enc/2, dec/2, g/1
+equations: dec(enc(g(x), k), k) = x
+rule Leak: [Fr(~s), Fr(~k)] --[Secret(~s)]-> [Out(g(~s)), Out(~k)]
+end
+
+namespace Deep
+
+open DhDeep
+
+private abbrev S := protocolSig
+private abbrev Term := S.GTerm
+
+/-- The model's destruction rules are Tamarin's two for the equation, `kd_dec` and
+`kd_0_0_dec_enc`; the walk down the carrier of the first is closed by the second. -/
+def requirements : DeductionRequirements registry theorySymbols :=
+  ⟨registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
+    by decide +kernel, by decide +kernel⟩
+
+private def nf (t : Term) : Term := registry.theory.normTerm t
+private def s : Term := .fresh 0
+private def k : Term := .fresh 1
+private def gs : Term := .func .g [s]
+private def ct : Term := .func .enc [gs, k]
+private def ik : Term := nf (.func .inv [k])
+
+/-- A rule of the registry, by its name. -/
+private def rule (n : String) : GLawfulProtocolRule S :=
+  (registry.rules.find? (·.rule.name == n)).getD (AttackerRules.coerce S)
+
+example : (rule "kd_dec").rule.toString = "kd_dec: [KD(enc(g(?0), ?1)), KU(?1)] --[]-> [KD(?0)]" ∧
+    (rule "kd_0_0_dec_enc").rule.toString =
+      "kd_0_0_dec_enc: [KD(g(?0)), KU(?1), KU(?1)] --[]-> [KD(?0)]" := by decide +kernel
+
+/-- The attacker receives `g(~s)` and `~k`, builds `enc(g(~s), ~k)`, makes it deconstruction
+knowledge by two rules Tamarin does not have (`d_mult_0(~k, inv(~k))` concludes `KD(one)`, and
+`d_exp_1(enc(g(~s), ~k), one)` concludes `KD` of the ciphertext), and decrypts it. -/
+private def deep : GDetailedTrace S := registry.traceOf
+  [(AttackerRules.fr S, vals [s]), (AttackerRules.fr S, vals [k]),
+   (Leak, vals [s, k]),
+   (AttackerRules.irecv S, vals [gs]), (AttackerRules.irecv S, vals [k]),
+   (AttackerRules.coerce S, vals [gs]), (AttackerRules.coerce S, vals [k]),
+   (rule "ku_enc", vals [gs, k]),
+   (AttackerRules.kuApply S .inv (by decide), vals [k]),
+   (AttackerRules.kdTheory S .mult 0 (by decide), vals [k, ik]),
+   (AttackerRules.kdTheory S .exp 1 (by decide), vals [ct, .func .one []]),
+   (rule "kd_dec", vals [s, k]),
+   (AttackerRules.coerce S, vals [s])]
+
+example : names deep = ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "coerce", "ku_enc",
+      "ku_inv", "d_mult_0", "d_exp_1", "kd_dec", "coerce"] ∧
+    (registry.replayFrom initialState deep).isSome = true ∧
+    ¬ normalDeduction requirements.tests deep := by decide +kernel
+
+/-- **The destruction moves down its equation.**  The counterpart has the ciphertext only as
+`KU`: it was built from `g(~s)` and `~k`, and the attacker has `g(~s)` as `KD`, so the rule one
+level down, `kd_0_0_dec_enc`, concludes `KD(~s)`. -/
+example : names (requirements.eliminate deep) =
+    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "coerce", "ku_enc", "ku_inv", "ku_one",
+      "kd_0_0_dec_enc"] := by decide +kernel
+
+example : (registry.replayFrom initialState (requirements.eliminate deep)).isSome = true ∧
+    (requirements.eliminate deep).kuFreeLabels = deep.kuFreeLabels ∧
+    normalDeduction requirements.tests (requirements.eliminate deep) ∧
+    (requirements.eliminate deep).getLast?.map (·.conclusion) = some {GFact.KD s} := by
+  decide +kernel
+
+end Deep
+
 /-! ## Why the rules must not multiply -/
 
 tamarin_theory DhProduct
@@ -458,7 +533,9 @@ run_meta do
       ``Tamalean.Theories.DHGroup.DeductionRequirements.eliminate_criterion,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.kuFreeLabels_eliminate,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.normalConstruction_of_normalDeduction,
-      ``Names.requirements, ``Restricted.requirements, ``dhExponent_requirements,
+      ``Tamalean.Core.NormalDeduction.rebaseOnto_spec,
+      ``Names.requirements, ``Restricted.requirements, ``Deep.requirements,
+      ``dhExponent_requirements,
       ``dh_requirements, ``Names.chain_valid] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
