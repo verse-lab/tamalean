@@ -347,8 +347,6 @@ namespace Tamalean.Test.Search.SolvedCheck.Minimal
 
 open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
-set_option maxRecDepth 8000
-
 /-! `Tamalean/Test/Search/AttackExtraction.lean`: the attacker knows a name he never sends; an
 initiator starts a run no responder commits to; nonce secrecy without its escape, whose search
 has two solved leaves, the responder's and the initiator's; `executable`; and a nonce some
@@ -572,8 +570,6 @@ namespace Tamalean.Test.Search.SolvedCheck.Xor
 
 open Tamalean.Core Tamalean.Test.Attacker Tamalean.Examples.Xor
 
-set_option maxRecDepth 8000
-
 /-! The pair gap on the raw sources, which a model has when it registers none: no source case
 solves the attacker's knowledge of the secret. -/
 
@@ -613,7 +609,6 @@ in all: 55 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the chec
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
-set_option maxHeartbeats 2000000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   solved_sweep 26 26
@@ -648,8 +643,6 @@ namespace Tamalean.Test.Search.SolvedCheck.Raw
 
 open Tamalean.Core Tamalean.Test.Spthy
 
-set_option maxRecDepth 8000
-
 local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.registry := ⟨[]⟩
 
 /--
@@ -675,8 +668,6 @@ namespace Tamalean.Test.Search.SolvedCheck.Multiset
 
 open Tamalean.Core
 
-set_option maxRecDepth 8000
-
 /-! `secret_s` of the union gap, which Tamarin falsifies: the search identifies the two steps of
 `R` that take the name, and with them the `fr` steps that generate it (one provider for one
 premise).  The leaf is not solved: the attacker's `KU(~s)` is solved there only by a source case
@@ -698,7 +689,6 @@ in all: 27 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the chec
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
-set_option maxHeartbeats 2000000 in
 example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
   unfold Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s
   solved_sweep 0 26
@@ -744,7 +734,6 @@ in all: 6 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
-set_option maxHeartbeats 2000000 in
 example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.key_secret := by
   unfold Tamalean.Test.Sources.MultisetSecrecy.Lemmas.key_secret
   solved_sweep 0 26
@@ -768,7 +757,6 @@ namespace Tamalean.Test.Search.SolvedCheck.Sweep
 open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Properties Tamalean.Test.Reuse.Lemmas
 
-set_option maxRecDepth 8000
 set_option maxHeartbeats 2000000
 
 /--
@@ -893,9 +881,6 @@ end Tamalean.Test.Search.SolvedCheck
 namespace Tamalean.Test.Search.SolvedCheck.Vault
 
 open Tamalean.Core
-
-set_option maxRecDepth 8000
-set_option maxHeartbeats 2000000
 
 /-! The first component of the pair is not secret: the key leaks, and the attacker decrypts and
 projects.  Nor is the hash of the second, which he builds from it. -/
