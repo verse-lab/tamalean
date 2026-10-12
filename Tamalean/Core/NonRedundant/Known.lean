@@ -9,7 +9,8 @@ the other way round, relates the two runs by what is known in their states, not 
 
 * `Known s u`: the state `s` has `KU u` or `KD u`.
 * `knownIn pre u`: a step of `pre` concludes `KU u` or `KD u`; on a run from the initial state
-  it decides `Known` in the state the run reaches (`known_iff`).
+  it decides `Known` in the state the run reaches (`known_iff`).  A known term is a normal form
+  (`Known.normal`).
 -/
 
 namespace Tamalean.Core
@@ -39,5 +40,14 @@ theorem known_iff {registry : GRuleRegistry Sig} {pre : GDetailedTrace Sig} {s :
     (hpre : GSteps registry initialState pre s) {u : Sig.GTerm} :
     Known s u ↔ knownIn pre u = true := by
   rw [Known, knownIn, Bool.or_eq_true, ku_mem_iff hpre, kd_mem_iff hpre]
+
+/-- A term known in a state of a run is a normal form. -/
+theorem Known.normal {registry : GRuleRegistry Sig} {pre : GDetailedTrace Sig} {s : GState Sig}
+    (hpre : GSteps registry initialState pre s) {u : Sig.GTerm} (hu : Known s u) :
+    registry.theory.normTerm u = u := by
+  have hn := (hpre.state_normalized (initialState_normalized registry.theory)).2
+  rcases hu with hu | hu
+  · simpa [GTheory.FactNormalized, GTheory.normFact_eq, GFact.mapTerms] using hn _ hu
+  · simpa [GTheory.FactNormalized, GTheory.normFact_eq, GFact.mapTerms] using hn _ hu
 
 end Tamalean.Core
