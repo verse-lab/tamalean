@@ -237,7 +237,6 @@ guard matches the branch's `K(s)`, and its filter holds. -/
 theorem leak_needs_reveal_K_eq :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
-  fail_if_success certify using []
   certify using [] with [ReusableLemma.ofFullAttacker
     (show ModuloTheory.Holds registry.withDestructorConstructions _ from secrecy_K_eq)]
 

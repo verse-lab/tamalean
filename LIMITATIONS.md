@@ -18,8 +18,9 @@ Sections 7.1 and 8 are different—they are fidelity caveats in the formal trace
 model: 7.1 requires an explicit invariant audit or strengthening, and 8 records
 where a lemma's statement reads differently from Tamarin's. Section 3.1 is
 different again: it records two deliberate differences from Tamarin's trace
-semantics, and the theorem that makes them safe. Section 3.2 records a mechanism
-that is checkable and not yet searchable: Tamarin's chain goals.
+semantics, and the theorem that makes them safe. Section 3.2 records Tamarin's chain
+goals, which the search unfolds for the attacker facts no source abstracts, and the backstops
+it needs without Tamarin's normal-form conditions.
 
 ## 1. Source refinements and matching
 
@@ -1027,7 +1028,7 @@ some other step fails, since the `fr` step can move to the start of the trace; o
 that places it before some other step holds only if that step cannot come before the
 consumer.
 
-### 3.2 Chains of deconstruction steps: in the checker, applied by hand
+### 3.2 Chains of deconstruction steps
 
 Tamarin solves a `KD` premise by a chain goal: it adds the node that receives some
 output, and a chain from that node's `KD` to the premise (`solvePremise`), and it
@@ -1036,7 +1037,7 @@ unfolds the chain forward, one deconstruction rule at a time (`solveChain`, both
 the one over every trace and the one over non-redundant traces, twice: on the chain
 between two positions of nodes, as Tamarin has it, and on the older chain between two
 terms, which hand-written plans use and which stays until the loose constraints go.
-The search uses neither.
+The search unfolds the first, for the attacker facts no source abstracts.
 
 What exists, on positions:
 
@@ -1124,29 +1125,74 @@ What exists, on terms (`Tamalean/Test/Checker/KdChains.lean`):
   has had the step that sent the message, and its `KU` logged, since it was added. The
   leaf closes.
 
+The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
+`Search.chainMoves`, `Tamalean/Engine/Search/RefutationSearch.lean`):
+
+- an attacker fact that no source refinement abstracts in the context, which was a dead end
+  ("no source"), is solved as Tamarin solves it: a `KU` that is no trivial goal (a message
+  variable nothing constrains, a public name, an application the criteria split) by the
+  rules that conclude it (`producer` over the registry's rules: the construction rule of its
+  head, or a `coerce`), a `KD` premise of a node by a chain (`solvePremise`). These moves come
+  only where the search has no other, after the chases of last-resort schemas and the moves for
+  a leaf that is not yet a trace: a search that succeeded before takes the moves it took, so no
+  plan changes
+  (`certifyStats` on the examples and tests, but for the models without sources: identical);
+- the chains of a context are goals ranked before every other chase, as in Tamarin: the
+  receiving node's `Out` premise first (`solvePremise`, by an edge), then the chain's first
+  link (`chainStep`). A chain whose start is a message variable after the definitions waits;
+- `KU` of an application of a constructor is an ordinary goal: the solved check no longer takes
+  it as settled where its arguments' `KU` are (it still does for a head the criteria split),
+  so a leaf must have its construction step, or a `coerce` with a chain. On the examples and
+  tests, one leaf of a failing search that was solved is not any more (the initiator's side of
+  the attack on nonce secrecy without its compromise escape, `Test/Search/DeadEnds.lean`, whose
+  hash the last-resort bound then withholds);
+- the solved check: every chain has ended, was unfolded, or waits at a message variable
+  (`chainSettled`); a `KD` premise into which an edge or a chain leads is explained;
+- `certify` proves `secret` of `chain_wrapped.spthy` (23 nodes) and of `chain_aenc.spthy` (77
+  nodes), finds the attacks on `secret_no_escape` and on `secret` of `deep.spthy` and the witness
+  of `secret_reachable`, and `certify_all_traces` proves `got_origin` (9 nodes), each as Tamarin
+  does (`Test/Checker/Chains.lean`). On the raw sources alone `certify` proves
+  `runningImpliesFresh` of `minimal.spthy` (72 nodes, 22 with the derived sources) and the
+  corollary of nonce secrecy without it (`Test/Reuse/Lemmas.lean`).
+
+Backstops of the search for these moves, each reported when it withholds a move:
+
+- `rawChaseBound` (3): `KU` facts chased by the rules on one path;
+- `chainDepthBound` (3): deconstruction steps of the chains toward one premise. A chain through
+  a theory's deconstruction rule need not end: `d_xor`'s `KD` premise `x ⊕ y` is equated with the
+  chain's start as a whole, so the rule applies to every start (a sum can be any term), and once
+  the theory's moves define `x` as `start ⊕ y` the chain goes on from a larger term; on the xor
+  gap's model with raw sources the starts grow `xor(pair(~5, ~6), ~7)`,
+  `xor(xor(pair(~5, ~6), ~7), ?9)`, … (`Test/Search/DeadEnds.lean`). Tamarin excludes such steps by
+  its normal-form conditions (no two `d_xor` steps in a row, rule instances in normal form);
+  the search has neither, by decision: which of them to add is open;
+- `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
+  explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
+  failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
+  source declines the attacker's knowledge of a hash, had 146 open leaves at fuel 10 and 322 at
+  fuel 14 (search alone, 9 s and 50 s), and the default fuel did not end within the hour; with
+  it, 8 leaves in 2 s. A search that succeeds has no open leaf, so the budget changes no plan,
+  and an attack found below such a move is found among those leaves only.
+
+The pinned reports of failing searches over raw sources changed with this
+(`Test/Search/DeadEnds.lean`, `Test/Search/DeadEndsXor.lean`, `Test/Spthy/MinimalSpthy.lean`).
+
 What does not exist:
 
-- the search proposes none of the chain reductions. `certify`, `refute` and `chase` are
-  what they were, and a model without derived sources still stops at "no source". The
-  reductions are steps for `rstep` and nodes of a plan for `check`. So no search
-  reaches a context with a chain's step, and the moves above are taken on contexts
-  entered by hand only;
 - no reduction unfolds a whole chain at once, as Tamarin's precomputed sources do: a
-  chain of `n` steps is `n` nodes of a plan;
-- over every trace, a plan with chains is checked by hand only: `certify_all_traces`'s
-  search proposes no chain reduction, and no tactic takes a plan over every trace (the
-  tests enter the goal as `certify_all_traces` does and close it by the plan with a
-  tactic of their own, through `checkLeafPlan_sound_all`);
-- no condition says when a chain is solved. A leaf with a chain constraint of either
-  kind fails the solved check (`Failure.openChain`, `Failure.openChainAt`), whatever was
-  done to the chain, and no trace is built from it;
-- a plan that traces the attacker's knowledge of a fresh name through the rules has
-  the case of the rule `pub`, in which one name is sorted both fresh and public.
-  Tamarin's unification is sorted and has no such case. Here no closer discharges
-  that leaf: the sort closer reads a sort on a term that is no atom, and a head that
-  an equation cannot have. The plans above leave it open, and `check_open` closes it
-  in Lean's context, where the translation lemma `Leaf.isFresh_isConst` says that no
-  term is both (§4.1); `check` rejects them;
+  chain of `n` steps is `n` nodes of a plan; no source table is built from chains;
+- the search does not unfold the chain between two terms (`kdChain`); its reductions are steps
+  for `rstep` and nodes of a plan for `check`;
+- no normal-form condition of Tamarin's on chains (`forbiddenEdge`, the `illegalCoerce` drop of
+  an end case, the computed rules of a chain from a union): the backstops above bound the search
+  instead;
+- no reflected closer for the case of the rule `pub` in a plan that traces the attacker's
+  knowledge of a fresh name through the rules, in which one name is sorted both fresh and
+  public. Tamarin's unification is sorted and has no such case. Here no reflected closer
+  discharges that leaf: the sort closer reads a sort on a term that is no atom, and a head that
+  an equation cannot have. The search judges it closed (`Search.sortConflict`), and Lean's
+  automation closes it, where the translation lemma `Leaf.isFresh_isConst` says that no
+  term is both (§4.1);
 - the cost in the kernel of the chain on terms is measured, and not yet reduced: a
   context holds about eighteen constraints for a chain of one step, every reduction
   scans the context, and the plan of the first model (16 nodes) takes six times as

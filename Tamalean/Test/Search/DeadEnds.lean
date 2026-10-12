@@ -12,17 +12,18 @@ leaf is solved (the solved check, `Tamalean/Engine/Search/SolvedCheck.lean`), an
 first condition of the check it fails and what keeps the search from it; the path of moves from
 the goal to the leaf; and the leaf, drawn as the visualizer draws a context — its term patterns
 resolved through the leaf's definitions, `~?n` a fresh-sorted and `$?n` a public-sorted
-metavariable.  The messages below are pinned (`Tamalean/Test/Spthy/MinimalSpthy.lean` and
-`Tamalean/Examples/Xor/Lemmas.lean` pin two more missing sources, on their own models).  The
-full report of `certify`, and of `certify_all_traces` for the second and the third, for four
-dead ends:
+metavariable.  The messages below are pinned.  The full report of `certify`, and of
+`certify_all_traces` for the second and the third, for four dead ends:
 
-* **a missing source** — `secret_s` of the xor gap is false, and without the sources the model
-  registers the search stops at the attacker's knowledge of `~s`, for which no source refinement
-  is in use; the report says why the frontend derives no default sources for the model (an
-  equational builtin, `SourcesDiagnostic`), and names the condition the leaf fails: nothing
-  explains that knowledge.  With the model's sources `certify` finds the attack
-  (`Tamalean/Test/Attacker/XorGap.lean`);
+* **stuck, modulo xor** — `secret_s` of the xor gap is false, and without the sources the model
+  registers no source refinement is in use for the attacker's knowledge of `~s`: the search
+  solves it by the rules and by chains, from the outputs of `R`.  Every such chain can take the
+  theory's deconstructions (`d_xor`), whose `KD` premise `x ⊕ y` the checker equates with the
+  output as a whole, and the case of the rule `R` that sends a sum equates the secret, a fresh
+  name, with a sum.  Only the theory tells the two apart, and the search is stuck there; the
+  report names that condition, and the other leaves, each stuck at an equation of a sum with a
+  pair or a name, at a chain that waits at a variable, or at the chain-depth bound.  With the
+  model's sources `certify` finds the attack (`Tamalean/Test/Attacker/XorGap.lean`);
 * **a solved leaf** — nonce secrecy without the compromise escape is false; the search reaches
   a leaf that passes the solved check: the attacker, after a reveal of the key, encrypts a value
   of its own for the responder, who then claims it secret.  The key is registered once for the
@@ -31,8 +32,9 @@ dead ends:
   the key (step 14): the leaf has one of each.  The report is that of
   `certify_all_traces`, which builds no trace and says so, and whose search runs without
   redundancy criteria, which the report says too; `certify` builds the attack from its leaf and
-  prints it (`AttackExtraction`).  One of the other leaves is solved as well: the initiator's
-  side of the same attack;
+  prints it (`AttackExtraction`).  The initiator's side of the same attack ends at the
+  attacker's knowledge of a hash, a goal now, as in Tamarin, which the last-resort bound
+  withholds;
 * **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
   follows the pair back to an initiator's first message and has no move left.  The leaf is not
   solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
@@ -67,48 +69,76 @@ namespace Tamalean.Test.Search.DeadEnds
 
 open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker
 
-/-! ## A missing source
+/-! ## Stuck, modulo xor
 
 The xor gap's model registers sources of its own, with which `certify` finds the attack on
 `secret_s`.  The reports here are those of the search on the raw sources, which a model has
-when it registers none. -/
+when it registers none: the attacker's knowledge is solved by the rules and by chains. -/
 
 local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]⟩
 
 /--
-error: certify: no source for the attacker fact KU(~?0) at #2
-  consumed by isend at #2
-  no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
-  add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
-  the leaf is not solved: attacker facts: nothing explains KU(~?0), needed at #2: no step of the leaf concludes it, and no source case solved it
-attack extraction: no trace could be built from this leaf: KU(~0) at #3: KU(~0) is not explained: no source case of the leaf derives it
-path from the goal (5 steps):
-  1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
-  2. K(~?0) consumes KU(~?0) from the state → KU(~?0) at #2
-  3. Secret(~?0) consumes Fr(~?0) from the state
-  4. `origin K` — the step that emitted K(~?0) → isend at #2
-  5. `origin Secret` — the step that emitted Secret(~?0) → R at #0
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(pair(~?5, ~?6), ~?7) is no fresh name, and the leaf sorts it fresh)
+  outside the fragment the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
+attack extraction: no trace could be built from this leaf: the step at #4 (fr): fr cannot fire: its parameter xor(~7, pair(~5, ~6)) is not a fresh name (and none of the other 7 open leaves gives one)
+path from the goal (11 steps):
+  1. open the witness of (∃#1. K(xor(pair(~?5, ~?6), ~?7)) @ #1) → K(xor(pair(~?5, ~?6), ~?7)) @ #2
+  2. K(xor(pair(~?5, ~?6), ~?7)) consumes KU(xor(pair(~?5, ~?6), ~?7)) from the state → KU(xor(pair(~?5, ~?6), ~?7)) at #2
+  3. Secret(xor(pair(~?5, ~?6), ~?7)) consumes Fr(xor(pair(~?5, ~?6), ~?7)) from the state
+  4. `origin K` — the step that emitted K(xor(pair(~?5, ~?6), ~?7)) → isend at #2
+  5. `origin Secret` — the step that emitted Secret(xor(pair(~?5, ~?6), ~?7)) → R at #0
+  6. `chase KU 1` — case-split the sources of KU(xor(pair(~?5, ~?6), ~?7)) → case 1 of 6: coerce at #9
+  7. KU(xor(pair(~?5, ~?6), ~?7)) logged at #3 and #9: one step, #3 = #9 → #3 = #9
+  8. `chase KD` — case-split the sources of KD(xor(pair(~?5, ~?6), ~?7)) → irecv at #10
+  9. `chase Out` — case-split the sources of Out(xor(pair(~?5, ~?6), ~?7)) → case 1 of 2: R at #11
+  10. substitute xor(pair(~?5, ~?6), ~?7) for ?4, which the context defines so
+  11. the chain (#10, 0) ~~> (#9, 0) ends there, or takes a deconstruction step → case 1 of 5
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #3  KU(~?0)
-    ⤷ before #2  [KU(~?0)]
 ■ #4  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
+    actions:  FreshBuiltin(xor(pair(~?5, ~?6), ~?7))
+    ⤷ before #0  [Fr(xor(pair(~?5, ~?6), ~?7)) ?, Fr(~?2) ?, Fr(~?3) ?]
 ■ #6  fr
     actions:  FreshBuiltin(~?2)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
+    ⤷ before #0  [Fr(xor(pair(~?5, ~?6), ~?7)) ?, Fr(~?2) ?, Fr(~?3) ?]
 ■ #8  fr
     actions:  FreshBuiltin(~?3)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
+    ⤷ before #0  [Fr(xor(pair(~?5, ~?6), ~?7)) ?, Fr(~?2) ?, Fr(~?3) ?]
+■ #12  fr
+    actions:  FreshBuiltin(~?5)
+    ⤷ before #11  [Fr(~?5) ?, Fr(~?6) ?, Fr(~?7) ?]
+■ #14  fr
+    actions:  FreshBuiltin(~?6)
+    ⤷ before #11  [Fr(~?5) ?, Fr(~?6) ?, Fr(~?7) ?]
+■ #16  fr
+    actions:  FreshBuiltin(~?7)
+    ⤷ before #11  [Fr(~?5) ?, Fr(~?6) ?, Fr(~?7) ?]
 ■ #0  R
-    consumes: Fr(~?0), Fr(~?2), Fr(~?3)
-    actions:  Secret(~?0)
+    consumes: Fr(xor(pair(~?5, ~?6), ~?7)), Fr(~?2), Fr(~?3)
+    actions:  Secret(xor(pair(~?5, ~?6), ~?7))
+■ #11  R
+    consumes: Fr(~?5), Fr(~?6), Fr(~?7)
+    actions:  Secret(~?5)
+    ⤷ before #10  [Out(xor(pair(~?5, ~?6), ~?7))]
+■ #10  irecv
+    consumes: Out(xor(pair(~?5, ~?6), ~?7))
+    ⤷ before #3  [KD(xor(pair(~?5, ~?6), ~?7))]
+■ #3 = #9  coerce
+    consumes: KD(xor(pair(~?5, ~?6), ~?7))
+    actions:  KU(xor(pair(~?5, ~?6), ~?7))
+    ⤷ before #2  [KU(xor(pair(~?5, ~?6), ~?7))]
 ■ #2  isend
-    consumes: KU(~?0)
-    actions:  K(~?0)
-constraints: (∃#1. K(~?0) @ #1)
-no default sources: the frontend derived none for this model, since the derivation is for models without an equational builtin, and this one has `xor`
+    consumes: KU(xor(pair(~?5, ~?6), ~?7))
+    actions:  K(xor(pair(~?5, ~?6), ~?7))
+constraints: (#10, 0) ~~> (#9, 0); isFresh(xor(pair(~?5, ~?6), ~?7)); (∃#1. K(xor(pair(~?5, ~?6), ~?7)) @ #1)
+7 other open leaves, in the search's order:
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?8, ?9) = xor(pair(~?5, ~?6), ~?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(pair(~?5, ~?6), ~?7))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?8, ?9) = xor(pair(~?5, ~?6), ~?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(pair(~?5, ~?6), ~?7))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(pair(~?5, ~?6), ~?7), ?9) is no fresh name, and the leaf sorts it fresh)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?10, ?11) = xor(xor(pair(~?5, ~?6), ~?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(pair(~?5, ~?6), ~?7), ?9))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?10, ?11) = xor(xor(pair(~?5, ~?6), ~?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(pair(~?5, ~?6), ~?7), ?9))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(pair(~?5, ~?6), ~?7), ?9), ?11) is no fresh name, and the leaf sorts it fresh)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation pair(?12, ?13) = xor(xor(xor(pair(~?5, ~?6), ~?7), ?9), ?11) does not hold once the leaf's definitions are substituted: pair(?12, ?13) ≠ xor(xor(xor(pair(~?5, ~?6), ~?7), ?9), ?11))
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
@@ -199,7 +229,7 @@ constraints: (∃#1. K(?2) @ #1)
   - the chase bound withholds Psk(?13, ?14, ~?6) at #35: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?10, ?11, ~?6) at #30: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk(?10, ?11, ~?6) at #30: facts of its shape were chased 2 times on this path already (chaseBound = 2)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - the last-resort bound withholds KU(h(~?2)) at #29: this path already chased 1 fact through a last-resort source (lastResortBound = 1)
   - the chase bound withholds Psk($?18, $?16, ~?6) at #36: facts of its shape were chased 2 times on this path already (chaseBound = 2)
   - the chase bound withholds Psk($?18, $?16, ?15) at #36: facts of its shape were chased 2 times on this path already (chaseBound = 2)
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
@@ -331,33 +361,28 @@ example : XorPairGap.secret_s := by
   close_suffix
 
 /--
-info: refute: 1 leaf goal(s) remain open — finish with `realize`/`rstep`, or add sources so the chase can close them:
-  1. no source for the attacker fact KU(~?0) at #2
+info: refute: 19 leaf goal(s) remain open — finish with `realize`/`rstep`, or add sources so the chase can close them:
+  1. nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+  2. the chain (#17, 0) ~~> (#9, 0) waits at the message variable ?8: a chain from a variable is unfolded once the variable has a value, as in Tamarin
+  3. the chain (#17, 0) ~~> (#9, 0) waits at the message variable ?9: a chain from a variable is unfolded once the variable has a value, as in Tamarin
+  4. nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+  5. the chain (#21, 0) ~~> (#9, 0) waits at the message variable ?10: a chain from a variable is unfolded once the variable has a value, as in Tamarin
+  6. the chain (#21, 0) ~~> (#9, 0) waits at the message variable ?11: a chain from a variable is unfolded once the variable has a value, as in Tamarin
+  7. nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
+  8. the chain (#25, 0) ~~> (#9, 0) waits at the message variable ?12: a chain from a variable is unfolded once the variable has a value, as in Tamarin
+  9. the chain (#25, 0) ~~> (#9, 0) waits at the message variable ?13: a chain from a variable is unfolded once the variable has a value, as in Tamarin
+  10. the chain-depth bound withholds the chain (#25, 0) ~~> (#9, 0): the chains toward its end took 3 deconstruction steps (chainDepthBound = 3)
+  11. the chain-depth bound withholds the chain (#25, 0) ~~> (#9, 0): the chains toward its end took 3 deconstruction steps (chainDepthBound = 3)
+  12. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#21, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
+  13. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#17, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
+  14. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#10, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
+  15. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(~?0) logged at #3 and #9: one step, #3 = #9
+  16. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the two consumers of Fr(~?0) coincide
+  17. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(xor(?4, ?5)) logged at #3 and #9: one step, #3 = #9
+  18. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(zero()) logged at #3 and #9: one step, #3 = #9
+  19. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(pair(?4, ?5)) logged at #3 and #9: one step, #3 = #9
 ---
-error: close_suffix: the saturation suffix did not reach a contradiction here; no source for the attacker fact KU(~?0) at #2
-  consumed by isend at #2
-  no source refinement matches it, and raw sources are refused for attacker facts (KD regresses without chain goals)
-  add a `SourceRefinement` for it and pass it via `using` (or extend the context so a refinement's guard fires)
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #3  KU(~?0)
-    ⤷ before #2  [KU(~?0)]
-■ #4  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
-■ #6  fr
-    actions:  FreshBuiltin(~?2)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
-■ #8  fr
-    actions:  FreshBuiltin(~?3)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
-■ #0  R
-    consumes: Fr(~?0), Fr(~?2), Fr(~?3)
-    actions:  Secret(~?0)
-■ #2  isend
-    consumes: KU(~?0)
-    actions:  K(~?0)
-constraints: (∃#1. K(~?0) @ #1)
+error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: rewrite KU(?0) along ?0 = xor(pair(~?5, ~?6), ~?7)
 -/
 #guard_msgs in
 set_option maxRecDepth 8000 in

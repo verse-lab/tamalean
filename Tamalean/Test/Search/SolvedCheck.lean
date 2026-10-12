@@ -180,8 +180,9 @@ private def twice : Ctx S := matchedRuleBody registerPsk [(⟨0⟩, mv 0)] 3 ⟨
 #guard failure [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] matches some (.unexplained ..)
 #guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] (explained (.KU (mv 0)) none)
   matches some (.inexact ..)
--- an application whose arguments are derived is constructed from them
-#guard (failure [.observed (.KU (hashP (mv 0))) ⟨0⟩]).isNone
+-- an application of a constructor is a goal, as in Tamarin: a step of its construction rule, or a
+-- `coerce` with a chain, solves it, whether or not its arguments are derived
+#guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩] matches some (.unexplained ..)
 #guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩, isFreshC (mv 0)] matches
   some (.unexplained ..)
 
@@ -240,9 +241,11 @@ private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
   orderFailure registry D (View.of registry ctx cert) ctx (.of registry ctx)
 
 #guard failure decrypted {} matches some (.unexplained ..)
--- the step alone: a `KD` of a variable that nothing constrains, and no move
+-- the step alone: a `KD` of a variable that nothing constrains; the search's one move is the chain
+-- to the step's `KD` premise, which no source abstracts
 #guard orderOf decrypted matches some (.kdOfVariable ..)
-#guard (acceptedMoves registry DefaultSources.sources D decrypted {}).isEmpty
+#guard (acceptedMoves registry DefaultSources.sources D decrypted {}).map
+  (Search.reductionTag ·.1) == ["solvePremise"]
 -- with the variable's `KU` before the step: a move is pending, the logging of that `KU`
 #guard orderOf knownBefore matches some (.unordered (.kuLog ..))
 
@@ -579,8 +582,15 @@ section Raw
 local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]⟩
 
 /--
-error: 1 open leaf
-  1. not solved (attacker facts: nothing explains KU(~?0), needed at #2: no step of the leaf concludes it, and no source case solved it): builds no (KU(~0) at #3: KU(~0) is not explained: no source case of the leaf derives it)
+error: 8 open leaves
+  1. not solved (equations and sorts: xor(pair(~?5, ~?6), ~?7) is no fresh name, and the leaf sorts it fresh): builds no (the step at #4 (fr): fr cannot fire: its parameter xor(~7, pair(~5, ~6)) is not a fresh name)
+  2. not solved (equations and sorts: the equation pair(?8, ?9) = xor(pair(~?5, ~?6), ~?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(pair(~?5, ~?6), ~?7)): builds no (the step at #17 (kd_fst): KD(pair(~8, ~9)) is not explained: no source case of the leaf derives it)
+  3. not solved (equations and sorts: the equation pair(?8, ?9) = xor(pair(~?5, ~?6), ~?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(pair(~?5, ~?6), ~?7)): builds no (the step at #17 (kd_snd): KD(pair(~8, ~9)) is not explained: no source case of the leaf derives it)
+  4. not solved (equations and sorts: xor(xor(pair(~?5, ~?6), ~?7), ?9) is no fresh name, and the leaf sorts it fresh): builds no (the step at #4 (fr): fr cannot fire: its parameter xor(xor(~7, ~9), pair(~5, ~6)) is not a fresh name)
+  5. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(pair(~?5, ~?6), ~?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(pair(~?5, ~?6), ~?7), ?9)): builds no (the step at #21 (kd_fst): KD(pair(~10, ~11)) is not explained: no source case of the leaf derives it)
+  6. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(pair(~?5, ~?6), ~?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(pair(~?5, ~?6), ~?7), ?9)): builds no (the step at #21 (kd_snd): KD(pair(~10, ~11)) is not explained: no source case of the leaf derives it)
+  7. not solved (equations and sorts: xor(xor(xor(pair(~?5, ~?6), ~?7), ?9), ?11) is no fresh name, and the leaf sorts it fresh): builds no (the step at #4 (fr): fr cannot fire: its parameter xor(xor(xor(~7, ~9), ~11), pair(~5, ~6)) is not a fresh name)
+  8. not solved (equations and sorts: the equation pair(?12, ?13) = xor(xor(xor(pair(~?5, ~?6), ~?7), ?9), ?11) does not hold once the leaf's definitions are substituted: pair(?12, ?13) ≠ xor(xor(xor(pair(~?5, ~?6), ~?7), ?9), ?11)): builds no (the step at #25 (kd_fst): KD(pair(~12, ~13)) is not explained: no source case of the leaf derives it)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -612,8 +622,15 @@ example : XorPairGap.secret_s := by
 explains his knowledge of a hash. -/
 
 /--
-error: 1 open leaf
-  1. not solved (attacker facts: nothing explains KU(h(xor(xor(~?2, ?3), ~?1))), needed at #14: no step of the leaf concludes it, and no source case solved it): builds no (KU(h(xor(xor(~1, ~2), ~3))) at #7: KU(~1) is not explained: no source case of the leaf derives it)
+error: 8 open leaves
+  1. not solved (equations and sorts: the equation xor(~?4, ?7) = h(xor(xor(~?2, ?3), ~?1)) does not hold once the leaf's definitions are substituted: xor(~?4, ?7) ≠ h(xor(xor(~?2, ?3), ~?1))): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
+  2. not solved (equations and sorts: the equation pair(?8, ?9) = xor(~?4, ?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(~?4, ?7)): builds no (the step at #26 (kd_fst): KD(pair(~8, ~9)) is not explained: no source case of the leaf derives it)
+  3. not solved (equations and sorts: the equation pair(?8, ?9) = xor(~?4, ?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(~?4, ?7)): builds no (the step at #26 (kd_snd): KD(pair(~8, ~9)) is not explained: no source case of the leaf derives it)
+  4. not solved (equations and sorts: the equation xor(xor(~?4, ?7), ?9) = h(xor(xor(~?2, ?3), ~?1)) does not hold once the leaf's definitions are substituted: xor(xor(~?4, ?7), ?9) ≠ h(xor(xor(~?2, ?3), ~?1))): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
+  5. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?4, ?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?4, ?7), ?9)): builds no (the step at #30 (kd_fst): KD(pair(~10, ~11)) is not explained: no source case of the leaf derives it)
+  6. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?4, ?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?4, ?7), ?9)): builds no (the step at #30 (kd_snd): KD(pair(~10, ~11)) is not explained: no source case of the leaf derives it)
+  7. not solved (attacker facts: the chain from conclusion 0 at #30 to premise 0 at #16 is open: it has not ended, it was not unfolded, and it starts at no message variable): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
+  8. not solved (attacker facts: the chain from conclusion 0 at #30 to premise 0 at #16 is open: it has not ended, it was not unfolded, and it starts at no message variable): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -624,7 +641,8 @@ example : Properties.noninjectiveagreementREADER := by
 end Tamalean.Test.Search.SolvedCheck.Xor
 
 /-! `Tamalean/Test/Spthy/MinimalSpthy.lean`: the model read from `minimal.spthy`, on the raw
-sources alone. -/
+sources alone, where the search proves the lemma: it solves the attacker's knowledge by the rules
+and by chains. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Raw
 
@@ -635,9 +653,7 @@ set_option maxRecDepth 8000
 local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.registry := ⟨[]⟩
 
 /--
-error: 1 open leaf
-  1. not solved (attacker facts: nothing explains KU(senc(pair($1, ?4), ~?9)), needed at #5: no step of the leaf concludes it, and no source case solved it): builds no (KU(senc(pair($1, ~4), ~9)) at #6: KU(~9) is not explained: no source case of the leaf derives it)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+error: solved_table: the search finds a plan
 -/
 #guard_msgs in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
@@ -742,7 +758,10 @@ a premise not yet chased, a universal not yet instantiated, two steps not yet me
 fuel value from 0 to 26 is one search.  The lemmas that hold have no trace that violates them,
 so none of their leaves may be solved: nonce secrecy, with and without a seeded lemma, and the
 initiator's injective agreement.  The false ones have solved leaves from the fuel at which the
-search first completes one, and at every fuel the solved leaves are those with a trace. -/
+search first completes one, and every solved leaf has a trace.  A leaf with a trace may be one
+the check rejects: at fuel 12 to 14 of nonce secrecy without its escape, a leaf whose attacker
+knows a hash of a name he derives, which the construction builds by the hash's construction rule
+and which the check, as Tamarin, takes for a goal that no step of the leaf solves. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Sweep
 
@@ -805,12 +824,12 @@ error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 4 to 7: 2 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 8 to 10: 4 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 11: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 12: 6 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 13 to 14: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 12: 6 open, 1 solved, 2 with a trace, 1 of them rejected
+  fuel 13 to 14: 5 open, 1 solved, 2 with a trace, 1 of them rejected
   fuel 15 to 16: 7 open, 2 solved, 2 with a trace, 0 of them rejected
   fuel 17 to 18: 6 open, 2 solved, 2 with a trace, 0 of them rejected
   fuel 19 to 26: 7 open, 2 solved, 2 with a trace, 0 of them rejected
-in all: 126 open leaves, 31 solved, 31 with a trace, 0 of them rejected by the check
+in all: 126 open leaves, 28 solved, 31 with a trace, 3 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

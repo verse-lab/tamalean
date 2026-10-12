@@ -25,6 +25,9 @@ On the three models of `KdChains.lean`, by the kernel:
   realizes the case of `solvePremise` and the case of `chainStep` for `kd_adec`, under valuations
   and a provider assignment written by hand (`Witness.realizesB`, which walks a chain back along
   the provider assignment), and not with the chain's start at the reception of the key;
+* **`certify`** on the four models without sources: it proves `secret` of `chain_wrapped.spthy`
+  and of `chain_aenc.spthy` and, as `certify_all_traces`, `got_origin`; it finds the attacks on
+  `secret_no_escape` and on `secret` of `deep.spthy`, and the witness of `secret_reachable`;
 * **the three hand plans of `KdChains.lean` restated** with chains between positions: `secret` of
   `chain_wrapped.spthy` and of `chain_aenc.spthy` over non-redundant traces, `got_origin` of
   `chain_origin.spthy` over every trace, with the same cases and the same open leaves; the
@@ -250,10 +253,10 @@ private def seed : Ctx S :=
   [.formula (.atom true (.action (.ProtoAction .Secret [mv 0]) ⟨0⟩)),
    .formula (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))]
 
--- Given its explicit leaves, the plan leaves the one leaf of `pub` that no closer of the search
--- closes, as the plan on terms.
+-- Given its explicit leaves, a closer of the search closes each, the leaf of `pub` too, a name
+-- sorted fresh and public (`Search.sortConflict`).
 #guard (Search.leafPlanData registry refs D seed secretPlan true).toOption.map
-  (fun d => (d.reasons.filter (·.isNone)).length) == some 1
+  (fun d => (d.reasons.filter (·.isNone)).length) == some 0
 
 /-- The case `k` of the reduction `r` at `ctx`. -/
 private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
@@ -287,6 +290,20 @@ private def wrapBranch : Ctx S :=
 chain is. -/
 example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
     matches some (.openChainAt ..)) = true := by decide +kernel
+
+/-! ## `certify` -/
+
+set_option maxRecDepth 8000 in
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` proves `secret`**: the attacker's `KU(~s)` has no source, so the search solves it
+by the rules (`producer`), the `KD` premise of the `coerce` by a chain (`solvePremise`), the
+receiving node's output by an edge, and unfolds the chain (`chainStep`). -/
+theorem secret_certified : Lemmas.secret := by
+  certify
 
 end ChainWrapped
 
@@ -429,6 +446,24 @@ Lean's context, as for the plan on terms. -/
 theorem secret : Lemmas.secret := by
   check_open secretPlan
 
+set_option maxRecDepth 8000 in
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 77 nodes, 35 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` proves `secret`**, with a second chain for the attacker's `KU` of the long-term
+key, which decrypts the secret. -/
+theorem secret_certified : Lemmas.secret := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- **`certify` finds the attack on `secret_no_escape`**, which Tamarin 1.8.0 finds too (5
+steps there): the key is revealed, received and coerced, the ciphertext received and decrypted.
+The kernel checks the trace. -/
+theorem secret_no_escape_false : ¬ Lemmas.secret_no_escape := by
+  certify
+
 end ChainAenc
 
 namespace ChainOrigin
@@ -471,7 +506,37 @@ theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
   run_tac enterSeedOverEveryTrace
   close_over_every_trace gotOriginPlan
 
+set_option tamalean.certifyStats true in
+/--
+info: certify_all_traces: plan of 9 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+-/
+#guard_msgs in
+/-- **`certify_all_traces` proves it**: its search unfolds the chains too, over every trace, with
+the registry's evidence and no criteria. -/
+theorem got_origin_certified : ModuloTheory.Holds registry gotOriginFormula := by
+  certify_all_traces
+
 end ChainOrigin
+
+namespace Deep
+
+open Tamalean.Test.Spthy.DeepDestructors.Deep
+
+set_option maxRecDepth 8000 in
+/-- **`certify` finds the attack on `secret`** of `deep.spthy`, whose equation's right-hand side
+sits two levels below its carrier: the attacker receives `g(~s)`, builds `enc(g(~s), ~k')` with a
+key of his own and decrypts it (`kd_0_0_dec_enc`, a chain of one step).  Tamarin 1.8.0 falsifies
+it (3 steps). -/
+theorem secret_false_certified : ¬ Lemmas.secret := by
+  certify
+
+set_option maxRecDepth 8000 in
+/-- **`certify` proves `secret_reachable`** by the trace of that attack, which the kernel checks;
+Tamarin 1.8.0 verifies it (3 steps). -/
+theorem secret_reachable_certified : Lemmas.secret_reachable := by
+  certify
+
+end Deep
 
 /-! ## In Lean's context -/
 
