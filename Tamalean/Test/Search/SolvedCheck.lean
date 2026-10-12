@@ -630,7 +630,7 @@ error: 8 open leaves
   5. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?4, ?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?4, ?7), ?9)): builds no (the step at #30 (kd_fst): KD(pair(~10, ~11)) is not explained: no source case of the leaf derives it)
   6. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?4, ?7), ?9) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?4, ?7), ?9)): builds no (the step at #30 (kd_snd): KD(pair(~10, ~11)) is not explained: no source case of the leaf derives it)
   7. not solved (attacker facts: the chain from conclusion 0 at #30 to premise 0 at #16 is open: it has not ended, it was not unfolded, and it starts at no message variable): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
-  8. not solved (attacker facts: the chain from conclusion 0 at #30 to premise 0 at #16 is open: it has not ended, it was not unfolded, and it starts at no message variable): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
+  8. not solved (equations and sorts: the equation xor(~?6, ?9) = h(xor(xor(~?2, ?3), ~?1)) does not hold once the leaf's definitions are substituted: xor(~?6, ?9) ≠ h(xor(xor(~?2, ?3), ~?1))): builds no (the step at #16 (coerce): KD(h(xor(xor(~1, ~2), ~3))) is not explained: no source case of the leaf derives it)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in

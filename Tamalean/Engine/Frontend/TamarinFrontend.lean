@@ -994,6 +994,12 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
   condition on the `KU` of a union (`{registry}UnionElements`, from `union?`: the union symbol
   and the carrier's law for it, `unionProofs`): the elements of a union are known before it.  The
   criteria are then `Builtin.unionCriteria`, the built-in ones with it on top.
+* For every model with normal construction (one over Diffie-Hellman or xor) that passes its
+  requirements, deconstruction at the first argument of a commutative symbol
+  (`{registry}Commutative`): no step of the deconstruction rule at the second argument of
+  `mult` or `⊕`, which does what the rule at the first does.  The criteria are then
+  `Builtin.withCommutative`, the built-in ones with it on top, and the evidence is that of the
+  built-in ones (`ReductionEvidence.extend`).
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
@@ -1061,8 +1067,19 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
         else pure false
     | none => pure false
   let unionArgs := s!"{registry} [{head}] {(union?.map (·.1)).getD ""} {unionName}"
+  -- Deconstruction at the first argument of a commutative symbol sits on the built-in criteria
+  -- of a model whose constructions cancel, which is what a model over Diffie-Hellman or xor has.
+  let commName := s!"{registry}Commutative"
+  let comm ← if normal && !union then
+      tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"theorem {commName} : Tamalean.Core.CommutativeDeconstruction.Requirements {registry} :=\n" ++
+        "  ⟨by decide +kernel⟩")
+    else pure false
   emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
     (if union then s!"  criteria := Tamalean.Core.Builtin.unionCriteria {unionArgs}"
+      else if comm then
+        s!"  criteria := Tamalean.Core.Builtin.withCommutative {registry} [{head}]{opts} " ++
+          s!"(hc := {commName})"
       else s!"  criteria := Tamalean.Core.Builtin.criteria {registry} [{head}]{opts}"))
   let (evidence, sound) :=
     if union then
@@ -1078,6 +1095,12 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     else
       (s!"Tamalean.Core.Builtin.mergeEvidence {registry} [{head}] {merges}{opts}",
         s!"Tamalean.Core.Builtin.mergeEvidence_sound {registry} [{head}] {merges}{opts}")
+  -- The criterion on top enables no reduction: the evidence of the criteria below it extends.
+  let (evidence, sound) := if comm then
+      (s!"Tamalean.Core.Refutation.Checker.ReductionEvidence.extend (e := {evidence})",
+        s!"Tamalean.Core.Refutation.Checker.ReductionEvidence.extend_sound (e := {evidence}) " ++
+          s!"(h := {sound})")
+    else (evidence, sound)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidence " ++
     s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidenceSound " ++
