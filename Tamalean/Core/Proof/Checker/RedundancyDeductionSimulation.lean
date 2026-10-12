@@ -16,9 +16,10 @@ states of the new run cannot offer every fact of the original's: a step such as
 `d_exp_0(~h, ~y)` on a received `~h` concludes `KD(~h^~y)`, which no trace that meets the
 criterion concludes; its counterpart has `KU(~h^~y)`.
 
-* **The elimination** (`NormalDeduction.eliminate`): a fold over the trace that keeps the new
-  trace built so far.  Each step is answered by a block (`answer`), appended without the steps
-  that would derive known knowledge again (`appendNew`):
+* **The elimination** (`NormalDeduction.eliminate`; as a function of the theory symbols and
+  the closure's block alone, `eliminateWith`): a fold over the trace that keeps the new trace
+  built so far.  Each step is answered by a block (`answer`), appended without the steps that
+  would derive known knowledge again (`appendNew`):
   - a step whose conclusions are known knowledge and that logs only `KU` (`skippable`: a
     `coerce`, an equality check, any derivation of what is known): nothing;
   - a construction or a deconstruction at a theory symbol, at any argument, admitted or not:
@@ -256,15 +257,16 @@ end Answer
 
 namespace NormalDeduction
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
-
-/-- **What answers a step of the original trace**, from the new run `acc` built so far. -/
-def answer (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
+/-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
+theory symbols `inT` and the block of the theory's closure.  Data: it is defined for every
+registry, and is the answer `answer_spec` is about for a registry with the requirements. -/
+def answerWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+    (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
+    (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if skippable registry acc st then []
   else
-    match theorySymbol? hr.deduction.inT st with
-    | some g =>
-        hr.closure.block acc g ((constructionArgs st.valuation g).map registry.theory.normTerm)
+    match theorySymbol? inT st with
+    | some g => block acc g ((constructionArgs st.valuation g).map registry.theory.normTerm)
     | none =>
         match destruction? st.lawfulRule.rule with
         | some (c, _, _) =>
@@ -273,16 +275,29 @@ def answer (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
             else []
         | none => coerceMissing registry acc st ++ [st]
 
-/-- **The elimination**: a fold over the trace that keeps the new trace built so far.  Each
-step's answer is appended without the steps that would derive known knowledge again. -/
+/-- **The elimination, as a function**: a fold over the trace that keeps the new trace built so
+far.  Each step's answer is appended without the steps that would derive known knowledge
+again. -/
+def eliminateWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+    (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
+    (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  dt.foldl (fun acc st => appendNew acc (answerWith registry inT block acc st)) []
+
+variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+
+/-- What answers a step, for a registry with the requirements. -/
+def answer (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
+  answerWith registry hr.deduction.inT hr.closure.block acc st
+
+/-- **The elimination** of a registry with the requirements. -/
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
-  dt.foldl (fun acc st => appendNew acc (answer hr acc st)) []
+  eliminateWith registry hr.deduction.inT hr.closure.block dt
 
 @[simp] theorem eliminate_nil : eliminate hr [] = [] := rfl
 
 theorem eliminate_snoc (dt : GDetailedTrace Sig) (st : GStep Sig) :
     eliminate hr (dt ++ [st]) = appendNew (eliminate hr dt) (answer hr (eliminate hr dt) st) := by
-  simp [eliminate, List.foldl_append]
+  simp [eliminate, eliminateWith, answer, List.foldl_append]
 
 section Spec
 
@@ -329,7 +344,7 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
         GDetailedTrace.kuFreeLabels ([] : GDetailedTrace Sig) = GDetailedTrace.kuFreeLabels [st] :=
     fun hlab hconc => ⟨t, .refl t, ha.of_known_conclusions hst (.refl t) hconc, by simpa using hcrit,
       (GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab).symm⟩
-  unfold answer
+  unfold answer answerWith
   by_cases hskip : skippable registry acc st = true
   · rw [ite_eq_left hskip]
     obtain ⟨hlab, hconc⟩ := (skippable_iff hth).mp hskip

@@ -61,6 +61,137 @@ def prodOf (T : GTheory Sig) (mult : Sig.FunSym) (x : Sig.GTerm) : List Sig.GTer
   | [] => x
   | p :: ps => prodOf T mult (T.normTerm (.func mult [x, p])) ps
 
+/-- **The five symbols of the DH group are constructors**: what the attacker's steps at them
+need, to be steps of the default attacker's rules. -/
+structure Constructors (S : Symbols Sig.toGTermSignature) : Prop where
+  exp : Sig.isDestructor S.exp = false
+  mult : Sig.isDestructor S.mult = false
+  inv : Sig.isDestructor S.inv = false
+  one : Sig.isDestructor S.one = false
+  neutral : Sig.isDestructor S.neutral = false
+
+/-! ## The blocks
+
+The steps the closures emit, as functions of the run so far: data, which the kernel evaluates
+in the criterion's elimination.  They are defined for every registry over the five symbols;
+what they do is proved below for the registries with the requirements. -/
+
+section Blocks
+
+variable (registry : GRuleRegistry Sig) {S : Symbols Sig.toGTermSignature} (K : Constructors S)
+
+/-- `ku_mult(a, b)`. -/
+def kuMult (a b : Sig.GTerm) : GStep Sig := kuStep registry S.mult K.mult [a, b]
+
+/-- `ku_inv(a)`. -/
+def kuInv (a : Sig.GTerm) : GStep Sig := kuStep registry S.inv K.inv [a]
+
+/-- `ku_exp(b, x)`. -/
+def kuExp (b x : Sig.GTerm) : GStep Sig := kuStep registry S.exp K.exp [b, x]
+
+/-- `ku_one`. -/
+def kuOne : GStep Sig := kuStep registry S.one K.one []
+
+/-- `ku_DH_neutral`. -/
+def kuNeutral : GStep Sig := kuStep registry S.neutral K.neutral []
+
+/-- `d_exp_0(b, x)`: from `KD b` and `KU x`. -/
+def dExp (b x : Sig.GTerm) : GStep Sig :=
+  deconstructionStep registry S.exp 0 K.exp [b, x]
+
+/-- `d_inv_0(a)`: from `KD a`. -/
+def dInv (a : Sig.GTerm) : GStep Sig := deconstructionStep registry S.inv 0 K.inv [a]
+
+/-- **The steps that make an atom known by construction**: none where `KU` of it is concluded;
+a `coerce` where `KD` of it is; `d_inv_0` and a `coerce` where `KD` of its inverse is. -/
+def atomBlock (cur : GDetailedTrace Sig) (u : Sig.GTerm) : GDetailedTrace Sig :=
+  if kuConcludedIn cur u then []
+  else if kdConcludedIn cur u then [coerceStep registry u]
+  else if kdConcludedIn cur (.func S.inv [u]) then
+    [dInv registry K (.func S.inv [u]), coerceStep registry u]
+  else []
+
+/-- The steps that make a list of atoms known by construction, one after the other. -/
+def atomsBlock (cur : GDetailedTrace Sig) : List Sig.GTerm → GDetailedTrace Sig
+  | [] => []
+  | u :: us =>
+      atomBlock registry K cur u ++ atomsBlock (cur ++ atomBlock registry K cur u) us
+
+/-- The `ku_mult` steps that multiply the atoms `ps` onto `x`, one by one. -/
+def prodSteps (x : Sig.GTerm) : List Sig.GTerm → GDetailedTrace Sig
+  | [] => []
+  | p :: ps =>
+      kuMult registry K x p :: prodSteps (registry.theory.normTerm (.func S.mult [x, p])) ps
+
+/-- **The steps that build a group normal form from its atoms**: `ku_one` for the empty bag;
+the numerator and the denominator as products, the inverse of the denominator's, and the
+product of the two. -/
+def bagSteps (P Q : List Sig.GTerm) : GDetailedTrace Sig :=
+  match P, Q with
+  | [], [] => [kuOne registry K]
+  | p :: ps, [] => prodSteps registry K p ps
+  | [], q :: qs =>
+      prodSteps registry K q qs ++ [kuInv registry K (prodOf registry.theory S.mult q qs)]
+  | p :: ps, q :: qs =>
+      prodSteps registry K p ps ++ (prodSteps registry K q qs ++
+        [kuInv registry K (prodOf registry.theory S.mult q qs),
+          kuMult registry K (prodOf registry.theory S.mult p ps)
+            (registry.theory.normTerm (.func S.inv [prodOf registry.theory S.mult q qs]))])
+
+/-- **The block that makes a group normal form known by construction**: its atoms, then the
+normal form from them. -/
+def groupBlock (cur : GDetailedTrace Sig) (r : Sig.GTerm) : GDetailedTrace Sig :=
+  atomsBlock registry K cur ((gflat S.mult S.inv S.one r).1 ++ (gflat S.mult S.inv S.one r).2) ++
+    bagSteps registry K (gflat S.mult S.inv S.one r).1 (gflat S.mult S.inv S.one r).2
+
+/-- **The block that makes `b^x` known**, for a base and an exponent that are known:
+
+* `b = q^w` with `KD(q^w)` concluded by no exponentiation: `d_exp_0(q^w, x)`;
+* `b = q^w` with `KD(q^w)` concluded by `d_exp_0(c, f)`: the exponent `(f*x)↓`, then
+  `d_exp_0(c, (f*x)↓)`;
+* `b = q^w` known only by construction: the exponent `(w*x)↓`, then `ku_exp(q, (w*x)↓)`;
+* `b` no exponentiation: `ku_exp(b, x)`. -/
+def expBlock (acc : GDetailedTrace Sig) (b x : Sig.GTerm) : GDetailedTrace Sig :=
+  match b with
+  | .func g [q, w] =>
+      if g = S.exp then
+        if kdConcludedIn acc b then
+          match acc.find? (fun a =>
+              decide (a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0) &&
+                decide (GFact.KD b ∈ a.conclusion)) with
+          | none => coerceTo registry acc x ++ [dExp registry K b x]
+          | some a =>
+              groupBlock registry K acc (registry.theory.normTerm (.func S.mult
+                  [registry.theory.normTerm (a.valuation ⟨1⟩), x])) ++
+                [dExp registry K (registry.theory.normTerm (a.valuation ⟨0⟩))
+                  (registry.theory.normTerm (.func S.mult
+                    [registry.theory.normTerm (a.valuation ⟨1⟩), x]))]
+        else
+          groupBlock registry K acc (registry.theory.normTerm (.func S.mult [w, x])) ++
+            [kuExp registry K q (registry.theory.normTerm (.func S.mult [w, x]))]
+      else coerceTo registry acc b ++ (coerceTo registry acc x ++ [kuExp registry K b x])
+  | _ => coerceTo registry acc b ++ (coerceTo registry acc x ++ [kuExp registry K b x])
+
+/-- **The block of the closure**, by the symbol: the group normal form at `mult` and `inv`, the
+exponentiation at `exp`, the construction of a constant. -/
+def closureBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) :
+    GDetailedTrace Sig :=
+  match args with
+  | [a, b] =>
+      if g = S.mult then groupBlock registry K acc (registry.theory.normTerm (.func S.mult [a, b]))
+      else if g = S.exp then expBlock registry K acc a b
+      else []
+  | [a] =>
+      if g = S.inv then groupBlock registry K acc (registry.theory.normTerm (.func S.inv [a]))
+      else []
+  | [] =>
+      if g = S.one then [kuOne registry K]
+      else if g = S.neutral then [kuNeutral registry K]
+      else []
+  | _ => []
+
+end Blocks
+
 namespace DeductionRequirements
 
 variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
@@ -87,34 +218,18 @@ theorem neutral_constructor : Sig.isDestructor S.neutral = false :=
   C.normal.not_destructor C.ok.neutral
 
 include C in
+/-- The five symbols are constructors. -/
+theorem constructors : Constructors S :=
+  ⟨C.exp_constructor, C.mult_constructor, C.inv_constructor, C.one_constructor,
+    C.neutral_constructor⟩
+
+include C in
 theorem kuApply_mem {g : Sig.FunSym} (hg : Sig.isDestructor g = false) :
     AttackerRules.kuApply Sig g hg ∈ registry.rules := by
   obtain ⟨axioms, ps, thys, hs⟩ := C.normal.split
   exact kuApply_mem_of_split hs hg
 
 /-! ## The steps, and what each extends -/
-
-/-- `ku_mult(a, b)`. -/
-def kuMult (a b : Sig.GTerm) : GStep Sig := kuStep registry S.mult C.mult_constructor [a, b]
-
-/-- `ku_inv(a)`. -/
-def kuInv (a : Sig.GTerm) : GStep Sig := kuStep registry S.inv C.inv_constructor [a]
-
-/-- `ku_exp(b, x)`. -/
-def kuExp (b x : Sig.GTerm) : GStep Sig := kuStep registry S.exp C.exp_constructor [b, x]
-
-/-- `ku_one`. -/
-def kuOne : GStep Sig := kuStep registry S.one C.one_constructor []
-
-/-- `ku_DH_neutral`. -/
-def kuNeutral : GStep Sig := kuStep registry S.neutral C.neutral_constructor []
-
-/-- `d_exp_0(b, x)`: from `KD b` and `KU x`. -/
-def dExp (b x : Sig.GTerm) : GStep Sig :=
-  deconstructionStep registry S.exp 0 C.exp_constructor [b, x]
-
-/-- `d_inv_0(a)`: from `KD a`. -/
-def dInv (a : Sig.GTerm) : GStep Sig := deconstructionStep registry S.inv 0 C.inv_constructor [a]
 
 /-- **The block extends the run without an exponentiation deconstruction**: what the closure at
 `mult` and `inv` emits, so that an exponentiation after it follows none of its steps. -/
@@ -162,7 +277,7 @@ theorem kuMult_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     (ha : registry.theory.normTerm a = a) (hb : registry.theory.normTerm b = b)
     (hKa : GFact.KU a ∈ t.persistent) (hKb : GFact.KU b ∈ t.persistent)
     (hn : multNormal S a b = true) :
-    ∃ t', C.Builds cur t [C.kuMult a b] t' ∧
+    ∃ t', C.Builds cur t [kuMult registry C.constructors a b] t' ∧
       GFact.KU (gmul S.mult S.inv S.one a b) ∈ t'.persistent := by
   obtain ⟨t', ext, hKU⟩ := Extends.construction (D := C.tests) (C.kuApply_mem C.mult_constructor)
     hcrit (args := [a, b]) (by simp [C.ok.arity_mult])
@@ -184,7 +299,7 @@ theorem kuInv_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     (hcrit : normalDeduction C.tests cur) {a : Sig.GTerm}
     (ha : registry.theory.normTerm a = a) (hKa : GFact.KU a ∈ t.persistent)
     (hn : invNormal S a = true) :
-    ∃ t', C.Builds cur t [C.kuInv a] t' ∧
+    ∃ t', C.Builds cur t [kuInv registry C.constructors a] t' ∧
       GFact.KU (registry.theory.normTerm (.func S.inv [a])) ∈ t'.persistent := by
   obtain ⟨t', ext, hKU⟩ := Extends.construction (D := C.tests) (C.kuApply_mem C.inv_constructor)
     hcrit (args := [a]) (by simp [C.ok.arity_inv])
@@ -214,7 +329,7 @@ theorem kuExp_extends {cur : GDetailedTrace Sig} {t : GState Sig}
     (hb : registry.theory.normTerm b = b) (hx : registry.theory.normTerm x = x)
     (hKb : GFact.KU b ∈ t.persistent) (hKx : GFact.KU x ∈ t.persistent)
     (hn : expNormal S b x = true) :
-    ∃ t', Extends registry C.tests cur t [C.kuExp b x] t' ∧
+    ∃ t', Extends registry C.tests cur t [kuExp registry C.constructors b x] t' ∧
       GFact.KU (registry.theory.normTerm (.func S.exp [b, x])) ∈ t'.persistent :=
   Extends.construction (D := C.tests) (C.kuApply_mem C.exp_constructor)
     hcrit (args := [b, x]) (by simp [C.ok.arity_exp])
@@ -234,7 +349,7 @@ theorem dInv_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     (hcrit : normalDeduction C.tests cur) {a : Sig.GTerm}
     (ha : registry.theory.normTerm a = a) (hKD : GFact.KD a ∈ t.persistent)
     (hinv : isInv S a = true) :
-    ∃ t', C.Builds cur t [C.dInv a] t' ∧
+    ∃ t', C.Builds cur t [dInv registry C.constructors a] t' ∧
       GFact.KD (registry.theory.normTerm (.func S.inv [a])) ∈ t'.persistent := by
   have hi : 0 < Sig.funArity S.inv := by rw [C.ok.arity_inv]; exact Nat.one_pos
   obtain ⟨t', ext, hK⟩ := Extends.deconstruction (D := C.tests)
@@ -261,7 +376,7 @@ theorem dExp_extends {cur : GDetailedTrace Sig} {t : GState Sig}
     (hexp : isExp S b = true)
     (hsingle : ∀ a ∈ cur, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 →
       GFact.KD b ∉ a.conclusion) :
-    ∃ t', Extends registry C.tests cur t [C.dExp b x] t' ∧
+    ∃ t', Extends registry C.tests cur t [dExp registry C.constructors b x] t' ∧
       GFact.KD (registry.theory.normTerm (.func S.exp [b, x])) ∈ t'.persistent := by
   have hi : 0 < Sig.funArity S.exp := by rw [C.ok.arity_exp]; exact Nat.two_pos
   refine Extends.deconstruction (D := C.tests)
@@ -383,15 +498,6 @@ theorem exp_built {cur : GDetailedTrace Sig} {t : GState Sig}
 
 /-! ## The closure at `mult` and `inv` -/
 
-/-- **The steps that make an atom known by construction**: none where `KU` of it is concluded;
-a `coerce` where `KD` of it is; `d_inv_0` and a `coerce` where `KD` of its inverse is. -/
-def atomBlock (cur : GDetailedTrace Sig) (u : Sig.GTerm) : GDetailedTrace Sig :=
-  if kuConcludedIn cur u then []
-  else if kdConcludedIn cur u then [coerceStep registry u]
-  else if kdConcludedIn cur (.func S.inv [u]) then
-    [C.dInv (.func S.inv [u]), coerceStep registry u]
-  else []
-
 include C in
 /-- The inverse of the inverse of an atom is the atom. -/
 theorem inv_inv_atom {u : Sig.GTerm} (hu : IsGAtom S.mult S.inv S.one u)
@@ -404,7 +510,7 @@ theorem inv_inv_atom {u : Sig.GTerm} (hu : IsGAtom S.mult S.inv S.one u)
 theorem atomBlock_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     (hcur : GSteps registry initialState cur t) (hcrit : normalDeduction C.tests cur)
     {u : Sig.GTerm} (hu : IsGAtom S.mult S.inv S.one u) (hk : KnownUpToInverse S t u) :
-    ∃ t', C.Builds cur t (C.atomBlock cur u) t' ∧ GFact.KU u ∈ t'.persistent := by
+    ∃ t', C.Builds cur t (atomBlock registry C.constructors cur u) t' ∧ GFact.KU u ∈ t'.persistent := by
   unfold atomBlock
   by_cases h₁ : kuConcludedIn cur u = true
   · rw [ite_eq_left h₁]
@@ -433,15 +539,10 @@ theorem atomBlock_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     · exact h₁ ((ku_mem_iff hcur).mp (C.inv_built hcur hcrit hk hkd))
     · exact hkd hk
 
-/-- The steps that make a list of atoms known by construction, one after the other. -/
-def atomsBlock (cur : GDetailedTrace Sig) : List Sig.GTerm → GDetailedTrace Sig
-  | [] => []
-  | u :: us => C.atomBlock cur u ++ atomsBlock (cur ++ C.atomBlock cur u) us
-
 theorem atomsBlock_builds : ∀ (us : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
     GSteps registry initialState cur t → normalDeduction C.tests cur →
     (∀ u ∈ us, IsGAtom S.mult S.inv S.one u ∧ KnownUpToInverse S t u) →
-    ∃ t', C.Builds cur t (C.atomsBlock cur us) t' ∧ ∀ u ∈ us, GFact.KU u ∈ t'.persistent
+    ∃ t', C.Builds cur t (atomsBlock registry C.constructors cur us) t' ∧ ∀ u ∈ us, GFact.KU u ∈ t'.persistent
   | [], _, t, _, hcrit, _ => ⟨t, Builds.refl hcrit t, by simp⟩
   | u :: us, cur, t, hcur, hcrit, hus => by
       obtain ⟨t₁, b₁, hKU⟩ := C.atomBlock_builds hcur hcrit (hus u (List.mem_cons_self ..)).1
@@ -453,11 +554,6 @@ theorem atomsBlock_builds : ∀ (us : List Sig.GTerm) {cur : GDetailedTrace Sig}
       rcases List.mem_cons.mp hv with rfl | hv
       · exact b₂.ext.le.2 hKU
       · exact hall v hv
-
-/-- The `ku_mult` steps that multiply the atoms `ps` onto `x`, one by one. -/
-def prodSteps (x : Sig.GTerm) : List Sig.GTerm → GDetailedTrace Sig
-  | [] => []
-  | p :: ps => C.kuMult x p :: prodSteps (registry.theory.normTerm (.func S.mult [x, p])) ps
 
 omit C in
 /-- A normal form with an atom in its bag is not `one`. -/
@@ -476,7 +572,7 @@ theorem prodSteps_builds : ∀ (ps : List Sig.GTerm) {cur : GDetailedTrace Sig} 
     registry.theory.normTerm x = x → (gflat S.mult S.inv S.one x).1.Perm L → L ≠ [] →
     (gflat S.mult S.inv S.one x).2 = [] → GFact.KU x ∈ t.persistent →
     (∀ p ∈ ps, IsGAtom S.mult S.inv S.one p ∧ GFact.KU p ∈ t.persistent) →
-    ∃ t', C.Builds cur t (C.prodSteps x ps) t' ∧ GFact.KU (prodOf registry.theory S.mult x ps) ∈ t'.persistent ∧
+    ∃ t', C.Builds cur t (prodSteps registry C.constructors x ps) t' ∧ GFact.KU (prodOf registry.theory S.mult x ps) ∈ t'.persistent ∧
       registry.theory.normTerm (prodOf registry.theory S.mult x ps) = prodOf registry.theory S.mult x ps ∧
       (gflat S.mult S.inv S.one (prodOf registry.theory S.mult x ps)).1.Perm (L ++ ps) ∧
       (gflat S.mult S.inv S.one (prodOf registry.theory S.mult x ps)).2 = []
@@ -503,25 +599,12 @@ theorem prodSteps_builds : ∀ (ps : List Sig.GTerm) {cur : GDetailedTrace Sig} 
       simp only [prodSteps, prodOf, hx']
       exact ⟨t₂, b₁.trans b₂, hKU₂, hnorm, by simpa using hperm₂, hden⟩
 
-/-- **The steps that build a group normal form from its atoms**: `ku_one` for the empty bag;
-the numerator and the denominator as products, the inverse of the denominator's, and the
-product of the two. -/
-def bagSteps (P Q : List Sig.GTerm) : GDetailedTrace Sig :=
-  match P, Q with
-  | [], [] => [C.kuOne]
-  | p :: ps, [] => C.prodSteps p ps
-  | [], q :: qs => C.prodSteps q qs ++ [C.kuInv (prodOf registry.theory S.mult q qs)]
-  | p :: ps, q :: qs =>
-      C.prodSteps p ps ++ (C.prodSteps q qs ++
-        [C.kuInv (prodOf registry.theory S.mult q qs),
-          C.kuMult (prodOf registry.theory S.mult p ps) (registry.theory.normTerm (.func S.inv [prodOf registry.theory S.mult q qs]))])
-
 /-- The product of a nonempty list of atoms known by construction. -/
 theorem prod_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     (hcur : GSteps registry initialState cur t) (hcrit : normalDeduction C.tests cur)
     {p : Sig.GTerm} {ps : List Sig.GTerm}
     (hatoms : ∀ u ∈ p :: ps, IsGAtom S.mult S.inv S.one u ∧ GFact.KU u ∈ t.persistent) :
-    ∃ t', C.Builds cur t (C.prodSteps p ps) t' ∧ GFact.KU (prodOf registry.theory S.mult p ps) ∈ t'.persistent ∧
+    ∃ t', C.Builds cur t (prodSteps registry C.constructors p ps) t' ∧ GFact.KU (prodOf registry.theory S.mult p ps) ∈ t'.persistent ∧
       registry.theory.normTerm (prodOf registry.theory S.mult p ps) = prodOf registry.theory S.mult p ps ∧
       (gflat S.mult S.inv S.one (prodOf registry.theory S.mult p ps)).1.Perm (p :: ps) ∧
       (gflat S.mult S.inv S.one (prodOf registry.theory S.mult p ps)).2 = [] := by
@@ -553,7 +636,7 @@ theorem bagSteps_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     {r : Sig.GTerm} (hr : registry.theory.normTerm r = r) {P Q : List Sig.GTerm}
     (hX : gflat S.mult S.inv S.one r = (P, Q))
     (hKU : ∀ u ∈ P ++ Q, GFact.KU u ∈ t.persistent) :
-    ∃ t', C.Builds cur t (C.bagSteps P Q) t' ∧ GFact.KU r ∈ t'.persistent := by
+    ∃ t', C.Builds cur t (bagSteps registry C.constructors P Q) t' ∧ GFact.KU r ∈ t'.persistent := by
   have hred : Reduced (P, Q) := hX ▸ (C.dh.normal_bag hr).1
   have hatom : ∀ u ∈ P ++ Q, IsGAtom S.mult S.inv S.one u := fun u hu =>
     isGAtom_of_inBag (t := r) (by rw [hX]; exact List.mem_append.mp hu)
@@ -634,19 +717,13 @@ theorem bagSteps_builds {cur : GDetailedTrace Sig} {t : GState Sig}
       rw [this] at hK₄
       exact ⟨t₄, b₁.trans (b₂.trans (b₃.trans b₄)), hK₄⟩
 
-/-- **The block that makes a group normal form known by construction**: its atoms, then the
-normal form from them. -/
-def groupBlock (cur : GDetailedTrace Sig) (r : Sig.GTerm) : GDetailedTrace Sig :=
-  C.atomsBlock cur ((gflat S.mult S.inv S.one r).1 ++ (gflat S.mult S.inv S.one r).2) ++
-    C.bagSteps (gflat S.mult S.inv S.one r).1 (gflat S.mult S.inv S.one r).2
-
 /-- **A group normal form whose atoms are known up to inverse is made known by construction**,
 by steps none of which is an exponentiation. -/
 theorem groupBlock_builds {cur : GDetailedTrace Sig} {t : GState Sig}
     (hcur : GSteps registry initialState cur t) (hcrit : normalDeduction C.tests cur)
     {r : Sig.GTerm} (hr : registry.theory.normTerm r = r)
     (hatoms : ∀ u, InBag u (gflat S.mult S.inv S.one r) → KnownUpToInverse S t u) :
-    ∃ t', C.Builds cur t (C.groupBlock cur r) t' ∧ GFact.KU r ∈ t'.persistent := by
+    ∃ t', C.Builds cur t (groupBlock registry C.constructors cur r) t' ∧ GFact.KU r ∈ t'.persistent := by
   obtain ⟨t₁, b₁, hKU⟩ := C.atomsBlock_builds
     ((gflat S.mult S.inv S.one r).1 ++ (gflat S.mult S.inv S.one r).2) hcur hcrit
     (fun u hu => ⟨isGAtom_of_inBag (t := r) (List.mem_append.mp hu),
@@ -681,38 +758,10 @@ theorem atoms_inv_known {cur : GDetailedTrace Sig} {t : GState Sig}
 
 /-! ## The closure at `exp` -/
 
-/-- **The block that makes `b^x` known**, for a base and an exponent that are known:
-
-* `b = q^w` with `KD(q^w)` concluded by no exponentiation: `d_exp_0(q^w, x)`;
-* `b = q^w` with `KD(q^w)` concluded by `d_exp_0(c, f)`: the exponent `(f*x)↓`, then
-  `d_exp_0(c, (f*x)↓)`;
-* `b = q^w` known only by construction: the exponent `(w*x)↓`, then `ku_exp(q, (w*x)↓)`;
-* `b` no exponentiation: `ku_exp(b, x)`. -/
-def expBlock (acc : GDetailedTrace Sig) (b x : Sig.GTerm) : GDetailedTrace Sig :=
-  match b with
-  | .func g [q, w] =>
-      if g = S.exp then
-        if kdConcludedIn acc b then
-          match acc.find? (fun a =>
-              decide (a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0) &&
-                decide (GFact.KD b ∈ a.conclusion)) with
-          | none => coerceTo registry acc x ++ [C.dExp b x]
-          | some a =>
-              C.groupBlock acc (registry.theory.normTerm (.func S.mult
-                  [registry.theory.normTerm (a.valuation ⟨1⟩), x])) ++
-                [C.dExp (registry.theory.normTerm (a.valuation ⟨0⟩))
-                  (registry.theory.normTerm (.func S.mult
-                    [registry.theory.normTerm (a.valuation ⟨1⟩), x]))]
-        else
-          C.groupBlock acc (registry.theory.normTerm (.func S.mult [w, x])) ++
-            [C.kuExp q (registry.theory.normTerm (.func S.mult [w, x]))]
-      else coerceTo registry acc b ++ (coerceTo registry acc x ++ [C.kuExp b x])
-  | _ => coerceTo registry acc b ++ (coerceTo registry acc x ++ [C.kuExp b x])
-
 /-- The block for a base that is no exponentiation. -/
 theorem expBlock_other {acc : GDetailedTrace Sig} {b x : Sig.GTerm}
     (hb : isExp S b = false) :
-    C.expBlock acc b x = coerceTo registry acc b ++ (coerceTo registry acc x ++ [C.kuExp b x]) := by
+    expBlock registry C.constructors acc b x = coerceTo registry acc b ++ (coerceTo registry acc x ++ [kuExp registry C.constructors b x]) := by
   unfold expBlock
   split
   · rename_i g q w
@@ -730,7 +779,7 @@ theorem expBlock_extends (hacc : GSteps registry initialState acc t)
     (hb : registry.theory.normTerm b = b) (hx : registry.theory.normTerm x = x)
     (hKb : Known t b) (hKx : Known t x)
     (hnew : ¬ Known t (registry.theory.normTerm (.func S.exp [b, x]))) :
-    ∃ t', Extends registry C.tests acc t (C.expBlock acc b x) t' ∧
+    ∃ t', Extends registry C.tests acc t (expBlock registry C.constructors acc b x) t' ∧
       Known t' (registry.theory.normTerm (.func S.exp [b, x])) := by
   have hco := C.normal.coerce_mem
   -- the exponent is not `one`, the base not `DH-neutral`: the result would be the base
@@ -876,16 +925,7 @@ theorem expBlock_extends (hacc : GSteps registry initialState acc t)
 
 /-- **The closure of the known terms under the symbols of the DH group.** -/
 def closure : TheoryClosure registry C.tests where
-  block acc g args :=
-    match args with
-    | [a, b] =>
-        if g = S.mult then C.groupBlock acc (registry.theory.normTerm (.func S.mult [a, b]))
-        else if g = S.exp then C.expBlock acc a b
-        else []
-    | [a] =>
-        if g = S.inv then C.groupBlock acc (registry.theory.normTerm (.func S.inv [a])) else []
-    | [] => if g = S.one then [C.kuOne] else if g = S.neutral then [C.kuNeutral] else []
-    | _ => []
+  block := closureBlock registry C.constructors
   spec := by
     intro acc t g args hacc hcrit honce hg hlen hargs hnew
     have hidem := registry.theory.normTerm_idempotent
@@ -893,13 +933,13 @@ def closure : TheoryClosure registry C.tests where
     · rw [C.ok.arity_exp] at hlen
       match args, hlen, hargs, hnew with
       | [b, x], _, hargs, hnew =>
-          simp only [S.exp_ne_mult, ↓reduceIte]
+          simp only [closureBlock, S.exp_ne_mult, ↓reduceIte]
           exact C.expBlock_extends hacc hcrit honce (hargs b (by simp)).1 (hargs x (by simp)).1
             (hargs b (by simp)).2 (hargs x (by simp)).2 hnew
     · rw [C.ok.arity_mult] at hlen
       match args, hlen, hargs with
       | [a, b], _, hargs =>
-          simp only [↓reduceIte]
+          simp only [closureBlock, ↓reduceIte]
           obtain ⟨t', bld, hK⟩ := C.groupBlock_builds hacc hcrit (hidem (.func S.mult [a, b]))
             (C.atoms_mult_known hacc (hargs a (by simp)).1 (hargs b (by simp)).1
               (hargs a (by simp)).2 (hargs b (by simp)).2)
@@ -907,18 +947,18 @@ def closure : TheoryClosure registry C.tests where
     · rw [C.ok.arity_inv] at hlen
       match args, hlen, hargs with
       | [a], _, hargs =>
-          simp only [↓reduceIte]
+          simp only [closureBlock, ↓reduceIte]
           obtain ⟨t', bld, hK⟩ := C.groupBlock_builds hacc hcrit (hidem (.func S.inv [a]))
             (C.atoms_inv_known hacc (hargs a (by simp)).1 (hargs a (by simp)).2)
           exact ⟨t', bld.ext, .inl hK⟩
     · rw [C.ok.arity_one] at hlen
       obtain rfl := List.length_eq_zero_iff.mp hlen
-      simp only [↓reduceIte]
+      simp only [closureBlock, ↓reduceIte]
       obtain ⟨t', bld, hK⟩ := C.kuConst_builds hcrit C.one_constructor C.ok.arity_one
       exact ⟨t', bld.ext, .inl hK⟩
     · rw [C.ok.arity_neutral] at hlen
       obtain rfl := List.length_eq_zero_iff.mp hlen
-      simp only [S.one_ne_neutral.symm, ↓reduceIte]
+      simp only [closureBlock, S.one_ne_neutral.symm, ↓reduceIte]
       obtain ⟨t', bld, hK⟩ := C.kuConst_builds hcrit C.neutral_constructor C.ok.arity_neutral
       exact ⟨t', bld.ext, .inl hK⟩
 
