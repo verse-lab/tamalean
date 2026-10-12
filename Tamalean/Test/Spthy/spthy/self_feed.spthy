@@ -1,0 +1,20 @@
+/*
+  A rule that feeds itself: `Loop` is the only rule that concludes `A`, from an `A`.  A test model
+  for the loop breakers of a source table (Tamalean/Test/Sources/SourceUnfold.lean): the premise
+  `A(x)` of the sending step `Loop` has one producer, `Loop` itself.
+*/
+theory SelfFeed
+begin
+
+builtins: hashing
+
+rule Loop:
+  [ A(x) ] --> [ A(h(x)), Out(x) ]
+
+rule Sec:
+  [ Fr(~s) ] --[ Secret(~s) ]-> [ ]
+
+lemma secret:
+  "All s #i. Secret(s) @ i ==> not (Ex #j. K(s) @ j)"
+
+end

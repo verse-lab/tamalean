@@ -27,8 +27,10 @@ closed.
   it, the sending step (`chainMoves`);
 * `solvePremise` on a protocol-fact premise of the sending step that has at most one producer,
   and so on into the premises of that producer, through at most `depth` edges
-  (`singleProducerMove?`).  A premise with several producers stays a goal of the case, and an
-  `In`, `Fr` or `KU` premise is never solved: it is exploited when its node is inserted
+  (`singleProducerMove?`), unless that producer is a rule already on the path from the
+  sending step (a loop breaker, which Tamarin leaves a goal too, `safeGoal`): only the depth
+  would end such a loop, and pick the case.  A premise with several producers stays a goal of
+  the case, and an `In`, `Fr` or `KU` premise is never solved: it is exploited when its node is inserted
   (`exploitPremises`).  Tamarin solves every protocol-fact premise of a source's case
   (`solveAllSafeGoals`), with a case split where several rules conclude the fact; the purpose
   here is the one a single producer already serves, a variable that gets its sort from the rule
@@ -148,10 +150,26 @@ def feedingSteps (ctx : Ctx Sig) : Nat → List TimeMetaId → List TimeMetaId
         | _ => none).eraseDups
       if srcs.isEmpty then [] else srcs ++ feedingSteps ctx depth srcs
 
+/-- **The rules of the steps on the path from the step at `t`** toward the receiving steps: the
+step at `t` and every step it feeds through the context's edges. -/
+def pathRules (ctx : Ctx Sig) (t : TimeMetaId) : List (GLawfulProtocolRule Sig) :=
+  let edges := ctx.filterMap fun c => match c with
+    | .edge p _ u _ => some (p, u)
+    | _ => none
+  -- the steps fed from `t`, one edge further each round: no more rounds than edges
+  let reach := (List.range edges.length).foldl (fun seen _ =>
+    (seen ++ edges.filterMap fun (p, u) => if seen.contains p then some u else none).eraseDups)
+    [t]
+  reach.flatMap fun s => (nodesAt ctx s).map (·.rule)
+
 /-- **A protocol-fact premise with at most one producer**, of a step that feeds a receiving step
 through at most `depth` edges (`feedingSteps`), at a position no edge ends at: `solvePremise` on
-it, with its cases, when at most one of them is not closed at once (`leafHint`).  The first such
-premise of the context. -/
+it, with its cases, when at most one of them is not closed at once (`leafHint`), and the rule of
+that one is no rule already on the path from the premise's step to the receiving step
+(`pathRules`).  The first such premise of the context.  A premise a rule on the path produces is a
+loop breaker: Tamarin does not solve it when it precomputes its sources (`safeGoal`,
+`Theory/Constraint/System/Sources.hs`), and it stays a goal of the case, as it would stay with
+`depth` reached, but at the first turn of the loop. -/
 def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let steps := feedingSteps ctx depth (receivingSteps ctx)
@@ -163,8 +181,11 @@ def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (d
         if !steps.contains t || solved.contains (classRep cls t.val, l) then none else
         let r : Reduction Sig := .solvePremise t l
         (checkReductionFromR registry [] D next ctx r).bind fun cases =>
-          if (cases.countP fun c => (leafHint registry D c.2).isNone) ≤ 1 then some (r, cases)
-          else none
+          let open_ := cases.filter fun c => (leafHint registry D c.2).isNone
+          -- the producing step is the case's node at the supply's next slot
+          let loop := open_.any fun c =>
+            ((nodesAt c.2 ⟨next.slot⟩).head?.map (·.rule)).any (pathRules ctx t).contains
+          if open_.length ≤ 1 && !loop then some (r, cases) else none
     | _ => none
 
 /-- **The next move of the unfolding** at `ctx`, whose supply is `next`, with its cases: the

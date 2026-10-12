@@ -42,6 +42,10 @@ On `chain_wrapped.spthy`, where `Wrap` sends `senc(x, k)` for a received `x`:
   `Wrap`'s `In(x)` needs, and the orderings have a cycle.  Tamarin's source of `KU(~t)` has the
   same two cases;
 * over every trace the branch stays, a partial deconstruction.
+
+On `self_feed.spthy`, where `Loop: [A(x)] --> [A(h(x)), Out(x)]` is the only rule that concludes
+`A`, the premise of the sending step is a **loop breaker**: its one producer is a rule on the path
+from that step, so it stays a goal of the case at every depth, as in Tamarin's sources.
 -/
 
 namespace Tamalean.Test.Sources.SourceUnfold
@@ -51,6 +55,7 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 tamarin_theory_file "../../../minimal.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
+tamarin_theory_file "../Spthy/spthy/self_feed.spthy"
 
 /-- Print a table in the comparison form. -/
 private def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
@@ -215,5 +220,37 @@ KU(~?0): 3 cases, 7 closed at once, 0 dropped by the search, plan of 16 nodes
 #eval printTable registry (unfoldTable registry {})
 
 end ChainWrapped
+
+namespace SelfFeed
+
+/-- The criteria's data of the model. -/
+private abbrev D : CriteriaData protocolSig :=
+  (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+
+#guard (unfoldTable registry D).all (·.entry.checks registry [] D)
+
+/-! **A loop breaker**: the premise `A(x)` of the sending step `Loop` has one producer, `Loop`
+itself, a rule on the path from that step: it stays a goal of the case, and the chain waits at
+`x`.  Tamarin 1.8.0's sources of this model have the same cases: `KU(h(t))` by `c_h`, and by
+`Loop` as a partial deconstruction with its premise `A(t.5)` open, a loop breaker; `KU(~t)` by
+`Loop` the same, and by `fresh`. -/
+
+/--
+info: KU(h(?0)): 2 cases, 2 closed at once, 0 dropped by the search, plan of 7 nodes
+  KU(h(?0)) by coerce | Loop sends Out(?1) | open KU: — | open premises: A(?1) | chain left: (#1, 0) ~~> (#0, 0) waits at ?1
+  KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
+KU(~?0): 2 cases, 3 closed at once, 0 dropped by the search, plan of 8 nodes
+  KU(~?0) by coerce | Loop sends Out(?1) | open KU: — | open premises: A(?1) | chain left: (#1, 0) ~~> (#0, 0) waits at ?1
+  KU(~?0) by gen_fresh | open KU: —
+-/
+#guard_msgs in
+#eval printTable registry (unfoldTable registry D)
+
+-- the cases do not depend on the depth bound
+#guard [0, 8].all fun depth =>
+  (unfoldTable registry D (depth := depth)).flatMap (·.render registry) ==
+    (unfoldTable registry D).flatMap (·.render registry)
+
+end SelfFeed
 
 end Tamalean.Test.Sources.SourceUnfold
