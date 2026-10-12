@@ -33,8 +33,9 @@ an author reasons about one step at a time.
   a removal keeps every step-local and every pairwise criterion (`StepLocal.sublist`,
   `PairwiseOrdered.sublist`, with `rewrite_sublist`); a rewriting that emits only its input steps
   and steps of a declared kind keeps every step-local criterion that holds on that kind
-  (`StepLocal.rewrite`); a map that keeps conclusions and labels keeps every criterion that reads
-  only them (`ConclusionOnly.map`).
+  (`StepLocal.rewrite`), and every pairwise criterion whose relation holds of that kind with
+  every step (`PairwiseOrdered.rewrite`); a map that keeps conclusions and labels keeps every
+  criterion that reads only them (`ConclusionOnly.map`).
 
 Every lemma is stated for arbitrary registries, relations and blocks, so that criteria beyond the
 first packages (pairing, fresh names, the merges) can reuse them.
@@ -523,6 +524,35 @@ theorem StepLocal.rewrite {f : GDetailedTrace Sig → GStep Sig → GDetailedTra
   rcases hnew pre st hp st' hm with rfl | hg
   · exact h _ (hp.subset (by simp))
   · exact hg
+
+/-- **Local rewriting keeps a criterion on ordered pairs** when every block is its step alone, or
+consists of steps the relation holds of with every step, on either side: an insertion of such
+steps anywhere in the trace. -/
+theorem PairwiseOrdered.rewrite {Rel : GStep Sig → GStep Sig → Prop}
+    {f : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig} (h : PairwiseOrdered Rel dt)
+    (hnew : ∀ pre st, pre ++ [st] <+: dt → f pre st = [st] ∨
+      ∀ x ∈ f pre st, ∀ y, Rel x y ∧ Rel y x) : PairwiseOrdered Rel (dt.rewrite f) := by
+  induction dt using List.reverseRecOn with
+  | nil => exact List.Pairwise.nil
+  | append_singleton dt st ih =>
+      rw [GDetailedTrace.rewrite_append_singleton]
+      unfold PairwiseOrdered at h ih ⊢
+      rw [List.pairwise_append] at h ⊢
+      refine ⟨ih h.1 fun pre st' hp => hnew pre st' (hp.trans (List.prefix_append _ _)), ?_,
+        fun a ha b hb => ?_⟩
+      · rcases hnew dt st (List.prefix_refl _) with heq | hn
+        · rw [heq]
+          exact List.pairwise_singleton _ _
+        · exact List.pairwise_of_forall_mem_list fun a ha b _ => (hn a ha b).1
+      · obtain ⟨pre, st₀, hp, hm⟩ := GDetailedTrace.mem_rewrite ha
+        rcases hnew pre st₀ (hp.trans (List.prefix_append _ _)) with heq | hn
+        · rw [heq, List.mem_singleton] at hm
+          subst hm
+          rcases hnew dt st (List.prefix_refl _) with heq' | hn'
+          · rw [heq'] at hb
+            exact h.2.2 a (hp.subset (by simp)) b hb
+          · exact (hn' b hb a).2
+        · exact (hn a hm b).1
 
 /-- **A map that keeps conclusions and labels keeps every criterion that reads only them.** -/
 theorem ConclusionOnly.map {C : GDetailedTrace Sig → Prop} (hC : ConclusionOnly C)
