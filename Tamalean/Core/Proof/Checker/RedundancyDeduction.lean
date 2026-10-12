@@ -351,7 +351,7 @@ theorem constructionArgs_argVal {g : Sig.FunSym} {args : List Sig.GTerm}
     simp [constructionArgs, argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂]
 
 /-- A registry with the default attacker has the construction rule of every constructor. -/
-theorem ProtocolSplit.kuApply_mem {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+theorem kuApply_mem_of_split {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
     {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
     (hs : ProtocolSplit registry axioms ps thys unions) {g : Sig.FunSym}
     (hg : Sig.isDestructor g = false) : AttackerRules.kuApply Sig g hg ∈ registry.rules := by
@@ -500,6 +500,29 @@ theorem Extends.coerce (hco : AttackerRules.coerce Sig ∈ registry.rules)
   refine ⟨t', Extends.single hacc htr hle hout.normal (fun a _ g _ _ hb => ?_)
     (coerce_label_isKU rfl), hKU⟩
   exact absurd hb coerce_ne_kdTheoryRule
+
+/-- `coerce v`, unless a step of `acc` concluded `KU v`. -/
+def coerceTo (registry : GRuleRegistry Sig) (acc : GDetailedTrace Sig) (v : Sig.GTerm) :
+    GDetailedTrace Sig :=
+  if kuConcludedIn acc v then [] else [coerceStep registry v]
+
+/-- **A `coerce` where it is needed**: for a term known after `acc`, `coerceTo` extends every
+later run to one with `KU` of it. -/
+theorem coerceTo_extends (hco : AttackerRules.coerce Sig ∈ registry.rules)
+    {acc : GDetailedTrace Sig} {t : GState Sig} (hacc : GSteps registry initialState acc t)
+    {v : Sig.GTerm} (hk : Known t v) {cur : GDetailedTrace Sig} {t₁ : GState Sig}
+    (hcur : normalDeduction D cur) (hsub : t.persistent ⊆ t₁.persistent) :
+    ∃ t', Extends registry D cur t₁ (coerceTo registry acc v) t' ∧
+      GFact.KU v ∈ t'.persistent := by
+  unfold coerceTo
+  by_cases hku : kuConcludedIn acc v = true
+  · rw [ite_eq_left hku]
+    exact ⟨t₁, Extends.refl hcur t₁, hsub ((ku_mem_iff hacc).mpr hku)⟩
+  · rw [ite_eq_right hku]
+    refine Extends.coerce hco hcur (hk.normal hacc) ?_
+    rcases hk with h | h
+    · exact absurd ((ku_mem_iff hacc).mp h) hku
+    · exact hsub h
 
 /-- **A construction extends a run** that has `KU` of its arguments, when it is a normal
 application at a theory symbol, to one with `KU` of the application's normal form. -/
@@ -693,6 +716,15 @@ theorem kuFreeLabels_eq_nil_of_silent {dt : GDetailedTrace Sig}
         ih fun st' hst' => h st' (List.mem_cons_of_mem _ hst'), List.nil_append]
 
 end Once
+
+/-- A persistent fact of the state a prefix of a run reaches is in the state the run reaches. -/
+theorem GSteps.persistent_of_take {registry : GRuleRegistry Sig} {acc : GDetailedTrace Sig}
+    {t : GState Sig} (hacc : GSteps registry initialState acc t) {j : Nat} {s₁ : GState Sig}
+    (hpre : GSteps registry initialState (acc.take j) s₁) {f : GFact Sig}
+    (hf : f ∈ s₁.persistent) (hp : f.isPersistent = true) : f ∈ t.persistent := by
+  obtain ⟨st, hst, hc⟩ :=
+    DeconstructionFirst.concluded_of_mem hpre (GState.mem_def.mpr (.inr hf))
+  exact hacc.concluded_mem (List.mem_of_mem_take hst) hc hp
 
 /-! ## How a term known only by construction was built -/
 
