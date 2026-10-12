@@ -127,7 +127,7 @@ example :
 /-- **The attacker alone sends**: `isend` is the one rule that concludes an `In` fact, and it
 has the term as a `KU` premise.  So the term of an `In` premise is one the attacker knows; were
 it not, the two rules that multiply what they received would fail too. -/
-example : sendsKnown registry = true ∧
+example : sendsKnown theorySymbols registry = true ∧
     (registry.rules.filter fun lr =>
       !multRestricted theorySymbols registry.theory.argwise false lr.rule).map (·.name) =
     ["Product", "Quotient", "Exponent", "Split", "Under", "Names", "Stored", "Paired",
@@ -510,7 +510,8 @@ private def injecting : GRuleRegistry S := withRule registry inject
 
 /-- With it the attacker no longer sends alone, and `Product` fails: the terms of its `In`
 premises do not count as known. -/
-example : sendsKnown registry = true ∧ sendsKnown injecting = false ∧
+example : sendsKnown theorySymbols registry = true ∧
+    sendsKnown theorySymbols injecting = false ∧
     unrestrictedRules theorySymbols injecting = ["Product"] := by decide +kernel
 
 private def x : Term := .fresh 0

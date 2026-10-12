@@ -34,8 +34,8 @@ The proof follows the paper's, for a check that asks less than the paper's defin
   induction: the premises of a step are in the state before it, where their factors are known;
   an atom of the bag of a known normal form is that term, its inverse's argument, or a factor of
   it (`DHCarrier.factor_cases`); and what is known stays known.  Where the attacker alone sends
-  (`sendsKnown`), the term of an `In` fact of a state is known in it (`SentKnown`), which is
-  carried along the run with the factors.
+  (`sendsKnown`), the signed atoms of the term of an `In` fact of a state are known in it
+  (`SentKnown`), which is carried along the run with the factors.
 
 `FactorRestricted registry S` is what a registry must satisfy: its carrier has the
 accessible-factor law (`FactorCarrier`, which holds of every carrier the frontend builds over
@@ -411,11 +411,12 @@ theorem KnownUpToInverse.mono {S : Symbols Sig.toGTermSignature} {s s' : GState 
     KnownUpToInverse S s' u :=
   hu.imp (Known.mono h) (Known.mono h)
 
-/-- **What the attacker sent it knows**: the term of every `In` fact of the state is known in
-it.  It holds along a run where the attacker alone sends (`sendsKnown`), and is asked only
-there. -/
-def SentKnown (sent : Bool) (s : GState Sig) : Prop :=
-  sent = true → ∀ t, GFact.In t ∈ s → Known s t
+/-- **What the attacker sent it knows**: every signed atom of the term of an `In` fact of the
+state is known in it, up to inverse.  It holds along a run where the attacker alone sends
+(`sendsKnown`), and is asked only there. -/
+def SentKnown (S : Symbols Sig.toGTermSignature) (sent : Bool) (s : GState Sig) : Prop :=
+  sent = true → ∀ t, GFact.In t ∈ s →
+    ∀ u, InBag u (gflat S.mult S.inv S.one t) → KnownUpToInverse S s u
 
 /-- **What the factor invariant asks of a registry** over the DH group at `S`: its carrier has
 the accessible-factor law, and its rules pass the multiplication restriction, which the kernel
@@ -453,15 +454,17 @@ private theorem premise_inst {s s' : GState Sig} {st : GStep Sig}
   rw [GStep.premise, Multiset.mem_coe, hst.theory_eq]
   exact List.mem_map_of_mem hG
 
-/-- **A term the attacker knows before a step is known in the state before it**: the term of a
-`KU` or `KD` premise, or of an `In` premise where the attacker alone sends.  Its factors are
-known there too, up to inverse. -/
-theorem known_premise {sent : Bool} {s s' : GState Sig} {st : GStep Sig}
-    (hst : GTransition registry s st s') (hs : FactorsKnown S s) (hsent : SentKnown sent s)
-    {p : Sig.GTermPattern} (hp : knownPremise sent st.lawfulRule.rule.premises p = true) :
-    Known s (registry.theory.normTerm (p.eval st.valuation)) ∧
-      ∀ w, AFactor S w (registry.theory.normTerm (p.eval st.valuation)) →
-        KnownUpToInverse S s w := by
+/-- **The signed atoms and the factors of a term the attacker knows before a step are known in
+the state before it**, up to inverse: of the term of a `KU` or `KD` premise, a known normal form,
+which is the atom, its inverse, or has it as a factor (`DHCarrier.factor_cases`); and of the term
+of an `In` premise where the attacker alone sends. -/
+theorem known_premise (hT : FactorCarrier registry.theory S) {sent : Bool} {s s' : GState Sig}
+    {st : GStep Sig} (hst : GTransition registry s st s') (hs : FactorsKnown S s)
+    (hsent : SentKnown S sent s) {p : Sig.GTermPattern}
+    (hp : knownPremise sent st.lawfulRule.rule.premises p = true) {u : Sig.GTerm}
+    (hu : InBag u (gflat S.mult S.inv S.one (registry.theory.normTerm (p.eval st.valuation))) ∨
+      AFactor S u (registry.theory.normTerm (p.eval st.valuation))) :
+    KnownUpToInverse S s u := by
   have factors : ∀ {G : GFactPattern Sig}, G ∈ st.lawfulRule.rule.premises → G.termArgs = [p] →
       ∀ w, AFactor S w (registry.theory.normTerm (p.eval st.valuation)) →
         KnownUpToInverse S s w := by
@@ -472,22 +475,32 @@ theorem known_premise {sent : Bool} {s s' : GState Sig} {st : GStep Sig}
   have eval : ∀ G : GFactPattern Sig, G.evalT registry.theory st.valuation =
       (G.eval st.valuation).mapTerms registry.theory.normTerm := fun G => by
     rw [GFactPattern.evalT, registry.theory.normFact_eq]
+  have known : Known s (registry.theory.normTerm (p.eval st.valuation)) →
+      (∀ w, AFactor S w (registry.theory.normTerm (p.eval st.valuation)) →
+        KnownUpToInverse S s w) → KnownUpToInverse S s u := by
+    intro hk hf
+    rcases hu with hu | hu
+    · rcases hT.dh.factor_cases (registry.theory.normTerm_idempotent _) hu with heq | heq | hw
+      · exact .inl (heq ▸ hk)
+      · exact .inr (heq ▸ hk)
+      · exact hf u hw
+    · exact hf u hu
   rcases FactorCarrier.knownPremise_mem hp with hk | hk | ⟨hsent', hk⟩
   · have hmem := premise_inst hst hk
     rw [eval] at hmem
-    exact ⟨.inl (persistent_premise hst hmem rfl), factors hk rfl⟩
+    exact known (.inl (persistent_premise hst hmem rfl)) (factors hk rfl)
   · have hmem := premise_inst hst hk
     rw [eval] at hmem
-    exact ⟨.inr (persistent_premise hst hmem rfl), factors hk rfl⟩
+    exact known (.inr (persistent_premise hst hmem rfl)) (factors hk rfl)
   · have hmem := premise_inst hst hk
     rw [eval] at hmem
-    exact ⟨hsent hsent' _ (hst.premise_mem hmem), factors hk rfl⟩
+    exact hu.elim (hsent hsent' _ (hst.premise_mem hmem) u) (factors hk rfl u)
 
 /-- **A step concludes no factor that is not known before it**, in a state whose factors are
 known, and whose `In` facts are where the attacker alone sends. -/
 theorem conclusion (h : FactorRestricted registry S) {s s' : GState Sig} {st : GStep Sig}
     (hst : GTransition registry s st s') (hs : FactorsKnown S s)
-    (hsent : SentKnown (sendsKnown registry) s) :
+    (hsent : SentKnown S (sendsKnown S registry) s) :
     ∀ f ∈ st.conclusion, ∀ t ∈ f.terms, ∀ u, AFactor S u t → KnownUpToInverse S s u := by
   intro f hf t ht u hu
   have hT : st.theory = registry.theory := hst.theory_eq
@@ -501,18 +514,12 @@ theorem conclusion (h : FactorRestricted registry S) {s s' : GState Sig} {st : G
     rwa [GStep.sideConditionsHold, hT] at this
   rcases h.carrier.rule_afactor hrule hside hF ht hu with ⟨G, hG, t', ht', hu'⟩ | ⟨p, hp, hb⟩
   · exact hs _ (hst.premise_mem (premise_inst hst hG)) t' ht' u hu'
-  · -- an atom of the bag of a known normal form
-    obtain ⟨hknown, hfact⟩ := known_premise hst hs hsent hp
-    rcases h.carrier.dh.factor_cases (registry.theory.normTerm_idempotent _) hb with
-      heq | heq | hw
-    · exact .inl (heq ▸ hknown)
-    · exact .inr (heq ▸ hknown)
-    · exact hfact u hw
+  · exact known_premise h.carrier hst hs hsent hp (.inl hb)
 
 /-- **A transition keeps the factors known.** -/
 theorem transition (h : FactorRestricted registry S) {s s' : GState Sig} {st : GStep Sig}
     (hst : GTransition registry s st s') (hs : FactorsKnown S s)
-    (hsent : SentKnown (sendsKnown registry) s) : FactorsKnown S s' := by
+    (hsent : SentKnown S (sendsKnown S registry) s) : FactorsKnown S s' := by
   have hconcl := h.conclusion hst hs hsent
   have hsub := persistent_subset hst
   cases hst with
@@ -528,15 +535,17 @@ theorem transition (h : FactorRestricted registry S) {s s' : GState Sig} {st : G
         · rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at h2
           exact (hconcl f h2.1 t ht u hu).mono hsub
 
-/-- **A transition keeps what the attacker sent known**: a rule that concludes an `In` fact has
-its term as a known premise. -/
-theorem sentKnown_transition {s s' : GState Sig} {st : GStep Sig}
-    (hst : GTransition registry s st s') (hs : FactorsKnown S s)
-    (hsent : SentKnown (sendsKnown registry) s) : SentKnown (sendsKnown registry) s' := by
-  intro hall t ht
+/-- **A transition keeps what the attacker sent known**: a rule that concludes an `In` fact
+has made its term from terms the attacker knows. -/
+theorem sentKnown_transition (hT : FactorCarrier registry.theory S) {s s' : GState Sig}
+    {st : GStep Sig} (hst : GTransition registry s st s') (hs : FactorsKnown S s)
+    (hsent : SentKnown S (sendsKnown S registry) s) :
+    SentKnown S (sendsKnown S registry) s' := by
+  intro hall t ht u hu
   have hsub := persistent_subset hst
-  have old : GFact.In t ∈ s → Known s' t := fun hmem => (hsent hall t hmem).mono hsub
-  have new : GFact.In t ∈ st.conclusion → Known s' t := by
+  have old : GFact.In t ∈ s → KnownUpToInverse S s' u :=
+    fun hmem => (hsent hall t hmem u hu).mono hsub
+  have new : GFact.In t ∈ st.conclusion → KnownUpToInverse S s' u := by
     intro hmem
     rw [GStep.conclusion, Multiset.mem_coe, List.mem_map, hst.theory_eq] at hmem
     obtain ⟨F, hF, hFt⟩ := hmem
@@ -546,7 +555,8 @@ theorem sentKnown_transition {s s' : GState Sig} {st : GStep Sig}
         obtain rfl : registry.theory.normTerm (p.eval st.valuation) = t := by
           simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
             GFact.mapTerms] using hFt
-        exact ((known_premise (S := S) hst hs (fun _ => hsent hall) hrule).1).mono hsub
+        obtain ⟨k, hk, hku⟩ := hT.multipliable_atoms p hrule (.inl hu)
+        exact (known_premise hT hst hs (fun _ => hsent hall) hk hku).mono hsub
     | Out p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
         GFact.mapTerms] at hFt
     | Fr p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
@@ -572,11 +582,11 @@ theorem sentKnown_transition {s s' : GState Sig} {st : GStep Sig}
 attacker sent. -/
 theorem invariant (h : FactorRestricted registry S) {dt : GDetailedTrace Sig} {s : GState Sig}
     (hsteps : GSteps registry initialState dt s) :
-    FactorsKnown S s ∧ SentKnown (sendsKnown registry) s := by
+    FactorsKnown S s ∧ SentKnown S (sendsKnown S registry) s := by
   induction hsteps with
   | refl => exact ⟨fun f hf => by simp at hf, fun _ t ht => by simp at ht⟩
   | ext _ hlast ih =>
-      exact ⟨h.transition hlast ih.1 ih.2, sentKnown_transition hlast ih.1 ih.2⟩
+      exact ⟨h.transition hlast ih.1 ih.2, sentKnown_transition h.carrier hlast ih.1 ih.2⟩
 
 /-- **Every state of a run from the initial state has its factors known.** -/
 theorem factorsKnown (h : FactorRestricted registry S) {dt : GDetailedTrace Sig} {s : GState Sig}
