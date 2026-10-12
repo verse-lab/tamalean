@@ -1668,16 +1668,20 @@ the reachable `KU t` its sources are chased through.  A `KU` the criteria settle
 (`settled t s`) has no origin move: its split, or the older logging it is merged into, solves
 it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`) has its origin taken: the
 rules that log it, whose `coerce` branch a forbidden pattern closes, as Tamarin solves such a
-`KU` goal by its construction rules alone. -/
+`KU` goal by its construction rules alone.  So does a `KU t` that an entry of the source table
+applies to (`tableApplies`): `solveAction` takes the entry's cases, as Tamarin solves a goal by
+its precomputed sources first (`solveWithSource`). -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
     (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
-    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) : Option (Reduction Sig) :=
+    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
+    (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
+    Option (Reduction Sig) :=
   let ctx := readCtx ctx
   if hasRuleAt ctx s then none else
   match A with
   | .KU t =>
       if settled t s then none else
-      if kdForbidden t then some r else
+      if kdForbidden t || tableApplies t s then some r else
       -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
       -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
       -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
@@ -1690,15 +1694,17 @@ def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx 
 /-- `solveAction s A` for the observations `A` at `s` whose slot carries no rule identity yet
 (`originMove?`): the newest observation of each action first, then the older ones. -/
 def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
-    (memo : Memo Sig := {}) (kdForbidden : Sig.GTermPattern → Bool := fun _ => false) :
+    (memo : Memo Sig := {}) (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
+    (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     List (Reduction Sig) :=
   let ctx := readCtx ctx
   let obs := observedList ctx
   let newest := dedupFirst obs
-  (newest.filterMap fun (A, s) => originMove? settled ctx memo A s (.solveAction s A) kdForbidden)
+  (newest.filterMap fun (A, s) =>
+    originMove? settled ctx memo A s (.solveAction s A) kdForbidden tableApplies)
   ++ (obs.filterMap fun (A, s) =>
     if newest.contains (A, s) then none
-    else originMove? settled ctx memo A s (.solveAction s A) kdForbidden)
+    else originMove? settled ctx memo A s (.solveAction s A) kdForbidden tableApplies)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -1972,12 +1978,33 @@ raw sources of a model over xor a failing search grows with the fuel like 2 to t
 quarter of it.  The models whose attacker facts no source abstracts need two on a path. -/
 def rawChaseBound : Nat := 3
 
+/-- **A `KU t` in the state at `slot`, by the source table**: logging it (`kuLog`) where an entry
+of the table applies to the logged `KU t` at the new slot, whose `solveAction` then takes the
+entry's cases (`originMove?`), as Tamarin solves a `KU` premise as a `KU` goal by its sources.
+None where the table has no entry for it, and where the context logs `KU t` before `slot`
+already: that logging is the goal, and the fact needs no chase of its own. -/
+def tableKuLog? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
+    (slot : TimeMetaId) : Option (Option (Reduction Sig)) :=
+  if D.table.isEmpty then none else
+  let rc := readCtx ctx
+  if rc.any (fun c => match c with
+      | .formula (.atom true (.action (.KU t') p)) => t' == t && rc.contains (.ltIdx p slot)
+      | _ => false) then some none else
+  let r := Reduction.kuLog t slot
+  match checkReductionFrom registry [] next ctx r with
+  | some [c] =>
+      if (tableSolveActionCases? registry D.table c.1 c.2 ⟨next.slot⟩ (.KU t)).isSome
+      then some (some r) else none
+  | _ => none
+
 /-- **The moves for the attacker facts no source abstracts** (`rawAttackerMove?`), at the open
 premises whose gate says so (`premiseGate`: no refinement engages, and the chase bound is not
 reached); and at those whose last-resort schema the search leaves as trivial, a `KU` of an
 application, which is a goal to Tamarin as to the solved check.  A `KU` is chased so at most
-`rawChaseBound` times on a path; a `KD` premise, which a chase of a `KU` leads to, always.  `next`
-is the supply of `ctx`, which the gates read. -/
+`rawChaseBound` times on a path; a `KD` premise, which a chase of a `KU` leads to, always.  A `KU`
+an entry of the source table applies to is logged instead, and solved by the entry
+(`tableKuLog?`).  `next` is the supply of `ctx`, which the gates read. -/
 def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Reduction Sig) :=
@@ -1989,7 +2016,10 @@ def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
       | .noSource => true
       | .lastResort => (lastResortGate registry refs D ctx memo worth F next matches .trivial)
       | _ => false
-    if goal then rawAttackerMove? registry refs D ctx F s else none
+    if !goal then none else
+    match rawAttackerMove? registry refs D ctx F s, F with
+    | some r, .KU t => (tableKuLog? registry D next ctx t s).getD (some r)
+    | r?, _ => r?
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
 chain top that `consumerCollide` matches consumed facts against. -/
@@ -2180,7 +2210,9 @@ def chaseMoves (registry : GRuleRegistry Sig)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
-      (actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D))
+      (actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D)
+        (tableApplies := fun t s =>
+          (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
   let main :=
     consumesMoves registry ctx next
     ++ origins
@@ -3177,8 +3209,10 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   match saturated with
   | some m => m
   | none =>
+  -- the cases with the criteria's data, whose source table `solveAction` reads; the moves here
+  -- are none the criteria's evidence alone allows, which come first (`eagerMoves`)
   let accept := fun r =>
-    match prunedCases registry refs next ctx r with
+    match prunedCasesR registry refs D next ctx r with
     | some [] => some (r, [])   -- every branch closes syntactically: an immediate win
     | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
     | none => none
