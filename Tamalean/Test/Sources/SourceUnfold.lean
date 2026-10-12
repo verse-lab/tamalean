@@ -15,7 +15,8 @@ theorem depends on it.
 On `minimal.spthy`, the running example:
 
 * **the plan checker accepts every entry** on its bare goal, and the leaves it returns are the
-  entry's leaves, the cases among them (`SourceEntry.checks`): with the model's criteria data,
+  entry's leaves, the cases among them (`SourceEntry.checks`, of the checker's entry the
+  unfolding builds, `Unfolded.entry`): with the model's criteria data,
   and with the data of no criteria, the table over every trace;
 * **the tables in a comparison form**, one line per case: the goal after the case's equations,
   the rule at the goal's slot, the sending rule with its output, the rules that produce the
@@ -52,15 +53,15 @@ tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
 
 /-- Print a table in the comparison form. -/
 private def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    (table : List (SourceEntry Sig)) : IO Unit := do
-  for e in table do
-    for l in e.render registry do IO.println l
+    (table : List (Unfolded Sig)) : IO Unit := do
+  for u in table do
+    for l in u.render registry do IO.println l
 
 /-- The tests that judged the closed leaves the plan checker returns for a table, each with the
 number of leaves: the obligations Lean's automation has. -/
-private def closedLeaves {Sig : GProtocolSignature} (table : List (SourceEntry Sig)) :
+private def closedLeaves {Sig : GProtocolSignature} (table : List (Unfolded Sig)) :
     List (String × Nat) :=
-  let names := table.flatMap fun e => e.leaves.filterMap fun l => l.2.map (·.name)
+  let names := table.flatMap fun u => u.reasons.filterMap fun r => r.map (·.name)
   names.eraseDups.map fun n => (n, names.count n)
 
 namespace MinimalExample
@@ -70,26 +71,26 @@ private abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- The table with the model's criteria, and the table over every trace. -/
-private def table : List (SourceEntry protocolSig) := unfoldTable registry D
-private def tableAll : List (SourceEntry protocolSig) := unfoldTable registry {}
+private def table : List (Unfolded protocolSig) := unfoldTable registry D
+private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 
 /-! ## The plan checker accepts every entry -/
 
 -- with the criteria: the heads `senc` and `h`, and a fresh name; the pair is split, not solved
-#guard table.length == 3 && table.all (·.checks registry D)
+#guard table.length == 3 && table.all (·.entry.checks registry [] D)
 -- over every trace: the pair has an entry too
-#guard tableAll.length == 4 && tableAll.all (·.checks registry {})
+#guard tableAll.length == 4 && tableAll.all (·.entry.checks registry [] {})
 -- an entry over every trace is one with the criteria too, and not the other way round
-#guard tableAll.all (·.checks registry D)
-#guard !table.all (·.checks registry {})
+#guard tableAll.all (·.entry.checks registry [] D)
+#guard !table.all (·.entry.checks registry [] {})
 
 -- the cases, per entry
-#guard table.map (·.cases.length) == [3, 2, 3]
-#guard tableAll.map (·.cases.length) == [3, 2, 3, 5]
+#guard table.map (·.entry.cases.length) == [3, 2, 3]
+#guard tableAll.map (·.entry.cases.length) == [3, 2, 3, 5]
 
 -- the fuel of the bounded search drops no branch of this model
 #guard [1, 2, 3].all fun fuel =>
-  (unfoldTable registry D fuel).map (fun e => (e.cases.length, e.dropped)) ==
+  (unfoldTable registry D fuel).map (fun u => (u.entry.cases.length, u.dropped)) ==
     [(3, 0), (2, 0), (3, 0)]
 
 /-! ## The tables -/
@@ -175,12 +176,12 @@ namespace ChainWrapped
 private abbrev D : CriteriaData protocolSig :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
-#guard (unfoldTable registry D).all (·.checks registry D)
-#guard (unfoldTable registry {}).all (·.checks registry {})
+#guard (unfoldTable registry D).all (·.entry.checks registry [] D)
+#guard (unfoldTable registry {}).all (·.entry.checks registry [] {})
 
 -- with the criteria the search drops the branch through `Wrap` and `kd_sdec`, in both entries
-#guard (unfoldTable registry D).map (fun e => (e.cases.length, e.dropped)) == [(2, 1), (2, 1)]
-#guard (unfoldTable registry {}).map (fun e => (e.cases.length, e.dropped)) ==
+#guard (unfoldTable registry D).map (fun u => (u.entry.cases.length, u.dropped)) == [(2, 1), (2, 1)]
+#guard (unfoldTable registry {}).map (fun u => (u.entry.cases.length, u.dropped)) ==
   [(3, 0), (2, 0), (3, 0)]
 
 /-! **With the criteria**: Tamarin's `KU(~t)` has the cases `Setup` and `fresh`. -/

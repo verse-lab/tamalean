@@ -1,4 +1,5 @@
 import Tamalean.Engine.Search.SearchGoals
+import Tamalean.Engine.Proof.Sources.SourceCases
 
 /-!
 # Unfolding a goal into a table of cases
@@ -7,12 +8,14 @@ Tamarin precomputes *sources*: it solves a goal such as `KU(senc(t1, t2))` or `K
 empty constraint system, and stores the cases that leaves (`precomputeSources`,
 `lib/theory/src/Theory/Constraint/System/Sources.hs`).  Here such a table entry is a **checked
 plan**: a plan with an explicit leaf for every case (`LeafPlan`), run on the bare goal with the
-reductions every plan uses.  The contexts of its open leaves, which the plan checker returns
-(`checkLeafPlan`), are the entry's cases, each with the nodes, the edges and the chains the
-reductions recorded.
+reductions every plan uses (`Checker.SourceEntry`, `Proof/Sources/SourceCases.lean`).  The
+contexts of its open leaves, which the plan checker returns (`checkLeafPlan`), are the entry's
+cases, each with the nodes, the edges and the chains the reductions recorded.
 
 This file is the untrusted part: the unfolding that builds an entry's plan.  Nothing here is
-evaluated by the kernel; an entry is as good as the plan checker's verdict on its plan.
+evaluated by the kernel; an entry is as good as its certificate (`SourceEntry.CheckedOn`): the
+plan checker's verdict on its plan, and a proof of the contradiction of each leaf it marks
+closed.
 
 **The unfolding** of the bare goal `KU(q)` at the slot `entrySlot` (`unfoldMove?`), in this order:
 
@@ -47,10 +50,16 @@ none (`Memo.freeStep`).
 **What the plan checker returns.**  `checkLeafPlan` returns the leaves hinted to Lean's context:
 the entry's cases, and the closed leaves that no reflected closer closes, which are obligations
 Lean's automation proves, as in every plan.  An entry records both, in the plan's order
-(`SourceEntry.leaves`), each closed leaf with the test that judged it closed.
+(`SourceEntry.leaves`), a leaf marked closed where a test of the search judged it closed; the
+unfolding gives the test with it (`Unfolded.reasons`).
 
 An entry is computed with a model's criteria data, or with the data of no criteria, where its
 plan is one over every trace.
+
+**For the elaborator.**  The command that emits a model's table (`source_table`,
+`Tactics/SourceTables.lean`) gets the table as signature-independent data (`EntryData`,
+`unfoldTableData`), as the tactics get a plan (`LeafPlanData`), and rebuilds it as literal
+terms.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -81,6 +90,19 @@ def tableGoals (D : CriteriaData Sig) : List (Ctx Sig) :=
         || D.transparent.any (fun p => p.1 == f && p.2 == n) || D.unions.contains f then none
     else some (bareGoal (.func f ((List.range n).map fun k => .metaVar ⟨k⟩)))
   apps ++ [bareGoal (.metaVar ⟨0⟩) true]
+
+/-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/
+def goalFreshName? (goal : Ctx Sig) : Option Sig.GTermPattern :=
+  goal.findSome? fun c => match c with
+    | .termCondition (.isFresh q) => some q
+    | _ => none
+
+/-- **The guard of the entry of a bare goal**: for a fresh name, the test of the atomic source
+(`honestFreshGuard`); for another goal, none. -/
+def goalGuard (goal : Ctx Sig) : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool :=
+  match goalFreshName? goal with
+  | some q => honestFreshGuard q
+  | none => fun _ _ => true
 
 /-! ## The moves of the unfolding -/
 
@@ -171,11 +193,10 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
 /-! ## The unfolding -/
 
 /-- What the unfolding collects, in the plan's order: the leaves the plan checker returns, each a
-case (`none`) or a closed leaf with the test that judged it closed; the cases, each with its
-supply; the branches closed at once, and those the search dropped with a plan. -/
+case (`none`) or a closed leaf with the test that judged it closed; the branches closed at once,
+and those the search dropped with a plan. -/
 structure UnfoldAcc (Sig : GProtocolSignature) where
   leaves : Array (Ctx Sig × Option SearchCloser) := #[]
-  cases : Array (Supply × Ctx Sig) := #[]
   closed : Nat := 0
   dropped : Nat := 0
 
@@ -189,9 +210,9 @@ def UnfoldAcc.close (acc : UnfoldAcc Sig) (h : LeafHint) (c : SearchCloser) (ctx
     UnfoldAcc Sig :=
   if h == .lean then { acc with leaves := acc.leaves.push (ctx, some c) } else acc
 
-/-- Record the case `ctx`, whose supply is `next`. -/
-def UnfoldAcc.keep (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : UnfoldAcc Sig :=
-  { acc with leaves := acc.leaves.push (ctx, none), cases := acc.cases.push (next, ctx) }
+/-- Record the case `ctx`. -/
+def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
+  { acc with leaves := acc.leaves.push (ctx, none) }
 
 /-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
 plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
@@ -204,8 +225,8 @@ def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat
           let acc := found.leaves.foldl (fun acc (c, h, r) =>
             if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc
           (lp, { acc with dropped := acc.dropped + 1 })
-      | none => (.leaf .lean, acc.keep next ctx)
-  | .error _ => (.leaf .lean, acc.keep next ctx)
+      | none => (.leaf .lean, acc.keep ctx)
+  | .error _ => (.leaf .lean, acc.keep ctx)
 
 /-- **The unfolding from `ctx`**, whose supply is `next`: a leaf if a closer of the search closes
 `ctx` at once; else the next move (`unfoldMove?`), each of its cases unfolded from its own
@@ -224,40 +245,33 @@ partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fu
           (.reduce r subs.toList, acc)
       | none => dropOrKeep registry D fuel acc next ctx
 
-/-- **A table entry**: the bare goal, the plan the unfolding built on it, the leaves the plan
-checker returns for that plan, in its order, each a case (`none`) or a closed leaf with the test
-that judged it closed, and the cases, each with its supply.  `closed` counts the branches closed
-at once, `dropped` those the search closed with a plan. -/
-structure SourceEntry (Sig : GProtocolSignature) where
-  goal : Ctx Sig
-  plan : LeafPlan Sig
-  leaves : List (Ctx Sig × Option SearchCloser)
-  cases : List (Supply × Ctx Sig)
+/-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
+of it marked closed where a test of the search judged it closed; for each leaf, in the entry's
+order, that test (`none`: a case); the branches closed at once, and those the search closed
+with a plan. -/
+structure Unfolded (Sig : GProtocolSignature) where
+  entry : SourceEntry Sig
+  reasons : List (Option SearchCloser)
   closed : Nat
   dropped : Nat
 
 /-- **The entry of the bare goal `goal`**, with the criteria's data `D` (the data of no criteria:
 the entry over every trace): the unfolding from the goal's ceilings, the supply the plan checker
 starts from.  `fuel` is the bounded search's on each branch where the unfolding ends, and `depth`
-bounds the edges through which protocol-fact premises are followed. -/
+bounds the edges through which protocol-fact premises are followed.  The entry of a fresh name
+has the guard of the atomic source (`goalGuard`). -/
 def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) : SourceEntry Sig :=
+    (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
   let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx goal) goal
-  { goal, plan, leaves := acc.leaves.toList, cases := acc.cases.toList, closed := acc.closed,
-    dropped := acc.dropped }
+  let leaves := acc.leaves.toList
+  { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
+               guard := goalGuard goal }
+    reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
 
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
 def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
-    (depth : Nat := 4) : List (SourceEntry Sig) :=
+    (depth : Nat := 4) : List (Unfolded Sig) :=
   (tableGoals D).map fun goal => unfoldEntry registry D goal fuel depth
-
-/-- **The plan checker accepts the entry**: `checkLeafPlan`, with the registry's evidence it is
-given, returns the entry's leaves on its goal, and the entry's cases are those of them no test
-judged closed. -/
-def SourceEntry.checks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (D : CriteriaData Sig) (e : SourceEntry Sig) : Bool :=
-  decide (checkLeafPlan registry [] D e.goal e.plan = some (e.leaves.map (·.1))) &&
-    decide (e.cases.map (·.2) = e.leaves.filterMap fun l => if l.2.isNone then some l.1 else none)
 
 /-! ## A case, for a comparison
 
@@ -355,14 +369,62 @@ def CaseView.render (v : CaseView) : String :=
     (if v.premises.isEmpty then "" else s!" | open premises: {list v.premises}") ++
     (if v.chains.isEmpty then "" else s!" | chain left: {list v.chains}")
 
+/-- The goal of an entry, printed: its action, a fresh name marked. -/
+def goalText (registry : GRuleRegistry Sig) (goal : Ctx Sig) : String :=
+  ((goal.filterMap fun c => match c with
+    | .formula (.atom true (.action A _)) => some ((leafPrinter registry goal).act A)
+    | _ => none).head?).getD ""
+
 /-- **An entry in the comparison form**: its goal, what the unfolding closed and dropped, and one
 line per case. -/
-def SourceEntry.render (registry : GRuleRegistry Sig) (e : SourceEntry Sig) : List String :=
-  let goal := ((e.goal.filterMap fun c => match c with
-    | .formula (.atom true (.action A _)) => some ((leafPrinter registry e.goal).act A)
-    | _ => none).head?).getD ""
-  s!"{goal}: {plural e.cases.length "case" "cases"}, {e.closed} closed at once, \
-      {e.dropped} dropped by the search, plan of {leafPlanSize e.plan} nodes" ::
-    e.cases.map fun c => s!"  {(caseView registry c.2).render}"
+def Unfolded.render (registry : GRuleRegistry Sig) (u : Unfolded Sig) : List String :=
+  let e := u.entry
+  s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}, {u.closed} closed at \
+      once, {u.dropped} dropped by the search, plan of {leafPlanSize e.plan} nodes" ::
+    e.cases.map fun c => s!"  {(caseView registry c).render}"
+
+/-! ## A table for the elaborator
+
+The table as the command that emits it reads it: signature-independent data, evaluated compiled
+and rebuilt there as literal terms, as a plan is (`LeafPlanData`). -/
+
+/-- **An entry for the elaborator**: its goal, its plan and its leaves, encoded, in the plan's
+order; for each leaf the test that judged it closed (`none`: a case) and the mask of the
+constraints a proof of its contradiction reads (`leafKeep`); the fresh name of the goal, whose
+entry has the atomic source's guard; the goal printed; and the unfolding's counters. -/
+structure EntryData where
+  goal : List Checker.ConstraintD
+  plan : Checker.LeafPlanD
+  leaves : List (List Checker.ConstraintD)
+  reasons : List (Option SearchCloser)
+  keep : List (List Bool)
+  fresh : Option Checker.PatD
+  text : String
+  closed : Nat
+  dropped : Nat
+  nodes : Nat
+  deriving Inhabited
+
+/-- An unfolded entry, encoded; `none` if a part of it cannot be. -/
+def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Unfolded Sig) :
+    Option EntryData := do
+  let e := u.entry
+  let goal ← Checker.encodeCtx registry e.goal
+  let plan ← Checker.encodeLeafPlan registry e.plan
+  let leaves ← e.leafCtxs.mapM (Checker.encodeCtx registry)
+  let fresh ← match goalFreshName? e.goal with
+    | some q => (Checker.encPat Sig q).map some
+    | none => some none
+  some { goal, plan, leaves, reasons := u.reasons
+         keep := (e.leafCtxs.zip u.reasons).map fun (l, r) => leafKeep registry D r l
+         fresh, text := goalText registry e.goal, closed := u.closed, dropped := u.dropped
+         nodes := leafPlanSize e.plan }
+
+/-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
+def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+    (depth : Nat := 4) : Except String (List EntryData) :=
+  match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
+  | some t => .ok t
+  | none => .error "an entry of the table could not be encoded"
 
 end Tamalean.Core.Refutation.Search
