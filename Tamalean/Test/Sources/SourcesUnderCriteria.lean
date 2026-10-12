@@ -67,11 +67,9 @@ exploitation of its premise), and the search solves that logging by the rules th
 has `KU('c')` logged before it, against the negated consequent.  So `certify` proves the lemma
 with the derived sources. -/
 
-set_option maxRecDepth 8000 in
 theorem sent_hc_derived : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- Its plan: the sending step (`solveAction`), the derived sources' cases of its `KU(h('c'))`
 (`producer`), one closed by solving the logging by the rules (`solveAction`), the other by
 `KU('c')` logged (`kuLog`). -/
@@ -316,14 +314,12 @@ run_meta do
   unless every.isAppOf ``DefaultSources.sources do
     throwError "the default sources over every trace are{indentExpr every}"
 
-set_option maxRecDepth 8000 in
 /-- **The attacker who sends `h('c')` knows `'c'`, over non-redundant traces**, by bare
 `certify`: `KU(h('c'))` has the one case of `hcByConstruction`, and its `KU('c')`, once logged,
 contradicts the negated consequent. -/
 theorem sent_hc : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The same by the step tactics, which use the same default sources: `chase KU` leaves the one
 case. -/
 theorem sent_hc_steps : ModuloTheory.HoldsNonRedundant registry sentHc := by
@@ -332,7 +328,6 @@ theorem sent_hc_steps : ModuloTheory.HoldsNonRedundant registry sentHc := by
   chase KU
   chase
 
-set_option maxRecDepth 8000 in
 /-- A `using` clause takes sources of either certificate, also appended. -/
 theorem sent_hc_using : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify using [hcByConstruction] ++ DefaultSources.sources
@@ -350,7 +345,6 @@ theorem sent_hc_fails : ¬ ModuloTheory.Holds registry sentHc := by
   witness Witness.ofNamed registry
     [("Publish", []), ("irecv", [hc]), ("coerce", [hc]), ("isend", [hc])]
 
-set_option maxRecDepth 8000 in
 /-- Without a `using` clause, `certify_all_traces` searches in the `DefaultSources`, and fails: the
 lemma is false over every trace. -/
 example : True := by
@@ -368,7 +362,6 @@ trace (`CertifiedSources`): a case these sources leave out may be the one a redu
 takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 example : ModuloTheory.Holds registry sentHc := by
   certify_all_traces using [hcByConstruction]
 
@@ -382,7 +375,6 @@ trace (`CertifiedSources`): a case these sources leave out may be the one a redu
 takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 example : ModuloTheory.Holds registry sentHc := by
   certify_all_traces using DefaultSourcesUnderCriteria.sources ++ DefaultSources.sources
 
@@ -411,16 +403,13 @@ attack trace (3 steps; ~n is a fresh name, $c a public name):
   2. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 example : ModuloTheory.HoldsNonRedundant registry neverSent := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The same trace proves the negation, and an exists-trace lemma, over non-redundant traces. -/
 theorem neverSent_fails : ¬ ModuloTheory.HoldsNonRedundant registry neverSent := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem sends_hc : ModuloTheory.SatNonRedundant registry
     (.exT ⟨0⟩ (.action (.K (.func .h [.concrete (.const "c")])) ⟨0⟩)) := by
   certify
@@ -440,7 +429,6 @@ attack trace (4 steps; ~n is a fresh name, $c a public name):
   3. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 -- Without the registered source, the leaf's `KU(h('c'))` is explained by the derived sources'
 -- case, that the attacker received it: the trace has the `Publish` that the case starts from.
 example : ModuloTheory.HoldsNonRedundant registry neverSent := by

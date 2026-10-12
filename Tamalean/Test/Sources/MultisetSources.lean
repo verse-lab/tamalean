@@ -102,13 +102,11 @@ example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymb
 
 /-! ## Secrecy -/
 
-set_option maxRecDepth 8000 in
 /-- **The key is secret**: `Key` draws it, `Send` only encrypts under it, and the key of an
 encryption is no open position.  The table has no output for it, so its `KU` has no case. -/
 theorem key_secret : Lemmas.key_secret := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- **A name sent only inside a hashed multiset is secret**: `h(~n ++ 'a')` hides the union. -/
 theorem hashed_secret : Lemmas.hashed_secret := by
   certify
@@ -117,7 +115,6 @@ theorem hashed_secret : Lemmas.hashed_secret := by
 info: certify: plan of 4 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 example : Lemmas.key_secret := by
   certify
@@ -139,7 +136,6 @@ error: certify: unverifiable: KU(~?0) at #2 was solved by the case "Send outputs
 attack extraction: no trace could be built from this leaf: KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "Send outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in
-set_option maxRecDepth 8000 in
 example : Lemmas.secret_s := by
   certify
 
@@ -165,7 +161,6 @@ example : classify registry.theory.argwise registry_exposureOpen [] [] Key Forwa
 /-- So the key, which `Key` sends under a hash only, reaches the attacker through no output. -/
 example : registry_exposureTable = [⟨Key, []⟩] := rfl
 
-set_option maxRecDepth 8000 in
 /-- **The key is secret**, which Tamarin verifies: what `Forward` sends, the attacker sent. -/
 theorem key_secret : Lemmas.key_secret := by
   certify
