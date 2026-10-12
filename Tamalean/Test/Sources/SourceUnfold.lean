@@ -231,7 +231,7 @@ private abbrev D : CriteriaData protocolSig :=
 
 /-! **A loop breaker**: the premise `A(x)` of the sending step `Loop` has one producer, `Loop`
 itself, a rule on the path from that step: it stays a goal of the case, and the chain waits at
-`x`.  Tamarin 1.8.0's sources of this model have the same cases: `KU(h(t))` by `c_h`, and by
+`x`.  Tamarin 1.10.0's sources of this model have the same cases: `KU(h(t))` by `c_h`, and by
 `Loop` as a partial deconstruction with its premise `A(t.5)` open, a loop breaker; `KU(~t)` by
 `Loop` the same, and by `fresh`. -/
 
