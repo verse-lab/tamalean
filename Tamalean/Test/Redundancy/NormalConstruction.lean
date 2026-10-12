@@ -315,7 +315,8 @@ example : ∀ ctx ∈ [
     Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isConst (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (expP (mv 1) (mv 2)) (.concrete (.const "c")) :: expAt (mv 1) (mv 2) ⟨1⟩,
-    Constraint.eqTerm (.func .pair [mv 3, mv 4]) (expP (mv 1) (mv 2)) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (.func .pair [mv 3, mv 4]) (expP (mv 1) (mv 2)) ::
+      expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
     D.patterns.map (· ctx) = [true, false, false] := by decide +kernel
@@ -329,7 +330,8 @@ example : ∀ ctx ∈ [
     expAt (mv 1) (mv 2) ⟨1⟩,
     .termCondition (.isFresh (mv 0)) :: expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: expAt (mv 1) (mv 2) ⟨1⟩,
-    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .mult [mv 3, mv 4]) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .mult [mv 3, mv 4]) ::
+      expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (expP (mv 1) (mv 2)) (.func .fst [mv 3]) :: expAt (mv 1) (mv 2) ⟨1⟩],
     checkCloserR registry D ctx = false := by decide +kernel
 
@@ -492,7 +494,7 @@ example : ∀ ctx ∈ [
 
 /-- **The sources of a fresh name by the rules**: the pattern closes the construction `ku_xor`,
 which nothing else closes. -/
-example : ((checkReductionR registry []  D
+example : ((checkReductionR registry [] D
       [.factInState (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
       (.producer (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c.expand,

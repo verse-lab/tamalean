@@ -2583,7 +2583,8 @@ in a state and where it records it as a conclusion of a step, and its author's
 statement is that no step concludes it), and for a term whose `KU` a step logs
 (`ofLoggedResolved`: read after the definitions and off the terms the context's
 equations equate it with, with the test of the terms the context sorts; an attacker's
-step records no conclusion, and its action stands next to its node). The checker also keeps, for criteria, the
+step records no conclusion, and its action stands next to its node). The checker
+also keeps, for criteria, the
 *evidence* of the reductions that are sound only on their non-redundant traces
 (`ReductionEvidence R`, a class indexed by the criteria, in `RedundancyChecker.lean`:
 the criteria themselves know no checker), as data, with its certificate apart
