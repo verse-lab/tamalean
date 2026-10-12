@@ -126,10 +126,10 @@ def use : EntryUse S := ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨2�
 
 /-- **The entry's cases at the use.** -/
 def useCases : List (Supply × Ctx S) :=
-  (entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use).getD []
+  (entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use).getD []
 
 -- The entry applies there, by the kernel's evaluation.
-example : entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use = some useCases := by
+example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some useCases := by
   decide +kernel
 
 -- The goal's names are the use's, the local ones are above the supply, and the goal's own
@@ -149,15 +149,15 @@ example : useCases.map (fun c => (c.2.filter Constraint.isNode).length) = [2, 1]
   decide +kernel
 
 -- A table gives the cases of its first entry that applies, and none for a goal no entry has.
-example : tableCasesAt? registry.theory [entry] (Supply.ofCtx useCtx) useCtx ⟨2⟩
+example : tableCasesAt? registry [entry] (Supply.ofCtx useCtx) useCtx ⟨2⟩
     (.KU (sencP (mv 3) (mv 4))) = some useCases := by decide +kernel
-example : tableCasesAt? registry.theory [entry] (Supply.ofCtx useCtx) useCtx ⟨1⟩
+example : tableCasesAt? registry [entry] (Supply.ofCtx useCtx) useCtx ⟨1⟩
     (.KU (mv 3)) = none := by decide +kernel
 
 -- The entry declines where its goal does not occur, and where the use is not below the supply.
-example : entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx
+example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx
     ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨1⟩)]⟩ = none := by decide +kernel
-example : entry.casesAt? registry.theory ⟨4, 3⟩ useCtx use = none := by decide +kernel
+example : entry.casesAt? registry ⟨4, 3⟩ useCtx use = none := by decide +kernel
 
 /-! ## The covering theorem, instantiated -/
 
@@ -228,10 +228,10 @@ def withStep : Ctx S :=
 -- **Without an honest step that takes `Fr` of the query the entry declines**, although its goal
 -- occurs; with the step it applies.
 example : (freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
-    (freshEntry.casesAt? registry.theory (Supply.ofCtx noStep) noStep) = none := by
+    (freshEntry.casesAt? registry (Supply.ofCtx noStep) noStep) = none := by
   decide +kernel
 example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
-    (freshEntry.casesAt? registry.theory (Supply.ofCtx withStep) withStep)).isSome = true := by
+    (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).isSome = true := by
   decide +kernel
 
 end ChainWrapped
