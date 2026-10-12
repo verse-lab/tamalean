@@ -118,14 +118,12 @@ def secrecy : ReusableLemma registry :=
     (show ModuloTheory.Holds registry.withDestructorConstructions _ from
       CertifiedProofs.nonce_secrecy)
 
-set_option maxRecDepth 8000 in
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
   certify using [] with [secrecy]
 
-set_option maxRecDepth 8000 in
 set_option maxHeartbeats 1000000 in
 /-- Without the lemma, on the raw sources alone, the search proves it too: it solves the
 attacker's knowledge by the rules and by chains. -/
@@ -134,7 +132,6 @@ theorem leak_needs_reveal_raw :
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
   certify using []
 
-set_option maxRecDepth 8000 in
 /-- The same lemma, seeded by hand before the search takes over. -/
 theorem leak_needs_reveal_interactive :
     tamarinProperty
@@ -143,7 +140,6 @@ theorem leak_needs_reveal_interactive :
   reuse [secrecy]
   certify_leaf using []
 
-set_option maxRecDepth 8000 in
 /-- The attacker learns a session's secret only through an earlier reveal of an honest agent:
 Tamarin's `secrecy_KU` reuse lemma, stated on the knowledge action `KU`, and so against the
 registry's attacker, over every trace. -/
@@ -153,8 +149,6 @@ theorem secrecy_KU :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces
 
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 /-- **`secrecy_KU` restated over `K`**, against the full attacker: the attacker sends a session's
 secret only after a reveal of an honest agent.  The restatement keeps what the lemma says about
 the protocol: the consequent does not mention the time of the attacker's action, and the attacker
@@ -171,7 +165,6 @@ theorem secrecy_K :
 def secrecyKU : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU)
 
-set_option maxRecDepth 8000 in
 /-- An initiator's nonce is known to the attacker only after a reveal of the initiator's key:
 the reveal is ordered before the knowledge action `KU(n) @ #j`.  `kuFact` records that the
 reachable `KU(n)` it solves is right after `#j`, with no step between them, so the reveal its
@@ -188,13 +181,11 @@ theorem secrecy_KU_ordered :
         ==> Ex #r. Reveal(I) @ #r & #r < #j) := by
   certify_all_traces
 
-set_option maxRecDepth 8000 in
 /-- Nonce secrecy from `secrecy_KU`: a guard of two actions, completed by logging `KU(s)`. -/
 theorem nonce_secrecy_by_reuse : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify with [secrecyKU]
 
-set_option maxRecDepth 8000 in
 /-- A lemma that matches the antecedent is instantiated at once: the plan is the instance and
 the opening of its consequence. -/
 theorem running_implies_fresh_reuse :
@@ -209,7 +200,6 @@ theorem running_implies_fresh_reuse :
 
 It takes a `with` clause as `certify` does. -/
 
-set_option maxRecDepth 8000 in
 /-- `certify_leaf` seeds the lemma into the leaf it closes. -/
 example :
     tamarinProperty
@@ -221,13 +211,11 @@ section DefaultSeeding
 
 local instance : DefaultLemmas registry := ⟨[secrecyKU]⟩
 
-set_option maxRecDepth 8000 in
 /-- In a model that registers `secrecyKU` as a default lemma, a bare `certify` seeds it. -/
 theorem nonce_secrecy_by_default : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
-set_option maxRecDepth 8000 in
 /-- And `certify_leaf` on a leaf, except a lemma the leaf already holds: after `reuse` it seeds
 nothing more. -/
 example : nonceSecrecyProperty := by
@@ -252,7 +240,6 @@ and the instance of the negated consequent at that reveal closes the branch.  So
 premises, as the other `KU` actions are, it came too late: the search chased the initiator's
 received message first, into other sessions, and failed. -/
 
-set_option maxRecDepth 8000 in
 /-- `secrecy_KU_ordered` over any honest agent of the session, as `secrecy_KU` states it, and
 against the registry's attacker as both are. -/
 theorem secrecy_KU_ordered_honest :
@@ -261,7 +248,6 @@ theorem secrecy_KU_ordered_honest :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j) := by
   certify_all_traces with [secrecyKU]
 
-set_option maxRecDepth 8000 in
 /-- The same lemma over non-redundant traces, where a goal is entered by hand, checked to solve
 the `KU(n)` action through the sources of the reachable `KU(n)` (`kuFact`) and to use instances
 (`instantiate`).  The lemma seeded there is one proved over every trace. -/
@@ -276,7 +262,6 @@ example :
 
 /-! ## `KU` of a first-message ciphertext, and the responder's agreement from it -/
 
-set_option maxRecDepth 8000 in
 /-- The attacker knows a first-message ciphertext only if an initiator sent it, or if he knows
 its key: coerced from the initiator's output, or constructed from the key.  The search closes it
 through instances of the negated consequent's own universals, as Tamarin's `S_∀` does.
@@ -294,7 +279,6 @@ theorem first_message_KU :
 def firstMessageKU : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from first_message_KU)
 
-set_option maxRecDepth 8000 in
 /-- Non-injective agreement for the responder, with `first_message_KU` seeded. -/
 theorem noninjective_agreement_B_by_reuse :
     tamarinProperty
@@ -304,7 +288,6 @@ theorem noninjective_agreement_B_by_reuse :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify with [firstMessageKU]
 
-set_option maxRecDepth 8000 in
 /-- The same proof, with no step that sends the responder's received first message (`inLog`),
 the lemma seeded or not: its sending step and the `KU` the lemma's guard matches are there from
 the moment the responder's node is added (the exploitation of its `In` premise). -/
