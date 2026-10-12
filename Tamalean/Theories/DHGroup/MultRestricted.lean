@@ -33,10 +33,10 @@ knows `~x` before the step.
 What is given is read **modulo the group laws** of `mult`, `inv` and `one`, over the factors as
 they are written (`pflat`, `sameProduct`).  A term is given when it is equal, so read, to a term
 that a premise exposes or to the inverse of one; and when a power of it is equal to a term the
-attacker can make (`rooted`), which is to say that its exponents are a rational combination of
-those of the known terms.  So `[In(x*y)] --> [Out(y*x)]` passes, and so does
-`[In(x*y), In(x)] --> [Out(y)]`, which divides one received term by the other.  The combination
-is found by an elimination without fractions (`eliminate`), whose result is checked, not trusted.
+attacker can make (`rooted`), so that its exponents are a rational combination of those of the
+known terms.  So `[In(x*y)] --> [Out(y*x)]` passes, and so does `[In(x*y), In(x)] --> [Out(y)]`,
+which divides one received term by the other.  The combination is looked for by an elimination
+without fractions (`eliminate`), whose result is checked, not trusted.
 
 A premise term exposes itself and what its arguments expose (`exposed`): below a symbol at which
 the carrier normalizes argument-wise, below `inv`, and in the base of an exponentiation, since an
@@ -59,8 +59,8 @@ The attacker's own rules are checked with the model's, and all pass: `ku_mult`, 
 
 Where the check differs from `multRestrictedReport'`: that one reads the exponents of a
 conclusion too, admits no product in a conclusion, and takes an inverse or an exponentiation of a
-premise as a whole.  And this one counts `mult` among the symbols of the theory in a premise, as
-the paper's definition does, so that a product there exposes no factor.
+premise as a whole.  Here `mult` is among the symbols of the theory in a premise, as in the
+paper's definition, so that a product there exposes no factor.
 -/
 
 namespace Tamalean.Theories.DHGroup
@@ -192,9 +192,9 @@ def eliminate (S : Symbols TSig) :
   | _, _, t, n => if t.1.all (· == 0) then some (n, t.2) else none
 
 /-- **A root of a product of known terms**: a power `p^n`, `n ≥ 1`, is equal modulo the group
-laws to a term the attacker can make by multiplying.  It is so exactly when the exponents of `p`
-over the atoms are a rational combination of the known terms'; the power and the term are found
-by elimination, and checked here. -/
+laws to a term the attacker can make by multiplying.  Then the exponents of `p` over the atoms
+are a rational combination of the known terms'.  The elimination looks for such a combination,
+and the power and the term it returns are checked here. -/
 def rooted (S : Symbols TSig) (known : List (GTermPattern TSig)) (p : GTermPattern TSig) :
     Bool :=
   let atoms := (p :: known).flatMap fun q => (pflat S q).1 ++ (pflat S q).2
