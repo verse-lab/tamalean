@@ -1248,9 +1248,12 @@ Backstops of the search for these moves, each reported when it withholds a move:
   with keys `y` and `z` into one with key `y ⊕ z` needs `KU(y ⊕ z)`, and when `y ⊕ z` is a single
   name the attacker has not derived it, and the derivation it has goes through new
   deconstruction steps (normal construction's route), which can form the same shape again. For
-  Diffie-Hellman the fact that gives such a key is proved, for the models that pass Tamarin's
-  multiplication restriction: the attacker knows the factors of every product a message exposes
-  (the factor invariant, §8). The eliminations themselves are not;
+  Diffie-Hellman the elimination is proved, for the models that pass Tamarin's multiplication
+  restriction: every valid trace has a counterpart whose steps at the theory's symbols are
+  Tamarin's, with the same labels apart from `KU` actions, and the key is built from its atoms,
+  which the attacker knows up to inverse (normal deduction and the factor invariant, §8). It is
+  a theorem and no criterion of a model yet: no search and no check reads it, and the bound
+  stands. For xor it is not proved;
 - `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
   explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
   failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
@@ -2397,8 +2400,8 @@ is a criterion whose elimination turns the deconstructions after it into constru
 The factor invariant is the fact that Tamarin's other restrictions of the Diffie-Hellman
 rules rest on (CSF'12, extended version, Lemma 13), proved for the registries that pass
 Tamarin's multiplication restriction (`Tamalean/Theories/DHGroup/FactorInvariant.lean`). It
-is no criterion: it holds of every trace, and so far no reduction, no pattern and no
-elimination reads it. A position of a term is *accessible* when no exponent lies above it,
+is no criterion: it holds of every trace, and so far no reduction and no pattern reads it;
+the elimination of normal deduction does (below). A position of a term is *accessible* when no exponent lies above it,
 and an *accessible factor* is an atom of the signed bag of a product at such a position
 (`DHGroup.Accessible`, `DHGroup.AFactor`, `Factors.lean`). On every run of such a registry,
 for every fact a step concludes and every product at an accessible position of it, every
@@ -2425,6 +2428,60 @@ evaluates the check. `dh_exponent.spthy` and the signed Diffie-Hellman example p
 24 of Tamarin's CSF'12 examples that are over Diffie-Hellman pass as the reader represents
 them. The frontend does not emit the requirement (`DHGroup.FactorRestricted`) yet: it is
 stated by hand where it is used, and a model that fails the check loses nothing it has today.
+
+Normal deduction is the criterion that the attacker's steps at the symbols of an equational
+theory are Tamarin's (`RedundancyDeduction.lean`), generic in the tests a theory supplies
+(`TheoryDeduction`): a construction at a theory symbol does not cancel (its application to
+the normalized arguments is its own normal form up to the arrangement of an
+associative-commutative symbol's arguments, Tamarin's N1 for the construction rules); a
+deconstruction at one reads a `KD` the theory admits (the rules Tamarin has a non-trivial
+variant for); and no deconstruction at a symbol of a declared list reads the `KD` that an
+earlier one at that symbol concluded (Tamarin's `forbiddenEdge`, stated on facts). **It is
+not among a model's criteria yet.** What exists is its elimination with its theorems, for
+Diffie-Hellman. The elimination (`NormalDeduction.eliminate`,
+`RedundancyDeductionSimulation.lean`) is the papers' induction (CSF'12, extended version,
+Lemma 1; CSF'18, Theorem 1): a fold over the trace that builds the new trace alongside and
+keeps, between the states of the two runs, that everything known stays known, as `KU` or as
+`KD` (`Answers`). That is less than the other eliminations keep, and it has to be:
+`d_exp_0(~h, ~y)` on a received `~h` concludes `KD(~h^~y)`, which no trace that meets the
+criterion concludes; its counterpart has `KU(~h^~y)`. A step that logs only `KU` and
+concludes only knowledge the new run has is answered by nothing (every `coerce`, every
+equality check); a construction or a deconstruction at a theory symbol, at any argument, by
+the theory's closure (`TheoryClosure`: from known arguments, steps that meet the criterion
+and after which the application's normal form is known); a destruction by itself where the
+new run has its carrier as `KD`, and by nothing where it has it only as `KU`, since the
+carrier was then built from the conclusion's term; every other step by itself, after a
+`coerce` of each `KU` premise the new run has only as `KD`. A step that would derive a `KU`
+or a `KD` fact again is left out as a block is appended, so the new run meets the merges as
+it grows, which the closure at `exp` reads. For a registry with the requirements the result
+is a valid trace that meets the criterion, with the labels that are no `KU` actions
+(`eliminate_valid`, `eliminate_criterion`, `kuFreeLabels_eliminate`), and the criterion
+implies normal construction's. Under Diffie-Hellman (`Theories/DHGroup/Deduction.lean`,
+`DeductionClosure.lean`, `NormalDeduction.lean`) the tests are: at `exp`, a construction's
+base is no exponentiation and not `DH-neutral` and its exponent not `one`, a deconstruction
+reads an exponentiation at the base, and none follows another; at `mult`, neither argument
+of a construction is `one`, at most one has a denominator and no atom of one's numerator is
+in the other's denominator, and there is no deconstruction; at `inv`, the argument of a
+construction has a numerator and no denominator, and a deconstruction reads an inverse. The
+closure at `mult` and `inv` builds a normal form from its atoms, each known up to inverse
+by the factor invariant and made known by a `coerce`, or by `d_inv_0` and a `coerce`; the
+closure at `exp` constructs where the base is no exponentiation or was built by `ku_exp`,
+and takes one exponentiation with the merged exponent where `d_exp_0` concluded the base
+(CSF'12, extended version, pp. 29–32). The requirements (`DHGroup.DeductionRequirements`)
+are normal construction's, the multiplication restriction, that the theory symbols are the
+five of the DH group, and that every rule that reads `KD` is `coerce`, the equality check,
+a deconstruction rule of a theory symbol, or a destruction whose carrier is an application
+of an argument-wise symbol with the conclusion's term among its arguments; the kernel
+decides each but the carrier's laws, and `dh_exponent.spthy` and the signed Diffie-Hellman
+example pass. Every builtin's destructor equation has that shape; an equation whose
+right-hand side sits deeper in its carrier (`dec(enc(g(x), k), k) = x`) has not, and a model
+with one fails the requirements. A model that publishes a product fails them by the
+restriction, and there the criterion would lose traces: after `Out(~a*~b)` and `Out(~b)` the
+attacker knows `~a` only by a deconstruction of the product
+(`Tamalean/Test/Redundancy/NormalDeduction.lean`, where the kernel evaluates the elimination
+on traces). Not done: the criterion as a `RedundancyStep` of a model, between normal
+construction and pairing, with the proofs that the later eliminations keep it; its forbidden
+patterns; the frontend; xor.
 
 Union elements are Tamarin's condition on the `KU` of a multiset union
 (`RedundancyUnion.lean`). It is no numbered normal-form condition of the paper;
