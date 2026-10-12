@@ -234,6 +234,97 @@ example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
     (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).isSome = true := by
   decide +kernel
 
+/-! ## The table in a checked plan -/
+
+/-- The table: the entry of `KU(senc(?0, ?1))`. -/
+def table : List (SourceEntry S) := [entry]
+
+/-- The table's certificate, over the traces the criteria keep. -/
+theorem table_checked : ∀ e ∈ table, e.CheckedOn registry [] D criteria.NonRedundant := by
+  intro e he
+  rw [table, List.mem_singleton] at he
+  exact he ▸ entry_checked
+
+/-- The plan on the using context: `solveAction` on `KU(senc(?3, ?4)) @ #2`, a leaf per case. -/
+def usePlan : LeafPlan S :=
+  .reduce (.solveAction ⟨2⟩ (.KU (sencP (mv 3) (mv 4)))) [.leaf .lean, .leaf .lean]
+
+/-- The goal at the slot without a node, `solveAction` on `KU(senc(?3, ?4)) @ #2`. -/
+private def solveSenc : Reduction S := .solveAction ⟨2⟩ (.KU (sencP (mv 3) (mv 4)))
+
+-- **With the table, `solveAction` takes the entry's cases**: the two cases at the use, where the
+-- rules give four (`coerce`, `pub`, `gen_fresh`, `ku_senc`).
+example : checkLeafPlan registry [] (D.withTable table) useCtx usePlan =
+    some (useCases.map (·.2)) := by
+  decide +kernel
+#guard (checkReductionR registry [] D useCtx solveSenc).map List.length == some 4
+
+-- **The fall-back**: where no entry applies, the rules' cases, as without the table.  At
+-- `KU(?3) @ #1`, which no entry's goal matches:
+example : checkReductionR registry [] (D.withTable table) useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) =
+    checkReductionR registry [] D useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) := by
+  decide +kernel
+-- and at a slot with a node, `#2` in the entry's first case, where `coerce` logs the goal:
+example : checkReductionR registry [] (D.withTable table) (useCases.headD default).2 solveSenc =
+    checkReductionR registry [] D (useCases.headD default).2 solveSenc := by
+  decide +kernel
+
+/-- **The table in a proof**: the using context is refuted where both cases at the use are, by
+the plan that reads the table, through `checkLeafPlan_sound_table` and the table's certificate
+(`SourceEntry.tableCoversOn`). -/
+theorem useCtx_by_table {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt)
+    (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
+    CtxRealized registry dt useCtx → False :=
+  checkLeafPlan_sound_table registry [] criteria (by simp) table
+    (SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked) hv hn
+    usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      exact hcases c hc
+
+/-- **Over every trace**: the same, with the data of no criteria and the table certified over
+every trace (`checkLeafPlan_sound_all_table`, `SourceEntry.tableCoversOn_all`). -/
+theorem useCtx_by_table_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
+    CtxRealized registry dt useCtx → False :=
+  checkLeafPlan_sound_all_table registry [] (by simp) table
+    (SourceEntry.tableCoversOn_all registry [] (by simp) (by simp) fun e he => by
+      rw [table, List.mem_singleton] at he
+      exact he ▸ entry_checked_all)
+    hv usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      exact hcases c hc
+
+/-! ## `certify`, handed the table -/
+
+section Tactic
+
+/-- The table, registered under the model's criteria, with its certificate. -/
+local instance : DefaultSourceTableUnderCriteria registry := ⟨table⟩
+local instance : CertifiedSourceTableOn registry criteria.NonRedundant table :=
+  ⟨SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked⟩
+
+set_option maxRecDepth 8000 in
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` with the table**: the search and the kernel read it with the criteria's data, and
+the proof goes through `checkLeafPlan_sound_table`.  The search solves the attacker's `KU(~s)` by
+`producer`, not by `solveAction`, so the plan is the one without the table
+(`Test/Checker/Chains.lean`). -/
+theorem secret_with_table : Lemmas.secret := by
+  certify
+
+/-- info: true -/
+#guard_msgs in
+#eval show Lean.MetaM Bool from do
+  let some (.thmInfo i) := (← Lean.getEnv).find? ``secret_with_table | return false
+  return i.value.getUsedConstants.contains ``checkLeafPlan_sound_table
+
+end Tactic
+
 end ChainWrapped
 
 /-! ## Axioms -/
@@ -255,6 +346,27 @@ info: 'Tamalean.Core.Refutation.Checker.tableCasesAt?_covers' depends on axioms:
 -/
 #guard_msgs in
 #print axioms tableCasesAt?_covers
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkLeafPlan_sound_table
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkLeafPlan_sound_all_table
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.SourceEntry.tableCoversOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SourceEntry.tableCoversOn
+
 
 /--
 info: 'Tamalean.Test.Sources.SourceCases.ChainWrapped.useCtx_covered' depends on axioms: [propext,
