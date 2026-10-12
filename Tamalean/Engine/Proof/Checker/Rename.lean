@@ -13,8 +13,9 @@ A renamed constraint means what the constraint means under the composed valuatio
 binder of a formula captures a substituted variable, and the substitutes of a normal-form
 condition's metavariables have normal-form instances (`Constraint.renameSafe`).
 
-Nothing evaluates these yet: they state the renaming lemma (`leaf_rename_holds`,
-`checkLeafPlan_rename`), which the source tables need.  The proofs are in `RenameSound.lean`.
+The cases of a source table's entry are renamed so at a use (`SourceEntry.caseAt`,
+`Sources/SourceCases.lean`), by the renaming lemma (`leaf_rename_holds`, `checkLeafPlan_rename`).
+The proofs are in `RenameSound.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
