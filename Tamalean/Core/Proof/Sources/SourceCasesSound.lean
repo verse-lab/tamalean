@@ -25,8 +25,9 @@ It is one theorem for every entry of every model, and for both sets of traces: o
 it is the theorem at the data of no criteria (`SourceEntry.covers_all`).  A table covers an
 action goal by its first entry that applies (`tableCasesAt?_covers`), which is the certificate
 the checker takes of the table `solveAction` reads (`TableCoversOn`, `SourceEntry.tableCoversOn`,
-and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  The code they are about is
-in `SourceCases.lean`.
+and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  A goal's `isFresh p` found
+through a step that consumes `Fr p` holds on a registry where only `fr` concludes `Fr`
+(`Constraint.foundIn_holds`).  The code they are about is in `SourceCases.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -63,6 +64,35 @@ theorem SourceEntry.mem_cases_or_closed {e : SourceEntry Sig} {l : Ctx Sig}
   | false => exact .inl (List.mem_filterMap.mpr ⟨_, hmem, by simp⟩)
   | true => exact .inr (List.mem_filterMap.mpr ⟨_, hmem, by simp⟩)
 
+/-- **What is found in an expansion that holds, holds** (`Constraint.foundIn`): a constraint of
+the expansion, and, on a detailed trace of a registry whose evidence says that only the `fr`
+rule concludes `Fr`, `isFresh p` where a step consumes `Fr p` (`consumed_Fr_isFresh`). -/
+theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {xs : Ctx Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hxs : ∀ c ∈ xs, c.holds registry dt tv iv π) {c : Constraint Sig}
+    (h : c.foundIn E.frFromFresh xs = true) : c.holds registry dt tv iv π := by
+  unfold Constraint.foundIn at h
+  split at h
+  · rename_i p
+    rcases Bool.or_eq_true_iff.mp h with h | h
+    · exact hxs _ (List.contains_iff_mem.mp h)
+    obtain ⟨hff, hany⟩ := Bool.and_eq_true_iff.mp h
+    obtain ⟨d, hd, hdeq⟩ := List.any_eq_true.mp hany
+    cases d with
+    | frPremise q s =>
+        simp only [decide_eq_true_eq] at hdeq
+        subst hdeq
+        obtain ⟨hs, hfr⟩ := hxs _ hd
+        have hfresh := consumed_Fr_isFresh (E.frFromFresh_sound hff) htr hs
+          (by simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+            GFact.mapTerms] using hfr)
+        simpa [Constraint.holds, GTermCondition.evalT] using hfresh
+    | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+    | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
+    | irreducible _ => simp at hdeq
+  · exact hxs _ (List.contains_iff_mem.mp h)
+
 /-- **An entry covers its goal at a use**, over the valid traces a model's criteria keep: if the
 entry is certified with the criteria's data (`SourceEntry.CheckedOn`), for sources certified
 over those traces, in the extending form too, and it gives the cases `cases` at the use `u` in
@@ -97,7 +127,7 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [RegistryEvidence regi
     have h := List.all_eq_true.mp hgoalAt c hc
     rw [Bool.and_eq_true] at h
     exact (Constraint.rename_holds registry dt tv iv h.1).mp
-      (hexp _ (List.contains_iff_mem.mp h.2))
+      (Constraint.foundIn_holds hv.1 hexp h.2)
   -- a leaf of the plan holds under an extension
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
     checkLeafPlan_extends registry refs R hrefs hext hv hn hπ he.checks hgoal

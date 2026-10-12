@@ -234,6 +234,42 @@ example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
     (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).isSome = true := by
   decide +kernel
 
+/-! ## A fresh name's goal found through a consumed `Fr` -/
+
+/-- `withStep` without its sort conditions: nothing says that `?2` is fresh but the step of
+`Sec`, which consumes `Fr(?2)`. -/
+def withStepNoSort : Ctx S :=
+  withStep.filter (· != .termCondition (.isFresh (mv 2)))
+
+#guard render withStepNoSort ==
+  ["the step Sec(?2) at #0", "Secret(?2) @ #0", "the step fr(?2) at #2",
+    "FreshBuiltin(?2) @ #2", "the edge from conclusion 0 at #2 to premise 0 at #0",
+    "Secret(?2) @ #0", "KU(?2) @ #1"]
+
+-- **The goal `isFresh ?0` is found through the consumed `Fr`** (`Constraint.foundIn`), since
+-- only `fr` concludes `Fr` (the registry's evidence): the entry applies.
+example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+    (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort)).isSome =
+    true := by
+  decide +kernel
+
+/-- The fresh name's entry, certified: its one leaf is its case. -/
+theorem freshEntry_checked : freshEntry.CheckedOn registry [] D criteria.NonRedundant where
+  checks := by decide +kernel
+  closed := fun l hl => by simp [freshEntry, SourceEntry.closed] at hl
+
+/-- **The covering theorem reads the consumed `Fr`**: where `withStepNoSort` is realized, so is
+the fresh name's case at it, its `isFresh` from the step that consumes `Fr` (a consumed `Fr` has a
+fresh payload, `consumed_Fr_isFresh`). -/
+theorem withStepNoSort_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt withStepNoSort) :
+    ∃ c ∈ ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+      (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort)).getD [],
+      CtxRealized registry dt c.2 :=
+  SourceEntry.covers_realized registry [] criteria (by simp) (by simp) freshEntry_checked hv hn
+    (Supply.ofCtx_bounds withStepNoSort) (u := ⟨[(⟨0⟩, mv 2)], [(⟨0⟩, ⟨1⟩)]⟩)
+    (by decide +kernel) hreal
+
 /-! ## The table in a checked plan -/
 
 /-- The table: the entry of `KU(senc(?0, ?1))`. -/
@@ -367,6 +403,11 @@ info: 'Tamalean.Core.Refutation.Checker.SourceEntry.tableCoversOn' depends on ax
 #guard_msgs in
 #print axioms SourceEntry.tableCoversOn
 
+/--
+info: 'Tamalean.Core.consumed_Fr_isFresh' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms consumed_Fr_isFresh
 
 /--
 info: 'Tamalean.Test.Sources.SourceCases.ChainWrapped.useCtx_covered' depends on axioms: [propext,

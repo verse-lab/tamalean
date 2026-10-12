@@ -24,7 +24,9 @@ context does not have yet are added in front of it, with the supply raised above
 (`SourceEntry.casesAt?`) where the goal occurs in the context, the use is below the context's
 supply, the renaming is safe for every case, and the entry's guard holds
 (`SourceEntry.appliesAt`); elsewhere it declines with `none`, as a source refinement does
-(`RefinedSources.alternatives`).
+(`RefinedSources.alternatives`).  The goal of a fresh name has `isFresh ?0`, which the using
+context has as a sort condition, or through a step that consumes `Fr` of the name
+(`Constraint.foundIn`).
 
 **The guard** of an entry is a test of the using context that only makes the entry decline, so
 no certificate reads it.  The entry of a fresh name has the guard of today's atomic source
@@ -93,6 +95,18 @@ def EntryUse.termOf (u : EntryUse Sig) : TermMetaId → Sig.GTermPattern :=
 def EntryUse.slotOf (u : EntryUse Sig) : TimeMetaId → TimeMetaId :=
   fun x => ((u.slots.find? fun p => decide (p.1 = x)).map (·.2)).getD x
 
+/-- **A constraint of a goal is found in a context's expansion** `xs`: it is one of `xs`; or it
+is `isFresh p`, and a step of `xs` consumes `Fr p` (`frPremise`, the record of a node's `Fr`
+premise), where only the `fr` rule concludes `Fr`, which makes it fresh (`frFresh`, the
+registry's evidence `frFromFresh`). -/
+def Constraint.foundIn (frFresh : Bool) (xs : Ctx Sig) : Constraint Sig → Bool
+  | .termCondition (.isFresh p) =>
+      xs.contains (.termCondition (.isFresh p)) ||
+        frFresh && xs.any fun c => match c with
+          | .frPremise q _ => decide (q = p)
+          | _ => false
+  | c => xs.contains c
+
 namespace SourceEntry
 
 /-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable or
@@ -112,13 +126,14 @@ def caseAt (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse S
   next.case ((leaf.map (e.renameAt next u)).filter fun c => !ctx.contains c) ctx
 
 /-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
-and slots replaced by the use's, is in the context's expansion (`Ctx.expand`, through which a
-reduction reads its goal), and that replacement means what it says (`Constraint.renameSafe`). -/
-def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
+and slots replaced by the use's, is found in the context's expansion (`Ctx.expand`, through which
+a reduction reads its goal; `Constraint.foundIn`), and that replacement means what it says
+(`Constraint.renameSafe`). -/
+def goalAt (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (e : SourceEntry Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   e.goal.all fun c =>
     c.renameSafe registry.theory u.termOf u.slotOf &&
-      ctx.expand.contains (c.rename u.termOf u.slotOf)
+      (c.rename u.termOf u.slotOf).foundIn E.frFromFresh ctx.expand
 
 /-- **The use is below the supply**: the use's pattern for each metavariable of the goal has its
 metavariables below `next.term`, and its slot for each slot of the goal is below `next.slot`.  So
