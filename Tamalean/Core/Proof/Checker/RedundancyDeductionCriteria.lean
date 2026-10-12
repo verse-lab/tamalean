@@ -26,8 +26,9 @@ redundancy criterion of a model, for a registry with its requirements
     does not follow itself into the `KD` premise of another at that symbol (Tamarin's
     `forbiddenEdge` for `d_exp`);
   - `kuCancels`: a node of a construction rule of the theory whose arguments, after the
-    context's definitions, are those of no normal application (Tamarin's N1 for the instances
-    of a construction rule);
+    context's definitions, are those of no normal application, or a step of one that logs a
+    term no normal application of its symbol has as normal form (Tamarin's N1 for the
+    instances of a construction rule);
 * **the built-in criteria with it** (`Builtin.deductionCriteria`): normal construction, normal
   deduction, pairing, the merges, and deconstruction at the first argument of a commutative
   symbol, with the checker's evidence for them (`Builtin.deductionEvidence`: eager splitting and
@@ -259,13 +260,13 @@ def cancelsShape (D : TheoryDeduction Sig)
   | some g => cancels g sorted ((List.range (Sig.funArity g)).map fun k => res (n.σ ⟨k⟩))
   | none => false
 
-/-- **The forbidden pattern `kuCancels`**: a context with a node of a construction rule of the
-theory whose arguments, read after the context's definitions, are those of no normal
+/-- **A construction whose arguments cancel**: a context with a node of a construction rule of
+the theory whose arguments, read after the context's definitions, are those of no normal
 application (`PatternTests.cancels`).  A step that realizes the node applies the symbol to
 instances of those patterns, and every construction at a theory symbol is a normal application
 on the traces the criterion keeps.  It reads the arguments of the node; the term the step logs
 may be the normal form of another, normal application. -/
-def cancelling : ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
+def cancellingArguments : ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
   ForbiddenPattern.ofNode "kuCancels" (cancelsShape D tests.cancels)
     fun hv hn st hst tv res sorted n hres hsorted hb hrule hparams => by
       unfold cancelsShape at hb
@@ -292,6 +293,42 @@ def cancelling : ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction 
         cases hc
       · cases hb
 
+/-- **A construction at `g` that concludes no application of `g`**: a context that names a step
+of the construction rule of `g` and logs at its slot the `KU` of a term that no normal
+application of `g` has as its normal form (`PatternTests.cancelsTo`), read after the context's
+definitions, or of a term that one of its equations equates with such a term.  The step logs
+the `KU` of the normal form of its application, which is normal on the traces the criterion
+keeps. -/
+def cancellingConclusion (g : Sig.FunSym) :
+    ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
+  ForbiddenPattern.ofValid <| ForbiddenPattern.ofLoggedResolved "kuCancels"
+    (fun r => D.inT g && decide (r.rule = AttackerRules.kuApplyRule Sig g)) (tests.cancelsTo g)
+    fun hn st hst tv sorted t hsorted hrule hbad hlog => by
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hrule
+      obtain ⟨hg, hr⟩ := hrule
+      have hth : st.theory = registry.theory := by
+        obtain ⟨_, hs⟩ := hn.1.1
+        exact hs.step_theory st hst
+      have hnorm := (hn.2.2.1 st hst).1 g hg hr
+      rw [construction_mem_label hr, GAction.KU.injEq, hth] at hlog
+      rw [hth] at hnorm
+      refine tests.cancelsTo_sound hsorted hbad _ (by simp [constructionArgs])
+        (fun a ha => ?_) hnorm ?_
+      · obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+        exact registry.theory.normTerm_idempotent b
+      · rw [hlog]
+        exact registry.theory.normFunc_congr g _ _
+          (by simp [registry.theory.normTerm_idempotent])
+
+/-- **The forbidden pattern `kuCancels`**: a construction at a theory symbol that is no normal
+application, read off its arguments (`cancellingArguments`) or off the term it concludes
+(`cancellingConclusion`, for each symbol `syms` lists).  Tamarin's N1 for the instances of a
+construction rule. -/
+def cancelling (syms : List Sig.FunSym) :
+    ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
+  ForbiddenPattern.any "kuCancels"
+    (cancellingArguments tests Pre :: syms.map (cancellingConclusion tests Pre))
+
 end Patterns
 
 /-! ## The package -/
@@ -309,7 +346,8 @@ def step (hr : Requirements registry) :
   preserves _ hv _ := ⟨trivial, eliminate_normalConstruction hr hv.1⟩
   labels _ hv _ := kuFreeLabels_eliminate hr hv.1
   patterns := [unadmittedRule hr.patterns _, unadmittedPremise hr.patterns _,
-    twice _ hr.deduction fun _ hg => (hr.single_spec hg).2, cancelling hr.patterns _]
+    twice _ hr.deduction fun _ hg => (hr.single_spec hg).2,
+    cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)]
 
 end NormalDeduction
 

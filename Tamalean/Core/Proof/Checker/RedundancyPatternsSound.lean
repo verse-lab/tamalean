@@ -38,6 +38,9 @@ criteria come in (`TraceSurgery.lean`):
   positions the criterion rules out.  A realized edge is the provider assignment's
   (`Providers`): the two facts are one, and the source is the earlier step.
 
+`ForbiddenPattern.ofValid` gives an author's proof the trace's validity, and
+`ForbiddenPattern.any` puts several patterns under one name.
+
 Each takes a shape test `bad`, evaluated by the kernel, and the author's proof that no trace
 meeting the criteria has a step (a fact, a pair of steps) of that shape.  `StepMatches` says what
 "of that shape" means for a step.  Each reads the context's expansion (`Ctx.expand`), so a step a
@@ -412,6 +415,24 @@ def ofEdge (name : String) (bad : EdgeShape Sig)
             | _ => simp at hb₂
         | _ => simp at hb₁
     | _ => simp at hb
+
+/-- **A pattern forbidden on the valid traces meeting `NR`** is forbidden on the traces meeting
+`NR`: a pattern is only asked about valid traces.  So a constructor whose author's proof is not
+given the trace's validity gets it as part of the criteria. -/
+def ofValid (p : ForbiddenPattern registry fun dt => registry.ValidTrace dt ∧ NR dt) :
+    ForbiddenPattern registry NR where
+  name := p.name
+  check := p.check
+  sound hv hn := p.sound hv ⟨hv, hn⟩
+
+/-- **One pattern for several**: a context one of `ps` accepts, under one name. -/
+def any (name : String) (ps : List (ForbiddenPattern registry NR)) : ForbiddenPattern registry NR
+    where
+  name := name
+  check ctx := ps.any (·.check ctx)
+  sound hv hn ctx hchk hreal := by
+    obtain ⟨p, -, hc⟩ := List.any_eq_true.mp hchk
+    exact p.sound hv hn ctx hc hreal
 
 end ForbiddenPattern
 

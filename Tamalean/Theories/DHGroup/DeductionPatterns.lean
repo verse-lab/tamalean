@@ -13,9 +13,11 @@ DH group's (`DeductionRequirements.patterns`):
 * **a `KD` premise that no instance of which is admitted** (`unadmitted`): under `d_exp_0`, a
   pattern whose normal forms are no exponentiation; under `d_inv_0`, one whose normal forms are
   no inverse;
-* **a construction that cancels** (`cancels`): `ku_exp` whose base is an exponentiation or
-  `DH-neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`; `ku_inv` of an
-  inverse or of `one`.
+* **a construction that cancels**, by its arguments (`cancels`): `ku_exp` whose base is an
+  exponentiation or `DH-neutral`, or whose exponent is `one`; `ku_mult` with an argument `one`;
+  `ku_inv` of an inverse or of `one`; and by what it concludes (`cancelsTo`): a normal
+  exponentiation is an exponentiation, a normal product a product and a normal inverse an
+  inverse, so `ku_mult` concludes neither `DH-neutral` nor `'g'^~x`.
 
 A pattern stands for the normal forms of its instances, and an application of a symbol of the
 DH group to open terms may normalize to anything: `mult(?a, ?b)` to an exponentiation (at
@@ -56,6 +58,11 @@ def noExp : PatternShape → Bool
 def noInv : PatternShape → Bool
   | .offLayer | .exp | .one | .neutral => true
   | _ => false
+
+/-- A shape of terms that are no product: every shape that says something. -/
+def noMult : PatternShape → Bool
+  | .unknown => false
+  | _ => true
 
 /-- What a shape says of a term. -/
 def Holds (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
@@ -142,6 +149,16 @@ def cancels (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (ps : List Sig
       else false
   | _ => false
 
+/-- **No instance of the pattern is the normal form of a normal application of `g`**: a normal
+exponentiation is an exponentiation, a normal product a product, a normal inverse an inverse,
+and the pattern's normal forms are none. -/
+def cancelsTo (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
+    Bool :=
+  if g = S.exp then (patternShape S inT T sorted p).noExp
+  else if g = S.mult then (patternShape S inT T sorted p).noMult
+  else if g = S.inv then (patternShape S inT T sorted p).noInv
+  else false
+
 end Shapes
 
 /-! ## What a shape says -/
@@ -192,6 +209,23 @@ theorem PatternShape.isInv_of_noInv (hok : SymbolsOk S inT) {sh : PatternShape} 
   | one => rw [show t = _ from h]; rfl
   | neutral => rw [show t = _ from h]; rfl
   | inv => cases hn
+  | unknown => cases hn
+
+/-- A term of a shape that says something is no product. -/
+theorem PatternShape.not_isApp_of_noMult (hok : SymbolsOk S inT) {sh : PatternShape}
+    {t : Sig.GTerm} (h : sh.Holds S inT t) (hn : sh.noMult = true) : ¬ Spine.IsApp S.mult t := by
+  rintro ⟨a, b, rfl⟩
+  cases sh with
+  | offLayer => simp [PatternShape.Holds, onLayer, hok.mult] at h
+  | exp =>
+      obtain ⟨u, v, huv⟩ := isExp_iff.mp h
+      simp only [GTerm.func.injEq] at huv
+      exact S.exp_ne_mult huv.1.symm
+  | inv =>
+      obtain ⟨u, hu⟩ := isInv_iff.mp h
+      simp at hu
+  | one => simp [PatternShape.Holds] at h
+  | neutral => simp [PatternShape.Holds] at h
   | unknown => cases hn
 
 theorem termShape_holds (t : Sig.GTerm) : (termShape S t).Holds S inT t := by
@@ -406,12 +440,55 @@ theorem cancels_sound {g : Sig.FunSym} {ps : List Sig.GTermPattern}
     · cases h
   · cases h
 
+/-- No instance of a pattern `cancelsTo` accepts is the normal form of a normal application. -/
+theorem cancelsTo_sound {g : Sig.FunSym} {p : Sig.GTermPattern}
+    (h : cancelsTo S C.normal.inT registry.theory g sorted p = true) (args : List Sig.GTerm)
+    (hlen : args.length = Sig.funArity g) (hargs : ∀ a ∈ args, registry.theory.normTerm a = a)
+    (hn : normalApp S g args = true) :
+    registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv) := by
+  have hsh := C.patternShape_sound hsorted p
+  intro heq
+  unfold cancelsTo at h
+  split at h
+  · rename_i hg
+    subst hg
+    rw [C.ok.arity_exp] at hlen
+    match args, hlen with
+    | [b, x], _ =>
+        have hn' : expNormal S b x = true := by simpa [normalApp, S.exp_ne_mult] using hn
+        have hexp := PatternShape.isExp_of_noExp C.ok hsh h
+        rw [← heq, C.dh.normal_exp (hargs b (by simp)) (hargs x (by simp)) hn'] at hexp
+        simp [isExp] at hexp
+  · split at h
+    · rename_i hg
+      subst hg
+      rw [C.ok.arity_mult] at hlen
+      match args, hlen with
+      | [a, b], _ =>
+          have hn' : multNormal S a b = true := by simpa [normalApp] using hn
+          refine PatternShape.not_isApp_of_noMult C.ok hsh h ?_
+          rw [← heq, C.dh.mul_normal (hargs a (by simp)) (hargs b (by simp))]
+          exact (C.dh.normal_mult (hargs a (by simp)) (hargs b (by simp)) hn').2
+    · split at h
+      · rename_i hg
+        subst hg
+        rw [C.ok.arity_inv] at hlen
+        match args, hlen with
+        | [a], _ =>
+            have hn' : invNormal S a = true := by simpa [normalApp] using hn
+            have hinv := PatternShape.isInv_of_noInv C.ok hsh h
+            rw [← heq, C.dh.inv_normal (hargs a (by simp)),
+              C.dh.normal_inv (hargs a (by simp)) hn'] at hinv
+            simp [isInv] at hinv
+      · cases h
+
 omit hsorted in
 /-- **The tests of normal deduction under Diffie–Hellman on the patterns of a context.** -/
 def patterns : NormalDeduction.PatternTests registry C.tests where
   never := neverAdmits S
   unadmitted := unadmitted S C.normal.inT registry.theory
   cancels := cancels S C.normal.inT registry.theory
+  cancelsTo := cancelsTo S C.normal.inT registry.theory
   never_sound {g i} h t keys := by
     simp only [neverAdmits, Bool.not_eq_true', Bool.and_eq_false_iff, Bool.or_eq_false_iff,
       decide_eq_false_iff_not, beq_eq_false_iff_ne] at h
@@ -420,6 +497,7 @@ def patterns : NormalDeduction.PatternTests registry C.tests where
     · simp [deduction, admits, h.1, h.2]
   unadmitted_sound hs h keys := C.unadmitted_sound hs h keys
   cancels_sound hs h := C.cancels_sound hs h
+  cancelsTo_sound hs h := C.cancelsTo_sound hs h
 
 end DeductionRequirements
 

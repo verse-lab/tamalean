@@ -41,10 +41,13 @@ with, for every theory:
 * **what a theory proves** (`TheoryClosure`): from a run that meets the criterion and derives
   nothing twice, in which the arguments of an application of a theory symbol are known, a block
   after which the application's normal form is known;
+* **a theory's tests on the patterns of a context** (`NormalDeduction.PatternTests`), which the
+  criterion's forbidden patterns run;
 * **what a registry must satisfy** (`NormalDeduction.Requirements`).
 
 The elimination itself, a simulation of the attacker step by step, is in
-`RedundancyDeductionSimulation.lean`.
+`RedundancyDeductionSimulation.lean`; the criterion among a model's criteria, with its forbidden
+patterns, in `RedundancyDeductionCriteria.lean`.
 -/
 
 namespace Tamalean.Core
@@ -1043,6 +1046,8 @@ structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) 
   unadmitted : Sig.FunSym → Nat → (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool
   /-- No instance of the application of the symbol to these patterns is a normal application. -/
   cancels : Sig.FunSym → (Sig.GTermPattern → Bool) → List Sig.GTermPattern → Bool
+  /-- No instance of the pattern is the normal form of a normal application of the symbol. -/
+  cancelsTo : Sig.FunSym → (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool
   never_sound : ∀ {g i}, never g i = true → ∀ t keys, D.admits g i t keys = false
   unadmitted_sound : ∀ {g i sorted p} {tv : Sig.TermValuation},
     (∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨
@@ -1054,6 +1059,13 @@ structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) 
       (registry.theory.normTerm (q.eval tv)).IsConst) →
     cancels g sorted ps = true →
     D.normalApp g (ps.map fun p => registry.theory.normTerm (p.eval tv)) = false
+  cancelsTo_sound : ∀ {g sorted p} {tv : Sig.TermValuation},
+    (∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (q.eval tv)).IsConst) →
+    cancelsTo g sorted p = true →
+    ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a) → D.normalApp g args = true →
+      registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
 
 /-- The tests that accept nothing. -/
 def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
@@ -1061,9 +1073,11 @@ def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
   never _ _ := false
   unadmitted _ _ _ _ := false
   cancels _ _ _ := false
+  cancelsTo _ _ _ := false
   never_sound h := absurd h Bool.false_ne_true
   unadmitted_sound _ h := absurd h Bool.false_ne_true
   cancels_sound _ h := absurd h Bool.false_ne_true
+  cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
 /-- **A registry's evidence that it passes the criterion's requirements**:
 
