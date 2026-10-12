@@ -340,7 +340,6 @@ local instance : DefaultSourceTableUnderCriteria registry := ⟨table⟩
 local instance : CertifiedSourceTableOn registry criteria.NonRedundant table :=
   ⟨SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked⟩
 
-set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
