@@ -153,23 +153,18 @@ example : (DefaultSources.sources : List (SourceRefinement registry)) =
       [Register_psk, Reveal_psk, Init_A, Init_B, I_1_send, R_1_receive, B_2_send, A_2_receive]
       [Fun.senc] rfl (by decide +kernel) := rfl
 
-set_option maxRecDepth 8000 in
 theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem noninjective_agreement_A : Lemmas.noninjective_agreement_A := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem noninjective_agreement_B : Lemmas.noninjective_agreement_B := by
   certify
 
-set_option maxRecDepth 8000 in
 theorem injective_agreement_A : Lemmas.injective_agreement_A := by
   certify
 
@@ -197,7 +192,6 @@ section RawSources
 
 local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.registry := ⟨[]⟩
 
-set_option maxRecDepth 8000 in
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 72 nodes, 36 leaves (32 closed in Lean's context, 4 by a reflected closer: forbidden pattern 1 ×4), 1 eager splits, 0 merges, checked over non-redundant traces
