@@ -44,7 +44,8 @@ No reduction reads a table: the declarations are for a later change to use.
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
 emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
-the command's total. -/
+the command's total.  The kernel then checks every declaration before the next is made
+(`Elab.async` off inside the command), so the times include its checks of the leaves' theorems. -/
 register_option tamalean.sourceTableStats : Bool := {
   defValue := false
   descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
@@ -228,7 +229,11 @@ certified over every trace. -/
 def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool) :
     CommandElabM Unit := do
   let t₀ ← IO.monoMsNow
-  let stats ← liftTermElabM do
+  -- for the measurements every declaration is checked by the kernel before the next is made, so
+  -- that the times are of the whole work
+  let measured := tamalean.sourceTableStats.get (← getOptions)
+  let sync := fun (o : Options) => if measured then Elab.async.set o false else o
+  let stats ← liftTermElabM <| withOptions sync do
     let registry ← instantiateMVars (← Term.elabTerm registryStx none)
     let regTy ← whnfR (← inferType registry)
     unless regTy.isAppOfArity ``GRuleRegistry 1 do
@@ -258,8 +263,9 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let A ← checkerArgs sig registry criteria?
     let NR ← match criteria? with
       | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
-      | none =>
-          pure (.lam `dt (← mkAppM `Tamalean.Core.GDetailedTrace #[sig]) (mkConst ``True) .default)
+      | none => do
+          let dtTy ← mkAppM `Tamalean.Core.GDetailedTrace #[sig]
+          pure (.lam `dt dtTy (mkConst ``True) .default)
     let T : TableArgs := { sig, registry, A, criteria?, NR }
     -- the unfolding runs compiled, here in the elaborator
     let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
