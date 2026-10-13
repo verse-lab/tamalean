@@ -178,7 +178,8 @@ theorem theory_dhCarrier (S : Symbols Sig.toGTermSignature) :
 
 /-- **The DH group's facts for the leaf tactics**, for a registry whose carrier is a carrier of
 the DH group: the carrier fact, `ACAt` at `mult` and the AC instances of `mult`'s normal form,
-with this lemma set and `tamalean_ac`.  The frontend emits it for every model over
+with this lemma set and `tamalean_ac`, and the degrees (`tamalean_dh_degree`) for a leaf the
+search judged closed by them.  The frontend emits it for every model over
 `diffie-hellman`.  Over Diffie–Hellman the search substitutes a context's definitions
 (`eagerSubstitution`): the theory is the first switched over. -/
 @[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (e m i o n : Sig.FunSym)
@@ -187,6 +188,7 @@ with this lemma set and `tamalean_ac`.  The frontend emits it for every model ov
     Std.Associative (opN registry.theory m) ∧ Std.Commutative (opN registry.theory m)
   proof := ⟨h, h.acAt, opN_assoc h.acAt, opN_comm h.acAt⟩
   attrs := ["tamalean_dh", "tamalean_ac"]
+  groupAttrs := ["tamalean_dh_degree"]
   eagerSubstitution := true
 
 /-! ## Equal modulo the theory -/
@@ -326,6 +328,219 @@ theorem dh_coef_seed_inv (hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (_ha : a.
 
 grind_pattern [tamalean_dh] dh_coef_seed_inv =>
   DHCarrier T e m i o n, T.normTerm (GTerm.func i [a]), a.IsFresh
+
+/-! ## Degrees
+
+The degree of an exponent (`deg`, the group's `SymbolGroup.degree` of all atoms: its atoms counted
+with their signs) is additive on normal forms (`DHCarrier.degreeLaw`), and an atom has degree `1`:
+so a product of degree other than `1`, such as `(~a·~b)·(~c·~d)⁻¹`, is no fresh name, no public
+name, no hash and no exponentiation, whatever its names are, and one of degree other than `0` is
+not `one`.  So is the degree of the atoms with one head (`hdeg`): a hash has degree `1` at the
+hashes, and a product of names `0`, `~a·~b·~c⁻¹` included.  The lemmas count at the head of every
+symbol the carrier normalizes argument-wise, which the prelude states (`T.argwise f = true`), and
+at the exponentiations, which are atoms of the group of exponents. -/
+
+/-- The atoms with the head `f`. -/
+def headed (f : Sig.FunSym) : Sig.GTerm → Bool
+  | .func g _ => decide (g = f)
+  | _ => false
+
+/-- The degree of `t` in the group of exponents at `m`, `i`, `o`: its atoms, with their signs. -/
+def deg (m i o : Sig.FunSym) (t : Sig.GTerm) : Int :=
+  (SymbolGroup.mk m (some i) o).degree (fun _ => true) t
+
+/-- The degree of `t` at the head `f`: its atoms with that head, with their signs. -/
+def hdeg (m i o f : Sig.FunSym) (t : Sig.GTerm) : Int :=
+  (SymbolGroup.mk m (some i) o).degree (headed f) t
+
+/-- **The degree law of the group of exponents**, for every carrier of the DH group. -/
+theorem DHCarrier.degreeLaw (hdh : DHCarrier T e m i o n) :
+    (SymbolGroup.mk m (some i) o).DegreeLaw T.normTerm where
+  mul q a b := by
+    show (SymbolGroup.mk m (some i) o).degree q (T.normTerm (.func m [a, b])) % _ = _
+    rw [hdh.mul_eq, degree_gmul]
+  inv q a := by
+    show (SymbolGroup.mk m (some i) o).degree q (T.normTerm (.func i [a])) % _ = _
+    rw [hdh.inv_eq, degree_ginv]
+  unit q := by
+    show (SymbolGroup.mk m (some i) o).degree q (T.normTerm (.func o [])) % _ = _
+    rw [hdh.one]
+    simp [SymbolGroup.degree]
+
+/-- The degree of a product is the sum of its factors'… -/
+theorem dh_deg_mul (hdh : DHCarrier T e m i o n) (a b : Sig.GTerm) :
+    deg m i o (T.normTerm (.func m [a, b])) =
+      deg m i o (T.normTerm a) + deg m i o (T.normTerm b) := by
+  rw [hdh.mul_eq]
+  exact degree_gmul _ _ _
+
+grind_pattern [tamalean_dh_degree] dh_deg_mul =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func m [a, b])
+
+/-- …that of an inverse its negation… -/
+theorem dh_deg_inv (hdh : DHCarrier T e m i o n) (a : Sig.GTerm) :
+    deg m i o (T.normTerm (.func i [a])) = - deg m i o (T.normTerm a) := by
+  rw [hdh.inv_eq]
+  exact degree_ginv _ _
+
+grind_pattern [tamalean_dh_degree] dh_deg_inv =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func i [a])
+
+/-- …and so at a head, at that of a symbol the carrier normalizes argument-wise… -/
+theorem dh_hdeg_mul (hdh : DHCarrier T e m i o n) {f : Sig.FunSym} (_hf : T.argwise f = true)
+    (a b : Sig.GTerm) :
+    hdeg m i o f (T.normTerm (.func m [a, b])) =
+      hdeg m i o f (T.normTerm a) + hdeg m i o f (T.normTerm b) := by
+  rw [hdh.mul_eq]
+  exact degree_gmul _ _ _
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_mul =>
+  DHCarrier T e m i o n, T.argwise f, T.normTerm (GTerm.func m [a, b])
+
+theorem dh_hdeg_inv (hdh : DHCarrier T e m i o n) {f : Sig.FunSym} (_hf : T.argwise f = true)
+    (a : Sig.GTerm) : hdeg m i o f (T.normTerm (.func i [a])) = - hdeg m i o f (T.normTerm a) := by
+  rw [hdh.inv_eq]
+  exact degree_ginv _ _
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_inv =>
+  DHCarrier T e m i o n, T.argwise f, T.normTerm (GTerm.func i [a])
+
+/-- …and at that of exponentiation. -/
+theorem dh_hdeg_mul_exp (hdh : DHCarrier T e m i o n) (a b : Sig.GTerm) :
+    hdeg m i o e (T.normTerm (.func m [a, b])) =
+      hdeg m i o e (T.normTerm a) + hdeg m i o e (T.normTerm b) := by
+  rw [hdh.mul_eq]
+  exact degree_gmul _ _ _
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_mul_exp =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func m [a, b])
+
+theorem dh_hdeg_inv_exp (hdh : DHCarrier T e m i o n) (a : Sig.GTerm) :
+    hdeg m i o e (T.normTerm (.func i [a])) = - hdeg m i o e (T.normTerm a) := by
+  rw [hdh.inv_eq]
+  exact degree_ginv _ _
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_inv_exp =>
+  DHCarrier T e m i o n, T.normTerm (GTerm.func i [a])
+
+/-- `one` has degree `0`… -/
+theorem dh_deg_one (_hdh : DHCarrier T e m i o n) : deg m i o (.func o []) = 0 := by
+  simp [deg, SymbolGroup.degree]
+
+grind_pattern [tamalean_dh_degree] dh_deg_one => DHCarrier T e m i o n, deg m i o (GTerm.func o [])
+
+theorem dh_hdeg_one (_hdh : DHCarrier T e m i o n) (f : Sig.FunSym) :
+    hdeg m i o f (.func o []) = 0 := by
+  simp [hdeg, SymbolGroup.degree]
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_one =>
+  DHCarrier T e m i o n, hdeg m i o f (GTerm.func o [])
+
+/-- …and a name `1`, and `0` at every head: a fresh name… -/
+theorem dh_deg_fresh (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh) :
+    deg m i o a = 1 := by
+  rcases a with _ | _ | _
+  · rfl
+  · exact ha.elim
+  · exact ha.elim
+
+grind_pattern [tamalean_dh_degree] dh_deg_fresh => DHCarrier T e m i o n, deg m i o a, a.IsFresh
+
+theorem dh_hdeg_fresh (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh)
+    (f : Sig.FunSym) : hdeg m i o f a = 0 := by
+  rcases a with _ | _ | _
+  · rfl
+  · exact ha.elim
+  · exact ha.elim
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_fresh => DHCarrier T e m i o n, hdeg m i o f a, a.IsFresh
+
+/-- …a public name… -/
+theorem dh_deg_public (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsConst) :
+    deg m i o a = 1 := by
+  rcases a with _ | _ | _
+  · exact ha.elim
+  · rfl
+  · exact ha.elim
+
+grind_pattern [tamalean_dh_degree] dh_deg_public => DHCarrier T e m i o n, deg m i o a, a.IsConst
+
+theorem dh_hdeg_public (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsConst)
+    (f : Sig.FunSym) : hdeg m i o f a = 0 := by
+  rcases a with _ | _ | _
+  · exact ha.elim
+  · rfl
+  · exact ha.elim
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_public =>
+  DHCarrier T e m i o n, hdeg m i o f a, a.IsConst
+
+/-- …a quoted constant… -/
+theorem dh_deg_const (_hdh : DHCarrier T e m i o n) (c : String) : deg m i o (.const c) = 1 := rfl
+
+grind_pattern [tamalean_dh_degree] dh_deg_const => DHCarrier T e m i o n, deg m i o (GTerm.const c)
+
+theorem dh_hdeg_const (_hdh : DHCarrier T e m i o n) (f : Sig.FunSym) (c : String) :
+    hdeg m i o f (.const c) = 0 := rfl
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_const =>
+  DHCarrier T e m i o n, hdeg m i o f (GTerm.const c)
+
+/-- An application of another symbol is an atom, of degree `1`, and `1` at its own head. -/
+theorem dh_deg_func (_hdh : DHCarrier T e m i o n) {g : Sig.FunSym} (hm : g ≠ m) (hi : g ≠ i)
+    (ho : g ≠ o) (bs : List Sig.GTerm) : deg m i o (.func g bs) = 1 := by
+  match bs with
+  | [] => simp [deg, SymbolGroup.degree, ho]
+  | [_] => simp [deg, SymbolGroup.degree, Ne.symm hi]
+  | [_, _] => simp [deg, SymbolGroup.degree, hm]
+  | _ :: _ :: _ :: _ => simp [deg, SymbolGroup.degree]
+
+grind_pattern [tamalean_dh_degree] dh_deg_func => DHCarrier T e m i o n, deg m i o (GTerm.func g bs)
+
+theorem dh_hdeg_func (_hdh : DHCarrier T e m i o n) {g : Sig.FunSym} (hm : g ≠ m) (hi : g ≠ i)
+    (ho : g ≠ o) (f : Sig.FunSym) (bs : List Sig.GTerm) :
+    hdeg m i o f (.func g bs) = if g = f then 1 else 0 := by
+  match bs with
+  | [] =>
+      by_cases h : g = f
+      · subst h; simp [hdeg, SymbolGroup.degree, ho, headed]
+      · simp [hdeg, SymbolGroup.degree, ho, headed, h]
+  | [_] =>
+      by_cases h : g = f
+      · subst h; simp [hdeg, SymbolGroup.degree, Ne.symm hi, headed]
+      · simp [hdeg, SymbolGroup.degree, Ne.symm hi, headed, h]
+  | [_, _] =>
+      by_cases h : g = f
+      · subst h; simp [hdeg, SymbolGroup.degree, hm, headed]
+      · simp [hdeg, SymbolGroup.degree, hm, headed, h]
+  | _ :: _ :: _ :: _ =>
+      by_cases h : g = f
+      · subst h; simp [hdeg, SymbolGroup.degree, headed]
+      · simp [hdeg, SymbolGroup.degree, headed, h]
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_func =>
+  DHCarrier T e m i o n, hdeg m i o f (GTerm.func g bs)
+
+/-- An exponentiation is an atom of the group of exponents. -/
+theorem dh_deg_exp (hdh : DHCarrier T e m i o n) (b x : Sig.GTerm) :
+    deg m i o (.func e [b, x]) = 1 := by
+  have hd := hdh.distinct
+  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false] at hd
+  exact dh_deg_func hdh (fun h => hd.1 (.inl h)) (fun h => hd.1 (.inr (.inl h)))
+    (fun h => hd.1 (.inr (.inr (.inl h)))) _
+
+grind_pattern [tamalean_dh_degree] dh_deg_exp =>
+  DHCarrier T e m i o n, deg m i o (GTerm.func e [b, x])
+
+theorem dh_hdeg_exp (hdh : DHCarrier T e m i o n) (f : Sig.FunSym) (b x : Sig.GTerm) :
+    hdeg m i o f (.func e [b, x]) = if e = f then 1 else 0 := by
+  have hd := hdh.distinct
+  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false] at hd
+  exact dh_hdeg_func hdh (fun h => hd.1 (.inl h)) (fun h => hd.1 (.inr (.inl h)))
+    (fun h => hd.1 (.inr (.inr (.inl h)))) f _
+
+grind_pattern [tamalean_dh_degree] dh_hdeg_exp =>
+  DHCarrier T e m i o n, hdeg m i o f (GTerm.func e [b, x])
 
 /-! ## Irreducible exponentiations
 

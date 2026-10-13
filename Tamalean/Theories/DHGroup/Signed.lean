@@ -1,5 +1,6 @@
 import Tamalean.Theories.DHGroup.Normalize
 import Tamalean.Theories.ACU
+import Tamalean.Engine.Theory.Groups
 
 open Tamalean.Core
 
@@ -536,6 +537,89 @@ theorem gNF_eq_fresh {X : SBag TSig} {n : Nat} (h : gNF mult inv one X = .fresh 
   obtain ⟨c1, _⟩ := count_nfPair (GTerm.fresh n) X
   have := List.count_pos_iff.mpr h1
   exact List.count_pos_iff.mp (by omega)
+
+/-! ### Degrees
+
+The degree of a group expression (`SymbolGroup.degree`), of the atoms of a kind `q`, is the number
+of such atoms in the numerator of its signed bag less that in the denominator (`degree_eq_gdeg`).
+Cancellation removes one atom from each, so the degree of a product is the sum of the factors'
+(`degree_gmul`): the degree law of the group of exponents. -/
+
+/-- The degree of a signed bag, of the atoms of the kind `q`. -/
+def gdeg (q : GTerm TSig → Bool) (X : SBag TSig) : Int := (X.1.countP q : Int) - X.2.countP q
+
+theorem gdeg_cancelCommon (q : GTerm TSig → Bool) : ∀ P Q : List (GTerm TSig),
+    gdeg q (cancelCommon P Q) = (P.countP q : Int) - Q.countP q
+  | [], Q => by simp [cancelCommon, gdeg]
+  | p :: ps, Q => by
+      by_cases hp : p ∈ Q
+      · have ih := gdeg_cancelCommon q ps (Q.erase p)
+        have hc := (List.perm_cons_erase hp).countP_eq q
+        simp only [cancelCommon, ite_eq_left hp, List.countP_cons] at ih hc ⊢
+        rw [ih, hc]
+        split <;> omega
+      · have ih := gdeg_cancelCommon q ps Q
+        simp only [cancelCommon, ite_eq_right hp, gdeg, List.countP_cons] at ih ⊢
+        split <;> omega
+
+theorem gdeg_nfPair (q : GTerm TSig → Bool) (X : SBag TSig) : gdeg q (nfPair X) = gdeg q X := by
+  have h := gdeg_cancelCommon q X.1 X.2
+  simp only [gdeg, nfPair, (perm_insertAll_nil _).countP_eq] at h ⊢
+  exact h
+
+/-- The degree of a group expression is that of its signed bag. -/
+theorem degree_eq_gdeg (q : GTerm TSig → Bool) (t : GTerm TSig) :
+    (SymbolGroup.mk mult (some inv) one).degree q t = gdeg q (gflat mult inv one t) := by
+  induction t using gInduction (mult := mult) (inv := inv) (one := one) with
+  | mul a b iha ihb =>
+      rw [gflat_mult, SymbolGroup.degree, ite_eq_left rfl, iha, ihb]
+      simp only [gdeg, gadd_fst, gadd_snd, List.countP_append]
+      omega
+  | neg a iha =>
+      rw [gflat_inv, SymbolGroup.degree, ite_eq_left rfl, iha]
+      simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
+      omega
+  | unit => rw [gflat_one, SymbolGroup.degree, ite_eq_left rfl]; rfl
+  | atom t ht =>
+      rw [gflat_atom ht]
+      have hg : gdeg q ([t], []) = bif q t then 1 else 0 := by
+        cases hq : q t <;> simp [gdeg, hq]
+      rw [hg]
+      match t, ht with
+      | .fresh _, _ => rfl
+      | .const _, _ => rfl
+      | .func f [], ht =>
+          have hf : f ≠ one := fun hf => ht.2.2 (by rw [hf])
+          simp [SymbolGroup.degree, hf]
+      | .func f [a], ht =>
+          have hf : f ≠ inv := fun hf => ht.2.1 a (by rw [hf])
+          simp [SymbolGroup.degree, Ne.symm hf]
+      | .func f [a, b], ht =>
+          have hf : f ≠ mult := fun hf => ht.1 ⟨a, b, by rw [hf]⟩
+          simp [SymbolGroup.degree, hf]
+      | .func _ (_ :: _ :: _ :: _), _ => rfl
+
+theorem degree_gNF (q : GTerm TSig → Bool) {X : SBag TSig}
+    (hX : ∀ v, InBag v X → IsGAtom mult inv one v) :
+    (SymbolGroup.mk mult (some inv) one).degree q (gNF mult inv one X) = gdeg q X := by
+  rw [degree_eq_gdeg, gflat_gNF hX, gdeg_nfPair]
+
+/-- **The degree of a product** is the sum of its factors' degrees. -/
+theorem degree_gmul (q : GTerm TSig → Bool) (a b : GTerm TSig) :
+    (SymbolGroup.mk mult (some inv) one).degree q (gmul mult inv one a b) =
+      (SymbolGroup.mk mult (some inv) one).degree q a +
+        (SymbolGroup.mk mult (some inv) one).degree q b := by
+  rw [gmul, degree_gNF q (atoms_gadd_gflat a b), degree_eq_gdeg, degree_eq_gdeg]
+  simp only [gdeg, gadd_fst, gadd_snd, List.countP_append]
+  omega
+
+/-- …and that of an inverse its negation. -/
+theorem degree_ginv (q : GTerm TSig → Bool) (a : GTerm TSig) :
+    (SymbolGroup.mk mult (some inv) one).degree q (ginv mult inv one a) =
+      - (SymbolGroup.mk mult (some inv) one).degree q a := by
+  rw [ginv, degree_gNF q (atoms_swap_gflat a), degree_eq_gdeg]
+  simp only [gdeg, Prod.fst_swap, Prod.snd_swap]
+  omega
 
 end Coef
 
