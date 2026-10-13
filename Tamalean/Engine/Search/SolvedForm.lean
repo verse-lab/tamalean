@@ -372,13 +372,24 @@ def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanat
       equations := e.case.equations.map fun (a, b) =>
         if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ) } }
 
+/-- **The explanation with every occurrence of `p` replaced by `q`**, as the checker replaces it
+in what the explanation's step recorded (`Constraint.replaceP`): the fact, the case's ingredient
+facts, and its equations. -/
+def Explanation.replaceP (p q : Sig.GTermPattern) (e : Explanation Sig) : Explanation Sig :=
+  { e with
+    fact := e.fact.replaceP p q
+    case := { e.case with
+      ingredientFacts := e.case.ingredientFacts.map (·.replaceP p q)
+      equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q) } }
+
 /-- The explanation as the steps `later` of the path leave it: with each definition they
-substitute (`Reduction.substitute`) substituted in it, in their order.  The leaf records the
-explanation's fact and ingredients under the spelling those steps gave them
-(`Explanation.recordedIn`). -/
+substitute (`Reduction.substitute`) substituted in it, and each term they rewrite
+(`Reduction.normalize`) rewritten in it, in their order.  The leaf records the explanation's
+fact and ingredients under the spelling those steps gave them (`Explanation.recordedIn`). -/
 def Explanation.after (e : Explanation Sig) (later : List (PathStep Sig)) : Explanation Sig :=
   later.foldl (fun e st => match st.move with
     | .substitute x t => e.substitute x t
+    | .normalize p q => e.replaceP p q
     | _ => e) e
 
 /-- The certificate of the path `path` to the leaf `leaf`: the explanations of its steps, each
