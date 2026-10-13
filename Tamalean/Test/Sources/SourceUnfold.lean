@@ -125,7 +125,7 @@ KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 36 nodes
 closed: Lean's automation closes them, as in every plan. -/
 
 /--
-info: [("the syntactic closer", 32), ("sortedClash", 2), ("a term sorted fresh and public", 1)]
+info: [("the syntactic closer", 32), ("sortedClash", 2), ("a sort condition no term meets", 1)]
 -/
 #guard_msgs in
 #eval IO.println (repr (closedLeaves table))
