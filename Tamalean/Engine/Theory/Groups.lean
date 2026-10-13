@@ -21,6 +21,20 @@ associativity are not part of it: the step compares open terms with the normaliz
 The law is three equations, so a layer of further equations keeps it: equal normal forms below
 are equal normal forms above (`Law.of_coarser`).
 
+**The degree** of a term in the group (`SymbolGroup.degree`) counts the atoms of a kind with their
+signs: an application of the operation adds its arguments' degrees, one of the inverse negates its
+argument's, the unit has none, and every other term is an atom, of degree `1` if it is of the
+kind and `0` if not.  **The degree law** (`SymbolGroup.DegreeLaw`), for a normalizer: on normal
+forms the degree of every kind is additive, modulo `2` in a group whose every element is its own
+inverse (`SymbolGroup.modulus`).  Normalizing cancels an atom against its inverse, or two copies
+of an atom whose square is the unit, so it changes no degree; nor does identifying two atoms of
+one kind.  So a term whose degree differs from another's never equals it, whatever its atoms are:
+of all atoms, `(~a·~b)·(~c·~d)⁻¹` has degree `0`, so it is no name, no hash and no
+exponentiation, which are atoms, and `~x ⊕ h(m)` has degree `0` modulo `2`, so it is no name
+either; of the hashes, `~a·~b·~c⁻¹` has degree `0`, so it is no hash.  The search reads the law
+to judge such a leaf closed (`Search.groupConflict`), and a theory's lemma set for the leaf
+tactics states it.
+
 Only a normalizer is mentioned, so it sits in the engine, below the carrier, and a theory's group
 is in the theory's library.
 -/
@@ -66,6 +80,29 @@ structure Law (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop wh
   inv_right : ∀ a, nrm (G.mulT a (G.invT a)) = nrm G.unitT
   cancel : ∀ a b, nrm (G.mulT (G.mulT a (G.invT b)) b) = nrm a
   unit_left : ∀ a, nrm (G.mulT G.unitT a) = nrm a
+
+/-- **The degree of a term in the group**, of the atoms of the kind `p`: an application of the
+operation adds its arguments' degrees, one of the inverse negates its argument's, the unit has
+degree `0`, and every other term is an atom, of degree `1` if it is of the kind and `0` if not. -/
+def degree (G : SymbolGroup TSig) (p : GTerm TSig → Bool) : GTerm TSig → Int
+  | .func f [a, b] =>
+      if f = G.op then G.degree p a + G.degree p b else bif p (.func f [a, b]) then 1 else 0
+  | .func f [a] => if G.inv = some f then - G.degree p a else bif p (.func f [a]) then 1 else 0
+  | .func f [] => if f = G.unit then 0 else bif p (.func f []) then 1 else 0
+  | t => bif p t then 1 else 0
+
+/-- What degrees are compared modulo: `0` (as integers) in a group with an inverse, `2` in one
+whose every element is its own inverse. -/
+def modulus (G : SymbolGroup TSig) : Int := if G.inv.isSome then 0 else 2
+
+/-- **The degree law**, for the normalizer `nrm`: on normal forms the degree of a product is the
+sum of the factors' degrees, that of an inverse the negation, and that of the unit `0`, of every
+kind of atoms, modulo the group's modulus. -/
+structure DegreeLaw (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop where
+  mul : ∀ p a b, G.degree p (nrm (G.mulT a b)) % G.modulus =
+    (G.degree p (nrm a) + G.degree p (nrm b)) % G.modulus
+  inv : ∀ p a, G.degree p (nrm (G.invT a)) % G.modulus = (- G.degree p (nrm a)) % G.modulus
+  unit : ∀ p, G.degree p (nrm G.unitT) % G.modulus = 0
 
 end SymbolGroup
 
