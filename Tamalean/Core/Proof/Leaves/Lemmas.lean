@@ -356,6 +356,28 @@ theorem norm2_fresh {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
 
 grind_pattern [tamalean_leaf] norm2_fresh => (T.normTerm (GTerm.func f [a, b])).IsFresh
 
+/-- **An application at a symbol the carrier normalizes argument-wise** is the application to
+the normal forms of its arguments (`GTheory.argwise_sound`), with the flag the prelude states on a
+leaf of a group conflict (`Leaf.argwiseFacts`): a theory's lemma on the degrees of a product reads
+the normal forms of its factors, and the realization keeps such a factor as a constructor tree.
+Unary, binary and ternary, as the leaves have them. -/
+theorem norm_argwise1 {T : GTheory Sig} {f : Sig.FunSym} (hf : T.argwise f = true)
+    (a : Sig.GTerm) : T.normTerm (.func f [a]) = .func f [T.normTerm a] :=
+  T.argwise_sound f hf [a]
+
+theorem norm_argwise2 {T : GTheory Sig} {f : Sig.FunSym} (hf : T.argwise f = true)
+    (a b : Sig.GTerm) : T.normTerm (.func f [a, b]) = .func f [T.normTerm a, T.normTerm b] :=
+  T.argwise_sound f hf [a, b]
+
+theorem norm_argwise3 {T : GTheory Sig} {f : Sig.FunSym} (hf : T.argwise f = true)
+    (a b c : Sig.GTerm) :
+    T.normTerm (.func f [a, b, c]) = .func f [T.normTerm a, T.normTerm b, T.normTerm c] :=
+  T.argwise_sound f hf [a, b, c]
+
+grind_pattern [tamalean_leaf] norm_argwise1 => T.argwise f, T.normTerm (GTerm.func f [a])
+grind_pattern [tamalean_leaf] norm_argwise2 => T.argwise f, T.normTerm (GTerm.func f [a, b])
+grind_pattern [tamalean_leaf] norm_argwise3 => T.argwise f, T.normTerm (GTerm.func f [a, b, c])
+
 /-- Normalization is idempotent: a normal form that an equation of the leaf puts under
 `T.normTerm` is itself. -/
 theorem norm_idem {T : GTheory Sig} (t : Sig.GTerm) : T.normTerm (T.normTerm t) = T.normTerm t :=
