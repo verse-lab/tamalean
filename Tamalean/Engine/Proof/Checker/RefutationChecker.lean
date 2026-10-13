@@ -20,6 +20,7 @@ import Tamalean.Engine.Proof.Checker.NodeBinding
 import Tamalean.Engine.Proof.Checker.Substitute
 import Tamalean.Engine.Proof.Checker.SolveFor
 import Tamalean.Engine.Proof.Checker.DefVariants
+import Tamalean.Engine.Proof.Checker.Normalize
 import Tamalean.Engine.Normalized.Registry
 import Tamalean.Engine.Normalized.RegistryEvidence
 import Tamalean.Engine.Syntax.Formula
@@ -887,6 +888,8 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   -- the variants of a definition and of a sorted term, which they replace (`DefVariants.lean`)
   | .defVariants x t => checkDefVariantsReduction registry next ctx x t
   | .sortVariants c => checkSortVariantsReduction registry next ctx c
+  -- a term of the context, rewritten into one of its value (`Normalize.lean`)
+  | .normalize p q => checkNormalizeReduction registry next ctx p q
 
 /-- **One reduction on a context by itself**: `checkReductionFrom` from the context's ceilings
 (`Supply.ofCtx`), the cases without their supplies.  What a step tactic and a test check; a plan

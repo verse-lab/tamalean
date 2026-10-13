@@ -33,6 +33,12 @@ The solver contributes only *choice*:
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
   (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
   where the steps below it check without it, spelled as before (`respell`);
+* **rewriting what a substitution leaves into its normal form**: after a substitution or the
+  solution of an equation in a group, a subterm of the context's patterns that is not normal is
+  rewritten into its normal form (`normalizationMove?`, the checker's `normalize`), innermost
+  first, as Tamarin keeps every term of a constraint system in normal form; not a term that a
+  rule's own pattern builds over a node's instance, which the context stores nowhere, nor a
+  product only for the order of its factors;
 * **eager collisions of fresh values**: two steps that consume one fresh name are identified as
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
@@ -357,6 +363,13 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Substitutions of definitions taken on this path.  One costs no fuel while the path has
   taken fewer than its context has metavariables (`Memo.freeStep`). -/
   substitutions : Nat := 0
+  /-- The last step on this path rewrote the context: a substitution, the solution of an
+  equation in a group, or a rewriting of a term into its normal form.  The terms of the context
+  are looked at for one to rewrite only then (`normalizationMove?`). -/
+  rewritten : Bool := false
+  /-- Rewritings of a term into its normal form taken on this path.  One costs no fuel while
+  the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
+  normalizations : Nat := 0
 
 /-- Max times one fact-**skeleton** (metavariables erased) may be chased on a
 single path.  The corpus never chases a skeleton more than twice per path
@@ -497,6 +510,28 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     variantSplit := memo.variantSplit.map fun (l, r) =>
       if definesAt x t (.atom true (.mEq l r)) then (l, r) else (l.subst θ, r.subst θ) }
 
+/-- **The memo under a rewriting**: what the path's bookkeeping says, said of the context with
+every occurrence of `p` replaced by `q` (`Reduction.normalize`).  Every pattern it records is
+replaced as the checker replaces it in the context (`Constraint.replaceP`), so what the path has
+explained stays explained under the new spelling, as under a substitution
+(`Memo.substitute`). -/
+def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
+  let rp := fun (t : Sig.GTermPattern) => t.replaceP p q
+  let fml := replaceFormula p q
+  let term := fun (e : Sig.GTermPattern × TimeMetaId) => (rp e.1, e.2)
+  { memo with
+    normalizations := memo.normalizations + 1
+    chased := memo.chased.map (·.replaceP p q)
+    opened := memo.opened.map fml
+    residuals := memo.residuals.map fml
+    applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
+    kuLogged := memo.kuLogged.map term
+    inLogged := memo.inLogged.map term
+    kuFacts := memo.kuFacts.map term
+    derived := memo.derived.map (Constraint.replaceP p q)
+    chasedAt := memo.chasedAt.map fun (F, s) => (F.replaceP p q, s)
+    variantSplit := memo.variantSplit.map fun (l, r) => (rp l, rp r) }
+
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Memo Sig
   | .producer F =>
@@ -532,6 +567,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
   | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .substitute x t => memo.substitute registry.theory x t
+  | .normalize p q => memo.replaceP p q
   | _ => memo
 
 /-- **The facts the path has explained**: those it chased (`Memo.chased`), and the premises of
@@ -602,6 +638,10 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
+  -- a step that rewrote the context may have left a term to rewrite into its normal form
+  let memo' := { memo' with rewritten := match r with
+    | .substitute _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
+    | _ => false }
   if instanceStep || memo.derivedTarget ctx r then
     let kids := caseCtxs ((checkReductionFrom registry refs next ctx r).getD [])
     -- what the step added, as the search reads it: a node added is its loose record
@@ -2926,6 +2966,144 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
             else some (.substitute x t, if prunedCase registry c.2 then [] else [c])
         | _ => none
 
+/-! ## Rewriting what a substitution leaves into its normal form
+
+A substitution leaves its terms as they are.  Where an equation between exponents was solved for
+a metavariable (`groupSolveMove?`), the solution is a product with an inverse, and a later
+substitution leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` in the facts where `'g'^~c` is meant.  The
+fact a step recorded under the one spelling and the premise its node has under the other are
+then two patterns, and every comparison of patterns as written misses that they are one.
+
+Tamarin keeps every term of a constraint system in normal form: a substitution that would
+create a term that is not is dropped from its equation store (`substCreatesNonNormalTerms`,
+`Theory/Constraint/Solver/Contradictions.hs`).  Here the term is rewritten, with the checker's
+reduction (`Reduction.normalize`), after a step that rewrote the context (a substitution, the
+solution of an equation in a group, or such a rewriting: `Memo.rewritten`), once no substitution
+is pending and before any other move (`normalizationMove?`).  The contexts of other paths are
+not looked at, so a search that substitutes nothing takes the steps it took before.
+
+**Which term.**  The subterms of the context's patterns that are not normal (`openNormal`),
+looked for below the symbols at which the carrier normalizes argument-wise (`redexes`): below a
+pair or a hash a term is reducible only where an argument is.  **Innermost first**: a term is
+rewritten after its arguments.  Two patterns of one value then meet at one spelling from the
+inside out, and whether a term above is rewritten is decided once, of that one spelling.  Taken
+the other way round, `('g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹))^~x` in a fact would be rewritten whole into
+`'g'^(~c·~x)`, next to a node that has it as `('g'^~c)^~x`, and the two would stay apart.
+
+**Not into a rearrangement.**  A product whose factors are out of the normalizer's order, or
+bracketed another way, is no normal form, and its normal form has the same symbols and leaves
+(`rearranges`).  It is left as it is: nothing in it cancels, and a product that a rule's pattern
+builds cannot be reordered, so the order of the factors is not one spelling across a context
+whatever is rewritten.
+
+**Not a term a rule's own pattern builds.**  A node's premise is its rule's pattern under its
+instance, which the context stores nowhere, so the checker's reduction reaches the entries of
+the instance and no term that the rule builds over them: with `Y^~x` in the rule and `'g'^~b`
+for `Y`, the fact reads `('g'^~b)^~x` whatever is rewritten.  A fact recorded next to the node
+is spelled as the node reads it.  Rewriting that term where the context does record it would
+spell the two apart, which is what the rewriting is there to mend.  So a term is rewritten only
+where rewriting each node's facts gives what rewriting its instance gives (`commutesAt`), and
+where it is not, its arguments are tried.  Above, the product inside `Y`'s pattern is rewritten
+to `~c`, in the instance and in the facts alike, and the tower `('g'^~c)^~x` stays in both.
+
+The path's bookkeeping follows (`Memo.replaceP`), as under a substitution.  The step costs no
+fuel while the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
+
+/-- The patterns of a fact. -/
+def factPatterns : GFactPattern Sig → List Sig.GTermPattern
+  | .In a | .Out a | .Fr a | .KD a | .KU a => [a]
+  | .ProtoFact _ as => as
+
+/-- The patterns of a formula's atoms, under its binders too. -/
+def formulaPatterns : NNFFormula Sig → List Sig.GTermPattern
+  | .tt | .ff => []
+  | .atom _ (.action (.Fresh a) _) | .atom _ (.action (.K a) _) | .atom _ (.action (.KU a) _) =>
+      [a]
+  | .atom _ (.action (.ProtoAction _ as) _) => as
+  | .atom _ (.mEq a b) => [a, b]
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => []
+  | .and l r | .or l r => formulaPatterns l ++ formulaPatterns r
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => formulaPatterns b
+
+/-- **The patterns a constraint records, which a rewriting reaches** (`Constraint.replaceP`): all
+but that of a normal-form condition, which is left as it is written. -/
+def constraintPatterns : Constraint Sig → List Sig.GTermPattern
+  | .formula φ => formulaPatterns φ
+  | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a) => [a]
+  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factPatterns F
+  | .kdChain a _ b _ => [a, b]
+  | .node _ n => n.inst
+  | .irreducible _ | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => []
+
+mutual
+/-- **The subterms of a pattern to rewrite**, innermost first: those of its arguments, followed
+by the pattern itself where it is not normal (`openNormal`) and the carrier does not normalize
+argument-wise at its head; those of its arguments alone at an argument-wise head; none where it
+is normal. -/
+def redexes (T : GTheory Sig) : Sig.GTermPattern → List Sig.GTermPattern
+  | .metaVar _ => []
+  | .concrete t => if decide (T.normTerm t = t) then [] else [.concrete t]
+  | .func f args =>
+      if openNormal T (.func f args) then []
+      else if T.argwise f then redexesList T args
+      else redexesList T args ++ [.func f args]
+/-- `redexes`, of each of the patterns. -/
+def redexesList (T : GTheory Sig) : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => redexes T p ++ redexesList T ps
+end
+
+mutual
+/-- The symbols and the leaves of a pattern, each as often as it occurs. -/
+def patTokens : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f args => .func f [] :: patTokensList args
+  | p => [p]
+/-- `patTokens`, of each of the patterns. -/
+def patTokensList : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => patTokens p ++ patTokensList ps
+end
+
+/-- **`q` is a rearrangement of `p`**: the two have the same symbols and leaves, each as often.
+The normal form of a product whose factors are out of the normalizer's order is one, and so is
+that of a product bracketed another way; that of a product in which two factors cancel, or of a
+tower of exponentiations, is not. -/
+def rearranges (p q : Sig.GTermPattern) : Bool :=
+  (patTokens p).isPerm (patTokens q)
+
+/-- **Rewriting `p` into `q` in the node's facts gives what rewriting its instance gives**: no
+occurrence of `p` in a premise, a conclusion, an action or a side condition of the node is one
+that the rule's own pattern builds over the instance. -/
+def commutesAt (p q : Sig.GTermPattern) (n : Node Sig) : Bool :=
+  let n' := n.replaceP p q
+  n.premises.map (·.replaceP p q) == n'.premises
+    && n.conclusions.map (·.replaceP p q) == n'.conclusions
+    && n.actions.map (·.replaceP p q) == n'.actions
+    && n.sides.map (fun c => (condPattern c).replaceP p q) == n'.sides.map condPattern
+
+/-- **The rewriting move**, with its case, after a step that rewrote the context
+(`Memo.rewritten`), under a carrier that compares open terms: `normalize p q` for the first
+subterm `p` of the context's patterns that is not normal (`redexes`, innermost first), with its
+normal form `q` read off the normalizer (`normPat`), where `q` is no rearrangement of `p`
+(`rearranges`) and the rewriting commutes with every node of the context (`commutesAt`) and
+changes the context.  A case the syntactic closer closes is pruned, as
+every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which the case keeps. -/
+def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let T := registry.theory
+  if !memo.rewritten || !T.openSubst then none else
+  let nodes := ctx.filterMap fun c => match c with
+    | .node _ n => some n
+    | _ => none
+  ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
+    let q := normPat T p
+    if rearranges p q || !nodes.all (commutesAt p q) then none else
+    match checkNormalizeReduction registry next ctx p q with
+    | some [c] =>
+        if c.2 == ctx then none
+        else some (.normalize p q, if prunedCase registry c.2 then [] else [c])
+    | _ => none
+
 /-! ## Moves for a leaf that is not yet a trace
 
 A leaf without a move is a candidate attack, and `certify` builds a trace from it
@@ -3296,7 +3474,8 @@ structure OpenLeaf (Sig : GProtocolSignature) where
 /-- Accepted chase moves at `ctx`, whose supply is `next`: those `checkReductionFrom` admits
 with progress, paired with their successor contexts and supplies, in ranking order.  The
 substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for it) is
-returned first and alone; then a collision of fresh values
+returned first and alone; then the rewriting of a term that a substitution left reducible
+(`normalizationMove?`), alone; then a collision of fresh values
 (`collisionMoves`), alone; then a merge or an eager split the
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
@@ -3315,6 +3494,11 @@ def acceptedMoves (registry : GRuleRegistry Sig)
   -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
   -- substitution of its equation store before anything else
   match substitutionMove? registry D ctx next with
+  | some m => [m]
+  | none =>
+  -- then a term that the last rewriting step left reducible, into its normal form, and alone:
+  -- Tamarin's constraint systems have every term in normal form
+  match normalizationMove? registry ctx memo next with
   | some m => [m]
   | none =>
   -- the context's expansion, which the progress test reads, computed once
@@ -3447,6 +3631,11 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- and the solution of an equation in a group (`groupSolveMove?`): it replaces an equation of
   -- the context by a definition, and adds no metavariable
   | .solveFor _ _ _ _ => true
+  -- and the rewriting of a term into its normal form (`normalizationMove?`): it adds nothing,
+  -- and is taken only where it changes the context.  That a carrier's normal form is one the
+  -- search finds normal again is not proved of it, so it is free while the path has taken
+  -- fewer than the context has constraints: a path that kept rewriting would run out of fuel
+  | .normalize _ _ => memo.normalizations < ctx.length
   -- a `splitEq` that restates a fresh premise for a collision, not one that splits an equation
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
@@ -3518,6 +3707,7 @@ def reductionTag : Reduction Sig → String
   | .solveFor _ _ _ _ => "solveFor"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
+  | .normalize _ _ => "normalize"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -3684,6 +3874,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
+  | .normalize p q => .normalize (rp p) (rp q)
   | .instanceEq s u => .instanceEq s u
   | .splitNotBefore i j => .splitNotBefore i j
   | .nodeEq s u => .nodeEq s u
