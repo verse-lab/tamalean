@@ -237,7 +237,9 @@ What this is, and is not:
   refutes; and some fail the solved check on a fact whose exponent is a
   solution substituted into a product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z`
   modulo the theory but not as written: the solved check compares a step's
-  facts with its instance syntactically;
+  facts with its instance syntactically (these leaves were counted before
+  the search rewrote such a product into its normal form, §6, and have not
+  been counted since);
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
@@ -260,14 +262,15 @@ What this is, and is not:
     there; the multiplicities of the summands refute such a leaf in Lean's
     context (§4.1), as they do a sum of two distinct names equated with
     `zero`, and a sum of two names equated with a hash;
-  - a solution substituted into a sum is not normalized:
-    `<~s, ?y> ⊕ (~c ⊕ <~s, ?y> ⊕ <~a, ~b>)` is `~c ⊕ <~a, ~b>` modulo the
-    theory but not as written, and the solved check compares a step's facts
-    with its instance syntactically, as for the exponents above. Sixteen open
-    leaves of the search on the pair-gap model end there now, which ended at
-    an equation with a variable among its summands, or at a sort condition on
-    such a sum, before the move: the search leaves 55 leaves open as before,
-    one of them the attack;
+  - a solution substituted into a sum is rewritten into its normal form
+    (`normalize`, §6): `<~s, ?y> ⊕ (~c ⊕ <~s, ?y> ⊕ <~a, ~b>)` becomes
+    `~c ⊕ <~a, ~b>`. That closes no leaf by itself. Sixteen open leaves of
+    the search on the pair-gap model ended at a fact with such a sum, which
+    no step supplied as it was written; none does now, and they end at what
+    was behind it: a fact with the normal form that no step supplies either
+    (eight), a step that takes one fresh name twice, or an attacker fact
+    whose source case records no derivation. The search leaves 55 leaves
+    open as before, one of them the attack;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
@@ -2015,6 +2018,43 @@ Limitations:
     action as the context has it. Two consumers of one linear fact are found
     all the same, the lineage being taken of the fact with such arguments as
     metavariables. No proof over Diffie–Hellman in the corpus uses the first;
+- **a term that a substitution leaves reducible is rewritten into its normal
+  form**, by a checked reduction (`normalize p q`: the context with `p`
+  replaced by `q`, where the two are equal modulo the theory as open terms,
+  `openEq`, and `q` has no metavariable that `p` lacks). After a
+  substitution, or the solution of an equation in a group, and once no
+  substitution is pending, the search rewrites a subterm of the context's
+  patterns that is not normal with its metavariables read as atoms
+  (`normalizationMove?`), innermost first: the solution of an equation
+  between exponents is a product with an inverse, and a later substitution
+  leaves `'g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹)` where `'g'^~c` is meant. Tamarin
+  has no such step: it keeps every term of a constraint system in normal
+  form, and a system with a term that is not is contradictory
+  (`hasNonNormalTerms`). What the step does not do:
+  - **a term that a rule's own pattern builds over a node's instance stays.**
+    With `Y^~x` in a rule and `'g'^~b` for `Y`, the node's fact reads
+    `('g'^~b)^~x`, which the context stores nowhere: the reduction rewrites
+    the entries of the instance, not what the rule builds over them. The
+    search then leaves that term where the context does record it, so that
+    a fact next to a node stays spelled as the node reads it. In Tamarin
+    that instance is one of another variant of the rule. So a context is
+    not in normal form after the step, and two terms of one value can still
+    be two patterns, where one of them is built by a rule;
+  - **a normal-form condition is never rewritten**: it is about its pattern
+    as written;
+  - **a product is not rewritten for the order of its factors alone**
+    (`rearranges`): `?b·?a` is no normal form, and its normal form `?a·?b`
+    has its symbols and leaves. Nothing in it cancels, and a product that a
+    rule builds cannot be reordered;
+  - **the one-step tactics are not offered it**: `steps?` and `chase` ask
+    about one context, without the path that says a substitution came before
+    it.
+  The step is dropped from a plan where the plan below checks without it,
+  as every step with one case is. One that stays keeps the substitution
+  above it, which is then not spelled back: `unblinded_registered` of
+  `dh_exponent_product.spthy` takes 27 plan nodes, against 23 before, and
+  about a fifth more kernel time. No other plan of the examples and the
+  tests changes, and no lemma is proved by it that was not;
 - **moves for a leaf that is not yet a trace.** A leaf without a move is tried
   as an attack (below). A leaf that lacks what a trace needs and has no move is
   neither closed nor a trace. For four such things the search has a move,

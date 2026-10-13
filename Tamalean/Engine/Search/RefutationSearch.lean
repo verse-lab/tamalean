@@ -33,6 +33,12 @@ The solver contributes only *choice*:
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
   (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
   where the steps below it check without it, spelled as before (`respell`);
+* **rewriting what a substitution leaves into its normal form**: after a substitution or the
+  solution of an equation in a group, a subterm of the context's patterns that is not normal is
+  rewritten into its normal form (`normalizationMove?`, the checker's `normalize`), innermost
+  first, as Tamarin keeps every term of a constraint system in normal form; not a term that a
+  rule's own pattern builds over a node's instance, which the context stores nowhere, nor a
+  product only for the order of its factors;
 * **eager collisions of fresh values**: two steps that consume one fresh name are identified as
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
