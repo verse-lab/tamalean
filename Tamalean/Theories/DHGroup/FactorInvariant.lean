@@ -1,6 +1,7 @@
 import Tamalean.Theories.DHGroup.Factors
 import Tamalean.Theories.DHGroup.MultRestricted
 import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Core.NonRedundant.Known
 
 /-!
 # The factor invariant: the attacker knows the factors of every exposed product
@@ -248,10 +249,6 @@ end FactorCarrier
 
 /-! ## Along a run -/
 
-/-- The term is **known** in the state: the state has `KU` of it or `KD` of it. -/
-def Known (s : GState Sig) (u : Sig.GTerm) : Prop :=
-  GFact.KU u ∈ s.persistent ∨ GFact.KD u ∈ s.persistent
-
 /-- The term is **known up to inverse**: it is known, or its inverse is. -/
 def KnownUpToInverse (S : Symbols Sig.toGTermSignature) (s : GState Sig) (u : Sig.GTerm) : Prop :=
   Known s u ∨ Known s (.func S.inv [u])
@@ -261,16 +258,9 @@ the state is known in it, up to inverse. -/
 def FactorsKnown (S : Symbols Sig.toGTermSignature) (s : GState Sig) : Prop :=
   ∀ f ∈ s, ∀ t ∈ f.terms, ∀ u, AFactor S u t → KnownUpToInverse S s u
 
-instance (s : GState Sig) (u : Sig.GTerm) : Decidable (Known s u) :=
-  inferInstanceAs (Decidable (_ ∨ _))
-
 instance (S : Symbols Sig.toGTermSignature) (s : GState Sig) (u : Sig.GTerm) :
     Decidable (KnownUpToInverse S s u) :=
   inferInstanceAs (Decidable (_ ∨ _))
-
-theorem Known.mono {s s' : GState Sig} (h : s.persistent ⊆ s'.persistent) {u : Sig.GTerm}
-    (hu : Known s u) : Known s' u :=
-  hu.imp (fun hu => h hu) (fun hu => h hu)
 
 theorem KnownUpToInverse.mono {S : Symbols Sig.toGTermSignature} {s s' : GState Sig}
     (h : s.persistent ⊆ s'.persistent) {u : Sig.GTerm} (hu : KnownUpToInverse S s u) :
