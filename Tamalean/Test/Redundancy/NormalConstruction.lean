@@ -23,14 +23,18 @@ What is checked here, for both:
 * the models' criteria: normal construction, pairing and the merges, with the requirements the
   frontend has the kernel decide (`registryNormalConstruction`, with the theory's layer-atom
   law), with deconstruction at the first argument of a commutative symbol on top, and the
-  checker's evidence the model registers for them: eager splitting of `pair`;
+  checker's evidence the model registers for them: eager splitting of `pair`.  The
+  Diffie-Hellman model, whose rule does not multiply, also has normal deduction, right after
+  normal construction (`Tamalean/Test/Redundancy/NormalDeduction.lean`);
 * the elimination on a concrete trace, by `decide`: the attacker receives and coerces the
   ciphertext and the key, and cancels the key by a construction (`ku_exp` of `inv(~k)`,
   `ku_xor` of `~k`), concluding `KU(<'1', ~n>)`.  Normal construction replaces that
   construction by the theory's deconstruction rule at the coerced ciphertext (`d_exp_0`,
-  `d_xor_0`) and a `coerce` of the pair, which pairing then takes apart and rebuilds; the result
-  replays, has the same labels once `KU` actions and silent steps are dropped, and has no
-  construction at a theory symbol that concludes a layer atom;
+  `d_xor_0`) and a `coerce` of the pair, which pairing then takes apart and rebuilds (under
+  xor; under Diffie-Hellman normal deduction's elimination, which comes between the two,
+  leaves out the `coerce`s of terms nothing reads as `KU`, that of the pair among them); the
+  result replays, has the same labels once `KU` actions and silent steps are dropped, and has
+  no construction at a theory symbol that concludes a layer atom;
 * a construction whose cancelled atom the attacker built himself is dropped: its conclusion is
   known already;
 * `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, which Tamarin 1.10.0 verifies on both models
@@ -112,18 +116,23 @@ symbols of the DH theory: `exp`, `mult`, `inv`, `one` and `DH_neutral`. -/
 example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .pair].map inT =
     [true, true, true, true, true, false] := by decide
 
-/-- The traces they keep: no construction at a theory symbol concludes a layer atom, no pair is
-coerced, the merges, and no step of the deconstruction rule at the second argument of `mult`
-(`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`). -/
+/-- The traces they keep: no construction at a theory symbol concludes a layer atom, normal
+deduction (the model's rules do not multiply: `Tamalean/Test/Redundancy/NormalDeduction.lean`),
+no pair is coerced, the merges, and no step of the deconstruction rule at the second argument of
+`mult` (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      normalConstructionCriterion inT dt ∧ pairingCriterion registry [registryPairingHead] dt ∧
+      normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
+        pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_commutative
+  Builtin.nonRedundant_iff_deduction
 
-/-- The patterns are normal construction's, pairing's and the second argument's. -/
-example : criteria.patterns.map (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] :=
+/-- The patterns are normal construction's, normal deduction's four, pairing's and the second
+argument's. -/
+example : criteria.patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] :=
   rfl
 
 /-- **The checker's evidence the model registers splits `pair` eagerly**, as for a model without
@@ -169,10 +178,12 @@ example : (normalEliminate registry inT dt).map (·.lawfulRule.rule.name) =
     ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "coerce", "ku_inv", "d_exp_0", "coerce"] := by
   decide +kernel
 
-/-- …and pairing, which comes next, takes the pair apart and rebuilds it. -/
+/-- …and normal deduction, which comes next, leaves out the `coerce`s of `<'1', ~n>^~k` and of the
+pair, terms the attacker has as `KD` and nothing reads as `KU`: its elimination answers a step
+that only makes a known term known again by nothing.  So pairing has no coerced pair to take
+apart. -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "coerce", "ku_inv", "d_exp_0", "kd_fst",
-      "coerce", "kd_snd", "coerce", "ku_pair"] := by
+    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "ku_inv", "d_exp_0"] := by
   decide +kernel
 
 /-- The result replays… -/
@@ -290,9 +301,11 @@ private def freshByExp : Ctx S :=
   Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     expAt (mv 1) (mv 2) ⟨1⟩
 
-/-- The pattern closes it, the first of the model's three, and no other closer does: over every
-trace `(~x^~k)^inv(~k)` is such a construction. -/
-example : D.patterns.map (· freshByExp) = [true, false, false] := by decide +kernel
+/-- The pattern closes it, the first of the model's seven, and normal deduction's `kuCancels`,
+the fifth, which asks more of a construction; no closer does: over every trace
+`(~x^~k)^inv(~k)` is such a construction. -/
+example : D.patterns.map (· freshByExp) = [true, false, false, false, true, false, false] := by
+  decide +kernel
 example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
 
 /-- So does the plan checker, at a leaf hinted to the pattern. -/
@@ -317,7 +330,8 @@ example : ∀ ctx ∈ [
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
-    D.patterns.map (· ctx) = [true, false, false] := by decide +kernel
+    D.patterns.map (· ctx) = [true, false, false, false, true, false, false] := by
+  decide +kernel
 
 /-- **A construction whose conclusion is an application of a symbol of the theory to open terms
 is not closed**: it may normalize to anything.  So `ku_exp(?1, ?2)` by itself; with a fresh name

@@ -86,12 +86,13 @@ inductive SearchCloser where
   deriving DecidableEq, Inhabited, Repr
 
 /-- The test, on `ctx` (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT`
-gives it), read through its expansion (`readCtx`), as the search reads a context.  A test that
-is a reflected closer is so the kernel's closer, which reads the expansion too
+gives it), read through its expansion (`readCtx`), as the search reads a context; a forbidden
+pattern is given the context itself, whose expansion or whose nodes it reads.  A test that is a
+reflected closer is so the kernel's closer, which reads the same
 (`NamedCloser.check`, `holds_named`). -/
-def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (whole : Ctx Sig)
     (c : SearchCloser) : Bool :=
-  let ctx := readCtx ctx
+  let ctx := readCtx whole
   match c with
   | .syntactic =>
       checkCloserF registry.theory.freshSafe ctx .contra registry.theory.constructorStructural
@@ -109,7 +110,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ct
   | .sortConflict => Search.sortConflict registry ctx
   | .pattern k =>
       match D.patterns[k]? with
-      | some p => p ctx
+      | some p => p whole
       | none => false
 
 /-- The name of the test, as the search calls it. -/

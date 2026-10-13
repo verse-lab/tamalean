@@ -29,6 +29,13 @@ off that action (`SortedTermShape`, checked by `resolvedLogCheck`), after the co
 definitions, and off the terms its equations equate the logged term with; it is told which terms
 the context sorts (`sortedTerms`), which stand for a fresh name or a public constant.
 
+A node says which pattern stands at which parameter of its rule, which its loose record does not:
+a shape that depends on the argument at a position reads the context's nodes
+(`ResolvedNodeShape`, checked by `resolvedNodeCheck`), after the context's definitions and with
+the test of the terms it sorts.  A shape of two steps that an edge links, the conclusion of one
+supplying a premise of the other, reads the edge and the two steps' rules (`EdgeShape`, checked
+by `edgeCheck`).
+
 The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 -/
 
@@ -142,6 +149,43 @@ def resolvedLogCheck (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
         rule r && (loggedKUAt ex j).any fun t =>
           off (res t) || eqs.get.any fun e =>
             (decide (e.1 = res t) && off e.2) || (decide (e.2 = res t) && off e.1)
+    | _ => false
+
+/-- A shape of nodes read after a context's definitions: it is given their substitution, to apply
+to the patterns its test depends on, and the test of the terms the context sorts. -/
+abbrev ResolvedNodeShape (Sig : GProtocolSignature) :=
+  (Sig.GTermPattern → Sig.GTermPattern) → (Sig.GTermPattern → Bool) → Node Sig → Bool
+
+/-- **The check of a forbidden node read after the context's definitions**: the context has a
+node `bad` accepts, under the substitution of the context's definitions and with the test of the
+terms it sorts (`sortedTerms`), after the substitution too.  The node's instance says which
+pattern stands at which parameter of its rule.  The definitions and the sorted terms are
+computed when `bad` first reads them, and once. -/
+def resolvedNodeCheck (T : GTheory Sig) (bad : ResolvedNodeShape Sig) (ctx : Ctx Sig) : Bool :=
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => ctxDefs T ctx.expand
+  let res := fun p => resolveN defs.get (defs.get.length + 1) p
+  let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ctx).map res
+  ctx.any fun c => match c with
+    | .node _ n => bad res (fun q => sorted.get.contains q) n
+    | _ => false
+
+/-- A shape of edges: the rule of the step an edge leaves, with the position of the conclusion,
+and the rule of the step it enters, with the position of the premise. -/
+abbrev EdgeShape (Sig : GProtocolSignature) :=
+  GLawfulProtocolRule Sig × Nat → GLawfulProtocolRule Sig × Nat → Bool
+
+/-- **The check of a forbidden edge**: the context's expansion has an edge (`edge s k t l`)
+between two steps it names (`ruleAt r₁ s`, `ruleAt r₂ t`), whose rules, with the positions of
+the conclusion and of the premise, `bad` accepts. -/
+def edgeCheck (bad : EdgeShape Sig) (ctx : Ctx Sig) : Bool :=
+  let ex := ctx.expand
+  ex.any fun c => match c with
+    | .edge s k t l => ex.any fun c₁ => match c₁ with
+        | .ruleAt r₁ s' => s' == s && ex.any fun c₂ => match c₂ with
+            | .ruleAt r₂ t' => t' == t && bad (r₁, k) (r₂, l)
+            | _ => false
+        | _ => false
     | _ => false
 
 end ForbiddenPattern

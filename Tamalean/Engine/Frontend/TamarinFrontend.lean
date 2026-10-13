@@ -147,6 +147,19 @@ register_option tamalean.sourcesInfo : Bool := {
     which `certify` reports)"
 }
 
+/-- **Why a model over Diffie-Hellman got no normal deduction**, off by default.  The frontend
+gives such a model the criteria with normal deduction when the kernel confirms its requirements
+(`emitNormalDeduction`), and the criteria without it otherwise.  With
+`set_option tamalean.criteriaInfo true`, it logs which requirement fails as an info when it
+elaborates the model, with the rules that fail the multiplication restriction; by default it logs
+nothing, so a build stays quiet. -/
+register_option tamalean.criteriaInfo : Bool := {
+  defValue := false
+  descr := "the tamarin_theory frontend logs an info for every registry over Diffie-Hellman \
+    that gets no normal deduction, with the requirement that fails and the rules that fail the \
+    multiplication restriction"
+}
+
 namespace Tamalean.Core.Frontend
 
 open Lean Lean.Parser Lean.Elab Lean.Elab.Command
@@ -1000,6 +1013,11 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
   `mult` or `⊕`, which does what the rule at the first does.  The criteria are then
   `Builtin.withCommutative`, the built-in ones with it on top, and the evidence is that of the
   built-in ones (`ReductionEvidence.extend`).
+* For every such model whose theory has normal deduction and that passes its requirements
+  (`deduction?`, which emits them from the names of the model's pairing head, merge facts, normal
+  construction and commutative criterion, and returns the criteria, their evidence and its
+  certificate as terms; `emitNormalDeduction`, for a model over Diffie-Hellman), the criteria
+  are those: `Builtin.deductionCriteria`, with normal deduction right after normal construction.
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
@@ -1019,7 +1037,10 @@ The facts about the registry's rules are not the criteria's: `emitRegistryEviden
 them. -/
 def emitRedundancyCriteria (registry : String) (split : String × String × String × String)
     (normal? : Option (String × String × String) := none)
-    (union? : Option (String × String) := none) : CommandElabM Unit := do
+    (union? : Option (String × String) := none)
+    (deduction? : String → String → String → String →
+      CommandElabM (Option (String × String × String)) := fun _ _ _ _ => pure none) :
+    CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
@@ -1075,8 +1096,12 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
         s!"theorem {commName} : Tamalean.Core.CommutativeDeconstruction.Requirements {registry} :=\n" ++
         "  ⟨by decide +kernel⟩")
     else pure false
+  -- Normal deduction sits right after normal construction, under pairing, the merges and the
+  -- commutative criterion: the criteria and their evidence are then the hook's.
+  let deduction ← if comm then deduction? head merges normalName commName else pure none
   emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
-    (if union then s!"  criteria := Tamalean.Core.Builtin.unionCriteria {unionArgs}"
+    (if let some (criteria, _, _) := deduction then s!"  criteria := {criteria}"
+      else if union then s!"  criteria := Tamalean.Core.Builtin.unionCriteria {unionArgs}"
       else if comm then
         s!"  criteria := Tamalean.Core.Builtin.withCommutative {registry} [{head}]{opts} " ++
           s!"(hc := {commName})"
@@ -1101,6 +1126,9 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
         s!"Tamalean.Core.Refutation.Checker.ReductionEvidence.extend_sound (e := {evidence}) " ++
           s!"(h := {sound})")
     else (evidence, sound)
+  let (evidence, sound) := match deduction with
+    | some (_, evidence, sound) => (evidence, sound)
+    | none => (evidence, sound)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidence " ++
     s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ evidence)
   emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidenceSound " ++
@@ -1153,6 +1181,73 @@ def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
   let lits := " ".intercalate (values.map toString)
   emitCmd (s!"instance {registry}Evidence : Tamalean.Core.RegistryEvidence {registry} :=\n" ++
     s!"  Tamalean.Core.RegistryEvidence.decided {registry} {lits} (by decide +kernel)")
+
+/-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
+(`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's
+rewrite theory with the model's destructor equations, and with its ground equations on top for
+the full registry of a model that has some (`ground`).  No other builtin has normal deduction. -/
+def deductionCarrier (theory : Option String) (ground : Bool := false) : Option String :=
+  match theory with
+  | some "diffie-hellman" =>
+      some (if ground then "Tamalean.Theories.DHGroup.FactorCarrier.withGround _ _ _ _ _ _ _"
+        else "Tamalean.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _")
+  | _ => none
+
+/-- **Normal deduction for a model over Diffie-Hellman**, the hook `emitRedundancyCriteria`
+calls once the model has normal construction (`normalName`) and the commutative criterion
+(`commName`).  It emits the requirements `{registry}NormalDeduction`
+(`DHGroup.DeductionRequirements`): normal construction's, the carrier's accessible-factor law
+(`deductionCarrier`), and three checks the kernel decides here, once: the multiplication
+restriction on every rule of the registry (`DHGroup.multRestrictedB`), that the theory's symbols
+are the five of the DH group (`DHGroup.symbolsOkB`), and that every rule that reads `KD` is one
+the criterion's elimination covers (`NormalDeduction.readerOkB`).  Elaborated synchronously, so
+that a failure is caught here.
+
+When the kernel confirms them, it returns the model's criteria (`Builtin.deductionCriteria`:
+normal construction, normal deduction, pairing, the merges, the commutative criterion), the
+checker's evidence for them and its certificate, as terms.  Otherwise the model keeps the
+criteria without normal deduction, and with `tamalean.criteriaInfo` the frontend logs why: the
+rules that fail the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated by the
+compiled code, or the other requirement that fails. -/
+def emitNormalDeduction (registry : String) (theory : Option String) (ground : Bool := false)
+    (head merges normalName commName : String) :
+    CommandElabM (Option (String × String × String)) := do
+  let some carrier := deductionCarrier theory ground | return none
+  let name := s!"{registry}NormalDeduction"
+  let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    s!"def {name} : Tamalean.Theories.DHGroup.DeductionRequirements {registry} theorySymbols :=\n" ++
+    s!"  ⟨{normalName}, ⟨{carrier}, by decide +kernel⟩, by decide +kernel, by decide +kernel⟩")
+  if ok then
+    let args := s!"{registry} [{head}]"
+    let reqs := s!"{name}.requirements {commName}"
+    return some (s!"Tamalean.Core.Builtin.deductionCriteria {args} {reqs}",
+      s!"Tamalean.Core.Builtin.deductionEvidence {args} {merges} {reqs}",
+      s!"Tamalean.Core.Builtin.deductionEvidence_sound {args} {merges} {reqs}")
+  if tamalean.criteriaInfo.get (← getOptions) then
+    let names (src : String) : CommandElabM (List String) := do
+      try liftTermElabM do evalStrings (← elabGenerated src)
+      catch _ => pure []
+    let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
+    let unrestricted ← names
+      s!"Tamalean.Theories.DHGroup.unrestrictedRules theorySymbols {registry}"
+    let symbols ← names s!"if Tamalean.Theories.DHGroup.symbolsOkB theorySymbols \
+      {normalName}.inT then [] else [\"symbols\"]"
+    let readers ← names s!"({registry}.rules.filter fun lr => \
+      !Tamalean.Core.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
+    let why :=
+      if !unrestricted.isEmpty then
+        s!"these of its rules fail the multiplication restriction: {quoted unrestricted} \
+          (outside the exponents of a conclusion, a product or a variable that no premise \
+          exposes and that is no product of terms the attacker knows)"
+      else if !symbols.isEmpty then
+        "the symbols of its theory are not the five of the DH group alone"
+      else if !readers.isEmpty then
+        s!"these of its rules read `KD` in a way the criterion's elimination does not cover: \
+          {quoted readers}"
+      else "the frontend could not prove its requirements"
+    logInfo m!"tamarin_theory: no normal deduction for `{registry}`, since {why}. Its \
+      redundancy criteria are those without it."
+  return none
 
 /-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over a builtin
 with a lemma set for Lean's context, so a leaf in Lean's context gets the theory's lemmas:
@@ -1573,11 +1668,12 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitLeafTheory tables.theory "registry" (ground := true)
   emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
-    (unionProofs tables.theory "baseRtheory")
+    (unionProofs tables.theory "baseRtheory") (emitNormalDeduction "baseRegistry" tables.theory)
   emitRedundancyCriteria "registry" (ruleNames, thys, unions,
     "Tamalean.Core.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
+    (emitNormalDeduction "registry" tables.theory (ground := true))
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
   -- structural carrier.  `registry`'s carrier normalizes at the ground equations' heads, which
   -- the attacker also constructs, so the derivation, which reads every attacker pattern
@@ -1780,7 +1876,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitRedundancyCriteria "registry"
     (ruleNames, theorySymbolsName tables,
       unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
-    (unionProofs tables.theory "rtheory")
+    (unionProofs tables.theory "rtheory") (emitNormalDeduction "registry" tables.theory)
   -- Its default sources: derived from the registry, for a model without an equational builtin;
   -- the exposure analysis's, for a model over multiset union.
   if tables.theory.isNone then emitDerivedSources "registry" s!"[{ruleNames}]"

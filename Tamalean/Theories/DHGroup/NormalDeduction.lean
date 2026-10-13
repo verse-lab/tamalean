@@ -1,4 +1,4 @@
-import Tamalean.Theories.DHGroup.DeductionClosure
+import Tamalean.Theories.DHGroup.DeductionPatterns
 import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 
 /-!
@@ -37,6 +37,11 @@ The requirements, and how each is decided for a model:
   argument-wise, and the registry has the deconstruction rule of every level.  The rules the
   frontend derives from a model's equations are of that kind, deeper right-hand sides
   included.
+
+The frontend emits these requirements for a model over `diffie-hellman`
+(`{registry}NormalDeduction`), and such a model's redundancy criteria are those with normal
+deduction (`Builtin.deductionCriteria` at `requirements`), whose forbidden patterns run the
+tests of `DeductionPatterns.lean`.  A model that fails a check keeps the criteria without it.
 -/
 
 namespace Tamalean.Theories.DHGroup
@@ -70,6 +75,8 @@ def requirements : NormalDeduction.Requirements registry where
   single := by simp [deduction, C.ok.exp, C.ok.arity_exp]
   onLayer := onLayer_of_normalApp C.dh C.ok
   closure := C.closure
+  commutative _ _ _ _ _ := by simp [deduction, admits]
+  patterns := C.patterns
 
 /-- **The elimination**: the counterpart of a trace that meets the criterion. -/
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=

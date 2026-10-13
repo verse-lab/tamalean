@@ -11,7 +11,10 @@ registered public key `'g'^~x` to a fresh `~r`, and `Unblind` reads the result b
 `e` of no sort; `Gen` publishes `'g'^(~x*~y)` under `~x`, which `Recover` reads by `'g'^(e*x)` and
 `Check` by `'g'^~z`.  Tamarin 1.10.0 verifies the three lemmas in 3, 3 and 2 steps, and warns that
 `Gen`, whose conclusion multiplies two exponents, is not multiplication restricted: a
-wellformedness condition of Tamarin's that the reader does not check.
+wellformedness condition of Tamarin's.  The frontend's own check, which decides whether a model
+gets normal deduction among its redundancy criteria, reads nothing under an exponent of a
+conclusion: this model passes it, the frontend has nothing to say of it
+(`tamalean.criteriaInfo`), and its lemmas are proved with normal deduction among the criteria.
 
 The variants of the two exponentiations and their decomposition (`Reduction.variants`,
 `Reduction.irreducibleEq`) leave an equation between their exponents: `?e·~r = ~x·~r` for
@@ -26,11 +29,21 @@ Diffie–Hellman group's lemma set refute.
 
 namespace Tamalean.Test.Spthy
 
+-- With `tamalean.criteriaInfo` the frontend names the rules of a model that gets no normal
+-- deduction; of this model it says nothing.
+#guard_msgs in
+set_option tamalean.criteriaInfo true in
 tamarin_theory_file "spthy/dh_exponent_product.spthy"
 
 namespace DHExponentProduct
 
 open Tamalean.Core Tamalean.Core.Refutation
+
+/-- **The model has normal deduction among its criteria**: the product of `Gen` sits under an
+exponent of its conclusion, which the multiplication restriction does not read. -/
+example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
+    ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
+      "illegalCoerce", "kdSecondArgument"] := rfl
 
 /-- **The exponent a blinded key is read with is the registered one.** -/
 theorem unblinded_registered : Lemmas.unblinded_registered := by

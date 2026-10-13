@@ -151,7 +151,8 @@ data of those criteria; they hold by `rfl`, and are checked here, before any sea
 
 For other criteria this is an error, which says so: a model over Diffie-Hellman or xor, whose
 criteria include normal construction (with deconstruction at the first argument of a commutative
-symbol on top, `Builtin.withCommutative`), a model over multiset union, whose criteria include union
+symbol on top, `Builtin.withCommutative`, or with normal deduction too,
+`Builtin.deductionCriteria`), a model over multiset union, whose criteria include union
 elements (`Builtin.unionCriteria`: `Witness.nonRedundantB` does not decide that criterion), and
 criteria of a model's own. -/
 def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
@@ -167,7 +168,8 @@ def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
   if R'.isAppOf `Tamalean.Core.Builtin.unionCriteria then
     uncovered "these criteria include union elements (a model over multiset union), which \
       that check does not decide"
-  if R'.isAppOf `Tamalean.Core.Builtin.withCommutative then
+  if R'.isAppOf `Tamalean.Core.Builtin.withCommutative ||
+      R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria then
     uncovered "these criteria include normal construction (a model over Diffie-Hellman or xor)"
   unless R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 do
     uncovered "these criteria are not the built-in ones"

@@ -15,6 +15,7 @@ import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Core.Proof.Checker.LemmaReuseSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Search.SolvedFormSound
@@ -62,6 +63,7 @@ def kindOf : ConstantInfo → Option Kind
 /-- The proof library's constants the tactics and the frontend name, with their kinds. -/
 def named : List (Name × Kind) := [
     (`Tamalean.Core.Builtin.criteria, .definition),
+    (`Tamalean.Core.Builtin.deductionCriteria, .definition),
     (`Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB, .theorem),
     (`Tamalean.Core.Builtin.unionCriteria, .definition),
     (`Tamalean.Core.Builtin.withCommutative, .definition),

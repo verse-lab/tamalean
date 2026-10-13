@@ -41,10 +41,13 @@ with, for every theory:
 * **what a theory proves** (`TheoryClosure`): from a run that meets the criterion and derives
   nothing twice, in which the arguments of an application of a theory symbol are known, a block
   after which the application's normal form is known;
+* **a theory's tests on the patterns of a context** (`NormalDeduction.PatternTests`), which the
+  criterion's forbidden patterns run;
 * **what a registry must satisfy** (`NormalDeduction.Requirements`).
 
 The elimination itself, a simulation of the attacker step by step, is in
-`RedundancyDeductionSimulation.lean`.
+`RedundancyDeductionSimulation.lean`; the criterion among a model's criteria, with its forbidden
+patterns, in `RedundancyDeductionCriteria.lean`.
 -/
 
 namespace Tamalean.Core
@@ -395,6 +398,35 @@ theorem normalDeduction_snoc_outside {acc : GDetailedTrace Sig} {st : GStep Sig}
     normalDeduction D (acc ++ [st]) :=
   normalDeduction_snoc hacc hst.normal fun _ _ =>
     singleDeconstruction_of_not fun g hg => hst.2 g 0 (hsingle g hg).1 (hsingle g hg).2
+
+/-- A step outside the theory is in the relation with every step, on either side, in a run in
+which every deconstruction rule of a symbol of `single` is the theory's. -/
+theorem OutsideTheory.single (hsingle : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    {x : GStep Sig} (hx : OutsideTheory D x) (y : GStep Sig) :
+    SingleDeconstruction D x y ∧ SingleDeconstruction D y x :=
+  ⟨fun g hg ha _ => absurd ha (hx.2 g 0 (hsingle g hg).1 (hsingle g hg).2),
+    fun g hg _ hb => absurd hb (hx.2 g 0 (hsingle g hg).1 (hsingle g hg).2)⟩
+
+/-- **A map that changes a step only into a step outside the theory keeps the criterion.** -/
+theorem normalDeduction_map (hsingle : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    {m : GStep Sig → GStep Sig} {dt : GDetailedTrace Sig}
+    (hm : ∀ st ∈ dt, m st = st ∨ OutsideTheory D (m st)) (h : normalDeduction D dt) :
+    normalDeduction D (dt.map m) := by
+  refine ⟨fun st' hst' => ?_, ?_⟩
+  · obtain ⟨st, hst, rfl⟩ := List.mem_map.mp hst'
+    rcases hm st hst with heq | hout
+    · rw [heq]
+      exact h.1 st hst
+    · exact hout.normal
+  · unfold PairwiseOrdered
+    rw [List.pairwise_map]
+    refine h.2.imp_of_mem fun {a b} ha hb hab => ?_
+    rcases hm a ha with heqa | houta
+    · rcases hm b hb with heqb | houtb
+      · rw [heqa, heqb]
+        exact hab
+      · exact (houtb.single hsingle _).2
+    · exact (houta.single hsingle _).1
 
 end Outside
 
@@ -1001,6 +1033,52 @@ def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
         (theoryDeconstruction? inT lr.rule).isSome || walkOk registry inT ρ walkFuel c keys
     | none => false
 
+/-- **A theory's tests on the patterns of a context**, which the forbidden patterns of its
+normal deduction run: each says of a rule, or of patterns, that no instance passes the test of
+`D`, under every valuation that values the terms `sorted` accepts as fresh names or public
+constants (the terms a context sorts are such).  Data, with the proofs that it is sound; a
+theory that tests nothing supplies `PatternTests.none`. -/
+structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) where
+  /-- The deconstruction rule of the symbol at this position has no admitted instance. -/
+  never : Sig.FunSym → Nat → Bool
+  /-- No instance of the pattern is admitted as the `KD` premise of the deconstruction rule of
+  the symbol at this position. -/
+  unadmitted : Sig.FunSym → Nat → (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool
+  /-- No instance of the application of the symbol to these patterns is a normal application. -/
+  cancels : Sig.FunSym → (Sig.GTermPattern → Bool) → List Sig.GTermPattern → Bool
+  /-- No instance of the pattern is the normal form of a normal application of the symbol. -/
+  cancelsTo : Sig.FunSym → (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool
+  never_sound : ∀ {g i}, never g i = true → ∀ t keys, D.admits g i t keys = false
+  unadmitted_sound : ∀ {g i sorted p} {tv : Sig.TermValuation},
+    (∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (q.eval tv)).IsConst) →
+    unadmitted g i sorted p = true →
+    ∀ keys, D.admits g i (registry.theory.normTerm (p.eval tv)) keys = false
+  cancels_sound : ∀ {g sorted ps} {tv : Sig.TermValuation},
+    (∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (q.eval tv)).IsConst) →
+    cancels g sorted ps = true →
+    D.normalApp g (ps.map fun p => registry.theory.normTerm (p.eval tv)) = false
+  cancelsTo_sound : ∀ {g sorted p} {tv : Sig.TermValuation},
+    (∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (q.eval tv)).IsConst) →
+    cancelsTo g sorted p = true →
+    ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a) → D.normalApp g args = true →
+      registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
+
+/-- The tests that accept nothing. -/
+def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
+    PatternTests registry D where
+  never _ _ := false
+  unadmitted _ _ _ _ := false
+  cancels _ _ _ := false
+  cancelsTo _ _ _ := false
+  never_sound h := absurd h Bool.false_ne_true
+  unadmitted_sound _ h := absurd h Bool.false_ne_true
+  cancels_sound _ h := absurd h Bool.false_ne_true
+  cancelsTo_sound _ h := absurd h Bool.false_ne_true
+
 /-- **A registry's evidence that it passes the criterion's requirements**:
 
 * the theory's tests (`deduction`), whose symbols are normal construction's;
@@ -1012,7 +1090,12 @@ def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
   (`single`, decided by the kernel);
 * a normal application at a theory symbol concludes a term on the theory's layer (`onLayer`),
   proved once per theory;
-* the theory's closure (`closure`). -/
+* the theory's closure (`closure`);
+* the theory admits no deconstruction at the second argument of a commutative theory symbol
+  (`commutative`), so that the elimination of the criterion on those rules
+  (`CommutativeDeconstruction`) changes no step at a theory symbol;
+* the theory's tests on the patterns of a context (`patterns`), for the criterion's forbidden
+  patterns. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -1026,6 +1109,9 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
     deduction.normalApp g args = true →
     Tamalean.Core.onLayer deduction.inT (registry.theory.normTerm (.func g args)) = true
   closure : TheoryClosure registry deduction
+  commutative : ∀ g ∈ registry.theory.commutative, deduction.inT g = true →
+    ∀ t keys, deduction.admits g 1 t keys = false
+  patterns : PatternTests registry deduction
 
 namespace Requirements
 
