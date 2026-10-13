@@ -164,4 +164,18 @@ no hash, which has degree `1` at the hashes and they `0`. -/
 
 end Xor
 
+/-! The degree laws, for every carrier of the Diffie–Hellman group and every carrier with xor. -/
+
+/--
+info: 'Tamalean.Theories.DHGroup.DHCarrier.degreeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.DHGroup.DHCarrier.degreeLaw
+
+/--
+info: 'Tamalean.Theories.Xor.XorCarrier.degreeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.Xor.XorCarrier.degreeLaw
+
 end Tamalean.Test.Search.GroupConflict
