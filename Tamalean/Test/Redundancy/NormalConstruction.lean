@@ -522,14 +522,28 @@ a `coerce` of a received message, of which there is none; `pub` and `gen_fresh`,
 make a name a rule generated; and a construction at a symbol of the theory that cancels to `~n`,
 whose arguments' `KU` are goals of the same kind without end.  The criteria keep no trace with
 such a construction, and the pattern closes those cases: three under Diffie-Hellman (`ku_exp`,
-`ku_mult`, `ku_inv`), one under xor (`ku_xor`). -/
+`ku_mult`, `ku_inv`), one under xor (`ku_xor`).  The model over Diffie-Hellman has normal
+deduction among its criteria, and so a source table, whose entry of a fresh name has these cases
+closed already: the search by the rules is the one without the table
+(`tamalean.certifySourceTables`). -/
 
 set_option tamalean.certifyStats true in
+set_option tamalean.certifySourceTables false in
 /--
 info: certify: plan of 15 nodes, 8 leaves (5 closed in Lean's context, 3 by a reflected closer: forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 theorem dh_secret : ModuloTheory.Holds DhSecret.registry
+    (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
+  certify
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 6 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- With the model's source table: the entry of a fresh name has the one case of `gen_fresh`. -/
+theorem dh_secret_table : ModuloTheory.Holds DhSecret.registry
     (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 

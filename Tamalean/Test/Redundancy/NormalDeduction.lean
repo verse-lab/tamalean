@@ -492,12 +492,14 @@ namespace Chains
 open DhHash
 
 set_option tamalean.certifyStats true in
+set_option tamalean.certifySourceTables false in
 /--
 info: certify: plan of 23 nodes, 15 leaves (7 closed in Lean's context, 8 by a reflected closer: forbidden pattern 2 ×2, forbidden pattern 1 ×3, forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **The secrecy of a name the attacker sees only under a hash**, in a model over
-Diffie–Hellman.  The attacker's `KU(~x)` has no source, so the search solves it by the rules:
+Diffie–Hellman, without the model's source table (`tamalean.certifySourceTables`).  The
+attacker's `KU(~x)` then has no source, so the search solves it by the rules:
 the constructions at `exp`, `mult` and `inv` conclude no fresh name (`kuOffLayer`), and the
 `coerce` reads a `KD` that a chain from the received `h(~x)` supplies.  The chain's first link
 is the end, which equates `h(~x)` with a fresh name, or a deconstruction: `d_exp_1`, `d_mult_0`
@@ -506,6 +508,17 @@ exponentiation nor an inverse (`kdUnadmittedPremise`, for `d_exp_0` and `d_inv_0
 the patterns the chain went on through `d_exp_0`, from `h(~x)^?k`, and the search stopped at the
 leaf that equates that term with the fresh name. -/
 theorem exponent_secret : tamarinProperty
+    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j) := by
+  certify
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 6 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **With the model's source table**, which the patterns make finite: the entry of a fresh name
+has these cases closed already, and leaves the one of `gen_fresh`. -/
+theorem exponent_secret_table : tamarinProperty
     All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j) := by
   certify
 

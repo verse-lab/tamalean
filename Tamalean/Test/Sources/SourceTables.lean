@@ -24,7 +24,8 @@ in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedO
 * **`chain_wrapped.spthy`, `chain_aenc.spthy`, `deep.spthy`**: their tables, with the criteria
   and over every trace.
 * **`dh_exponent.spthy`, a model over Diffie–Hellman with normal deduction among its criteria**:
-  its table with them, in which no chain is stopped by the search's bound.
+  its table with them, in which no chain is stopped by the search's bound, and which the
+  frontend registers as the model's.
 * **Where the command declines**: the same model over every trace, and a model over
   Diffie–Hellman without normal deduction (`chain_exp.spthy`), where nothing but the bound ends
   a chain through the theory's deconstruction rules.
@@ -403,6 +404,21 @@ KU(~?0): 4 cases, 7 closed leaves
 example : ∀ e ∈ sources, e.CheckedOn registry []
     (HasRedundancyCriteria.criteria (registry := registry)).checkerData
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant := sources.checked
+
+-- The frontend registers this table as the model's, with its certificate, and none over every
+-- trace.
+example : DefaultSourceTableUnderCriteria.table (registry := registry) = registry_sourceTable :=
+  rfl
+#guard sameAs registry_sourceTable (unfoldTable registry D)
+
+/--
+error: failed to synthesize
+  DefaultSourceTable registry
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+-/
+#guard_msgs in
+#synth DefaultSourceTable registry
 
 /-! ### Where the command declines -/
 

@@ -38,6 +38,16 @@ knowledge checked over every rule) gives no source at all, which is what closes
 `forward_secrecy`.  None of the three is a proof about this protocol: the model supplies tables
 that `decide` checks.
 
+The model also has a source table, which the frontend computes and registers for a model over
+Diffie–Hellman with normal deduction among its criteria (`source_table`: 8 entries and 327 cases
+for the base model).  `certify` reads it where no source of the model engages, and with the
+model's sources its plans are the ones it finds without the table
+(`tamalean.certifySourceTables`).  The table does not replace them.  26 of the 32 cases of its
+entry of `KU(sign(?0, ?1))` have a chain that waits at a message a role received, the partial
+deconstructions that `dh.spthy`'s `types` lemma refines for Tamarin and the signature source
+refines here; and with the table alone, or without any one of the three sources, the search
+has no verdict within two minutes on the lemmas that need that source.
+
 This file is also the regression test for the sources, the checker's theory-aware closers
 (`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge
 (`conclusionEq`): if the search or the sources change so that a plan is no longer found, it

@@ -444,12 +444,17 @@ theorem dh_forwardSecrecy_full :
       Properties.forwardSecrecyFormula := by
   certify
 
+-- The plans of the model over Diffie-Hellman are checked with its source table, through the
+-- soundness theorem that takes the table's certificate.
 open Lean Meta in
 run_meta do
-  for thm in [``ms_key_secret_full, ``lak_helpingSecrecy_full, ``xs_signed_after_key_full,
-      ``dh_niAgreementInit_full, ``dh_forwardSecrecy_full] do
+  for (thm, sound) in [(``ms_key_secret_full, ``checkLeafPlan_sound),
+      (``lak_helpingSecrecy_full, ``checkLeafPlan_sound),
+      (``xs_signed_after_key_full, ``checkLeafPlan_sound),
+      (``dh_niAgreementInit_full, ``checkLeafPlan_sound_table),
+      (``dh_forwardSecrecy_full, ``checkLeafPlan_sound_table)] do
     let consts ← proofConstants thm
-    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] do
+    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, sound] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
 
 end Builtins
