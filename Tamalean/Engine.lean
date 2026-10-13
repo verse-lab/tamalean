@@ -36,6 +36,7 @@ import Tamalean.Engine.Proof.Constraints.AtomDistinct
 import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Engine.Proof.Constraints.ClashCloser
 import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Constraints.FreshTwice
 import Tamalean.Engine.Proof.Constraints.OccursCheck
 import Tamalean.Engine.Proof.Constraints.OpenEquality
 import Tamalean.Engine.Proof.Constraints.SlotClasses

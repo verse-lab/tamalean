@@ -4,6 +4,7 @@ import Tamalean.Core.Proof.Leaves.Lemmas
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+import Tamalean.Core.Proof.Constraints.FreshTwiceSound
 import Tamalean.Core.Normalized.NodeSound
 
 /-!
@@ -12,7 +13,8 @@ import Tamalean.Core.Normalized.NodeSound
 A named reflected closer is sound on the valid traces the criteria keep
 (`NamedCloser.check_sound`): a comparison modulo the theory on the context's expansion, which a
 realized context realizes (`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`
-or `atomDistinctClash_sound`; a forbidden pattern on the context, by its own certificate.  A
+or `atomDistinctClash_sound`; a step that takes one fresh name twice on the context, by
+`freshTwiceClash_sound`; a forbidden pattern on the context, by its own certificate.  A
 reduction is checked as over non-redundant traces
 (`checkReductionR_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
 every obligation it returns is contradictory on a valid trace the criteria keep, so is the
@@ -63,9 +65,10 @@ variable {Sig : GProtocolSignature}
 
 /-- **A named reflected closer is sound** on the valid traces the criteria keep: the comparisons
 modulo the theory, read on the context's expansion, which a context realized on a valid trace
-realizes, on every valid trace; a forbidden pattern, read on the context, on the traces the
-criteria that forbid it keep. -/
+realizes, and a step that takes one fresh name twice, read on the context, on every valid trace;
+a forbidden pattern, read on the context, on the traces the criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry]
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
     (h : c.check registry R.checkerData ctx = true) (hreal : CtxRealized registry dt ctx) :
@@ -76,6 +79,9 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
   | openContra => exact openContra_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
   | atomDistinct =>
       exact atomDistinctClash_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
+  | freshTwice =>
+      obtain ⟨tv, iv, π, _, henv⟩ := hreal
+      exact freshTwiceClash_sound registry hv.1 hv.2 h henv
   | pattern k =>
       simp only [NamedCloser.check] at h
       split at h
@@ -86,7 +92,8 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
 
 /-- A named closer reads no source table. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withTable
-    {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {T : List (SourceEntry Sig)}
+    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {T : List (SourceEntry Sig)}
     {ctx : Ctx Sig} (c : NamedCloser) :
     c.check registry (D.withTable T) ctx = c.check registry D ctx := by
   cases c <;> rfl

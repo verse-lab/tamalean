@@ -13,7 +13,8 @@ leaf is closed:
   on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
 * `closer c`: the kernel evaluates the one reflected closer `c` the hint names
   (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
-  comparisons modulo an equational theory and the criteria's forbidden patterns are such closers.
+  comparisons modulo an equational theory, a step that takes one fresh name twice and the
+  criteria's forbidden patterns are such closers.
 
 The reductions are checked unpruned (`checkReductionFromR`): no closer runs on a case that is not
 a leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
@@ -45,14 +46,16 @@ variable {Sig : GProtocolSignature}
 criteria, false when there is none), read through the context's expansion (`Ctx.expand`): a
 closer sees the steps that nodes record as the loose constraints it reads.  A forbidden pattern
 is given the context itself: it expands what it is given (`ForbiddenPattern`), or reads its
-nodes, which say what stands at each position of a rule and which the expansion has no more.
-So the kernel's closer is, on every context, the test of the search that names it
-(`Search.SearchCloser.holds_named`). -/
+nodes, which say what stands at each position of a rule and which the expansion has no more; so
+is the closer for a step that takes one fresh name twice (`freshTwiceClash`), which reads the
+nodes' `Fr` premises and the registry's evidence.  So the kernel's closer is, on every context,
+the test of the search that names it (`Search.SearchCloser.holds_named`). -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
+    [RegistryEvidence registry] (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
   | .clashEquation => clashEquation registry ctx.expand
   | .openContra => openContra registry ctx.expand
   | .atomDistinct => atomDistinctClash registry ctx.expand
+  | .freshTwice => freshTwiceClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p ctx

@@ -35,6 +35,7 @@ import Tamalean.Core.Proof.Sources.FreshChase
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Normalized.FreshPositionsSound
 import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Proof.Constraints.FreshTwiceSound
 import Tamalean.Core.Proof.Sources.FreshSourcesWeakSound
 import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 import Tamalean.Core.Proof.Uniqueness.Lineage

@@ -30,8 +30,10 @@ leaf in Lean's context too.
 * any other leaf by the first reflected closer that closes it (`NamedCloser`): under an
   equational theory without such a lemma set, a closer that compares terms modulo the theory
   (`clashEquation`, `openContra`, `atomDistinctClash`), whose contradiction is mostly the
-  normalizer's, which `grind` then sees through `T.normTerm` as an uninterpreted function; and a
-  criterion's forbidden pattern, which no lemma states as a fact about steps.
+  normalizer's, which `grind` then sees through `T.normTerm` as an uninterpreted function; a step
+  that takes one fresh name at two of its premises (`freshTwiceClash`), whose two premises the
+  realized leaf states as one fact, without its multiplicity; and a criterion's forbidden
+  pattern, which no lemma states as a fact about steps.
 
 A leaf that only a closer specific to an equational theory closes goes to Lean's context when the
 theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tactics set when the
@@ -54,6 +56,7 @@ def NamedCloser.name : NamedCloser → String
   | .clashEquation => "clashEquation"
   | .openContra => "openContra"
   | .atomDistinct => "atomDistinctClash"
+  | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
 
 end Tamalean.Core.Refutation
@@ -82,14 +85,15 @@ inductive SearchCloser where
   | occurs
   | irreducible
   | sortConflict
+  | freshTwice
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
 
 /-- The test, on `ctx` (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT`
 gives it), read through its expansion (`readCtx`), as the search reads a context; a forbidden
-pattern is given the context itself, whose expansion or whose nodes it reads.  A test that is a
-reflected closer is so the kernel's closer, which reads the same
-(`NamedCloser.check`, `holds_named`). -/
+pattern, and the closer for a step that takes one fresh name twice, are given the context itself,
+whose expansion or whose nodes they read.  A test that is a reflected closer is so the kernel's
+closer, which reads the same (`NamedCloser.check`, `holds_named`). -/
 def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (whole : Ctx Sig)
     (c : SearchCloser) : Bool :=
   let ctx := readCtx whole
@@ -108,6 +112,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (wh
   | .occurs => Checker.occursClash registry ctx
   | .irreducible => Checker.irreducibleClash registry ctx
   | .sortConflict => Search.sortConflict registry ctx
+  | .freshTwice => Checker.freshTwiceClash registry whole
   | .pattern k =>
       match D.patterns[k]? with
       | some p => p whole
@@ -128,14 +133,16 @@ def SearchCloser.name : SearchCloser → String
   | .occurs => "occursClash"
   | .irreducible => "irreducibleClash"
   | .sortConflict => "a sort condition no term meets"
+  | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
 
 /-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the
-theory and the forbidden patterns. -/
+theory, the step that takes one fresh name twice, and the forbidden patterns. -/
 def SearchCloser.named? : SearchCloser → Option NamedCloser
   | .clashEquation => some .clashEquation
   | .openContra => some .openContra
   | .atomDistinct => some .atomDistinct
+  | .freshTwice => some .freshTwice
   | .pattern k => some (.pattern k)
   | _ => none
 
@@ -181,7 +188,9 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,
 with the translation lemmas `tamalean_leaf` and the lemma set of the registry's theory: every
-closer but the forbidden patterns, and of those that compare terms modulo the theory
+closer but the forbidden patterns and the step that takes one fresh name twice (the realized leaf
+states a node by the loose record of its premises, where two premises with one fact are one
+hypothesis), and of those that compare terms modulo the theory
 (`clashEquation`, `openContra`, `atomDistinctClash`) only
 
 * those of a theory with a lemma set for Lean's context (`CriteriaData.theoryLeaves`: the
@@ -198,14 +207,15 @@ def SearchCloser.inLean (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c
   | .clashEquation | .atomDistinct => D.theoryLeaves || registry.theory.constructorStructural
   | .openContra =>
       D.theoryLeaves || registry.theory.constructorStructural || openContraSyn registry ctx
-  | .pattern _ => false
+  | .freshTwice | .pattern _ => false
   | _ => true
 
-/-- The first test, in the leaf closer's order, then the sort conflict, then the criteria's
-patterns, that `ok` admits and that closes `ctx`. -/
+/-- The first test, in the leaf closer's order, then the sort conflict, the step that takes one
+fresh name twice, and the criteria's patterns, that `ok` admits and that closes `ctx`. -/
 def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (ok : SearchCloser → Bool) : Option SearchCloser :=
-  (closerOrder ++ [SearchCloser.sortConflict] ++ (List.range D.patterns.length).map SearchCloser.pattern).find?
+  (closerOrder ++ [SearchCloser.sortConflict, .freshTwice] ++
+    (List.range D.patterns.length).map SearchCloser.pattern).find?
     fun c =>
     ok c && c.holds registry D ctx
 
