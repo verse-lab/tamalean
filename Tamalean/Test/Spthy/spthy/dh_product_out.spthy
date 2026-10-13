@@ -1,0 +1,53 @@
+theory DHProductOut
+begin
+
+/* Products in clear: Gen sends ~x*~y, so the model is not multiplication restricted, and stores
+   ~x*inv(~y*~z), a product of degree -1 (its names counted with their signs).  Recover reads it
+   by e*inv(y), which has a solution, e = ~x*inv(~z); ReadName and ReadHash read it by a fresh
+   name and by a hash, which no such product is.  Mix stores ~a*k1*inv(k2) over two keys of Key,
+   which is the name ~a where the keys are one; ReadMixed reads it by a fresh name. */
+
+builtins: diffie-hellman, hashing
+
+rule Gen:
+  [ Fr(~x), Fr(~y), Fr(~z) ]
+  --[ Gen(~x, ~y, ~z) ]->
+  [ Out(~x*~y), !S(~x, ~y, ~x*inv(~y*~z)) ]
+
+rule Recover [no_derivcheck]:
+  [ !S(x, y, e*inv(y)) ] --[ Recovered(x, e) ]-> [ ]
+
+rule ReadName:
+  [ !S(x, y, ~n) ] --[ ReadName(~n) ]-> [ ]
+
+rule ReadHash [no_derivcheck]:
+  [ !S(x, y, h(z)) ] --[ ReadHash(z) ]-> [ ]
+
+rule Key:
+  [ Fr(~k) ] --[ Key(~k) ]-> [ !Key(~k) ]
+
+rule Mix:
+  [ !Key(k1), !Key(k2), Fr(~a) ] --[ Mixed(~a) ]-> [ !Mix(~a*k1*inv(k2)) ]
+
+rule ReadMixed:
+  [ !Mix(~n) ] --[ ReadMixed(~n) ]-> [ ]
+
+lemma recovered_generated:
+  "All x e #i. Recovered(x, e) @ i ==> Ex y z #j. Gen(x, y, z) @ j"
+
+lemma never_recovered:
+  "All x e #i. Recovered(x, e) @ i ==> F"
+
+lemma no_name:
+  "All n #i. ReadName(n) @ i ==> F"
+
+lemma no_hash:
+  "All z #i. ReadHash(z) @ i ==> F"
+
+lemma read_mixed:
+  "All n #i. ReadMixed(n) @ i ==> Ex #j. Mixed(n) @ j"
+
+lemma mixed_readable:
+  exists-trace "Ex n #i. ReadMixed(n) @ i"
+
+end
