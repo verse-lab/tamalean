@@ -1337,13 +1337,13 @@ Backstops of the search for these moves, each reported when it withholds a move:
   Tamarin's CSF'12 examples over Diffie-Hellman, 42 searches stopped at this bound before and
   none does now; the chain steps on the paths to their leaves are `d_exp_0` and the two
   projections alone.
-  The bound still counts every deconstruction step, a projection too, so a chain into
-  `<a, <b, 'g'^~x>>`, two `kd_snd` and one `d_exp_0`, is withheld at its end (the six lemmas of
-  the STS examples); with the bound at 8 no search of those 44 reaches it. It stays at 3, and
-  it is what stops a chain whose start has a message variable as its base, such as `?X^~y`:
-  there `d_inv_0` and `d_exp_0` can alternate, since the tests on patterns cannot tell what
-  `?X` is. For xor the criterion is not proved, and the bound is what stops a chain through
-  `d_xor`;
+  The bound counts the steps of the theory's deconstruction rules only (`Search.chainDepth`):
+  a projection, or another step of a destructor rule, concludes a proper part of the term it
+  reads and ends by itself, so a chain into `<a, <b, 'g'^~x>>`, two `kd_snd` and one
+  `d_exp_0`, counts one step. It stays at 3, and it is what stops a chain whose start has a
+  message variable as its base, such as `?X^~y`: there `d_inv_0` and `d_exp_0` can alternate,
+  since the tests on patterns cannot tell what `?X` is. For xor the criterion is not proved,
+  and the bound is what stops a chain through `d_xor`;
 - `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
   explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
   failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
