@@ -2366,6 +2366,23 @@ splitting for it too, with that proof as its certificate
 and on its xor analogue, in two steps and without a warning; `certify` proves it over
 those models' non-redundant traces, in one split, and it is false over every trace
 (`Tamalean/Test/Redundancy/NormalConstruction.lean`).
+Its forbidden pattern `kuOffLayer` is a context that names a step of the construction
+rule of a symbol of the theory and makes the term the step concludes one that is not
+an application of a symbol of the theory under any valuation. An attacker's step
+records no conclusion, and a construction logs the `KU` of the term it concludes, so
+the pattern reads the `KU` the context logs at the step (`ForbiddenPattern.ofLoggedResolved`),
+after the context's definitions, and the terms the context's equations equate that
+term with. Such a term is one the context sorts (`~x`, `$A`: a fresh name, a public
+constant), an application of a constructor outside the theory (a pair, `h(t)`: the
+carrier keeps its root off the layer, `GTheory.OffLayerRoots`), or a closed term whose
+normal form is none (a constant). An application of a symbol of the theory to open
+terms may normalize to anything, as may an application of a destructor and a variable
+without a sort: the pattern leaves them. So of the sources of `KU(~x)` by the rules,
+the cases of `ku_exp`, `ku_mult` and `ku_inv` (of `ku_xor` under xor) are closed, as
+are those of `KU('c')` and `KU(<a, b>)`; and the secrecy of a name that no rule sends
+is proved by `certify` under both theories, with those cases closed by the pattern
+(the same file). It closes no case of a chain: the conditions on consecutive
+deconstruction steps are not criteria yet (§3.2).
 
 Deconstruction at the first argument of a commutative symbol is the part of Tamarin's
 deconstruction rules being taken modulo AC that Tamalean's rules per argument position
@@ -2563,7 +2580,11 @@ given the substitution of the definitions, and the test of the context's
 public-sorted metavariables, and its author proves it sound for every substitution
 that keeps the value of every pattern; a fact is read where the context places it
 in a state and where it records it as a conclusion of a step, and its author's
-statement is that no step concludes it). The checker also keeps, for criteria, the
+statement is that no step concludes it), and for a term whose `KU` a step logs
+(`ofLoggedResolved`: read after the definitions and off the terms the context's
+equations equate it with, with the test of the terms the context sorts; an attacker's
+step records no conclusion, and its action stands next to its node). The checker
+also keeps, for criteria, the
 *evidence* of the reductions that are sound only on their non-redundant traces
 (`ReductionEvidence R`, a class indexed by the criteria, in `RedundancyChecker.lean`:
 the criteria themselves know no checker), as data, with its certificate apart

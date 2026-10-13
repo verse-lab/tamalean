@@ -16,9 +16,9 @@ keeps the criteria before it.
   steps), for a model over Diffie-Hellman or xor that passes its requirements
   (`NormalConstruction.Requirements`, decided once per model, with the theory's layer-atom law):
   a construction step at a symbol of the theory concludes an application of a symbol of the
-  theory, never a pair or another layer atom of its premises (`(<a, b>^x)^(x⁻¹)`).  It comes
-  first (`Builtin.theory`); its elimination inserts deconstructions and `coerce`s, which pairing
-  then takes apart.
+  theory, never a pair or another layer atom of its premises (`(<a, b>^x)^(x⁻¹)`), with the
+  forbidden pattern `kuOffLayer`.  It comes first (`Builtin.theory`); its elimination inserts
+  deconstructions and `coerce`s, which pairing then takes apart.
 * **Pairing** (`pairingStep`, Tamarin's N2), for every model: no `coerce` of an application of a
   transparent constructor, implicit pairing's `pair` in every model, with the forbidden pattern
   `illegalCoerce`.  Its elimination inserts only `coerce`s, projections and constructions of

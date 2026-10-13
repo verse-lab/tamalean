@@ -23,6 +23,10 @@ criteria come in (`TraceSurgery.lean`):
   no step of a non-redundant trace concludes: the context places it in a state or records it as
   a conclusion of a step (`conclusionAt F j`), and the shape reads the fact's terms after the
   context's definitions, with the context's public-sorted metavariables;
+* `ForbiddenPattern.ofLoggedResolved`, for a criterion on what single steps log: the context
+  names a step and logs at its slot the `KU` of a term (`KU t @ #j`) that the criterion rules
+  out for a step of that rule; the shape reads the term after the context's definitions, and the
+  terms its equations equate it with, and is told which terms the context sorts;
 * `ForbiddenPattern.ofPair`, for a criterion on ordered pairs of steps (`PairwiseOrdered`): two
   named steps of shapes the criterion rules out, at slots the context orders (`ltIdx i j`).
 
@@ -194,6 +198,94 @@ def ofFactResolved (name : String) (bad : ResolvedFactShape Sig)
         obtain ⟨h, hm⟩ := hreal _ hc
         exact sound hn tv _ _ (fun p => resolveN_sound registry.theory tv hdefs _ p) hpub F hb
           _ (List.getElem_mem h) hm
+    | _ => simp at hb
+
+theorem mem_loggedKUAt {ctx : Ctx Sig} {j : TimeMetaId} {t : Sig.GTermPattern}
+    (h : t ∈ loggedKUAt ctx j) : Constraint.observed (.KU t) j ∈ ctx := by
+  obtain ⟨c, hc, he⟩ := List.mem_filterMap.mp h
+  split at he
+  · rename_i t' s
+    split at he
+    · rename_i hs
+      cases he
+      exact hs ▸ hc
+    · cases he
+  · cases he
+
+/-- A realization of a context values the terms it sorts as fresh names or public constants. -/
+theorem sortedTerms_sound {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+    {iv : TimeValuation} (hreal : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ p ∈ sortedTerms ctx, (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (p.eval tv)).IsConst := by
+  intro p hp
+  obtain ⟨c, hc, he⟩ := List.mem_filterMap.mp hp
+  split at he
+  · cases he
+    exact .inl (hreal _ hc)
+  · cases he
+    exact .inr (hreal _ hc)
+  · cases he
+
+/-- **A forbidden logged term, read after the context's definitions**, for a criterion on what
+single steps log: a context that names a step of a rule `rule` accepts and logs at its slot the
+`KU` of a term `bad` accepts after the substitution of the context's definitions, or of a term
+that one of its equations equates with such a term (`resolvedLogCheck`).  The author proves that
+no step of such a rule on a trace meeting the criteria logs the `KU` of the value of a term `bad`
+accepts under a test `sorted` of terms valued as fresh names or public constants; the terms a
+realized context sorts are such (`sortedTerms_sound`), its definitions keep the value of every
+pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
+def ofLoggedResolved (name : String) (rule : GLawfulProtocolRule Sig → Bool)
+    (bad : SortedTermShape Sig)
+    (sound : ∀ {dt : GDetailedTrace Sig}, NR dt → ∀ st ∈ dt, ∀ tv sorted t,
+      (∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+        (registry.theory.normTerm (p.eval tv)).IsConst) →
+      rule st.lawfulRule = true → bad sorted t = true →
+      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ st.label → False) :
+    ForbiddenPattern registry NR where
+  name := name
+  check := resolvedLogCheck registry.theory rule bad
+  sound {dt} hv hn ctx hchk hreal := by
+    obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
+    have hreal := Ctx.expand_holds hv.1 hreal
+    have hres := fun p => resolveN_sound registry.theory tv (ctxDefs_sound registry hreal)
+      ((ctxDefs registry.theory ctx.expand).length + 1) p
+    have hsorted : ∀ p, (((sortedTerms ctx.expand).map fun p =>
+          resolveN (ctxDefs registry.theory ctx.expand)
+            ((ctxDefs registry.theory ctx.expand).length + 1) p).contains p) = true →
+        (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+          (registry.theory.normTerm (p.eval tv)).IsConst := by
+      intro p hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp hp)
+      rw [hres q]
+      exact sortedTerms_sound hreal q hq
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | ruleAt r j =>
+        simp only [Bool.and_eq_true, List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hb
+        obtain ⟨hrule, t, ht, hb⟩ := hb
+        obtain ⟨h, hr⟩ := hreal _ hc
+        -- the step logs `KU` of the value of `t`
+        have hlog : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'h).label := by
+          have ho := hreal _ (mem_loggedKUAt ht)
+          simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+            at ho
+          obtain ⟨_, ho⟩ := ho
+          simpa [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+            GAction.mapTerms] using ho
+        have key : ∀ u, registry.theory.normTerm (u.eval tv) =
+            registry.theory.normTerm (t.eval tv) → bad _ u = true → False := fun u hu hbad =>
+          sound hn _ (List.getElem_mem h) tv _ u hsorted (hr ▸ hrule) hbad (hu ▸ hlog)
+        rcases hb with hb | ⟨e, he, hb⟩
+        · exact key _ (hres t) hb
+        · obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp he
+          have heq := ctxEqPairs_sound registry hreal _ hab
+          have hval : ∀ {x y : Sig.GTermPattern}, x = y → registry.theory.normTerm (x.eval tv) =
+              registry.theory.normTerm (y.eval tv) := fun h => h ▸ rfl
+          rcases hb with ⟨hl, hb⟩ | ⟨hl, hb⟩
+          · exact key _ ((hres b).trans (heq.symm.trans ((hres a).symm.trans
+              ((hval hl).trans (hres t))))) hb
+          · exact key _ ((hres a).trans (heq.trans ((hres b).symm.trans
+              ((hval hl).trans (hres t))))) hb
     | _ => simp at hb
 
 /-- **A forbidden pair of steps**, for a criterion on ordered pairs of steps: a context that names

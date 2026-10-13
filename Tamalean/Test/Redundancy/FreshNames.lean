@@ -74,11 +74,12 @@ example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).pat
 
 /-- A Diffie-Hellman model does not: its normalizer is not structural, and its
 theory-deconstruction rules (`d_exp`) conclude no subterm of their `KD` premise.  Its forbidden
-patterns are pairing's and that of the rule at the second argument of `mult`. -/
+patterns are normal construction's, pairing's and that of the rule at the second argument of
+`mult`. -/
 example : FreshNames.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry = false := by decide +kernel
 
 example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbDHG.registry)).patterns.map
-    (·.name) = ["illegalCoerce", "kdSecondArgument"] := rfl
+    (·.name) = ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] := rfl
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) does not pass them
 either: its normalizer is not structural.  Without its ground equations (`baseRegistry`) it
