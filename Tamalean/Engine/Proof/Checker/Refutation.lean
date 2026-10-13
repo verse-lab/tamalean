@@ -382,6 +382,15 @@ inductive Reduction (Sig : GProtocolSignature) where
   application.  The cases cover every solution by the table's law (`SymbolVariants.Cover`).
   Sound on every trace, for every carrier and every table it records with its law. -/
   | defVariants (x : TermMetaId) (t : Sig.GTermPattern)
+  /-- **The variants of a sorted term**: the context has the sort condition `c`, on a term that
+  resolves to an application `f(args)` of a symbol with a table of variants in the carrier.  One
+  case per variant, as `variants` splits an equation, with the condition on the variant's result;
+  and **without the condition**, which the case replaces (`Checker.checkSortVariantsReduction`).
+  For a sort condition on an application, which a source case leaves where it instantiates a
+  rule's fresh or public parameter with one.  The cases cover every solution by the table's law
+  (`SymbolVariants.Cover`).  Sound on every trace, for every carrier and every table it records
+  with its law. -/
+  | sortVariants (c : GTermCondition Sig.toGTermSignature)
   /-- **One link of a chain, by positions**: the context's chain from the `KD` conclusion `k` of
   the node at `s` to the `KD` premise `l` of the node at `t` (`Constraint.chain`) ends there, an
   edge between the two, with the equations of their terms; or its first link goes into the `KD`

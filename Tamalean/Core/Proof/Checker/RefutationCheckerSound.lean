@@ -3162,6 +3162,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | substitute x t => exact substitute_extends registry hnext hred henv
   | solveFor l r x t => exact solveFor_extends registry hnext hred henv
   | defVariants x t => exact defVariants_extends registry hnext hred henv
+  | sortVariants c => exact sortVariants_extends registry hnext hred henv
 
 /-- **Reduction soundness in the extending form, for every reduction**, on a valid trace `NR`
 keeps: `checkReductionFrom_caseExtends`, with the two reductions it leaves.  `producer` and
