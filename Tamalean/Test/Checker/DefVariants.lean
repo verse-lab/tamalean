@@ -35,8 +35,6 @@ open Tamalean.Core.Refutation.Search
 open Tamalean.Test.Spthy.DHExponent
 open Tamalean.Test.Reuse.Lemmas (guardPlanSteps)
 
-set_option maxRecDepth 8000
-
 /-- A term pattern of the model. -/
 abbrev Pat := protocolSig.GTermPattern
 
