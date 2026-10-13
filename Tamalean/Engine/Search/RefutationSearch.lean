@@ -2977,8 +2977,18 @@ is pending and before any other move (`normalizationMove?`).  The contexts of ot
 not looked at, so a search that substitutes nothing takes the steps it took before.
 
 **Which term.**  The subterms of the context's patterns that are not normal (`openNormal`),
-outermost first, looked for below the symbols at which the carrier normalizes argument-wise
-(`redexes`): below a pair or a hash a term is reducible only where an argument is.
+looked for below the symbols at which the carrier normalizes argument-wise (`redexes`): below a
+pair or a hash a term is reducible only where an argument is.  **Innermost first**: a term is
+rewritten after its arguments.  Two patterns of one value then meet at one spelling from the
+inside out, and whether a term above is rewritten is decided once, of that one spelling.  Taken
+the other way round, `('g'^(~a·((~b·~c)·~a⁻¹)·~b⁻¹))^~x` in a fact would be rewritten whole into
+`'g'^(~c·~x)`, next to a node that has it as `('g'^~c)^~x`, and the two would stay apart.
+
+**Not into a rearrangement.**  A product whose factors are out of the normalizer's order, or
+bracketed another way, is no normal form, and its normal form has the same symbols and leaves
+(`rearranges`).  It is left as it is: nothing in it cancels, and a product that a rule's pattern
+builds cannot be reordered, so the order of the factors is not one spelling across a context
+whatever is rewritten.
 
 **Not a term a rule's own pattern builds.**  A node's premise is its rule's pattern under its
 instance, which the context stores nowhere, so the checker's reduction reaches the entries of
@@ -3020,9 +3030,9 @@ def constraintPatterns : Constraint Sig → List Sig.GTermPattern
   | .irreducible _ | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => []
 
 mutual
-/-- **The subterms of a pattern to rewrite**, outermost first: the pattern itself where it is
-not normal (`openNormal`) and the carrier does not normalize argument-wise at its head, followed
-by those of its arguments; those of its arguments alone at an argument-wise head; none where it
+/-- **The subterms of a pattern to rewrite**, innermost first: those of its arguments, followed
+by the pattern itself where it is not normal (`openNormal`) and the carrier does not normalize
+argument-wise at its head; those of its arguments alone at an argument-wise head; none where it
 is normal. -/
 def redexes (T : GTheory Sig) : Sig.GTermPattern → List Sig.GTermPattern
   | .metaVar _ => []
@@ -3030,12 +3040,30 @@ def redexes (T : GTheory Sig) : Sig.GTermPattern → List Sig.GTermPattern
   | .func f args =>
       if openNormal T (.func f args) then []
       else if T.argwise f then redexesList T args
-      else .func f args :: redexesList T args
+      else redexesList T args ++ [.func f args]
 /-- `redexes`, of each of the patterns. -/
 def redexesList (T : GTheory Sig) : List Sig.GTermPattern → List Sig.GTermPattern
   | [] => []
   | p :: ps => redexes T p ++ redexesList T ps
 end
+
+mutual
+/-- The symbols and the leaves of a pattern, each as often as it occurs. -/
+def patTokens : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f args => .func f [] :: patTokensList args
+  | p => [p]
+/-- `patTokens`, of each of the patterns. -/
+def patTokensList : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => patTokens p ++ patTokensList ps
+end
+
+/-- **`q` is a rearrangement of `p`**: the two have the same symbols and leaves, each as often.
+The normal form of a product whose factors are out of the normalizer's order is one, and so is
+that of a product bracketed another way; that of a product in which two factors cancel, or of a
+tower of exponentiations, is not. -/
+def rearranges (p q : Sig.GTermPattern) : Bool :=
+  (patTokens p).isPerm (patTokens q)
 
 /-- **Rewriting `p` into `q` in the node's facts gives what rewriting its instance gives**: no
 occurrence of `p` in a premise, a conclusion, an action or a side condition of the node is one
@@ -3049,9 +3077,10 @@ def commutesAt (p q : Sig.GTermPattern) (n : Node Sig) : Bool :=
 
 /-- **The rewriting move**, with its case, after a step that rewrote the context
 (`Memo.rewritten`), under a carrier that compares open terms: `normalize p q` for the first
-subterm `p` of the context's patterns that is not normal (`redexes`), with its normal form `q`
-read off the normalizer (`normPat`), whose rewriting commutes with every node of the context
-(`commutesAt`) and changes the context.  A case the syntactic closer closes is pruned, as
+subterm `p` of the context's patterns that is not normal (`redexes`, innermost first), with its
+normal form `q` read off the normalizer (`normPat`), where `q` is no rearrangement of `p`
+(`rearranges`) and the rewriting commutes with every node of the context (`commutesAt`) and
+changes the context.  A case the syntactic closer closes is pruned, as
 every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which the case keeps. -/
 def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -3062,7 +3091,7 @@ def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Me
     | _ => none
   ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
     let q := normPat T p
-    if !nodes.all (commutesAt p q) then none else
+    if rearranges p q || !nodes.all (commutesAt p q) then none else
     match checkNormalizeReduction registry next ctx p q with
     | some [c] =>
         if c.2 == ctx then none
