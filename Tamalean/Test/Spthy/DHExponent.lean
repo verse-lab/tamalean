@@ -29,6 +29,16 @@ The leaves are closed in Lean's context, where an irreducible pattern is the hyp
 instance is its own normal form (`Leaf.realC`), with the Diffie–Hellman group's lemma set; the
 last test pins where the search's oracle sends them.  For the second lemma the decomposition
 gives `'g' = 'h'`, which the search judges closed by its clash test modulo the theory.
+
+A third lemma says that a registered exponent stays secret.  The attacker receives `'g'^~x` and
+raises it to exponents of his own: a chain of deconstruction steps that ends at `('g'^~x)^?y`,
+which a `Fr` premise equates with the fresh name `~x`.  Tamarin rejects such a chain by the root
+symbols its end can have (`hasImpossibleChain`).  Here the equation defines the sorted `~x` as a
+tower, no closer decides a tower with a variable in it, and the search stopped with no move.
+`certify` now splits the definition on the variants of the tower
+(`Reduction.defVariants`, `Tamalean/Engine/Proof/Checker/DefVariants.lean`): `~x` is then
+`DH-neutral`, the base `'g'` of `'g'^~x`, or an irreducible exponentiation, and none is a fresh
+name.  `Tamalean/Test/Checker/DefVariants.lean` has the cases.
 -/
 
 namespace Tamalean.Test.Spthy
@@ -51,6 +61,10 @@ theorem used_registered : Lemmas.used_registered := by
 theorem no_other_base : Lemmas.no_other_base := by
   certify
 
+/-- **A registered exponent stays secret.** -/
+theorem exponent_secret : Lemmas.exponent_secret := by
+  certify
+
 /--
 info: 'Tamalean.Test.Spthy.DHExponent.used_registered' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
@@ -62,6 +76,12 @@ info: 'Tamalean.Test.Spthy.DHExponent.no_other_base' depends on axioms: [propext
 -/
 #guard_msgs in
 #print axioms no_other_base
+
+/--
+info: 'Tamalean.Test.Spthy.DHExponent.exponent_secret' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms exponent_secret
 
 /-! The leaves of the two plans, where the search's oracle sends them, and that the leaf tactics
 close them: all in Lean's context, those of the irreducibility test (`irreducibleClash`) and the

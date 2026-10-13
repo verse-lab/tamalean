@@ -3,7 +3,9 @@ begin
 
 /* A public key is read by the pattern 'g'^e.  Its exponent e is then the registered one, and a
    key over another generator matches no registered key.  Both need an equation between two
-   exponentiations to be solved modulo Diffie-Hellman: 'g'^e = 'g'^~x, with e of no sort. */
+   exponentiations to be solved modulo Diffie-Hellman: 'g'^e = 'g'^~x, with e of no sort.
+   The registered exponent stays secret: the attacker raises the published 'g'^~x to exponents
+   of his own, and no such tower is the fresh name ~x. */
 
 builtins: diffie-hellman
 
@@ -21,5 +23,8 @@ lemma used_registered:
 
 lemma no_other_base:
   "All owner #i. OtherBase(owner) @ i ==> F"
+
+lemma exponent_secret:
+  "All owner x #i #j. Reg(owner, x) @ i & K(x) @ j ==> F"
 
 end
