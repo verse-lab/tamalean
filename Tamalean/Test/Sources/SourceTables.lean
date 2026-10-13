@@ -24,7 +24,9 @@ in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedO
 * **`chain_wrapped.spthy`, `chain_aenc.spthy`, `deep.spthy`**: their tables, with the criteria
   and over every trace.
 * **`dh_exponent.spthy`, a model over Diffie–Hellman with normal deduction among its criteria**:
-  its table with them, in which no chain is stopped by the search's bound.
+  its table with them, in which no chain is stopped by the search's bound; the frontend
+  registers it as the model's on request (`tamalean.theorySourceTables`), and `certify` then
+  proves the secrecy of a registered exponent by a smaller plan.
 * **Where the command declines**: the same model over every trace, and a model over
   Diffie–Hellman without normal deduction (`chain_exp.spthy`), where nothing but the bound ends
   a chain through the theory's deconstruction rules.
@@ -39,7 +41,9 @@ tamarin_theory_file "../../../minimal.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_aenc.spthy"
 tamarin_theory_file "../Spthy/spthy/deep.spthy"
+set_option tamalean.theorySourceTables true in
 tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
+tamarin_theory_file "../Spthy/spthy/dh_exponent_product.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 
 /-- Print an emitted table: per entry its goal, its cases and its closed leaves, and one line per
@@ -404,6 +408,44 @@ example : ∀ e ∈ sources, e.CheckedOn registry []
     (HasRedundancyCriteria.criteria (registry := registry)).checkerData
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant := sources.checked
 
+-- With `tamalean.theorySourceTables`, the frontend registers this table as the model's, with its
+-- certificate, and none over every trace.
+example : DefaultSourceTableUnderCriteria.table (registry := registry) = registry_sourceTable :=
+  rfl
+#guard sameAs registry_sourceTable (unfoldTable registry D)
+
+/--
+error: failed to synthesize
+  DefaultSourceTable registry
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+-/
+#guard_msgs in
+#synth DefaultSourceTable registry
+
+/-! ### The table in a search -/
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 30 nodes, 16 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **A registered exponent stays secret**, with the model's table: the entry of a fresh name has
+the chain from `'g'^~x` unfolded. -/
+theorem exponent_secret : Lemmas.exponent_secret := by
+  certify
+
+set_option tamalean.certifyStats true in
+set_option tamalean.certifySourceTables false in
+/--
+info: certify: plan of 53 nodes, 35 leaves (23 closed in Lean's context, 12 by a reflected closer: forbidden pattern 3 ×1, forbidden pattern 1 ×6, forbidden pattern 2 ×2, forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- The same without the table (`tamalean.certifySourceTables`), by the rules and by chains: the
+plan the model has by default (`Test/Spthy/DHExponent.lean`). -/
+theorem exponent_secret_rules : Lemmas.exponent_secret := by
+  certify
+
 /-! ### Where the command declines -/
 
 /--
@@ -413,6 +455,20 @@ error: source_table: no table for this registry: in the entry of KU(exp(?0, ?1))
 source_table_all_traces sourcesAll for registry
 
 end DHExponent
+
+namespace DHExponentProduct
+
+-- By default the frontend registers no table for a model over Diffie–Hellman.
+/--
+error: failed to synthesize
+  DefaultSourceTableUnderCriteria registry
+
+Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
+-/
+#guard_msgs in
+#synth DefaultSourceTableUnderCriteria registry
+
+end DHExponentProduct
 
 namespace ChainExp
 

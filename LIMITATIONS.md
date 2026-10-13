@@ -504,8 +504,12 @@ there yet:
 - the frontend registers a model's two tables (`emitSourceTables`:
   `DefaultSourceTableUnderCriteria` and `DefaultSourceTable`, with their
   certificates) only where it gives the model no default sources and the
-  command does not refuse it; no table refines or replaces a source family, and
-  a model with default sources is searched as before. `certify` and
+  model's theory is a destructor layer over free constructors; for a model
+  over Diffie–Hellman with normal deduction among its criteria it registers the
+  table with the criteria, and none over every trace, on request only
+  (`tamalean.theorySourceTables`, off by default, for the reasons below); no
+  table refines or replaces a source family, and a model with default sources
+  is searched as before. `certify` and
   `certify_all_traces` read the tables, and the search solves a `KU` goal an
   entry applies to by `solveAction` (`originMove?`), logging a `KU` in a state
   first (`tableKuLog?`); on the chain models the plans shrink (`chain_aenc`'s
@@ -518,11 +522,46 @@ there yet:
 - a contradictory leaf of an entry's plan is an obligation of the entry's
   certificate (`SourceEntry.CheckedOn`); a leaf the search judges contradictory
   that `omega` and `grind` do not close is emitted as a case, which is sound and
-  useless, and the command reports it (none on the four models of the test);
-- no table over a theory that is no destructor layer over free constructors
-  (Diffie–Hellman, xor, multiset union): its own deconstruction rules multiply
-  the chains up to the search's bound on their steps, and the command refuses
-  such a registry;
+  useless, and the command reports it (none on the models of the test; one on
+  the signed Diffie–Hellman model with its ground equation, a fresh name that
+  would be the constant `true`, which the frontend reports under
+  `tamalean.sourcesInfo`);
+- no table where a case has a chain that the search's bound on the steps of a
+  theory's deconstruction rules stopped (`Search.stoppedAtBound`,
+  `chainDepthBound`): such a rule applies to every term, the chains multiply up
+  to the bound, a case with one is a dead end where it is read, and the command
+  refuses the registry at the first. A model over Diffie–Hellman with normal
+  deduction among its criteria, whose forbidden patterns end those chains, has
+  the table with its criteria (`dh_exponent.spthy`: 4 entries, 40 cases); it
+  has none over every trace (625 of 1108 cases at the bound), and a model over
+  Diffie–Hellman without that criterion (`chain_exp.spthy`) or over xor with an
+  output has none at all. The frontend emits a table over a theory that is no
+  destructor layer over free constructors only for a model with normal
+  deduction, and only with `tamalean.theorySourceTables` set;
+- over Diffie–Hellman an entry's goal may be the normal form of anything, so
+  the entry of `KU(exp(?0, ?1))` has a case for every rule that logs a `KU`
+  (`pub`, `gen_fresh`, the construction rule of each symbol), and `mult` and
+  `inv` have entries of their own, where Tamarin splits the `KU` of a product
+  or an inverse into its factors'. A case whose chain waits at a message a role
+  received (Tamarin's partial deconstruction) stays a case: a model's own
+  sources lemma, which Tamarin needs to refine such cases, has no counterpart
+  for a table. So a table does not replace hand-written sources yet. The signed
+  Diffie–Hellman example has 8 entries and 327 cases (26 of the 32 of
+  `KU(sign(?0, ?1))` wait at a received message); with its three sources its
+  five plans are the ones found without the table, and with the table alone,
+  or without one of the sources, the search has no verdict within two minutes
+  on a lemma that needs the source, where without the table it mostly ran out
+  of fuel or stopped at a bound within seconds (`Examples/DH/Certified.lean`).
+  `tamalean.certifySourceTables` switches a table off for a search. The table
+  of that model takes 29 s to emit and check (9 s for the kernel's plan checks,
+  19 s for its 575 contradictory leaves) and 21 s more for the model with its
+  ground equation, against 3 s for the model alone, and 0.8 s for
+  `dh_exponent.spthy`. On the Diffie–Hellman models of Tamarin's CSF'12
+  examples (24 models, 44 lemmas; tables of 68 to 252 cases, 3 to 22 s each)
+  no search that ended out of fuel or at a bound ended in a proof or an attack
+  with the table: at the default fuel 32 had no verdict within 150 s, and the
+  six attacks found at fuel 60 without it were not found within four minutes.
+  So the frontend emits such a table on request only;
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
   an entry, through a bounded number of edges) and none for a destructor;
