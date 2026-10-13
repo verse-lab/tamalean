@@ -275,6 +275,41 @@ theorem afactor_of_gflat {u v : GTerm TSig} : ∀ t : GTerm TSig,
       · rw [List.mem_singleton.mp hv] at hu; exact hu
       · simp at hv
 
+/-! ## Exponents in a signed bag -/
+
+/-- An atom of a reduced signed bag has a non-zero exponent in it… -/
+theorem gcoef_ne_zero {X : SBag TSig} (hX : Reduced X) {v : GTerm TSig} (hv : InBag v X) :
+    gcoef v X ≠ 0 := by
+  have hd := hX.disjoint v
+  rcases hv with hv | hv
+  · have := List.count_pos_iff.mpr hv
+    simp only [gcoef]
+    omega
+  · have := List.count_pos_iff.mpr hv
+    simp only [gcoef]
+    omega
+
+/-- …and what has a non-zero exponent in a signed bag is an atom of it. -/
+theorem inBag_of_gcoef {X : SBag TSig} {v : GTerm TSig} (h : gcoef v X ≠ 0) : InBag v X := by
+  simp only [gcoef] at h
+  by_cases h1 : 0 < List.count v X.1
+  · exact .inl (List.count_pos_iff.mp h1)
+  · exact .inr (List.count_pos_iff.mp (by omega))
+
+/-- **Two signed bags that are the same quotient have equal signed encodings**, in every theory
+with the group laws: both equal the normal form of their exponents. -/
+theorem eq_senc_of_cross {E : Equations TSig} {mult inv one : TSig.FunSym}
+    (h : HasGroup E mult inv one) {X Y : SBag TSig} (hp : (X.1 ++ Y.2).Perm (X.2 ++ Y.1)) :
+    EquationalEq E (senc mult inv one X) (senc mult inv one Y) := by
+  have hc : ∀ x, gcoef x X = gcoef x Y := by
+    intro x
+    have := hp.count_eq x
+    simp only [List.count_append] at this
+    simp only [gcoef]
+    omega
+  exact (eq_senc_gNF h X).trans
+    (gNF_congr (mult := mult) (inv := inv) (one := one) hc ▸ (eq_senc_gNF h Y).symm)
+
 /-! ## Normal forms -/
 
 /-- Cancellation removes atoms. -/
@@ -578,6 +613,22 @@ theorem eq_genc_gflat (h : DHCarrier T e m i o n) {f : Sig.FunSym} {args : List 
   obtain ⟨X, hX, heq⟩ := key
   rw [heq, gflat_gNF hX]
   rfl
+
+/-- **The signed bag of a normal form is reduced**: a product and an inverse are normal forms
+of bags, and anything else is one atom, or none. -/
+theorem reduced_gflat (h : DHCarrier T e m i o n) {t : Sig.GTerm} (ht : T.normTerm t = t) :
+    Reduced (gflat m i o t) := by
+  have single : ∀ x : Sig.GTerm, Reduced (([x], []) : SBag Sig.toGTermSignature) := fun x =>
+    reduced_of_sorted_nil (sorted_cons.mpr ⟨by simp, sorted_nil⟩)
+  induction t using gInduction (mult := m) (inv := i) (one := o) with
+  | mul a b _ _ =>
+      rw [← ht, h.mul_eq, gmul, gflat_gNF (atoms_gadd_gflat _ _)]
+      exact reduced_nfPair _
+  | neg a _ =>
+      rw [← ht, h.inv_eq, ginv, gflat_gNF (atoms_swap_gflat _)]
+      exact reduced_nfPair _
+  | unit => rw [gflat_one]; exact reduced_of_sorted_nil sorted_nil
+  | atom t hat => rw [gflat_atom hat]; exact single t
 
 /-- **A normal form with a signed atom is that atom, its inverse, or has it as a factor.** -/
 theorem factor_cases (h : DHCarrier T e m i o n) : ∀ {t u : Sig.GTerm}, T.normTerm t = t →
