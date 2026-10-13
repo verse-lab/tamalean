@@ -1,0 +1,33 @@
+/*
+  A message below an encryption and five pairs: a test model for the depth of a chain
+  (Tamalean/Test/Checker/Chains.lean).  `Wrap` sends a received `x`, and `Leak` a fresh name, as
+  the last of six components of a tuple locked under a key the attacker has.  A chain from
+  either output to that component takes six deconstruction steps: the unlocking, by the model's
+  own equation, and five second projections.  `secret` holds, as for `chain_wrapped.spthy`, and
+  `leaked_secret` is false.
+*/
+theory ChainNested
+begin
+
+functions: lock/2, unlock/2
+equations: unlock(lock(m, k), k) = m
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k), Out(~k) ]
+
+rule Wrap:
+  [ In(x), !Key(k) ] --[ Wrapped(x) ]-> [ Out(lock(<'1', '2', '3', '4', '5', x>, k)) ]
+
+rule Leak:
+  [ Fr(~t), !Key(k) ] --[ Leaked(~t) ]-> [ Out(lock(<'1', '2', '3', '4', '5', ~t>, k)) ]
+
+rule Sec:
+  [ Fr(~s) ] --[ Secret(~s) ]-> [ ]
+
+lemma secret:
+  "All s #i. Secret(s) @ i ==> not (Ex #j. K(s) @ j)"
+
+lemma leaked_secret:
+  "All t #i. Leaked(t) @ i ==> not (Ex #j. K(t) @ j)"
+
+end
