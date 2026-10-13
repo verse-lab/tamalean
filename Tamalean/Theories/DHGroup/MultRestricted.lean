@@ -245,23 +245,23 @@ def given (S : Symbols TSig) (bound known : List (GTermPattern TSig))
 
 mutual
 
-/-- **A conclusion term is covered** by the terms given to the rule (`given`) and the variables
+/-- **A conclusion term is covered** by the terms given to the rule (`isGiven`) and the variables
 `sorted` of sort public or fresh.  It is given; or a variable of such a sort; or a concrete term
 without a product at an accessible position; or an application that is no product, whose
 arguments are covered, of an exponentiation the base alone. -/
-def covered (S : Symbols TSig) (given : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
+def covered (S : Symbols TSig) (isGiven : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
     GTermPattern TSig → Bool
-  | .metaVar x => sorted.contains x || given (.metaVar x)
-  | .concrete t => multFree S.exp S.mult t || given (.concrete t)
+  | .metaVar x => sorted.contains x || isGiven (.metaVar x)
+  | .concrete t => multFree S.exp S.mult t || isGiven (.concrete t)
   | .func f [b, e] =>
-      (decide (f ≠ S.mult) && covered S given sorted b &&
-        (decide (f = S.exp) || covered S given sorted e)) || given (.func f [b, e])
-  | .func f args => coveredList S given sorted args || given (.func f args)
+      (decide (f ≠ S.mult) && covered S isGiven sorted b &&
+        (decide (f = S.exp) || covered S isGiven sorted e)) || isGiven (.func f [b, e])
+  | .func f args => coveredList S isGiven sorted args || isGiven (.func f args)
 
-def coveredList (S : Symbols TSig) (given : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
-    List (GTermPattern TSig) → Bool
+def coveredList (S : Symbols TSig) (isGiven : GTermPattern TSig → Bool)
+    (sorted : List TermMetaId) : List (GTermPattern TSig) → Bool
   | [] => true
-  | p :: ps => covered S given sorted p && coveredList S given sorted ps
+  | p :: ps => covered S isGiven sorted p && coveredList S isGiven sorted ps
 
 end
 
