@@ -28,7 +28,8 @@ Diffie–Hellman theory, and `Pads`, one over xor:
    node's instance, in the instance and in the facts alike, and leaves a term the node's rule
    builds over the instance, so that a fact recorded under one spelling and a node that has the
    term under the other meet at one pattern; the move is taken alone, at no fuel;
-7. the axioms of the soundness theorems.
+7. **in a proof**: a refutation the kernel checks, by a plan with the step;
+8. the axioms of the soundness theorems.
 -/
 
 namespace Tamalean.Test.Checker.Normalize
@@ -365,7 +366,36 @@ example : moved twoSpellings =
 
 end Search
 
-/-! ## 7. Axioms -/
+/-! ## 7. In a proof -/
+
+section Proofs
+
+open Keys
+
+/-- `?5 = ?1·(?3·?1⁻¹)` next to `?5 ≠ ?3`: the product is `?3`. -/
+private def apart : Ctx S :=
+  [.formula (.atom false (.mEq (mv 5) (mv 3))), eq (mv 5) cancelling]
+
+/-- The plan: the product rewritten into `?3`, then a leaf in Lean's context. -/
+private def apartPlan : LeafPlan S :=
+  .reduce (.normalize cancelling (mv 3)) [.leaf .lean]
+
+/-- **No valid trace realizes the context**: the plan checker's verdict on the plan, over every
+trace, and the leaf closed by `grind_leaf`.  (Over non-redundant traces the plan of
+`unblinded_registered`, `Tamalean/Test/Spthy/DHExponentProduct.lean`, has two such steps.) -/
+example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
+    ¬ CtxRealized registry dt apart :=
+  checkLeafPlan_sound_all registry [] (by simp) hv apartPlan apart
+    [[.formula (.atom false (.mEq (mv 5) (mv 3))), eq (mv 5) (mv 3)]]
+    (by decide +kernel) (by
+      intro l hl
+      rw [List.mem_singleton] at hl
+      subst hl
+      grind_leaf)
+
+end Proofs
+
+/-! ## 8. Axioms -/
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.normalize_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
