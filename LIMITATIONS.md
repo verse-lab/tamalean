@@ -329,8 +329,9 @@ What this is, and is not:
   are distinct. Where one step takes its names (`~a·~b·~c⁻¹`, from a rule
   with three `Fr` premises), a case that identifies two of them is a step
   that takes one fresh name twice, which its closer closes
-  (`freshTwiceClash`, §4.1): such a product is no name. What stays open: a
-  group term with an unsorted metavariable whose coefficient is not `±1`
+  (`freshTwiceClash`, §4.1): such a product is no name
+  (`Tamalean/Test/Spthy/ProductAtoms.lean`). What stays open: a group term
+  with an unsorted metavariable whose coefficient is not `±1`
   (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear move
   over the integers is implemented); an application against a group term
   with an atom of its own head (`h(?0) = h(?3)·~a·~b⁻¹`, which has
@@ -1751,7 +1752,7 @@ choice: such a gap is a missing translation lemma, to be added to
 `tamalean_leaf`, and a proof never rests on a generic closer the kernel
 evaluates in its place; a theory's leaf that falls back is a missing lemma of
 the theory's set, which the theory's closer covers. No leaf of the tests and
-examples is a gap, and only two fall back: a product of three distinct names
+examples is a gap, and only three fall back: a product of three distinct names
 sorted fresh, which the Diffie–Hellman group's lemma set does not refute
 (`Tamalean/Test/Spthy/ProductAtoms.lean`;
 `Tamalean/Test/Tactics/GrindLeavesFallback.lean` makes two Diffie–Hellman leaves

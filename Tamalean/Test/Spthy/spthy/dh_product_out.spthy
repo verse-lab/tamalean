@@ -5,7 +5,9 @@ begin
    ~x*inv(~y*~z), a product of degree -1 (its names counted with their signs).  Recover reads it
    by e*inv(y), which has a solution, e = ~x*inv(~z); ReadName and ReadHash read it by a fresh
    name and by a hash, which no such product is.  Mix stores ~a*k1*inv(k2) over two keys of Key,
-   which is the name ~a where the keys are one; ReadMixed reads it by a fresh name. */
+   which is the name ~a where the keys are one; ReadMixed reads it by a fresh name.  Triple
+   stores ~a*~b*inv(~c) over three names it takes itself, which is a name only where two of them
+   are one, and no step takes one fresh name twice; ReadTriple reads it by a fresh name. */
 
 builtins: diffie-hellman, hashing
 
@@ -32,6 +34,12 @@ rule Mix:
 rule ReadMixed:
   [ !Mix(~n) ] --[ ReadMixed(~n) ]-> [ ]
 
+rule Triple:
+  [ Fr(~a), Fr(~b), Fr(~c) ] --> [ !Triple(~a*~b*inv(~c)) ]
+
+rule ReadTriple:
+  [ !Triple(~n) ] --[ ReadTriple(~n) ]-> [ ]
+
 lemma recovered_generated:
   "All x e #i. Recovered(x, e) @ i ==> Ex y z #j. Gen(x, y, z) @ j"
 
@@ -49,5 +57,8 @@ lemma read_mixed:
 
 lemma mixed_readable:
   exists-trace "Ex n #i. ReadMixed(n) @ i"
+
+lemma no_triple:
+  "All n #i. ReadTriple(n) @ i ==> F"
 
 end

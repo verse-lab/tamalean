@@ -21,15 +21,19 @@ equals only where two names are one.  Before the search read the degrees of a gr
   equation between the exponents, which `splitAtoms` splits), and the exists-trace lemma has the
   trace of that case.
 * `spthy/dh_product_out.spthy` sends `~x·~y` in clear, so it is not multiplication restricted,
-  and the frontend names its rules `Gen` and `Mix`.  It stores `~x·(~y·~z)⁻¹`, which `Recover` reads by
-  `e·y⁻¹`: the equation has the solution `e = ~x·~z⁻¹` (`solveFor`), through which the search
-  proves that what is recovered was generated, and finds the attack on the lemma that nothing
-  is.  Read by a fresh name or a hash, the product, of degree `-1`, was stuck, and is closed now.
+  and the frontend names its rules `Gen`, `Mix` and `Triple`.  It stores `~x·(~y·~z)⁻¹`, which
+  `Recover` reads by `e·y⁻¹`: the equation has the solution `e = ~x·~z⁻¹` (`solveFor`), through
+  which the search proves that what is recovered was generated, and finds the attack on the
+  lemma that nothing is.  Read by a fresh name or a hash, the product, of degree `-1`, was
+  stuck, and is closed now.
   `~a·k1·k2⁻¹`, read by a fresh name, was stuck too: it is the name `~a` where the keys are one,
   which the search now splits on, so the lemma is proved and the exists-trace lemma has a trace.
   Two of its leaves, where the names are distinct, fall back to their reflected closers: the
   Diffie–Hellman group's lemma set does not tell Lean's context that `~a·k1·k2⁻¹` over three
-  distinct names is no name.
+  distinct names is no name.  `~a·~b·~c⁻¹` over three names that one step takes, read by a fresh
+  name, is a name only where two of them are one, and then the step takes one fresh name twice:
+  the closer for such a step closes the three cases of the split (`freshTwiceClash`), and the
+  lemma is proved.
 * `spthy/xor_sum_atoms.spthy`: `~a ⊕ h(~b)` read by a fresh name and `<~a, ~b> ⊕ ~c` by a pair,
   both of degree `0` modulo 2, and `~a ⊕ ~b ⊕ ~c` read by a hash, of degree `0` at the hashes,
   were stuck, and are closed now.
@@ -100,7 +104,7 @@ info: 'Tamalean.Test.Spthy.DHProductAtoms.mixed_readable' depends on axioms: [pr
 end DHProductAtoms
 
 /--
-info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the multiplication restriction: `Gen`, `Mix` (outside the exponents of a conclusion, a product or a variable that no premise exposes and that is no product of terms the attacker knows). Its redundancy criteria are those without it.
+info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the multiplication restriction: `Gen`, `Mix`, `Triple` (outside the exponents of a conclusion, a product or a variable that no premise exposes and that is no product of terms the attacker knows). Its redundancy criteria are those without it.
 -/
 #guard_msgs in
 set_option tamalean.criteriaInfo true in
@@ -142,15 +146,21 @@ theorem no_name : Lemmas.no_name := by
 theorem no_hash : Lemmas.no_hash := by
   certify
 
+/-- **A product of three names that one step takes is no name**: it is one only where two of
+them are one, and no step takes one fresh name twice. -/
+theorem no_triple : Lemmas.no_triple := by
+  certify
+
 /--
 info: recovered_generated: 0 leaves, all in Lean's context and closed
 no_name: 1 leaf, in Lean's context and closed
 no_hash: 1 leaf, in Lean's context and closed
 read_mixed: 4 leaves; 4 in Lean's context, 2 closed; 2 by the fallback to its reflected closer: 1 (openContra), 3 (atomDistinctClash)
-total: 6 leaves; 6 in Lean's context, 4 closed, 2 by the fallback; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+no_triple: 4 leaves; 1 in Lean's context, 0 closed; 1 by the fallback to its reflected closer: 3 (atomDistinctClash); 3 by a reflected closer: 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
+total: 10 leaves; 7 in Lean's context, 4 closed, 3 by the fallback; 3 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
-#grind_leaves certify [recovered_generated, no_name, no_hash, read_mixed]
+#grind_leaves certify [recovered_generated, no_name, no_hash, read_mixed, no_triple]
 
 /--
 info: 'Tamalean.Test.Spthy.DHProductOut.recovered_generated' depends on axioms: [propext, Classical.choice, Quot.sound]
