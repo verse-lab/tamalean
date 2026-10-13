@@ -25,7 +25,7 @@ builds every model; a hand-built attacker rule that logs the built-in action can
 built-in action has no spelling in the property DSL or a `.spthy` file, where `Fresh(…)`
 is a protocol action, as in Tamarin.
 
-Built on Lean 4 (v4.34.1) and Mathlib. `Tamalean.Engine`, the library of everything that runs,
+Built on Lean 4 (v4.35.0) and Mathlib. `Tamalean.Engine`, the library of everything that runs,
 depends on nothing outside Lean but ProofWidgets; the proof library `Tamalean.Core` and the
 other libraries use Mathlib.
 
