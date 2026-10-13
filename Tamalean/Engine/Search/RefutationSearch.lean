@@ -380,7 +380,8 @@ inductive SearchBound where
   | reuseChain
   /-- `rawChaseBound`: chases of `KU` facts no source abstracts, by the rules. -/
   | raw
-  /-- `chainDepthBound`: steps of the chains toward one premise. -/
+  /-- `chainDepthBound`: steps of a theory's deconstruction rules, of the chains toward one
+  premise. -/
   | chainDepth
   deriving Inhabited, BEq
 
@@ -1858,7 +1859,9 @@ registry's rules): the construction rule of its head, or a `coerce` of the `KD` 
 A `KD` premise of a node is solved by a chain (`solvePremise` on it: a node of `irecv` and the
 chain from its conclusion to the premise, `Constraint.chain`), which is then unfolded forward,
 one link at a time (`chainStep`).  So `KD` never regresses: a chain is walked from the output
-it starts at, and each link reads a smaller term.
+it starts at.  A link of a destructor rule concludes a proper part of the term it reads, so a
+chain of such links ends by itself; a link of a theory's deconstruction rule concludes an
+application of the term it reads, and the search bounds those (`chainDepthBound`).
 
 These moves come where the search has no other (`rawAttackerMoves`, at the end of
 `acceptedMoves`, after the moves for a leaf that is not yet a trace): a search that succeeds without them takes the moves it took before them, and a
@@ -1908,29 +1911,65 @@ def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId
       | _ => none
   | none => none
 
-/-- The most deconstruction steps of the chains toward one premise that the search takes: a loop
-backstop.  A chain through a deconstruction rule of an equational theory (`d_xor`, `d_exp`) need
-not end: the equation of the rule's `KD` premise with the chain's start is kept whole, the rule
-applies to any start the theory does not tell apart from its premise, and once the theory's moves
-define the rule's parameter the chain goes on from a term no smaller than its start.  Tamarin
-excludes such steps by its normal-form conditions (`forbiddenEdge`, and rule instances in normal
-form).  A model with normal deduction among its criteria has them as forbidden patterns, which
-close such a step; for any other model over a theory with deconstruction rules the search stops
-unfolding a chain at this depth instead, which the report names. -/
+/-- **The rule is a destructor rule**: a deconstruction rule (`DeconstructionFirst.destruction?`)
+whose conclusion is a proper subterm of its `KD` premise, a pattern over symbols at which the
+carrier normalizes argument-wise (`GTheory.splitsAt`).  The rules of a destructor equation are
+(`AttackerRules.kdRulesOf`: of `sdec(senc(m, k), k) = m`, of `fst(<x, y>) = x`, of a model's own
+equation, the rules below the root of its argument too), over the carrier of a model the frontend
+generates: the right-hand side of such an equation is a variable of an argument, and its
+arguments are over those symbols (but for the symbols of a model's ground equations, at which
+the carrier normalizes).  The deconstruction rules at a symbol of an equational builtin are
+not: a theory deconstruction rule (`AttackerRules.kdTheoryRule`) concludes an application of the
+term it reads, and the `KD` premise of the union deconstruction (`AttackerRules.kdUnionRule`) is
+a union.  The test reads the rule's shape, and no name.
+
+A step of a destructor rule in a chain concludes less than it reads.  `chainStep` unifies the
+rule's `KD` premise with the chain's start (`unifyTerm`), argument by argument at these symbols.
+So the step's conclusion is a proper part of the start, or, where the start has a metavariable
+or an application of another symbol in the place of an application of the premise, the rule's
+conclusion over new metavariables: for a right-hand side that is a variable, a new message
+variable, at which the chain waits (`chainWaitsAt?`). -/
+def destructorRule (T : GTheory Sig) (r : GProtocolRule Sig) : Bool :=
+  match DeconstructionFirst.destruction? r with
+  | some (carrier, _, ρ) =>
+      ρ != carrier && ρ.occursIn carrier && carrier.argwiseAlongCert T.splitsAt
+  | none => false
+
+/-- The most steps of a theory's deconstruction rules that the search takes of the chains toward
+one premise: a loop backstop.  Such a step (`AttackerRules.kdTheoryRule`: `d_exp_0`, `d_xor_0`)
+reads any term `x` and concludes the application of its symbol to it, so a chain through such
+rules goes on from a term no smaller than its start, `x^?y`, `(x^?y)^?z`, …, and need not end;
+the union deconstruction (`AttackerRules.kdUnionRule`), whose `KD` premise is equated with the
+chain's start as a whole, is counted with them.  Tamarin excludes such steps by its normal-form
+conditions (`forbiddenEdge`, and rule instances in normal form).  A model with normal deduction
+among its criteria has them as forbidden patterns, which close such a step; for any other model
+over a theory with deconstruction rules the search stops unfolding a chain that took this many of
+them instead, which the report names.
+
+A step of a destructor rule (`destructorRule`) is not counted: it concludes a proper part of the
+term it reads, or a new message variable, at which the chain waits, so a chain of such steps ends
+by itself, however deep a message nests its parts. -/
 def chainDepthBound : Nat := 3
 
-/-- The deconstruction steps the context has taken of the chains toward premise `l` of `#t`: its
-chains to that premise, but the first. -/
-def chainDepth (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Nat :=
-  (ctx.countP fun c => match c with
-    | .chain _ _ t' l' => t' == t && l' == l
-    | _ => false) - 1
+/-- The steps the context has taken of the chains toward premise `l` of `#t` that count toward
+`chainDepthBound`: its chains to that premise that start at a step of a deconstruction rule that
+is no destructor rule (`destructorRule`).  The chain of `solvePremise` starts at a step of
+`irecv`, and each chain of `chainStep` at the step it added, the first node at its slot. -/
+def chainDepth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Nat :=
+  ctx.countP fun c => match c with
+    | .chain s _ t' l' =>
+        t' == t && l' == l && match (nodesAt ctx s).head? with
+          | some n =>
+              n.rule.rule.isDeconstruction && !destructorRule registry.theory n.rule.rule
+          | none => false
+    | _ => false
 
 /-- **The chain goals**, Tamarin's first-ranked goals: for each chain of the context not unfolded,
 the `Out` premise of the receiving node it starts at, while no edge solves it (`solvePremise`,
 which Tamarin takes with the `KD` premise), else the chain's first link (`chainStep`), unless the
-chain waits at a message variable, or the chains toward its end took `chainDepthBound`
-deconstruction steps: then the chain stays open. -/
+chain waits at a message variable, or the chains toward its end took `chainDepthBound` steps of a
+theory's deconstruction rules (`chainDepth`, which counts no step of a destructor rule): then the
+chain stays open. -/
 def chainMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   (openChains ctx).filterMap fun (s, k, t, l) =>
     let out := ((nodesAt ctx s).head?).bind fun n =>
@@ -1940,7 +1979,8 @@ def chainMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction 
         | none => none
       else none
     if out.isSome then some (.solvePremise s 0)
-    else if (chainWaitsAt? registry ctx s k).isSome || chainDepthBound ≤ chainDepth ctx t l
+    else if (chainWaitsAt? registry ctx s k).isSome
+        || chainDepthBound ≤ chainDepth registry ctx t l
     then none
     else some (.chainStep s k t l)
 

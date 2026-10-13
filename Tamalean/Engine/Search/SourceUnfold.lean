@@ -375,7 +375,7 @@ def caseView (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : CaseView :=
       let ends := s!"(#{s.val}, {k}) ~~> (#{t.val}, {l})"
       match chainWaitsAt? registry ctx s k with
       | some m => s!"{ends} waits at ?{m.val}"
-      | none => s!"{ends} stopped after {chainDepth ctx t l} steps" }
+      | none => s!"{ends} stopped after {chainDepth registry ctx t l} steps" }
 
 /-- A case's view on one line. -/
 def CaseView.render (v : CaseView) : String :=

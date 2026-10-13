@@ -308,8 +308,10 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
         else match chainWaitsAt? registry ctx s k with
           | some x => .blocked (.openChain x)
           | none =>
-              if chainDepthBound ≤ chainDepth rc t l then
-                .blocked (.bound .chainDepth (chainDepth rc t l))
+              -- counted on the context itself, as `chainMoves` counts: the kind of a step is
+              -- its node's rule
+              if chainDepthBound ≤ chainDepth registry ctx t l then
+                .blocked (.bound .chainDepth (chainDepth registry ctx t l))
               else
                 -- the receiving node's output first, as `chainMoves` proposes it
                 match (chainMoves registry ctx).find? fun r => match r with
@@ -651,7 +653,7 @@ def boundText (g : String) : SearchBound → Nat → String
 (reuseChainBound = {reuseChainBound})"
   | .chainDepth, count =>
       s!"the chain-depth bound withholds {g}: the chains toward its end took \
-{plural count "deconstruction step" "deconstruction steps"} \
+{plural count "step" "steps"} of the theory's deconstruction rules \
 (chainDepthBound = {chainDepthBound})"
   | .raw, count =>
       s!"the raw-chase bound withholds {g}: this path already chased \

@@ -37,6 +37,12 @@ On the three models of `KdChains.lean`, by the kernel:
   `chain_wrapped.spthy` and of `chain_aenc.spthy` over non-redundant traces, `got_origin` of
   `chain_origin.spthy` over every trace, with the same cases and the same open leaves; the
   search's move after the chain's step of `Wrap` is the plan's;
+* **the depth of a chain**: the search bounds the steps of a theory's deconstruction rules that
+  it takes of the chains toward one premise, and no step of a destructor rule
+  (`Search.chainDepthBound`).  Which rules are destructor rules, on each kind of model, and the
+  count on chains of both kinds of step; and `certify` on `chain_nested.spthy`, whose outputs
+  hold a message below an encryption by the model's own equation and five pairs: it proves
+  `secret` and finds the attack on `leaked_secret`, through chains of six steps;
 * **in Lean's context**: a chain orders its two ends;
 * **the solved check**: a context with a chain is not solved;
 * the axioms.
@@ -599,6 +605,118 @@ theorem secret_reachable_certified : Lemmas.secret_reachable := by
 
 end Deep
 
+/-! ## The depth of a chain
+
+The search stops unfolding the chains toward a premise once they took `Search.chainDepthBound`
+steps of a theory's deconstruction rules (`Search.chainDepth`), which can go on without end.  It
+counts no step of a destructor rule (`Search.destructorRule`): such a step concludes a proper
+part of the term it reads, so a chain of them ends by itself, however deep a message nests its
+parts.  The report of a search that the bound stops is pinned in `Test/Search/DeadEnds.lean`. -/
+
+tamarin_theory_file "../Spthy/spthy/chain_nested.spthy"
+
+/-- The deconstruction rules of a registry, each with whether it is a destructor rule. -/
+private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) :
+    List (String × Bool) :=
+  (registry.rules.filter (·.rule.isDeconstruction)).map fun lr =>
+    (lr.rule.name, Search.destructorRule registry.theory lr.rule)
+
+-- **The rules of a destructor equation are destructor rules**, by their shape and not by a name:
+-- implicit pairing's and a builtin's, a model's own (`kd_unlock`), and the rule below the root of
+-- an equation's argument (`kd_0_0_dec_enc`); over a carrier with ground equations too
+#guard ruleKinds Tamalean.Examples.Minimal.MinimalPSK.registry ==
+  [("kd_fst", true), ("kd_snd", true), ("kd_sdec", true)]
+#guard ruleKinds ChainNested.registry == [("kd_unlock", true), ("kd_fst", true), ("kd_snd", true)]
+#guard ruleKinds Tamalean.Test.Spthy.DeepDestructors.Deep.registry ==
+  [("kd_dec", true), ("kd_0_0_dec_enc", true), ("kd_fst", true), ("kd_snd", true)]
+#guard ruleKinds Tamalean.Test.Frontend.GroundEquations.GrPair.registry ==
+  [("kd_fst", true), ("kd_snd", true)]
+
+-- **The deconstruction rules at a symbol of an equational builtin are not**: the theory
+-- deconstruction rules of Diffie–Hellman and of xor, which conclude an application of the term
+-- they read, and the union deconstruction, whose `KD` premise is a union.  The rules of the
+-- destructor equations of such a model are destructor rules, its own too (`kd_extract`, …)
+#guard ruleKinds Tamalean.Examples.DH.DH.registry ==
+  [("kd_extract", true), ("kd_ex1", true), ("kd_ex2", true), ("kd_ex3", true), ("kd_ex4", true),
+   ("kd_ex5", true), ("kd_fst", true), ("kd_snd", true), ("d_exp_0", false), ("d_exp_1", false),
+   ("d_mult_0", false), ("d_mult_1", false), ("d_inv_0", false)]
+#guard ruleKinds Tamalean.Examples.Xor.LAK06.registry ==
+  [("kd_fst", true), ("kd_snd", true), ("d_xor_0", false), ("d_xor_1", false)]
+#guard ruleKinds Tamalean.Test.Frontend.Builtins.FbMset.registry ==
+  [("kd_fst", true), ("kd_snd", true), ("d_mun", false)]
+
+/-- A context with the chains toward the premise of a `coerce` at `#1`, as `solvePremise` and
+`chainStep` leave them: the one from a receiving step at `#0`, and one from a step of each of the
+registry's rules named in `names`, at `#2`, `#3`, …. -/
+private def chainsThrough {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    (names : List String) : Ctx Sig :=
+  [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv Sig, []⟩,
+    .node ⟨1⟩ ⟨AttackerRules.coerce Sig, []⟩] ++
+  (names.filterMap fun n => registry.rules.find? (·.rule.name == n)).zipIdx.flatMap
+    fun (lr, i) => [.chain ⟨i + 2⟩ 0 ⟨1⟩ 0, .node ⟨i + 2⟩ ⟨lr, []⟩]
+
+-- **The count**: six steps of destructor rules are none; of a chain through projections and
+-- theory deconstructions, the latter; the union deconstruction counts
+#guard Search.chainDepth ChainNested.registry (chainsThrough ChainNested.registry
+  ["kd_unlock", "kd_snd", "kd_snd", "kd_snd", "kd_snd", "kd_snd"]) ⟨1⟩ 0 == 0
+#guard Search.chainDepth Tamalean.Examples.DH.DH.registry
+  (chainsThrough Tamalean.Examples.DH.DH.registry
+    ["kd_snd", "d_exp_0", "kd_fst", "d_exp_0", "d_inv_0"]) ⟨1⟩ 0 == 3
+#guard Search.chainDepth Tamalean.Test.Frontend.Builtins.FbMset.registry
+  (chainsThrough Tamalean.Test.Frontend.Builtins.FbMset.registry
+    ["kd_snd", "d_mun", "kd_fst", "d_mun"]) ⟨1⟩ 0 == 2
+-- the chains toward another premise are not counted
+#guard Search.chainDepth Tamalean.Examples.DH.DH.registry
+  (chainsThrough Tamalean.Examples.DH.DH.registry ["d_exp_0", "d_exp_0"]) ⟨1⟩ 1 == 0
+
+namespace ChainNested
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 14 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` proves `secret`** of `chain_nested.spthy`: the chain from the output of `Wrap`
+takes `kd_unlock` and five second projections down to the received `x`, which the attacker knew
+before (the ordering of a deconstruction before a construction, as for `chain_wrapped.spthy`), and
+the chain from the output of `Leak` ends at a fresh name that `Leak` and `Sec` both take.  Each
+has six steps of destructor rules, twice `Search.chainDepthBound`, which counts none of them. -/
+theorem secret_certified : Lemmas.secret := by
+  certify
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (15 steps; ~n is a fresh name, $c a public name):
+   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+   1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+   2. Setup: [Fr(~2)] --[]-> [Key(~2), Out(~2)]
+   3. Leak: [Fr(~0), Key(~2)] --[Leaked(~0)]-> [Out(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2))]
+   4. irecv: [Out(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2))] --[]-> [KD(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2))]
+   5. irecv: [Out(~2)] --[]-> [KD(~2)]
+   6. coerce: [KD(~2)] --[KU(~2)]-> [KU(~2)]
+   7. kd_unlock: [KD(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2)), KU(~2)] --[]-> [KD(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))))]
+   8. kd_snd: [KD(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))))] --[]-> [KD(pair($2, pair($3, pair($4, pair($5, ~0)))))]
+   9. kd_snd: [KD(pair($2, pair($3, pair($4, pair($5, ~0)))))] --[]-> [KD(pair($3, pair($4, pair($5, ~0))))]
+  10. kd_snd: [KD(pair($3, pair($4, pair($5, ~0))))] --[]-> [KD(pair($4, pair($5, ~0)))]
+  11. kd_snd: [KD(pair($4, pair($5, ~0)))] --[]-> [KD(pair($5, ~0))]
+  12. kd_snd: [KD(pair($5, ~0))] --[]-> [KD(~0)]
+  13. coerce: [KD(~0)] --[KU(~0)]-> [KU(~0)]
+  14. isend: [KU(~0)] --[K(~0)]-> [In(~0)]
+-/
+#guard_msgs in
+/-- **`certify` finds the attack on `leaked_secret`**: the attacker receives the key and the
+locked tuple, unlocks it and takes the second projection five times.  The search reaches it
+through one chain of those six steps. -/
+example : Lemmas.leaked_secret := by
+  certify
+
+/-- **`leaked_secret` is false**: `certify` proves the negation by that trace, which the kernel
+checks. -/
+theorem leaked_secret_false : ¬ Lemmas.leaked_secret := by
+  certify
+
+end ChainNested
+
 /-! ## In Lean's context -/
 
 /-- **A chain orders its two ends**, as a realized leaf states it. -/
@@ -614,6 +732,7 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {dt : GDetaile
 -- Lean's axioms only.
 run_meta do
   for thm in [``ChainWrapped.secret, ``ChainAenc.secret, ``ChainOrigin.got_origin,
+      ``ChainNested.secret_certified, ``ChainNested.leaked_secret_false,
       ``Tamalean.Core.deconPath_of_premise, ``Tamalean.Core.DeconPath.snoc,
       ``Tamalean.Core.Witness.deconPath_of_pathB,
       ``Tamalean.Core.Refutation.Checker.Constraint.holds_of_holdsB,

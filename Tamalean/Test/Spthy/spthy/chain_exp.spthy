@@ -1,0 +1,21 @@
+/*
+  A Diffie-Hellman share sent in a pair with a product of exponents: a test model for the bound
+  on the steps of the theory's deconstruction rules that the search takes of a chain
+  (Tamalean/Test/Search/DeadEnds.lean).  A chain from the output of `Share` takes the first
+  projection, and can then take `d_exp_0` without end: ('g'^~x)^y, (('g'^~x)^y)^z, ...
+  The product stands outside an exponent, which Tamarin's multiplication restriction excludes: no
+  criterion that rests on the restriction applies to the model, so nothing but the bound stops
+  such a chain.
+*/
+theory ChainExp
+begin
+
+builtins: diffie-hellman
+
+rule Share:
+  [ Fr(~x), Fr(~y) ] --[ Secret(~x) ]-> [ Out(<'g'^~x, ~x * ~y>) ]
+
+lemma secret:
+  "All x #i. Secret(x) @ i ==> not (Ex #j. K(x) @ j)"
+
+end
