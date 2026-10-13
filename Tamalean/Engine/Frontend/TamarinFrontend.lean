@@ -155,10 +155,10 @@ register_option tamalean.sourcesInfo : Bool := {
 `set_option tamalean.theorySourceTables true`, the frontend also emits and registers the source
 table of a model whose theory is no destructor layer over free constructors, where its criteria
 have normal deduction (`emitSourceTables`: a model over Diffie-Hellman that passes the
-multiplication restriction).  Off by default: such a table keeps the cases whose chain waits at a
-message a role received, the partial deconstructions that Tamarin refines by a model's sources
-lemma, and on the larger models tried a search that read them ended later than the search by the
-rules and by chains, or not within minutes (LIMITATIONS §2). -/
+multiplication restriction).  Off by default: on the larger models tried half of such a table's
+cases had a chain left that waits at a message variable (LIMITATIONS §2 has their kinds), and a
+search that read them ended later than the search by the rules and by chains, or not within
+minutes. -/
 register_option tamalean.theorySourceTables : Bool := {
   defValue := false
   descr := "the tamarin_theory frontend also emits the source table of a model over an \

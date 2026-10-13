@@ -542,12 +542,18 @@ there yet:
   the entry of `KU(exp(?0, ?1))` has a case for every rule that logs a `KU`
   (`pub`, `gen_fresh`, the construction rule of each symbol), and `mult` and
   `inv` have entries of their own, where Tamarin splits the `KU` of a product
-  or an inverse into its factors'. A case whose chain waits at a message a role
-  received (Tamarin's partial deconstruction) stays a case: a model's own
-  sources lemma, which Tamarin needs to refine such cases, has no counterpart
-  for a table. So a table does not replace hand-written sources yet. The signed
-  Diffie–Hellman example has 8 entries and 327 cases (26 of the 32 of
-  `KU(sign(?0, ?1))` wait at a received message); with its three sources its
+  or an inverse into its factors'. A case whose chain waits at a message
+  variable stays a case. Of the 691 such cases in five tables (`dh_exponent`,
+  the signed Diffie–Hellman example and three of Tamarin's CSF'12 examples),
+  93% wait at a parameter of a destructor step that read an exponentiation over
+  a public constant as a pair, a `format` or a signature, an equation without a
+  solution that the unfolding does not close; 3% at a variable the sending step
+  read through `In` where the attacker projects to it without a key, which the
+  attacker knew before (the chain Tamarin forbids, `hasForbiddenChain`); and 4%
+  at a variable of a protocol-fact premise the unfolding leaves unsolved. So a
+  table does not replace hand-written sources yet. The signed Diffie–Hellman
+  example has 8 entries and 327 cases (192 of the first kind and 16 of the
+  second); with its three sources its
   five plans are the ones found without the table, and with the table alone,
   or without one of the sources, the search has no verdict within two minutes
   on a lemma that needs the source, where without the table it mostly ran out
