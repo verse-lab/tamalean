@@ -1859,7 +1859,9 @@ registry's rules): the construction rule of its head, or a `coerce` of the `KD` 
 A `KD` premise of a node is solved by a chain (`solvePremise` on it: a node of `irecv` and the
 chain from its conclusion to the premise, `Constraint.chain`), which is then unfolded forward,
 one link at a time (`chainStep`).  So `KD` never regresses: a chain is walked from the output
-it starts at, and each link reads a smaller term.
+it starts at.  A link of a destructor rule concludes a proper part of the term it reads, so a
+chain of such links ends by itself; a link of a theory's deconstruction rule concludes an
+application of the term it reads, and the search bounds those (`chainDepthBound`).
 
 These moves come where the search has no other (`rawAttackerMoves`, at the end of
 `acceptedMoves`, after the moves for a leaf that is not yet a trace): a search that succeeds without them takes the moves it took before them, and a
