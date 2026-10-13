@@ -483,6 +483,10 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .sortVariants c =>
       let t := match c with | .isFresh t | .isConst t => t
       ("", s!"split {pr.cond c} on the variants of {pr.pat t}")
+  | .normalize p q =>
+      -- both as they are written: `pr` prints a pattern after the context's definitions
+      let plain := (Printer.plain : Printer Sig)
+      ("", s!"rewrite {plain.pat p} as {plain.pat q}, which is equal to it modulo the theory")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Supply × Ctx Sig) → String × String

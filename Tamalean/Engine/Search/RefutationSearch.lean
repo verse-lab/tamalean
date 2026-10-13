@@ -3518,6 +3518,7 @@ def reductionTag : Reduction Sig → String
   | .solveFor _ _ _ _ => "solveFor"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
+  | .normalize _ _ => "normalize"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -3684,6 +3685,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
+  | .normalize p q => .normalize (rp p) (rp q)
   | .instanceEq s u => .instanceEq s u
   | .splitNotBefore i j => .splitNotBefore i j
   | .nodeEq s u => .nodeEq s u
