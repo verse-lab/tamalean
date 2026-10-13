@@ -139,6 +139,7 @@ inductive RedD where
   | irreducibleEq (l r p q : PatD)
   | substitute (x : Nat) (t : PatD)
   | solveFor (l r : PatD) (x : Nat) (t : PatD)
+  | defVariants (x : Nat) (t : PatD)
   | chainStep (s k t l : Nat)
   deriving Inhabited, Repr
 
@@ -279,6 +280,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .solveFor l r x t => do
       let a ← encPat Sig l; let b ← encPat Sig r; let u ← encPat Sig t
       some (.solveFor a b x.val u)
+  | .defVariants x t => (encPat Sig t).map (.defVariants x.val ·)
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula

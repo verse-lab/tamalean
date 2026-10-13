@@ -5,6 +5,7 @@ import Tamalean.Core.Proof.Checker.ExploitSound
 import Tamalean.Core.Proof.Checker.NodeBindingSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -3160,6 +3161,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | irreducibleEq l r p q => exact irreducibleEq_extends registry hnext hred henv
   | substitute x t => exact substitute_extends registry hnext hred henv
   | solveFor l r x t => exact solveFor_extends registry hnext hred henv
+  | defVariants x t => exact defVariants_extends registry hnext hred henv
 
 /-- **Reduction soundness in the extending form, for every reduction**, on a valid trace `NR`
 keeps: `checkReductionFrom_caseExtends`, with the two reductions it leaves.  `producer` and

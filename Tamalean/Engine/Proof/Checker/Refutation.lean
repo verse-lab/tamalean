@@ -372,6 +372,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   exponents modulo AC after its variants; in a group the unifier is this one definition.  Sound
   on every trace, for every carrier and every group it records with its law. -/
   | solveFor (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern)
+  /-- **The variants of a definition**: the context has the equation of the metavariable `?x`
+  with `t`, in either orientation, and `t` resolves to an application `f(args)` of a symbol with
+  a table of variants in the carrier (`GTheory.variants`).  One case per variant, as `variants`
+  splits an equation, with the equation of the variant's result with `?x`; and **without the
+  definition**, which the case replaces (`Checker.checkDefVariantsReduction`).  For a
+  metavariable whose normal form a sort condition or a normal-form condition asks for: after the
+  split it is defined by the variant's result, where `variants` would leave it defined as the
+  application.  The cases cover every solution by the table's law (`SymbolVariants.Cover`).
+  Sound on every trace, for every carrier and every table it records with its law. -/
+  | defVariants (x : TermMetaId) (t : Sig.GTermPattern)
   /-- **One link of a chain, by positions**: the context's chain from the `KD` conclusion `k` of
   the node at `s` to the `KD` premise `l` of the node at `t` (`Constraint.chain`) ends there, an
   edge between the two, with the equations of their terms; or its first link goes into the `KD`
