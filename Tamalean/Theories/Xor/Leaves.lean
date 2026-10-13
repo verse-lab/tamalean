@@ -73,7 +73,8 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
 
 /-- **xor's facts for the leaf tactics**, for a registry whose carrier has xor at `xr`, `zr`: the
 carrier fact, `ACAt` at `xr` and the AC instances of `⊕`'s normal form, with this lemma set and
-`tamalean_ac`.  The frontend emits it for every model over `xor`.  Over xor the search
+`tamalean_ac`, and the degrees (`tamalean_xor_degree`) for a leaf the search judged closed by
+them.  The frontend emits it for every model over `xor`.  Over xor the search
 substitutes a context's definitions (`eagerSubstitution`), as over Diffie–Hellman. -/
 @[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym)
     (h : XorCarrier registry.theory xr zr) : LeafTheory registry where
@@ -81,6 +82,7 @@ substitutes a context's definitions (`eagerSubstitution`), as over Diffie–Hell
     Std.Associative (opN registry.theory xr) ∧ Std.Commutative (opN registry.theory xr)
   proof := ⟨h, h.ac, opN_assoc h.ac, opN_comm h.ac⟩
   attrs := ["tamalean_xor", "tamalean_ac"]
+  groupAttrs := ["tamalean_xor_degree"]
   eagerSubstitution := true
 
 /-- The multiplicity of the summand `u` in `t`. -/
@@ -169,6 +171,250 @@ theorem xor_count_func (_h : XorCarrier T xr zr) {g : Sig.FunSym} (hx : g ≠ xr
   simp [xcount, hflat, List.count_singleton]
 
 grind_pattern [tamalean_xor] xor_count_func => XorCarrier T xr zr, xcount xr zr u (GTerm.func g bs)
+
+/-! ### Degrees
+
+The number of a sum's summands of a kind, modulo 2 (the group's `SymbolGroup.degree`), is
+additive on normal forms (`XorCarrier.degreeLaw`): the summands two parts have in common cancel
+in pairs.  Of all summands (`xdeg`), an atom has degree `1`, so a sum of two atoms, `~x ⊕ h(m)` or
+`<a, b> ⊕ ~c`, is no fresh name, no pair and no hash, whatever its atoms are.  At one head
+(`xhdeg`), an application has degree `1` and a name `0`, so a hash is no sum of names.  The lemmas
+count at the head of every symbol the carrier normalizes argument-wise, which the prelude states
+(`T.argwise f = true`). -/
+
+/-- The summands with the head `f`. -/
+def headed (f : Sig.FunSym) : Sig.GTerm → Bool
+  | .func g _ => decide (g = f)
+  | _ => false
+
+/-- The degree of `t` in the group of xor at `xr`, `zr`: the number of its summands. -/
+def xdeg (xr zr : Sig.FunSym) (t : Sig.GTerm) : Int :=
+  (SymbolGroup.mk xr none zr).degree (fun _ => true) t
+
+/-- The degree of `t` at the head `f`: the number of its summands with that head. -/
+def xhdeg (xr zr f : Sig.FunSym) (t : Sig.GTerm) : Int :=
+  (SymbolGroup.mk xr none zr).degree (headed f) t
+
+theorem degree_eq_countP (q : Sig.GTerm → Bool) :
+    ∀ t : Sig.GTerm, (SymbolGroup.mk xr none zr).degree q t = (xflat xr zr t).countP q
+  | .func f [a, b] => by
+      have ha := degree_eq_countP q a
+      have hb := degree_eq_countP q b
+      by_cases hf : f = xr
+      · simp [SymbolGroup.degree, xflat, hf, ha, hb, List.countP_append]
+      · cases hq : q (.func f [a, b]) <;> simp [SymbolGroup.degree, xflat, hf, hq]
+  | .func f [a] => by cases hq : q (.func f [a]) <;> simp [SymbolGroup.degree, xflat, hq]
+  | .func f [] => by
+      by_cases hf : f = zr
+      · simp [SymbolGroup.degree, xflat, hf]
+      · cases hq : q (.func f []) <;> simp [SymbolGroup.degree, xflat, hf, hq]
+  | .func f (a :: b :: c :: d) => by
+      cases hq : q (.func f (a :: b :: c :: d)) <;> simp [SymbolGroup.degree, xflat, hq]
+  | .fresh k => by cases hq : q (.fresh k) <;> simp [SymbolGroup.degree, xflat, hq]
+  | .const c => by cases hq : q (.const c) <;> simp [SymbolGroup.degree, xflat, hq]
+
+theorem sum_map_add {α : Type} (f g : α → Nat) :
+    ∀ S : List α, (S.map fun u => f u + g u).sum = (S.map f).sum + (S.map g).sum
+  | [] => rfl
+  | y :: S => by
+      simp only [List.map_cons, List.sum_cons, sum_map_add f g S]
+      omega
+
+/-- A list counts each of its elements in a list without repetitions that holds them all. -/
+theorem length_eq_sum_count {α : Type} [DecidableEq α] {S : List α} (hS : S.Nodup) :
+    ∀ {M : List α}, (∀ x ∈ M, x ∈ S) → M.length = (S.map (M.count ·)).sum
+  | [], _ => by
+      induction S with
+      | nil => rfl
+      | cons _ S ih => simp [ih (List.nodup_cons.mp hS).2]
+  | x :: M, hM => by
+      have ih := length_eq_sum_count hS (M := M) fun y hy => hM y (List.mem_cons_of_mem _ hy)
+      have hind : ∀ S : List α, (S.map fun u => if x = u then 1 else 0).sum = S.count x := by
+        intro S
+        induction S with
+        | nil => rfl
+        | cons y S ihS =>
+            simp only [List.map_cons, List.sum_cons, List.count_cons, ihS, beq_iff_eq]
+            by_cases h : x = y
+            · subst h; simp; omega
+            · simp [h, Ne.symm h]
+      have hsplit : (S.map ((x :: M).count ·)).sum =
+          (S.map (M.count ·)).sum + (S.map fun u => if x = u then 1 else 0).sum := by
+        rw [← sum_map_add]
+        congr 1
+        refine List.map_congr_left fun u _ => ?_
+        rw [List.count_cons]
+        by_cases h : x = u <;> simp [h]
+      rw [hsplit, hind, List.count_eq_one_of_mem hS (hM x List.mem_cons_self), ← ih,
+        List.length_cons]
+
+/-- Multiplicities that add modulo 2 give lengths that do. -/
+theorem length_mod_two_of_count {α : Type} [DecidableEq α] {L A B : List α}
+    (h : ∀ u, L.count u = (A.count u + B.count u) % 2) :
+    L.length % 2 = (A.length + B.length) % 2 := by
+  have hS : (L ++ A ++ B).dedup.Nodup := List.nodup_dedup _
+  have hin : ∀ M : List α, (∀ x ∈ M, x ∈ L ++ A ++ B) → ∀ x ∈ M, x ∈ (L ++ A ++ B).dedup :=
+    fun _ hM x hx => List.mem_dedup.mpr (hM x hx)
+  rw [length_eq_sum_count hS (hin L fun x hx => by simp [hx]),
+    length_eq_sum_count hS (hin A fun x hx => by simp [hx]),
+    length_eq_sum_count hS (hin B fun x hx => by simp [hx])]
+  simp only [h]
+  generalize (L ++ A ++ B).dedup = S
+  induction S with
+  | nil => rfl
+  | cons y S ih =>
+      simp only [List.map_cons, List.sum_cons]
+      omega
+
+/-- …and so do the numbers of the elements of a kind. -/
+theorem countP_mod_two_of_count {α : Type} [DecidableEq α] (q : α → Bool) {L A B : List α}
+    (h : ∀ u, L.count u = (A.count u + B.count u) % 2) :
+    L.countP q % 2 = (A.countP q + B.countP q) % 2 := by
+  rw [List.countP_eq_length_filter, List.countP_eq_length_filter, List.countP_eq_length_filter]
+  refine length_mod_two_of_count fun u => ?_
+  cases hu : q u
+  · have h0 : ∀ M : List α, (M.filter q).count u = 0 := fun M =>
+      List.count_eq_zero.mpr (by simp [hu])
+    simp [h0]
+  · rw [List.count_filter hu, List.count_filter hu, List.count_filter hu, h u]
+
+/-- **The degree law of the group of xor**, for every carrier with xor. -/
+theorem XorCarrier.degreeLaw (h : XorCarrier T xr zr) :
+    (SymbolGroup.mk xr none zr).DegreeLaw T.normTerm where
+  mul q a b := by
+    show (SymbolGroup.mk xr none zr).degree q (T.normTerm (.func xr [a, b])) % 2 =
+      (_ + _) % 2
+    rw [degree_eq_countP, degree_eq_countP, degree_eq_countP]
+    have := countP_mod_two_of_count q (h.count a b)
+    omega
+  inv _ _ := by
+    show _ % 2 = _ % 2
+    simp only [SymbolGroup.invT]
+    omega
+  unit q := by
+    show (SymbolGroup.mk xr none zr).degree q (T.normTerm (.func zr [])) % 2 = 0
+    rw [h.zero]
+    simp [SymbolGroup.degree]
+
+/-- The degree of a sum is the sum of its parts', modulo 2… -/
+theorem xor_xdeg (h : XorCarrier T xr zr) (a b : Sig.GTerm) :
+    xdeg xr zr (T.normTerm (.func xr [a, b])) % 2 =
+      (xdeg xr zr (T.normTerm a) + xdeg xr zr (T.normTerm b)) % 2 :=
+  h.degreeLaw.mul _ a b
+
+grind_pattern [tamalean_xor_degree] xor_xdeg =>
+  XorCarrier T xr zr, T.normTerm (GTerm.func xr [a, b])
+
+/-- …and so at the head of a symbol the carrier normalizes argument-wise. -/
+theorem xor_xhdeg (h : XorCarrier T xr zr) {f : Sig.FunSym} (_hf : T.argwise f = true)
+    (a b : Sig.GTerm) :
+    xhdeg xr zr f (T.normTerm (.func xr [a, b])) % 2 =
+      (xhdeg xr zr f (T.normTerm a) + xhdeg xr zr f (T.normTerm b)) % 2 :=
+  h.degreeLaw.mul _ a b
+
+grind_pattern [tamalean_xor_degree] xor_xhdeg =>
+  XorCarrier T xr zr, T.argwise f, T.normTerm (GTerm.func xr [a, b])
+
+/-- `zero` has degree `0`… -/
+theorem xor_xdeg_zero (_h : XorCarrier T xr zr) : xdeg xr zr (.func zr []) = 0 := by
+  simp [xdeg, SymbolGroup.degree]
+
+grind_pattern [tamalean_xor_degree] xor_xdeg_zero =>
+  XorCarrier T xr zr, xdeg xr zr (GTerm.func zr [])
+
+theorem xor_xhdeg_zero (_h : XorCarrier T xr zr) (f : Sig.FunSym) :
+    xhdeg xr zr f (.func zr []) = 0 := by
+  simp [xhdeg, SymbolGroup.degree]
+
+grind_pattern [tamalean_xor_degree] xor_xhdeg_zero =>
+  XorCarrier T xr zr, xhdeg xr zr f (GTerm.func zr [])
+
+/-- …and a name `1`, and `0` at every head: a fresh name… -/
+theorem xor_xdeg_fresh (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsFresh) :
+    xdeg xr zr a = 1 := by
+  rcases a with _ | _ | _
+  · rfl
+  · exact ha.elim
+  · exact ha.elim
+
+grind_pattern [tamalean_xor_degree] xor_xdeg_fresh => XorCarrier T xr zr, xdeg xr zr a, a.IsFresh
+
+theorem xor_xhdeg_fresh (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsFresh)
+    (f : Sig.FunSym) : xhdeg xr zr f a = 0 := by
+  rcases a with _ | _ | _
+  · rfl
+  · exact ha.elim
+  · exact ha.elim
+
+grind_pattern [tamalean_xor_degree] xor_xhdeg_fresh =>
+  XorCarrier T xr zr, xhdeg xr zr f a, a.IsFresh
+
+/-- …a public name… -/
+theorem xor_xdeg_public (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsConst) :
+    xdeg xr zr a = 1 := by
+  rcases a with _ | _ | _
+  · exact ha.elim
+  · rfl
+  · exact ha.elim
+
+grind_pattern [tamalean_xor_degree] xor_xdeg_public => XorCarrier T xr zr, xdeg xr zr a, a.IsConst
+
+theorem xor_xhdeg_public (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsConst)
+    (f : Sig.FunSym) : xhdeg xr zr f a = 0 := by
+  rcases a with _ | _ | _
+  · exact ha.elim
+  · rfl
+  · exact ha.elim
+
+grind_pattern [tamalean_xor_degree] xor_xhdeg_public =>
+  XorCarrier T xr zr, xhdeg xr zr f a, a.IsConst
+
+/-- …a quoted constant… -/
+theorem xor_xdeg_const (_h : XorCarrier T xr zr) (c : String) : xdeg xr zr (.const c) = 1 := rfl
+
+grind_pattern [tamalean_xor_degree] xor_xdeg_const => XorCarrier T xr zr, xdeg xr zr (GTerm.const c)
+
+theorem xor_xhdeg_const (_h : XorCarrier T xr zr) (f : Sig.FunSym) (c : String) :
+    xhdeg xr zr f (.const c) = 0 := rfl
+
+grind_pattern [tamalean_xor_degree] xor_xhdeg_const =>
+  XorCarrier T xr zr, xhdeg xr zr f (GTerm.const c)
+
+/-- An application of another symbol is an atom, of degree `1`, and `1` at its own head. -/
+theorem xor_xdeg_func (_h : XorCarrier T xr zr) {g : Sig.FunSym} (hx : g ≠ xr) (hz : g ≠ zr)
+    (bs : List Sig.GTerm) : xdeg xr zr (.func g bs) = 1 := by
+  match bs with
+  | [] => simp [xdeg, SymbolGroup.degree, hz]
+  | [_] => simp [xdeg, SymbolGroup.degree]
+  | [_, _] => simp [xdeg, SymbolGroup.degree, hx]
+  | _ :: _ :: _ :: _ => simp [xdeg, SymbolGroup.degree]
+
+grind_pattern [tamalean_xor_degree] xor_xdeg_func =>
+  XorCarrier T xr zr, xdeg xr zr (GTerm.func g bs)
+
+theorem xor_xhdeg_func (_h : XorCarrier T xr zr) {g : Sig.FunSym} (hx : g ≠ xr) (hz : g ≠ zr)
+    (f : Sig.FunSym) (bs : List Sig.GTerm) :
+    xhdeg xr zr f (.func g bs) = if g = f then 1 else 0 := by
+  match bs with
+  | [] =>
+      by_cases h : g = f
+      · subst h; simp [xhdeg, SymbolGroup.degree, hz, headed]
+      · simp [xhdeg, SymbolGroup.degree, hz, headed, h]
+  | [_] =>
+      by_cases h : g = f
+      · subst h; simp [xhdeg, SymbolGroup.degree, headed]
+      · simp [xhdeg, SymbolGroup.degree, headed, h]
+  | [_, _] =>
+      by_cases h : g = f
+      · subst h; simp [xhdeg, SymbolGroup.degree, hx, headed]
+      · simp [xhdeg, SymbolGroup.degree, hx, headed, h]
+  | _ :: _ :: _ :: _ =>
+      by_cases h : g = f
+      · subst h; simp [xhdeg, SymbolGroup.degree, headed]
+      · simp [xhdeg, SymbolGroup.degree, headed, h]
+
+grind_pattern [tamalean_xor_degree] xor_xhdeg_func =>
+  XorCarrier T xr zr, xhdeg xr zr f (GTerm.func g bs)
 
 end Lemmas
 
