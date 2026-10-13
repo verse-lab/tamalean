@@ -673,7 +673,7 @@ namespace ChainNested
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 63 nodes, 37 leaves (27 closed in Lean's context, 10 by a reflected closer: forbidden pattern 1 ×10), 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`** of `chain_nested.spthy`: the chain from the output of `Wrap`
