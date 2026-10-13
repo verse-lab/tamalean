@@ -8,8 +8,8 @@ allowNonModules = true
 
 [[require]]
 name = "mathlib"
-git = "https://github.com/leanprover-community/mathlib4.git"
-rev = "v4.34.1"
+git = "https://github.com/leanprover-community/mathlib4-nightly-testing.git"
+rev = "a461009bd603bf08e614765030604a55862fe806"
 
 # A library is named after its root module, which is its path and its namespace too.  For the
 # precompiled engine that is a requirement: Lake loads a library's shared library as a plugin
