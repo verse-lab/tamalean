@@ -13,6 +13,7 @@ import Tamalean.Test.Checker.MinimalPSKChecks
 import Tamalean.Test.Checker.NodeBinding
 import Tamalean.Test.Checker.NodeReaders
 import Tamalean.Test.Checker.Nodes
+import Tamalean.Test.Checker.Normalize
 import Tamalean.Test.Checker.OccursCheck
 import Tamalean.Test.Checker.OpenEquality
 import Tamalean.Test.Checker.RefutationChecker
