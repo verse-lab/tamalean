@@ -217,29 +217,30 @@ What this is, and is not:
   (`checkLeafPlan_extends`). A step tactic checks one reduction on a context
   by itself, from the context's ceilings: on the case alone `?9` is free
   again (`Tamalean/Test/Checker/SolveFor.lean` has both);
-- **equations between exponents are solved only for a variable of
-  coefficient `1` or `-1`**. The other linear moves over the integers (a
-  change of variables for other coefficients, a root `z^g = d^g`) are not
-  implemented, so `?x·?x = ~a` stays open unless every variable in it is a
-  fresh name (`splitAtoms`). The search never solves for a variable with a sort
-  (`~x`, `$A`), nor one the definitions identify with such a variable: a fresh
-  name is no product. An equation whose only variables of coefficient `±1` are
+- **equations between exponents are solved only for a variable of coefficient
+  `1` or `-1`**. The other linear moves over the integers (a change of
+  variables for other coefficients, a root `z^g = d^g`) are not implemented,
+  so `?x·?x = ~a` stays open unless every variable in it is a fresh name
+  (`splitAtoms`). The search never solves for a variable with a sort (`~x`,
+  `$A`), nor one the definitions identify with such a variable: a fresh name
+  is no product. An equation whose only variables of coefficient `±1` are
   sorted stays as it is; where it has no solution (`~z = ~x·~y`, `~z = ~x⁻¹`),
-  the coefficients of the exponents refute it in Lean's context
-  (§4.1). Nothing is proved about progress: a leaf with an equation between
-  exponents is not solved, and no trace is built from it. The exists-trace
-  lemma `exec` of `dh.spthy` is still proved by a trace written by hand:
-  `certify` (at fuel 60 and 100) is stuck at a leaf where Bob's fresh exponent
-  is equated with `~x·~y` by a decomposition (no equation in the group is
-  involved). Of its other open leaves, some say that a tower `exp(exp(…), …)`
-  is irreducible, which the search's irreducibility test does not see; some
-  sort a product of fresh names fresh (`~x·~y⁻¹`), which only Lean's context
-  refutes; and some fail the solved check on a fact whose exponent is a
-  solution substituted into a product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z`
-  modulo the theory but not as written: the solved check compares a step's
-  facts with its instance syntactically (these leaves were counted before
-  the search rewrote such a product into its normal form, §6, and have not
-  been counted since);
+  the degrees of the group close it (below), and the coefficients of the
+  exponents refute it in Lean's context too (§4.1). Nothing is proved about
+  progress: a leaf with an equation between exponents is not solved, and no
+  trace is built from it. The exists-trace lemma `exec` of `dh.spthy` is still
+  proved by a trace written by hand: `certify` (at fuel 60 and 100) is stuck
+  at a leaf where Bob's fresh exponent is equated with `~x·~y` by a
+  decomposition (no equation in the group is involved). Of its other open
+  leaves, some say that a tower `exp(exp(…), …)` is irreducible, which the
+  search's irreducibility test does not see; some sort a product of fresh
+  names fresh (`~x·~y⁻¹`), which the search closes since it reads the
+  degrees of the group (below); and some fail
+  the solved check on a fact whose exponent is a solution substituted into a
+  product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z` modulo the theory but not as
+  written: the solved check compares a step's facts with its instance
+  syntactically (these leaves were counted before the search rewrote such a
+  product into its normal form, §6, and have not been counted since);
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
@@ -253,15 +254,15 @@ What this is, and is not:
   - an equation with no variable among its summands, such as
     `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~d`, which Tamarin's unification modulo xor
     solves by matching the summands of the two sides with one another: no
-    move, unless every variable in it is a fresh name (`splitAtoms`). Five
+    move, unless every variable in it is a fresh name (`splitAtoms`). Two
     open leaves of the search on the pair-gap model (§6) end at one;
   - a fresh name equated with a sum of names that the context does not know
     distinct, `~z = ~x ⊕ ~y`: the equation defines the sorted `~z`, which the
-    search does not solve for, and the closer that compares a sort condition
-    with a term over names wants them pairwise distinct. The search is stuck
-    there; the multiplicities of the summands refute such a leaf in Lean's
-    context (§4.1), as they do a sum of two distinct names equated with
-    `zero`, and a sum of two names equated with a hash;
+    search does not solve for. The search judges the leaf closed by the
+    degrees of the sum (two summands, a name one, modulo 2; below), and the
+    multiplicities of the summands refute it in Lean's context too (§4.1), as
+    they do a sum of two distinct names equated with `zero`, and a sum of two
+    names equated with a hash;
   - a solution substituted into a sum is rewritten into its normal form
     (`normalize`, §6): `<~s, ?y> ⊕ (~c ⊕ <~s, ?y> ⊕ <~a, ~b>)` becomes
     `~c ⊕ <~a, ~b>`. That closes no leaf by itself. Sixteen open leaves of
@@ -270,8 +271,11 @@ What this is, and is not:
     was behind it: a fact with the normal form that no step supplies either
     (eight), a step that takes one fresh name twice, which a closer now
     closes (`freshTwiceClash`, §4.1), or an attacker fact whose source case
-    records no derivation. The search leaves 29 leaves open, one of them the
-    attack;
+    records no derivation. The search left 55 leaves open as before, one of
+    them the attack. Since it closes such a step and reads the degrees of
+    the group (below) it leaves 13: four at a fact that no step supplies,
+    six at an attacker fact, two at an equation with no variable among its
+    summands, and the attack;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
@@ -292,24 +296,46 @@ What this is, and is not:
   search evaluates the definition first (`defVariants`), and the test reads
   the variant's result. The test reads the table generically, so a theory
   that records one needs the lemmas in its lemma set for such a leaf;
-- **products have no table.** `mult` and `inv` are solved in the group only
-  (`solveFor`), so an equation of a product with a term that is none stays
-  open where the product is nested or its names are not known distinct: a
-  fresh name equated with `(~a·~b)·(~c·~d)⁻¹` (the equation defines the
-  sorted name, so the split on the ways to identify the names reads both
-  sides as the product); an application of a symbol outside the theory
-  equated with it, `h(…) = (~a·~b)·(~c·~d)⁻¹`, which the sort closer decides
-  for a product of two names only (the carrier's alien-head law is about the
-  head of a normal form, and the test does not look below a second symbol of
-  the theory); and an irreducible exponentiation equated with it, of which
-  that law says nothing, `exp` being a symbol of the theory. Lean's context
-  does not refute these either. A table for `mult` would be that of the
-  variants of a product modulo AC, with a covering law about the
-  normalizer's signed bags. What a carrier would have to record instead, with
-  the group it records: that the normal form of a product is the unit, a
-  product or an inverse, or a factor of the normal form of an argument; and,
-  for the first, that the sum of the exponents does not change when names
-  are identified;
+- **products have no table**: `mult` and `inv` are solved in the group only
+  (`solveFor`). What answers a group term that faces another term is its
+  **degree** (`SymbolGroup.degree`, `Engine/Theory/Groups.lean`): its atoms of
+  a kind counted with their signs, of all atoms or of those with one head,
+  modulo 2 under xor. A carrier's normalizer keeps it on normal forms
+  (`SymbolGroup.DegreeLaw`: cancelling an atom against its inverse, or two
+  copies under xor, changes no degree), and so does identifying atoms of one
+  kind, so a group term whose degree is the same in every instance never
+  equals a term of another. The search judges such a leaf closed
+  (`Search.groupConflict`, run compiled, like the sort conflict): an equation
+  whose sides differ in degree, or a sort condition on a group term whose
+  degree is not a name's (`1`, and `0` at every head). An atom whose degree it
+  knows is a sorted metavariable, a name, an application of a symbol the
+  carrier normalizes argument-wise, or one the context says irreducible:
+  `(~a·~b)·(~c·~d)⁻¹`, of degree `0`, is no fresh name, no hash and no
+  irreducible exponentiation; `~a·~b·~c⁻¹`, of degree `0` at the hashes, is no
+  hash; `~x ⊕ h(m)` and `<a, b> ⊕ ~c` are no fresh name and no pair. Such a
+  leaf is closed in Lean's context by the theory's lemmas on degrees
+  (`tamalean_dh_degree`, `tamalean_xor_degree`; `DHCarrier.degreeLaw` and
+  `XorCarrier.degreeLaw` prove the law for every carrier the frontend builds
+  over the theory), which the leaf tactics give `grind` on such a leaf only,
+  with the carrier's argument-wise symbols stated (`LeafTheory.groupAttrs`,
+  `Leaf.withGroupFacts`): on every other leaf they only cost instances, and
+  with them `grind` did not close a Diffie-Hellman leaf a test pins
+  (`Tamalean/Test/Tactics/GrindLeavesDHSynthetic.lean`). Nothing here assumes
+  the model multiplication restricted: a model that sends `~x·~y` reaches the
+  same leaves, and a leaf is closed only where no instance meets it. A product
+  of degree `1` whose metavariables are all fresh names, sorted as a name
+  (`~a·k₁·k₂⁻¹`), is one where some of them are one: the search splits on the
+  pairs of its names (`splitEq`), and the closers refute the case where they
+  are distinct. Where one step takes its names (`~a·~b·~c⁻¹`, from a rule
+  with three `Fr` premises), a case that identifies two of them is a step
+  that takes one fresh name twice, which its closer closes
+  (`freshTwiceClash`, §4.1): such a product is no name. What stays open: a
+  group term with an unsorted metavariable whose coefficient is not `±1`
+  (`h(m) = ?x·?x·?y`, which can have solutions, and for which no linear move
+  over the integers is implemented); an application against a group term
+  with an atom of its own head (`h(?0) = h(?3)·~a·~b⁻¹`, which has
+  solutions); and an exponentiation that is not known irreducible inside a
+  product, whose degree the search does not know;
 - the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
   moves; §8 has where they end.
 
@@ -1645,8 +1671,11 @@ and number of its elements, `Tamalean/Theories/Multiset/Leaves.lean`; and over
 `xor`: `⊕` through the AC module, a summand's multiplicity modulo 2, and a sum's
 summands as a polynomial in a ring of characteristic 2 for equalities by
 nilpotence and the unit,
-`Tamalean/Theories/Xor/Leaves.lean`), with its limits pinned. The tactics
-may fail; what they produce, the kernel checks.
+`Tamalean/Theories/Xor/Leaves.lean`), with its limits pinned; on a leaf the
+search judged closed by the degrees of a group (§1.2), the theory's lemmas on
+degrees besides, with the carrier's argument-wise symbols stated
+(`LeafTheory.groupAttrs`). The tactics may fail; what they produce, the kernel
+checks.
 
 **The plans the kernel checks.** Every plan the kernel checks has an explicit
 leaf for every case of every reduction (`LeafPlan`, checked by `checkLeafPlan`,
@@ -1722,16 +1751,20 @@ choice: such a gap is a missing translation lemma, to be added to
 `tamalean_leaf`, and a proof never rests on a generic closer the kernel
 evaluates in its place; a theory's leaf that falls back is a missing lemma of
 the theory's set, which the theory's closer covers. No leaf of the tests and
-examples falls back or is a gap (`Tamalean/Test/Tactics/GrindLeavesFallback.lean`
-makes two Diffie–Hellman leaves fall back, with a lemma set for the model that
-states nothing; `Tamalean/Test/Checker/LeafPlans.lean` pins the error). Of the
+examples is a gap, and only two fall back: a product of three distinct names
+sorted fresh, which the Diffie–Hellman group's lemma set does not refute
+(`Tamalean/Test/Spthy/ProductAtoms.lean`;
+`Tamalean/Test/Tactics/GrindLeavesFallback.lean` makes two Diffie–Hellman leaves
+fall back, with a lemma set for the model that states nothing;
+`Tamalean/Test/Checker/LeafPlans.lean` pins the error). Of the
 plans `certify` finds for MinimalPSK's lemmas, all 80 leaves go to Lean's context and
 close (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`); so do all 87 of those
 for the five lemmas of `Examples/DH/Certified.lean`, the 15 modulo the theory
 among them (`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the
-lemmas). Of the 587 leaves of the 129 plans `certify` and `certify_leaf` find in
-the repository, 585 go to Lean's context and close there, none by its fallback;
-the other 2 are a forbidden pattern (`Tamalean/Test/Redundancy/FreshNames.lean`).
+lemmas). Of the 587 leaves of the 129 plans `certify` and `certify_leaf` found in
+the repository before the tests of group terms against atoms, 585 go to Lean's
+context and close there, none by its fallback; the other 2 are a forbidden
+pattern (`Tamalean/Test/Redundancy/FreshNames.lean`).
 A plan written by hand is turned into one with explicit leaves by the same
 conversion (`Search.leafPlanOf`); a leaf of it that the search does not judge
 closed is left to Lean's context, which `check` refuses and `check_open` takes.
@@ -2800,8 +2833,9 @@ Tamarin 1.10.0 falsifies too. The other 38 are no proofs yet: 19 searches are st
 leaf the solved check does not accept, where a `KU` fact with an exponent that is not
 normalized (`exp($g, mult(mult(~?22, mult(mult(~?17, ~?19), inv(~?22))), inv(~?17)))`) is
 none of its step's instance's; 12 at a leaf that equates a hash with a nested product of
-fresh names, `h(…) = mult(mult(~?8, ~?20), inv(mult(~?27, ~?48)))`, which no closer decides
-(§1.2: products have no table); six stop at `protoChaseBound` on `Ltk` (the STS examples),
+fresh names, `h(…) = mult(mult(~?8, ~?20), inv(mult(~?27, ~?48)))`, which no closer decided
+then (the degrees of a group close it now, §1.2, not measured on these examples since); six
+stop at `protoChaseBound` on `Ltk` (the STS examples),
 and one at `rawChaseBound`. Thirteen of them ended at a leaf with an irreducibility
 condition on a term that is no normal form (`exp(exp(exp($g, ~?20), ~?8), inv(~?20))`,
 whose base an earlier split defined as an exponentiation), and many more of their open
