@@ -170,6 +170,14 @@ private theorem exists_two_pos {l : List Nat}
       exact ⟨0, j + 1, by simp, by simpa using hj, by omega, by simpa using! ha0,
         by simpa using hpj⟩
 
+/-- One step consumes `f` no more often than the trace does. -/
+theorem GDetailedTrace.linConsumes_le_consumed {dt : GDetailedTrace Sig} {f : GFact Sig}
+    {i : Nat} (hi : i < dt.length) : dt[i].linConsumes f ≤ dt.consumed f := by
+  have key := natGetD_le_sum (dt.map (·.linConsumes f)) i
+  rw [List.getD_eq_getElem (dt.map (·.linConsumes f)) 0 (by simpa using hi),
+    List.getElem_map] at key
+  exact key
+
 /-- Two distinct steps that each consume `f` force total consumption `≥ 2` — the
 `NonInjectiveFactInstance` hypothesis: combined with `consumed_le_produced`, a
 fact produced `≤ 1` time cannot have two consumers. -/

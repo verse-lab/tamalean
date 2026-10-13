@@ -422,12 +422,15 @@ inductive Plan (Sig : GProtocolSignature) : Type where
 /-- **A reflected closer, by name**: a certified Boolean test the checker runs on a leaf a plan
 closes by it (`checkLeafPlan`), and nothing else.  The ones a leaf still needs where Lean's
 automation does not close it: the comparisons of terms modulo the registry's equational theory
-(`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), and `pattern k`, the
+(`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), a step that takes one
+fresh name at two of its premises (`freshTwice`, for `freshTwiceClash`, which reads the
+multiplicity of a node's premises, which a realized leaf does not state), and `pattern k`, the
 `k`-th forbidden pattern of the criteria. -/
 inductive NamedCloser where
   | clashEquation
   | openContra
   | atomDistinct
+  | freshTwice
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
 

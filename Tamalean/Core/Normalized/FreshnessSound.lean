@@ -31,7 +31,8 @@ concludes `Fr` or logs `Fresh`.  A hand-built attacker rule that concludes `Fr` 
 
 Result (`fresh_consumed_unique`): two steps consuming the same `Fr t` are the
 same step — Tamarin's `NonInjectiveFactInstance` closing rule for fresh facts,
-the kernel for injective-uniqueness (`#i = #ii`).
+the kernel for injective-uniqueness (`#i = #ii`).  And one step does not consume the same `Fr t`
+at two of its premises (`fresh_consumed_once`).
 
 The definitions it is about are in `Freshness.lean`.
 -/
@@ -303,5 +304,16 @@ theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frF
     (hci : GFact.Fr t ∈ filterLinear dt[i].premise)
     (hcj : GFact.Fr t ∈ filterLinear dt[j].premise) : i = j :=
   registry.linearCollision htr (produced_Fr_le_one hwf htr hfu t) hi hj hci hcj
+
+/-- **A step consumes a fresh fact at most once.**  In a valid trace no step takes `Fr t` at two
+of its premises: the trace consumes `Fr t` no more often than it produces it, which is at most
+once (`produced_Fr_le_one`).  The one-step counterpart of `fresh_consumed_unique`. -/
+theorem fresh_consumed_once {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    (t : Sig.GTerm) {i : Nat} (hi : i < dt.length) : dt[i].linConsumes (GFact.Fr t) ≤ 1 := by
+  have h₁ := GDetailedTrace.linConsumes_le_consumed (f := GFact.Fr t) hi
+  have h₂ := registry.consumed_le_produced htr (GFact.Fr t)
+  have h₃ := produced_Fr_le_one hwf htr hfu t
+  omega
 
 end Tamalean.Core

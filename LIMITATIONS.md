@@ -268,9 +268,10 @@ What this is, and is not:
     the search on the pair-gap model ended at a fact with such a sum, which
     no step supplied as it was written; none does now, and they end at what
     was behind it: a fact with the normal form that no step supplies either
-    (eight), a step that takes one fresh name twice, or an attacker fact
-    whose source case records no derivation. The search leaves 55 leaves
-    open as before, one of them the attack;
+    (eight), a step that takes one fresh name twice, which a closer now
+    closes (`freshTwiceClash`, §4.1), or an attacker fact whose source case
+    records no derivation. The search leaves 29 leaves open, one of them the
+    attack;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
@@ -1555,13 +1556,19 @@ Currently supported:
   of the carrier's table that rewrites it, such as an exponentiation with the
   exponent `one`, the base `DH-neutral`, or a base that is an irreducible
   exponentiation (`irreducibleClash`). Patterns are compared as they stand after the
-  context's definitions are substituted.
+  context's definitions are substituted;
+- a step that takes one fresh name at two of its premises (`freshTwiceClash`):
+  a node of the context two of whose `Fr` premises have one term after the
+  context's definitions, on a registry whose evidence records that only `fr`
+  concludes `Fr`. No step of a valid trace consumes `Fr t` twice
+  (`fresh_consumed_once`: the trace produces it at most once). It reads the
+  node, which a realized leaf does not state with its multiplicity.
 
 The closers in this list are the search's judgement that a leaf is closed: they
 run compiled, untrusted. The kernel evaluates only those that compare terms
 modulo an equational theory (`atomDistinctClash`, `openContra`,
-`clashEquation`) and the criteria's forbidden patterns (§8), at a leaf a plan
-hints to them. A leaf any other closer judges closed is closed in Lean's
+`clashEquation`), the step that takes one fresh name twice (`freshTwiceClash`)
+and the criteria's forbidden patterns (§8), at a leaf a plan hints to them. A leaf any other closer judges closed is closed in Lean's
 context (§4.1); the reductions read some of the closers' tests (`instantiate`
 drops the disjuncts that `before` and the theory's clashes refute), whose
 soundness stays proved.
@@ -1647,7 +1654,8 @@ leaf for every case of every reduction (`LeafPlan`, checked by `checkLeafPlan`,
 `checkLeafPlan_sound`, and over every trace by `checkLeafPlan_sound_all`): no
 closer runs on a case that is not a leaf, and each leaf has a hint, in Lean's
 context or by one named closer (`NamedCloser`: `clashEquation`, `openContra`,
-`atomDistinct`, a forbidden pattern), the only test the kernel evaluates there.
+`atomDistinct`, `freshTwice`, a forbidden pattern), the only test the kernel
+evaluates there.
 A step re-derives its one reduction (`checkReductionR_step`) and keeps every
 case: no closer prunes a case in the kernel. The search decides the hints
 (`Search.leafHint`, `Tamalean/Engine/Search/LeafHints.lean`). Its judgement
@@ -1666,7 +1674,11 @@ closer that closes the leaf:
   contradiction is one of syntactic equality after the context's definitions
   (`Search.openContraSyn`);
 - else by the first closer that closes it: a closer that compares terms modulo
-  an equational theory without a lemma set, or a criterion's forbidden pattern.
+  an equational theory without a lemma set, a step that takes one fresh name at
+  two of its premises (`freshTwiceClash`, which reads the step's node after the
+  context's definitions and the registry's evidence that only `fr` concludes
+  `Fr`, sound by `fresh_consumed_once`: a realized leaf states the two premises
+  as one fact, without its multiplicity), or a criterion's forbidden pattern.
 
 The leaf tactics close a theory's leaves with its lemma set: made Lean goals,
 all 87 leaves of the plans `certify` finds for the five Diffie–Hellman lemmas
@@ -1967,9 +1979,14 @@ Limitations:
   moves, as Tamarin unifies two merged rule instances. The moves cost no fuel.
   What differs from Tamarin: the equations are kept, not substituted (except over Diffie–Hellman, below), so the younger step's facts stay in the context under
   their own names, where a fact that is another fact under such a name gets no
-  chase of its own; and a branch in which one `Fr` fact is consumed at two
-  different premise positions is not closed. Two steps that consume one linear
-  fact with no fresh name to identify them are not merged;
+  chase of its own. A branch in which one `Fr` fact is consumed at two
+  different premise positions of one step is closed by a closer
+  (`freshTwiceClash`), where Tamarin identifies the two Fresh instances that
+  supply them (DG4) and finds two edges out of one linear conclusion (DG3);
+  two `fr` steps of one name are not identified by a move of their own, and
+  need none here: an `fr` step comes with an edge into the premise it
+  supplies, and the consumers of one name are one step. Two steps that consume
+  one linear fact with no fresh name to identify them are not merged;
 - **equations are kept, not substituted**, except by the search over an
   equational builtin (next item). The one a new node's unification
   with its goal leaves is kept too (§1.2): where a part of the rule's pattern faces a

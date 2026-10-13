@@ -4,6 +4,7 @@ import Tamalean.Engine.Proof.Constraints.SlotClasses
 import Tamalean.Engine.Proof.Constraints.OccursCheck
 import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Engine.Proof.Constraints.Irreducible
+import Tamalean.Engine.Proof.Constraints.FreshTwice
 import Tamalean.Engine.Normalized.FormulaInst
 import Tamalean.Engine.Proof.Checker.Instantiate
 import Tamalean.Engine.Proof.Invariants.KuLog

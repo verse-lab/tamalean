@@ -607,6 +607,7 @@ private def namedCloserE : NamedCloser → Expr
   | .clashEquation => mkConst ``NamedCloser.clashEquation
   | .openContra => mkConst ``NamedCloser.openContra
   | .atomDistinct => mkConst ``NamedCloser.atomDistinct
+  | .freshTwice => mkConst ``NamedCloser.freshTwice
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
 
 private def leafHintE : LeafHint → Expr
@@ -944,7 +945,8 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
         let some c := (data.fallbacks[lg.index]?).join
           | throwError gapError tactic lg.index obs.size lg.reason realized
         let (ok, _) ← kernelAccepts
-          (mkAppN (mkConst ``NamedCloser.check) #[sig, registry, A.D, ob.leaf, namedCloserE c])
+          (mkAppN (mkConst ``NamedCloser.check)
+            #[sig, registry, A.E, A.D, ob.leaf, namedCloserE c])
         unless ok do throwError gapError tactic lg.index obs.size lg.reason realized (some c)
         failed := failed.push lg.index
   let data := if failed.isEmpty then data else data.fallBack failed.toList
