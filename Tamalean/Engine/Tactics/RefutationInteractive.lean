@@ -100,6 +100,15 @@ register_option tamalean.certifySubstitution : Bool := {
     over to it (false: it restates facts along an equation, as before; for measurements)"
 }
 
+/-- Whether `certify` and `certify_all_traces` read the registry's source table
+(`sourceTable?`).  `false` leaves the search and the kernel without it, as for a registry that
+registers none, for measurements. -/
+register_option tamalean.certifySourceTables : Bool := {
+  defValue := true
+  descr := "certify reads the source table a registry registers (false: it does not, as for a \
+    registry without one; for measurements)"
+}
+
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
 `certify_all_traces` and `certify_leaf` log the size of the plan they check (its nodes, its eager
 splits, `Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`)
@@ -740,9 +749,11 @@ traces the criteria `R` of `criteria?` keep, the registry's `DefaultSourceTableU
 else its `DefaultSourceTable`; over every trace (`none`), the latter only.  The certificate is
 the table's instance of `CertifiedSourceTable` (for any traces, `CertifiedSourceTable.coversOn`)
 or, under the criteria, of `CertifiedSourceTableOn R.NonRedundant`; a table without one is an
-error.  `none` where the registry has no table: the plan is checked as before tables. -/
+error.  `none` where the registry has no table, or with `tamalean.certifySourceTables` unset: the
+plan is checked as before tables. -/
 def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     MetaM (Option (Expr × Expr)) := do
+  unless tamalean.certifySourceTables.get (← getOptions) do return none
   let under? ← if criteria?.isSome then
       synthInstance? (← mkAppM ``DefaultSourceTableUnderCriteria #[registry])
     else pure none
