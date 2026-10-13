@@ -1,0 +1,16 @@
+/*
+  One rule takes two fresh names, logs the first as a secret and sends the second.  The search
+  meets a branch where the attacker's knowledge of the output identifies the two names: one step
+  of R that takes one fresh name at both of its premises, which no trace has.  A test model for
+  the closer of such a step (Tamalean/Test/Spthy/TwoFresh.lean).
+*/
+theory TwoFresh
+begin
+
+rule R:
+  [ Fr(~a), Fr(~b) ] --[ Secret(~a) ]-> [ Out(~b) ]
+
+lemma secret:
+  "All a #i. Secret(a) @ i ==> not (Ex #j. K(a) @ j)"
+
+end

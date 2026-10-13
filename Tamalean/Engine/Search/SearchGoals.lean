@@ -794,8 +794,9 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
       else some "a known gap: the closer for two rules at one step reads a single equality of \
         slots, and these two are identified through a third"
   | .freshTwice _ s t =>
-      if s == t then some "a known gap: no closer sees one `Fr` fact consumed at two premises \
-        of one step"
+      if s == t then some "the closer for a step that takes one fresh name twice \
+        (`freshTwiceClash`) reads the step's node, and the registry's evidence that only `fr` \
+        concludes `Fr`: the leaf lacks the one, or the registry the other"
       else none
   | .kdOfVariable .. => some "a known gap: no closer for a deconstruction chain from a message \
       variable (it waits for chain goals)"

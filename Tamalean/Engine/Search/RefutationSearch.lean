@@ -158,9 +158,12 @@ def sortConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
     | _ => false
 
 /-- The search's leaf test: the checker's own leaf closer, and a sort condition no term meets
-(`sortConflict`), which Lean's automation closes on the realized leaf.  It reads the
-context's expansion (`readCtx`). -/
+(`sortConflict`), which Lean's automation closes on the realized leaf, both on the context's
+expansion (`readCtx`); and a step that takes one fresh name at two of its premises
+(`freshTwiceClash`), a reflected closer, on the context itself, whose nodes it reads.  A caller
+gives it the context, not its expansion, which has no nodes. -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let whole := ctx
   let ctx := readCtx ctx
   Checker.checkCloserF registry.theory.freshSafe ctx .contra
       registry.theory.constructorStructural
@@ -176,6 +179,7 @@ context's expansion (`readCtx`). -/
     || Checker.occursClash registry ctx
     || Checker.irreducibleClash registry ctx
     || sortConflict registry ctx
+    || Checker.freshTwiceClash registry whole
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
@@ -3970,8 +3974,7 @@ partial def goGreedyBudget (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Nat → Supply → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig) × Nat
   | budget, fuel, next, ctx, memo =>
-    let rc := readCtx ctx
-    if leafCloses registry rc || patternCloses D ctx then (.ok (.close .contra), budget)
+    if leafCloses registry ctx || patternCloses D ctx then (.ok (.close .contra), budget)
     else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
       | some suffix => (.ok suffix, budget)
       | none =>
@@ -4016,10 +4019,9 @@ partial def goGreedyMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Supply → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
   | fuel, next, ctx, memo =>
-    -- the leaf closer reads the expansion, computed once (`readCtx` of it is a scan); a
-    -- pattern is given the context, with its nodes
-    let rc := readCtx ctx
-    if leafCloses registry rc || patternCloses D ctx then .ok (.close .contra)
+    -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
+    -- the context, with its nodes
+    if leafCloses registry ctx || patternCloses D ctx then .ok (.close .contra)
     else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
       | some suffix => .ok suffix
       | none =>

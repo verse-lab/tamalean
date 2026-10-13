@@ -5,7 +5,8 @@ import Tamalean.Examples.Minimal.MinimalPSK
 # The plan search: its leaf test, and its collisions of fresh values
 
 * **Tripwires**: the leaf test of the plan search (`Tamalean/Engine/Search/RefutationSearch.lean`)
-  is the checker's closer on the context's expansion (`readCtx`), definitionally.
+  is the checker's closer on the context's expansion (`readCtx`), definitionally, with the closer
+  for a step that takes one fresh name twice on the context itself.
 * **Collisions of fresh values**, on small contexts over MinimalPSK's registry: two steps that
   consume one fresh name are identified before any other move, also when the context's equations
   give the name two metavariables (the fresh premise is restated first); and what the search
@@ -23,20 +24,25 @@ variable {Sig : GProtocolSignature}
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
 from the interpreted search measured 14% slower on MinimalPSK), on the context's expansion
 (`readCtx`), and the sort conflict, which no reflected closer reads and Lean's automation closes
-(`sortConflict`); if the checker's closer changes, this stops being `rfl`. -/
+(`sortConflict`), and, on the context itself, whose nodes it reads, the reflected closer for a
+step that takes one fresh name twice (`freshTwiceClash`); if the checker's closer changes, this
+stops being `rfl`. -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx =
-      (Checker.checkCloserT registry (readCtx ctx) .contra || sortConflict registry (readCtx ctx)) :=
+      (Checker.checkCloserT registry (readCtx ctx) .contra || sortConflict registry (readCtx ctx)
+        || Checker.freshTwiceClash registry ctx) :=
   rfl
 
-/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, and
-the sort conflict: the leaf closer on the context's expansion, and a forbidden pattern on the
-context itself, whose nodes it may read. -/
+/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, the
+sort conflict, and the step that takes one fresh name twice: the leaf closer on the context's
+expansion, and a forbidden pattern and the last on the context itself, whose nodes they may
+read. -/
 example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     (leafCloses registry ctx || patternCloses D ctx) =
-      (Checker.checkCloserR registry D ctx || sortConflict registry (readCtx ctx)) := by
+      (Checker.checkCloserR registry D ctx || sortConflict registry (readCtx ctx)
+        || Checker.freshTwiceClash registry ctx) := by
   simp only [leafCloses, patternCloses, Checker.checkCloserR, Checker.checkCloserT, readCtx]
-  cases sortConflict registry ctx.expand <;> simp
+  cases sortConflict registry ctx.expand <;> cases Checker.freshTwiceClash registry ctx <;> simp
 
 /-! ## Collisions of fresh values -/
 
