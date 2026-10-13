@@ -38,7 +38,15 @@ closed.
 * `chainStep` on the chain, until it ends or the search would not extend it (`chainMoves`): at a
   message variable the context sorts neither fresh nor public (`chainWaitsAt?`), where the leaf
   is a case with its chain, a partial deconstruction; or at the search's bound on a chain's
-  steps (`chainDepthBound`).
+  steps of a theory's deconstruction rules (`chainDepthBound`, `stoppedAtBound`).
+
+**A chain the bound stopped.**  A deconstruction rule of an equational theory (`d_exp_0`,
+`d_xor_0`) applies to every term the theory does not tell apart, so a chain through such rules
+ends only where the criteria the table is computed with close one of its steps, as normal
+deduction does for a model over Diffie–Hellman, or at the bound.  Where the bound ends them the
+chains of an entry multiply up to it, and a case whose chain it stopped is a dead end where the
+case is read: the search does not extend that chain there either.  A registry has no table then
+(`unfoldTableData`).
 
 A case one of the search's closers closes at once (`leafHint`) is a closed leaf, at every step.
 
@@ -213,13 +221,23 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
 
 /-! ## The unfolding -/
 
+/-- **A chain of the case `ctx` that the search's bound stopped**: a chain not unfolded that
+waits at no message variable, the chains toward whose end took `chainDepthBound` steps of a
+theory's deconstruction rules (`chainMoves`, which leaves it open then).  Nothing ended it, and
+the search does not extend it where the case is read either. -/
+def stoppedAtBound (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  (openChains ctx).any fun (s, k, t, l) =>
+    (chainWaitsAt? registry ctx s k).isNone && chainDepthBound ≤ chainDepth registry ctx t l
+
 /-- What the unfolding collects, in the plan's order: the leaves the plan checker returns, each a
 case (`none`) or a closed leaf with the test that judged it closed; the branches closed at once,
-and those the search dropped with a plan. -/
+those the search dropped with a plan, and the cases with a chain the search's bound stopped
+(`stoppedAtBound`). -/
 structure UnfoldAcc (Sig : GProtocolSignature) where
   leaves : Array (Ctx Sig × Option SearchCloser) := #[]
   closed : Nat := 0
   dropped : Nat := 0
+  atBound : Nat := 0
 
 instance : Inhabited (UnfoldAcc Sig) := ⟨{}⟩
 
@@ -231,9 +249,11 @@ def UnfoldAcc.close (acc : UnfoldAcc Sig) (h : LeafHint) (c : SearchCloser) (ctx
     UnfoldAcc Sig :=
   if h == .lean then { acc with leaves := acc.leaves.push (ctx, some c) } else acc
 
-/-- Record the case `ctx`. -/
-def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
-  { acc with leaves := acc.leaves.push (ctx, none) }
+/-- Record the case `ctx`, counted where the search's bound stopped a chain of it. -/
+def UnfoldAcc.keep (registry : GRuleRegistry Sig) (acc : UnfoldAcc Sig) (ctx : Ctx Sig) :
+    UnfoldAcc Sig :=
+  { acc with leaves := acc.leaves.push (ctx, none)
+             atBound := acc.atBound + if stoppedAtBound registry ctx then 1 else 0 }
 
 /-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
 plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
@@ -246,48 +266,58 @@ def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat
           let acc := found.leaves.foldl (fun acc (c, h, r) =>
             if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc
           (lp, { acc with dropped := acc.dropped + 1 })
-      | none => (.leaf .lean, acc.keep ctx)
-  | .error _ => (.leaf .lean, acc.keep ctx)
+      | none => (.leaf .lean, acc.keep registry ctx)
+  | .error _ => (.leaf .lean, acc.keep registry ctx)
 
 /-- **The unfolding from `ctx`**, whose supply is `next`: a leaf if a closer of the search closes
 `ctx` at once; else the next move (`unfoldMove?`), each of its cases unfolded from its own
 supply; else the branch dropped or kept (`dropOrKeep`).  It ends: every move solves a goal of the
-context, the premises it follows are bounded by `depth`, and the chains by the search's bound. -/
+context, the premises it follows are bounded by `depth`, and the chains by the search's bound.
+
+With `stop`, nothing more is unfolded once a case has a chain the bound stopped
+(`UnfoldAcc.atBound`): what is returned then is no plan of the goal, only that count, for a
+caller that gives the registry no table (`unfoldTableData`) and need not wait for the rest. -/
 partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
+    (stop : Bool) (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) :
+    LeafPlan Sig × UnfoldAcc Sig :=
+  if stop && 0 < acc.atBound then (.leaf .lean, acc) else
   match leafHint registry D ctx with
   | some (h, c) => (.leaf h, { acc.close h c ctx with closed := acc.closed + 1 })
   | none =>
       match unfoldMove? registry D depth next ctx with
       | some (r, cases) =>
           let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-            let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
+            let (p, acc) := unfoldFrom registry D fuel depth stop acc c.1 c.2
             (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
           (.reduce r subs.toList, acc)
       | none => dropOrKeep registry D fuel acc next ctx
 
 /-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
 of it marked closed where a test of the search judged it closed; for each leaf, in the entry's
-order, that test (`none`: a case); the branches closed at once, and those the search closed
-with a plan. -/
+order, that test (`none`: a case); the branches closed at once, those the search closed with a
+plan, and the cases with a chain the search's bound stopped (`stoppedAtBound`). -/
 structure Unfolded (Sig : GProtocolSignature) where
   entry : SourceEntry Sig
   reasons : List (Option SearchCloser)
   closed : Nat
   dropped : Nat
+  atBound : Nat
 
 /-- **The entry of the bare goal `goal`**, with the criteria's data `D` (the data of no criteria:
 the entry over every trace): the unfolding from the goal's ceilings, the supply the plan checker
 starts from.  `fuel` is the bounded search's on each branch where the unfolding ends, and `depth`
 bounds the edges through which protocol-fact premises are followed.  The entry of a fresh name
-has the guard of the atomic source (`goalGuard`). -/
+has the guard of the atomic source (`goalGuard`).  With `stop`, the unfolding ends at the first
+case with a chain the bound stopped (`unfoldFrom`), and what is returned is no entry if it has
+one (`Unfolded.atBound`). -/
 def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
-  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx goal) goal
+    (fuel : Nat := 0) (depth : Nat := 4) (stop : Bool := false) : Unfolded Sig :=
+  let (plan, acc) := unfoldFrom registry D fuel depth stop {} (Supply.ofCtx goal) goal
   let leaves := acc.leaves.toList
   { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
                guard := goalGuard goal }
-    reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
+    reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped
+    atBound := acc.atBound }
 
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
 def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
@@ -441,11 +471,28 @@ def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Un
          fresh, text := goalText registry e.goal, closed := u.closed, dropped := u.dropped
          nodes := leafPlanSize e.plan }
 
-/-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
+/-- Why a registry has no table, at the entry of `goal`, a chain of which the search's bound
+stopped (`stoppedAtBound`). -/
+def boundRefusal (registry : GRuleRegistry Sig) (goal : Ctx Sig) : String :=
+  s!"no table for this registry: in the entry of {goalText registry goal}, a chain took \
+    {chainDepthBound} steps of the theory's deconstruction rules, the search's bound on them \
+    (`chainDepthBound`), and did not end.  Such a rule applies to every term the theory does not \
+    tell apart, so a chain through them ends only where the criteria the table is computed with \
+    close one of its steps (normal deduction, for a model over Diffie–Hellman whose rules pass \
+    the multiplication restriction), or at the bound.  The chains of an entry then multiply up \
+    to the bound, the table is too large to use, and a case whose chain the bound stopped is a \
+    dead end where it is read."
+
+/-- **A model's table for the elaborator** (`unfoldTable`, encoded, entry by entry), or why there
+is none: an entry has a case with a chain the search's bound stopped (`boundRefusal`), at the
+first of which the unfolding ends, or it cannot be encoded. -/
 def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
-  match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
-  | some t => .ok t
-  | none => .error "an entry of the table could not be encoded"
+  (tableGoals D).mapM fun goal =>
+    let u := unfoldEntry registry D goal fuel depth (stop := true)
+    if 0 < u.atBound then .error (boundRefusal registry goal) else
+    match u.data? registry D with
+    | some d => .ok d
+    | none => .error "an entry of the table could not be encoded"
 
 end Tamalean.Core.Refutation.Search

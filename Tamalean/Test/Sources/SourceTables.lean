@@ -23,8 +23,11 @@ in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedO
   (`SourceEntry.covers_realized`, `tableCasesAt?_covers`, `SourceEntry.covers_all`).
 * **`chain_wrapped.spthy`, `chain_aenc.spthy`, `deep.spthy`**: their tables, with the criteria
   and over every trace.
-* **Where the command declines**: a model over Diffie–Hellman, whose theory brings
-  deconstruction rules of its own.
+* **`dh_exponent.spthy`, a model over Diffie–Hellman with normal deduction among its criteria**:
+  its table with them, in which no chain is stopped by the search's bound.
+* **Where the command declines**: the same model over every trace, and a model over
+  Diffie–Hellman without normal deduction (`chain_exp.spthy`), where nothing but the bound ends
+  a chain through the theory's deconstruction rules.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -37,6 +40,7 @@ tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_aenc.spthy"
 tamarin_theory_file "../Spthy/spthy/deep.spthy"
 tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
+tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 
 /-- Print an emitted table: per entry its goal, its cases and its closed leaves, and one line per
 case in the comparison form (`Search.caseView`). -/
@@ -324,17 +328,103 @@ KU(~?0): 3 cases, 13 closed leaves
 
 end Deep
 
-/-! ## Where the command declines -/
+/-! ## A model over Diffie–Hellman
+
+The theory brings deconstruction rules of its own (`d_exp_0`, `d_inv_0`), which apply to every
+term.  With normal deduction among the model's criteria its forbidden patterns end the chains
+through them, and the model has a table; over every trace, and for a model without that
+criterion, only the search's bound does, and the command declines. -/
 
 namespace DHExponent
 
+/-- The criteria's data as the command computes the table with it: the theory has a lemma set for
+Lean's context, and the search substitutes definitions (`withTheoryLeaves`). -/
+private abbrev D : CriteriaData protocolSig :=
+  { (HasRedundancyCriteria.criteria (registry := registry)).checkerData with
+    theoryLeaves := true, eagerSubstitution := true }
+
+source_table sources for registry
+
 /--
-error: source_table: no table for this registry: its theory is no destructor layer over free constructors (`GTheory.constructorStructural` is false), as with an equational builtin.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use.
+info: KU(exp(?0, ?1)): 12 cases, 2 closed leaves
+  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
+  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
+  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
+  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?8
+  KU(exp(?0, ?1)) by pub | open KU: —
+  KU(exp(?0, ?1)) by gen_fresh | open KU: —
+  KU(exp(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?3, ?2
+  KU(exp(?0, ?1)) by ku_mult | open KU: — | KU that is no goal: ?3, ?2
+  KU(exp(?0, ?1)) by ku_inv | open KU: — | KU that is no goal: ?2
+  KU(exp(?0, ?1)) by ku_one | open KU: —
+  KU(exp(?0, ?1)) by ku_DH_neutral | open KU: —
+  KU(exp(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?3, ?2
+KU(mult(?0, ?1)): 12 cases, 2 closed leaves
+  KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
+  KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
+  KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
+  KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?8
+  KU(mult(?0, ?1)) by pub | open KU: —
+  KU(mult(?0, ?1)) by gen_fresh | open KU: —
+  KU(mult(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?3, ?2
+  KU(mult(?0, ?1)) by ku_mult | open KU: — | KU that is no goal: ?3, ?2
+  KU(mult(?0, ?1)) by ku_inv | open KU: — | KU that is no goal: ?2
+  KU(mult(?0, ?1)) by ku_one | open KU: —
+  KU(mult(?0, ?1)) by ku_DH_neutral | open KU: —
+  KU(mult(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?3, ?2
+KU(inv(?0)): 12 cases, 2 closed leaves
+  KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | open KU: —
+  KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0 | open KU: — | KU that is no goal: ?5
+  KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?6
+  KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
+  KU(inv(?0)) by pub | open KU: —
+  KU(inv(?0)) by gen_fresh | open KU: —
+  KU(inv(?0)) by ku_exp | open KU: — | KU that is no goal: ?2, ?1
+  KU(inv(?0)) by ku_mult | open KU: — | KU that is no goal: ?2, ?1
+  KU(inv(?0)) by ku_inv | open KU: — | KU that is no goal: ?1
+  KU(inv(?0)) by ku_one | open KU: —
+  KU(inv(?0)) by ku_DH_neutral | open KU: —
+  KU(inv(?0)) by ku_pair | open KU: — | KU that is no goal: ?2, ?1
+KU(~?0): 4 cases, 7 closed leaves
+  KU(exp(exp($g, ~?2), ?5)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0 | open KU: — | KU that is no goal: ?5
+  KU(~?0) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?6
+  KU(~?0) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
+  KU(~?0) by gen_fresh | open KU: —
+-/
+#guard_msgs in
+#eval printTable registry sources
+
+#guard sameAs sources (unfoldTable registry D)
+
+-- No chain of a case is stopped by the search's bound; over every trace, 625 are.
+#guard (unfoldTable registry D).all (·.atBound == 0)
+#guard ((unfoldTable registry {}).map (·.atBound)).sum == 625
+
+example : ∀ e ∈ sources, e.CheckedOn registry []
+    (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant := sources.checked
+
+/-! ### Where the command declines -/
+
+/--
+error: source_table: no table for this registry: in the entry of KU(exp(?0, ?1)), a chain took 3 steps of the theory's deconstruction rules, the search's bound on them (`chainDepthBound`), and did not end.  Such a rule applies to every term the theory does not tell apart, so a chain through them ends only where the criteria the table is computed with close one of its steps (normal deduction, for a model over Diffie–Hellman whose rules pass the multiplication restriction), or at the bound.  The chains of an entry then multiply up to the bound, the table is too large to use, and a case whose chain the bound stopped is a dead end where it is read.  Over every trace the table is computed with the data of no criteria; `source_table` computes it with the registry's.
+-/
+#guard_msgs in
+source_table_all_traces sourcesAll for registry
+
+end DHExponent
+
+namespace ChainExp
+
+-- `Share` outputs a product outside an exponent: the model fails the multiplication restriction
+-- and has the criteria without normal deduction.
+/--
+error: source_table: no table for this registry: in the entry of KU(exp(?0, ?1)), a chain took 3 steps of the theory's deconstruction rules, the search's bound on them (`chainDepthBound`), and did not end.  Such a rule applies to every term the theory does not tell apart, so a chain through them ends only where the criteria the table is computed with close one of its steps (normal deduction, for a model over Diffie–Hellman whose rules pass the multiplication restriction), or at the bound.  The chains of an entry then multiply up to the bound, the table is too large to use, and a case whose chain the bound stopped is a dead end where it is read.
 -/
 #guard_msgs in
 source_table sources for registry
 
-end DHExponent
+end ChainExp
 
 /-! ## Axioms -/
 
@@ -375,5 +465,13 @@ info: 'Tamalean.Test.Sources.SourceTables.Deep.sourcesAll.checked' depends on ax
 -/
 #guard_msgs in
 #print axioms Deep.sourcesAll.checked
+
+/--
+info: 'Tamalean.Test.Sources.SourceTables.DHExponent.sources.checked' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DHExponent.sources.checked
 
 end Tamalean.Test.Sources.SourceTables

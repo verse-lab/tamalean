@@ -28,16 +28,28 @@ command rebuilds each entry as a literal term and emits:
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
   hypothesis of `tableCasesAt?_covers`.
 
+**The heartbeats.**  Every declaration the command emits has the heartbeats of a declaration:
+the count starts again at each closed leaf's theorem, at each entry and at the table
+(`withCurrHeartbeats`), as it would for the same declarations written out in a file.  One count
+for the whole command would depend on the number of closed leaves: the table of the signed
+Diffie–Hellman example has 575, and no place to set an option where the frontend emits it.  The
+tactics that close a leaf have their own pinned budget (`Leaf.leafHeartbeats`).
+
 **A leaf Lean's automation does not close.**  The search judges a leaf closed by a test of its
 own, which nothing checks.  A leaf it judges closed that `omega` and `grind` do not close is
 emitted **open**: it is a case of the entry, which is sound, and useless.  The command reports
 every such leaf, with the test that judged it closed.  Nothing is assumed.
 
 **Where it declines.**  The unfolding ends because a chain ends or waits at a message variable.
-Over a theory that is no destructor layer over free constructors (`GTheory.constructorStructural`
-is false: an equational builtin), the theory's own deconstruction rules apply to any term it
-does not tell apart, the chains multiply up to the search's bound, and the table is too large to
-use.  The command refuses such a registry.
+A deconstruction rule of an equational builtin applies to any term the theory does not tell
+apart, so a chain through such rules ends only where the criteria the table is computed with
+close one of its steps, or at the search's bound on them (`Search.chainDepthBound`).  Where a
+case has a chain the bound stopped (`Search.stoppedAtBound`), the chains multiply up to the
+bound, the table is too large to use, and that case is a dead end where it is read: the command
+refuses the registry, at the first such case (`Search.unfoldTableData`).  A model over
+Diffie–Hellman with normal deduction among its criteria has a table with them, whose chains its
+forbidden patterns end; without that criterion, and over every trace, where no criterion closes
+anything, it has none.
 
 `certify` and `certify_all_traces` read a table registered as a model's default
 (`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
@@ -47,8 +59,9 @@ use.  The command refuses such a registry.
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
 emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
-the command's total.  The kernel then checks every declaration before the next is made
-(`Elab.async` off inside the command), so the times include its checks of the leaves' theorems. -/
+the unfolding's time and the command's total.  The kernel then checks every declaration before the
+next is made (`Elab.async` off inside the command), so the times include its checks of the leaves'
+theorems. -/
 register_option tamalean.sourceTableStats : Bool := {
   defValue := false
   descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
@@ -173,22 +186,26 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let mut closedThms : Array (Expr × Name) := #[]
   let mut opened : Array (Nat × String) := #[]
   for cs in d.leaves, reason in d.reasons, keep in d.keep, k in [0:d.leaves.length] do
-    let cs ← cs.mapM fun c => constraintE sc T.registry c
-    let leaf := listE cTy cs
+    let thm := suffixed s!"_closed{closedThms.size}"
+    -- a leaf's theorem has the heartbeats of a declaration (see the header)
+    let (leaf, proved) ← withCurrHeartbeats do
+      let cs ← cs.mapM fun c => constraintE sc T.registry c
+      let leaf := listE cTy cs
+      if reason.isNone then return (leaf, false)
+      match ← withDeclNameForAuxNaming thm (closedLeafProof? T cache cs keep) with
+      | some (type, value) =>
+          addDecl (.thmDecl { name := thm, levelParams := [], type, value })
+          return (leaf, true)
+      | none => return (leaf, false)
+    leaves := leaves.push (leaf, proved)
     match reason with
-    | none => leaves := leaves.push (leaf, false)
+    | none => pure ()
     | some c =>
-        let thm := suffixed s!"_closed{closedThms.size}"
-        match ← withDeclNameForAuxNaming thm (closedLeafProof? T cache cs keep) with
-        | some (type, value) =>
-            addDecl (.thmDecl { name := thm, levelParams := [], type, value })
-            leaves := leaves.push (leaf, true)
-            closedThms := closedThms.push (leaf, thm)
-        | none =>
-            leaves := leaves.push (leaf, false)
-            opened := opened.push (k, c.name)
+        if proved then closedThms := closedThms.push (leaf, thm)
+        else opened := opened.push (k, c.name)
   let t₁ ← IO.monoMsNow
-  -- the entry
+  -- the entry, with the heartbeats of a declaration too
+  withCurrHeartbeats do
   let pairTy := mkApp2 (mkConst ``Prod [0, 0]) ctxTy (mkConst ``Bool)
   let leavesE := listE pairTy <| leaves.toList.map fun (l, b) =>
     mkApp4 (mkConst ``Prod.mk [0, 0]) ctxTy (mkConst ``Bool) l (toExpr b)
@@ -254,7 +271,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
   -- that the times are of the whole work
   let measured := tamalean.sourceTableStats.get (← getOptions)
   let sync := fun (o : Options) => if measured then Elab.async.set o false else o
-  let stats ← liftTermElabM <| withOptions sync do
+  let (stats, unfoldMs) ← liftTermElabM <| withOptions sync do
     let registry ← instantiateMVars (← Term.elabTerm registryStx none)
     let regTy ← whnfR (← inferType registry)
     unless regTy.isAppOfArity ``GRuleRegistry 1 do
@@ -264,15 +281,6 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     unless (← getEnv).contains `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn do
       throwError "source_table: the certificate of a table entry (`SourceEntry.CheckedOn`) is \
         not imported (`import Tamalean.Core`)"
-    -- no table over a theory with deconstruction rules of its own
-    let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
-    let structural ← kernelWhnf (mkApp2 (mkConst ``GTheory.constructorStructural) sig theory)
-    unless structural.isConstOf ``Bool.true do
-      throwError "source_table: no table for this registry: its theory is no destructor layer \
-        over free constructors (`GTheory.constructorStructural` is false), as with an \
-        equational builtin.  The deconstruction rules such a theory brings apply to every term \
-        it does not tell apart, so the chains of an entry multiply up to the search's bound on \
-        their steps, and the table is too large to use."
     let criteria? ← if overEveryTrace then pure none else do
       let R ← try
           mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
@@ -288,19 +296,26 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
           let dtTy ← mkAppM `Tamalean.Core.GDetailedTrace #[sig]
           pure (.lam `dt dtTy (mkConst ``True) .default)
     let T : TableArgs := { sig, registry, A, criteria?, NR }
-    -- the unfolding runs compiled, here in the elaborator
+    -- the unfolding runs compiled, here in the elaborator; it gives no table where the search's
+    -- bound stopped a chain of a case
+    let u₀ ← IO.monoMsNow
+    let noCriteria := if overEveryTrace then "  Over every trace the table is computed with the \
+      data of no criteria; `source_table` computes it with the registry's." else ""
     let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
         #[registry, ← withTheoryLeaves registry A.D,
           mkNatLit (tamalean.sourceTableFuel.get (← getOptions)),
           mkNatLit (tamalean.sourceTableDepth.get (← getOptions))]) with
       | .ok t => pure t
-      | .error e => throwError "source_table: {e}"
+      | .error e => throwError "source_table: {e}{noCriteria}"
+    let u₁ ← IO.monoMsNow
     let sc ← mkSymCtx "source_table" sig registry
     let cache ← Leaf.Cache.new
     let mut stats : Array EntryStats := #[]
     for d in table, k in [0:table.length] do
-      stats := stats.push (← emitEntry T sc cache (name ++ Name.mkSimple s!"entry{k}") d)
+      stats := stats.push (← withCurrHeartbeats <|
+        emitEntry T sc cache (name ++ Name.mkSimple s!"entry{k}") d)
     -- the table, and the certificate of each of its entries
+    withCurrHeartbeats do
     let entryTy := mkApp (mkConst ``SourceEntry) sig
     let entries := (Array.range table.length).map fun k =>
       mkConst (name ++ Name.mkSimple s!"entry{k}")
@@ -321,7 +336,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
         let mem ← mkAppM ``Membership.mem #[mkConst name, e]
         mkForallFVars #[e] (← mkArrow mem (P.beta #[e]))
       value := all })
-    return stats
+    return (stats, u₁ - u₀)
   let t₁ ← IO.monoMsNow
   -- the leaves the search judged closed that are emitted open
   let opened := stats.toList.flatMap fun s => s.opened.map fun (k, c) =>
@@ -339,16 +354,16 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
       {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \
       {sum (·.opened.length)} emitted open, over \
-      {if overEveryTrace then "every trace" else "non-redundant traces"}; the kernel's plan \
-      checks {sum (·.kernelMs)} ms, the closed leaves {sum (·.leavesMs)} ms, the command \
-      {t₁ - t₀} ms\n{"\n".intercalate lines}"
+      {if overEveryTrace then "every trace" else "non-redundant traces"}; the unfolding \
+      {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
+      {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
 
 /-- `source_table T for registry` — compute the source table of `registry` with its redundancy
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
 of each entry over the traces the criteria keep (`T.entry<k>_checked`, `T.checked`): the kernel
 evaluates the plan checker on each entry's plan, and each closed leaf is a theorem proved in
 Lean's context.  A leaf the search judged closed that Lean's automation does not close is emitted
-open and reported.  Refused over a theory with deconstruction rules of its own. -/
+open and reported.  Refused where a chain of a case ends only at the search's bound. -/
 syntax (name := sourceTableStx) "source_table " ident " for " term : command
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
