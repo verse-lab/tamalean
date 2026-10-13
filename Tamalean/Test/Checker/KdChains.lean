@@ -504,7 +504,6 @@ def secretPlan : Plan S :=
     -- `gen_fresh`
     .reduce (.freshUnique (mv 0)) []]]]]
 
-set_option maxRecDepth 8000 in
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
 for every case, and `check_open` closes its leaves in Lean's context, the case of `pub` too, which
 no closer of the search closes: the name is fresh, as `Sec` took it, and public, as `pub` says
@@ -781,7 +780,6 @@ def secretPlan : Plan S :=
     -- `gen_fresh`
     .reduce (.freshUnique (mv 1)) []]]]]]]
 
-set_option maxRecDepth 8000 in
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
 for every case, and `check_open` closes its leaves in Lean's context, the two no closer of the
 search closes too, the cases of `pub` for the long-term key and for the secret: each is a fresh

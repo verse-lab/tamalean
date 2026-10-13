@@ -122,7 +122,6 @@ example (F : GFactPattern protocolSig) :
     (registry.resolveSources [] F).rules = (registry.rawSources F).rules := by
   rfl
 
-set_option maxRecDepth 8000 in
 theorem running_implies_fresh_check_with_sources :
     tamarinProperty
       All I R n #i.

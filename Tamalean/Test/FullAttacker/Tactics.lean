@@ -150,8 +150,6 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 /-- **Nonce secrecy against the full attacker**, by bare `certify`: the bridge takes it to the
 registry's attacker, the bridge to non-redundant traces takes it on, and the search and the kernel
 do what they do for `CertifiedProofs.nonce_secrecy`. -/
@@ -161,8 +159,6 @@ theorem nonce_secrecy_full :
         ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := by
   certify
 
-set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 /-- **Injective agreement for the initiator, against the full attacker.** -/
 theorem injective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions
@@ -186,7 +182,6 @@ theorem executable_full_normalized :
       TraceFormula protocolSig).Sat registry.withDestructorConstructions := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- A lemma over normalized traces (`TraceFormula.Holds`), through
 `TraceFormula.holds_withDestructorConstructions_iff`. -/
 theorem running_implies_fresh_full_normalized :
@@ -195,7 +190,6 @@ theorem running_implies_fresh_full_normalized :
       TraceFormula protocolSig).Holds registry.withDestructorConstructions := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- **By `certify_all_traces`**: the bridge to the registry's attacker, then the checker over its
 every trace. -/
 theorem running_implies_fresh_all_traces :
@@ -204,7 +198,6 @@ theorem running_implies_fresh_all_traces :
         Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify_all_traces
 
-set_option maxRecDepth 8000 in
 /-- **By the step tactics**: `refute_enter` enters the lemma through the same bridges, and the
 search closes the leaf it leaves. -/
 theorem register_fresh_unique_steps :
@@ -414,7 +407,6 @@ sources. -/
 section Builtins
 
 open Tamalean.Test.Sources.MultisetSecrecy in
-set_option maxRecDepth 8000 in
 /-- **Over multiset union**: the key is secret against the full attacker. -/
 theorem ms_key_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% Lemmas.key_secret) := by
@@ -437,7 +429,6 @@ theorem xs_signed_after_key_full :
   certify
 
 open Tamalean.Examples.DH in
-set_option maxHeartbeats 1000000 in
 /-- **Over Diffie-Hellman**: `dh.spthy`'s `ni_agreement_init` against the full attacker, on the
 model without its ground equation, over which the case study's proofs run (`Certified.lean`). -/
 theorem dh_niAgreementInit_full :
@@ -446,7 +437,6 @@ theorem dh_niAgreementInit_full :
   certify
 
 open Tamalean.Examples.DH in
-set_option maxHeartbeats 1000000 in
 /-- `forward_secrecy` too: its proof needs the possibility analysis's sources, which give an
 honest key no source at all. -/
 theorem dh_forwardSecrecy_full :
@@ -525,7 +515,6 @@ example : Lemmas.noninjective_agreement_A =
         ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
           | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl
 
-set_option maxRecDepth 8000 in
 /-- **The lemma, written out.** -/
 theorem spthy_noninjective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions

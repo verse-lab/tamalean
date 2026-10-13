@@ -35,7 +35,6 @@ namespace Tamalean.Test.Reuse.LemmasXor
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
-set_option maxHeartbeats 1000000 in
 /-- A key is created once. -/
 theorem create_unique : tamarinProperty
     All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j := by
@@ -44,7 +43,6 @@ theorem create_unique : tamarinProperty
 /-- `create_unique`, ready to be seeded. -/
 def createUnique : ReusableLemma registry := ReusableLemma.ofFullAttacker create_unique
 
-set_option maxHeartbeats 1000000 in
 /-- The same, for a second creation whose key is written `k ⊕ (r ⊕ r)`: from `create_unique`
 alone, with no sources; its guard matches only modulo xor. -/
 theorem create_unique_xor : tamarinProperty

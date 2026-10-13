@@ -114,7 +114,6 @@ theorem generated_by_one_step :
         (∃ hj : j < dt.length, GFact.Fr n ∈ dt[j].conclusion) → i = j :=
   fun _ htr hfu => (freshUnique_iff_freshInstanceUnique htr).mp hfu
 
-set_option maxRecDepth 8000 in
 /-- **Generation precedes use**, by `certify`: the name of the protocol's `Fresh(n)` action
 (logged by `I_1_send`, which consumes `Fr(n)`) was generated strictly earlier, by an `fr` step
 logging the built-in `Fresh(n)`.  In the DSL's notation, with `FreshBuiltin` for the built-in:

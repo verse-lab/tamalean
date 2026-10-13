@@ -80,7 +80,6 @@ end Formulas
 
 /-! ## One role's key lemma, reused for the other role -/
 
-set_option maxHeartbeats 1000000 in
 /-- `alice_key_secrecy` over the base model, by plan search over the default sources. -/
 theorem alice_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry aliceKeySecrecyFormula := by
   certify
@@ -98,7 +97,6 @@ instance : CertifiedSources noPossibility :=
   ⟨by simpa [noPossibility, or_imp, forall_and] using
     ⟨SignatureCheck.sources_sound, ExposureLaw.source_sound⟩⟩
 
-set_option maxHeartbeats 1000000 in
 /-- `bob_key_secrecy` over the base model, from `alice_key_secrecy`: its guard meets Bob's
 key only modulo the theory. -/
 theorem bob_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry bobKeySecrecyFormula := by
@@ -116,7 +114,6 @@ theorem bob_key_secrecy : ModuloTheory.Holds DH.registry bobKeySecrecyFormula :=
 
 /-! ## Matcher tests -/
 
-set_option maxHeartbeats 1000000 in
 /-- `key_secrecy` over the base model, by plan search over the default sources. -/
 theorem key_secrecy_base : ModuloTheory.Holds DH.baseRegistry keySecrecyFormula := by
   certify
@@ -124,7 +121,6 @@ theorem key_secrecy_base : ModuloTheory.Holds DH.baseRegistry keySecrecyFormula 
 /-- `key_secrecy`, ready to be seeded. -/
 def keySecrecy : ReusableLemma DH.baseRegistry := ReusableLemma.ofModuloHolds key_secrecy_base
 
-set_option maxHeartbeats 1000000 in
 /-- `key_secrecy_commuted` over the base model, from `key_secrecy` alone, with no sources: its
 guard matches only modulo the theory. -/
 theorem key_secrecy_commuted_base :

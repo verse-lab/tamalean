@@ -22,7 +22,6 @@ open Tamalean.Core Tamalean.Core.Refutation.Leaf Tamalean.Theories.Xor
 open Tamalean.Examples.Xor.LAK06
 
 set_option linter.unusedVariables false
-set_option maxRecDepth 8000
 
 /--
 info: Tamalean.Test.Redundancy.NormalConstruction.XorCase.ku_pair_component: 1 leaf, in Lean's context and closed

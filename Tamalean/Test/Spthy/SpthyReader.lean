@@ -122,7 +122,6 @@ end SpthyFormulas
 /-! A lemma read from the file, proved by `certify` from its statement name: two `Start`
 steps with the same nonce are one step, since each consumes the nonce's `Fr` fact. -/
 
-set_option maxRecDepth 8000 in
 theorem precedence : SpthyFormulas.Lemmas.precedence := by
   certify
 

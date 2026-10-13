@@ -23,8 +23,6 @@ namespace Tamalean.Test.Tactics.GrindLeavesMinimal
 
 open Tamalean.Examples.Minimal.CertifiedProofs
 
-set_option maxRecDepth 8000
-
 /--
 info: running_implies_fresh: 1 leaf, in Lean's context and closed
 register_fresh_unique: 1 leaf, in Lean's context and closed

@@ -86,14 +86,12 @@ example : TraceFormula S := tamarinFormula All x #i #j. Reveal(x) @ #i & #j < #i
 
 /-! ## A message equality in the consequent -/
 
-set_option maxRecDepth 8000 in
 /-- Two registrations of one key are of the same pair of agents. -/
 theorem register_same_agents :
     tamarinProperty
       All a b c d k #i #j. Register(a, b, k) @ #i & Register(c, d, k) @ #j ==> a = c & b = d := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- Registrations of different agents never share a key: negated equalities on both sides. -/
 theorem register_distinct_keys :
     tamarinProperty
@@ -103,7 +101,6 @@ theorem register_distinct_keys :
 
 /-! ## Equalities in the antecedent -/
 
-set_option maxRecDepth 8000 in
 /-- A filter: the two keys are equal, so the registrations are one step. -/
 theorem register_unique_eq :
     tamarinProperty
@@ -111,7 +108,6 @@ theorem register_unique_eq :
         Register(a, b, k) @ #i & Register(c, d, l) @ #j & k = l ==> #i = #j := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- An equality of structured terms, decomposed into its parts. -/
 theorem running_unique_eq :
     tamarinProperty
@@ -120,7 +116,6 @@ theorem running_unique_eq :
           & ⟨⟨I, R⟩, n⟩ = ⟨⟨J, S⟩, m⟩ ==> #i = #j := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- Destructuring: the equality names the parts of the claim's data, which occur in no
 action. -/
 theorem running_implies_fresh_eq :
@@ -128,7 +123,6 @@ theorem running_implies_fresh_eq :
       All t I R n #i. Running("R", "I", t) @ #i & t = ⟨⟨I, R⟩, n⟩ ==> Ex #j. Fresh(n) @ #j := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
 honest.  No action guards `#j`, which the equality with the guarded `#i` fixes: the property DSL
 accepts that, as Tamarin does, and so do the bridges (`TraceFormula.bridgeableB`), the one to
@@ -144,7 +138,6 @@ example :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
   certify_all_traces
 
-set_option maxRecDepth 8000 in
 /-- Two `Running` claims of one step are one claim. -/
 theorem running_same_step :
     tamarinProperty
@@ -155,7 +148,6 @@ theorem running_same_step :
 
 /-! ## Reuse -/
 
-set_option maxRecDepth 8000 in
 /-- `secrecy_KU` with its secret and the attacker's knowledge joined by an equality: a filter
 guard, both sides fixed by the actions.  It mentions `KU`, and is reused: it is stated against the
 registry's attacker and proved over every trace, as `secrecy_KU` is
@@ -171,7 +163,6 @@ theorem secrecy_KU_eq :
 def secrecyKUEq : ReusableLemma registry :=
   ReusableLemma.ofModuloHolds (show ModuloTheory.Holds registry _ from secrecy_KU_eq)
 
-set_option maxRecDepth 8000 in
 /-- With no sources at all, seeded, the lemma's guard matches once the branch's `K(s)` is logged
 as `KU(s)`, and its filter holds.  (Without it the search proves the corollary too, by the rules
 and by chains: `Tamalean.Test.Reuse.Lemmas.leak_needs_reveal_raw`.) -/
@@ -180,13 +171,11 @@ theorem leak_needs_reveal_eq :
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
   certify using [] with [secrecyKUEq]
 
-set_option maxRecDepth 8000 in
 /-- Nonce secrecy from the same lemma. -/
 theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify with [secrecyKUEq]
 
-set_option maxRecDepth 8000 in
 /-- `running_implies_fresh` from `running_implies_fresh_eq`: the guard's equality binds `I`,
 `R`, `n` by matching `⟨⟨I, R⟩, n⟩` against the claim's data. -/
 theorem running_implies_fresh_by_eq_reuse :

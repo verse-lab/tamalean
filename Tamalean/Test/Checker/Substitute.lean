@@ -53,8 +53,6 @@ end
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Relay
 
-set_option maxRecDepth 8000
-
 private abbrev S := protocolSig
 private abbrev Pat := S.GTermPattern
 
@@ -398,20 +396,17 @@ section EndToEnd
 open Tamalean.Examples.DH
 open Tamalean.Test.Reuse.Lemmas
 
-set_option maxHeartbeats 1000000 in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   refute_enter
   guard_plan_lacks "rewriteFact" "rewriteObserved"
   certify_leaf
 
-set_option maxHeartbeats 1000000 in
 set_option tamalean.certifySubstitution false in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   refute_enter
   guard_plan_steps "rewriteFact"
   certify_leaf
 
-set_option maxHeartbeats 1000000 in
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 44 nodes, 14 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
@@ -420,7 +415,6 @@ info: certify: plan of 44 nodes, 14 leaves, all closed in Lean's context, 0 eage
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   certify
 
-set_option maxHeartbeats 1000000 in
 set_option tamalean.certifyStats true in
 set_option tamalean.certifySubstitution false in
 /--

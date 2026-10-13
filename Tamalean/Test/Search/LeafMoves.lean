@@ -356,10 +356,6 @@ namespace Tamalean.Test.Search.LeafMoves.Minimal
 
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 
--- The search and the leaves read the steps, nodes, through their expansion, which is computed at
--- every reading (about 240000 heartbeats, against 140000 when the steps were recorded loosely).
-set_option maxHeartbeats 400000 in
-set_option maxRecDepth 8000 in
 /-- `Honest(C)` is observed at the step that logs `Secret(A, B, s)`.  That step is a `b2Send`
 or an `a2Receive`, which log `Honest` of both agents: `C` is `A` or `B`.  `solveAction` on
 `Honest(C)` at the step, a node, has a case for each of the two `Honest` actions of the node,

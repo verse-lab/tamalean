@@ -72,7 +72,6 @@ def table : PosTable protocolSig PC :=
    ((Fact.St_Bob_2, 5), .eph),
    ((Fact.St_Bob_2, 6), .poss)]
 
-set_option maxRecDepth 100000 in
 /-- **The cover check**, over every rule of the model, attacker rules included. -/
 theorem table_valid : coverCheck (domain view) names table baseRegistry.rules = true := by
   decide

@@ -143,7 +143,6 @@ constraints: (#10, 0) ~~> (#9, 0); isFresh(xor(pair(~?5, ~?6), ~?7)); (∃#1. K(
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   certify
@@ -236,7 +235,6 @@ constraints: (∃#1. K(?2) @ #1)
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 open MinimalPSK in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify_all_traces
@@ -303,7 +301,6 @@ constraints: (∀#3. (#0 ≮ #3 ∨ #3 ≮ #2)); (∀#1. ¬KU(~?0) @ #1)
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 open MinimalPSK in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
@@ -338,7 +335,6 @@ constraints: (∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1); (∀?3. (
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 open MinimalPSK in
 example :
     tamarinProperty
@@ -355,7 +351,6 @@ example :
 error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: open the witness of (∃#1. K(?0) @ #1)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   refute_enter
@@ -412,7 +407,6 @@ error: close_suffix: the saturation suffix did not reach a contradiction here; t
 -/
 #guard_msgs in
 set_option maxHeartbeats 1000000 in
-set_option maxRecDepth 8000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   refute_enter
@@ -441,7 +435,6 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 constraints: (∀#1. ¬K(?0) @ #1)
 -/
 #guard_msgs in
-set_option maxRecDepth 8000 in
 open MinimalPSK in
 example : ModuloTheory.HoldsNonRedundant MinimalPSK.registry
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by

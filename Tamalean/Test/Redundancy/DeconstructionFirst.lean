@@ -273,13 +273,11 @@ echoed ciphertext comes before the echo. -/
 private abbrev kuBeforeEcho : TraceFormula S :=
   tamarinFormula All m k #i #j. KU(senc(m, k)) @ #i & Echoed(senc(m, k)) @ #j ==> #i < #j
 
-set_option maxRecDepth 8000 in
 /-- **Over non-redundant traces the `KU` of an echoed ciphertext comes before the echo**, as
 Tamarin 1.10.0 verifies (`simplify`, then "by contradiction /* from formulas */"). -/
 theorem ku_before_echo : ModuloTheory.HoldsNonRedundant registry kuBeforeEcho := by
   certify
 
-set_option maxRecDepth 8000 in
 /-- The search's plan, `solveAction [kuUnique]`: the echo's step consumed `In`, which `isend`
 produced from the attacker's `KU`, logged before `isend` (the step's premises are exploited when
 its node is added), and that `KU` is the lemma's, so the lemma's comes before the echo.

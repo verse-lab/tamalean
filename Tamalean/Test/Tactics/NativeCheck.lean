@@ -26,7 +26,6 @@ warning: tamalean.nativeCheck: this proof relies on the Lean compiler (developme
 -/
 #guard_msgs in
 set_option tamalean.nativeCheck true in
-set_option maxRecDepth 8000 in
 /-- Full nonce secrecy, the plan checked by compiled code. -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
@@ -37,7 +36,6 @@ warning: tamalean.nativeCheck: this proof relies on the Lean compiler (developme
 -/
 #guard_msgs in
 set_option tamalean.nativeCheck true in
-set_option maxRecDepth 8000 in
 /-- A step tactic's closing plan goes the same way. -/
 example :
     tamarinProperty

@@ -35,7 +35,6 @@ private abbrev S := protocolSig
 
 /-! ## A lemma that mentions `KU` -/
 
-set_option maxRecDepth 8000 in
 /-- A first-message payload the attacker knows as a pair: he built it from the nonce, or took it
 out of an initiator's first message.  Over every trace of the registry's attacker, modulo the
 equations. -/
@@ -45,7 +44,6 @@ theorem first_payload_pair :
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
 
-set_option maxRecDepth 8000 in
 /-- The same over every normalized trace (`TraceFormula.Holds`). -/
 theorem first_payload_pair_normalized :
     (tamarinFormula
@@ -54,7 +52,6 @@ theorem first_payload_pair_normalized :
       TraceFormula S).Holds registry := by
   certify_all_traces
 
-set_option maxRecDepth 8000 in
 /-- A lemma the bridge to non-redundant traces applies to is proved over every trace all the
 same, without it.  It is stated against the full attacker, as `tamarinProperty` states a lemma:
 the tactic takes it to the registry's attacker through the bridge from the full one. -/

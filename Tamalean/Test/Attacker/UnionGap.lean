@@ -306,7 +306,6 @@ error: certify: unverifiable: KU(~?0) at #2 was solved by the case "R outputs it
 attack extraction: no trace could be built from this leaf: KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
 -/
 #guard_msgs (substring := true) in
-set_option maxRecDepth 8000 in
 example : Lemmas.secret_s := by
   certify
 

@@ -30,8 +30,6 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minima
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive
 
-set_option maxRecDepth 8000
-
 /-!
 ## 0. A plan, by hand and by `check`
 
