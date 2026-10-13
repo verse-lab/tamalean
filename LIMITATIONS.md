@@ -450,17 +450,41 @@ empty constraint system. The counterpart here is a table of checked plans
 (`Sources/SourceCases.lean`): an entry is a plan run on the bare goal, the open
 leaves the plan checker returns are its cases, and one theorem covers every
 entry of every model at every use of its goal (`SourceEntry.covers`; over every
-trace `SourceEntry.covers_all`). What exists is the checker and proof side, on
-entries written by hand (`Test/Sources/SourceCases.lean`). Not there yet:
+trace `SourceEntry.covers_all`). A model's table is computed by an untrusted
+unfolding of each bare goal (`Search/SourceUnfold.lean`) and emitted with its
+certificate by the commands `source_table` (with the model's criteria) and
+`source_table_all_traces` (`Tactics/SourceTables.lean`,
+`Test/Sources/SourceTables.lean`): the kernel evaluates the plan checker on each
+entry, and each contradictory leaf is a theorem proved in Lean's context. Not
+there yet:
 
-- nothing computes a model's table, and the frontend emits none; `certify` and
-  `certify_all_traces` read one a model registers (`DefaultSourceTable`,
-  `DefaultSourceTableUnderCriteria`, with `CertifiedSourceTable`,
-  `CertifiedSourceTableOn`), but the search does not propose `solveAction` for a
-  `KU` goal, so a table changes a plan only where the search takes that move;
+- the frontend registers a model's two tables (`emitSourceTables`:
+  `DefaultSourceTableUnderCriteria` and `DefaultSourceTable`, with their
+  certificates) only where it gives the model no default sources and the
+  command does not refuse it; no table refines or replaces a source family, and
+  a model with default sources is searched as before. `certify` and
+  `certify_all_traces` read the tables, and the search solves a `KU` goal an
+  entry applies to by `solveAction` (`originMove?`), logging a `KU` in a state
+  first (`tableKuLog?`); on the chain models the plans shrink (`chain_aenc`'s
+  `secret`: 77 nodes to 27) and no verdict changes. `check`, `rclose` and the
+  step tactics read no table;
+- the unfolding solves a premise with one producer through at most 4 edges
+  (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
+  the path from the sending step (a loop breaker, as in Tamarin); the bounded
+  search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`);
 - a contradictory leaf of an entry's plan is an obligation of the entry's
-  certificate (`SourceEntry.CheckedOn`), closed in Lean's context per model; a
-  leaf the automation does not close has to be kept as a case;
+  certificate (`SourceEntry.CheckedOn`); a leaf the search judges contradictory
+  that `omega` and `grind` do not close is emitted as a case, which is sound and
+  useless, and the command reports it (none on the four models of the test);
+- no table over a theory that is no destructor layer over free constructors
+  (Diffie–Hellman, xor, multiset union): its own deconstruction rules multiply
+  the chains up to the search's bound on their steps, and the command refuses
+  such a registry;
+- only `KU` goals have entries, of a constructor application or of a fresh
+  name: none for a protocol fact (a premise with one producer is solved inside
+  an entry, through a bounded number of edges) and none for a destructor;
+- a case keeps its equations as constraints, where Tamarin applies the case's
+  substitution;
 - an entry applies where its goal's constraints occur in the context as they
   are, renamed; the goal of a fresh name, `isFresh` of the query, is found as a
   sort condition or through a step that consumes `Fr` of it, where only `fr`
@@ -1302,7 +1326,9 @@ What does not exist:
   discharges that leaf: the sort closer reads a sort on a term that is no atom, and a head that
   an equation cannot have. The search judges it closed (`Search.sortConflict`), and Lean's
   automation closes it, where the translation lemma `Leaf.isFresh_isConst` says that no
-  term is both (§4.1);
+  term is both (§4.1). The same judgement reads a term sorted fresh that the context's
+  definitions make a public constant, as where a chain ends at a constant of a message and
+  the goal is a fresh name;
 - the cost in the kernel of the chain on terms is measured, and not yet reduced: a
   context holds about eighteen constraints for a chain of one step, every reduction
   scans the context, and the plan of the first model (16 nodes) takes six times as

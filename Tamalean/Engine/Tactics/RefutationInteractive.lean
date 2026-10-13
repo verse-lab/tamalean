@@ -265,6 +265,21 @@ def seedWithClause (lemmasStx? : Option Syntax) : TacticM Unit := do
     elabLemmas registry lemmasStx?
   seedLemmasCore lemmasExpr
 
+/-- Fold `List.forall_mem_cons` from the right to package the proofs `pfs[i] : P elems[i]` into
+the membership form `∀ x ∈ elems, P x`, for a predicate `P` over `ty` and the literal list of
+`elems`. -/
+def mkMemForallOf (ty P : Expr) (elems pfs : Array Expr) : MetaM Expr := do
+  let mut acc ← mkAppOptM ``List.forall_mem_nil #[some ty, some P]
+  let mut tailList ← mkListLit ty []
+  for i in [0:elems.size] do
+    let idx := elems.size - 1 - i
+    let hd := elems[idx]!
+    let pair ← mkAppM ``And.intro #[pfs[idx]!, acc]
+    let iff ← mkAppOptM ``List.forall_mem_cons #[some ty, some P, some hd, some tailList]
+    acc ← mkAppM ``Iff.mpr #[iff, pair]
+    tailList ← mkAppM ``List.cons #[hd, tailList]
+  return acc
+
 /-- Fold `List.forall_mem_cons` from the right to package per-successor proofs
 `pfs[i] : CtxRealized registry dt litCtxs[i] → False` into the membership form
 `∀ ctx' ∈ litCtxs, CtxRealized registry dt ctx' → False` that
@@ -275,16 +290,7 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
     mkLambdaFVars #[l]
       (← mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, l])
         (mkConst ``False))
-  let mut acc ← mkAppOptM ``List.forall_mem_nil #[some ctxTy, some P]
-  let mut tailList ← mkListLit ctxTy []
-  for i in [0:litCtxs.size] do
-    let idx := litCtxs.size - 1 - i
-    let hd := litCtxs[idx]!
-    let pair ← mkAppM ``And.intro #[pfs[idx]!, acc]
-    let iff ← mkAppOptM ``List.forall_mem_cons #[some ctxTy, some P, some hd, some tailList]
-    acc ← mkAppM ``Iff.mpr #[iff, pair]
-    tailList ← mkAppM ``List.cons #[hd, tailList]
-  return acc
+  mkMemForallOf ctxTy P litCtxs pfs
 
 /-- The development mode's proof of `chk = true`, for `chk` the decision of the check of a plan
 (`checkLeafPlan … = some leaves`) (`tamalean.nativeCheck`): compiled code
@@ -373,12 +379,13 @@ constructor term. -/
 
 private def natE (n : Nat) : Expr := mkNatLit n
 
-private def listE (ty : Expr) (es : List Expr) : Expr :=
+/-- A literal list of the terms `es`, of elements of type `ty`. -/
+def listE (ty : Expr) (es : List Expr) : Expr :=
   es.foldr (fun e acc => mkAppN (mkConst ``List.cons [Level.zero]) #[ty, e, acc])
     (mkApp (mkConst ``List.nil [Level.zero]) ty)
 
 /-- Symbol tables, resolved once per index and cached. -/
-private structure SymCtx where
+structure SymCtx where
   tacticName : String
   sig : Expr
   actionSig : Expr
@@ -413,7 +420,8 @@ private partial def termE (sc : SymCtx) : Checker.TermD → MetaM Expr
       return mkAppN (mkConst ``GTerm.func)
         #[sc.tsig, fE, listE (mkApp (mkConst ``GTerm) sc.tsig) asE]
 
-private partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
+/-- A term pattern the search returns, rebuilt as a literal term. -/
+partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
   | .metaVar n => return mkAppN (mkConst ``GTermPattern.metaVar) #[sc.tsig, termIdE n]
   | .concrete t => do
       return mkAppN (mkConst ``GTermPattern.concrete) #[sc.tsig, ← termE sc t]
@@ -597,7 +605,8 @@ private def leafHintE : LeafHint → Expr
   | .lean => mkConst ``LeafHint.lean
   | .closer c => mkApp (mkConst ``LeafHint.closer) (namedCloserE c)
 
-private partial def leafPlanE (sc : SymCtx) : Checker.LeafPlanD → MetaM Expr
+/-- A plan with explicit leaves the search returns, rebuilt as a literal term. -/
+partial def leafPlanE (sc : SymCtx) : Checker.LeafPlanD → MetaM Expr
   | .leaf h => return mkApp2 (mkConst ``LeafPlan.leaf) sc.sig (leafHintE h)
   | .reduce r cases => do
       let cs ← cases.mapM (leafPlanE sc)
@@ -607,7 +616,7 @@ private partial def leafPlanE (sc : SymCtx) : Checker.LeafPlanD → MetaM Expr
 /-- The constraints `cs` that `keep` keeps, as a literal list, with the proof that it is a
 sublist of the literal list of `cs` (`List.Sublist`, built constructor by constructor, so the
 kernel checks it by matching). -/
-private def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × Expr) := do
+def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × Expr) := do
   let mut sub := mkApp (mkConst ``List.nil [Level.zero]) cTy
   let mut full := mkApp (mkConst ``List.nil [Level.zero]) cTy
   let mut pf := mkApp (mkConst ``List.Sublist.slnil [Level.zero]) cTy
@@ -623,7 +632,7 @@ private def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (E
 
 /-- The symbol tables of `registry`, for rebuilding what the search returns; `tacticName` names
 the tactic in errors. -/
-private def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
+def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
   let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
   let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
   return {
@@ -636,7 +645,7 @@ private def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx 
 
 /-- A constraint the search returns, rebuilt as a literal term; the rule of a `ruleAt` or of a
 node is resolved in the registry's rule list. -/
-private def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
+def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM Expr
   | .formula φ => do return mkAppN (mkConst ``Constraint.formula) #[sc.sig, ← fmlE sc φ]
   | .frPremise n s => do
       return mkAppN (mkConst ``Constraint.frPremise) #[sc.sig, ← patE sc n, timeE s]
@@ -700,19 +709,19 @@ def kernelAccepts (e : Expr) : MetaM (Bool × Nat) := do
 /-- What the kernel checks a plan with (`leafPlanProof`): the registry's evidence `E`, the criteria
 `R` the leaf was entered over (no criteria over every trace) with their evidence `ev`, and the data
 the checker reads from them, `D`. -/
-private structure CheckerArgs where
+structure CheckerArgs where
   E : Expr
   R : Expr
   ev : Expr
   D : Expr
 
-/-- The `CheckerArgs` of a leaf entered over the traces of `criteria?` (`leafPlanProof`). -/
-private def checkerArgs (sig registry : Expr) (criteria? : Option (Expr × FVarId)) :
-    MetaM CheckerArgs := do
+/-- The `CheckerArgs` of a leaf entered over the traces the criteria `criteria?` keep
+(`leafPlanProof`); `none`: over every trace. -/
+def checkerArgs (sig registry : Expr) (criteria? : Option Expr) : MetaM CheckerArgs := do
   -- the registry's evidence, which the checker reads (`RegistryEvidence`)
   let E ← synthInstance (← mkAppM ``RegistryEvidence #[registry])
   let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
-  let R := (criteria?.map (·.1)).getD noCriteria
+  let R := criteria?.getD noCriteria
   let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   return { E, R, ev, D }
@@ -864,7 +873,7 @@ trace (`certify_all_traces`), checked with the data of no criteria, through
 def leafPlanProof (tactic : String) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (refsExpr : Expr) (data : Search.LeafPlanData)
     (allowNative : Bool := true) : TacticM (Expr × Array LeafGoal) := do
-  let A ← checkerArgs sig registry criteria?
+  let A ← checkerArgs sig registry (criteria?.map (·.1))
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
   let proof ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? refsExpr A data.plan obs
@@ -909,7 +918,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     TacticM Search.LeafPlanData := do
   let criteria? ← if overEveryTrace then pure none
     else pure (some (← recoverNonRedundantHyp))
-  let A ← checkerArgs sig registry criteria?
+  let A ← checkerArgs sig registry (criteria?.map (·.1))
   let A ← match table? with
     | some (T, _) => pure { A with D := ← mkAppM ``CriteriaData.withTable #[A.D, T] }
     | none => pure A

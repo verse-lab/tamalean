@@ -23,7 +23,9 @@ redundancy criteria and its default sources: for a model without an equational b
 whose registry checks pass, the sources derived from the registry (`emitDerivedSources`); for a
 model over multiset union, the sources of the exposure analysis (`emitExposureSources`).  For
 any other registry it records why as a `SourcesDiagnostic` instance, and logs it only under
-`set_option tamalean.sourcesInfo true`, so a build stays quiet.  Every model that meets them also
+`set_option tamalean.sourcesInfo true`, so a build stays quiet; and where the registry's theory
+is a destructor layer over free constructors, it registers the model's two source tables, with
+its criteria and over every trace (`emitSourceTables`).  Every model that meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
 a `FullAttackerDiagnostic` instance.  The model's lemmas are stated against that attacker, by
@@ -1289,14 +1291,44 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
           "    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ destructors _ _)")
   | _ => pure ()
 
+/-- **The model's source tables**, for a registry the frontend gives no default sources: the
+table computed with its redundancy criteria and the table over every trace (`source_table`,
+`source_table_all_traces`), each registered with its certificate
+(`DefaultSourceTableUnderCriteria` with `CertifiedSourceTableOn`, `DefaultSourceTable` with
+`CertifiedSourceTable`, from the entries' certificates by `SourceEntry.tableCoversOn`).  `certify`
+and `certify_all_traces` read them.  None over a theory that is no destructor layer over free
+constructors (an equational builtin, or ground equations), which the command refuses, and none
+where the proof library, which states the certificates, is not loaded. -/
+def emitSourceTables (registry : String) : CommandElabM Unit := do
+  let env ← getEnv
+  unless env.contains `Tamalean.Core.Refutation.Checker.SourceEntry.tableCoversOn &&
+      env.contains `Tamalean.Core.Refutation.Interactive.sourceTableStx do return
+  let structural ← liftTermElabM do
+    kernelBool? (← elabGenerated s!"{registry}.theory.constructorStructural")
+  unless structural == some true do return
+  let ns := "Tamalean.Core.Refutation.Checker"
+  let T := s!"{registry}_sourceTable"
+  let TAll := s!"{registry}_sourceTableAll"
+  let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
+  emitCmd s!"source_table {T} for {registry}"
+  emitCmd s!"source_table_all_traces {TAll} for {registry}"
+  emitCmd s!"instance : {ns}.DefaultSourceTableUnderCriteria {registry} := ⟨{T}⟩"
+  emitCmd (s!"instance : {ns}.CertifiedSourceTableOn {registry} {R}.NonRedundant {T} :=\n" ++
+    s!"  ⟨{ns}.SourceEntry.tableCoversOn {registry} [] {R} (by simp) (by simp) {T}.checked⟩")
+  emitCmd s!"instance : {ns}.DefaultSourceTable {registry} := ⟨{TAll}⟩"
+  emitCmd (s!"instance : {ns}.CertifiedSourceTable {registry} {TAll} :=\n" ++
+    s!"  ⟨{ns}.SourceEntry.tableCoversOn_all {registry} [] (by simp) (by simp) {TAll}.checked⟩")
+
 /-- **No derived sources for `registry`**, since `why`: register the reason as the registry's
-`SourcesDiagnostic`, for `certify`'s reports, and log it if `tamalean.sourcesInfo` is set. -/
+`SourcesDiagnostic`, for `certify`'s reports, and log it if `tamalean.sourcesInfo` is set; and
+the model's source tables, where it can have them (`emitSourceTables`). -/
 def noDerivedSources (registry why : String) : CommandElabM Unit := do
   emitCmd s!"instance : Tamalean.Core.SourcesDiagnostic {registry} := ⟨{why.quote}⟩"
   if tamalean.sourcesInfo.get (← getOptions) then
     logInfo m!"tamarin_theory: no derived `DefaultSources` for `{registry}`, since {why}. \
       `certify` falls back to the raw sources unless sources are given with `using` or by an \
       instance."
+  emitSourceTables registry
 
 /-- Why a model over an equational builtin gets no derived sources: the derivation reads every
 `KD` fact as a deconstruction of an output by a destructor equation, which the builtin's

@@ -76,6 +76,7 @@ import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.SearchGoals
 import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Engine.Search.SolvedForm
+import Tamalean.Engine.Search.SourceUnfold
 import Tamalean.Engine.Search.WitnessDiagnosis
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Syntax.Deconstruction
@@ -89,6 +90,7 @@ import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Tactics.RefutationTactic
 import Tamalean.Engine.Tactics.RefutationVisualize
+import Tamalean.Engine.Tactics.SourceTables
 import Tamalean.Engine.Tactics.WitnessTactic
 import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Theory.BagCount

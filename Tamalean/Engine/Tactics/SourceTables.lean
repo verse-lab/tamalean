@@ -1,0 +1,364 @@
+import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Engine.Search.SourceUnfold
+
+/-!
+# A model's source table, with its certificate
+
+Tamarin precomputes a model's sources once.  The commands here do the same for a registry: they
+compute the model's table of checked plans and emit it, with the certificate of every entry, as
+declarations.
+
+* `source_table T for registry` computes the table with the registry's redundancy criteria
+  (`HasRedundancyCriteria`), certified over the traces they keep;
+* `source_table_all_traces T for registry` computes it with the data of no criteria, certified
+  over every trace.
+
+**What runs where.**  The unfolding (`Search.unfoldTableData`) runs compiled, in the elaborator,
+with the fuel and the premise depth of the options `tamalean.sourceTableFuel` (default `0`) and
+`tamalean.sourceTableDepth` (default `4`), and hands over signature-independent data, as the search hands over a plan to `certify`.  The
+command rebuilds each entry as a literal term and emits:
+
+* `T.entry<k>`, the entry (`SourceEntry`), a definition;
+* `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
+  goal, plan and leaves, proved by reflexivity: the kernel evaluates the checker;
+* `T.entry<k>_closed<j>`, one theorem per closed leaf: no valuation realizes it on a valid trace
+  (one the criteria keep), proved in Lean's context as `certify` proves a plan's leaves
+  (`Leaf.closeLeaf`), on the part of the leaf the search says its contradiction is in;
+* `T.entry<k>_checked`, the entry's certificate (`SourceEntry.CheckedOn`), from these;
+* `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
+  hypothesis of `tableCasesAt?_covers`.
+
+**A leaf Lean's automation does not close.**  The search judges a leaf closed by a test of its
+own, which nothing checks.  A leaf it judges closed that `omega` and `grind` do not close is
+emitted **open**: it is a case of the entry, which is sound, and useless.  The command reports
+every such leaf, with the test that judged it closed.  Nothing is assumed.
+
+**Where it declines.**  The unfolding ends because a chain ends or waits at a message variable.
+Over a theory that is no destructor layer over free constructors (`GTheory.constructorStructural`
+is false: an equational builtin), the theory's own deconstruction rules apply to any term it
+does not tell apart, the chains multiply up to the search's bound, and the table is too large to
+use.  The command refuses such a registry.
+
+`certify` and `certify_all_traces` read a table registered as a model's default
+(`DefaultSourceTableUnderCriteria`, `DefaultSourceTable`, with their certificates
+`CertifiedSourceTableOn`, `CertifiedSourceTable`, from `T.checked` by `SourceEntry.tableCoversOn`).
+-/
+
+/-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
+commands that emit a source table log, per entry, its cases, its closed leaves proved and those
+emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
+the command's total.  The kernel then checks every declaration before the next is made
+(`Elab.async` off inside the command), so the times include its checks of the leaves' theorems. -/
+register_option tamalean.sourceTableStats : Bool := {
+  defValue := false
+  descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
+    kernel's plan check and of the closed leaves' proofs (measurements only)"
+}
+
+/-- **The fuel of the search that drops a branch** when a table is computed
+(`Search.dropOrKeep`): with `0`, the default, the search takes only the steps that cost none
+(`Memo.freeStep`).  On the models tried more fuel dropped nothing more, and only cost time. -/
+register_option tamalean.sourceTableFuel : Nat := {
+  defValue := 0
+  descr := "the fuel of the search that drops a branch of a source table's entry (default 0: \
+    only the steps that cost no fuel)"
+}
+
+/-- **The premise depth** when a table is computed: the protocol-fact premises with at most one
+producer are solved through at most this many edges from the receiving step
+(`Search.singleProducerMove?`).  Default `4`. -/
+register_option tamalean.sourceTableDepth : Nat := {
+  defValue := 4
+  descr := "how many edges from the receiving step the protocol-fact premises with at most one \
+    producer are solved through, when a source table is computed (default 4)"
+}
+
+namespace Tamalean.Core.Refutation.Interactive
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
+
+private unsafe def evalTableImpl (e : Expr) : MetaM (Except String (List Search.EntryData)) := do
+  evalExpr (Except String (List Search.EntryData))
+    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[mkConst ``Search.EntryData]]) e
+
+@[implemented_by evalTableImpl]
+private def evalTable (_e : Expr) : MetaM (Except String (List Search.EntryData)) :=
+  return .error "not evaluated"
+
+/-- What the commands know of the registry a table is for: the signature, the registry, what the
+kernel checks a plan with (`CheckerArgs`), the criteria the table is certified over (`none`: over
+every trace), and the set of traces the certificate is over, as a predicate. -/
+private structure TableArgs where
+  sig : Expr
+  registry : Expr
+  A : CheckerArgs
+  criteria? : Option Expr
+  NR : Expr
+
+/-- The proof that no valuation realizes the leaf `cs` on a valid trace (one the criteria keep),
+closed over the trace and its hypotheses: `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
+(R.NonRedundant dt →) CtxRealized registry dt leaf → False`, with its statement; `none` if
+`omega` and `grind` do not close the leaf.  The leaf is closed on the part `keep` keeps of it
+(`Search.leafKeep`), lifted to the leaf by `Leaf.ctxRealized_sublist`, as `certify` closes a
+plan's leaves (`Leaf.closeLeaf`). -/
+private def closedLeafProof? (T : TableArgs) (cache : Leaf.Cache) (cs : List Expr)
+    (keep : List Bool) : TermElabM (Option (Expr × Expr)) := do
+  let cTy := mkApp (mkConst ``Constraint) T.sig
+  let leaf := listE cTy cs
+  -- the trace and its hypotheses are the proof library's, so they are named by their literal names
+  let dtTy ← mkAppM `Tamalean.Core.GDetailedTrace #[T.sig]
+  withLocalDeclD `dt dtTy fun dt => do
+  withLocalDeclD `htr
+    (← mkAppM `Tamalean.Core.GRuleRegistry.DetailedTraces #[T.registry, dt]) fun htr => do
+  withLocalDeclD `hfu (← mkAppM `Tamalean.Core.GDetailedTrace.FreshUnique #[dt]) fun hfu => do
+  let over (k : Array Expr → TermElabM (Option (Expr × Expr))) :
+      TermElabM (Option (Expr × Expr)) :=
+    match T.criteria? with
+    | some R => do
+        withLocalDeclD `hnonredundant
+          (← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R, dt]) fun hn => k #[hn]
+    | none => k #[]
+  over fun hns => do
+    let realized := fun (l : Expr) =>
+      mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[T.sig, T.registry, dt, l]
+    let (part, hpart?) ← if keep.all id then pure (leaf, none) else do
+      let (sub, pf) ← sublistE cTy cs keep
+      pure (sub, some pf)
+    let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized part) (mkConst ``False))
+    let closed ← IO.mkRef false
+    discard <| Tactic.run m.mvarId! do
+      if let .closed ← Leaf.closeLeaf cache m.mvarId! then closed.set true
+      setGoals []
+    unless ← closed.get do return none
+    let proof ← instantiateMVars m
+    let proof ← match hpart? with
+      | none => pure proof
+      | some hpart =>
+          withLocalDeclD `h (realized leaf) fun h => do
+            mkLambdaFVars #[h] (mkApp proof (mkAppN
+              (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+              #[T.sig, T.registry, dt, part, leaf, hpart, h]))
+    let xs := #[dt, htr, hfu] ++ hns
+    let stmt ← mkForallFVars xs (← mkArrow (realized leaf) (mkConst ``False))
+    return some (stmt, ← mkLambdaFVars xs proof)
+
+/-- What the command says of one entry (`tamalean.sourceTableStats`). -/
+private structure EntryStats where
+  text : String
+  nodes : Nat
+  cases : Nat
+  proved : Nat
+  /-- The leaves emitted open, each with its position among the entry's leaves and the test that
+  judged it closed. -/
+  opened : List (Nat × String)
+  kernelMs : Nat
+  leavesMs : Nat
+
+/-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
+`name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
+automation does not close it, emitted open; then the entry, the plan checker's verdict on it
+(`name_checks`, which the kernel evaluates), and the certificate from these. -/
+private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name : Name)
+    (d : Search.EntryData) : TermElabM EntryStats := do
+  let sig := T.sig
+  let cTy := mkApp (mkConst ``Constraint) sig
+  let ctxTy := mkApp (mkConst ``Ctx) sig
+  let suffixed := fun (s : String) => name.appendAfter s
+  let goalE := listE cTy (← d.goal.mapM fun c => constraintE sc T.registry c)
+  let planE ← leafPlanE sc d.plan
+  -- the closed leaves, in Lean's context
+  let t₀ ← IO.monoMsNow
+  let mut leaves : Array (Expr × Bool) := #[]
+  let mut closedThms : Array (Expr × Name) := #[]
+  let mut opened : Array (Nat × String) := #[]
+  for cs in d.leaves, reason in d.reasons, keep in d.keep, k in [0:d.leaves.length] do
+    let cs ← cs.mapM fun c => constraintE sc T.registry c
+    let leaf := listE cTy cs
+    match reason with
+    | none => leaves := leaves.push (leaf, false)
+    | some c =>
+        let thm := suffixed s!"_closed{closedThms.size}"
+        match ← withDeclNameForAuxNaming thm (closedLeafProof? T cache cs keep) with
+        | some (type, value) =>
+            addDecl (.thmDecl { name := thm, levelParams := [], type, value })
+            leaves := leaves.push (leaf, true)
+            closedThms := closedThms.push (leaf, thm)
+        | none =>
+            leaves := leaves.push (leaf, false)
+            opened := opened.push (k, c.name)
+  let t₁ ← IO.monoMsNow
+  -- the entry
+  let pairTy := mkApp2 (mkConst ``Prod [0, 0]) ctxTy (mkConst ``Bool)
+  let leavesE := listE pairTy <| leaves.toList.map fun (l, b) =>
+    mkApp4 (mkConst ``Prod.mk [0, 0]) ctxTy (mkConst ``Bool) l (toExpr b)
+  let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sig
+  let guardE ← match d.fresh with
+    | some q => pure (mkApp2 (mkConst ``honestFreshGuard) sig (← patE sc q))
+    | none =>
+        pure (.lam `θ (← mkArrow (mkConst ``TermMetaId) patTy)
+          (.lam `ctx ctxTy (mkConst ``Bool.true) .default) .default)
+  let entryTy := mkApp (mkConst ``SourceEntry) sig
+  addAndCompile (.defnDecl {
+    name, levelParams := [], type := entryTy
+    value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE]
+    hints := .abbrev, safety := .safe })
+  let entry := mkConst name
+  -- the plan checker's verdict, on the literal goal, plan and leaves: the kernel evaluates it
+  let refs := mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[T.registry])
+  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, refs, T.A.D, goalE, planE]
+  let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
+    (listE ctxTy (leaves.toList.map (·.1)))
+  let checks := suffixed "_checks"
+  let t₂ ← IO.monoMsNow
+  try
+    withOptions (fun o => Elab.async.set (maxHeartbeats.set o 0) false) <|
+      addDecl (.thmDecl { name := checks, levelParams := [], type := ← mkEq lhs rhs
+                          value := ← mkEqRefl rhs })
+  catch e =>
+    throwError "source_table: the kernel does not confirm the plan of the entry of {d.text} \
+      (`checkLeafPlan` does not return the leaves the unfolding gives); this is a bug of the \
+      unfolding\n{e.toMessageData}"
+  let t₃ ← IO.monoMsNow
+  -- the certificate
+  let certName := `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn
+  let partial_ := mkAppN (mkConst (certName ++ `mk))
+    #[sig, T.registry, T.A.E, refs, T.A.D, T.NR, entry, mkConst checks]
+  let .forallE _ closedTy _ _ ← whnf (← inferType partial_)
+    | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
+  let closedPf ← forallBoundedTelescope closedTy (some 5) fun xs _ => do
+    let #[l, hl, dt, hv, hn] := xs
+      | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.closed`"
+    let htr ← mkAppM ``And.left #[hv]
+    let hfu ← mkAppM ``And.right #[hv]
+    let pfs := closedThms.map fun (_, thm) =>
+      mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
+    let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
+    mkLambdaFVars xs (mkApp2 all l hl)
+  addDecl (.thmDecl {
+    name := suffixed "_checked", levelParams := []
+    type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, refs, T.A.D, T.NR, entry]
+    value := mkApp partial_ closedPf })
+  return { text := d.text, nodes := d.nodes
+           cases := (leaves.filter (!·.2)).size - opened.size
+           proved := closedThms.size, opened := opened.toList
+           kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
+
+/-- **The commands' core**: compute the table of `registry` and emit it as `name`, with its
+certificates (see the header); with `overEveryTrace`, computed with the data of no criteria and
+certified over every trace. -/
+def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool) :
+    CommandElabM Unit := do
+  let t₀ ← IO.monoMsNow
+  -- for the measurements every declaration is checked by the kernel before the next is made, so
+  -- that the times are of the whole work
+  let measured := tamalean.sourceTableStats.get (← getOptions)
+  let sync := fun (o : Options) => if measured then Elab.async.set o false else o
+  let stats ← liftTermElabM <| withOptions sync do
+    let registry ← instantiateMVars (← Term.elabTerm registryStx none)
+    let regTy ← whnfR (← inferType registry)
+    unless regTy.isAppOfArity ``GRuleRegistry 1 do
+      throwError "source_table: expected a registry (`GRuleRegistry`), got{indentExpr registry}\n\
+        of type{indentExpr regTy}"
+    let sig := regTy.appArg!
+    unless (← getEnv).contains `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn do
+      throwError "source_table: the certificate of a table entry (`SourceEntry.CheckedOn`) is \
+        not imported (`import Tamalean.Core`)"
+    -- no table over a theory with deconstruction rules of its own
+    let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+    let structural ← kernelWhnf (mkApp2 (mkConst ``GTheory.constructorStructural) sig theory)
+    unless structural.isConstOf ``Bool.true do
+      throwError "source_table: no table for this registry: its theory is no destructor layer \
+        over free constructors (`GTheory.constructorStructural` is false), as with an \
+        equational builtin.  The deconstruction rules such a theory brings apply to every term \
+        it does not tell apart, so the chains of an entry multiply up to the search's bound on \
+        their steps, and the table is too large to use."
+    let criteria? ← if overEveryTrace then pure none else do
+      let R ← try
+          mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
+        catch _ =>
+          throwError "source_table: the registry has no redundancy criteria \
+            (`HasRedundancyCriteria`); `source_table_all_traces` computes its table over every \
+            trace"
+      pure (some R)
+    let A ← checkerArgs sig registry criteria?
+    let NR ← match criteria? with
+      | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+      | none => do
+          let dtTy ← mkAppM `Tamalean.Core.GDetailedTrace #[sig]
+          pure (.lam `dt dtTy (mkConst ``True) .default)
+    let T : TableArgs := { sig, registry, A, criteria?, NR }
+    -- the unfolding runs compiled, here in the elaborator
+    let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
+        #[registry, ← withTheoryLeaves registry A.D,
+          mkNatLit (tamalean.sourceTableFuel.get (← getOptions)),
+          mkNatLit (tamalean.sourceTableDepth.get (← getOptions))]) with
+      | .ok t => pure t
+      | .error e => throwError "source_table: {e}"
+    let sc ← mkSymCtx "source_table" sig registry
+    let cache ← Leaf.Cache.new
+    let mut stats : Array EntryStats := #[]
+    for d in table, k in [0:table.length] do
+      stats := stats.push (← emitEntry T sc cache (name ++ Name.mkSimple s!"entry{k}") d)
+    -- the table, and the certificate of each of its entries
+    let entryTy := mkApp (mkConst ``SourceEntry) sig
+    let entries := (Array.range table.length).map fun k =>
+      mkConst (name ++ Name.mkSimple s!"entry{k}")
+    addAndCompile (.defnDecl {
+      name, levelParams := [], type := mkApp (mkConst ``List [0]) entryTy
+      value := listE entryTy entries.toList, hints := .abbrev, safety := .safe })
+    let refs := mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[registry])
+    let P ← withLocalDeclD `e entryTy fun e => do
+      mkLambdaFVars #[e]
+        (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn)
+          #[sig, registry, A.E, refs, A.D, NR, e])
+    let all ← mkMemForallOf entryTy P entries
+      ((Array.range table.length).map fun k =>
+        mkConst (name ++ Name.mkSimple s!"entry{k}_checked"))
+    addDecl (.thmDecl {
+      name := name ++ `checked, levelParams := []
+      type := ← withLocalDeclD `e entryTy fun e => do
+        let mem ← mkAppM ``Membership.mem #[mkConst name, e]
+        mkForallFVars #[e] (← mkArrow mem (P.beta #[e]))
+      value := all })
+    return stats
+  let t₁ ← IO.monoMsNow
+  -- the leaves the search judged closed that are emitted open
+  let opened := stats.toList.flatMap fun s => s.opened.map fun (k, c) =>
+    s!"  leaf {k + 1} of the entry of {s.text} (judged closed by {c})"
+  unless opened.isEmpty do
+    logInfo m!"source_table: {opened.length} of the leaves the search judged closed are not \
+      closed by `omega` and `grind` (with the translation lemmas `tamalean_leaf`); they are \
+      emitted open, as cases of their entries:\n{"\n".intercalate opened}"
+  if tamalean.sourceTableStats.get (← getOptions) then
+    let lines := stats.toList.map fun s =>
+      s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
+        {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
+        plan checked by the kernel in {s.kernelMs} ms"
+    let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
+    logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
+      {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \
+      {sum (·.opened.length)} emitted open, over \
+      {if overEveryTrace then "every trace" else "non-redundant traces"}; the kernel's plan \
+      checks {sum (·.kernelMs)} ms, the closed leaves {sum (·.leavesMs)} ms, the command \
+      {t₁ - t₀} ms\n{"\n".intercalate lines}"
+
+/-- `source_table T for registry` — compute the source table of `registry` with its redundancy
+criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
+of each entry over the traces the criteria keep (`T.entry<k>_checked`, `T.checked`): the kernel
+evaluates the plan checker on each entry's plan, and each closed leaf is a theorem proved in
+Lean's context.  A leaf the search judged closed that Lean's automation does not close is emitted
+open and reported.  Refused over a theory with deconstruction rules of its own. -/
+syntax (name := sourceTableStx) "source_table " ident " for " term : command
+
+/-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
+table over every trace, certified there. -/
+syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for " term : command
+
+elab_rules : command
+  | `(command| source_table $T:ident for $registry:term) => do
+      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false
+  | `(command| source_table_all_traces $T:ident for $registry:term) => do
+      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry true
+
+end Tamalean.Core.Refutation.Interactive

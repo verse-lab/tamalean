@@ -1,0 +1,451 @@
+import Tamalean.Engine.Search.SearchGoals
+import Tamalean.Engine.Proof.Sources.SourceCases
+
+/-!
+# Unfolding a goal into a table of cases
+
+Tamarin precomputes *sources*: it solves a goal such as `KU(senc(t1, t2))` or `KU(~t)` once, on an
+empty constraint system, and stores the cases that leaves (`precomputeSources`,
+`lib/theory/src/Theory/Constraint/System/Sources.hs`).  Here such a table entry is a **checked
+plan**: a plan with an explicit leaf for every case (`LeafPlan`), run on the bare goal with the
+reductions every plan uses (`Checker.SourceEntry`, `Proof/Sources/SourceCases.lean`).  The
+contexts of its open leaves, which the plan checker returns (`checkLeafPlan`), are the entry's
+cases, each with the nodes, the edges and the chains the reductions recorded.
+
+This file is the untrusted part: the unfolding that builds an entry's plan.  Nothing here is
+evaluated by the kernel; an entry is as good as its certificate (`SourceEntry.CheckedOn`): the
+plan checker's verdict on its plan, and a proof of the contradiction of each leaf it marks
+closed.
+
+**The unfolding** of the bare goal `KU(q)` at the slot `entrySlot` (`unfoldMove?`), in this order:
+
+* `solveAction` on the goal: the rules that log `KU(q)`, a construction rule, whose `KU` premises
+  stay goals of the case, and `coerce`;
+* `solvePremise` on a `KD` premise that no edge and no chain ends at (the `coerce`'s): the step
+  that receives a new message, and the chain from it;
+* `solvePremise` on the receiving step's `Out` premise: one case per rule and `Out` conclusion of
+  it, the sending step (`chainMoves`);
+* `solvePremise` on a protocol-fact premise of the sending step that has at most one producer,
+  and so on into the premises of that producer, through at most `depth` edges
+  (`singleProducerMove?`), unless that producer is a rule already on the path from the
+  sending step (a loop breaker, which Tamarin leaves a goal too, `safeGoal`): only the depth
+  would end such a loop, and pick the case.  A premise with several producers stays a goal of
+  the case, and an `In`, `Fr` or `KU` premise is never solved: it is exploited when its node is inserted
+  (`exploitPremises`).  Tamarin solves every protocol-fact premise of a source's case
+  (`solveAllSafeGoals`), with a case split where several rules conclude the fact; the purpose
+  here is the one a single producer already serves, a variable that gets its sort from the rule
+  that produces it;
+* `chainStep` on the chain, until it ends or the search would not extend it (`chainMoves`): at a
+  message variable the context sorts neither fresh nor public (`chainWaitsAt?`), where the leaf
+  is a case with its chain, a partial deconstruction; or at the search's bound on a chain's
+  steps (`chainDepthBound`).
+
+A case one of the search's closers closes at once (`leafHint`) is a closed leaf, at every step.
+
+**Dropping a branch.**  Where the unfolding has no move left, the bounded search
+(`goGreedyBudget`, with no source refinement, so that attacker facts go by the rules and by
+chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
+with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
+is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
+none (`Memo.freeStep`).
+
+**What the plan checker returns.**  `checkLeafPlan` returns the leaves hinted to Lean's context:
+the entry's cases, and the closed leaves that no reflected closer closes, which are obligations
+Lean's automation proves, as in every plan.  An entry records both, in the plan's order
+(`SourceEntry.leaves`), a leaf marked closed where a test of the search judged it closed; the
+unfolding gives the test with it (`Unfolded.reasons`).
+
+An entry is computed with a model's criteria data, or with the data of no criteria, where its
+plan is one over every trace.
+
+**For the elaborator.**  The command that emits a model's table (`source_table`,
+`Tactics/SourceTables.lean`) gets the table as signature-independent data (`EntryData`,
+`unfoldTableData`), as the tactics get a plan (`LeafPlanData`), and rebuilds it as literal
+terms.
+-/
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Graph (Printer)
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The bare goal -/
+
+/-- The slot of an entry's goal. -/
+def entrySlot : TimeMetaId := ⟨0⟩
+
+/-- **The bare goal** `KU(q)`: the action, logged at `entrySlot`, and nothing else; with `fresh`,
+the condition that `q` is a fresh name. -/
+def bareGoal (q : Sig.GTermPattern) (fresh : Bool := false) : Ctx Sig :=
+  Constraint.observed (.KU q) entrySlot ::
+    (if fresh then [.termCondition (.isFresh q)] else [])
+
+/-- **The goals of a model's table**: `KU(f(?0, …, ?(n−1)))` for every symbol `f` of the signature
+that is no destructor, has an argument, and is no head the criteria's data `D` splits (a
+transparent head or a union, whose `KU` is never solved); and `KU(?0)` for a fresh name `?0`. -/
+def tableGoals (D : CriteriaData Sig) : List (Ctx Sig) :=
+  let apps := Sig.toGTermSignature.funSymbols.filterMap fun f =>
+    let n := Sig.toGTermSignature.funArity f
+    if Sig.toGTermSignature.isDestructor f || n == 0
+        || D.transparent.any (fun p => p.1 == f && p.2 == n) || D.unions.contains f then none
+    else some (bareGoal (.func f ((List.range n).map fun k => .metaVar ⟨k⟩)))
+  apps ++ [bareGoal (.metaVar ⟨0⟩) true]
+
+/-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/
+def goalFreshName? (goal : Ctx Sig) : Option Sig.GTermPattern :=
+  goal.findSome? fun c => match c with
+    | .termCondition (.isFresh q) => some q
+    | _ => none
+
+/-- **The guard of the entry of a bare goal**: for a fresh name, the test of the atomic source
+(`honestFreshGuard`); for another goal, none. -/
+def goalGuard (goal : Ctx Sig) : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool :=
+  match goalFreshName? goal with
+  | some q => honestFreshGuard q
+  | none => fun _ _ => true
+
+/-! ## The moves of the unfolding -/
+
+/-- **The goal's action**, while the context has no node at the goal's slot: `solveAction` on the
+`KU` logged there. -/
+def goalMove? (ctx : Ctx Sig) : Option (Reduction Sig) :=
+  if (nodesAt ctx entrySlot).isEmpty then
+    ctx.findSome? fun c => match c with
+      | .formula (.atom true (.action (.KU q) s)) =>
+          if s == entrySlot then some (.solveAction entrySlot (.KU q)) else none
+      | _ => none
+  else none
+
+/-- **A `KD` premise of a node that no edge and no chain of the context ends at**, when only
+`irecv` and deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputsB`): `solvePremise`
+on it has one case, the receiving step and the chain.  Without that fact about the registry the
+premise has a case per rule that concludes `KD`, each with a `KD` premise of its own, and is left
+a goal. -/
+def kdPremiseMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (Reduction Sig) :=
+  if !registry.kdFromOutputsB then none else
+  let cls := slotClasses ctx
+  let ends := edgeTargets ctx cls ++ ctx.filterMap fun c => match c with
+    | .chain _ _ t l => some (classRep cls t.val, l)
+    | _ => none
+  (nodePremisePositions ctx).findSome? fun (t, l, P) => match P with
+    | .KD _ => if ends.contains (classRep cls t.val, l) then none else some (.solvePremise t l)
+    | _ => none
+
+/-- The slots of the context's receiving steps, its nodes of `irecv`. -/
+def receivingSteps (ctx : Ctx Sig) : List TimeMetaId :=
+  ctx.filterMap fun c => match c with
+    | .node s n => if n.rule = AttackerRules.irecv Sig then some s else none
+    | _ => none
+
+/-- **The steps that feed the steps `into`** through the context's edges, through at most `depth`
+of them: the sources of the edges into `into`, then the sources of the edges into those, and so
+on.  From the receiving steps, the first are the sending steps. -/
+def feedingSteps (ctx : Ctx Sig) : Nat → List TimeMetaId → List TimeMetaId
+  | 0, _ => []
+  | depth + 1, into =>
+      let srcs := (ctx.filterMap fun c => match c with
+        | .edge p _ t _ => if into.contains t then some p else none
+        | _ => none).eraseDups
+      if srcs.isEmpty then [] else srcs ++ feedingSteps ctx depth srcs
+
+/-- **The rules of the steps on the path from the step at `t`** toward the receiving steps: the
+step at `t` and every step it feeds through the context's edges. -/
+def pathRules (ctx : Ctx Sig) (t : TimeMetaId) : List (GLawfulProtocolRule Sig) :=
+  let edges := ctx.filterMap fun c => match c with
+    | .edge p _ u _ => some (p, u)
+    | _ => none
+  -- the steps fed from `t`, one edge further each round: no more rounds than edges
+  let reach := (List.range edges.length).foldl (fun seen _ =>
+    (seen ++ edges.filterMap fun (p, u) => if seen.contains p then some u else none).eraseDups)
+    [t]
+  reach.flatMap fun s => (nodesAt ctx s).map (·.rule)
+
+/-- **A protocol-fact premise with at most one producer**, of a step that feeds a receiving step
+through at most `depth` edges (`feedingSteps`), at a position no edge ends at: `solvePremise` on
+it, with its cases, when at most one of them is not closed at once (`leafHint`), and the rule of
+that one is no rule already on the path from the premise's step to the receiving step
+(`pathRules`).  The first such premise of the context.  A premise a rule on the path produces is a
+loop breaker: Tamarin does not solve it when it precomputes its sources (`safeGoal`,
+`Theory/Constraint/System/Sources.hs`), and it stays a goal of the case, as it would stay with
+`depth` reached, but at the first turn of the loop. -/
+def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let steps := feedingSteps ctx depth (receivingSteps ctx)
+  if steps.isEmpty then none else
+  let cls := slotClasses ctx
+  let solved := edgeTargets ctx cls
+  (nodePremisePositions ctx).findSome? fun (t, l, P) => match P with
+    | .ProtoFact _ _ =>
+        if !steps.contains t || solved.contains (classRep cls t.val, l) then none else
+        let r : Reduction Sig := .solvePremise t l
+        (checkReductionFromR registry [] D next ctx r).bind fun cases =>
+          let open_ := cases.filter fun c => (leafHint registry D c.2).isNone
+          -- the producing step is the case's node at the supply's next slot
+          let loop := open_.any fun c =>
+            ((nodesAt c.2 ⟨next.slot⟩).head?.map (·.rule)).any (pathRules ctx t).contains
+          if open_.length ≤ 1 && !loop then some (r, cases) else none
+    | _ => none
+
+/-- **The next move of the unfolding** at `ctx`, whose supply is `next`, with its cases: the
+goal's action (`goalMove?`); else an open `KD` premise (`kdPremiseMove?`); else the `Out` premise
+of a receiving step a chain starts at (`chainMoves`); else a protocol-fact premise with at most
+one producer (`singleProducerMove?`); else the first link of a chain the search extends
+(`chainMoves`).  `none` where the unfolding ends. -/
+def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let cases := fun (r : Reduction Sig) =>
+    (checkReductionFromR registry [] D next ctx r).map fun cs => (r, cs)
+  match goalMove? ctx with
+  | some r => cases r
+  | none =>
+  match kdPremiseMove? registry ctx with
+  | some r => cases r
+  | none =>
+  let chains := chainMoves registry ctx
+  match chains.find? fun r => r matches .solvePremise _ _ with
+  | some r => cases r
+  | none =>
+  match singleProducerMove? registry D depth next ctx with
+  | some m => some m
+  | none => chains.head?.bind cases
+
+/-! ## The unfolding -/
+
+/-- What the unfolding collects, in the plan's order: the leaves the plan checker returns, each a
+case (`none`) or a closed leaf with the test that judged it closed; the branches closed at once,
+and those the search dropped with a plan. -/
+structure UnfoldAcc (Sig : GProtocolSignature) where
+  leaves : Array (Ctx Sig × Option SearchCloser) := #[]
+  closed : Nat := 0
+  dropped : Nat := 0
+
+instance : Inhabited (UnfoldAcc Sig) := ⟨{}⟩
+
+instance : Inhabited (LeafPlan Sig) := ⟨.leaf .lean⟩
+
+/-- Record a closed leaf, hinted `h` and judged closed by `c`: one the plan checker returns when
+it is hinted to Lean's context. -/
+def UnfoldAcc.close (acc : UnfoldAcc Sig) (h : LeafHint) (c : SearchCloser) (ctx : Ctx Sig) :
+    UnfoldAcc Sig :=
+  if h == .lean then { acc with leaves := acc.leaves.push (ctx, some c) } else acc
+
+/-- Record the case `ctx`. -/
+def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
+  { acc with leaves := acc.leaves.push (ctx, none) }
+
+/-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
+plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
+def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
+  match (goGreedyBudget registry [] D rawLeafBound fuel next ctx {}).1 with
+  | .ok plan =>
+      match leafPlanOf registry [] D false {} next ctx plan with
+      | some (lp, found) =>
+          let acc := found.leaves.foldl (fun acc (c, h, r) =>
+            if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc
+          (lp, { acc with dropped := acc.dropped + 1 })
+      | none => (.leaf .lean, acc.keep ctx)
+  | .error _ => (.leaf .lean, acc.keep ctx)
+
+/-- **The unfolding from `ctx`**, whose supply is `next`: a leaf if a closer of the search closes
+`ctx` at once; else the next move (`unfoldMove?`), each of its cases unfolded from its own
+supply; else the branch dropped or kept (`dropOrKeep`).  It ends: every move solves a goal of the
+context, the premises it follows are bounded by `depth`, and the chains by the search's bound. -/
+partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
+    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
+  match leafHint registry D ctx with
+  | some (h, c) => (.leaf h, { acc.close h c ctx with closed := acc.closed + 1 })
+  | none =>
+      match unfoldMove? registry D depth next ctx with
+      | some (r, cases) =>
+          let (subs, acc) := cases.foldl (fun (subs, acc) c =>
+            let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
+            (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
+          (.reduce r subs.toList, acc)
+      | none => dropOrKeep registry D fuel acc next ctx
+
+/-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
+of it marked closed where a test of the search judged it closed; for each leaf, in the entry's
+order, that test (`none`: a case); the branches closed at once, and those the search closed
+with a plan. -/
+structure Unfolded (Sig : GProtocolSignature) where
+  entry : SourceEntry Sig
+  reasons : List (Option SearchCloser)
+  closed : Nat
+  dropped : Nat
+
+/-- **The entry of the bare goal `goal`**, with the criteria's data `D` (the data of no criteria:
+the entry over every trace): the unfolding from the goal's ceilings, the supply the plan checker
+starts from.  `fuel` is the bounded search's on each branch where the unfolding ends, and `depth`
+bounds the edges through which protocol-fact premises are followed.  The entry of a fresh name
+has the guard of the atomic source (`goalGuard`). -/
+def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
+    (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
+  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx goal) goal
+  let leaves := acc.leaves.toList
+  { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
+               guard := goalGuard goal }
+    reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
+
+/-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
+def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+    (depth : Nat := 4) : List (Unfolded Sig) :=
+  (tableGoals D).map fun goal => unfoldEntry registry D goal fuel depth
+
+/-! ## A case, for a comparison
+
+What a case of an entry is, in the terms Tamarin prints a source's case in: the rule that sent
+the message, the message, the `KU` goals left open, the deconstruction steps of the chain, and
+whether a chain is left. -/
+
+/-- A case of an entry, printed. -/
+structure CaseView where
+  /-- The goal's term, after the case's equations. -/
+  goal : String
+  /-- The rule of the step at the goal's slot: a construction rule, or `coerce`. -/
+  rule : String
+  /-- The rules of the sending steps, each with the output's pattern after the case's
+  equations. -/
+  sent : List (String × String)
+  /-- The rules of the other protocol steps of the case, the producers of solved premises. -/
+  producers : List String
+  /-- The rules of the chain's deconstruction steps, in the chain's order. -/
+  deconstructions : List String
+  /-- The `KU` goals left open: logged at a slot without a node, and no `KU` of a message
+  variable nothing sorts, nor of a public name. -/
+  keys : List String
+  /-- The other `KU` logged at a slot without a node, which are no goals to Tamarin. -/
+  trivial : List String
+  /-- The protocol-fact premises no edge ends at. -/
+  premises : List String
+  /-- The chains not unfolded: each with the metavariable it waits at, or stopped by the
+  search's bound on a chain's steps. -/
+  chains : List String
+  deriving Repr, Inhabited
+
+/-- **The view of the case `ctx`** (`CaseView`), its patterns printed after its definitions, each
+metavariable marked with its sort (`leafPrinter`). -/
+def caseView (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : CaseView :=
+  let pr := leafPrinter registry ctx
+  let rc := readCtx ctx
+  let defs := ctxDefs registry.theory rc
+  let n := defs.length + 1
+  let fresh := freshMetasR defs n rc
+  let nodes := ctx.filterMap fun c => match c with
+    | .node s nd => some (s, nd)
+    | _ => none
+  let receivers := receivingSteps ctx
+  let sent := ctx.filterMap fun c => match c with
+    | .edge p k t _ =>
+        if receivers.contains t then
+          (nodes.find? (·.1 == p)).bind fun (_, nd) =>
+            (nd.conclusion? k).map fun F => (nd.rule.rule.name, pr.fact F)
+        else none
+    | _ => none
+  let senders := ctx.filterMap fun c => match c with
+    | .edge p _ t _ => if receivers.contains t then some p else none
+    | _ => none
+  let cls := slotClasses ctx
+  let solved := edgeTargets ctx cls
+  let logged := (observedList rc).filterMap fun (A, s) => match A with
+    | .KU t => if (nodesAt ctx s).isEmpty then some t else none
+    | _ => none
+  let isGoal := fun (t : Sig.GTermPattern) =>
+    !(unconstrainedMeta defs n fresh t || publicName defs n t)
+  { goal := (ctx.reverse.findSome? fun c => match c with
+        | .formula (.atom true (.action (.KU q) s)) =>
+            if s == entrySlot then some (pr.act (.KU q)) else none
+        | _ => none).getD ""
+    rule := ((nodesAt ctx entrySlot).head?.map (·.rule.rule.name)).getD ""
+    sent := sent.reverse
+    producers := (nodes.filterMap fun (s, nd) =>
+      if nd.rule.role matches .attacker then none
+      else if senders.contains s then none else some nd.rule.rule.name).reverse
+    deconstructions := (nodes.filterMap fun (_, nd) =>
+      if nd.rule.rule.isDeconstruction then some nd.rule.rule.name else none).reverse
+    keys := ((logged.filter isGoal).map pr.pat).reverse
+    trivial := ((logged.filter (!isGoal ·)).map pr.pat).reverse
+    premises := ((nodePremisePositions ctx).filterMap fun (t, l, P) => match P with
+      | .ProtoFact _ _ =>
+          if solved.contains (classRep cls t.val, l) then none else some (pr.fact P)
+      | _ => none).reverse
+    chains := (openChains ctx).map fun (s, k, t, l) =>
+      let ends := s!"(#{s.val}, {k}) ~~> (#{t.val}, {l})"
+      match chainWaitsAt? registry ctx s k with
+      | some m => s!"{ends} waits at ?{m.val}"
+      | none => s!"{ends} stopped after {chainDepth ctx t l} steps" }
+
+/-- A case's view on one line. -/
+def CaseView.render (v : CaseView) : String :=
+  let list := fun (xs : List String) => if xs.isEmpty then "—" else String.intercalate ", " xs
+  let sent := v.sent.map fun (r, o) => s!"{r} sends {o}"
+  s!"{v.goal} by {v.rule}" ++
+    (if v.sent.isEmpty then "" else s!" | {String.intercalate "; " sent}") ++
+    (if v.producers.isEmpty then "" else s!" | premises from {list v.producers}") ++
+    (if v.deconstructions.isEmpty then "" else s!" | chain {list v.deconstructions}") ++
+    s!" | open KU: {list v.keys}" ++
+    (if v.trivial.isEmpty then "" else s!" | KU that is no goal: {list v.trivial}") ++
+    (if v.premises.isEmpty then "" else s!" | open premises: {list v.premises}") ++
+    (if v.chains.isEmpty then "" else s!" | chain left: {list v.chains}")
+
+/-- The goal of an entry, printed: its action, a fresh name marked. -/
+def goalText (registry : GRuleRegistry Sig) (goal : Ctx Sig) : String :=
+  ((goal.filterMap fun c => match c with
+    | .formula (.atom true (.action A _)) => some ((leafPrinter registry goal).act A)
+    | _ => none).head?).getD ""
+
+/-- **An entry in the comparison form**: its goal, what the unfolding closed and dropped, and one
+line per case. -/
+def Unfolded.render (registry : GRuleRegistry Sig) (u : Unfolded Sig) : List String :=
+  let e := u.entry
+  s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}, {u.closed} closed at \
+      once, {u.dropped} dropped by the search, plan of {leafPlanSize e.plan} nodes" ::
+    e.cases.map fun c => s!"  {(caseView registry c).render}"
+
+/-! ## A table for the elaborator
+
+The table as the command that emits it reads it: signature-independent data, evaluated compiled
+and rebuilt there as literal terms, as a plan is (`LeafPlanData`). -/
+
+/-- **An entry for the elaborator**: its goal, its plan and its leaves, encoded, in the plan's
+order; for each leaf the test that judged it closed (`none`: a case) and the mask of the
+constraints a proof of its contradiction reads (`leafKeep`); the fresh name of the goal, whose
+entry has the atomic source's guard; the goal printed; and the unfolding's counters. -/
+structure EntryData where
+  goal : List Checker.ConstraintD
+  plan : Checker.LeafPlanD
+  leaves : List (List Checker.ConstraintD)
+  reasons : List (Option SearchCloser)
+  keep : List (List Bool)
+  fresh : Option Checker.PatD
+  text : String
+  closed : Nat
+  dropped : Nat
+  nodes : Nat
+  deriving Inhabited
+
+/-- An unfolded entry, encoded; `none` if a part of it cannot be. -/
+def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Unfolded Sig) :
+    Option EntryData := do
+  let e := u.entry
+  let goal ← Checker.encodeCtx registry e.goal
+  let plan ← Checker.encodeLeafPlan registry e.plan
+  let leaves ← e.leafCtxs.mapM (Checker.encodeCtx registry)
+  let fresh ← match goalFreshName? e.goal with
+    | some q => (Checker.encPat Sig q).map some
+    | none => some none
+  some { goal, plan, leaves, reasons := u.reasons
+         keep := (e.leafCtxs.zip u.reasons).map fun (l, r) => leafKeep registry D r l
+         fresh, text := goalText registry e.goal, closed := u.closed, dropped := u.dropped
+         nodes := leafPlanSize e.plan }
+
+/-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
+def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+    (depth : Nat := 4) : Except String (List EntryData) :=
+  match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
+  | some t => .ok t
+  | none => .error "an entry of the table could not be encoded"
+
+end Tamalean.Core.Refutation.Search

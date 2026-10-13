@@ -1,5 +1,6 @@
 import Tamalean.Engine.Tactics.RefutationVisualize
 import Tamalean.Engine.Tactics.WitnessTactic
+import Tamalean.Engine.Tactics.SourceTables
 import Tamalean.Engine.Frontend.TamarinFile
 import Tamalean.Engine.Frontend.DSL
 import Tamalean.Core.ModuloE.QuotientSemantics
