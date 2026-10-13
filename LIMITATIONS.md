@@ -129,8 +129,10 @@ What this is not:
   sort, and one that faces an application of a function symbol keeps its
   equation, where Tamarin's sorted unification rejects the pair for a term in
   normal form. The closers that compare a name with a term decide these
-  (`sortedClash`, `atomDistinctClash`), and a case in which one name is sorted
-  both fresh and public is closed in Lean's context (§3.2);
+  (`sortedClash`, `atomDistinctClash`), a case in which one name is sorted
+  both fresh and public, or a public constant fresh, is closed in Lean's
+  context (§3.2), and a sorted metavariable equated with an application of a
+  symbol with a table of variants is evaluated by them (`defVariants`, below);
 - a concrete term is compared as a whole: a pattern-level application of the
   rule against a concrete term of the goal is kept as an equation;
 - on its own it does not shorten the plans of the corpus. Of the 158 plans
@@ -161,6 +163,20 @@ checked reductions (`Engine/Proof/Constraints/Irreducible.lean`,
   normalized first, is a normal form);
 - the decomposition of an equation between two irreducible applications of
   one symbol into the equations of their arguments (`irreducibleEq`);
+- the same split, taken to a term whose normal form a constraint asks for
+  (`Engine/Proof/Checker/DefVariants.lean`), which each case replaces by that
+  constraint on the variant's result: the definition of a metavariable
+  (`defVariants`), and a sort condition on an application (`sortVariants`).
+  `~x = ('g'^~a)^?y`, the end of a chain of deconstruction steps equated with
+  a fresh name, becomes `~x = 'g'^~a` (with `?y = one`), `~x = DH-neutral`,
+  `~x = ?b` for the base `?b` of `'g'^~a`, or `~x = t` for an irreducible
+  exponentiation `t`, and none has a solution; a source case that
+  instantiates a rule's fresh parameter with the tower leaves the sort
+  condition on the tower itself, with no equation, and the cases sort the
+  variant's result. `variants` keeps the equation it splits: were that a
+  definition, every reader of the context would still resolve the
+  metavariable to the application (`ctxDefs` reads the oldest definition),
+  and the equation of the variant's result with it through that;
 - the solution of an equation in a group the carrier records for a
   metavariable that occurs in it once, at the group's level, with
   coefficient `1` or `-1` (`solveFor`; `GTheory.groups`, with the law
@@ -180,6 +196,10 @@ What this is, and is not:
   Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
   ground layers). It never checks that a case is a unifier: a case that is
   none is unsatisfiable, and stays in the plan until a leaf closes it. The
+  two splits that replace a constraint drop it and do not derive it back:
+  that a case implies it is a property of a table whose cases are instances
+  of the theory's equations, as those of `exp` are, and not of the covering
+  law; under another table a case would say less than the context. The
   frontend records a table for `exp` only, and two groups: the exponents of
   Diffie-Hellman and the sums of xor. Multiset union has neither inverses nor
   a unit, so it is no group, and its equations are not solved so;
@@ -262,13 +282,32 @@ What this is, and is not:
   `one`) is closed in Lean's context (§4.1), with the Diffie-Hellman group's
   lemma set; the search's test for it (`irreducibleClash`) compares patterns
   as they stand after the context's definitions, and does not see such a leaf
-  when only the equations of the theory show it. The test reads the table
-  generically, so a theory that records one needs the lemmas in its lemma set
-  for such a leaf;
-- no lemma of Tamarin's CSF'12 Diffie-Hellman examples reaches these moves:
-  `certify` stops earlier on every one of them, at an attacker fact without a
-  source (the frontend derives no sources under an equational builtin, §3) or
-  out of fuel.
+  when only the equations of the theory show it. Where an argument of the
+  application is a metavariable that the context defines as an application of
+  a symbol with a table (the base a split named, `?b = ('g'^~a)^~c`), the
+  search evaluates the definition first (`defVariants`), and the test reads
+  the variant's result. The test reads the table generically, so a theory
+  that records one needs the lemmas in its lemma set for such a leaf;
+- **products have no table.** `mult` and `inv` are solved in the group only
+  (`solveFor`), so an equation of a product with a term that is none stays
+  open where the product is nested or its names are not known distinct: a
+  fresh name equated with `(~a·~b)·(~c·~d)⁻¹` (the equation defines the
+  sorted name, so the split on the ways to identify the names reads both
+  sides as the product); an application of a symbol outside the theory
+  equated with it, `h(…) = (~a·~b)·(~c·~d)⁻¹`, which the sort closer decides
+  for a product of two names only (the carrier's alien-head law is about the
+  head of a normal form, and the test does not look below a second symbol of
+  the theory); and an irreducible exponentiation equated with it, of which
+  that law says nothing, `exp` being a symbol of the theory. Lean's context
+  does not refute these either. A table for `mult` would be that of the
+  variants of a product modulo AC, with a covering law about the
+  normalizer's signed bags. What a carrier would have to record instead, with
+  the group it records: that the normal form of a product is the unit, a
+  product or an inverse, or a factor of the normal form of an argument; and,
+  for the first, that the sum of the exponents does not change when names
+  are identified;
+- the searches on Tamarin's CSF'12 Diffie-Hellman examples reach these
+  moves; §8 has where they end.
 
 The one exception is in the untrusted plan search: a reuse lemma's guard is
 matched against the context's observations modulo the theory, as Tamarin
@@ -1323,18 +1362,23 @@ What does not exist:
   exponentiations is a forbidden pattern of the models with normal deduction (`kdTwice`, §8),
   and the `illegalCoerce` end case one of every model. Its clause for xor's rules, its test of
   the root symbols a chain's end can have (`hasImpossibleChain`), and the computed rules of a
-  chain from a union are not there: a chain that ends after one exponentiation leaves a leaf
-  that equates `('g'^~x)^?k` with a term of another root, a fresh name or `h(…)`, which no
-  closer closes;
+  chain from a union are not there. A chain that ends after one exponentiation leaves a leaf
+  that equates `('g'^~x)^?k` with a term of another root. No closer closes it; the search
+  decides it by the variants of the tower (§1.2): against `h(…)` by the split of the
+  equation, and against a fresh or a public name, which the equation defines, by the split
+  that replaces the definition (`defVariants`), or the sort condition where a source case
+  put the tower in a rule's fresh parameter (`sortVariants`). The secrecy of `~x` after
+  `Out('g'^~x)` is proved so (`Tamalean/Test/Spthy/DHExponent.lean`);
 - no reflected closer for the case of the rule `pub` in a plan that traces the attacker's
   knowledge of a fresh name through the rules, in which one name is sorted both fresh and
   public. Tamarin's unification is sorted and has no such case. Here no reflected closer
   discharges that leaf: the sort closer reads a sort on a term that is no atom, and a head that
   an equation cannot have. The search judges it closed (`Search.sortConflict`), and Lean's
   automation closes it, where the translation lemma `Leaf.isFresh_isConst` says that no
-  term is both (§4.1). The same judgement reads a term sorted fresh that the context's
-  definitions make a public constant, as where a chain ends at a constant of a message and
-  the goal is a fresh name;
+  term is both (§4.1). The same judgement closes a leaf that sorts a closed term as the
+  other kind of name, `isFresh('g')`, which a context has once an equation defines a
+  fresh-sorted metavariable as a public constant, or where a chain ends at a constant of a
+  message and the goal is a fresh name;
 - the cost in the kernel of the chain on terms is measured, and not yet reduced: a
   context holds about eighteen constraints for a chain of one step, every reduction
   scans the context, and the plan of the first model (16 nodes) takes six times as
@@ -1468,6 +1512,9 @@ Currently supported:
   the symbol (Diffie-Hellman's for `exp`), and the decomposition of an equation
   between two irreducible applications of one symbol (`irreducibleEq`), at any
   symbol (§1.2);
+- the same split on the definition of a metavariable, or on a sort condition
+  on an application, which the cases replace by the equation, or the sort, of
+  the variant's result (`defVariants`, `sortVariants`, §1.2);
 - contradictions compared modulo the equational theory after substituting the
   context's own equations (`openContra`), a sort condition or equation that
   the theory's normal-form heads rule out (`sortedClash`), and an equation that
@@ -2692,17 +2739,24 @@ run one by one through `certify` with fuel up to 60, 42 searches stopped at
 `chainDepthBound`, one at `rawChaseBound` and one was stuck, and no lemma was proved or
 refuted. Now none stops at `chainDepthBound`, and six end with an attack that the kernel
 checks: both lemmas of JKL-TS1-2004, of UM under eCK and of its variant without KCI, which
-Tamarin 1.10.0 falsifies too. The other 38 are no proofs yet: 18 searches are stuck at a
+Tamarin 1.10.0 falsifies too. The other 38 are no proofs yet: 19 searches are stuck at a
 leaf the solved check does not accept, where a `KU` fact with an exponent that is not
 normalized (`exp($g, mult(mult(~?22, mult(mult(~?17, ~?19), inv(~?22))), inv(~?17)))`) is
-none of its step's instance's; 13 at a leaf with an irreducibility condition on a term that
-is no normal form (`exp(exp(exp($g, ~?20), ~?8), inv(~?20))`), which no closer reads; six
-stop at `protoChaseBound` on `Ltk` (the STS examples), and one at `rawChaseBound`.
+none of its step's instance's; 12 at a leaf that equates a hash with a nested product of
+fresh names, `h(…) = mult(mult(~?8, ~?20), inv(mult(~?27, ~?48)))`, which no closer decides
+(§1.2: products have no table); six stop at `protoChaseBound` on `Ltk` (the STS examples),
+and one at `rawChaseBound`. Thirteen of them ended at a leaf with an irreducibility
+condition on a term that is no normal form (`exp(exp(exp($g, ~?20), ~?8), inv(~?20))`,
+whose base an earlier split defined as an exponentiation), and many more of their open
+leaves sorted a tower over `'g'` fresh or public, until the search evaluated such a term by
+the variants of its symbol (`defVariants`, `sortVariants`, §1.2): of the 330 open leaves
+the 44 reports list, 101 were of the first kind and 50 of the second, and now 4 are, in the
+NAXOS examples, where the exponent of the irreducible pattern is `one` by the group's law
+and not as written.
 
 Not done: xor, which needs its own tests and its own closure of the known terms; Tamarin's
 other conditions on these rules (N7; the chain that starts at a variable the attacker
-already knows; the test of the root symbols a chain's end can have, which would close the
-leaf `('g'^~x)^?k = h(…)`; the conditions on products and inverses on the `KU` side); and
+already knows; the conditions on products and inverses on the `KU` side); and
 recording that the conclusion of a construction node and the `KD` premise of `d_exp_0` are
 irreducible, which the criterion justifies. The search's bounds are as they were.
 

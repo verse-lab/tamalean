@@ -476,6 +476,13 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .solveFor l r x t =>
       let v := (Printer.plain : Printer Sig).pat (.metaVar x)
       ("", s!"solve {pr.pat l} = {pr.pat r} for {v}: {v} = {pr.pat t}")
+  | .defVariants x t =>
+      -- the metavariable as it is written, as for `substitute`
+      let v := (Printer.plain : Printer Sig).pat (.metaVar x)
+      ("", s!"split the definition {v} = {pr.pat t} on the variants of {pr.pat t}")
+  | .sortVariants c =>
+      let t := match c with | .isFresh t | .isConst t => t
+      ("", s!"split {pr.cond c} on the variants of {pr.pat t}")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Supply × Ctx Sig) → String × String

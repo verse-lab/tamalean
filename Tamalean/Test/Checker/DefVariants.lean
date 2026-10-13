@@ -1,0 +1,360 @@
+import Tamalean.Test.Spthy.DHExponent
+import Tamalean.Examples.Minimal.Pattern
+import Tamalean.Engine.Tactics.LeafAutomation
+import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Test.Reuse.Lemmas
+
+/-!
+# The variants of a term whose normal form a constraint asks for
+
+Checker-level and search-level examples for
+`Tamalean/Engine/Proof/Checker/DefVariants.lean`, on the registry of `spthy/dh_exponent.spthy`
+(Tamarin's Diffie–Hellman theory under implicit pairing):
+
+1. the cases of `Reduction.defVariants`, next to those of `Reduction.variants` on the same
+   equation: the same variants and metavariables, the equation of the result with the
+   metavariable in every case, and no definition; and what it rejects;
+2. a fresh name defined as a tower of exponentiations over `'g'` (the end of a chain of
+   deconstruction steps, equated with a fresh name): the definition the search evaluates, and its
+   cases, each closed by a test the search has; and the sort condition on the tower itself
+   (`Reduction.sortVariants`), as a source case leaves it;
+3. an irreducible exponentiation whose base is defined as an exponentiation (an argument a split
+   named): the same;
+4. which terms the search evaluates (`evaluationMoves`);
+5. a closed term sorted as the other kind of name (`sortConflict`);
+6. the plan of a lemma that needs the move.
+
+Each of the three leaves is also closed by the search's plan, which the kernel checks
+(`certify_leaf`).  `Tamalean/Test/Spthy/DHExponent.lean` has the lemma of the last section.
+-/
+
+namespace Tamalean.Test.Checker.DefVariants
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Search
+open Tamalean.Test.Spthy.DHExponent
+open Tamalean.Test.Reuse.Lemmas (guardPlanSteps)
+
+/-- A term pattern of the model. -/
+abbrev Pat := protocolSig.GTermPattern
+
+def mv (k : Nat) : Pat := .metaVar ⟨k⟩
+def g : Pat := .concrete (.const "g")
+def expP (b e : Pat) : Pat := .func .exp [b, e]
+def multP (a b : Pat) : Pat := .func .mult [a, b]
+def oneP : Pat := .func .one []
+def neutralP : Pat := .func .DH_neutral []
+def pairP (a b : Pat) : Pat := .func .pair [a, b]
+
+/-- `?k` is a fresh name. -/
+def isFresh (k : Nat) : Constraint protocolSig := .termCondition (.isFresh (mv k))
+
+/-- `a = b`. -/
+abbrev eq (a b : Pat) : Constraint protocolSig := Constraint.eqTerm a b
+
+/-! ## 1. The cases -/
+
+section Cases
+
+/-- `exp(?0, ?1) = ?2`, with nothing known of the three, and an action of the context. -/
+def openCtx : Ctx protocolSig := [eq (expP (mv 0) (mv 1)) (mv 2), isFresh 7]
+
+/-- **The five cases of the definition of `?2`**: those of `variants (exp(?0, ?1)) ?2`
+(`Test/Checker/Irreducible.lean`), each with the equation of its result with `?2`, the last too,
+and each without the definition: `?2` is `?0`, `DH-neutral`, `?3`, the irreducible `exp(?3, ?6)`,
+or the irreducible `exp(?0, ?1)`. -/
+example :
+    checkReduction registry [] openCtx (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = some
+      [ [eq (mv 1) oneP, eq (mv 0) (mv 2), isFresh 7],
+        [eq (mv 0) neutralP, eq neutralP (mv 2), isFresh 7],
+        [eq (mv 0) (expP (mv 8) (mv 9)), eq (multP (mv 9) (mv 1)) oneP,
+          .irreducible (expP (mv 8) (mv 9)), eq (mv 8) (mv 2), isFresh 7],
+        [eq (mv 0) (expP (mv 8) (mv 9)), eq (mv 11) (multP (mv 9) (mv 1)),
+          .irreducible (expP (mv 8) (mv 9)), .irreducible (expP (mv 8) (mv 11)),
+          eq (expP (mv 8) (mv 11)) (mv 2), isFresh 7],
+        [.irreducible (expP (mv 0) (mv 1)), eq (expP (mv 0) (mv 1)) (mv 2), isFresh 7] ] := by
+  decide
+
+/-- `variants` on the same equation keeps it in every case. -/
+example :
+    ((checkReduction registry [] openCtx (.variants (expP (mv 0) (mv 1)) (mv 2))).map
+      (·.all (·.contains (eq (expP (mv 0) (mv 1)) (mv 2))))) = some true := by decide
+
+/-- The definition may be recorded the other way round. -/
+example :
+    (checkReduction registry [] [eq (mv 2) (expP (mv 0) (mv 1))]
+      (.defVariants ⟨2⟩ (expP (mv 0) (mv 1)))).map (·.map (·.length)) = some [2, 2, 4, 5, 2] := by
+  decide
+
+/-- **The sorts leave cases out**, as for `variants`: a public name as the base and a fresh
+exponent leave the one case that the exponentiation is irreducible. -/
+example :
+    checkReduction registry [] [isFresh 1, eq (expP g (mv 1)) (mv 2)]
+      (.defVariants ⟨2⟩ (expP g (mv 1)))
+      = some [[.irreducible (expP g (mv 1)), eq (expP g (mv 1)) (mv 2), isFresh 1]] := by decide
+
+/-- **The application is read after the context's definitions**: `?3` defined as `exp('g', ?1)`
+next to `?2 = ?3`. -/
+example :
+    (checkReduction registry [] [isFresh 1, eq (mv 3) (mv 2), eq (mv 3) (expP g (mv 1))]
+      (.defVariants ⟨2⟩ (mv 3))).map (·.length) = some 1 := by decide
+
+/-- Rejected: the context does not record the equation.  It has it below a pair, where
+`variants` takes it and `defVariants`, which replaces it, does not. -/
+def below : Ctx protocolSig := [eq (pairP (expP (mv 0) (mv 1)) (mv 3)) (pairP (mv 2) (mv 4))]
+
+example : checkReduction registry [] below (.defVariants ⟨2⟩ (expP (mv 0) (mv 1))) = none := by
+  decide
+
+example :
+    (checkReduction registry [] below (.variants (expP (mv 0) (mv 1)) (mv 2))).map (·.length)
+      = some 5 := by decide
+
+/-- Rejected: the definition is no application of a symbol with a table. -/
+example :
+    checkReduction registry [] [eq (pairP (mv 0) (mv 1)) (mv 2)]
+      (.defVariants ⟨2⟩ (pairP (mv 0) (mv 1))) = none := by decide
+
+example :
+    checkReduction registry [] [eq (multP (mv 0) (mv 1)) (mv 2)]
+      (.defVariants ⟨2⟩ (multP (mv 0) (mv 1))) = none := by decide
+
+/-- Rejected under a carrier with no table of variants (MinimalPSK's). -/
+example :
+    checkReduction Tamalean.Examples.Minimal.MinimalPSK.registry []
+      [Constraint.eqTerm (Tamalean.Examples.Minimal.Pattern.mv 0)
+        (Tamalean.Examples.Minimal.Pattern.mv 1)]
+      (.defVariants ⟨1⟩ (Tamalean.Examples.Minimal.Pattern.mv 0)) = none := by decide
+
+end Cases
+
+/-! ## 2. A fresh name defined as a tower
+
+After `Out('g'^~a)`, a chain that takes one deconstruction step of `exp` ends at `('g'^~a)^?y`,
+and a rule that takes `Fr(~x)` equates its end with `~x`.  A tower over `'g'` normalizes to `'g'`
+or to an exponentiation, never to a fresh name; the term has a variable, so no closer decides it
+as it stands. -/
+
+section Sorted
+
+/-- `~0 = ('g'^~2)^?4`. -/
+def tower : Ctx protocolSig :=
+  [eq (expP (expP g (mv 2)) (mv 4)) (mv 0), isFresh 0, isFresh 2]
+
+/-- No test of the search closes it, and its one move on an equation is the definition. -/
+example : leafCloses registry tower = false := by decide
+
+example :
+    (evaluationMoves registry tower).map reductionTag = ["defVariants"] := by decide
+
+/-- The moves on an equation the variants solve have nothing for it: its sides are one term
+once the definition is substituted. -/
+example : variantEquationMoves registry tower {} = [] := by decide
+
+/-- The five cases. -/
+def towerCases : List (Ctx protocolSig) :=
+  (checkReduction registry [] tower (.defVariants ⟨0⟩ (expP (expP g (mv 2)) (mv 4)))).getD []
+
+example : towerCases.length = 5 := by decide
+
+/-- **The base is `DH-neutral`, the tower stays, or `exp(?5, ?4)` is irreducible**: closed as
+they stand.  The fresh name is now equated with a constant or with an irreducible
+exponentiation, where `variants` would leave it defined as the tower. -/
+example : (towerCases.map (leafCloses registry)) = [false, true, false, true, true] := by decide
+
+/-- With `variants` the test on irreducible applications reads `~0` as the tower, and does not
+close the fourth case. -/
+example :
+    ((checkReduction registry [] tower (.variants (expP (expP g (mv 2)) (mv 4)) (mv 0))).getD []).map
+      (irreducibleClash registry) = [false, false, false, false, true] := by decide
+
+/-- **The exponent is `one`, or the tower collapses**: the search goes on with the moves it
+has (a substitution; the variants of `'g'^~2` and a decomposition), to a leaf where a fresh name
+is an exponentiation of two names, or the public name `'g'`. -/
+example : leafCloses registry [eq (expP g (mv 2)) (mv 0), isFresh 0, isFresh 2] = true := by
+  decide
+
+example : leafCloses registry [eq g (mv 0), isFresh 0] = true := by decide
+
+/-- **The leaf, closed**: the search's plan, checked by the kernel, its leaves closed in Lean's
+context or by a reflected closer. -/
+example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)
+    (hfu : dt.FreshUnique)
+    (hnonredundant : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
+    CtxRealized registry dt
+      [eq (expP (expP g (mv 2)) (mv 4)) (mv 0), isFresh 0, isFresh 2] → False := by
+  guard_plan_steps "defVariants"
+  certify_leaf
+
+/-- **The condition on the tower itself**, as a source case leaves it where it instantiates a
+rule's fresh parameter: no equation, and the split of the sort condition. -/
+def sortedTower : Ctx protocolSig :=
+  [.termCondition (.isFresh (expP (expP g (mv 2)) (mv 4))), isFresh 2]
+
+example : leafCloses registry sortedTower = false := by decide
+
+example : (evaluationMoves registry sortedTower).map reductionTag = ["sortVariants"] := by decide
+
+/-- Its five cases have the condition on the variant's result, and not on the tower: on `?5`
+(with `?4 = one`), on `DH-neutral`, on `?5` (the base of `'g'^~2`), and on the irreducible
+`exp(?5, ?8)` and `exp(?5, ?4)`. -/
+example :
+    ((checkReduction registry [] sortedTower
+      (.sortVariants (.isFresh (expP (expP g (mv 2)) (mv 4))))).getD []).map
+        (·.filter fun c => c matches .termCondition _)
+      = [ [isFresh 5, isFresh 2],
+          [.termCondition (.isFresh neutralP), isFresh 2],
+          [isFresh 5, isFresh 2],
+          [.termCondition (.isFresh (expP (mv 5) (mv 8))), isFresh 2],
+          [.termCondition (.isFresh (expP (mv 5) (mv 4))), isFresh 2] ] := by decide
+
+example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)
+    (hfu : dt.FreshUnique)
+    (hnonredundant : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
+    CtxRealized registry dt sortedTower → False := by
+  guard_plan_steps "sortVariants"
+  certify_leaf
+
+/-- Rejected: the context does not record the condition. -/
+example :
+    checkReduction registry [] [isFresh 2]
+      (.sortVariants (.isFresh (expP (expP g (mv 2)) (mv 4)))) = none := by decide
+
+/-- Rejected: the term is no application of a symbol with a table. -/
+example :
+    checkReduction registry [] [.termCondition (.isFresh (multP (mv 0) (mv 1)))]
+      (.sortVariants (.isFresh (multP (mv 0) (mv 1)))) = none := by decide
+
+end Sorted
+
+/-! ## 3. An irreducible exponentiation over a base defined as one
+
+A split on the variants of `exp(exp(exp('g', ~0), ~1), ?3)` names its base `?5`, whose instance
+need not be a normal form, and its last case says that `exp(?5, ?6)` is irreducible.  The base
+normalizes to an exponentiation over `'g'`, so the case has no solution; the context does not
+say what `?5` normalizes to. -/
+
+section Named
+
+/-- `irreducible (exp(?5, ?6))` with `?5 = ('g'^~0)^~1`. -/
+def named : Ctx protocolSig :=
+  [.irreducible (expP (mv 5) (mv 6)), eq (expP (expP g (mv 0)) (mv 1)) (mv 5),
+    isFresh 0, isFresh 1]
+
+example : leafCloses registry named = false := by decide
+
+example : (evaluationMoves registry named).map reductionTag = ["defVariants"] := by decide
+
+/-- The four cases (a fresh exponent is not `one`). -/
+def namedCases : List (Ctx protocolSig) :=
+  (checkReduction registry [] named (.defVariants ⟨5⟩ (expP (expP g (mv 0)) (mv 1)))).getD []
+
+/-- **The base is `DH-neutral`, the tower stays, or `exp(?7, ~1)` is irreducible**: closed as
+they stand: `?5` is now defined as an irreducible exponentiation, and an exponentiation over one
+is not irreducible (`rewritingVariant`).  In the second case the tower collapses, and the search
+goes on with the moves it has. -/
+example : namedCases.map (leafCloses registry) = [true, false, true, true] := by decide
+
+/-- With `variants`, `?5` stays defined as the tower, and the test does not see the third
+case. -/
+example :
+    ((checkReduction registry [] named (.variants (expP (expP g (mv 0)) (mv 1)) (mv 5))).getD []).map
+      (leafCloses registry) = [true, false, false, true] := by decide
+
+example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)
+    (hfu : dt.FreshUnique)
+    (hnonredundant : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
+    CtxRealized registry dt named → False := by
+  guard_plan_steps "defVariants"
+  certify_leaf
+
+end Named
+
+/-! ## 4. Which terms the search evaluates -/
+
+section Moves
+
+/-- A definition no condition asks about is left alone: `?5` is neither sorted nor in an
+irreducible pattern. -/
+example :
+    evaluationMoves registry [eq (expP (expP g (mv 0)) (mv 1)) (mv 5), isFresh 0, isFresh 1]
+      = [] := by decide
+
+/-- A definition by an irreducible application is evaluated. -/
+example :
+    evaluationMoves registry
+      [.irreducible (expP g (mv 0)), eq (expP g (mv 0)) (mv 5), isFresh 5] = [] := by decide
+
+/-- A product has no table. -/
+example :
+    evaluationMoves registry [eq (multP (mv 0) (mv 1)) (mv 5), isFresh 5] = [] := by decide
+
+/-- A metavariable that a sorted one is renamed to is asked about too. -/
+example :
+    (evaluationMoves registry
+      [eq (mv 6) (mv 5), eq (expP (expP g (mv 0)) (mv 1)) (mv 5), isFresh 6]).map reductionTag
+      = ["defVariants"] := by decide
+
+/-- None under a carrier with no table of variants (MinimalPSK's). -/
+example :
+    evaluationMoves Tamalean.Examples.Minimal.MinimalPSK.registry
+      [Constraint.eqTerm (Tamalean.Examples.Minimal.Pattern.mv 0)
+        (Tamalean.Examples.Minimal.Pattern.mv 1)] = [] := by decide
+
+end Moves
+
+/-! ## 5. A closed term of the other sort -/
+
+section Sorts
+
+/-- A public name sorted fresh, and a fresh-sorted metavariable defined as one: no test of the
+search closed these.  Lean's automation does. -/
+def freshConst : Ctx protocolSig := [.termCondition (.isFresh g)]
+
+example : sortConflict registry freshConst = true := by decide
+
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt freshConst → False := by
+  grind_leaf
+
+def freshDefined : Ctx protocolSig := [eq g (mv 0), isFresh 0]
+
+example : sortConflict registry freshDefined = true := by decide
+
+example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt freshDefined → False := by
+  grind_leaf
+
+/-- A public-sorted metavariable defined as a public name is none. -/
+example : sortConflict registry [eq g (mv 0), .termCondition (.isConst (mv 0))] = false := by
+  decide
+
+end Sorts
+
+/-! ## 6. End to end
+
+The secrecy of a registered exponent (`spthy/dh_exponent.spthy`): the plan `certify` finds
+evaluates the definition of the fresh name as a tower. -/
+
+example : Lemmas.exponent_secret := by
+  refute_enter
+  guard_plan_steps "defVariants"
+  certify_leaf
+
+/-! ## The axioms -/
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkDefVariantsReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkDefVariantsReduction_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkSortVariantsReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkSortVariantsReduction_sound
+
+end Tamalean.Test.Checker.DefVariants

@@ -22,8 +22,8 @@ leaf in Lean's context too.
 
 * a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
-  closers, the occurs check, the test on irreducible applications (`irreducibleClash`), a term
-  sorted both fresh and public (`sortConflict`, which the kernel has no closer for), and,
+  closers, the occurs check, the test on irreducible applications (`irreducibleClash`), a sort
+  condition no term meets (`sortConflict`, which the kernel has no closer for), and,
   where the carrier is constructor-structural (a destructor layer over a free base, whose normal
   forms of the terms the checker sees are constructor trees) or the theory has a lemma set for
   Lean's context, the three that compare terms modulo the theory;
@@ -127,7 +127,7 @@ def SearchCloser.name : SearchCloser → String
   | .adjacent => "adjacentClash"
   | .occurs => "occursClash"
   | .irreducible => "irreducibleClash"
-  | .sortConflict => "a term sorted fresh and public"
+  | .sortConflict => "a sort condition no term meets"
   | .pattern k => s!"forbidden pattern {k}"
 
 /-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the

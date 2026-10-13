@@ -124,26 +124,35 @@ so too.  A context without a node is its own expansion, returned as it is (`Ctx.
 first): the search reads a context dozens of times at each of its nodes. -/
 @[inline] def readCtx (ctx : Ctx Sig) : Ctx Sig := ctx.expand
 
-/-- **A term the context sorts both fresh and public**, after its definitions: one it also
-sorts public, or one its definitions make a public constant.  No term is both
-(`Leaf.isFresh_isConst`), and Tamarin's unification, which is sorted, has no such case; here the
-rule `pub`, whose parameter is public, can face a metavariable the context sorts fresh, as the
-producer of the attacker's `KU` of a fresh name, and a chain can end at a constant of a message
-where the goal is a fresh name, with the equation between the two.  No reflected closer reads
-it: Lean's automation closes such a leaf. -/
+/-- **A sort condition no term meets**, after the context's definitions: a term the context
+sorts both fresh and public, or a closed term it sorts fresh (public) whose normal form is a
+public (fresh) name.  No term is both (`Leaf.isFresh_isConst`), and Tamarin's unification, which
+is sorted, has neither case; here the rule `pub`, whose parameter is public, can face a
+metavariable the context sorts fresh, as the producer of the attacker's `KU` of a fresh name, a
+chain can end at a constant of a message where the goal is a fresh name, with the equation
+between the two, and an equation can define a fresh-sorted metavariable as a public constant, as
+the base `'g'` that the variants of an exponentiation leave of `('g'^~a)^?y` when the exponents
+cancel.  No reflected closer reads it: Lean's automation closes such a leaf. -/
 def sortConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := ctx.filterMap fun c => match c with
     | .termCondition (.isFresh p) => some (resolveN defs n p)
     | _ => none
-  !fresh.isEmpty && ((fresh.any fun p => p matches .concrete (.const _)) || ctx.any fun c =>
-    match c with
+  (!fresh.isEmpty && ctx.any fun c => match c with
     | .termCondition (.isConst p) => fresh.contains (resolveN defs n p)
     | _ => false)
+  || ctx.any fun c => match c with
+    | .termCondition cond =>
+        let q := resolveN defs n (condPattern cond)
+        q.metas.isEmpty &&
+          match cond, registry.theory.normTerm (q.eval fun _ => .const "") with
+          | .isFresh _, .const _ | .isConst _, .fresh _ => true
+          | _, _ => false
+    | _ => false
 
-/-- The search's leaf test: the checker's own leaf closer, and a term sorted both fresh and
-public (`sortConflict`), which Lean's automation closes on the realized leaf.  It reads the
+/-- The search's leaf test: the checker's own leaf closer, and a sort condition no term meets
+(`sortConflict`), which Lean's automation closes on the realized leaf.  It reads the
 context's expansion (`readCtx`). -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let ctx := readCtx ctx
@@ -2366,6 +2375,95 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
         then [Reduction.variants r l] else [])
     decompositions ++ splits
 
+/-! ## Terms the variants of a symbol evaluate
+
+An equation that defines a metavariable is solved, for the moves above: its sides are one term
+once the definition is substituted.  Two constraints still ask what the normal form of a term is,
+when it is an application of a symbol with a table of variants:
+
+* a **sort condition**: `~x` with `~x = ('g'^~a)^?y`, the end of a chain of deconstruction steps
+  equated with a fresh name (the search keeps such an equation unsubstituted, `substitutable`);
+  or the condition on the application itself, `isFresh(('g'^~a)^?y)`, where a source case
+  instantiates a rule's fresh parameter with it.  No closer decides an application with a
+  variable in it;
+* a **normal-form condition** whose pattern mentions a metavariable so defined:
+  `irreducible (?b^?e)` with `?b = ('g'^~a)^~c`, where a split on the variants of an
+  exponentiation named an argument that need not be a normal form.  The test on irreducible
+  applications (`rewritingVariant`) asks whether `?b` is an irreducible exponentiation, and the
+  context does not say.
+
+The move is the split that replaces what asks: the definition (`Reduction.defVariants`), after
+which the metavariable is defined by a variant's result, an irreducible application, a part of
+an argument or a constant; or the sort condition on an application (`Reduction.sortVariants`),
+after which the result is sorted.  The closers and the moves above then read that.  Tamarin's
+sorted unification and its normal-form condition N1 leave neither question open; its solver also
+rejects a chain whose end cannot be what it is unified with (`hasImpossibleChain`).
+
+It is proposed where the search has no move on an equation (`acceptedMoves`), so a search that
+finds a proof without it takes the steps it took before, and a carrier without tables gets
+none.  It ends: a case has the constraint no more, and what it names instead are arguments of
+the application. -/
+
+/-- `ms`, with the metavariables the definitions `defs` rename them to, link by link. -/
+def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
+    Nat → List TermMetaId → List TermMetaId
+  | 0, ms => ms
+  | k + 1, ms =>
+      let more := (ms.filterMap fun m => match defsSubst defs m with
+        | .metaVar m' => if ms.contains m' then none else some m'
+        | _ => none).eraseDups
+      if more.isEmpty then ms else renamedTo defs k (ms ++ more)
+
+/-- **The terms to evaluate**: an application `t` that resolves to one of a symbol with a table
+of variants, and to no irreducible pattern of the context as that resolves, where
+
+* the context records the equation of a metavariable `?x` with `t`, which is its definition
+  (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
+  conditions, `atomMetas`), or an irreducible pattern mentions it, or a metavariable of either
+  kind is renamed to it (`renamedTo`): `defVariants x t`;
+* or the context records a sort condition `c` on `t`: `sortVariants c`.
+
+A definition by an irreducible application is evaluated, and so is a sorted one.  An irreducible
+pattern that denotes the same term only modulo the theory, `exp('g', ?z)` with `?z = ?y·~c` next
+to `?x = exp(exp('g', ?y), ~c)`, does not make it one: the closers compare patterns as they
+stand.  None under a carrier without tables. -/
+def evaluationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let T := registry.theory
+  if T.variants.isEmpty then [] else
+    let defs := ctxDefs T ctx
+    let res := resolveN defs (defs.length + 1)
+    let irrs := irreducibles ctx
+    let rirrs := irrs.map res
+    let tabled : Sig.GTermPattern → Bool := fun t => match t, res t with
+      | .func _ _, .func g as =>
+          (variantsOf T g as.length).isSome && !rirrs.contains (.func g as)
+      | _, _ => false
+    let asked := renamedTo defs defs.length
+      (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups
+    let definitions := defs.reverse.filterMap fun (x, t) =>
+      if tabled t && asked.contains x && ctx.any (isEquationOf t (.metaVar x)) then
+        some (Reduction.defVariants x t)
+      else none
+    let sorts := ((sortConds ctx).eraseDups.filter fun c => tabled (condPattern c)).map
+      Reduction.sortVariants
+    definitions ++ sorts
+
+/-- **The term the search evaluates**, with its cases: among the moves of `evaluationMoves` the
+checker accepts, the one with the fewest cases (the first of those).  A case replaces a
+constraint, so the progress test does not apply; every case differs from the context, which has
+the constraint.  A case the syntactic closer closes is pruned, as every reduction's is
+(`prunedCases`).  `next` is the supply of `ctx`. -/
+def evaluationMove? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  (evaluationMoves registry ctx).foldl (init := none) fun best r =>
+    match prunedCases registry refs next ctx r with
+    | some cases =>
+        match best with
+        | some (_, least) => if cases.length < least.length then some (r, cases) else best
+        | none => some (r, cases)
+    | none => best
+
 /-! ## Equations solved in a group
 
 An equation that the variants leave between the arguments of two irreducible exponentiations is
@@ -3203,8 +3301,9 @@ returned first and alone; then a collision of fresh values
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), and
-then the moves on an equation the variants of a symbol solve (`variantEquationMoves`), come only
+(`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
+moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
+term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the chases of last-resort schemas only when none of those is,
 the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is,
 and the moves on attacker facts no source abstracts (`rawAttackerMoves`) only when none of those
@@ -3280,6 +3379,11 @@ def acceptedMoves (registry : GRuleRegistry Sig)
         -- solves: its variants, or its decomposition under irreducibility
         match (variantEquationMoves registry ctx memo).filterMap accept with
         | [] =>
+            -- a term whose normal form a sort or a normal-form condition asks for, evaluated
+            -- by the variants of its symbol, alone (its case replaces what asks)
+            match evaluationMove? registry refs ctx next with
+            | some m => [m]
+            | none =>
             match (lastResortMoves registry refs D ctx memo next).filterMap accept with
             | [] =>
                 -- what a leaf with no other move still lacks to be a trace
@@ -3412,6 +3516,8 @@ def reductionTag : Reduction Sig → String
   | .irreducibleEq _ _ _ _ => "irreducibleEq"
   | .substitute _ _ => "substitute"
   | .solveFor _ _ _ _ => "solveFor"
+  | .defVariants _ _ => "defVariants"
+  | .sortVariants _ => "sortVariants"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -3575,6 +3681,9 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)
   | .substitute y u => .substitute (rm y) (rp u)
   | .solveFor l r y u => .solveFor (rp l) (rp r) (rm y) (rp u)
+  | .defVariants y u => .defVariants (rm y) (rp u)
+  | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
+  | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
   | .instanceEq s u => .instanceEq s u
   | .splitNotBefore i j => .splitNotBefore i j
   | .nodeEq s u => .nodeEq s u

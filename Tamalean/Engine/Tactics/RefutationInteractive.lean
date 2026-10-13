@@ -594,6 +594,12 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .solveFor l r x t => do
       return mkAppN (mkConst ``Reduction.solveFor)
         #[sc.sig, ← patE sc l, ← patE sc r, termIdE x, ← patE sc t]
+  | .defVariants x t => do
+      return mkAppN (mkConst ``Reduction.defVariants) #[sc.sig, termIdE x, ← patE sc t]
+  | .sortVariants fresh t => do
+      let cond := if fresh then ``GTermCondition.isFresh else ``GTermCondition.isConst
+      return mkAppN (mkConst ``Reduction.sortVariants)
+        #[sc.sig, mkAppN (mkConst cond) #[sc.tsig, ← patE sc t]]
 
 private def namedCloserE : NamedCloser → Expr
   | .clashEquation => mkConst ``NamedCloser.clashEquation

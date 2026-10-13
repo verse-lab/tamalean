@@ -5,6 +5,7 @@ import Tamalean.Test.Checker.Chains
 import Tamalean.Test.Checker.CheckVsCheckOpen
 import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
+import Tamalean.Test.Checker.DefVariants
 import Tamalean.Test.Checker.Irreducible
 import Tamalean.Test.Checker.KdChains
 import Tamalean.Test.Checker.LeafReductions
