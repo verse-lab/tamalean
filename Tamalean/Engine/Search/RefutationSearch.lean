@@ -2375,29 +2375,33 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
         then [Reduction.variants r l] else [])
     decompositions ++ splits
 
-/-! ## Definitions the variants of a symbol evaluate
+/-! ## Terms the variants of a symbol evaluate
 
 An equation that defines a metavariable is solved, for the moves above: its sides are one term
-once the definition is substituted.  Two constraints still ask what the normal form of the
-metavariable is, when the definition is an application of a symbol with a table of variants:
+once the definition is substituted.  Two constraints still ask what the normal form of a term is,
+when it is an application of a symbol with a table of variants:
 
 * a **sort condition**: `~x` with `~x = ('g'^~a)^?y`, the end of a chain of deconstruction steps
-  equated with a fresh name.  The search keeps such an equation unsubstituted (`substitutable`),
-  and no closer decides an application with a variable in it;
-* a **normal-form condition** whose pattern mentions it: `irreducible (?b^?e)` with
-  `?b = ('g'^~a)^~c`, where a split on the variants of an exponentiation named an argument that
-  need not be a normal form.  The test on irreducible applications (`rewritingVariant`) asks
-  whether `?b` is an irreducible exponentiation, and the context does not say.
+  equated with a fresh name (the search keeps such an equation unsubstituted, `substitutable`);
+  or the condition on the application itself, `isFresh(('g'^~a)^?y)`, where a source case
+  instantiates a rule's fresh parameter with it.  No closer decides an application with a
+  variable in it;
+* a **normal-form condition** whose pattern mentions a metavariable so defined:
+  `irreducible (?b^?e)` with `?b = ('g'^~a)^~c`, where a split on the variants of an
+  exponentiation named an argument that need not be a normal form.  The test on irreducible
+  applications (`rewritingVariant`) asks whether `?b` is an irreducible exponentiation, and the
+  context does not say.
 
-The move is the split that replaces the definition (`Reduction.defVariants`): each case defines
-the metavariable by a variant's result, an irreducible application, a part of an argument or a
-constant, which the closers and the moves above then read.  Tamarin's sorted unification and its
-normal-form condition N1 leave neither question open; its solver also rejects a chain whose end
-cannot be what it is unified with (`hasImpossibleChain`).
+The move is the split that replaces what asks: the definition (`Reduction.defVariants`), after
+which the metavariable is defined by a variant's result, an irreducible application, a part of
+an argument or a constant; or the sort condition on an application (`Reduction.sortVariants`),
+after which the result is sorted.  The closers and the moves above then read that.  Tamarin's
+sorted unification and its normal-form condition N1 leave neither question open; its solver also
+rejects a chain whose end cannot be what it is unified with (`hasImpossibleChain`).
 
 It is proposed where the search has no move on an equation (`acceptedMoves`), so a search that
 finds a proof without it takes the steps it took before, and a carrier without tables gets
-none.  It ends: a case has the definition no more, and what it names instead are arguments of
+none.  It ends: a case has the constraint no more, and what it names instead are arguments of
 the application. -/
 
 /-- `ms`, with the metavariables the definitions `defs` rename them to, link by link. -/
@@ -2410,45 +2414,49 @@ def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
         | _ => none).eraseDups
       if more.isEmpty then ms else renamedTo defs k (ms ++ more)
 
-/-- **The definitions to evaluate**: `defVariants x t` for a definition `?x = t` of the context
-(`ctxDefs`) that it records as an equation, where
+/-- **The terms to evaluate**: an application `t` that resolves to one of a symbol with a table
+of variants, and to no irreducible pattern of the context as that resolves, where
 
-* `t` is an application that resolves to one of a symbol with a table of variants, which no
-  irreducible pattern of the context denotes yet (`irreducibleCover`);
-* the context asks for the normal form of `?x`: it sorts `?x` (the expansion's sort conditions,
-  `atomMetas`), or an irreducible pattern mentions it, or a metavariable of either kind is
-  renamed to it (`renamedTo`).
+* the context records the equation of a metavariable `?x` with `t`, which is its definition
+  (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
+  conditions, `atomMetas`), or an irreducible pattern mentions it, or a metavariable of either
+  kind is renamed to it (`renamedTo`): `defVariants x t`;
+* or the context records a sort condition `c` on `t`: `sortVariants c`.
 
-None under a carrier without tables. -/
-def definitionVariantMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) :=
+A definition by an irreducible application is evaluated, and so is a sorted one.  An irreducible
+pattern that denotes the same term only modulo the theory, `exp('g', ?z)` with `?z = ?y·~c` next
+to `?x = exp(exp('g', ?y), ~c)`, does not make it one: the closers compare patterns as they
+stand.  None under a carrier without tables. -/
+def evaluationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.variants.isEmpty then [] else
-    match ctxDefs T ctx with
-    | [] => []
-    | defs =>
-        let res := resolveN defs (defs.length + 1)
-        let irrs := irreducibles ctx
-        let asked := renamedTo defs defs.length
-          (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups
-        defs.reverse.filterMap fun (x, t) =>
-          let tabled := match t, res t with
-            | .func _ _, .func g as => (variantsOf T g as.length).isSome
-            | _, _ => false
-          if tabled && asked.contains x && (irreducibleCover T irrs res t).isNone
-              && ctx.any (isEquationOf t (.metaVar x)) then
-            some (.defVariants x t)
-          else none
+    let defs := ctxDefs T ctx
+    let res := resolveN defs (defs.length + 1)
+    let irrs := irreducibles ctx
+    let rirrs := irrs.map res
+    let tabled : Sig.GTermPattern → Bool := fun t => match t, res t with
+      | .func _ _, .func g as =>
+          (variantsOf T g as.length).isSome && !rirrs.contains (.func g as)
+      | _, _ => false
+    let asked := renamedTo defs defs.length
+      (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups
+    let definitions := defs.reverse.filterMap fun (x, t) =>
+      if tabled t && asked.contains x && ctx.any (isEquationOf t (.metaVar x)) then
+        some (Reduction.defVariants x t)
+      else none
+    let sorts := ((sortConds ctx).eraseDups.filter fun c => tabled (condPattern c)).map
+      Reduction.sortVariants
+    definitions ++ sorts
 
-/-- **The definition the search evaluates**, with its cases: among the moves of
-`definitionVariantMoves` the checker accepts, the one with the fewest cases (the first of
-those).  A case replaces an equation, so the progress test does not apply; every case differs
-from the context, which has the definition.  A case the syntactic closer closes is pruned, as
-every reduction's is (`prunedCases`).  `next` is the supply of `ctx`. -/
-def definitionVariantMove? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+/-- **The term the search evaluates**, with its cases: among the moves of `evaluationMoves` the
+checker accepts, the one with the fewest cases (the first of those).  A case replaces a
+constraint, so the progress test does not apply; every case differs from the context, which has
+the constraint.  A case the syntactic closer closes is pruned, as every reduction's is
+(`prunedCases`).  `next` is the supply of `ctx`. -/
+def evaluationMove? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (definitionVariantMoves registry ctx).foldl (init := none) fun best r =>
+  (evaluationMoves registry ctx).foldl (init := none) fun best r =>
     match prunedCases registry refs next ctx r with
     | some cases =>
         match best with
@@ -3295,7 +3303,7 @@ before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
 (`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
 moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
-definition those variants evaluate (`definitionVariantMove?`, alone), come only
+term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the chases of last-resort schemas only when none of those is,
 the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is,
 and the moves on attacker facts no source abstracts (`rawAttackerMoves`) only when none of those
@@ -3371,9 +3379,9 @@ def acceptedMoves (registry : GRuleRegistry Sig)
         -- solves: its variants, or its decomposition under irreducibility
         match (variantEquationMoves registry ctx memo).filterMap accept with
         | [] =>
-            -- a definition whose normal form a sort or a normal-form condition asks for,
-            -- evaluated by the variants of its symbol, alone (its case replaces the definition)
-            match definitionVariantMove? registry refs ctx next with
+            -- a term whose normal form a sort or a normal-form condition asks for, evaluated
+            -- by the variants of its symbol, alone (its case replaces what asks)
+            match evaluationMove? registry refs ctx next with
             | some m => [m]
             | none =>
             match (lastResortMoves registry refs D ctx memo next).filterMap accept with
