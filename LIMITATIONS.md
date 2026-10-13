@@ -1265,12 +1265,18 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
 Backstops of the search for these moves, each reported when it withholds a move:
 
 - `rawChaseBound` (3): `KU` facts chased by the rules on one path;
-- `chainDepthBound` (3): deconstruction steps of the chains toward one premise. A chain through
-  a theory's deconstruction rule need not end: `d_xor`'s `KD` premise `x ⊕ y` is equated with the
-  chain's start as a whole, so the rule applies to every start (a sum can be any term), and once
-  the theory's moves define `x` as `start ⊕ y` the chain goes on from a larger term; on the xor
-  gap's model with raw sources the starts grow `xor(pair(~5, ~6), ~7)`,
-  `xor(xor(pair(~5, ~6), ~7), ?9)`, … (`Test/Search/DeadEnds.lean`). Tamarin excludes such steps by
+- `chainDepthBound` (3): steps of a theory's deconstruction rules, of the chains toward one
+  premise. A step of a destructor rule is not counted (`Search.destructorRule`: a rule of a
+  destructor equation, a builtin's or a model's own, told by its shape): it concludes a proper
+  part of the term it reads, or a new message variable, at which the chain waits, so a chain of
+  such steps ends by itself, and `certify` follows one of six steps (`chain_nested.spthy`,
+  `Test/Checker/Chains.lean`). A chain through a theory's deconstruction rule need not end:
+  `d_xor_0` reads any term `x` and concludes `x ⊕ y`, so the rule applies to every start, and
+  the chain goes on from a larger term; on the xor gap's model with raw sources the starts grow
+  `xor(pair(~5, ~6), ~7)`, `xor(xor(pair(~5, ~6), ~7), ?9)`, …, and over Diffie–Hellman a
+  report names the chains the bound stops (`Test/Search/DeadEnds.lean`). The union
+  deconstruction, whose `KD` premise is equated with the chain's start as a whole, is counted
+  with them. Tamarin excludes such steps by
   its normal-form conditions (no two `d_xor` steps in a row, CSF'18's N13; no `d_exp` into the
   `KD` premise of `d_exp`; a deconstruction's `KD` premise headed by its symbol, the trivial
   variants dropped). Of Tamarin's restrictions of these rules every model over xor or
