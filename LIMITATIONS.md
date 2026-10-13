@@ -1244,10 +1244,13 @@ Backstops of the search for these moves, each reported when it withholds a move:
   `KD` premise of `d_exp`; a deconstruction's `KD` premise headed by its symbol, the trivial
   variants dropped). Of Tamarin's restrictions of these rules the criteria have one, that the
   rule at the second argument of a commutative symbol is not used (§8); the others are not
-  criteria yet. Their eliminations are not local: merging two `d_xor` steps from `KD x` with
-  keys `y` and `z` into one with key `y ⊕ z` needs `KU(y ⊕ z)`, and when `y ⊕ z` is a single
+  criteria yet. Their eliminations need a combined key: merging two `d_xor` steps from `KD x`
+  with keys `y` and `z` into one with key `y ⊕ z` needs `KU(y ⊕ z)`, and when `y ⊕ z` is a single
   name the attacker has not derived it, and the derivation it has goes through new
-  deconstruction steps (normal construction's route), which can form the same shape again;
+  deconstruction steps (normal construction's route), which can form the same shape again. For
+  Diffie-Hellman the fact that gives such a key is proved, for the models that pass Tamarin's
+  multiplication restriction: the attacker knows the factors of every product a message exposes
+  (the factor invariant, §8). The eliminations themselves are not;
 - `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
   explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
   failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
@@ -2407,6 +2410,38 @@ every model with normal construction; the checker's evidence is that of the buil
 criteria below it (`ReductionEvidence.extend`). The exponent of `exp`, which is not
 commutative, keeps its rule (`d_exp_1`), which Tamarin does not have either: removing it
 is a criterion whose elimination turns the deconstructions after it into constructions.
+
+The factor invariant is the fact that Tamarin's other restrictions of the Diffie-Hellman
+rules rest on (CSF'12, extended version, Lemma 13), proved for the registries that pass
+Tamarin's multiplication restriction (`Tamalean/Theories/DHGroup/FactorInvariant.lean`). It
+is no criterion: it holds of every trace, and so far no reduction, no pattern and no
+elimination reads it. A position of a term is *accessible* when no exponent lies above it,
+and an *accessible factor* is an atom of the signed bag of a product at such a position
+(`DHGroup.Accessible`, `DHGroup.AFactor`, `Factors.lean`). On every run of such a registry,
+for every fact a step concludes and every product at an accessible position of it, every
+atom of the product's bag is known, itself or its inverse, as `KU` or as `KD`, in the state
+before the step (`DHGroup.factor_invariant`); hence every atom of the bag of a known term is
+known up to inverse (`FactorRestricted.atoms_known`), which is what closes the known terms
+under multiplication. The check (`DHGroup.multRestrictedB`, `MultRestricted.lean`) is
+Tamarin's `multRestrictedReport'` for a registry's rules: no conclusion applies `mult`, in
+an exponent either; and every variable of a conclusion is exposed by a premise or of sort
+public or fresh, where a premise term exposes itself and, below a symbol at which the carrier
+normalizes argument-wise, what its arguments expose, so that an application of a symbol of
+the theory is exposed only as a whole. `mult` is such a symbol, as in the paper's definition
+of a `*`-restricted protocol: `[In(x*y)] --> [Out(x)]` fails, and on a trace of it the
+invariant does not hold (the rule reads `~a` and sends `~a*inv(~b)`,
+`Tamalean/Test/Theories/DHFactorInvariant.lean`). The attacker's rules are checked with the
+model's, so nothing is assumed of them: all are multiplication restricted but `ku_mult`,
+`d_mult_0` and `d_mult_1`, which multiply two terms they have as premises, and the rules
+Tamarin's attacker has not (`d_exp_1`, the deconstructions at `mult`, `d_inv_0` of any term,
+constructions that cancel, the full attacker's destructor constructions) are among them. The
+carrier's part is proved once and lifted through a model's destructor and ground equations
+(`AFactorsClosed`, `FactorCarrier.withDestructors`, `FactorCarrier.withGround`); the kernel
+evaluates the check. `dh_exponent.spthy` and the signed Diffie-Hellman example pass;
+`dh_exponent_product.spthy` fails by its rule `Gen`, which publishes `'g'^(~x*~y)`; and the
+24 of Tamarin's CSF'12 examples that are over Diffie-Hellman pass as the reader represents
+them. The frontend does not emit the requirement (`DHGroup.FactorRestricted`) yet: it is
+stated by hand where it is used, and a model that fails the check loses nothing it has today.
 
 Union elements are Tamarin's condition on the `KU` of a multiset union
 (`RedundancyUnion.lean`). It is no numbered normal-form condition of the paper;
