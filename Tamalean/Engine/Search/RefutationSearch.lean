@@ -124,26 +124,35 @@ so too.  A context without a node is its own expansion, returned as it is (`Ctx.
 first): the search reads a context dozens of times at each of its nodes. -/
 @[inline] def readCtx (ctx : Ctx Sig) : Ctx Sig := ctx.expand
 
-/-- **A term the context sorts both fresh and public**, after its definitions: one it also
-sorts public, or one its definitions make a public constant.  No term is both
-(`Leaf.isFresh_isConst`), and Tamarin's unification, which is sorted, has no such case; here the
-rule `pub`, whose parameter is public, can face a metavariable the context sorts fresh, as the
-producer of the attacker's `KU` of a fresh name, and a chain can end at a constant of a message
-where the goal is a fresh name, with the equation between the two.  No reflected closer reads
-it: Lean's automation closes such a leaf. -/
+/-- **A sort condition no term meets**, after the context's definitions: a term the context
+sorts both fresh and public, or a closed term it sorts fresh (public) whose normal form is a
+public (fresh) name.  No term is both (`Leaf.isFresh_isConst`), and Tamarin's unification, which
+is sorted, has neither case; here the rule `pub`, whose parameter is public, can face a
+metavariable the context sorts fresh, as the producer of the attacker's `KU` of a fresh name, a
+chain can end at a constant of a message where the goal is a fresh name, with the equation
+between the two, and an equation can define a fresh-sorted metavariable as a public constant, as
+the base `'g'` that the variants of an exponentiation leave of `('g'^~a)^?y` when the exponents
+cancel.  No reflected closer reads it: Lean's automation closes such a leaf. -/
 def sortConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := ctx.filterMap fun c => match c with
     | .termCondition (.isFresh p) => some (resolveN defs n p)
     | _ => none
-  !fresh.isEmpty && ((fresh.any fun p => p matches .concrete (.const _)) || ctx.any fun c =>
-    match c with
+  (!fresh.isEmpty && ctx.any fun c => match c with
     | .termCondition (.isConst p) => fresh.contains (resolveN defs n p)
     | _ => false)
+  || ctx.any fun c => match c with
+    | .termCondition cond =>
+        let q := resolveN defs n (condPattern cond)
+        q.metas.isEmpty &&
+          match cond, registry.theory.normTerm (q.eval fun _ => .const "") with
+          | .isFresh _, .const _ | .isConst _, .fresh _ => true
+          | _, _ => false
+    | _ => false
 
-/-- The search's leaf test: the checker's own leaf closer, and a term sorted both fresh and
-public (`sortConflict`), which Lean's automation closes on the realized leaf.  It reads the
+/-- The search's leaf test: the checker's own leaf closer, and a sort condition no term meets
+(`sortConflict`), which Lean's automation closes on the realized leaf.  It reads the
 context's expansion (`readCtx`). -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let ctx := readCtx ctx
