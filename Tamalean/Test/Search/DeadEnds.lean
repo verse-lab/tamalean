@@ -1,4 +1,5 @@
 import Tamalean.Test.Attacker.XorGap
+import Tamalean.Theories.DHGroup
 import Tamalean.Examples.Minimal.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Tactics.RefutationVisualize
@@ -13,7 +14,7 @@ first condition of the check it fails and what keeps the search from it; the pat
 the goal to the leaf; and the leaf, drawn as the visualizer draws a context — its term patterns
 resolved through the leaf's definitions, `~?n` a fresh-sorted and `$?n` a public-sorted
 metavariable.  The messages below are pinned.  The full report of `certify`, and of
-`certify_all_traces` for the second and the third, for four dead ends:
+`certify_all_traces` for the second and the third, for five dead ends:
 
 * **stuck, modulo xor** — `secret_s` of the xor gap is false, and without the sources the model
   registers no source refinement is in use for the attacker's knowledge of `~s`: the search
@@ -46,7 +47,14 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   over every trace and builds no trace.  Over non-redundant traces, Tamarin's reading, `certify`
   proves the lemma (`Pairing`);
 * **the fuel** — injective agreement with the fuel bound 3, with the move that would come next,
-  and the condition the leaf fails: no step supplies the initiator's state.
+  and the condition the leaf fails: no step supplies the initiator's state;
+* **a bound on a chain** — over Diffie–Hellman, the attacker's knowledge of an exponent is solved
+  by chains from the output `<'g'^~x, '1'>` of `chain_exp.spthy`, which take the first
+  projection and then the theory's deconstruction `d_exp_0`, each step from the conclusion of
+  the one before: `('g'^~x)^?y`, `(('g'^~x)^?y)^?z`, ….  Among the report's other leaves are the
+  chains that the chain-depth bound withholds after three steps of the theory's deconstruction
+  rules.  The projection before them is a step of a destructor rule, which the bound does not
+  count (`Search.chainDepthBound`).
 
 Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
 open leaf in turn, and the line says why the reported leaf gives none (the first constraint the
@@ -344,6 +352,89 @@ example :
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify 3
+
+/-! ## A bound on a chain
+
+`chain_exp.spthy` sends a Diffie–Hellman share in a pair, and a model over Diffie–Hellman has no
+derived sources: the search solves the attacker's knowledge of the exponent by the rules and by
+chains.  The chain from the output takes the first projection (`kd_fst` at `#9`), a step of a
+destructor rule, and then `d_exp_0`, which reads any term and concludes an exponentiation of it,
+so that the next step can be `d_exp_0` again.  The report's leaf is the end of the chain after
+one such step (at `#10`), where the search is stuck: the leaf sorts an exponentiation fresh, and
+no closer says that none is a fresh name.  Four of the other leaves are chains from a third step
+of the theory's deconstruction rules (at `#18`, after `d_exp_0` at `#10` and again at `#14`),
+which the chain-depth bound withholds: it counts those three steps, and not the projection
+before them. -/
+
+tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
+
+/--
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(exp($g, ~?2), ?4) is no fresh name, and the leaf sorts it fresh)
+  outside the fragment the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
+attack extraction: no trace could be built from this leaf: the step at #4 (fr): fr cannot fire: its parameter exp($g, mult(~2, ~4)) is not a fresh name (and none of the other 7 open leaves gives one)
+path from the goal (13 steps):
+  1. open the witness of (∃#1. K(exp(exp($g, ~?2), ?4)) @ #1) → K(exp(exp($g, ~?2), ?4)) @ #2
+  2. K(exp(exp($g, ~?2), ?4)) consumes KU(exp(exp($g, ~?2), ?4)) from the state → KU(exp(exp($g, ~?2), ?4)) at #2
+  3. Secret(exp(exp($g, ~?2), ?4)) consumes Fr(exp(exp($g, ~?2), ?4)) from the state
+  4. `origin K` — the step that emitted K(exp(exp($g, ~?2), ?4)) → isend at #2
+  5. `origin Secret` — the step that emitted Secret(exp(exp($g, ~?2), ?4)) → Share at #0
+  6. `chase KU 1` — case-split the sources of KU(exp(exp($g, ~?2), ?4)) → case 1 of 9: coerce at #5
+  7. KU(exp(exp($g, ~?2), ?4)) logged at #3 and #5: one step, #3 = #5 → #3 = #5
+  8. `chase KD` — case-split the sources of KD(exp(exp($g, ~?2), ?4)) → irecv at #6
+  9. `chase Out` — case-split the sources of Out(pair(exp($g, ~?2), $1)) → Share at #7
+  10. substitute pair(exp($g, ~?2), $1) for ?1, which the context defines so
+  11. the chain (#6, 0) ~~> (#5, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #9
+  12. the chain (#9, 0) ~~> (#5, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #10
+  13. the chain (#10, 0) ~~> (#5, 0) ends there, or takes a deconstruction step → case 1 of 8
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #4  fr
+    actions:  FreshBuiltin(exp(exp($g, ~?2), ?4))
+    ⤷ before #0  [Fr(exp(exp($g, ~?2), ?4))]
+■ #8  fr
+    actions:  FreshBuiltin(~?2)
+    ⤷ before #7  [Fr(~?2)]
+■ #13  KU(?4)
+    ⤷ before #10  [KD(exp($g, ~?2)) ?, KU(?4)]
+■ #0  Share
+    consumes: Fr(exp(exp($g, ~?2), ?4))
+    actions:  Secret(exp(exp($g, ~?2), ?4))
+■ #7  Share
+    consumes: Fr(~?2)
+    actions:  Secret(~?2)
+    ⤷ before #6  [Out(pair(exp($g, ~?2), $1))]
+■ #6  irecv
+    consumes: Out(pair(exp($g, ~?2), $1))
+    ⤷ before #9  [KD(pair(exp($g, ~?2), $1))]
+    ⤷ before #3  [KD(exp(exp($g, ~?2), ?4)) ?]
+■ #9  kd_fst
+    consumes: KD(pair(exp($g, ~?2), $1))
+    ⤷ before #10  [KD(exp($g, ~?2)) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?2), ?4)) ?]
+■ #10  d_exp_0
+    consumes: KD(exp($g, ~?2)), KU(?4)
+    ⤷ before #3  [KD(exp(exp($g, ~?2), ?4)) ?]
+■ #3 = #5  coerce
+    consumes: KD(exp(exp($g, ~?2), ?4))
+    actions:  KU(exp(exp($g, ~?2), ?4))
+    ⤷ before #2  [KU(exp(exp($g, ~?2), ?4))]
+■ #2  isend
+    consumes: KU(exp(exp($g, ~?2), ?4))
+    actions:  K(exp(exp($g, ~?2), ?4))
+constraints: (#10, 0) ~~> (#5, 0); (#9, 0) ~~> (#5, 0); (#6, 0) ~~> (#5, 0); isFresh(exp(exp($g, ~?2), ?4)); (∃#1. K(exp(exp($g, ~?2), ?4)) @ #1)
+7 other open leaves, in the search's order:
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(exp(exp($g, ~?2), ?4), ?6) is no fresh name, and the leaf sorts it fresh)
+  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(?5, exp(exp($g, ~?2), ?4)) is no fresh name, and the leaf sorts it fresh)
+  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?12), ?14), inv(exp($g, mult(~?2, ?4)))) = exp(pair(?6, ?7), inv(exp($g, mult(~?2, ?4)))) as the irreducible exp(exp(exp($g, ~?12), ?14), inv(exp($g, mult(~?2, ?4)))) = exp(pair(?6, ?7), inv(exp($g, mult(~?2, ?4))))
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : ChainExp.Lemmas.secret := by
+  certify
 
 /-! ## The step tactics -/
 

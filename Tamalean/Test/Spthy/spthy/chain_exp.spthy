@@ -1,0 +1,18 @@
+/*
+  A Diffie-Hellman share sent in a pair: a test model for the bound on the steps of the
+  theory's deconstruction rules that the search takes of a chain
+  (Tamalean/Test/Search/DeadEnds.lean).  A chain from the output of `Share` takes the first
+  projection, and can then take `d_exp_0` without end: ('g'^~x)^y, (('g'^~x)^y)^z, ...
+*/
+theory ChainExp
+begin
+
+builtins: diffie-hellman
+
+rule Share:
+  [ Fr(~x) ] --[ Secret(~x) ]-> [ Out(<'g'^~x, '1'>) ]
+
+lemma secret:
+  "All x #i. Secret(x) @ i ==> not (Ex #j. K(x) @ j)"
+
+end
