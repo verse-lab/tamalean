@@ -1914,16 +1914,19 @@ whose conclusion is a proper subterm of its `KD` premise, a pattern over symbols
 carrier normalizes argument-wise (`GTheory.splitsAt`).  The rules of a destructor equation are
 (`AttackerRules.kdRulesOf`: of `sdec(senc(m, k), k) = m`, of `fst(<x, y>) = x`, of a model's own
 equation, the rules below the root of its argument too), over the carrier of a model the frontend
-generates, where the arguments of such an equation are over those symbols.  The deconstruction
-rules at a symbol of an equational builtin are not: a theory deconstruction rule
-(`AttackerRules.kdTheoryRule`) concludes an application of the term it reads, and the `KD`
-premise of the union deconstruction (`AttackerRules.kdUnionRule`) is a union.
+generates: the right-hand side of such an equation is a variable of an argument, and its
+arguments are over those symbols (but for the symbols of a model's ground equations, at which
+the carrier normalizes).  The deconstruction rules at a symbol of an equational builtin are
+not: a theory deconstruction rule (`AttackerRules.kdTheoryRule`) concludes an application of the
+term it reads, and the `KD` premise of the union deconstruction (`AttackerRules.kdUnionRule`) is
+a union.  The test reads the rule's shape, and no name.
 
-A step of a destructor rule in a chain reads a larger term than it concludes.  `chainStep`
-unifies the rule's `KD` premise with the chain's start (`unifyTerm`), argument by argument at
-these symbols.  So the rule's conclusion is, in the step, a proper part of the start, or, where
-the start has a metavariable or an application of another symbol in the place of an application
-of the premise, a new metavariable, at which the chain waits (`chainWaitsAt?`). -/
+A step of a destructor rule in a chain concludes less than it reads.  `chainStep` unifies the
+rule's `KD` premise with the chain's start (`unifyTerm`), argument by argument at these symbols.
+So the step's conclusion is a proper part of the start, or, where the start has a metavariable
+or an application of another symbol in the place of an application of the premise, the rule's
+conclusion over new metavariables: for a right-hand side that is a variable, a new message
+variable, at which the chain waits (`chainWaitsAt?`). -/
 def destructorRule (T : GTheory Sig) (r : GProtocolRule Sig) : Bool :=
   match DeconstructionFirst.destruction? r with
   | some (carrier, _, ρ) =>
