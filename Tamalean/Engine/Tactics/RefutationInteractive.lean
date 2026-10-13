@@ -717,6 +717,47 @@ private def checkerArgs (sig registry : Expr) (criteria? : Option (Expr × FVarI
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   return { E, R, ev, D }
 
+/-- **The source table a plan is checked with, and its certificate** (`TableCoversOn`): over the
+traces the criteria `R` of `criteria?` keep, the registry's `DefaultSourceTableUnderCriteria`,
+else its `DefaultSourceTable`; over every trace (`none`), the latter only.  The certificate is
+the table's instance of `CertifiedSourceTable` (for any traces, `CertifiedSourceTable.coversOn`)
+or, under the criteria, of `CertifiedSourceTableOn R.NonRedundant`; a table without one is an
+error.  `none` where the registry has no table: the plan is checked as before tables. -/
+def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
+    MetaM (Option (Expr × Expr)) := do
+  let under? ← if criteria?.isSome then
+      synthInstance? (← mkAppM ``DefaultSourceTableUnderCriteria #[registry])
+    else pure none
+  let T ← match under? with
+    | some inst =>
+        mkAppOptM ``DefaultSourceTableUnderCriteria.table #[none, some registry, some inst]
+    | none =>
+        let some inst ← synthInstance? (← mkAppM ``DefaultSourceTable #[registry])
+          | return none
+        mkAppOptM ``DefaultSourceTable.table #[none, some registry, some inst]
+  let NR ← match criteria? with
+    | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+    | none => do
+        let sig := (← whnfR (← inferType registry)).appArg!
+        let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
+        withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
+  -- found as `findCertificate` finds a certificate of sources: for the table as the instance
+  -- names it, the class projection unfolded
+  let ns := `Tamalean.Core.Refutation.Checker
+  if let some inst ← findCertificate (ns ++ `CertifiedSourceTable) T (pre := #[registry]) then
+    return some (T, ← mkAppOptM (ns ++ `CertifiedSourceTable.coversOn)
+      #[none, some registry, none, some T, some NR, some inst])
+  if criteria?.isSome then
+    if let some inst ← findCertificate (ns ++ `CertifiedSourceTableOn) T (pre := #[registry, NR])
+    then
+      return some (T, ← mkAppOptM (ns ++ `CertifiedSourceTableOn.covers)
+        #[none, some registry, none, some NR, some T, some inst])
+  throwError "{tactic}: no certificate for the source table{indentExpr T}\n\
+    A plan that reads a table needs one: register `instance : CertifiedSourceTable registry \
+    <table> := ⟨<its covering theorem>⟩` for a table certified over every trace, or \
+    `instance : CertifiedSourceTableOn registry <criteria>.NonRedundant <table> := ⟨…⟩` for one \
+    certified under the model's criteria (`SourceEntry.tableCoversOn`)."
+
 /-- A leaf of a plan in Lean's context with its obligation (`leafObligations`): the leaf as a
 literal term, the proof of `CtxRealized registry dt leaf → False` from the goal of its part, and
 that goal. -/
@@ -763,8 +804,8 @@ or `checkLeafPlan_sound_all` (`none`): the plan rebuilt as a literal term, and t
 `allowNative` (`leafPlanProof`). -/
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (refsExpr : Expr) (A : CheckerArgs)
-    (plan : Checker.LeafPlanD) (obs : Array LeafObligation) (allowNative : Bool) :
-    TacticM Expr := do
+    (plan : Checker.LeafPlanD) (obs : Array LeafObligation) (allowNative : Bool)
+    (table? : Option (Expr × Expr) := none) : TacticM Expr := do
   let planExpr ← leafPlanE sc plan
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let leaves := obs.map (·.leaf)
@@ -778,8 +819,8 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     else mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
   let hclosed ← mkMemForall registry dt sig leaves (obs.map (·.proof))
   let hv ← mkValidTrace registry dt htr hfu
-  match criteria? with
-  | some (R, hn) => do
+  match criteria?, table? with
+  | some (R, hn), none => do
       let hrefs ← sourcesCertificateOn R refsExpr
       let evs ← synthInstance
         (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
@@ -787,10 +828,23 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
       pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
         #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
           leavesE, hchk, hclosed])
-  | none => do
+  | some (R, hn), some (T, htable) => do
+      let hrefs ← sourcesCertificateOn R refsExpr
+      let evs ← synthInstance
+        (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+          #[none, none, some R, some A.ev])
+      pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table)
+        #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, T, htable, dt, hv, .fvar hn,
+          planExpr, ctx, leavesE, hchk, hclosed])
+  | none, none => do
       let hrefs ← sourcesCertificate refsExpr
       pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all)
         #[sig, registry, A.E, refsExpr, hrefs, dt, hv, planExpr, ctx, leavesE, hchk, hclosed])
+  | none, some (T, htable) => do
+      let hrefs ← sourcesCertificate refsExpr
+      pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table)
+        #[sig, registry, A.E, refsExpr, hrefs, T, htable, dt, hv, planExpr, ctx, leavesE, hchk,
+          hclosed])
 
 /-- **The proof of a leaf by a plan whose leaves are explicit** (`LeafPlan`), as the search gives it
 (`Search.LeafPlanData`): a proof of `CtxRealized registry dt ctx → False` through
@@ -845,13 +899,20 @@ constraints realized (`gapError`).  Returns the plan as checked, its fallbacks t
 `certify_leaf`, `rclose` and the combinators close a leaf so.
 
 The leaf is one entered over non-redundant traces, with `hnonredundant` in scope; with
-`overEveryTrace` (`certify_all_traces`), one entered over every trace. -/
+`overEveryTrace` (`certify_all_traces`), one entered over every trace.  With `table? = some (T,
+htable)` the plan is checked with the source table `T` (`CriteriaData.withTable`), which the
+search had too, through `checkLeafPlan_sound_table` and its certificate `htable`
+(`sourceTable?`). -/
 def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr)
     (htr hfu : FVarId) (refsExpr : Expr) (data : Search.LeafPlanData)
-    (overEveryTrace : Bool := false) : TacticM Search.LeafPlanData := do
+    (overEveryTrace : Bool := false) (table? : Option (Expr × Expr) := none) :
+    TacticM Search.LeafPlanData := do
   let criteria? ← if overEveryTrace then pure none
     else pure (some (← recoverNonRedundantHyp))
   let A ← checkerArgs sig registry criteria?
+  let A ← match table? with
+    | some (T, _) => pure { A with D := ← mkAppM ``CriteriaData.withTable #[A.D, T] }
+    | none => pure A
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
   let cache ← Leaf.Cache.new
@@ -872,7 +933,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let data := if failed.isEmpty then data else data.fallBack failed.toList
   let obs := obs.filter fun ob => !failed.contains ob.goal.index
   g.assign (← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? refsExpr A data.plan obs
-    true)
+    true table?)
   return data
 
 /-! ## Asking the search, compiled
@@ -1434,14 +1495,14 @@ private def leafPlanStats (tacticName over : String) (d : Search.LeafPlanData) :
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`; the plan as checked, its fallbacks taken. -/
 private def closeCurrentLeafWithLeaves (tactic : String) (refsStx? : Option Syntax)
-    (data : Search.LeafPlanData) (overEveryTrace : Bool := false) :
-    TacticM Search.LeafPlanData := do
+    (data : Search.LeafPlanData) (overEveryTrace : Bool := false)
+    (table? : Option (Expr × Expr) := none) : TacticM Search.LeafPlanData := do
   let g ← getMainGoal
   let d ← g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     closeWithLeafPlan tactic g sig registry dt ctx htr hfu
-      (← elabRefs registry refsStx? overEveryTrace) data overEveryTrace
+      (← elabRefs registry refsStx? overEveryTrace) data overEveryTrace table?
   replaceMainGoal []
   return d
 
@@ -1475,6 +1536,12 @@ With `overEveryTrace`, which `certify_all_traces` alone passes, the leaf is one 
 trace: the search runs with the data of no criteria and, without a `using` clause, in the
 registry's `DefaultSources` alone, and the plan is checked with `checkLeafPlan` and the data of no
 criteria, through `checkLeafPlan_sound_all`.
+
+**A source table.**  Where the registry has one (`sourceTable?`: `DefaultSourceTableUnderCriteria`
+over non-redundant traces, else `DefaultSourceTable`; over every trace the latter only), the
+search and the kernel both get it with the data (`CriteriaData.withTable`), and the plan is
+checked through `checkLeafPlan_sound_table` (`checkLeafPlan_sound_all_table`) with the table's
+certificate.
 No trace is built there, and when the leaf a report is about is solved, or one the search is
 stuck at, the report adds the note that says so and points to `certify` (`Search.noTraceNote`).
 
@@ -1490,7 +1557,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     (attack? : Option (Expr × Bool) := none) (overEveryTrace : Bool := false) :
     TacticM Unit := do
   let g ← getMainGoal
-  let plan ← g.withContext (α := Search.LeafPlanData) do
+  let (plan, table?) ← g.withContext (α := Search.LeafPlanData × Option (Expr × Expr)) do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let refsExpr ← elabRefs registry refsStx? overEveryTrace
     -- the lemmas seeded into the leaf, which a report's solved check exempts
@@ -1500,6 +1567,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
         withTheoryLeaves registry
           (← criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]))
       else searchCriteria
+    -- the registry's source table, which the search reads as the kernel will
+    let table? ← sourceTable? tacticName registry
+      (← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1))
+    let D ← match table? with
+      | some (T, _) => mkAppM ``CriteriaData.withTable #[D, T]
+      | none => pure D
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
@@ -1543,10 +1616,10 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       | .failure msg =>
           let note ← sourcesNote registry refsExpr refsStx? msg
           throwError "{tacticName}: {msg}\n{note}{failureHint}"
-    return d
+    return (d, table?)
   -- the statistics of the plan as checked: a leaf in Lean's context that falls back is counted
   -- with its reflected closer
-  let d ← closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace
+  let d ← closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace table?
   if tamalean.certifyStats.get (← getOptions) then
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)

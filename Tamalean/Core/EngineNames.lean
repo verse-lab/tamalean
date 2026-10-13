@@ -18,6 +18,7 @@ import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 import Tamalean.Core.Proof.Checker.RedundancyUnion
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
+import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Proof.Leaves.Lemmas
 import Tamalean.Core.FullAttacker.Instance
@@ -111,6 +112,10 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.RedundancyCriteria.holds_iff, .theorem),
     (`Tamalean.Core.RedundancyCriteria.none, .definition),
     (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
+    (`Tamalean.Core.Refutation.Checker.CertifiedSourceTable, .inductive),
+    (`Tamalean.Core.Refutation.Checker.CertifiedSourceTable.coversOn, .theorem),
+    (`Tamalean.Core.Refutation.Checker.CertifiedSourceTableOn, .inductive),
+    (`Tamalean.Core.Refutation.Checker.CertifiedSourceTableOn.covers, .theorem),
     (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
     (`Tamalean.Core.Refutation.Checker.CtxRealized.of_trace, .theorem),
     (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
@@ -126,6 +131,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.canonTEqAll_evalT, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionR_step, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ConcAt, .definition),
     (`Tamalean.Core.Refutation.Leaf.InState, .definition),

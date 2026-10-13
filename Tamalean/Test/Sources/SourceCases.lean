@@ -126,10 +126,10 @@ def use : EntryUse S := ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨2�
 
 /-- **The entry's cases at the use.** -/
 def useCases : List (Supply × Ctx S) :=
-  (entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use).getD []
+  (entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use).getD []
 
 -- The entry applies there, by the kernel's evaluation.
-example : entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx use = some useCases := by
+example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some useCases := by
   decide +kernel
 
 -- The goal's names are the use's, the local ones are above the supply, and the goal's own
@@ -149,15 +149,15 @@ example : useCases.map (fun c => (c.2.filter Constraint.isNode).length) = [2, 1]
   decide +kernel
 
 -- A table gives the cases of its first entry that applies, and none for a goal no entry has.
-example : tableCasesAt? registry.theory [entry] (Supply.ofCtx useCtx) useCtx ⟨2⟩
+example : tableCasesAt? registry [entry] (Supply.ofCtx useCtx) useCtx ⟨2⟩
     (.KU (sencP (mv 3) (mv 4))) = some useCases := by decide +kernel
-example : tableCasesAt? registry.theory [entry] (Supply.ofCtx useCtx) useCtx ⟨1⟩
+example : tableCasesAt? registry [entry] (Supply.ofCtx useCtx) useCtx ⟨1⟩
     (.KU (mv 3)) = none := by decide +kernel
 
 -- The entry declines where its goal does not occur, and where the use is not below the supply.
-example : entry.casesAt? registry.theory (Supply.ofCtx useCtx) useCtx
+example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx
     ⟨[(⟨1⟩, mv 4), (⟨0⟩, mv 3)], [(⟨0⟩, ⟨1⟩)]⟩ = none := by decide +kernel
-example : entry.casesAt? registry.theory ⟨4, 3⟩ useCtx use = none := by decide +kernel
+example : entry.casesAt? registry ⟨4, 3⟩ useCtx use = none := by decide +kernel
 
 /-! ## The covering theorem, instantiated -/
 
@@ -228,11 +228,137 @@ def withStep : Ctx S :=
 -- **Without an honest step that takes `Fr` of the query the entry declines**, although its goal
 -- occurs; with the step it applies.
 example : (freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
-    (freshEntry.casesAt? registry.theory (Supply.ofCtx noStep) noStep) = none := by
+    (freshEntry.casesAt? registry (Supply.ofCtx noStep) noStep) = none := by
   decide +kernel
 example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
-    (freshEntry.casesAt? registry.theory (Supply.ofCtx withStep) withStep)).isSome = true := by
+    (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).isSome = true := by
   decide +kernel
+
+/-! ## A fresh name's goal found through a consumed `Fr` -/
+
+/-- `withStep` without its sort conditions: nothing says that `?2` is fresh but the step of
+`Sec`, which consumes `Fr(?2)`. -/
+def withStepNoSort : Ctx S :=
+  withStep.filter (· != .termCondition (.isFresh (mv 2)))
+
+#guard render withStepNoSort ==
+  ["the step Sec(?2) at #0", "Secret(?2) @ #0", "the step fr(?2) at #2",
+    "FreshBuiltin(?2) @ #2", "the edge from conclusion 0 at #2 to premise 0 at #0",
+    "Secret(?2) @ #0", "KU(?2) @ #1"]
+
+-- **The goal `isFresh ?0` is found through the consumed `Fr`** (`Constraint.foundIn`), since
+-- only `fr` concludes `Fr` (the registry's evidence): the entry applies.
+example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+    (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort)).isSome =
+    true := by
+  decide +kernel
+
+/-- The fresh name's entry, certified: its one leaf is its case. -/
+theorem freshEntry_checked : freshEntry.CheckedOn registry [] D criteria.NonRedundant where
+  checks := by decide +kernel
+  closed := fun l hl => by simp [freshEntry, SourceEntry.closed] at hl
+
+/-- **The covering theorem reads the consumed `Fr`**: where `withStepNoSort` is realized, so is
+the fresh name's case at it, its `isFresh` from the step that consumes `Fr` (a consumed `Fr` has a
+fresh payload, `consumed_Fr_isFresh`). -/
+theorem withStepNoSort_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt withStepNoSort) :
+    ∃ c ∈ ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+      (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort)).getD [],
+      CtxRealized registry dt c.2 :=
+  SourceEntry.covers_realized registry [] criteria (by simp) (by simp) freshEntry_checked hv hn
+    (Supply.ofCtx_bounds withStepNoSort) (u := ⟨[(⟨0⟩, mv 2)], [(⟨0⟩, ⟨1⟩)]⟩)
+    (by decide +kernel) hreal
+
+/-! ## The table in a checked plan -/
+
+/-- The table: the entry of `KU(senc(?0, ?1))`. -/
+def table : List (SourceEntry S) := [entry]
+
+/-- The table's certificate, over the traces the criteria keep. -/
+theorem table_checked : ∀ e ∈ table, e.CheckedOn registry [] D criteria.NonRedundant := by
+  intro e he
+  rw [table, List.mem_singleton] at he
+  exact he ▸ entry_checked
+
+/-- The plan on the using context: `solveAction` on `KU(senc(?3, ?4)) @ #2`, a leaf per case. -/
+def usePlan : LeafPlan S :=
+  .reduce (.solveAction ⟨2⟩ (.KU (sencP (mv 3) (mv 4)))) [.leaf .lean, .leaf .lean]
+
+/-- The goal at the slot without a node, `solveAction` on `KU(senc(?3, ?4)) @ #2`. -/
+private def solveSenc : Reduction S := .solveAction ⟨2⟩ (.KU (sencP (mv 3) (mv 4)))
+
+-- **With the table, `solveAction` takes the entry's cases**: the two cases at the use, where the
+-- rules give four (`coerce`, `pub`, `gen_fresh`, `ku_senc`).
+example : checkLeafPlan registry [] (D.withTable table) useCtx usePlan =
+    some (useCases.map (·.2)) := by
+  decide +kernel
+#guard (checkReductionR registry [] D useCtx solveSenc).map List.length == some 4
+
+-- **The fall-back**: where no entry applies, the rules' cases, as without the table.  At
+-- `KU(?3) @ #1`, which no entry's goal matches:
+example : checkReductionR registry [] (D.withTable table) useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) =
+    checkReductionR registry [] D useCtx (.solveAction ⟨1⟩ (.KU (mv 3))) := by
+  decide +kernel
+-- and at a slot with a node, `#2` in the entry's first case, where `coerce` logs the goal:
+example : checkReductionR registry [] (D.withTable table) (useCases.headD default).2 solveSenc =
+    checkReductionR registry [] D (useCases.headD default).2 solveSenc := by
+  decide +kernel
+
+/-- **The table in a proof**: the using context is refuted where both cases at the use are, by
+the plan that reads the table, through `checkLeafPlan_sound_table` and the table's certificate
+(`SourceEntry.tableCoversOn`). -/
+theorem useCtx_by_table {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt)
+    (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
+    CtxRealized registry dt useCtx → False :=
+  checkLeafPlan_sound_table registry [] criteria (by simp) table
+    (SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked) hv hn
+    usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      exact hcases c hc
+
+/-- **Over every trace**: the same, with the data of no criteria and the table certified over
+every trace (`checkLeafPlan_sound_all_table`, `SourceEntry.tableCoversOn_all`). -/
+theorem useCtx_by_table_all {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hcases : ∀ c ∈ useCases, CtxRealized registry dt c.2 → False) :
+    CtxRealized registry dt useCtx → False :=
+  checkLeafPlan_sound_all_table registry [] (by simp) table
+    (SourceEntry.tableCoversOn_all registry [] (by simp) (by simp) fun e he => by
+      rw [table, List.mem_singleton] at he
+      exact he ▸ entry_checked_all)
+    hv usePlan useCtx (useCases.map (·.2)) (by decide +kernel) fun l hl => by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+      exact hcases c hc
+
+/-! ## `certify`, handed the table -/
+
+section Tactic
+
+/-- The table, registered under the model's criteria, with its certificate. -/
+local instance : DefaultSourceTableUnderCriteria registry := ⟨table⟩
+local instance : CertifiedSourceTableOn registry criteria.NonRedundant table :=
+  ⟨SourceEntry.tableCoversOn registry [] criteria (by simp) (by simp) table_checked⟩
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` with the table**: the search and the kernel read it with the criteria's data, and
+the proof goes through `checkLeafPlan_sound_table`.  The search solves the attacker's `KU(~s)` by
+`producer`, not by `solveAction`, so the plan is the one without the table
+(`Test/Checker/Chains.lean`). -/
+theorem secret_with_table : Lemmas.secret := by
+  certify
+
+/-- info: true -/
+#guard_msgs in
+#eval show Lean.MetaM Bool from do
+  let some (.thmInfo i) := (← Lean.getEnv).find? ``secret_with_table | return false
+  return i.value.getUsedConstants.contains ``checkLeafPlan_sound_table
+
+end Tactic
 
 end ChainWrapped
 
@@ -255,6 +381,32 @@ info: 'Tamalean.Core.Refutation.Checker.tableCasesAt?_covers' depends on axioms:
 -/
 #guard_msgs in
 #print axioms tableCasesAt?_covers
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkLeafPlan_sound_table
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkLeafPlan_sound_all_table
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.SourceEntry.tableCoversOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SourceEntry.tableCoversOn
+
+/--
+info: 'Tamalean.Core.consumed_Fr_isFresh' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms consumed_Fr_isFresh
 
 /--
 info: 'Tamalean.Test.Sources.SourceCases.ChainWrapped.useCtx_covered' depends on axioms: [propext,

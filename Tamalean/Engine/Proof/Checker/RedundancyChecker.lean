@@ -1,4 +1,5 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
+import Tamalean.Engine.Proof.Sources.SourceCases
 import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Normalized.ConstraintLanguage
@@ -92,7 +93,13 @@ evidence enables (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`,
 this data, not the criteria, which describe traces; `RedundancyCriteria.checkerData` reads it off
 the criteria and their evidence, and the soundness of the checker takes the criteria.  The facts
 about the registry's rules are not the criteria's: they are the registry's evidence
-(`RegistryEvidence`), which both checkers take. -/
+(`RegistryEvidence`), which both checkers take.
+
+The data also carries a **source table** (`table`, `SourceEntry`), computed with the same data
+and certified with it: `solveAction` takes its cases where an entry applies.  The criteria's own
+data has none (`RedundancyCriteria.checkerData`), so an entry, checked with it, reads no table;
+a plan that uses one is checked with the data and the table (`CriteriaData.withTable`), and its
+soundness takes the table's certificate. -/
 structure CriteriaData (Sig : GProtocolSignature) where
   /-- The forbidden patterns' checks: a context one of them accepts is closed. -/
   patterns : List (Ctx Sig → Bool) := []
@@ -121,6 +128,9 @@ structure CriteriaData (Sig : GProtocolSignature) where
   tactics set it on the search's copy, for the models whose theory is switched over
   (`Leaf.LeafTheory.eagerSubstitution`). -/
   eagerSubstitution : Bool := false
+  /-- The source table whose cases `solveAction` takes at a slot without a node, where an entry
+  applies (`tableSolveActionCases?`). -/
+  table : List (SourceEntry Sig) := []
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -136,6 +146,10 @@ def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
 theory is switched over to substituting definitions. -/
 def CriteriaData.withEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with eagerSubstitution := true }
+
+/-- The same data with the source table `T`: what a plan that uses the table is checked with. -/
+def CriteriaData.withTable (D : CriteriaData Sig) (T : List (SourceEntry Sig)) : CriteriaData Sig :=
+  { D with table := T }
 
 /-! ## Reading a context after its definitions
 
@@ -375,11 +389,27 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
     else kdBeforeKuAfter registry heads next ctx t i j
   else none
 
+/-! ## A source table at an action goal -/
+
+/-- **The cases of `solveAction s A` a source table gives**: at a slot where the context records
+no node, those of the table's first entry that applies there (`tableCasesAt?`); `none` at a slot
+with a node, and where no entry applies.  Tamarin solves a goal by its precomputed sources first
+(`solveWithSource`), and by the rules where none applies.  An empty table reads nothing of the
+context. -/
+def tableSolveActionCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
+  match table with
+  | [] => none
+  | _ :: _ => if (nodesAt ctx s).isEmpty then tableCasesAt? registry table next ctx s A else none
+
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D` and the supply `next`
 of the context: eager splitting for the heads and the union symbols it names, the merges and the
-ordering it enables, every other reduction by `checkReductionFrom`, with the registry's evidence.
+ordering it enables, `solveAction` by the source table of the data first
+(`tableSolveActionCases?`), every other reduction by `checkReductionFrom`, with the registry's
+evidence.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -395,6 +425,8 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique next ctx t i j
   | .kdBeforeKu t i j =>
       checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent next ctx t i j
+  | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
+      checkSolveActionReduction registry next ctx s A
   | r => checkReductionFrom registry refs next ctx r
 
 /-- **One reduction over the traces the criteria keep, on a context by itself**:

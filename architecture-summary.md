@@ -216,7 +216,7 @@ fact or of the one at a named slot), `consumes`, `actionOrigin`/`actionOriginAt`
 (linear-lineage collision), `solvePremise`/`edgeUnique` (a premise solved by an
 edge from the step that supplies it; two edges into one premise, or out of one
 linear conclusion, made one), `solveAction` (an action solved at its slot: by the
-rules that can log it, or, at a node, by the node's actions; Tamarin's `solveAction`),
+rules that can log it, or by a source table's entry where one applies, or, at a node, by the node's actions; Tamarin's `solveAction`),
 `splitEq`/`splitAtoms` (case splits on equality
 modulo the theory), `conclusionEq`/`nodeEq`/`instanceEq` (two rule instances
 that are one step: their conclusions; two nodes, parameter by parameter; and, for

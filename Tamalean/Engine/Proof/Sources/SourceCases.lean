@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Checker.Rename
-import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+import Tamalean.Engine.Proof.Checker.Refutation
 import Tamalean.Engine.Proof.Sources.AtomicSources
+import Tamalean.Engine.Normalized.RegistryEvidence
 
 /-!
 # Source tables: an entry as a checked plan, and its cases at a use
@@ -23,14 +24,19 @@ context does not have yet are added in front of it, with the supply raised above
 (`SourceEntry.casesAt?`) where the goal occurs in the context, the use is below the context's
 supply, the renaming is safe for every case, and the entry's guard holds
 (`SourceEntry.appliesAt`); elsewhere it declines with `none`, as a source refinement does
-(`RefinedSources.alternatives`).
+(`RefinedSources.alternatives`).  The goal of a fresh name has `isFresh ?0`, which the using
+context has as a sort condition, or through a step that consumes `Fr` of the name
+(`Constraint.foundIn`).
 
 **The guard** of an entry is a test of the using context that only makes the entry decline, so
 no certificate reads it.  The entry of a fresh name has the guard of today's atomic source
 (`honestFreshGuard`): an honest step of the context takes `Fr` of the query.
 
 A table is a list of entries; the cases of an action goal are those of the first entry that
-applies to it (`tableCasesAt?`), and `none` leaves the goal to the other sources.
+applies to it (`tableCasesAt?`), and `none` leaves the goal to the rules.  The checker reads a
+table from the criteria's data (`CriteriaData.table`): `solveAction` at a slot without a node
+takes its cases where an entry applies.  A model registers its tables as it registers its
+sources (`DefaultSourceTable`, `DefaultSourceTableUnderCriteria`).
 
 The certificate of an entry (`SourceEntry.CheckedOn`) and the covering theorem
 (`SourceEntry.covers`) are in `SourceCasesSound.lean`.
@@ -71,14 +77,6 @@ def cases (e : SourceEntry Sig) : List (Ctx Sig) :=
 def closed (e : SourceEntry Sig) : List (Ctx Sig) :=
   e.leaves.filterMap fun l => if l.2 then some l.1 else none
 
-/-- **The plan checker returns the entry's leaves** for its plan on its goal, with the sources
-`refs` and the criteria's data `D` (the data of no criteria: the entry over every trace).  What
-the kernel evaluates once per entry. -/
-def checks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (e : SourceEntry Sig) :
-    Bool :=
-  decide (checkLeafPlan registry refs D e.goal e.plan = some e.leafCtxs)
-
 end SourceEntry
 
 /-- **A use of an entry's goal in a context**: the patterns of the context for the goal's
@@ -96,6 +94,18 @@ def EntryUse.termOf (u : EntryUse Sig) : TermMetaId → Sig.GTermPattern :=
 /-- The use's slot for a slot of the goal; a slot the use does not list is itself. -/
 def EntryUse.slotOf (u : EntryUse Sig) : TimeMetaId → TimeMetaId :=
   fun x => ((u.slots.find? fun p => decide (p.1 = x)).map (·.2)).getD x
+
+/-- **A constraint of a goal is found in a context's expansion** `xs`: it is one of `xs`; or it
+is `isFresh p`, and a step of `xs` consumes `Fr p` (`frPremise`, the record of a node's `Fr`
+premise), where only the `fr` rule concludes `Fr`, which makes it fresh (`frFresh`, the
+registry's evidence `frFromFresh`). -/
+def Constraint.foundIn (frFresh : Bool) (xs : Ctx Sig) : Constraint Sig → Bool
+  | .termCondition (.isFresh p) =>
+      xs.contains (.termCondition (.isFresh p)) ||
+        frFresh && xs.any fun c => match c with
+          | .frPremise q _ => decide (q = p)
+          | _ => false
+  | c => xs.contains c
 
 namespace SourceEntry
 
@@ -116,11 +126,14 @@ def caseAt (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse S
   next.case ((leaf.map (e.renameAt next u)).filter fun c => !ctx.contains c) ctx
 
 /-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
-and slots replaced by the use's, is in the context's expansion (`Ctx.expand`, through which a
-reduction reads its goal), and that replacement means what it says (`Constraint.renameSafe`). -/
-def goalAt (T : GTheory Sig) (e : SourceEntry Sig) (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+and slots replaced by the use's, is found in the context's expansion (`Ctx.expand`, through which
+a reduction reads its goal; `Constraint.foundIn`), and that replacement means what it says
+(`Constraint.renameSafe`). -/
+def goalAt (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (e : SourceEntry Sig)
+    (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   e.goal.all fun c =>
-    c.renameSafe T u.termOf u.slotOf && ctx.expand.contains (c.rename u.termOf u.slotOf)
+    c.renameSafe registry.theory u.termOf u.slotOf &&
+      (c.rename u.termOf u.slotOf).foundIn E.frFromFresh ctx.expand
 
 /-- **The use is below the supply**: the use's pattern for each metavariable of the goal has its
 metavariables below `next.term`, and its slot for each slot of the goal is below `next.slot`.  So
@@ -142,15 +155,16 @@ def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (u : Entry
 /-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal
 occurs there, the use is below the supply, the renaming is safe for every case, and the entry's
 guard holds. -/
-def appliesAt (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
-    (u : EntryUse Sig) : Bool :=
-  e.goalAt T ctx u && e.useBelow next u && e.casesSafe T next u && e.guard u.termOf ctx
+def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
+    (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+  e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next u &&
+    e.guard u.termOf ctx
 
 /-- **The cases of the entry at a use**: each case at the use (`caseAt`), in the entry's order,
 where the entry applies (`appliesAt`); `none` where it does not, and the entry declines. -/
-def casesAt? (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
-    (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
-  if e.appliesAt T next ctx u then some (e.cases.map (e.caseAt next ctx u)) else none
+def casesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
+    (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
+  if e.appliesAt registry next ctx u then some (e.cases.map (e.caseAt next ctx u)) else none
 
 /-- The action of the entry's goal with its slot: the goal's first constraint, where it is an
 action logged at a slot. -/
@@ -180,11 +194,26 @@ def honestFreshGuard (q : Sig.GTermPattern) :
 
 /-- **The cases of a table at an action goal** `A` logged at `s`, in the context `ctx` whose
 supply is `next`: those of the first entry that has a use there (`SourceEntry.useAt?`) and
-applies (`SourceEntry.casesAt?`); `none` where no entry does, and the goal is left to the other
-sources. -/
-def tableCasesAt? (T : GTheory Sig) (table : List (SourceEntry Sig)) (next : Supply)
-    (ctx : Ctx Sig) (s : TimeMetaId) (A : GActionPattern Sig) :
-    Option (List (Supply × Ctx Sig)) :=
-  table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? T next ctx)
+applies (`SourceEntry.casesAt?`); `none` where no entry does, and the goal is left to the
+rules. -/
+def tableCasesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
+  table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? registry next ctx)
+
+/-! ## A model's tables -/
+
+/-- **The source table of a registry**, computed with the data of no criteria and certified over
+every trace (`CertifiedSourceTable`).  `certify_all_traces` reads it, and `certify` where the
+registry has no `DefaultSourceTableUnderCriteria`.  No instance unless a model registers one: a
+registry without has no table. -/
+class DefaultSourceTable (registry : GRuleRegistry Sig) where
+  table : List (SourceEntry Sig)
+
+/-- **The source table of a registry under its redundancy criteria**, computed with their data
+and certified over the traces they keep (`CertifiedSourceTableOn`).  `certify` reads it before
+`DefaultSourceTable`. -/
+class DefaultSourceTableUnderCriteria (registry : GRuleRegistry Sig) where
+  table : List (SourceEntry Sig)
 
 end Tamalean.Core.Refutation.Checker

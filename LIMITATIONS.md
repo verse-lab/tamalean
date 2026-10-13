@@ -413,16 +413,19 @@ Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
 their conclusions for matching instances.
 
-**Source tables are not read by any reduction yet.** An entry of a source table
-(`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal, `KU(t)` logged
-at a slot, where a refinement answers a fact in a state; its cases are contexts
-with nodes, edges and chains, where a refinement's are ingredient facts and
-equations (`FactSourceCase`). So a table is no `RefinedSources`. Its cases at a
-use have the type and the certificate of a reduction's cases
-(`SourceEntry.casesAt?`, `SourceEntry.covers`: a case in the extending form), and
-the sources an entry's plan is checked with are a refinement list with today's
-certificates, but no reduction, no tactic and no search applies an entry: that
-needs a reduction of its own, or `solveAction` reading a table.
+**Source tables are read by `solveAction`, not by `producer`.** An entry of a
+source table (`SourceEntry`, `Sources/SourceCases.lean`) answers an action goal,
+`KU(t)` logged at a slot, where a refinement answers a fact in a state; its cases
+are contexts with nodes, edges and chains, where a refinement's are ingredient
+facts and equations (`FactSourceCase`). So a table is no `RefinedSources`, and it
+is not in the refinement list: the checker reads it from the criteria's data
+(`CriteriaData.table`, empty in `RedundancyCriteria.checkerData`), and
+`solveAction` at a slot without a node takes the cases of the first entry that
+applies there, the rules' elsewhere (`tableSolveActionCases?`). A plan that reads
+a table is proved by `checkLeafPlan_sound_table` (`…_all_table` over every
+trace), which takes the table's certificate (`TableCoversOn`, given by
+`SourceEntry.tableCoversOn` from its entries' `CheckedOn`); the step tactics
+check with the criteria's own data and read no table.
 
 ## 2. Default source analysis
 
@@ -450,14 +453,18 @@ entry of every model at every use of its goal (`SourceEntry.covers`; over every
 trace `SourceEntry.covers_all`). What exists is the checker and proof side, on
 entries written by hand (`Test/Sources/SourceCases.lean`). Not there yet:
 
-- nothing computes a model's table, and the frontend emits none;
-- no reduction applies an entry (§1.4), so no proof uses one;
+- nothing computes a model's table, and the frontend emits none; `certify` and
+  `certify_all_traces` read one a model registers (`DefaultSourceTable`,
+  `DefaultSourceTableUnderCriteria`, with `CertifiedSourceTable`,
+  `CertifiedSourceTableOn`), but the search does not propose `solveAction` for a
+  `KU` goal, so a table changes a plan only where the search takes that move;
 - a contradictory leaf of an entry's plan is an obligation of the entry's
   certificate (`SourceEntry.CheckedOn`), closed in Lean's context per model; a
   leaf the automation does not close has to be kept as a case;
 - an entry applies where its goal's constraints occur in the context as they
-  are, renamed: the entry of a fresh name needs the context to record
-  `isFresh` of the query, besides its guard (an honest step takes `Fr` of it);
+  are, renamed; the goal of a fresh name, `isFresh` of the query, is found as a
+  sort condition or through a step that consumes `Fr` of it, where only `fr`
+  concludes `Fr` (`Constraint.foundIn`, `consumed_Fr_isFresh`);
 - the renaming must be safe for every case at the use
   (`Constraint.renameSafe`), which is tested at each use, not once per entry.
 

@@ -43,6 +43,13 @@ its new metavariables above that one all the same.  So the extending form holds 
 (`checkLeafPlanFrom_sound`): the extending form asks of the sources that their refinements are
 certified in it (`SourceRefinement.ExtendsOn`).
 
+**A source table.**  The induction is over plans checked with the criteria's data and a source
+table (`CriteriaData.withTable`), which `solveAction` reads first: it takes the table's
+certificate, that the table covers its goals on the traces the criteria keep (`TableCoversOn`).
+A plan that uses a table is proved by `checkLeafPlan_sound_table`, over every trace by
+`checkLeafPlan_sound_all_table` with a table certified over every trace; `checkLeafPlan_sound`
+is the theorem with the criteria's own data, which has no table.
+
 The module imports the leaf tactics' lemma set (`Leaves/Lemmas.lean`): a file that can state a
 proof by `checkLeafPlan_sound` has what the tactics close its obligations with.  The code it is
 about is in `LeafPlanChecker.lean`.
@@ -77,28 +84,37 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
         exact q.sound hv hn ctx h hreal
       · exact absurd h (by simp)
 
+/-- A named closer reads no source table. -/
+theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withTable
+    {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {T : List (SourceEntry Sig)}
+    {ctx : Ctx Sig} (c : NamedCloser) :
+    c.check registry (D.withTable T) ctx = c.check registry D ctx := by
+  cases c <;> rfl
+
 section Sound
 
 variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   (refs : List (SourceRefinement registry))
   (R : RedundancyCriteria registry) (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
   [ReductionEvidence R] [ReductionEvidenceSound R]
+  (T : List (SourceEntry Sig)) (htable : TableCoversOn registry R.NonRedundant T)
 
-include hrefs
+include hrefs htable
 
--- the companion theorem uses `hrefs` only through the mutual call
+-- the companion theorem uses `hrefs` and `htable` only through the mutual call
 set_option linter.unusedSectionVars false in
 mutual
 /-- **The checker of plans with explicit, hinted leaves is sound from a supply** that bounds the
-context, over non-redundant traces, for sources certified over the traces the criteria keep: if
-`checkLeafPlanFrom` accepts a plan in a context, with the obligations `leaves`, and no valuation
-realizes an obligation on a valid trace the criteria keep, then none realizes the context.  Each
-case of a reduction is bounded by its supply (`checkReductionFromR_sound`), so the new names of
-the reductions below it are new to it. -/
+context, over non-redundant traces, for sources certified over the traces the criteria keep and
+a source table that covers its goals there: if `checkLeafPlanFrom` accepts a plan in a context,
+with the obligations `leaves`, and no valuation realizes an obligation on a valid trace the
+criteria keep, then none realizes the context.  Each case of a reduction is bounded by its
+supply (`checkReductionFromR_sound`), so the new names of the reductions below it are new to
+it. -/
 theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
     ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
-      checkLeafPlanFrom registry refs R.checkerData next ctx plan = some leaves →
+      checkLeafPlanFrom registry refs (R.checkerData.withTable T) next ctx plan = some leaves →
       next.Bounds ctx →
       (∀ l ∈ leaves, CtxRealized registry dt l → False) →
       CtxRealized registry dt ctx → False
@@ -110,30 +126,30 @@ theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTr
       simp only [checkLeafPlanFrom] at hchk
       split at hchk
       · rename_i hc
-        exact NamedCloser.check_sound hv hn hc hreal
+        exact NamedCloser.check_sound hv hn (by rwa [NamedCloser.check_withTable] at hc) hreal
       · exact absurd hchk (by simp)
   | .reduce r plans, next, ctx, leaves, hchk, hnext, hleaves, hreal => by
       simp only [checkLeafPlanFrom] at hchk
-      cases hred : checkReductionFromR registry refs R.checkerData next ctx r with
+      cases hred : checkReductionFromR registry refs (R.checkerData.withTable T) next ctx r with
       | none => rw [hred] at hchk; exact absurd hchk (by simp)
       | some cases =>
           rw [hred] at hchk
           exact checkLeafPlanListFrom_sound hv hn cases plans leaves hchk hleaves
-            (checkReductionFromR_sound registry refs R hrefs hv hn hnext hred hreal)
+            (checkReductionFromR_sound registry refs R hrefs T htable hv hn hnext hred hreal)
 /-- Companion induction for `checkLeafPlanFrom_sound`: the obligations of the realized case,
 which its supply bounds, are among the collected ones. -/
 theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) :
     ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
-      checkLeafPlanListFrom registry refs R.checkerData cases plans = some leaves →
+      checkLeafPlanListFrom registry refs (R.checkerData.withTable T) cases plans = some leaves →
       (∀ l ∈ leaves, CtxRealized registry dt l → False) →
       (∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2) → False
   | c₀ :: rest, plan :: plans, leaves, hchk, hleaves, hex => by
       simp only [checkLeafPlanListFrom] at hchk
-      cases h₁ : checkLeafPlanFrom registry refs R.checkerData c₀.1 c₀.2 plan with
+      cases h₁ : checkLeafPlanFrom registry refs (R.checkerData.withTable T) c₀.1 c₀.2 plan with
       | none => rw [h₁] at hchk; exact absurd hchk (by simp)
       | some l₁ =>
-        cases h₂ : checkLeafPlanListFrom registry refs R.checkerData rest plans with
+        cases h₂ : checkLeafPlanListFrom registry refs (R.checkerData.withTable T) rest plans with
         | none => rw [h₁, h₂] at hchk; exact absurd hchk (by simp)
         | some l₂ =>
           rw [h₁, h₂] at hchk
@@ -152,18 +168,44 @@ theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.Val
   | _ :: _, [], _, hchk, _, _ => by simp [checkLeafPlanListFrom] at hchk
 end
 
+/-- **The checker of plans with explicit, hinted leaves is sound with a source table** over
+non-redundant traces, for sources certified over the traces the criteria keep and a table that
+covers its goals there (`TableCoversOn`, which a table whose entries are certified does,
+`SourceEntry.tableCoversOn`): if `checkLeafPlan` with the criteria's data and the table accepts a
+plan in a context, with the obligations `leaves`, and no valuation realizes an obligation on a
+valid trace the criteria keep, then none realizes the context. -/
+theorem checkLeafPlan_sound_table {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (plan : LeafPlan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : checkLeafPlan registry refs (R.checkerData.withTable T) ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanFrom_sound registry refs R hrefs T htable hv hn plan (Supply.ofCtx ctx) ctx leaves
+    hchk (Supply.ofCtx_bounds ctx) hleaves
+
+end Sound
+
+section Sound
+
+variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+  (refs : List (SourceRefinement registry))
+  (R : RedundancyCriteria registry) (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
+  [ReductionEvidence R] [ReductionEvidenceSound R]
+
+include hrefs
+
 /-- **The checker of plans with explicit, hinted leaves is sound** over non-redundant traces, for
 sources certified over the traces the criteria keep: if `checkLeafPlan` accepts a plan in a
 context, with the obligations `leaves`, and no valuation realizes an obligation on a valid trace
 the criteria keep, then none realizes the context.  The plan is checked from the context's
-ceilings, which bound it (`checkLeafPlanFrom_sound`). -/
+ceilings, which bound it (`checkLeafPlanFrom_sound`), with the criteria's data, which has no
+source table (`checkLeafPlan_sound_table` with the empty one). -/
 theorem checkLeafPlan_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (plan : LeafPlan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
     (hchk : checkLeafPlan registry refs R.checkerData ctx plan = some leaves)
     (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
     CtxRealized registry dt ctx → False :=
-  checkLeafPlanFrom_sound registry refs R hrefs hv hn plan (Supply.ofCtx ctx) ctx leaves hchk
-    (Supply.ofCtx_bounds ctx) hleaves
+  checkLeafPlan_sound_table registry refs R hrefs [] TableCoversOn.nil hv hn plan ctx leaves hchk
+    hleaves
 
 /-- **One reduction, every case** (the step tactics): if the reduction applies to a context realized
 on a valid trace the criteria keep, and no case is realized, neither is the context. -/
@@ -193,6 +235,25 @@ theorem checkLeafPlan_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence
   checkLeafPlan_sound registry refs RedundancyCriteria.none
     (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hv trivial plan ctx leaves hchk
     hleaves
+
+/-- **The checker over every trace with a source table**: `checkLeafPlan_sound_all`, with the
+data of no criteria and a table that covers its goals on every valid trace (`TableCoversOn` for
+the predicate that keeps every trace, which a table whose entries are certified over every trace
+does, `SourceEntry.tableCoversOn_all`).  A table certified only over the traces some criteria
+keep is not one. -/
+theorem checkLeafPlan_sound_all_table (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (hrefs : ∀ r ∈ refs, r.Sound)
+    (T : List (SourceEntry Sig)) (htable : TableCoversOn registry (fun _ => True) T)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (plan : LeafPlan Sig) (ctx : Ctx Sig)
+    (leaves : List (Ctx Sig))
+    (hchk : checkLeafPlan registry refs
+      ((RedundancyCriteria.none (registry := registry)).checkerData.withTable T) ctx plan =
+        some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlan_sound_table registry refs RedundancyCriteria.none
+    (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) T htable hv trivial plan ctx leaves
+    hchk hleaves
 
 /-! ## The plan checker in the extending form -/
 
@@ -246,7 +307,8 @@ theorem checkLeafPlanFrom_extends {dt : GDetailedTrace Sig} (hv : registry.Valid
       | some cases =>
           rw [hred] at hchk
           obtain ⟨c, hmem, hT, hS, hbounds, tv₁, iv₁, htv, hiv, henv'⟩ :=
-            checkReductionFromR_caseExtends registry refs R hrefs hext hv hn hπ hnext hred henv
+            checkReductionFromR_caseExtends registry refs R hrefs hext [] TableCoversOn.nil hv hn hπ
+              hnext hred henv
           obtain ⟨leaf, hleaf, tv', iv', htv', hiv', h⟩ :=
             checkLeafPlanListFrom_extends hv hn hπ cases plans leaves hchk c hmem hbounds henv'
           exact ⟨leaf, hleaf, tv', iv',

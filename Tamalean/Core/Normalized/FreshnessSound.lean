@@ -218,6 +218,28 @@ theorem isFresh {registry : GRuleRegistry Sig}
 
 end HonestFreshUse
 
+/-- **Only `fr` concluding `Fr` makes every `Fr` payload fresh**: the shape `frFromFresh` asks of
+a rule concluding `Fr p` has the side condition `isFresh p` (`freshPayloadCheck`). -/
+theorem GRuleRegistry.freshPayloadCheck_of_frFromFresh {registry : GRuleRegistry Sig}
+    (hwf : registry.frFromFresh) : registry.freshPayloadCheck = true := by
+  simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
+  intro lr hlr fp hfp
+  cases fp with
+  | Fr p => exact decide_eq_true (hwf lr hlr p (.inl hfp)).2.2.2
+  | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ => rfl
+
+/-- **A consumed `Fr` has a fresh payload**, on a detailed trace of a registry whose only rule
+concluding `Fr` is `fr` (`frFromFresh`): the fact was in the state before the step that consumes
+it (`reachable_Fr_isFresh`).  Any step: `gen_fresh` consumes `Fr` too. -/
+theorem consumed_Fr_isFresh {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {p : Nat} (hp : p < dt.length)
+    {t : Sig.GTerm} (hcons : GFact.Fr t ∈ filterLinear (dt[p]'hp).premise) : t.IsFresh := by
+  obtain ⟨_final, hsteps⟩ := htr
+  obtain ⟨state0, _state1, hpre0, htransition⟩ := hsteps.decompose hp
+  apply reachable_Fr_isFresh registry (registry.freshPayloadCheck_of_frFromFresh hwf) hpre0
+  apply htransition.premise_avail
+  exact (Multiset.mem_filter.mp hcons).1
+
 /-- A step that produces `Fr t` produces it exactly once: its rule has `Fr` as its sole
 conclusion (`frFromFresh`). -/
 theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig}
