@@ -21,8 +21,8 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
   node, which the search solves by the rules and by chains, or a fact whose last-resort schema
   declines it: the fact, resolved, who consumes it, and which refinement declined), a chain that
   waits at a message variable, or
-  **a bound** (the search's loop backstops: `chaseBound`, `protoChaseBound`, `lastResortBound`,
-  `reuseChainBound`);
+  **a bound** (the search's loop backstops that withhold a move: `protoChaseBound`,
+  `reuseChainBound`, `rawChaseBound`, `chainDepthBound`);
 * **unverifiable** — the fact was solved by a source case that records no derivation, so no
   trace can be built from the leaf, and it is no attack;
 * **a move the search does not propose** — the checker accepts a move for the condition, and no
@@ -251,15 +251,18 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
-    let gate := match premiseGate registry refs D ctx memo F next with
-      | .lastResort => lastResortGate registry refs D ctx memo worth F next
+    -- the gates of the search's last tier (`bounded := false`): a chase that `chaseBound` or
+    -- `lastResortBound` deferred is proposed there, as any other
+    let gate := match premiseGate registry refs D ctx memo F next (bounded := false) with
+      | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
       | g => g
     (GoalKey.premise F s,
       if !notSent ctx memo (.producer F) then GoalStatus.solved else
       match gate with
       -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
-      -- proposed, as a fact `premiseGate` lets through)
-      | .chase | .lastResort => status (premiseMove refs ctx F s)
+      -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` neither
+      -- answers `.deferred`)
+      | .chase | .lastResort | .deferred => status (premiseMove refs ctx F s)
       | .chased => .solved
       -- split into its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does
       | .split => .solved
@@ -634,9 +637,7 @@ def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : 
 
 /-- The value of a bound. -/
 def SearchBound.value : SearchBound → Nat
-  | .chase => chaseBound
   | .protoChase => protoChaseBound
-  | .lastResort => lastResortBound
   | .reuseChain => reuseChainBound
   | .raw => rawChaseBound
   | .chainDepth => chainDepthBound
@@ -644,9 +645,6 @@ def SearchBound.value : SearchBound → Nat
 /-- The headline of a bound that withholds the goal `g` when `count` things of the kind it
 bounds were done on the path. -/
 def boundText (g : String) : SearchBound → Nat → String
-  | .lastResort, count =>
-      s!"the last-resort bound withholds {g}: this path already chased \
-{plural count "fact" "facts"} through a last-resort source (lastResortBound = {lastResortBound})"
   | .reuseChain, count =>
       s!"the lemma-chaining bound withholds {g}: this path already took \
 {plural count "instance" "instances"} matched on what earlier instances added \
