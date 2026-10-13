@@ -49,12 +49,13 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
 * **the fuel** — injective agreement with the fuel bound 3, with the move that would come next,
   and the condition the leaf fails: no step supplies the initiator's state;
 * **a bound on a chain** — over Diffie–Hellman, the attacker's knowledge of an exponent is solved
-  by chains from the output `<'g'^~x, '1'>` of `chain_exp.spthy`, which take the first
+  by chains from the output `<'g'^~x, ~x * ~y>` of `chain_exp.spthy`, which take the first
   projection and then the theory's deconstruction `d_exp_0`, each step from the conclusion of
   the one before: `('g'^~x)^?y`, `(('g'^~x)^?y)^?z`, ….  Among the report's other leaves are the
   chains that the chain-depth bound withholds after three steps of the theory's deconstruction
   rules.  The projection before them is a step of a destructor rule, which the bound does not
-  count (`Search.chainDepthBound`).
+  count (`Search.chainDepthBound`).  The model's rule multiplies outside an exponent, so no
+  criterion that rests on Tamarin's multiplication restriction closes such a chain.
 
 Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
 open leaf in turn, and the line says why the reported leaf gives none (the first constraint the
@@ -357,79 +358,93 @@ example :
 
 `chain_exp.spthy` sends a Diffie–Hellman share in a pair, and a model over Diffie–Hellman has no
 derived sources: the search solves the attacker's knowledge of the exponent by the rules and by
-chains.  The chain from the output takes the first projection (`kd_fst` at `#9`), a step of a
+chains.  The chain from the output takes the first projection (`kd_fst` at `#13`), a step of a
 destructor rule, and then `d_exp_0`, which reads any term and concludes an exponentiation of it,
 so that the next step can be `d_exp_0` again.  The report's leaf is the end of the chain after
-one such step (at `#10`), where the search is stuck: the leaf sorts an exponentiation fresh, and
+one such step (at `#14`), where the search is stuck: the leaf sorts an exponentiation fresh, and
 no closer says that none is a fresh name.  Four of the other leaves are chains from a third step
-of the theory's deconstruction rules (at `#18`, after `d_exp_0` at `#10` and again at `#14`),
+of the theory's deconstruction rules (at `#22`, after `d_exp_0` at `#14` and again at `#18`),
 which the chain-depth bound withholds: it counts those three steps, and not the projection
-before them. -/
+before them.
+
+The pair's second component is a product of two exponents, outside an exponent, so `Share` fails
+the multiplication restriction (`DHGroup.multRestrictedB`): a criterion that rests on the
+restriction, and would close a deconstruction of an exponentiation that follows another, does
+not apply to this model, and the bound is what stops its chains. -/
 
 tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 
+#guard Tamalean.Theories.DHGroup.unrestrictedRules ChainExp.theorySymbols ChainExp.registry ==
+  ["Share"]
+
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(exp($g, ~?2), ?4) is no fresh name, and the leaf sorts it fresh)
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(exp($g, ~?4), ?7) is no fresh name, and the leaf sorts it fresh)
   outside the fragment the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
-attack extraction: no trace could be built from this leaf: the step at #4 (fr): fr cannot fire: its parameter exp($g, mult(~2, ~4)) is not a fresh name (and none of the other 7 open leaves gives one)
+attack extraction: no trace could be built from this leaf: the step at #4 (fr): fr cannot fire: its parameter exp($g, mult(~4, ~7)) is not a fresh name (and none of the other 7 open leaves gives one)
 path from the goal (13 steps):
-  1. open the witness of (∃#1. K(exp(exp($g, ~?2), ?4)) @ #1) → K(exp(exp($g, ~?2), ?4)) @ #2
-  2. K(exp(exp($g, ~?2), ?4)) consumes KU(exp(exp($g, ~?2), ?4)) from the state → KU(exp(exp($g, ~?2), ?4)) at #2
-  3. Secret(exp(exp($g, ~?2), ?4)) consumes Fr(exp(exp($g, ~?2), ?4)) from the state
-  4. `origin K` — the step that emitted K(exp(exp($g, ~?2), ?4)) → isend at #2
-  5. `origin Secret` — the step that emitted Secret(exp(exp($g, ~?2), ?4)) → Share at #0
-  6. `chase KU 1` — case-split the sources of KU(exp(exp($g, ~?2), ?4)) → case 1 of 9: coerce at #5
-  7. KU(exp(exp($g, ~?2), ?4)) logged at #3 and #5: one step, #3 = #5 → #3 = #5
-  8. `chase KD` — case-split the sources of KD(exp(exp($g, ~?2), ?4)) → irecv at #6
-  9. `chase Out` — case-split the sources of Out(pair(exp($g, ~?2), $1)) → Share at #7
-  10. substitute pair(exp($g, ~?2), $1) for ?1, which the context defines so
-  11. the chain (#6, 0) ~~> (#5, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #9
-  12. the chain (#9, 0) ~~> (#5, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #10
-  13. the chain (#10, 0) ~~> (#5, 0) ends there, or takes a deconstruction step → case 1 of 8
+  1. open the witness of (∃#1. K(exp(exp($g, ~?4), ?7)) @ #1) → K(exp(exp($g, ~?4), ?7)) @ #2
+  2. K(exp(exp($g, ~?4), ?7)) consumes KU(exp(exp($g, ~?4), ?7)) from the state → KU(exp(exp($g, ~?4), ?7)) at #2
+  3. Secret(exp(exp($g, ~?4), ?7)) consumes Fr(exp(exp($g, ~?4), ?7)) from the state
+  4. `origin K` — the step that emitted K(exp(exp($g, ~?4), ?7)) → isend at #2
+  5. `origin Secret` — the step that emitted Secret(exp(exp($g, ~?4), ?7)) → Share at #0
+  6. `chase KU 1` — case-split the sources of KU(exp(exp($g, ~?4), ?7)) → case 1 of 9: coerce at #7
+  7. KU(exp(exp($g, ~?4), ?7)) logged at #3 and #7: one step, #3 = #7 → #3 = #7
+  8. `chase KD` — case-split the sources of KD(exp(exp($g, ~?4), ?7)) → irecv at #8
+  9. `chase Out` — case-split the sources of Out(pair(exp($g, ~?4), mult(~?4, ~?5))) → Share at #9
+  10. substitute pair(exp($g, ~?4), mult(~?4, ~?5)) for ?3, which the context defines so
+  11. the chain (#8, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #13
+  12. the chain (#13, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #14
+  13. the chain (#14, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 1 of 8
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #4  fr
-    actions:  FreshBuiltin(exp(exp($g, ~?2), ?4))
-    ⤷ before #0  [Fr(exp(exp($g, ~?2), ?4))]
-■ #8  fr
+    actions:  FreshBuiltin(exp(exp($g, ~?4), ?7))
+    ⤷ before #0  [Fr(exp(exp($g, ~?4), ?7)) ?, Fr(~?2) ?]
+■ #6  fr
     actions:  FreshBuiltin(~?2)
-    ⤷ before #7  [Fr(~?2)]
-■ #13  KU(?4)
-    ⤷ before #10  [KD(exp($g, ~?2)) ?, KU(?4)]
+    ⤷ before #0  [Fr(exp(exp($g, ~?4), ?7)) ?, Fr(~?2) ?]
+■ #10  fr
+    actions:  FreshBuiltin(~?4)
+    ⤷ before #9  [Fr(~?4) ?, Fr(~?5) ?]
+■ #12  fr
+    actions:  FreshBuiltin(~?5)
+    ⤷ before #9  [Fr(~?4) ?, Fr(~?5) ?]
+■ #17  KU(?7)
+    ⤷ before #14  [KD(exp($g, ~?4)) ?, KU(?7)]
 ■ #0  Share
-    consumes: Fr(exp(exp($g, ~?2), ?4))
-    actions:  Secret(exp(exp($g, ~?2), ?4))
-■ #7  Share
-    consumes: Fr(~?2)
-    actions:  Secret(~?2)
-    ⤷ before #6  [Out(pair(exp($g, ~?2), $1))]
-■ #6  irecv
-    consumes: Out(pair(exp($g, ~?2), $1))
-    ⤷ before #9  [KD(pair(exp($g, ~?2), $1))]
-    ⤷ before #3  [KD(exp(exp($g, ~?2), ?4)) ?]
-■ #9  kd_fst
-    consumes: KD(pair(exp($g, ~?2), $1))
-    ⤷ before #10  [KD(exp($g, ~?2)) ?]
-    ⤷ before #3  [KD(exp(exp($g, ~?2), ?4)) ?]
-■ #10  d_exp_0
-    consumes: KD(exp($g, ~?2)), KU(?4)
-    ⤷ before #3  [KD(exp(exp($g, ~?2), ?4)) ?]
-■ #3 = #5  coerce
-    consumes: KD(exp(exp($g, ~?2), ?4))
-    actions:  KU(exp(exp($g, ~?2), ?4))
-    ⤷ before #2  [KU(exp(exp($g, ~?2), ?4))]
+    consumes: Fr(exp(exp($g, ~?4), ?7)), Fr(~?2)
+    actions:  Secret(exp(exp($g, ~?4), ?7))
+■ #9  Share
+    consumes: Fr(~?4), Fr(~?5)
+    actions:  Secret(~?4)
+    ⤷ before #8  [Out(pair(exp($g, ~?4), mult(~?4, ~?5)))]
+■ #8  irecv
+    consumes: Out(pair(exp($g, ~?4), mult(~?4, ~?5)))
+    ⤷ before #13  [KD(pair(exp($g, ~?4), mult(~?4, ~?5)))]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), ?7)) ?]
+■ #13  kd_fst
+    consumes: KD(pair(exp($g, ~?4), mult(~?4, ~?5)))
+    ⤷ before #14  [KD(exp($g, ~?4)) ?]
+    ⤷ before #3  [KD(exp(exp($g, ~?4), ?7)) ?]
+■ #14  d_exp_0
+    consumes: KD(exp($g, ~?4)), KU(?7)
+    ⤷ before #3  [KD(exp(exp($g, ~?4), ?7)) ?]
+■ #3 = #7  coerce
+    consumes: KD(exp(exp($g, ~?4), ?7))
+    actions:  KU(exp(exp($g, ~?4), ?7))
+    ⤷ before #2  [KU(exp(exp($g, ~?4), ?7))]
 ■ #2  isend
-    consumes: KU(exp(exp($g, ~?2), ?4))
-    actions:  K(exp(exp($g, ~?2), ?4))
-constraints: (#10, 0) ~~> (#5, 0); (#9, 0) ~~> (#5, 0); (#6, 0) ~~> (#5, 0); isFresh(exp(exp($g, ~?2), ?4)); (∃#1. K(exp(exp($g, ~?2), ?4)) @ #1)
+    consumes: KU(exp(exp($g, ~?4), ?7))
+    actions:  K(exp(exp($g, ~?4), ?7))
+constraints: (#14, 0) ~~> (#7, 0); (#13, 0) ~~> (#7, 0); (#8, 0) ~~> (#7, 0); isFresh(exp(exp($g, ~?4), ?7)); (∃#1. K(exp(exp($g, ~?4), ?7)) @ #1)
 7 other open leaves, in the search's order:
-  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(exp(exp($g, ~?2), ?4), ?6) is no fresh name, and the leaf sorts it fresh)
-  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
-  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
-  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
-  - the chain-depth bound withholds the chain (#18, 0) ~~> (#5, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
-  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(?5, exp(exp($g, ~?2), ?4)) is no fresh name, and the leaf sorts it fresh)
-  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?12), ?14), inv(exp($g, mult(~?2, ?4)))) = exp(pair(?6, ?7), inv(exp($g, mult(~?2, ?4)))) as the irreducible exp(exp(exp($g, ~?12), ?14), inv(exp($g, mult(~?2, ?4)))) = exp(pair(?6, ?7), inv(exp($g, mult(~?2, ?4))))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(exp(exp($g, ~?4), ?7), ?9) is no fresh name, and the leaf sorts it fresh)
+  - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: exp(?8, exp(exp($g, ~?4), ?7)) is no fresh name, and the leaf sorts it fresh)
+  - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?15), ?18), inv(exp($g, mult(~?4, ?7)))) = exp(pair(?9, ?10), inv(exp($g, mult(~?4, ?7)))) as the irreducible exp(exp(exp($g, ~?15), ?18), inv(exp($g, mult(~?4, ?7)))) = exp(pair(?9, ?10), inv(exp($g, mult(~?4, ?7))))
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
