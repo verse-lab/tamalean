@@ -23,7 +23,11 @@ Diffie–Hellman theory, and `Pads`, one over xor:
 5. **the readback**: the normal form the search reads off the normalizer is the replacement of
    each case above, and an atom that encodes no metavariable of the term reads back as a
    metavariable the term lacks, which the reduction rejects;
-6. the axioms of the soundness theorems.
+6. **the search**: it looks for a term to rewrite only after a step that rewrote the context;
+   it rewrites a term inside a node's instance, in the instance and in the facts alike, and
+   leaves a term the node's rule builds over the instance, so that a fact recorded next to a
+   node stays spelled as the node reads it; the move is taken alone, at no fuel;
+7. the axioms of the soundness theorems.
 -/
 
 namespace Tamalean.Test.Checker.Normalize
@@ -239,7 +243,102 @@ example : checkReduction registry [] [.factInState (.Out (mx 3)) ⟨0⟩]
 
 end Readback
 
-/-! ## 6. Axioms -/
+/-! ## 6. The search -/
+
+section Search
+
+open Keys
+
+/-- `?1·((?4·?3)·?1⁻¹)·?4⁻¹`, which is `?3`. -/
+private def cancelling : Pat :=
+  multP (multP (mv 1) (multP (multP (mv 4) (mv 3)) (invP (mv 1)))) (invP (mv 4))
+
+/-- The memo of a path whose last step rewrote the context. -/
+private def rewrote : Search.Memo S := { rewritten := true }
+
+/-- The move as the two patterns of its reduction and the number of its cases. -/
+private def asRewrite : Reduction S × List (Supply × Ctx S) → Option (Pat × Pat × Nat)
+  | (.normalize p q, cs) => some (p, q, cs.length)
+  | _ => none
+
+-- no term is looked for on a path whose last step rewrote nothing
+#guard (Search.normalizationMove? registry
+  [.factInState (.Out (expP g cancelling)) ⟨0⟩] {}).isNone
+-- after a step that rewrote the context: the outermost term that is not normal, with its
+-- normal form
+#guard (Search.normalizationMove? registry
+  [.factInState (.Out (expP g cancelling)) ⟨0⟩] rewrote).bind asRewrite
+    == some (expP g cancelling, expP g (mv 3), 1)
+-- below a hash, at which the carrier normalizes argument-wise, the term is the same
+#guard (Search.normalizationMove? registry
+  [.factInState (.Out (hP (expP g cancelling))) ⟨0⟩] rewrote).bind asRewrite
+    == some (expP g cancelling, expP g (mv 3), 1)
+-- a normal term: no move
+#guard (Search.normalizationMove? registry
+  [.factInState (.Out (expP (mv 0) (mv 2))) ⟨0⟩] rewrote).isNone
+
+-- a tower that the rule's own pattern builds over the instance is not rewritten: the
+-- observation next to the node would be spelled apart from the action the node has
+#guard (Search.normalizationMove? registry
+  [Constraint.observed (ikey (hP tower)) ⟨0⟩, .node ⟨0⟩ (initNode (expP g (mv 1)))]
+  rewrote).isNone
+
+/-- `Init` with `Y` as `'g'^(?1·((?4·?3)·?1⁻¹)·?4⁻¹)`, and its action as the context records
+it: the rule's tower over a product inside the instance. -/
+private def towerOverProduct : Ctx S :=
+  [Constraint.observed (ikey (hP (expP (expP g cancelling) (mv 2)))) ⟨0⟩,
+    .node ⟨0⟩ (initNode (expP g cancelling))]
+
+-- the tower is the rule's, and is left; the term inside the instance is rewritten
+#guard (Search.normalizationMove? registry towerOverProduct rewrote).bind asRewrite
+  == some (expP g cancelling, expP g (mv 3), 1)
+
+/-- …in the instance and in the observation alike: the observation is the action the node
+has, before the move and after it. -/
+example : (Search.normalizationMove? registry towerOverProduct rewrote).map (·.2.map (·.2)) =
+    some [[Constraint.observed (ikey (hP (expP (expP g (mv 3)) (mv 2)))) ⟨0⟩,
+      .node ⟨0⟩ (initNode (expP g (mv 3)))]] := by decide +kernel
+
+example : (initNode (expP g (mv 3))).actions = [ikey (hP (expP (expP g (mv 3)) (mv 2)))] := by
+  decide +kernel
+
+/-- **A fact recorded under one spelling, next to a node that has it under the other**: the
+state at the node's slot has `In('g'^(?1·((?4·?3)·?1⁻¹)·?4⁻¹))`, and the node's premise is
+`In('g'^?3)`.  As written the fact is none of the node's premises. -/
+private def twoSpellings : Ctx S :=
+  [.factInState (.In (expP g cancelling)) ⟨0⟩, .node ⟨0⟩ (initNode (expP g (mv 3)))]
+
+example : (initNode (expP g (mv 3))).premises.contains (.In (expP g cancelling)) = false := by
+  decide +kernel
+
+/-- After the move the fact is the node's premise. -/
+example : (Search.normalizationMove? registry twoSpellings rewrote).map (·.2.map (·.2)) =
+    some [[.factInState (.In (expP g (mv 3))) ⟨0⟩, .node ⟨0⟩ (initNode (expP g (mv 3)))]] := by
+  decide +kernel
+
+example : (initNode (expP g (mv 3))).premises.contains (.In (expP g (mv 3))) = true := by
+  decide +kernel
+
+-- the move is the search's, first and alone, after a step that rewrote the context…
+#guard (Search.acceptedMoves registry [] {} twoSpellings rewrote).map (Search.reductionTag ·.1)
+  == ["normalize"]
+-- …and not otherwise
+#guard !((Search.acceptedMoves registry [] {} twoSpellings {}).map
+  (Search.reductionTag ·.1)).contains "normalize"
+-- it costs no fuel
+#guard rewrote.freeStep registry twoSpellings (.normalize (expP g cancelling) (expP g (mv 3)))
+-- a rewriting, a substitution or the solution of an equation in a group asks for the next
+-- look; any other step ends it
+#guard (Search.Memo.update registry [] twoSpellings {}
+  (.normalize (expP g cancelling) (expP g (mv 3)))).rewritten
+#guard (Search.Memo.update registry [] twoSpellings {}
+  (.normalize (expP g cancelling) (expP g (mv 3)))).normalizations == 1
+#guard (Search.Memo.update registry [] twoSpellings {} (.substitute ⟨0⟩ (mv 1))).rewritten
+#guard !(Search.Memo.update registry [] twoSpellings rewrote (.kuLog (mv 1) ⟨0⟩)).rewritten
+
+end Search
+
+/-! ## 7. Axioms -/
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.normalize_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
