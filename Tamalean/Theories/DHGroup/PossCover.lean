@@ -226,7 +226,7 @@ theorem γ_meet (a b : PC) (t : Sig.GTerm) (ha : γ V names dt H a t) (hb : γ V
 theorem γ_le (a b : PC) (t : Sig.GTerm) (hab : PC.le a b = true) (ha : γ V names dt H a t) :
     γ V names dt H b t := by
   cases a <;> cases b <;> simp [PC.le] at hab <;> simp only [γ] at ha ⊢ <;>
-    first | exact ha | trivial | exact ha.elim | exact poss_of_isConst ha false
+    first | exact ha | exact poss_of_isConst ha false
 
 theorem allOk_bot {vs : List PC} (h : allOk vs = .bot) : PC.bot ∈ vs := by
   unfold allOk at h
@@ -431,9 +431,8 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         have ha := (ih a (by simp)).2.1
         have hb := (ih b (by simp)).2.1
         cases hea : pe V env a <;> cases heb : pe V env b <;> rw [hea] at ha <;>
-          rw [heb] at hb <;> simp only [ecMul, γE] at ha hb ⊢ <;> try trivial
+          rw [heb] at hb <;> simp only [ecMul, γE] at ha hb ⊢
         all_goals first
-          | exact ha.elim | exact hb.elim
           | exact poss_gmul false ha hb
           | exact (unit_gmul V.S hb.1 hb.2 ha).2.2
           | exact ⟨(unit_gmul V.S ha.1 ha.2 hb).1, (unit_gmul V.S ha.1 ha.2 hb).2.1⟩
@@ -447,7 +446,7 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         simp only [List.map_cons, List.map_nil, top_inv]
         have ha := (ih a (by simp)).2.1
         cases hea : pe V env a <;> rw [hea] at ha <;> simp only [ecInv, γE] at ha ⊢
-        all_goals first | exact ha.elim | exact poss_ginv false ha
+        all_goals exact poss_ginv false ha
       · simp only [hfi, decide_false]; exact hfallback
   | [], _, hfallback => exact hfallback
   | _ :: _ :: _ :: _, _, hfallback => exact hfallback
