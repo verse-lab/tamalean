@@ -157,9 +157,99 @@ def sortConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
           | _, _ => false
     | _ => false
 
-/-- The search's leaf test: the checker's own leaf closer, and a sort condition no term meets
-(`sortConflict`), which Lean's automation closes on the realized leaf, both on the context's
-expansion (`readCtx`); and a step that takes one fresh name at two of its premises
+/-! ### Group terms against atoms
+
+A carrier that records a group (`GTheory.groups`) normalizes a product, an inverse or the unit to
+a term of the same degree (`SymbolGroup.DegreeLaw`): its atoms of a kind counted with their signs,
+modulo `2` where every element is its own inverse.  Identifying atoms of one kind changes no
+degree, so where every atom of a group term is known to be one of the kind or one not of it in
+every instance, its degree is one number, which a term of another degree never equals.  Of all
+atoms, `(~a·~b)·(~c·~d)⁻¹`, of degree `0`, is no fresh name, no hash and no exponentiation, which
+are atoms, and `~x ⊕ h(m)` is no fresh name; of the hashes, `~a·~b·~c⁻¹` has degree `0`, so it
+is no hash.  No reflected closer reads it: the theory's lemma set for Lean's context states the
+degrees, and Lean's automation closes such a leaf.  A group term with an atom that may be
+anything, an unsorted metavariable say, is left to the moves: `?x·~a = h(m)` has a solution. -/
+
+/-- The pattern is an application of a symbol of the group `G`, with the arity the degree reads
+(`SymbolGroup.degree`). -/
+def groupShaped (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bool
+  | .func f [_, _] => f == G.op
+  | .func f [_] => G.inv == some f
+  | .func f [] => f == G.unit
+  | _ => false
+
+/-- **The degree of a pattern in the group `G`**, of the atoms with the head `k` (of all atoms:
+`none`), the same in every instance: `atom p` says that every instance of `p`, a leaf of the
+pattern below the group's symbols, is an atom, with the head of `p` if it is an application.
+`none` where a leaf is not known to be one. -/
+def patDegree (G : SymbolGroup Sig.toGTermSignature) (atom : Sig.GTermPattern → Bool)
+    (k : Option Sig.FunSym) : Sig.GTermPattern → Option Int
+  | .func f [a, b] =>
+      if f = G.op then do return (← patDegree G atom k a) + (← patDegree G atom k b)
+      else leaf (.func f [a, b])
+  | .func f [a] => if G.inv = some f then (patDegree G atom k a).map (- ·) else leaf (.func f [a])
+  | .func f [] => if f = G.unit then some 0 else leaf (.func f [])
+  | p => leaf p
+where
+  leaf (p : Sig.GTermPattern) : Option Int :=
+    if !atom p then none else
+    match k, p with
+    | none, _ => some 1
+    | some g, .func f _ => some (if f = g then 1 else 0)
+    | some _, _ => some 0
+
+/-- The leaves of a pattern below the symbols of the group `G`. -/
+def patAtoms (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f [a, b] => if f = G.op then patAtoms G a ++ patAtoms G b else [.func f [a, b]]
+  | .func f [a] => if G.inv = some f then patAtoms G a else [.func f [a]]
+  | .func f [] => if f = G.unit then [] else [.func f []]
+  | p => [p]
+
+/-- **An equation or a sort condition no instance of a group term meets**, after the context's
+definitions, in a group the carrier records: two sides of different degrees, or a term sorted as
+a name whose degree is not a name's (`1` of all atoms, `0` at every head), of all atoms or of
+those with the head of an atom of the two.  An atom here is a sorted metavariable, a name, an
+application of a symbol the carrier normalizes argument-wise, or one the context says
+irreducible, of a symbol outside the group. -/
+def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let T := registry.theory
+  if T.groups.isEmpty then false else
+  let defs := ctxDefs T ctx
+  let n := defs.length + 1
+  let res := resolveN defs n
+  let sorted := closeUnderDefs defs n (atomMetas ctx)
+  let rirrs := (irreducibles ctx).map res
+  let eqs := (ctxEqPairs T ctx).map fun (l, r) => (res l, res r)
+  let conds := (sortConds ctx).map (res ∘ condPattern)
+  T.groups.any fun G =>
+    let inGroup := fun f => f == G.op || G.inv == some f || f == G.unit
+    let app : Sig.GTermPattern → Bool := fun p => match p with
+      | .func f _ => !inGroup f && (T.argwise f || rirrs.contains p)
+      | _ => false
+    let atom : Sig.GTermPattern → Bool := fun p => match p with
+      | .metaVar m => sorted.contains m
+      | .concrete t => match T.normTerm t with
+          | .fresh _ | .const _ => true
+          | _ => false
+      | p => app p
+    let differ := fun (a b : Int) => (a - b) % G.modulus != 0
+    let kinds := fun (ps : List Sig.GTermPattern) => none :: (ps.flatMap (patAtoms G)).filterMap
+      fun a => match a with
+        | .func f _ => if app a then some (some f) else none
+        | _ => none
+    (eqs.any fun (l, r) => (kinds [l, r]).eraseDups.any fun k =>
+        match patDegree G atom k l, patDegree G atom k r with
+        | some a, some b => differ a b
+        | _, _ => false)
+      || conds.any fun p => (kinds [p]).eraseDups.any fun k =>
+        match patDegree G atom k p with
+        | some a => differ a (if k.isNone then 1 else 0)
+        | none => false
+
+/-- The search's leaf test: the checker's own leaf closer, a sort condition no term meets
+(`sortConflict`), and a group term no term it is equated with or sorted as meets
+(`groupConflict`), which Lean's automation closes on the realized leaf, all three on the
+context's expansion (`readCtx`); and a step that takes one fresh name at two of its premises
 (`freshTwiceClash`), a reflected closer, on the context itself, whose nodes it reads.  A caller
 gives it the context, not its expansion, which has no nodes. -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
@@ -179,6 +269,7 @@ gives it the context, not its expansion, which has no nodes. -/
     || Checker.occursClash registry ctx
     || Checker.irreducibleClash registry ctx
     || sortConflict registry ctx
+    || groupConflict registry ctx
     || Checker.freshTwiceClash registry whole
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
@@ -2181,8 +2272,12 @@ def consumerCollideMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : 
 cannot settle, not yet known equal or distinct: a binary counterpart of Tamarin's split on
 the unifiers of an equation between terms over nonces (used when `splitAtoms` has too
 many nonces).  Only an equation whose sides are fully resolved to fresh names qualifies,
-so a split happens once both sides are known.  Skipped for constructor-structural
-carriers (free, or destructor equations only), where equations decompose instead. -/
+so a split happens once both sides are known.  So does a sort condition on a term of a group
+the carrier records whose metavariables are all fresh names, `~a·~b·~c⁻¹` or
+`~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh: it is a name only where some of them are one, and where
+they are pairwise distinct the closers refute it (`atomDistinctClash`).  Skipped for
+constructor-structural carriers (free, or destructor equations only), where equations decompose
+instead. -/
 def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if !registry.theory.openSubst || registry.theory.constructorStructural then [] else
@@ -2193,15 +2288,22 @@ def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reductio
   let decided := fun (a b : TermMetaId) =>
     decide (resolveN defs n (.metaVar a) = resolveN defs n (.metaVar b))
       || knownDistinct defs n neqs a b
+  let pairsOf := fun (ms : List TermMetaId) =>
+    ms.flatMap fun a => (ms.filter (fun b => a.val < b.val && !decided a b)).map fun b => (a, b)
   let pairs := (ctxEqPairs registry.theory ctx).flatMap fun (l, r) =>
     let l' := resolveN defs n l
     let r' := resolveN defs n r
     let ms := (l'.metas ++ r'.metas).eraseDups
     if openEq registry.theory l' r' || !(ms.all (fresh.contains ·))
         || l'.freshCeil != 0 || r'.freshCeil != 0 then []
-    else ms.flatMap fun a => (ms.filter (fun b => a.val < b.val && !decided a b)).map
-      fun b => (a, b)
-  pairs.eraseDups.map fun (a, b) => .splitEq a b
+    else pairsOf ms
+  let sorted := (sortConds ctx).flatMap fun c =>
+    let p := resolveN defs n (condPattern c)
+    let ms := p.metas.eraseDups
+    if !registry.theory.groups.any (groupShaped · p) || !(ms.all (fresh.contains ·))
+        || p.freshCeil != 0 then []
+    else pairsOf ms
+  (pairs ++ sorted).eraseDups.map fun (a, b) => .splitEq a b
 
 /-- The most nonces `splitAtoms` splits an equation on (its cases grow as the Bell numbers;
 beyond this the binary `splitEq` takes over). -/

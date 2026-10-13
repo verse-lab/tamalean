@@ -25,15 +25,19 @@ of an honest fresh name, so it declines this one, and the search solves it by th
 `d_xor_0` and then ends at the hash, which equates `~r ⊕ ?7` with the hash.  The search solves
 that equation for `?7` in the group of xor (`solveFor`), and the attacker's knowledge of
 `~r ⊕ h(…)` is again the `coerce` of a received output, which the search takes from the reader's
-nonce: the leaf it reports sorts the sum fresh, which no instance of it is, but no closer says so,
-and the search is stuck there.  Below an attacker move by the rules the search leaves at most
-`rawLeafBound` open leaves (`goGreedyBudget`), here eight. -/
+nonce.  A leaf that sorts such a sum fresh, of two summands or of three with a hash among them, is
+closed: no instance of it is a name (`Search.groupConflict`, by the degrees of the group of xor).
+The search goes on chasing the readers' states, and every leaf it leaves ends at a bound: the
+chase bound on the reader's state `Reader`, or the raw-chase bound on the attacker's knowledge of
+a sum.  Below an attacker move by the rules the search leaves at most `rawLeafBound` open leaves
+(`goGreedyBudget`), here eight. -/
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(~?4, h(xor(xor(~?1, ~?2), ?3))) is no fresh name, and the leaf sorts it fresh)
-  outside the fragment the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
-attack extraction: no trace could be built from this leaf: the step at #33 (fr): fr cannot fire: its parameter xor(~4, h(xor(xor(~1, ~2), ~3))) is not a fresh name (and none of the other 7 open leaves gives one)
-path from the goal (21 steps):
+error: certify: the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
+  consumed by initiatereader at #42
+  the leaf is not solved: supplies: no step supplies Reader(~?13) at #42
+attack extraction: no trace could be built from this leaf: KU(xor(~12, pair(~16, ~17))) at #49: KU(~12) is not explained: no source case of the leaf derives it (and none of the other 7 open leaves gives one)
+path from the goal (32 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0
   2. substitute pair(~?1, pair(~?2, ?3)) for ?0, which the context defines so
   3. split KU(pair(?3, h(xor(xor(~?2, ?3), ~?1)))) at #5 into its components' KU, earlier
@@ -52,9 +56,20 @@ path from the goal (21 steps):
   16. `chase KU 1` — case-split the sources of KU(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) → case 1 of 7: coerce at #28
   17. KU(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) logged at #25 and #28: one step, #25 = #28 → #25 = #28
   18. `chase KD 1` — case-split the sources of KD(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) → irecv at #29
-  19. `chase Out 1` — case-split the sources of Out(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) → case 1 of 3: initiatereader at #30
-  20. the chain (#29, 0) ~~> (#28, 0) ends there, or takes a deconstruction step → case 1 of 5
-  21. `chase Reader 1` — case-split the sources of Reader(~?9) → setup at #34
+  19. `chase Out 1` — case-split the sources of Out(~?8) → case 1 of 3: initiatereader at #30
+  20. the chain (#29, 0) ~~> (#28, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #34
+  21. the chain (#34, 0) ~~> (#28, 0) ends there, or takes a deconstruction step → case 1 of 5
+  22. `chase Reader 1` — case-split the sources of Reader(~?9) → setup at #38
+  23. solve xor(~?8, xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) = xor(~?4, h(xor(xor(~?1, ~?2), ?3))) for ?11: ?11 = xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))
+  24. substitute xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))) for ?11, which the context defines so
+  25. `chase KU 1` — case-split the sources of KU(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) → case 1 of 7: coerce at #40
+  26. KU(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) logged at #37 and #40: one step, #37 = #40 → #37 = #40
+  27. `chase KD 1` — case-split the sources of KD(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) → irecv at #41
+  28. `chase Out 1` — case-split the sources of Out(~?12) → case 1 of 3: initiatereader at #42
+  29. the chain (#41, 0) ~~> (#40, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #46
+  30. the chain (#46, 0) ~~> (#40, 0) ends there, or takes a deconstruction step → case 1 of 5
+  31. solve xor(~?12, xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) = xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))) for ?15: ?15 = xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))
+  32. substitute xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))) for ?15, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #6  KU(?3)
@@ -72,11 +87,16 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  FreshBuiltin(~?5)
     ⤷ before #26  [Fr(~?5)]
 ■ #33  fr
-    actions:  FreshBuiltin(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))
-    ⤷ before #30  [Fr(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))]
-■ #35  fr
+    actions:  FreshBuiltin(~?8)
+    ⤷ before #30  [Fr(~?8)]
+■ #39  fr
     actions:  FreshBuiltin(~?9)
-    ⤷ before #34  [Fr(~?9)]
+    ⤷ before #38  [Fr(~?9)]
+■ #45  fr
+    actions:  FreshBuiltin(~?12)
+    ⤷ before #42  [Fr(~?12)]
+■ #49  KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #46  [KD(~?12) ?, KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))]
 ■ #12  setup
     consumes: Fr(~?1)
     actions:  OnlyOnce($setup), Create(~?1)
@@ -85,10 +105,14 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Fr(~?5)
     actions:  OnlyOnce($setup), Create(~?5)
     ⤷ before #18  [Reader(~?5)]
-■ #34  setup
+■ #38  setup
     consumes: Fr(~?9)
     actions:  OnlyOnce($setup), Create(~?9)
     ⤷ before #30  [Reader(~?9)]
+■ #42  initiatereader
+    consumes: Reader(~?13), Fr(~?12)
+    actions:  OnlyOnce($initiareader)
+    ⤷ before #41  [Out(~?12)]
 ■ #8  initiatereader
     consumes: Reader(~?1), Fr(~?2)
     actions:  OnlyOnce($initiareader)
@@ -98,16 +122,31 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  OnlyOnce($initiareader)
     ⤷ before #17  [Out(~?4)]
 ■ #30  initiatereader
-    consumes: Reader(~?9), Fr(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))
+    consumes: Reader(~?9), Fr(~?8)
     actions:  OnlyOnce($initiareader)
-    ⤷ before #29  [Out(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))]
+    ⤷ before #29  [Out(~?8)]
+■ #41  irecv
+    consumes: Out(~?12)
+    ⤷ before #46  [KD(~?12) ?]
+    ⤷ before #37  [KD(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #17  irecv
     consumes: Out(~?4)
     ⤷ before #22  [KD(~?4)]
     ⤷ before #7  [KD(h(xor(xor(~?2, ?3), ~?1))) ?]
 ■ #29  irecv
-    consumes: Out(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))
-    ⤷ before #25  [KD(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))]
+    consumes: Out(~?8)
+    ⤷ before #34  [KD(~?8)]
+    ⤷ before #25  [KD(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) ?]
+■ #46  d_xor_0
+    consumes: KD(~?12), KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #37  [KD(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) ?]
+■ #37 = #40  coerce
+    consumes: KD(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))))
+    actions:  KU(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #34  [KU(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))))]
+■ #34  d_xor_0
+    consumes: KD(~?8), KU(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #25  [KD(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #25 = #28  coerce
     consumes: KD(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))
     actions:  KU(xor(~?4, h(xor(xor(~?1, ~?2), ?3))))
@@ -131,15 +170,17 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #0  acceptreader
     consumes: ReaderState1(~?1, ~?2), In(pair(?3, h(xor(xor(~?2, ?3), ~?1))))
     actions:  Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))), Running(pair($T, pair($R, pair(~?1, pair(~?2, ?3)))))
-constraints: isFresh(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))); (#29, 0) ~~> (#28, 0); (#22, 0) ~~> (#16, 0); (#17, 0) ~~> (#16, 0); (∀#15. (#7 ≮ #15 ∨ #15 ≮ #14)); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) @ #1)
+constraints: (#46, 0) ~~> (#40, 0); (#41, 0) ~~> (#40, 0); (#34, 0) ~~> (#28, 0); (#29, 0) ~~> (#28, 0); (#22, 0) ~~> (#16, 0); (#17, 0) ~~> (#16, 0); (∀#15. (#7 ≮ #15 ∨ #15 ≮ #14)); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) @ #1)
+other goals of this leaf that are not solved:
+  KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) at #46: rawChaseBound reached
 7 other open leaves, in the search's order:
-  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))) is no fresh name, and the leaf sorts it fresh)
   - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
   - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
   - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
   - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
   - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
   - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
+  - the raw-chase bound withholds KU(xor(xor(xor(~?4, ~?8), ~?14), h(xor(xor(~?1, ~?2), ?3)))) at #50: this path already chased 3 attacker facts no source abstracts by the rules (rawChaseBound = 3)
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
