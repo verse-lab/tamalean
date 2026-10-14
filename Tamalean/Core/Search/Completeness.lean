@@ -112,9 +112,12 @@ recorded under a metavariable the definitions rename (`splitEq`), down to the na
 And that the steps a leaf of the search records loosely, without a node, are the constructions
 of source cases (`SearchReachable.looseSteps`, from `LooseSteps.lean`): every reduction adds a
 step as a node, but a source case's building step, which is `ku_f` where the sources record
-their steps.  A construction takes no fresh name, so no step recorded loosely takes one twice
-(`not_freshTwice_of_loose`), and the steps that take a fresh name are nodes
-(`takesAt_of_freshTwice`).
+their steps, and at which the leaf observes the `KU` it logs.  A construction takes no fresh
+name, so no step recorded loosely takes one twice (`not_freshTwice_of_loose`), and the steps that
+take a fresh name are nodes (`takesAt_of_freshTwice`).  And two rules at one class of slots, one
+of them recorded loosely, have a move where the criteria's data has no source table:
+`instanceEq`, or the origin of the step recorded loosely, which puts a node at its slot
+(`looseRuleMove?`, `hasMove_of_twoRules_lt`).
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -149,9 +152,10 @@ It takes two facts of the registry's evidence too, which the frontend decides fo
 checker does not send a received message whose `KD` a step concludes (`inLog`), which the
 ordering needs; and that only `fr` concludes `Fr` (`frFromFreshB`), without which
 `freshTwiceClash` does not close a step that takes one fresh name twice.  And two of the seed and
-of the source table: that the steps they record loosely are constructions (`LooseSteps`,
-`TableLooseSteps`), which a seed the bridge builds, of observations and formulas, and the empty
-table meet, so that the leaves' loose steps are too.
+of the source table: that the seed records no step loosely, as a seed the bridge builds, of
+observations and formulas, does not, and that the steps the table's leaves record loosely are
+constructions (`TableLooseSteps`), which the empty table meets; so the leaves' loose steps are
+constructions too.
 
 **Outside the two statements.**  TODO (completeness gap): **the driver follows
 `SearchReachable`**.  That `goGreedyMin`, with `acceptedMoves` nonempty at a leaf it does not
@@ -2142,7 +2146,8 @@ theorem hasMove_of_twoRuleNodes {registry : GRuleRegistry Sig}
 /-- **Two rules at one class of slots, both steps nodes, have a move.**  At one slot the closer
 closes the leaf (`leafCloses_of_twoRules_slot`), so it is not open; at two, `nodeEq` on the two
 nodes (`hasMove_of_twoRuleNodes`).  A rule recorded loosely, a source case's construction step,
-is the gap `ProgressGaps.twoRulesLoose`. -/
+has a move without a source table (`hasMove_of_twoRules_lt`); with one it is the gap
+`ProgressGaps.twoRulesLoose`. -/
 theorem OpenReachable.move_of_twoRules {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
@@ -4461,6 +4466,295 @@ theorem construction_of_step {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · obtain ⟨nn, hnn, hnr⟩ := node_of_ruleAt hR hl
     exact absurd hnr (hno nn hnn)
 
+/-! ## Two rules at one class of slots, one recorded loosely
+
+A step recorded loosely is a source case's construction, at whose slot the leaf observes the `KU`
+it logs (`SearchReachable.looseSteps`).  Where such a step and a step of another rule are one
+class of slots, the instance moves propose `instanceEq` on the two, where it adds an equation the
+leaf does not equate, and else the origin of the step recorded loosely (`looseRuleMove?`):
+`solveAction` there, each case of which puts a node at its slot, which the leaf lacks.  The
+checker accepts it with those cases where the criteria's data has no source table. -/
+
+/-- A slot at which the context records a rule has a first rule. -/
+theorem ruleAtSlot?_isSome {ctx : Ctx Sig} {R : GLawfulProtocolRule Sig} {s : TimeMetaId}
+    (h : Constraint.ruleAt R s ∈ ctx) : ∃ R₀, ruleAtSlot? ctx s = some R₀ := by
+  cases hh : ruleAtSlot? ctx s with
+  | some R₀ => exact ⟨R₀, rfl⟩
+  | none =>
+      unfold ruleAtSlot? at hh
+      rw [List.head?_eq_none_iff, List.filterMap_eq_nil_iff] at hh
+      have := hh _ h
+      simp at this
+
+/-- **The first rule an open leaf records at a slot is every rule it records there**: two rules
+at one slot close it. -/
+theorem ruleAtSlot?_of_open {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {R : GLawfulProtocolRule Sig} {s : TimeMetaId} (hlc : leafCloses registry ctx = false)
+    (h : Constraint.ruleAt R s ∈ readCtx ctx) : ruleAtSlot? (readCtx ctx) s = some R := by
+  obtain ⟨R₀, h₀⟩ := ruleAtSlot?_isSome h
+  rw [h₀]
+  by_contra hne
+  have := leafCloses_of_twoRules_slot (registry := registry) h (ruleAtSlot?_mem h₀)
+    (fun e => hne (by rw [e]))
+  rw [hlc] at this
+  cases this
+
+/-- **Every origin of an action at a slot without a node progresses**: it puts a node there. -/
+theorem actionOriginBranches_progress {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {next : Supply} {ctx : Ctx Sig} {A : GActionPattern Sig} {u : TimeMetaId}
+    (hu : nodesAt ctx u = []) :
+    ∀ c ∈ actionOriginBranches registry next ctx A u, progresses ctx [c] (readCtx ctx) = true := by
+  intro c hc
+  simp only [actionOriginBranches, List.mem_flatMap, List.mem_filterMap] at hc
+  obtain ⟨lr, -, ap, -, hap⟩ := hc
+  split at hap
+  · cases hap
+  · obtain ⟨un, -, rfl⟩ := Option.map_eq_some_iff.mp hap
+    refine progresses_of_node (k := .node u
+      (Node.ofSubst lr (un.1.toSubstOffset (max (metaCeil A.metas) next.term)))) ?_ rfl ?_
+    · simp [withExploit, unifiedRuleBody, matchedRuleBody]
+    · intro h
+      have := mem_nodesAt_of_mem h
+      rw [hu] at this
+      cases this
+
+/-- **The origin of an action at a slot without a node is accepted**, where the criteria's data
+has no source table: each of its cases puts a node at the slot. -/
+theorem acceptR_solveAction_of_noNode {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {u : TimeMetaId} {A : GActionPattern Sig} (hD : D.table = [])
+    (hu : nodesAt ctx u = []) (hA : Constraint.observed A u ∈ readCtx ctx) :
+    (acceptR registry refs D next ctx (readCtx ctx) (.solveAction u A)).isSome = true := by
+  have hc : checkReductionFromR registry refs D next ctx (.solveAction u A) =
+      some (actionOriginBranches registry next ctx A u) := by
+    have hA' : Constraint.observed A u ∈ ctx.expand := hA
+    simp [checkReductionFromR, hD, tableSolveActionCases?, checkSolveActionReduction, hA', hu]
+  refine acceptR_isSome (cases := (actionOriginBranches registry next ctx A u).filter
+    (!prunedCase registry ·.2)) (by simp [prunedCasesR, hc]) ?_
+  exact progresses_filter (actionOriginBranches_progress hu) _
+
+/-- **`instanceEq` that the instance moves propose is accepted**, where every equation of the
+leaf is equated: the equation it adds that the leaf does not equate is no equation of the leaf. -/
+theorem acceptR_instanceEqMove {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {s t : TimeMetaId} {r : Reduction Sig}
+    (hst : (s, t) ∈ identifiedInstances (readCtx ctx))
+    (hr : instanceEqMove? registry (readCtx ctx) (ctxDefs registry.theory (readCtx ctx)) s t =
+      some r)
+    (heq : ∀ a b, Constraint.eqTerm a b ∈ readCtx ctx →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) a b = true) :
+    (acceptR registry refs D next ctx (readCtx ctx) r).isSome = true := by
+  unfold instanceEqMove? at hr
+  simp only [readCtx_readCtx] at hr
+  split at hr
+  · rename_i R hR
+    split at hr
+    · rename_i hany
+      cases hr
+      obtain ⟨⟨a, b⟩, hab, hne⟩ := List.any_eq_true.mp hany
+      have hcls := sameClass_of_mem_identifiedInstances hst
+      rw [readCtx_readCtx] at hcls
+      simp only [readCtx, slotClasses_expand] at hcls
+      have hcond : (decide (s = t) ||
+          classRep (slotClasses ctx) s.val == classRep (slotClasses ctx) t.val) = true := by
+        rcases hcls with h | h <;> simp [h]
+      have hc : checkReductionFromR registry refs D next ctx (.instanceEq s t) =
+          some [next.case ((Checker.instanceEquations registry R ctx.expand s t).map
+            fun e => Constraint.eqTerm e.1 e.2) ctx] := by
+        simp only [checkReductionFromR, checkReductionFrom, checkInstanceEqReduction, hcond,
+          ↓reduceIte]
+        simp only [readCtx] at hR
+        rw [hR]
+      refine acceptR_of_single hc (progresses_of_mem (k := Constraint.eqTerm a b)
+        (List.mem_map.mpr ⟨(a, b), hab, rfl⟩) rfl fun hin => ?_)
+      have := heq a b hin
+      simp [this] at hne
+    · cases hr
+  · cases hr
+
+/-- `looseRuleMove?` proposes the origin of an action the leaf observes at a slot without a
+node. -/
+theorem looseRuleMove?_spec {ctx : Ctx Sig} {s t : TimeMetaId} {r : Reduction Sig}
+    (h : looseRuleMove? ctx s t = some r) :
+    ∃ u A, r = .solveAction u A ∧ nodesAt ctx u = [] ∧
+      Constraint.observed A u ∈ readCtx ctx := by
+  unfold looseRuleMove? at h
+  dsimp only at h
+  split at h
+  · split at h
+    · cases h
+    · obtain ⟨u, -, hu⟩ := List.exists_of_findSome?_eq_some h
+      split at hu
+      · rename_i hemp
+        obtain ⟨⟨A, v⟩, hAv, hAvr⟩ := List.exists_of_findSome?_eq_some hu
+        dsimp only at hAvr
+        split at hAvr
+        · rename_i hv
+          cases hAvr
+          subst hv
+          refine ⟨_, A, rfl, List.isEmpty_iff.mp hemp, ?_⟩
+          obtain ⟨c, hc, hcA⟩ := List.mem_filterMap.mp hAv
+          split at hcA
+          · cases hcA
+            exact hc
+          · cases hcA
+        · cases hAvr
+      · cases hu
+  · cases h
+
+/-- **`looseRuleMove?` proposes a move at two slots with two rules, one without a node**, where
+the leaf observes an action at the slot of every step it records loosely: the step there is
+recorded loosely. -/
+theorem looseRuleMove?_isSome {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s t : TimeMetaId}
+    {R R' : GLawfulProtocolRule Sig} (hlc : leafCloses registry ctx = false)
+    (hobs : LooseObserved ctx) (hne : R ≠ R') (hRs : Constraint.ruleAt R s ∈ readCtx ctx)
+    (hRt : Constraint.ruleAt R' t ∈ readCtx ctx) (hnp : nodesAt ctx s = [] ∨ nodesAt ctx t = []) :
+    ∃ r, looseRuleMove? ctx s t = some r := by
+  -- a slot without a node records its rule loosely, and observes an action
+  have hact : ∀ {u} {Q : GLawfulProtocolRule Sig}, Constraint.ruleAt Q u ∈ readCtx ctx →
+      nodesAt ctx u = [] → ∃ A, Constraint.observed A u ∈ readCtx ctx := by
+    intro u Q hQ hu
+    have hl : Constraint.ruleAt Q u ∈ ctx := by
+      by_contra hl
+      obtain ⟨n, hn, -⟩ := node_of_ruleAt hQ hl
+      have := mem_nodesAt_of_mem hn
+      rw [hu] at this
+      cases this
+    obtain ⟨A, hA⟩ := hobs Q u hl
+    exact ⟨A, Ctx.mem_expand_of_mem hA rfl⟩
+  have hfind : ∀ {u} {Q : GLawfulProtocolRule Sig}, Constraint.ruleAt Q u ∈ readCtx ctx →
+      nodesAt ctx u = [] → ((observedList (readCtx ctx)).findSome? fun (A, v) =>
+        if v = u then some (Reduction.solveAction u A) else none).isSome := by
+    intro u Q hQ hu
+    obtain ⟨A, hA⟩ := hact hQ hu
+    have hAv : (A, u) ∈ observedList (readCtx ctx) := List.mem_filterMap.mpr ⟨_, hA, rfl⟩
+    rw [List.findSome?_isSome_iff]
+    exact ⟨_, hAv, by simp⟩
+  unfold looseRuleMove?
+  dsimp only
+  rw [ruleAtSlot?_of_open hlc hRs, ruleAtSlot?_of_open hlc hRt]
+  simp only [hne, ↓reduceIte]
+  rw [← Option.isSome_iff_exists, List.findSome?_isSome_iff]
+  rcases hnp with hu | hu
+  · exact ⟨s, List.mem_cons_self, by simp only [hu, List.isEmpty_nil, ↓reduceIte]; exact hfind hRs hu⟩
+  · exact ⟨t, List.mem_cons_of_mem _ List.mem_cons_self,
+      by simp only [hu, List.isEmpty_nil, ↓reduceIte]; exact hfind hRt hu⟩
+
+/-- **A move of the instance moves the checker accepts, other than a restatement, is a move**. -/
+theorem acceptedMoves_ne_nil_of_instanceEqMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (hr : r ∈ instanceEqMoves registry ctx) (hs : ∀ a b, r ≠ .splitEq a b)
+    (ha : (acceptR registry refs D next ctx (readCtx ctx) r).isSome = true) :
+    acceptedMoves registry refs D ctx memo next ≠ [] := by
+  have hcs : ∃ cs, collisionCases registry refs D next ctx r (readCtx ctx) = some cs := by
+    unfold acceptR at ha
+    unfold collisionCases
+    split
+    · exact absurd rfl (hs _ _)
+    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      cases hp : prunedCasesR registry refs D next ctx r with
+      | none => simp [hp] at ha
+      | some cs =>
+          rcases cs with _ | ⟨c, cs⟩
+          · exact ⟨[], rfl⟩
+          · by_cases hpr : progresses ctx (c :: cs) (readCtx ctx) = true
+            · exact ⟨c :: cs, by simp [hpr]⟩
+            · simp [hp, hpr] at ha
+  obtain ⟨cs, hcs⟩ := hcs
+  exact acceptedMoves_ne_nil_of_collision (mem_collisionMoves_of_instanceEqMoves hr _) hcs
+
+/-- **Two rules at one class of slots, one without a node, have a move**, where the leaf observes
+an action at the slot of every step it records loosely, every equation of the leaf is equated, and
+the criteria's data has no source table: `instanceEq` on the two, where it adds an equation the
+leaf does not equate, else the origin of the step without a node (`looseRuleMove?`).  Two nodes
+have `nodeEq` (`hasMove_of_twoRuleNodes`). -/
+theorem hasMove_of_twoRules_lt {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {R R' : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hlc : leafCloses registry l.ctx = false)
+    (hobs : LooseObserved l.ctx) (hD : D.table = [])
+    (heq : ∀ a b, Constraint.eqTerm a b ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) a b = true)
+    (hlt : s.val < t.val) (hne : R ≠ R') (hRs : Constraint.ruleAt R s ∈ readCtx l.ctx)
+    (hRt : Constraint.ruleAt R' t ∈ readCtx l.ctx)
+    (hcls : classRep (slotClasses (readCtx l.ctx)) s.val =
+      classRep (slotClasses (readCtx l.ctx)) t.val) :
+    HasMove registry refs D l := by
+  have hpair : (s, t) ∈ identifiedInstances (readCtx l.ctx) := by
+    refine mem_identifiedInstances (R := R) (R' := R') ?_ ?_ hlt ?_ <;>
+      rw [readCtx_readCtx] <;> assumption
+  -- the rule of a node at either slot is the slot's
+  have hrule : ∀ {u} {Q : GLawfulProtocolRule Sig} {n : Checker.Node Sig},
+      Constraint.ruleAt Q u ∈ readCtx l.ctx → Constraint.node u n ∈ l.ctx → n.rule = Q := by
+    intro u Q n hQ hn
+    by_contra hnq
+    have := leafCloses_of_twoRules_slot (registry := registry) hQ
+      (mem_readCtx_of_record hn List.mem_cons_self) (Ne.symm hnq)
+    rw [hlc] at this
+    cases this
+  by_cases hnp : nodePairs l.ctx s t = []
+  · have hst : s ≠ t := fun h => by subst h; exact Nat.lt_irrefl _ hlt
+    have hnp' : nodesAt l.ctx s = [] ∨ nodesAt l.ctx t = [] := by
+      simp only [nodePairs, instancePairs, decide_eq_false hst, Bool.false_eq_true,
+        ↓reduceIte, List.flatMap_eq_nil_iff, List.map_eq_nil_iff] at hnp
+      cases hs : nodesAt l.ctx s with
+      | nil => exact .inl rfl
+      | cons n _ => exact .inr (hnp n (by rw [hs]; exact List.mem_cons_self))
+    cases hie : instanceEqMove? registry (readCtx l.ctx) (ctxDefs registry.theory (readCtx l.ctx))
+        s t with
+    | some r =>
+        have hmem : r ∈ instanceEqMoves registry l.ctx := by
+          unfold instanceEqMoves
+          dsimp only
+          split
+          · rename_i h; rw [h] at hpair; cases hpair
+          · exact List.mem_filterMap.mpr ⟨(s, t), hpair, by simp [hnp, hie]⟩
+        have hs : ∀ a b, r ≠ .splitEq a b := by
+          unfold instanceEqMove? at hie
+          dsimp only at hie
+          split at hie
+          · split at hie <;> cases hie
+            exact fun _ _ => nofun
+          · cases hie
+        exact acceptedMoves_ne_nil_of_instanceEqMoves hmem hs (acceptR_instanceEqMove hpair hie heq)
+    | none =>
+        obtain ⟨r, hr⟩ := looseRuleMove?_isSome hlc hobs hne hRs hRt hnp'
+        obtain ⟨u, A, rfl, hu, hA⟩ := looseRuleMove?_spec hr
+        have hmem : Reduction.solveAction u A ∈ instanceEqMoves registry l.ctx := by
+          unfold instanceEqMoves
+          dsimp only
+          split
+          · rename_i h; rw [h] at hpair; cases hpair
+          · exact List.mem_filterMap.mpr ⟨(s, t), hpair, by simp [hnp, hie, hr]⟩
+        exact acceptedMoves_ne_nil_of_instanceEqMoves hmem (fun _ _ => nofun)
+          (acceptR_solveAction_of_noNode hD hu hA)
+  · -- nodes at both slots, of the slots' rules
+    obtain ⟨⟨n, n'⟩, hp⟩ := List.exists_mem_of_ne_nil _ hnp
+    have hst : s ≠ t := fun h => by subst h; exact Nat.lt_irrefl _ hlt
+    simp only [nodePairs, instancePairs, decide_eq_false hst, Bool.false_eq_true, ↓reduceIte,
+      List.mem_flatMap, List.mem_map, Prod.mk.injEq] at hp
+    obtain ⟨x, hx, y, hy, rfl, rfl⟩ := hp
+    have hx' : Constraint.node s x ∈ l.ctx := by
+      obtain ⟨c, hc, hcx⟩ := List.mem_filterMap.mp hx
+      split at hcx
+      · split at hcx
+        · cases hcx; rename_i h; subst h; exact hc
+        · cases hcx
+      · cases hcx
+    have hy' : Constraint.node t y ∈ l.ctx := by
+      obtain ⟨c, hc, hcy⟩ := List.mem_filterMap.mp hy
+      split at hcy
+      · split at hcy
+        · cases hcy; rename_i h; subst h; exact hc
+        · cases hcy
+      · cases hcy
+    have hxr := hrule hRs hx'
+    have hyr := hrule hRt hy'
+    subst hxr hyr
+    exact hasMove_of_twoRuleNodes hlt hcls hx' hy' hRs hRt hne
+
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
 reaches and leaves open fails the solved check (`SolvedForm.Failure`): that a move answers it
@@ -4529,20 +4823,22 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   reducible : ∀ l p, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ some (.reducible p)
   /-- TODO (completeness gap): **one step with two rules, one of them a construction recorded
-  loosely, has a move**.  Where the leaf records both steps as nodes, the search closes it by
-  `nodeEq` (`OpenReachable.move_of_twoRules`).  The steps a leaf records loosely are the
-  construction steps of source cases (`FactSourceCase.built`: the rule `ku_f` at its slot, the
-  `KU` it logs; `SearchReachable.looseSteps`), which `nodeEq` does not read, and the closer for
-  two rules at one step reads one slot, or one equality of slots, not a class.  No model is
-  known; a leaf whose slot equalities join such a step and a step of another rule through a
-  third slot would reach it (the context `twoRules`, built by hand, in
-  `Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a move that puts a node at the loose
-  step's slot, or a closer that reads the classes. -/
+  loosely, has a move where the criteria's data has a source table**.  Where the leaf records
+  both steps as nodes, the search closes it by `nodeEq` (`OpenReachable.move_of_twoRules`).  The
+  steps a leaf records loosely are the construction steps of source cases
+  (`FactSourceCase.built`: the rule `ku_f` at its slot, the `KU` it logs;
+  `SearchReachable.looseSteps`), which `nodeEq` does not read, and the closer for two rules at
+  one step reads one slot, or one equality of slots, not a class: the instance moves take
+  `instanceEq` on the two, or `solveAction` at the slot of the step recorded loosely
+  (`looseRuleMove?`), each case of which puts a node there (`hasMove_of_twoRules_lt`).  With a
+  source table, the checker takes the cases of the table's entry for the `KU`, which are not
+  shown to add what the leaf lacks.  No model is known.  Discharged by a proof that a table's
+  cases at an action goal record a step at the goal's slot, as for `actionWithoutStep`. -/
   twoRulesLoose : ∀ l R R' s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.twoRules R R' s t) →
     ((∃ f, R = AttackerRules.kuApplyLawful Sig f) ∧ Constraint.ruleAt R s ∈ l.ctx ∨
       (∃ f, R' = AttackerRules.kuApplyLawful Sig f) ∧ Constraint.ruleAt R' t ∈ l.ctx) →
-    HasMove registry refs D l
+    D.table ≠ [] → HasMove registry refs D l
   /-- TODO (completeness gap): **two instances of one rule at one step that differ have a
   move, where one of them is a construction recorded loosely**.  Where both are nodes, the
   eager `nodeEq` leaves their parameters equated, which the check reads where the search has no
@@ -4735,15 +5031,16 @@ or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of
 Proved from the gaps of `ProgressGaps`, the fragment, the requirements that the model's
 sources are exact (`ExactSources`) and record their steps (`StepRecordingSources`), the
 registry's evidence that only `isend` concludes `In` (`hin`) and only `fr` concludes `Fr`
-(`hfr`), and that the seed and the source table record only constructions loosely (`hseed`,
-`htable`).  The proof is the case analysis of the leaf's first failing
+(`hfr`), that the seed records no step loosely (`hseed`), and that the source table's leaves
+record only constructions loosely (`htable`).  The proof is the case analysis of the leaf's first failing
 condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
 (`SearchReachable.certificate`).  Some cases are proved: a negated equality of two slots of one
 class, a slot between two that no step lies between, and a negated ordering the context refutes
 are closed (`slotEqClash_of_sameSlot`, `adjacentClash_of_between`, `orderClash_of_notBefore`),
 and so are orderings with a cycle (`cyclicOrder_of_cycle`), so the leaf is not open; two rules
 at one class of slots that the leaf records as nodes have a move
-(`OpenReachable.move_of_twoRules`), and so have an undecided negated ordering
+(`OpenReachable.move_of_twoRules`), and so have two rules of which one is recorded loosely,
+without a source table (`hasMove_of_twoRules_lt`), and an undecided negated ordering
 (`acceptedMoves_ne_nil_of_notBefore`) and, without a source table, an action at a slot without
 a step (`acceptedMoves_ne_nil_of_actionWithoutStep`); no condition of the check fails for the
 lack of a certificate (`firstFailure_condition`); and no fact is solved only by a case without
@@ -4773,14 +5070,16 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (scope : SolvedCheckFragment registry D heads fresh order)
     (hexact : ExactSources refs) (hrecord : StepRecordingSources refs)
     (hin : registry.inOnlyFromSendB = true) (hfr : registry.frFromFreshB = true)
-    (hseed : LooseSteps ctx₀) (htable : TableLooseSteps D.table)
+    (hseed : ∀ R s, Constraint.ruleAt R s ∉ ctx₀) (htable : TableLooseSteps D.table)
     (gaps : ProgressGaps registry refs D lemmas ctx₀ scope)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
     (hf : leafFailure registry refs D lemmas l = some f) : HasMove registry refs D l := by
   have ho : OpenReachable registry refs D ctx₀ l := ⟨hl, hopen⟩
-  -- the steps the leaf records loosely are constructions
-  have hls := hl.looseSteps hseed hrecord htable
+  -- the steps the leaf records loosely are constructions, at which it observes an action
+  have hls₂ := hl.looseSteps (fun R s h => absurd h (hseed R s)) hrecord htable
+    (fun _ R s h => absurd h (hseed R s))
+  have hls := hls₂.1
   have hlc := leafCloses_eq_false hopen
   have hpc := patternCloses_eq_false hopen
   -- a leaf the leaf test closes is not open
@@ -4826,8 +5125,29 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       exact closed (leafCloses_of_closer (.inr (.inl (slotEqClash_of_sameSlot hff))))
   | twoRules R R' s t =>
       by_cases hloose : Constraint.ruleAt R s ∈ l.ctx ∨ Constraint.ruleAt R' t ∈ l.ctx
-      · exact gaps.twoRulesLoose l R R' s t ho hf
-          (hloose.imp (fun h => ⟨hls R s h, h⟩) (fun h => ⟨hls R' t h, h⟩))
+      · by_cases hD : D.table = []
+        · -- the instance moves have `instanceEq` or the origin of the step recorded loosely
+          intro hm
+          obtain ⟨hne, hRs, hRt, hcls⟩ := twoRules_of_firstFailure hff
+          have heq := equationFailure_eq_none_of_class hff rfl
+          rw [hread hm, List.nil_append] at heq
+          have heq' : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+              equated registry (ctxDefs registry.theory (readCtx l.ctx))
+                ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = true :=
+            fun p q hpq => by
+              have := equated_of_equationFailure heq hpq
+              rwa [View.of_defs] at this
+          rcases Nat.lt_trichotomy s.val t.val with hlt | hst | hlt
+          · exact hasMove_of_twoRules_lt hlc (hls₂.2 hD) hD heq' hlt hne hRs hRt hcls hm
+          · have : s = t := by cases s; cases t; simp_all
+            subst this
+            have h := leafCloses_of_twoRules_slot (registry := registry) hRs hRt hne
+            rw [hlc] at h
+            cases h
+          · exact hasMove_of_twoRules_lt hlc (hls₂.2 hD) hD heq' hlt (Ne.symm hne) hRt hRs
+              hcls.symm hm
+        · exact gaps.twoRulesLoose l R R' s t ho hf
+            (hloose.imp (fun h => ⟨hls R s h, h⟩) (fun h => ⟨hls R' t h, h⟩)) hD
       · exact ho.move_of_twoRules hf (fun h => hloose (.inl h)) (fun h => hloose (.inr h))
   | twoInstances R s t =>
       by_cases hs : ∃ n, Constraint.node s n ∈ l.ctx ∧ n.rule = R

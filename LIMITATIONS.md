@@ -2360,9 +2360,9 @@ built trace are claimed for such sources only; the second takes it too, and
 that every source case records a derivation (`ExactSources`), which the
 frontend registers too, that only `isend` concludes `In` and only `fr`
 concludes `Fr` (`inOnlyFromSendB`, `frFromFreshB`), which the frontend decides
-for every model's registry evidence, and that the seed and the source table's
-leaves record no step loosely but a construction (`LooseSteps`,
-`TableLooseSteps`; a seed the bridge builds and the empty table do). One more gap is outside
+for every model's registry evidence, that the seed records no step loosely
+(a seed the bridge builds does not), and that the source table's leaves record
+no step loosely but a construction (`TableLooseSteps`; the empty table does). One more gap is outside
 the statements, in the module's documentation: that the driver `goGreedyMin`
 follows `SearchReachable` until its fuel ends, and that the steps that cost no
 fuel come in finite runs. Proved instead of assumed: the construction runs on
@@ -2424,8 +2424,11 @@ move, `freshUnique`, under the open-comparison gate, the search having
 restated every consumption recorded under a renamed metavariable
 (`splitEq`); and the steps a leaf records loosely, without a node, are source
 cases' constructions (`SearchReachable.looseSteps`, `LooseSteps.lean`: every
-reduction adds a step as a node but a source case's building step), which take
-no fresh name, so the two cases above cover every step that takes one. Under a
+reduction adds a step as a node but a source case's building step, which logs
+its `KU`), which take no fresh name, so the two cases above cover every step
+that takes one; and two rules at one class of slots, one recorded loosely, have
+a move without a source table (`instanceEq`, or the origin of the step recorded
+loosely, which puts a node at its slot). Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2450,7 +2453,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `disequation` | closed, under a carrier without the open-comparison gate (with it: `openContra`, proved) | no model of the frontend lacks the gate |
 | `sort` | closed, where the leaf does not record the condition (a side condition of an instance), or its term has a head the carrier does not normalize argument-wise, or normalizes to a name of the sort (recorded otherwise: `sortedClash` or `sortConflict`, proved) | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
-| `twoRulesLoose` | a move where one of the two steps is a construction recorded loosely (two nodes: `nodeEq`, proved) | no model known |
+| `twoRulesLoose` | a move where one of the two steps is a construction recorded loosely and the criteria's data has a source table (two nodes: `nodeEq`; without a table: `instanceEq` or the loose step's origin, proved) | no model known |
 | `twoInstances` | a move where one of the two steps is a construction recorded loosely (two nodes: `nodeEq`, proved) | no model known |
 | `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
