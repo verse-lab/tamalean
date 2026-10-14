@@ -938,7 +938,8 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let mut failed : Array Nat := #[]
   for ob in obs do
     let lg := ob.goal
-    match ← profileitM Exception "tamalean leaves" (← getOptions) (Leaf.closeLeaf cache lg.goal)
+    match ← profileitM Exception "tamalean leaves" (← getOptions)
+      (Leaf.closeLeaf cache lg.goal (group := lg.reason == some .groupConflict))
     with
     | .closed => pure ()
     | .failed realized _ =>
@@ -1077,7 +1078,7 @@ def refuteEnterCore (refsStx? : Option Syntax) (tactic : String := "refute_enter
   let mut left : Array MVarId := #[]
   for lg in goals do
     if lg.reason.isSome then
-      match ← Leaf.closeLeaf cache lg.goal with
+      match ← Leaf.closeLeaf cache lg.goal (group := lg.reason == some .groupConflict) with
       | .closed => pure ()
       | .failed realized _ => left := left.push realized
     else left := left.push lg.goal
@@ -1105,7 +1106,8 @@ def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (refsStx? : Option
   let cache ← Leaf.Cache.new
   let mut left : Array MVarId := #[]
   for lg in goals do
-    match ← Leaf.closeLeaf cache lg.goal with
+    match ← Leaf.closeLeaf cache lg.goal
+      (group := lg.reason == some .groupConflict || lg.reason.isNone) with
     | .closed => pure ()
     | .failed realized _ =>
         if mode == .checkOpenPartial then left := left.push realized

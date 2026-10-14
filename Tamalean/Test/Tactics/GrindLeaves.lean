@@ -14,10 +14,10 @@ import Tamalean.Core
 * states each leaf as a theorem of its own, `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
   [R.NonRedundant dt →] CtxRealized registry dt leaf → False`, and proves it with the leaf
   tactics alone (`Leaf.realizeLeaf`, then `Leaf.closeRealized`: `omega`, then `grind` with the
-  translation lemmas and the lemma sets of the registry's theory): no reflected closer is
-  involved.  The kernel checks each theorem when it is
-  added, and the harness checks that it depends on no axiom but `propext`, `Classical.choice` and
-  `Quot.sound`.
+  translation lemmas and the lemma sets of the registry's theory, on a leaf of a group conflict
+  with its lemmas on degrees, `Leaf.withGroupFacts`): no reflected closer is involved.  The
+  kernel checks each theorem when it is added, and the harness checks that it depends on no axiom
+  but `propext`, `Classical.choice` and `Quot.sound`.
 
 So it tests the lemma set and the oracle together: a leaf the oracle sends to Lean's context and
 the tactics do not close is what makes `certify` fail, unless a reflected closer judged it closed,
@@ -159,15 +159,17 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
       let m ← mkFreshExprMVarAt {} {} stmt .syntheticOpaque
       let (_, lg) ← m.mvarId!.introNP (if R?.isSome then 4 else 3)
       let t₀ ← IO.monoNanosNow
+      let group := closer == .groupConflict
       let realized ← withTheReader Core.Context
         (fun c => { c with maxRecDepth := Leaf.leafRecDepth }) (realizeLeaf cache lg)
+      let realized ← if group then withGroupFacts cache lg realized else pure realized
       let t₁ ← IO.monoNanosNow
       let h₀ ← IO.getNumHeartbeats
       let outcome ← withTheReader Core.Context
           (fun c => { c with maxRecDepth := Leaf.leafRecDepth }) do
         if tamalean.test.grindLeaves.small.get (← getOptions) then
-          closeSmall realized (← cache.attrs.get)
-        else closeRealized realized (← cache.attrs.get)
+          closeSmall realized (← closerAttrs cache group)
+        else closeRealized realized (← closerAttrs cache group)
       let hb := (← IO.getNumHeartbeats) - h₀
       let t₂ ← IO.monoNanosNow
       let lean := hint == .lean

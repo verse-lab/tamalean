@@ -1,0 +1,33 @@
+theory XorSumAtoms
+begin
+
+/* Sums read by patterns that no such sum equals.  Store keeps ~a XOR h(~b), two summands, read
+   by a fresh name; <~a, ~b> XOR ~c, read by a pair; and ~a XOR ~b XOR ~c, three summands, read
+   by a hash, which is none of them. */
+
+builtins: xor, hashing
+
+rule Store:
+  [ Fr(~a), Fr(~b), Fr(~c) ]
+  --[ Stored(~a) ]->
+  [ !Two(~a XOR h(~b)), !Pair(<~a, ~b> XOR ~c), !Three(~a XOR ~b XOR ~c) ]
+
+rule ReadName:
+  [ !Two(~n) ] --[ ReadName(~n) ]-> [ ]
+
+rule ReadPair [no_derivcheck]:
+  [ !Pair(<x, y>) ] --[ ReadPair(x) ]-> [ ]
+
+rule ReadHash [no_derivcheck]:
+  [ !Three(h(z)) ] --[ ReadHash(z) ]-> [ ]
+
+lemma no_name:
+  "All n #i. ReadName(n) @ i ==> F"
+
+lemma no_pair:
+  "All x #i. ReadPair(x) @ i ==> F"
+
+lemma no_hash:
+  "All z #i. ReadHash(z) @ i ==> F"
+
+end

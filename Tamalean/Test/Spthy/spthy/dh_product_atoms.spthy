@@ -1,0 +1,51 @@
+theory DHProductAtoms
+begin
+
+/* Products under exponents, read by patterns that no product equals, or equals only where two
+   names are one.  Store raises 'g' to a product of degree 0 (its names counted with their
+   signs) and to one of degree 1; ReadName, ReadHash and ReadHashOdd read them by 'g'^~n and
+   'g'^h(z), which no such product equals.  Mix raises 'g' to ~a*k1*inv(k2) over two keys of
+   Key, which is 'g'^~a where the keys are one; ReadMixed reads it by 'g'^~n.  The model is
+   multiplication restricted: its products stand under exponents. */
+
+builtins: diffie-hellman, hashing
+
+rule Store:
+  [ Fr(~a), Fr(~b), Fr(~c), Fr(~d) ]
+  --[ Stored(~a) ]->
+  [ !Even('g'^((~a*~b)*inv(~c*~d))), !Odd('g'^(~a*~b*inv(~c))) ]
+
+rule ReadName:
+  [ !Even('g'^~n) ] --[ ReadName(~n) ]-> [ ]
+
+rule ReadHash [no_derivcheck]:
+  [ !Even('g'^h(z)) ] --[ ReadHash(z) ]-> [ ]
+
+rule ReadHashOdd [no_derivcheck]:
+  [ !Odd('g'^h(z)) ] --[ ReadHashOdd(z) ]-> [ ]
+
+rule Key:
+  [ Fr(~k) ] --[ Key(~k) ]-> [ !Key(~k) ]
+
+rule Mix:
+  [ !Key(k1), !Key(k2), Fr(~a) ] --[ Mixed(~a) ]-> [ !Mix('g'^(~a*k1*inv(k2))) ]
+
+rule ReadMixed:
+  [ !Mix('g'^~n) ] --[ ReadMixed(~n) ]-> [ ]
+
+lemma no_name:
+  "All n #i. ReadName(n) @ i ==> F"
+
+lemma no_hash:
+  "All z #i. ReadHash(z) @ i ==> F"
+
+lemma no_hash_odd:
+  "All z #i. ReadHashOdd(z) @ i ==> F"
+
+lemma read_mixed:
+  "All n #i. ReadMixed(n) @ i ==> Ex #j. Mixed(n) @ j"
+
+lemma mixed_readable:
+  exists-trace "Ex n #i. ReadMixed(n) @ i"
+
+end

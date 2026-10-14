@@ -74,9 +74,9 @@ them. -/
 
 /--
 info: unblinded_registered: 6 leaves, all in Lean's context and closed
-recovered_generated: 2 leaves, all in Lean's context and closed
+recovered_generated: 3 leaves, all in Lean's context and closed
 no_single_exponent: 0 leaves, all in Lean's context and closed
-total: 8 leaves; 8 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+total: 9 leaves; 9 in Lean's context, all closed; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [unblinded_registered, recovered_generated, no_single_exponent]

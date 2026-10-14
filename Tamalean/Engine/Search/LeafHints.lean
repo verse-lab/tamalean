@@ -23,7 +23,8 @@ leaf in Lean's context too.
 * a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
   closers, the occurs check, the test on irreducible applications (`irreducibleClash`), a sort
-  condition no term meets (`sortConflict`, which the kernel has no closer for), and,
+  condition no term meets (`sortConflict`) and a group term no term it is equated with or sorted
+  as meets (`groupConflict`), which the kernel has no closer for, and,
   where the carrier is constructor-structural (a destructor layer over a free base, whose normal
   forms of the terms the checker sees are constructor trees) or the theory has a lemma set for
   Lean's context, the three that compare terms modulo the theory;
@@ -85,6 +86,7 @@ inductive SearchCloser where
   | occurs
   | irreducible
   | sortConflict
+  | groupConflict
   | freshTwice
   | pattern (k : Nat)
   deriving DecidableEq, Inhabited, Repr
@@ -112,6 +114,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (wh
   | .occurs => Checker.occursClash registry ctx
   | .irreducible => Checker.irreducibleClash registry ctx
   | .sortConflict => Search.sortConflict registry ctx
+  | .groupConflict => Search.groupConflict registry ctx
   | .freshTwice => Checker.freshTwiceClash registry whole
   | .pattern k =>
       match D.patterns[k]? with
@@ -133,6 +136,7 @@ def SearchCloser.name : SearchCloser → String
   | .occurs => "occursClash"
   | .irreducible => "irreducibleClash"
   | .sortConflict => "a sort condition no term meets"
+  | .groupConflict => "a group term no term it is equated with or sorted as meets"
   | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
 
@@ -210,11 +214,12 @@ def SearchCloser.inLean (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c
   | .freshTwice | .pattern _ => false
   | _ => true
 
-/-- The first test, in the leaf closer's order, then the sort conflict, the step that takes one
-fresh name twice, and the criteria's patterns, that `ok` admits and that closes `ctx`. -/
+/-- The first test, in the leaf closer's order, then the sort and the group conflicts, the step
+that takes one fresh name twice, and the criteria's patterns, that `ok` admits and that closes
+`ctx`. -/
 def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (ok : SearchCloser → Bool) : Option SearchCloser :=
-  (closerOrder ++ [SearchCloser.sortConflict, .freshTwice] ++
+  (closerOrder ++ [SearchCloser.sortConflict, .groupConflict, .freshTwice] ++
     (List.range D.patterns.length).map SearchCloser.pattern).find?
     fun c =>
     ok c && c.holds registry D ctx

@@ -65,6 +65,10 @@ structure Cache where
   facts : IO.Ref (Option (Array (Name × Expr × Expr)))
   /-- The `grind` attributes of the registry's theory (`theoryFacts`), once computed. -/
   attrs : IO.Ref (Array String)
+  /-- Those of its lemmas on degrees, for a leaf of a group conflict (`theoryFacts`). -/
+  groupAttrs : IO.Ref (Array String)
+  /-- The facts a leaf of a group conflict gets besides (`argwiseFacts`), once computed. -/
+  groupFacts : IO.Ref (Option (Array (Name × Expr × Expr)))
   /-- The loose record of each node (`Node.record`), as literal constraints: the leaves of one
   plan share most of their nodes. -/
   records : IO.Ref (Std.HashMap Expr (Array Expr))
@@ -72,7 +76,8 @@ structure Cache where
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
   return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
-           facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], records := ← IO.mkRef {} }
+           facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], groupAttrs := ← IO.mkRef #[],
+           groupFacts := ← IO.mkRef none, records := ← IO.mkRef {} }
 
 /-- `e = v`, with `v` the kernel's value of the Boolean `e`, proved by `rfl`: the kernel checks
 the evaluation again when it checks the proof.  `none` if `e` evaluates to no literal. -/
@@ -139,6 +144,23 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
       facts := (facts.push (`hopen, tyOpen, pfOpen)) ++ alien
   return facts
 
+/-- **The facts a leaf of a group conflict gets besides** (`Search.groupConflict`):
+`T.argwise f = true` for every symbol the carrier normalizes argument-wise (`Leaf.norm_argwise1`,
+…).  The theory's lemmas on degrees read the normal forms of a product's factors, of which such
+an application, which the realization keeps as a constructor tree, is its own, and they count
+the atoms with the head of such a symbol. -/
+def argwiseFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr)) := do
+  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
+  let mut facts := #[]
+  for f in funs, k in [0:funs.size] do
+    let f ← kernelNormalize f
+    if let some (true, ty, pf) ← boolFact (mkApp3 (mkConst ``GTheory.argwise) sig theory f) then
+      facts := facts.push (Name.mkSimple s!"hargwise{k}", ty, pf)
+  return facts
+
 /-- The conjuncts of `ty`, proved by `pf`, with their proofs. -/
 private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
   match_expr ty with
@@ -149,25 +171,28 @@ private partial def splitAnd (ty pf : Expr) : MetaM (Array (Expr × Expr)) := do
 
 /-- **The facts of the registry's theory**, when it has a lemma set for the leaf tactics (a
 `Leaf.LeafTheory` instance, which the frontend emits): its `fact`, one hypothesis `htheory…` per
-conjunct (so that a class among them is a local instance, which `grind`'s AC module finds), and
-the `grind` attributes of its lemma sets. -/
-def theoryFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr) × Array String) := do
+conjunct (so that a class among them is a local instance, which `grind`'s AC module finds), the
+`grind` attributes of its lemma sets, and those of its lemmas on degrees. -/
+def theoryFacts (sig registry : Expr) :
+    MetaM (Array (Name × Expr × Expr) × Array String × Array String) := do
   let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
-  unless (← getEnv).contains cls do return (#[], #[])
-  let some inst ← synthInstance? (mkApp2 (mkConst cls) sig registry) | return (#[], #[])
+  unless (← getEnv).contains cls do return (#[], #[], #[])
+  let some inst ← synthInstance? (mkApp2 (mkConst cls) sig registry) | return (#[], #[], #[])
   let fact ← kernelWhnf (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.fact)
     sig registry inst)
   let proof := mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.proof) sig registry inst
   let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
   let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
-  let attrsE ← kernelWhnf (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.attrs)
-    sig registry inst)
-  let mut attrs := #[]
-  for a in ← peelList attrsE do
-    match ← kernelWhnf a with
-    | .lit (.strVal n) => attrs := attrs.push n
-    | _ => throwError "realize: an attribute of the registry's `LeafTheory` is no string{indentExpr a}"
-  return (facts, attrs)
+  let names := fun (field : Name) => do
+    let mut attrs := #[]
+    for a in ← peelList (← kernelWhnf (mkApp3 (mkConst field) sig registry inst)) do
+      match ← kernelWhnf a with
+      | .lit (.strVal n) => attrs := attrs.push n
+      | _ => throwError
+          "realize: an attribute of the registry's `LeafTheory` is no string{indentExpr a}"
+    return attrs
+  return (facts, ← names `Tamalean.Core.Refutation.Leaf.LeafTheory.attrs,
+    ← names `Tamalean.Core.Refutation.Leaf.LeafTheory.groupAttrs)
 
 /-! ## The prelude -/
 
@@ -621,10 +646,11 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
       | some facts => pure facts
       | none => do
           let criteria? ← try pure (some (← recoverNonRedundantHyp).1) catch _ => pure none
-          let (tfacts, attrs) ← theoryFacts sig registry
+          let (tfacts, attrs, groupAttrs) ← theoryFacts sig registry
           let facts := (← registryFacts sig registry criteria?) ++ tfacts
           cache.facts.set (some facts)
           cache.attrs.set attrs
+          cache.groupAttrs.set groupAttrs
           pure facts
     for (name, ty, pf) in facts do
       g ← g.withContext <| assertIntro g name ty pf
@@ -742,8 +768,29 @@ def realizedAttrs (g : MVarId) : MetaM (Array String) := g.withContext do
     if d.isImplementationDetail then continue
     let ty ← instantiateMVars d.type
     if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.DetailedTraces 3 then
-      return (← theoryFacts ty.appFn!.appFn!.appArg! ty.appFn!.appArg!).2
+      return (← theoryFacts ty.appFn!.appFn!.appArg! ty.appFn!.appArg!).2.1
   return #[]
+
+/-- The leaf `realized`, realized from the leaf goal `g`, with the facts a leaf of a group conflict
+gets besides (`argwiseFacts`), computed once per cache. -/
+def withGroupFacts (cache : Cache) (g realized : MVarId) : MetaM MVarId := do
+  let facts ← match ← cache.groupFacts.get with
+    | some facts => pure facts
+    | none => do
+        let (sig, registry, _, _) ← g.withContext <| parseInteractiveGoal g
+        let facts ← argwiseFacts sig registry
+        cache.groupFacts.set (some facts)
+        pure facts
+  let mut realized := realized
+  for (name, ty, pf) in facts do
+    realized ← realized.withContext <| assertIntro realized name ty pf
+  return realized
+
+/-- The lemma sets of the registry's theory the closer gets, on a leaf of a group conflict
+(`group`) with those on degrees. -/
+def closerAttrs (cache : Cache) (group : Bool) : MetaM (Array String) := do
+  let attrs ← cache.attrs.get
+  if group then return attrs ++ (← cache.groupAttrs.get) else return attrs
 
 /-- The outcome of closing one leaf. -/
 inductive Outcome where
@@ -756,7 +803,9 @@ inductive Outcome where
 /-- **Close one leaf** `g : CtxRealized registry dt ctx → False`: clear what a leaf does not use,
 realize it (`realizeLeaf`), and run the closer (`closeRealized`), at the recursion depth
 `leafRecDepth`.  A closed leaf's proof is one auxiliary theorem, which the kernel checks when it
-is added.  A leaf the closer does not close is left realized, as a goal.
+is added.  A leaf the closer does not close is left realized, as a goal.  On a leaf of a group
+conflict (`group`, `Search.groupConflict`) the closer gets the theory's lemmas on degrees, and the
+leaf the facts they read (`argwiseFacts`).
 
 The theorem is closed over the leaf's context with the context's let-variables unfolded
 (`zetaDelta`), which is type-correct whatever they are.  Without it, `mkAuxTheorem` first
@@ -767,14 +816,15 @@ the leaf's atoms.  On the leaf of `unblinded_registered` (`DHExponentProduct`) w
 `DH-neutral`, the type of `grind`'s AC certificate (`Expr.denote ctx e = …`) against the equation
 over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Diffie–Hellman
 group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
-def closeLeaf (cache : Cache) (g : MVarId) : TacticM Outcome :=
+def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← clearForLeaf g
   g.withContext do
     let ty ← g.getType
     let m ← mkFreshExprSyntheticOpaqueMVar ty
     let realized ← realizeLeaf cache m.mvarId!
-    match ← closeRealized realized (← cache.attrs.get) with
+    let realized ← if group then withGroupFacts cache g realized else pure realized
+    match ← closeRealized realized (← closerAttrs cache group) with
     | .ok _ =>
         let pf ← instantiateMVars m
         g.assign (← mkAuxTheorem ty pf (zetaDelta := true))

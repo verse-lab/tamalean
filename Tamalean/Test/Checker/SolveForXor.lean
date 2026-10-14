@@ -272,12 +272,17 @@ private def asSolution :
 #guard (Search.groupSolveMove? Bags.registry
   [Constraint.eqTerm (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (.metaVar ⟨2⟩)]).isNone
 
--- `~3 = ~1 ⊕ ~2` has no solution, and the search is stuck at it: the equation defines the sorted
--- `~3`, so no move splits it on its names either, and the leaf test closes it only once the
--- context knows `~1` and `~2` distinct (§4 has the leaf closed in Lean's context without that)
+-- `~3 = ~1 ⊕ ~2` has no solution.  The equation defines the sorted `~3`, so the search does not
+-- solve it, and its only moves split the names of the sum sorted fresh; but the leaf test closes
+-- it first, whether or not the context knows `~1` and `~2` distinct: a sum of two names has two
+-- summands, modulo 2 none, and a name one (`Search.groupConflict`; §4 has the leaf closed in
+-- Lean's context)
 #guard (Search.acceptedMoves registry [] {}
-  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))] {}).isEmpty
-#guard !Search.leafCloses registry
+  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))] {}).all
+  fun m => match m.1 with
+    | .splitEq _ _ => true
+    | _ => false
+#guard Search.leafCloses registry
   [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))]
 #guard Search.leafCloses registry
   [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), neq (mv 1) (mv 2),

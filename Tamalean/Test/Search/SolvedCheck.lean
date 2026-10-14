@@ -579,14 +579,14 @@ local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]�
 
 /--
 error: 8 open leaves
-  1. not solved (equations and sorts: xor(pair(~?5, ~?6), ~?7) is no fresh name, and the leaf sorts it fresh): builds no (the step at #4 (fr): fr cannot fire: its parameter xor(~7, pair(~5, ~6)) is not a fresh name)
-  2. not solved (equations and sorts: the equation pair(?8, ?9) = xor(pair(~?5, ~?6), ~?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(pair(~?5, ~?6), ~?7)): builds no (the step at #17 (kd_fst): KD(pair(~8, ~9)) is not explained: no source case of the leaf derives it)
-  3. not solved (equations and sorts: the equation pair(?8, ?9) = xor(pair(~?5, ~?6), ~?7) does not hold once the leaf's definitions are substituted: pair(?8, ?9) ≠ xor(pair(~?5, ~?6), ~?7)): builds no (the step at #17 (kd_snd): KD(pair(~8, ~9)) is not explained: no source case of the leaf derives it)
-  4. not solved (equations and sorts: the equation xor(pair(~?11, ~?12), ~?13) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) does not hold once the leaf's definitions are substituted: xor(pair(~?11, ~?12), ~?13) ≠ xor(xor(~?0, ~?7), pair(~?5, ~?6))), out of fuel: builds no (the step at #21 (coerce): KD(xor(xor(~0, ~7), pair(~5, ~6))) is not explained: no source case of the leaf derives it)
-  5. not solved (equations and sorts: the equation pair(?14, ?15) = xor(pair(~?11, ~?12), ~?13) does not hold once the leaf's definitions are substituted: pair(?14, ?15) ≠ xor(pair(~?11, ~?12), ~?13)): builds no (the step at #29 (kd_fst): KD(pair(~14, ~15)) is not explained: no source case of the leaf derives it)
-  6. not solved (equations and sorts: the equation pair(?14, ?15) = xor(pair(~?11, ~?12), ~?13) does not hold once the leaf's definitions are substituted: pair(?14, ?15) ≠ xor(pair(~?11, ~?12), ~?13)): builds no (the step at #29 (kd_snd): KD(pair(~14, ~15)) is not explained: no source case of the leaf derives it)
-  7. not solved (equations and sorts: the equation xor(pair(~?0, ~?2), ~?3) = xor(xor(xor(xor(~?0, ~?3), ~?13), pair(~?0, ~?2)), pair(~?11, ~?12)) does not hold once the leaf's definitions are substituted: xor(pair(~?0, ~?2), ~?3) ≠ xor(xor(xor(xor(~?0, ~?3), ~?13), pair(~?0, ~?2)), pair(~?11, ~?12))), out of fuel: builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~3), ~13), pair(~0, ~2)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
-  8. not solved (equations and sorts: the equation xor(pair(~?0, ~?2), ~?3) = xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) does not hold once the leaf's definitions are substituted: xor(pair(~?0, ~?2), ~?3) ≠ xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))), out of fuel: builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  1. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #41: no step of the leaf concludes it, and no source case solved it): builds no (KU(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) at #44: KU(~0) is not explained: no source case of the leaf derives it)
+  2. not solved (attacker facts: nothing explains KD(pair(?22, ?23)), needed at #45: no step of the leaf concludes it, and no source case solved it): builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  3. not solved (attacker facts: nothing explains KD(pair(?22, ?23)), needed at #45: no step of the leaf concludes it, and no source case solved it): builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  4. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ?21), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #45: no step of the leaf concludes it, and no source case solved it): builds no (KU(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~21), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18))) at #48: KU(~0) is not explained: no source case of the leaf derives it)
+  5. not solved (attacker facts: nothing explains KD(pair(?24, ?25)), needed at #49: no step of the leaf concludes it, and no source case solved it): builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  6. not solved (attacker facts: nothing explains KD(pair(?24, ?25)), needed at #49: no step of the leaf concludes it, and no source case solved it): builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  7. not solved (attacker facts: the chain from conclusion 0 at #49 to premise 0 at #33 is open: it has not ended, it was not unfolded, and it starts at no message variable): builds no (the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it)
+  8. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?3), ~?13), pair(~?0, ~?2)), pair(~?11, ~?12)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds no (the step at #40 (fr): fr cannot fire: its parameter xor(xor(xor(xor(~0, ~3), ~13), pair(~0, ~2)), pair(~11, ~12)) is not a fresh name)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -601,12 +601,12 @@ whose cases record derivations through xor: `certify` finds the attack there.  T
 three `Fr` premises and two outputs, so two steps of it that the search identifies are merged
 parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
 instances; a step of it that takes one fresh name at two of its premises is closed
-(`freshTwiceClash`).  The search leaves 29 leaves open, so the table is the summary of the sweep
+(`freshTwiceClash`).  The search leaves 13 leaves open, so the table is the summary of the sweep
 at the default fuel: one leaf is solved, the one with the attack. -/
 
 /--
-error:   fuel 26: 29 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 29 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+error:   fuel 26: 13 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 13 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -619,14 +619,14 @@ explains his knowledge of a hash. -/
 
 /--
 error: 8 open leaves
-  1. not solved (equations and sorts: xor(~?4, h(xor(xor(~?1, ~?2), ?3))) is no fresh name, and the leaf sorts it fresh): builds no (the step at #33 (fr): fr cannot fire: its parameter xor(~4, h(xor(xor(~1, ~2), ~3))) is not a fresh name)
-  2. not solved (equations and sorts: xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))) is no fresh name, and the leaf sorts it fresh): builds no (the step at #45 (fr): fr cannot fire: its parameter xor(xor(~4, ~8), h(xor(xor(~1, ~2), ~3))) is not a fresh name)
-  3. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(xor(~4, ~8), ~12), h(xor(xor(~1, ~2), ~3)))) at #49: KU(~12) is not explained: no source case of the leaf derives it)
-  4. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(~12, pair(~16, ~17))) at #49: KU(~12) is not explained: no source case of the leaf derives it)
-  5. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(~12, pair(~16, ~17))) at #49: KU(~12) is not explained: no source case of the leaf derives it)
-  6. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(xor(xor(~4, ~8), ~12), ~15), h(xor(xor(~1, ~2), ~3)))) at #53: KU(~12) is not explained: no source case of the leaf derives it)
-  7. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(~12, ~15), pair(~18, ~19))) at #53: KU(~12) is not explained: no source case of the leaf derives it)
-  8. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(~12, ~15), pair(~18, ~19))) at #53: KU(~12) is not explained: no source case of the leaf derives it)
+  1. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(xor(~4, ~8), ~12), h(xor(xor(~1, ~2), ~3)))) at #49: KU(~12) is not explained: no source case of the leaf derives it)
+  2. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(~12, pair(~16, ~17))) at #49: KU(~12) is not explained: no source case of the leaf derives it)
+  3. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(~12, pair(~16, ~17))) at #49: KU(~12) is not explained: no source case of the leaf derives it)
+  4. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(xor(xor(~4, ~8), ~12), ~15), h(xor(xor(~1, ~2), ~3)))) at #53: KU(~12) is not explained: no source case of the leaf derives it)
+  5. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(~12, ~15), pair(~18, ~19))) at #53: KU(~12) is not explained: no source case of the leaf derives it)
+  6. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (KU(xor(xor(~12, ~15), pair(~18, ~19))) at #53: KU(~12) is not explained: no source case of the leaf derives it)
+  7. not solved (supplies: no step supplies Reader(~?13) at #42): builds no (Reader(~13), needed at #42, is not in the state: no step of the leaf supplies it)
+  8. not solved (attacker facts: nothing explains KU(xor(xor(xor(~?4, ~?8), ~?14), h(xor(xor(~?1, ~?2), ?3)))), needed at #50: no step of the leaf concludes it, and no source case solved it): builds no (KU(xor(xor(xor(~4, ~8), ~14), h(xor(xor(~1, ~2), ~3)))) at #53: KU(~1) is not explained: no source case of the leaf derives it)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
