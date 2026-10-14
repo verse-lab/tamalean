@@ -32,7 +32,8 @@ assignment (`providersB`) and realizes the context under those valuations and pr
 five checks as hypotheses.  That the construction's result passes them on a leaf the solved
 check accepts is not proved here.  It replays, generates each fresh name once and passes the
 criteria from every leaf, an invariant the construction keeps by design
-(`SolvedForm.sound_of_buildRealized`); `SearchReachable.attack_of_solved`
+(`SolvedForm.sound_of_buildRealized`), and it realizes a solved leaf's constraints at its steps
+where their slots have time points (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
 (`Tamalean/Core/Search/Completeness.lean`) composes this with those, and with each other check of
 the trace built from a solved leaf as a hypothesis of its own (`SolvedGaps`).
 -/
