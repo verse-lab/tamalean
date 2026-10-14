@@ -2298,7 +2298,12 @@ Limitations:
   formulas: a message quantifier needs a guard (an action, or an equation whose
   other side is fixed) in which its variable occurs at a position that
   normalization keeps, so not under a theory symbol such as `⊕` or `^`, and a
-  time quantifier needs an action at its timepoint. Outside that fragment
+  time quantifier needs an action at its timepoint or an equality with a time
+  point bound further out, or with one guarded in turn, as Tamarin's guarded
+  fragment allows (`Act(a) @ #i & #j = #i`, in either order of `#i` and `#j`).
+  A message quantifier is not guarded through a variable bound after it:
+  `All x y #i. Act(y) @ #i & x = y ==> …` leaves `x` undecided, where the order
+  `All y x #i` decides it. Outside that fragment
   `witness` names the quantifier it does not decide. Sources lemmas and
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;

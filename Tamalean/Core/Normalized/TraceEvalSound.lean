@@ -13,8 +13,12 @@ facts behind it:
   candidates.  The variable sits at an argument-wise position of its guard, and normalization
   commutes with the symbols on the path to it (`GTheory.argwise_sound`), so the normal form of the
   guard has the value itself at that position (`termAt?_argwisePath`);
-* **the time quantifiers range over the trace** (`lt_length_of_inTraceIfTrue`,
-  `evalT_of_trueBeyond`).
+* **the time candidates are complete** (`admits_of_posTimeGuards`, `admits_of_negTimeGuards`):
+  when a time-guarded formula holds (or fails), a guard admits its time point's position: an
+  action the positions of the trace, an equality the position of the other time point.  A guard
+  that runs through a time point `j` bound inside is replaced by `j`'s own guards, which do not
+  mention `j`, so they admit `j`'s position whatever value the quantifier gives it
+  (`admits_subst`).
 -/
 
 namespace Tamalean.Core.TraceEval
@@ -317,89 +321,358 @@ theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : 
       obtain ⟨k, hk⟩ := h
       exact ih bound gs tv tv₀ _ hg hagree hx hk
 
-/-! ## Time quantifiers range over the trace -/
+/-! ## Time quantifiers range over the positions their guards admit -/
 
-theorem lt_length_of_inTraceIfTrue (T : GTheory Sig) (dt : GDetailedTrace Sig) (i : TimeMetaId) :
-    ∀ (φ : NNFFormula Sig) (tv : Sig.TermValuation) (iv : TimeValuation),
-      inTraceIfTrue i φ = true → φ.evalT T dt tv iv → iv i < dt.length := by
+/-- The guard admits the position `k`, on a trace of length `n`, with the time points at `iv`. -/
+def TimeGuard.Admits (n : Nat) (iv : TimeValuation) (k : Nat) : TimeGuard → Prop
+  | .trace => k < n
+  | .eq j => k = iv j
+
+/-- The guard mentions no time point of `vs`. -/
+def TimeGuard.Avoids (vs : List TimeMetaId) : TimeGuard → Prop
+  | .trace => True
+  | .eq j => j ∉ vs
+
+theorem TimeGuard.Avoids.mono {vs ws : List TimeMetaId} {g : TimeGuard} (h : g.Avoids vs)
+    (hws : ∀ v ∈ ws, v ∈ vs) : g.Avoids ws := by
+  cases g with
+  | trace => trivial
+  | eq j => exact fun hj => h (hws j hj)
+
+/-- A guard that does not mention `j` admits the same positions whatever `j`'s. -/
+theorem TimeGuard.admits_set {n : Nat} {iv : TimeValuation} {k m : Nat} {j : TimeMetaId}
+    {vs : List TimeMetaId} {g : TimeGuard} (h : g.Avoids vs) (hj : j ∈ vs) :
+    g.Admits n (iv.set j m) k ↔ g.Admits n iv k := by
+  cases g with
+  | trace => rfl
+  | eq l =>
+      have hl : l ≠ j := fun e => h (e ▸ hj)
+      simp [TimeGuard.Admits, TimeValuation.set, hl]
+
+/-- A position a guard admits is among the candidates. -/
+theorem mem_timeCands {n : Nat} {iv : TimeValuation} {k : Nat} {gs : List TimeGuard}
+    {g : TimeGuard} (hg : g ∈ gs) (h : g.Admits n iv k) : k ∈ timeCands n iv gs := by
+  cases g with
+  | trace =>
+      have : gs.any TimeGuard.isTrace = true := List.any_eq_true.mpr ⟨_, hg, rfl⟩
+      simp only [timeCands, this, ↓reduceIte, List.mem_append, List.mem_range]
+      exact Or.inl h
+  | eq j =>
+      simp only [timeCands, List.mem_append, List.mem_filterMap]
+      exact Or.inr ⟨_, hg, by simp [TimeGuard.Admits] at h; simp [TimeGuard.point?, h]⟩
+
+theorem preferTimeGuards_eq {ga gb : Option (List TimeGuard)} {gs : List TimeGuard}
+    (h : preferTimeGuards ga gb = some gs) : ga = some gs ∨ gb = some gs := by
+  unfold preferTimeGuards at h
+  split at h
+  · split_ifs at h <;> simp_all
+  · simp_all
+  · simp_all
+
+theorem tEqGuard_avoids {i : TimeMetaId} {avoid : List TimeMetaId} {a b : TimeMetaId}
+    {gs : List TimeGuard} (h : tEqGuard i avoid a b = some gs) :
+    ∀ g ∈ gs, g.Avoids (i :: avoid) := by
+  unfold tEqGuard at h
+  split_ifs at h with h₁ h₂ <;> simp only [Option.some.injEq] at h <;> subst h <;>
+    simp_all [TimeGuard.Avoids]
+
+theorem tEqGuard_admits {i : TimeMetaId} {avoid : List TimeMetaId} {a b : TimeMetaId}
+    {gs : List TimeGuard} {n : Nat} {iv : TimeValuation} (h : tEqGuard i avoid a b = some gs)
+    (he : iv a = iv b) : ∃ g ∈ gs, g.Admits n iv (iv i) := by
+  unfold tEqGuard at h
+  split_ifs at h with h₁ h₂ <;> simp only [Option.some.injEq] at h <;> subst h
+  · exact ⟨_, List.mem_singleton_self _, by simp [TimeGuard.Admits, ← h₁.1, he]⟩
+  · exact ⟨_, List.mem_singleton_self _, by simp [TimeGuard.Admits, ← h₂.1, he]⟩
+
+theorem subst_avoids {j : TimeMetaId} {hs gs : List TimeGuard} {vs : List TimeMetaId}
+    (hgs : ∀ g ∈ gs, g.Avoids vs) (hhs : ∀ h ∈ hs, h.Avoids vs) :
+    ∀ g ∈ TimeGuard.subst j hs gs, g.Avoids vs := by
+  intro g hg
+  simp only [TimeGuard.subst, List.mem_flatMap] at hg
+  obtain ⟨g', hg', hmem⟩ := hg
+  cases g' with
+  | trace =>
+      simp only [TimeGuard.substOne, List.mem_singleton] at hmem; subst hmem; trivial
+  | eq k =>
+      simp only [TimeGuard.substOne] at hmem
+      split_ifs at hmem
+      · exact hhs g hmem
+      · simp only [List.mem_singleton] at hmem; subst hmem; exact hgs _ hg'
+
+/-- **Through a time point bound inside**: when the guards `gs` admit `i`'s position at a value
+`m` of `j`, and `j`'s guards `hs`, which do not mention `j`, admit `m`, then `gs` with `j`'s
+equality replaced by `hs` admit `i`'s position whatever `j`'s. -/
+theorem admits_subst {n : Nat} {iv : TimeValuation} {k m : Nat} {j : TimeMetaId}
+    {vs : List TimeMetaId} {gs hs : List TimeGuard} (hj : j ∈ vs) (hhs : ∀ h ∈ hs, h.Avoids vs)
+    (hg : ∃ g ∈ gs, g.Admits n (iv.set j m) k) (hh : ∃ h ∈ hs, h.Admits n (iv.set j m) m) :
+    ∃ g ∈ TimeGuard.subst j hs gs, g.Admits n iv k := by
+  obtain ⟨g, hg, hgk⟩ := hg
+  cases g with
+  | trace => exact ⟨.trace, List.mem_flatMap.mpr ⟨_, hg, by simp [TimeGuard.substOne]⟩, hgk⟩
+  | eq l =>
+      by_cases hl : l = j
+      · subst hl
+        obtain ⟨h, hh, hhm⟩ := hh
+        have hkm : k = m := by simpa [TimeGuard.Admits, TimeValuation.set] using hgk
+        subst hkm
+        exact ⟨h, List.mem_flatMap.mpr ⟨_, hg, by simpa [TimeGuard.substOne] using hh⟩,
+          (TimeGuard.admits_set (hhs h hh) hj).mp hhm⟩
+      · exact ⟨.eq l, List.mem_flatMap.mpr ⟨_, hg, by simp [TimeGuard.substOne, hl]⟩,
+          by simpa [TimeGuard.Admits, TimeValuation.set, hl] using hgk⟩
+
+/-- The guards `posTimeGuards` finds mention neither the time point nor one of `avoid`. -/
+theorem posTimeGuards_avoids :
+    ∀ (φ : NNFFormula Sig) (i : TimeMetaId) (avoid : List TimeMetaId) (gs : List TimeGuard),
+      posTimeGuards i avoid φ = some gs → ∀ g ∈ gs, g.Avoids (i :: avoid) := by
   intro φ
   induction φ with
-  | tt => intro tv iv h; simp [inTraceIfTrue] at h
-  | ff => intro tv iv _ h; exact absurd h (by simp [NNFFormula.evalT])
+  | tt => intro i avoid gs h; simp [posTimeGuards] at h
+  | ff => intro i avoid gs h; simp only [posTimeGuards, Option.some.injEq] at h; simp [← h]
   | atom pos a =>
-      intro tv iv h he
-      cases pos <;> cases a <;> simp only [inTraceIfTrue, reduceCtorEq, decide_eq_true_eq] at h
+      intro i avoid gs h
+      cases pos <;> cases a <;> simp only [posTimeGuards, reduceCtorEq] at h
       case true.action A j =>
-        subst h
-        exact he.1
+        split_ifs at h; simp only [Option.some.injEq] at h; subst h; simp [TimeGuard.Avoids]
+      case true.tEq a b => exact tEqGuard_avoids h
   | and a b iha ihb =>
-      intro tv iv h he
-      simp only [inTraceIfTrue, Bool.or_eq_true] at h
-      rcases h with h | h
-      · exact iha tv iv h he.1
-      · exact ihb tv iv h he.2
+      intro i avoid gs h
+      rcases preferTimeGuards_eq h with h | h
+      · exact iha i avoid gs h
+      · exact ihb i avoid gs h
   | or a b iha ihb =>
-      intro tv iv h he
-      simp only [inTraceIfTrue, Bool.and_eq_true] at h
-      rcases he with he | he
-      · exact iha tv iv h.1 he
-      · exact ihb tv iv h.2 he
-  | exM s y body ih =>
-      intro tv iv h he
-      obtain ⟨t, -, ht⟩ := he
-      exact ih _ iv h ht
+      intro i avoid gs h
+      simp only [posTimeGuards, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+        Option.some.injEq] at h
+      obtain ⟨ga, hga, gb, hgb, rfl⟩ := h
+      intro g hg
+      rcases List.mem_append.mp hg with hg | hg
+      · exact iha i avoid ga hga g hg
+      · exact ihb i avoid gb hgb g hg
+  | exM s y body ih => intro i avoid gs h; exact ih i avoid gs h
   | allM s y body ih =>
-      intro tv iv h he
-      cases s <;> simp only [inTraceIfTrue, reduceCtorEq] at h
-      exact ih _ iv h (he (.const "") trivial)
+      intro i avoid gs h
+      cases s <;> simp only [posTimeGuards, reduceCtorEq] at h
+      exact ih i avoid gs h
   | exT j body ih =>
-      intro tv iv h he
-      simp only [inTraceIfTrue, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-      obtain ⟨k, hk⟩ := he
-      have := ih tv _ h.2 hk
-      simpa [TimeValuation.set, Ne.symm h.1] using this
+      intro i avoid gs h
+      simp only [posTimeGuards] at h
+      split_ifs at h with hji
+      split at h
+      · rename_i gs' hgs'
+        simp only [Option.some.injEq] at h; subst h
+        exact fun g hg => (ih i (j :: avoid) gs' hgs' g hg).mono (by simp_all)
+      · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+          Option.some.injEq] at h
+        obtain ⟨ga, hga, hs, hhs, rfl⟩ := h
+        exact subst_avoids (ih i avoid ga hga)
+          (fun g hg => (ih j (i :: avoid) hs hhs g hg).mono (by simp_all))
   | allT j body ih =>
-      intro tv iv h he
-      simp only [inTraceIfTrue, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-      have := ih tv _ h.2 (he 0)
-      simpa [TimeValuation.set, Ne.symm h.1] using this
+      intro i avoid gs h
+      simp only [posTimeGuards] at h
+      split_ifs at h with hji
+      exact fun g hg => (ih i (j :: avoid) gs h g hg).mono (by simp_all)
 
-theorem evalT_of_trueBeyond (T : GTheory Sig) (dt : GDetailedTrace Sig) (i : TimeMetaId) :
-    ∀ (φ : NNFFormula Sig) (tv : Sig.TermValuation) (iv : TimeValuation),
-      trueBeyond i φ = true → dt.length ≤ iv i → φ.evalT T dt tv iv := by
+/-- **The guards of a time point are complete for `∃`**: when `φ` holds, its guards admit `i`'s
+position. -/
+theorem admits_of_posTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) :
+    ∀ (φ : NNFFormula Sig) (i : TimeMetaId) (avoid : List TimeMetaId) (gs : List TimeGuard)
+      (tv : Sig.TermValuation) (iv : TimeValuation),
+      posTimeGuards i avoid φ = some gs → φ.evalT T dt tv iv →
+        ∃ g ∈ gs, g.Admits dt.length iv (iv i) := by
   intro φ
   induction φ with
-  | tt => intro _ _ _ _; trivial
-  | ff => intro tv iv h; simp [trueBeyond] at h
+  | tt => intro i avoid gs tv iv h; simp [posTimeGuards] at h
+  | ff => intro i avoid gs tv iv _ he; exact absurd he (by simp [NNFFormula.evalT])
   | atom pos a =>
-      intro tv iv h hle
-      cases pos <;> cases a <;> simp only [trueBeyond, reduceCtorEq, decide_eq_true_eq] at h
-      case false.action A j =>
-        subst h
-        rintro ⟨hlt, -⟩
-        omega
-  | or a b iha ihb =>
-      intro tv iv h hle
-      simp only [trueBeyond, Bool.or_eq_true] at h
-      rcases h with h | h
-      · exact Or.inl (iha tv iv h hle)
-      · exact Or.inr (ihb tv iv h hle)
+      intro i avoid gs tv iv h he
+      cases pos <;> cases a <;> simp only [posTimeGuards, reduceCtorEq] at h
+      case true.action A j =>
+        split_ifs at h with hj
+        simp only [Option.some.injEq] at h; subst h hj
+        exact ⟨.trace, List.mem_singleton_self _, he.1⟩
+      case true.tEq a b => exact tEqGuard_admits h he
   | and a b iha ihb =>
-      intro tv iv h hle
-      simp only [trueBeyond, Bool.and_eq_true] at h
-      exact ⟨iha tv iv h.1 hle, ihb tv iv h.2 hle⟩
-  | exM s y body ih => intro tv iv h; simp [trueBeyond] at h
+      intro i avoid gs tv iv h he
+      rcases preferTimeGuards_eq h with h | h
+      · exact iha i avoid gs tv iv h he.1
+      · exact ihb i avoid gs tv iv h he.2
+  | or a b iha ihb =>
+      intro i avoid gs tv iv h he
+      simp only [posTimeGuards, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+        Option.some.injEq] at h
+      obtain ⟨ga, hga, gb, hgb, rfl⟩ := h
+      rcases he with he | he
+      · obtain ⟨g, hg, hgi⟩ := iha i avoid ga tv iv hga he
+        exact ⟨g, List.mem_append_left _ hg, hgi⟩
+      · obtain ⟨g, hg, hgi⟩ := ihb i avoid gb tv iv hgb he
+        exact ⟨g, List.mem_append_right _ hg, hgi⟩
+  | exM s y body ih =>
+      intro i avoid gs tv iv h he
+      obtain ⟨t, -, ht⟩ := he
+      exact ih i avoid gs _ iv h ht
   | allM s y body ih =>
-      intro tv iv h hle t _
-      exact ih _ iv h hle
+      intro i avoid gs tv iv h he
+      cases s <;> simp only [posTimeGuards, reduceCtorEq] at h
+      exact ih i avoid gs _ iv h (he (.const "") trivial)
   | exT j body ih =>
-      intro tv iv h hle
-      simp only [trueBeyond, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-      exact ⟨0, ih tv _ h.2 (by simpa [TimeValuation.set, Ne.symm h.1] using hle)⟩
+      intro i avoid gs tv iv h he
+      obtain ⟨m, hm⟩ := he
+      simp only [posTimeGuards] at h
+      split_ifs at h with hji
+      have hset : (iv.set j m) i = iv i := by simp [TimeValuation.set, Ne.symm hji]
+      split at h
+      · rename_i gs' hgs'
+        simp only [Option.some.injEq] at h; subst h
+        obtain ⟨g, hg, hgi⟩ := ih i (j :: avoid) gs' tv _ hgs' hm
+        rw [hset] at hgi
+        exact ⟨g, hg, (TimeGuard.admits_set (posTimeGuards_avoids body i _ gs' hgs' g hg)
+          (by simp)).mp hgi⟩
+      · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+          Option.some.injEq] at h
+        obtain ⟨ga, hga, hs, hhs, rfl⟩ := h
+        have hgi := ih i avoid ga tv _ hga hm
+        rw [hset] at hgi
+        have hjm := ih j (i :: avoid) hs tv _ hhs hm
+        simp only [TimeValuation.set, ↓reduceIte] at hjm
+        exact admits_subst (vs := j :: i :: avoid) (by simp)
+          (posTimeGuards_avoids body j _ hs hhs) hgi hjm
   | allT j body ih =>
-      intro tv iv h hle k
-      simp only [trueBeyond, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-      exact ih tv _ h.2 (by simpa [TimeValuation.set, Ne.symm h.1] using hle)
+      intro i avoid gs tv iv h he
+      simp only [posTimeGuards] at h
+      split_ifs at h with hji
+      have hset : (iv.set j 0) i = iv i := by simp [TimeValuation.set, Ne.symm hji]
+      obtain ⟨g, hg, hgi⟩ := ih i (j :: avoid) gs tv _ h (he 0)
+      rw [hset] at hgi
+      exact ⟨g, hg, (TimeGuard.admits_set (posTimeGuards_avoids body i _ gs h g hg)
+        (by simp)).mp hgi⟩
+
+/-- The guards `negTimeGuards` finds mention neither the time point nor one of `avoid`. -/
+theorem negTimeGuards_avoids :
+    ∀ (φ : NNFFormula Sig) (i : TimeMetaId) (avoid : List TimeMetaId) (gs : List TimeGuard),
+      negTimeGuards i avoid φ = some gs → ∀ g ∈ gs, g.Avoids (i :: avoid) := by
+  intro φ
+  induction φ with
+  | tt => intro i avoid gs h; simp only [negTimeGuards, Option.some.injEq] at h; simp [← h]
+  | ff => intro i avoid gs h; simp [negTimeGuards] at h
+  | atom pos a =>
+      intro i avoid gs h
+      cases pos <;> cases a <;> simp only [negTimeGuards, reduceCtorEq] at h
+      case false.action A j =>
+        split_ifs at h; simp only [Option.some.injEq] at h; subst h; simp [TimeGuard.Avoids]
+      case false.tEq a b => exact tEqGuard_avoids h
+  | or a b iha ihb =>
+      intro i avoid gs h
+      rcases preferTimeGuards_eq h with h | h
+      · exact iha i avoid gs h
+      · exact ihb i avoid gs h
+  | and a b iha ihb =>
+      intro i avoid gs h
+      simp only [negTimeGuards, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+        Option.some.injEq] at h
+      obtain ⟨ga, hga, gb, hgb, rfl⟩ := h
+      intro g hg
+      rcases List.mem_append.mp hg with hg | hg
+      · exact iha i avoid ga hga g hg
+      · exact ihb i avoid gb hgb g hg
+  | exM s y body ih => intro i avoid gs h; simp [negTimeGuards] at h
+  | allM s y body ih => intro i avoid gs h; exact ih i avoid gs h
+  | allT j body ih =>
+      intro i avoid gs h
+      simp only [negTimeGuards] at h
+      split_ifs at h with hji
+      split at h
+      · rename_i gs' hgs'
+        simp only [Option.some.injEq] at h; subst h
+        exact fun g hg => (ih i (j :: avoid) gs' hgs' g hg).mono (by simp_all)
+      · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+          Option.some.injEq] at h
+        obtain ⟨ga, hga, hs, hhs, rfl⟩ := h
+        exact subst_avoids (ih i avoid ga hga)
+          (fun g hg => (ih j (i :: avoid) hs hhs g hg).mono (by simp_all))
+  | exT j body ih =>
+      intro i avoid gs h
+      simp only [negTimeGuards] at h
+      split_ifs at h with hji
+      exact fun g hg => (ih i (j :: avoid) gs h g hg).mono (by simp_all)
+
+/-- **The guards of a time point are complete for `∀`**: when `φ` fails, its guards admit `i`'s
+position. -/
+theorem admits_of_negTimeGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) :
+    ∀ (φ : NNFFormula Sig) (i : TimeMetaId) (avoid : List TimeMetaId) (gs : List TimeGuard)
+      (tv : Sig.TermValuation) (iv : TimeValuation),
+      negTimeGuards i avoid φ = some gs → ¬ φ.evalT T dt tv iv →
+        ∃ g ∈ gs, g.Admits dt.length iv (iv i) := by
+  intro φ
+  induction φ with
+  | tt => intro i avoid gs tv iv _ he; exact absurd trivial he
+  | ff => intro i avoid gs tv iv h; simp [negTimeGuards] at h
+  | atom pos a =>
+      intro i avoid gs tv iv h he
+      cases pos <;> cases a <;> simp only [negTimeGuards, reduceCtorEq] at h
+      case false.action A j =>
+        split_ifs at h with hj
+        simp only [Option.some.injEq] at h; subst h hj
+        simp only [NNFFormula.evalT, not_not] at he
+        exact ⟨.trace, List.mem_singleton_self _, he.1⟩
+      case false.tEq a b =>
+        simp only [NNFFormula.evalT, not_not, FormulaAtom.evalT] at he
+        exact tEqGuard_admits h he
+  | or a b iha ihb =>
+      intro i avoid gs tv iv h he
+      simp only [NNFFormula.evalT, not_or] at he
+      rcases preferTimeGuards_eq h with h | h
+      · exact iha i avoid gs tv iv h he.1
+      · exact ihb i avoid gs tv iv h he.2
+  | and a b iha ihb =>
+      intro i avoid gs tv iv h he
+      simp only [negTimeGuards, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+        Option.some.injEq] at h
+      obtain ⟨ga, hga, gb, hgb, rfl⟩ := h
+      simp only [NNFFormula.evalT, not_and_or] at he
+      rcases he with he | he
+      · obtain ⟨g, hg, hgi⟩ := iha i avoid ga tv iv hga he
+        exact ⟨g, List.mem_append_left _ hg, hgi⟩
+      · obtain ⟨g, hg, hgi⟩ := ihb i avoid gb tv iv hgb he
+        exact ⟨g, List.mem_append_right _ hg, hgi⟩
+  | exM s y body ih => intro i avoid gs tv iv h; simp [negTimeGuards] at h
+  | allM s y body ih =>
+      intro i avoid gs tv iv h he
+      simp only [NNFFormula.evalT, not_forall] at he
+      obtain ⟨t, -, ht⟩ := he
+      exact ih i avoid gs _ iv h ht
+  | allT j body ih =>
+      intro i avoid gs tv iv h he
+      simp only [NNFFormula.evalT, not_forall] at he
+      obtain ⟨m, hm⟩ := he
+      simp only [negTimeGuards] at h
+      split_ifs at h with hji
+      have hset : (iv.set j m) i = iv i := by simp [TimeValuation.set, Ne.symm hji]
+      split at h
+      · rename_i gs' hgs'
+        simp only [Option.some.injEq] at h; subst h
+        obtain ⟨g, hg, hgi⟩ := ih i (j :: avoid) gs' tv _ hgs' hm
+        rw [hset] at hgi
+        exact ⟨g, hg, (TimeGuard.admits_set (negTimeGuards_avoids body i _ gs' hgs' g hg)
+          (by simp)).mp hgi⟩
+      · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+          Option.some.injEq] at h
+        obtain ⟨ga, hga, hs, hhs, rfl⟩ := h
+        have hgi := ih i avoid ga tv _ hga hm
+        rw [hset] at hgi
+        have hjm := ih j (i :: avoid) hs tv _ hhs hm
+        simp only [TimeValuation.set, ↓reduceIte] at hjm
+        exact admits_subst (vs := j :: i :: avoid) (by simp)
+          (negTimeGuards_avoids body j _ hs hhs) hgi hjm
+  | exT j body ih =>
+      intro i avoid gs tv iv h he
+      simp only [negTimeGuards] at h
+      split_ifs at h with hji
+      have hset : (iv.set j 0) i = iv i := by simp [TimeValuation.set, Ne.symm hji]
+      have he0 : ¬ body.evalT T dt tv (iv.set j 0) := fun h0 => he ⟨0, h0⟩
+      obtain ⟨g, hg, hgi⟩ := ih i (j :: avoid) gs tv _ h he0
+      rw [hset] at hgi
+      exact ⟨g, hg, (TimeGuard.admits_set (negTimeGuards_avoids body i _ gs h g hg)
+        (by simp)).mp hgi⟩
 
 /-! ## The connectives over `Option Bool` -/
 
@@ -528,31 +801,42 @@ theorem evalG_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) :
   | exT i body ih =>
       intro tv iv r h
       simp only [evalG] at h
-      split_ifs at h with hin
-      have hP := anyOpt_sound (fun k => body.evalT T dt tv (iv.set i k)) _ _
-        (fun k _ b hb => ih tv _ b hb) h
-      rw [← hP]
-      constructor
-      · rintro ⟨k, hk⟩
-        have hlt := lt_length_of_inTraceIfTrue T dt i body tv _ hin hk
-        exact ⟨k, by simpa [TimeValuation.set] using hlt, hk⟩
-      · rintro ⟨k, -, hk⟩
-        exact ⟨k, hk⟩
+      split at h
+      · rename_i gs hg
+        have hP := anyOpt_sound (fun k => body.evalT T dt tv (iv.set i k)) _ _
+          (fun k _ b hb => ih tv _ b hb) h
+        rw [← hP]
+        constructor
+        · rintro ⟨k, hk⟩
+          obtain ⟨g, hgm, hgk⟩ := admits_of_posTimeGuards T dt body i [] gs tv _ hg hk
+          simp only [TimeValuation.set, ↓reduceIte] at hgk
+          refine ⟨k, mem_timeCands (n := (labelsOf dt).length) hgm ?_, hk⟩
+          rw [length_labelsOf]
+          exact (TimeGuard.admits_set (posTimeGuards_avoids body i [] gs hg g hgm) (by simp)).mp
+            hgk
+        · rintro ⟨k, -, hk⟩
+          exact ⟨k, hk⟩
+      · cases h
   | allT i body ih =>
       intro tv iv r h
       simp only [evalG] at h
-      split_ifs at h with hb
-      have hP := allOpt_sound (fun k => body.evalT T dt tv (iv.set i k)) _ _
-        (fun k _ b hb => ih tv _ b hb) h
-      rw [← hP]
-      constructor
-      · intro hall k _
-        exact hall k
-      · intro hall k
-        by_cases hk : k < dt.length
-        · exact hall k (by simpa using hk)
-        · exact evalT_of_trueBeyond T dt i body tv _ hb
-            (by simp [TimeValuation.set]; omega)
+      split at h
+      · rename_i gs hg
+        have hP := allOpt_sound (fun k => body.evalT T dt tv (iv.set i k)) _ _
+          (fun k _ b hb => ih tv _ b hb) h
+        rw [← hP]
+        constructor
+        · intro hall k _
+          exact hall k
+        · intro hall k
+          by_contra hk
+          obtain ⟨g, hgm, hgk⟩ := admits_of_negTimeGuards T dt body i [] gs tv _ hg hk
+          simp only [TimeValuation.set, ↓reduceIte] at hgk
+          refine hk (hall k (mem_timeCands (n := (labelsOf dt).length) hgm ?_))
+          rw [length_labelsOf]
+          exact (TimeGuard.admits_set (negTimeGuards_avoids body i [] gs hg g hgm) (by simp)).mp
+            hgk
+      · cases h
 
 /-- A formula the evaluator finds true on the labels of a trace holds on the trace. -/
 theorem evalT_of_evalG (T : GTheory Sig) (dt : GDetailedTrace Sig) (φ : TraceFormula Sig)

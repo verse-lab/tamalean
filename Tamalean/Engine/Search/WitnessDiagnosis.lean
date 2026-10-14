@@ -98,19 +98,21 @@ partial def undecided (T : GTheory Sig) (L : Labels Sig) :
           if s.okB (T.normTerm c) && evalG T L body tv' iv = none then
             undecided T L body tv' iv else none
   | φ@(.exT i body), tv, iv =>
-      if inTraceIfTrue i body then
-        (List.range L.length).findSome? fun k =>
+      match posTimeGuards i [] body with
+      | some gs => (timeCands L.length iv gs).findSome? fun k =>
           if evalG T L body tv (iv.set i k) = none then undecided T L body tv (iv.set i k)
           else none
-      else some s!"the quantifier ∃#{i.val} of {showF φ} is not decided: its body has no \
-        action at #{i.val} that bounds it to the trace"
+      | none => some s!"the quantifier ∃#{i.val} of {showF φ} is not decided: #{i.val} has no \
+          guard, an action of its body at #{i.val}, or an equality of #{i.val} with a time point \
+          bound further out or guarded in turn"
   | φ@(.allT i body), tv, iv =>
-      if trueBeyond i body then
-        (List.range L.length).findSome? fun k =>
+      match negTimeGuards i [] body with
+      | some gs => (timeCands L.length iv gs).findSome? fun k =>
           if evalG T L body tv (iv.set i k) = none then undecided T L body tv (iv.set i k)
           else none
-      else some s!"the quantifier ∀#{i.val} of {showF φ} is not decided: its premise has no \
-        action at #{i.val} that bounds it to the trace"
+      | none => some s!"the quantifier ∀#{i.val} of {showF φ} is not decided: #{i.val} has no \
+          guard, an action of its premise at #{i.val}, or an equality of #{i.val} with a time \
+          point bound further out or guarded in turn"
   | _, _, _ => none
 
 /-- Why `φ`, which the evaluator finds false, is false: the subformula that fails, with the
@@ -147,7 +149,10 @@ partial def whyFalse (T : GTheory Sig) (L : Labels Sig) :
       | none => s!"{showF φ} is false"
   | φ@(.exT _ _), _, _ => s!"no step satisfies {showF φ}"
   | φ@(.allT i body), tv, iv =>
-      match (List.range L.length).find? (fun k => evalG T L body tv (iv.set i k) = some false) with
+      let ks := match negTimeGuards i [] body with
+        | some gs => timeCands L.length iv gs
+        | none => []
+      match ks.find? (fun k => evalG T L body tv (iv.set i k) = some false) with
       | some k => s!"at #{i.val} = {k}: {whyFalse T L body tv (iv.set i k)}"
       | none => s!"{showF φ} is false"
   | φ, _, _ => s!"{showF φ} is false"

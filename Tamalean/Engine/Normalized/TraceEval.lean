@@ -24,9 +24,12 @@ Connectives and atoms are evaluated directly.  A quantifier ranges over infinite
   (`GTheory.argwise`).  A variable that occurs in its guards only below a theory symbol (under
   `⊕` or `^`, say) has no candidates, and the quantifier is not decided.  `∀ x. φ` is the dual,
   with the guards that hold whenever `φ` fails (`negGuards`).
-* **A time quantifier** `∃ #i. φ` is decided over the positions of the trace when `φ` can only hold
-  at a position of the trace (`inTraceIfTrue`: an action `A @ i` in it); `∀ #i. φ` when `φ` holds
-  beyond the trace (`trueBeyond`: a negated action `¬ A @ i` in it).
+* **A time quantifier** `∃ #i. φ` is decided over the positions a guard of `φ` admits
+  (`posTimeGuards`): an action `A @ i` admits the positions of the trace, and an equality
+  `#i = #j` the position of `j`, where `j` is bound outside `#i`'s quantifier, or bound inside
+  and guarded in turn without `i`, so that a chain of equalities that ends at an action or at a
+  time point bound outside guards `i`, in either orientation and in any order of the quantifiers.
+  `∀ #i. φ` is the dual, with the guards that hold whenever `φ` fails (`negTimeGuards`).
 -/
 
 namespace Tamalean.Core.TraceEval
@@ -180,27 +183,109 @@ def cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (gs : List
 
 /-! ## Time quantifiers -/
 
-/-- `φ` holds only at valuations that put the timepoint `i` in the trace: `φ` has an action
-`A @ i` that every way of satisfying it needs. -/
-def inTraceIfTrue (i : TimeMetaId) : NNFFormula Sig → Bool
-  | .ff => true
-  | .atom true (.action _ j) => decide (j = i)
-  | .and a b => inTraceIfTrue i a || inTraceIfTrue i b
-  | .or a b => inTraceIfTrue i a && inTraceIfTrue i b
-  | .exM _ _ body | .allM .msg _ body => inTraceIfTrue i body
-  | .exT j body | .allT j body => !decide (j = i) && inTraceIfTrue i body
-  | _ => false
+/-- An atom that bounds a time point to finitely many positions. -/
+inductive TimeGuard where
+  /-- An action at the time point: a position of the trace. -/
+  | trace
+  /-- An equality with the time point `j`: `j`'s position. -/
+  | eq (j : TimeMetaId)
 
-/-- `φ` holds at every valuation that puts the timepoint `i` beyond the trace: `φ` has a negated
-action `¬ A @ i` that every way of falsifying it needs. -/
-def trueBeyond (i : TimeMetaId) : NNFFormula Sig → Bool
-  | .tt => true
-  | .atom false (.action _ j) => decide (j = i)
-  | .or a b => trueBeyond i a || trueBeyond i b
-  | .and a b => trueBeyond i a && trueBeyond i b
-  | .allM _ _ body => trueBeyond i body
-  | .exT j body | .allT j body => !decide (j = i) && trueBeyond i body
-  | _ => false
+/-- The guard is an action's. -/
+def TimeGuard.isTrace : TimeGuard → Bool
+  | .trace => true
+  | .eq _ => false
+
+/-- The time point an equality guard equates with. -/
+def TimeGuard.point? : TimeGuard → Option TimeMetaId
+  | .trace => none
+  | .eq j => some j
+
+/-- The guard with `j`'s equality replaced by the guards `hs` of `j`. -/
+def TimeGuard.substOne (j : TimeMetaId) (hs : List TimeGuard) : TimeGuard → List TimeGuard
+  | .trace => [.trace]
+  | .eq k => if k = j then hs else [.eq k]
+
+/-- The guards `gs` with `j`'s equality replaced by the guards `hs` of `j`. -/
+def TimeGuard.subst (j : TimeMetaId) (hs : List TimeGuard) (gs : List TimeGuard) :
+    List TimeGuard :=
+  gs.flatMap (TimeGuard.substOne j hs)
+
+/-- The positions the guards `gs` admit, on a trace of length `n`, with the time points outside
+the quantifier at `iv`: the positions of the trace, if an action guards, and the position of each
+time point an equality guards with. -/
+def timeCands (n : Nat) (iv : TimeValuation) (gs : List TimeGuard) : List Nat :=
+  (if gs.any TimeGuard.isTrace then List.range n else []) ++
+    gs.filterMap fun g => g.point?.map iv
+
+/-- Of two guard sets, either of which is complete, the one of actions alone, if either is (the
+positions of the trace, as the evaluator read every time quantifier it decided before equalities
+guarded), else the first. -/
+def preferTimeGuards : Option (List TimeGuard) → Option (List TimeGuard) →
+    Option (List TimeGuard)
+  | some gs, some hs =>
+      if gs.all TimeGuard.isTrace || !hs.all TimeGuard.isTrace then some gs else some hs
+  | some gs, none => some gs
+  | none, hs => hs
+
+/-- The equality `#a = #b` as a guard of `i`: `i` on one side, and on the other a time point
+other than `i` and outside `avoid`. -/
+def tEqGuard (i : TimeMetaId) (avoid : List TimeMetaId) (a b : TimeMetaId) :
+    Option (List TimeGuard) :=
+  if a = i ∧ b ≠ i ∧ b ∉ avoid then some [.eq b]
+  else if b = i ∧ a ≠ i ∧ a ∉ avoid then some [.eq a]
+  else none
+
+/-- **The guards of the time point `i` in `φ`**: whenever `φ` holds, `i` is at a position one of
+them admits (`timeCands`), and none mentions `i` or a time point of `avoid`.  An action `A @ i`
+puts `i` in the trace, an equality `#i = #j` at `j`'s position.  A time point `j` bound in `φ` is
+not fixed outside it: `i` is guarded without `j` if it can be, and else through `j`, by the
+guards of `j` that do not mention `i` (`TimeGuard.subst`), so that a chain of equalities that
+ends at an action, or at a time point bound outside, guards `i`. -/
+def posTimeGuards : TimeMetaId → List TimeMetaId → NNFFormula Sig → Option (List TimeGuard)
+  | _, _, .ff => some []
+  | i, _, .atom true (.action _ j) => if j = i then some [.trace] else none
+  | i, avoid, .atom true (.tEq a b) => tEqGuard i avoid a b
+  | i, avoid, .and a b => preferTimeGuards (posTimeGuards i avoid a) (posTimeGuards i avoid b)
+  | i, avoid, .or a b => do
+      let gs ← posTimeGuards i avoid a
+      let hs ← posTimeGuards i avoid b
+      pure (gs ++ hs)
+  | i, avoid, .exM _ _ body | i, avoid, .allM .msg _ body => posTimeGuards i avoid body
+  | i, avoid, .exT j body =>
+      if j = i then none else
+        match posTimeGuards i (j :: avoid) body with
+        | some gs => some gs
+        | none => do
+            let gs ← posTimeGuards i avoid body
+            let hs ← posTimeGuards j (i :: avoid) body
+            pure (TimeGuard.subst j hs gs)
+  | i, avoid, .allT j body => if j = i then none else posTimeGuards i (j :: avoid) body
+  | _, _, _ => none
+
+/-- **The guards of the time point `i` against `φ`**: whenever `φ` fails, `i` is at a position
+one of them admits, and none mentions `i` or a time point of `avoid`.  The dual of
+`posTimeGuards`: a negated action `¬ A @ i` puts `i` in the trace, a negated equality
+`¬ (#i = #j)` at `j`'s position. -/
+def negTimeGuards : TimeMetaId → List TimeMetaId → NNFFormula Sig → Option (List TimeGuard)
+  | _, _, .tt => some []
+  | i, _, .atom false (.action _ j) => if j = i then some [.trace] else none
+  | i, avoid, .atom false (.tEq a b) => tEqGuard i avoid a b
+  | i, avoid, .or a b => preferTimeGuards (negTimeGuards i avoid a) (negTimeGuards i avoid b)
+  | i, avoid, .and a b => do
+      let gs ← negTimeGuards i avoid a
+      let hs ← negTimeGuards i avoid b
+      pure (gs ++ hs)
+  | i, avoid, .allM _ _ body => negTimeGuards i avoid body
+  | i, avoid, .allT j body =>
+      if j = i then none else
+        match negTimeGuards i (j :: avoid) body with
+        | some gs => some gs
+        | none => do
+            let gs ← negTimeGuards i avoid body
+            let hs ← negTimeGuards j (i :: avoid) body
+            pure (TimeGuard.subst j hs gs)
+  | i, avoid, .exT j body => if j = i then none else negTimeGuards i (j :: avoid) body
+  | _, _, _ => none
 
 /-! ## The evaluator -/
 
@@ -268,12 +353,12 @@ def evalG (T : GTheory Sig) (L : Labels Sig) :
           else some true)
       | none => none
   | .exT i body, tv, iv =>
-      if inTraceIfTrue i body then
-        anyOpt ((List.range L.length).map fun k => evalG T L body tv (iv.set i k))
-      else none
+      match posTimeGuards i [] body with
+      | some gs => anyOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
+      | none => none
   | .allT i body, tv, iv =>
-      if trueBeyond i body then
-        allOpt ((List.range L.length).map fun k => evalG T L body tv (iv.set i k))
-      else none
+      match negTimeGuards i [] body with
+      | some gs => allOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
+      | none => none
 
 end Tamalean.Core.TraceEval

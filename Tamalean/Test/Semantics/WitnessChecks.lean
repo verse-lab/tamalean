@@ -57,6 +57,25 @@ example : ev (.exT i (.exT j (.and (.action (.ProtoAction .Commit
       .func .pair [.func .pair [cA, cB], .concrete (.fresh 3)]]) i)
     (.and (.action (.ProtoAction .Finish []) j) (.tLt i j))))) = some true := by decide +kernel
 
+/-- A time point guarded by an equality with one bound further out: `∃ #i. Finish() @ i ∧
+∃ #j. #j = #i ∧ Finish() @ #j`, with no action at `#j` before the equality. -/
+example : ev (.exT i (.and (.action (.ProtoAction .Finish []) i)
+    (.exT j (.and (.tEq j i) (.action (.ProtoAction .Finish []) j))))) = some true := by
+  decide +kernel
+
+/-- The same with the time points in the other order: `#j`, bound first, is guarded through
+`#i`, bound after it, whose action guards it. -/
+example : ev (.exT j (.exT i (.and (.and (.action (.ProtoAction .Finish []) i) (.tEq j i))
+    (.action (.ProtoAction .Finish []) j)))) = some true := by decide +kernel
+
+/-- A chain of equalities, bound in reverse: `∃ #k #j #i. Finish() @ #i ∧ #j = #i ∧ #k = #j`. -/
+example : ev (.exT ⟨2⟩ (.exT j (.exT i (.and (.and (.action (.ProtoAction .Finish []) i)
+    (.tEq j i)) (.tEq ⟨2⟩ j))))) = some true := by decide +kernel
+
+/-- A universal guarded by an equality: `∀ #i #j. Finish() @ #i ∧ #j = #i ⇒ Finish() @ #j`. -/
+example : ev (.allT i (.allT j (.imp (.and (.action (.ProtoAction .Finish []) i) (.tEq j i))
+    (.action (.ProtoAction .Finish []) j)))) = some true := by decide +kernel
+
 /-! ## Decided, false: the formula fails on this trace -/
 
 /-- Nobody is revealed. -/
@@ -71,6 +90,11 @@ example : ev (.exM .msg x (.and (.mEq (.metaVar x) cB) (.mEq (.metaVar x) cA))) 
 example : ev (.allM .msg x (.allT i (.imp (.action (.ProtoAction .Honest [.metaVar x]) i)
     (.mEq (.metaVar x) cA)))) = some false := by decide +kernel
 
+/-- A time point equal to the finishing step's finishes there too: `∃ #i #j. Finish() @ #i ∧
+#j = #i ∧ ¬ Finish() @ #j` is false. -/
+example : ev (.exT i (.exT j (.and (.and (.action (.ProtoAction .Finish []) i) (.tEq j i))
+    (.neg (.action (.ProtoAction .Finish []) j))))) = some false := by decide +kernel
+
 /-! ## Not decided: outside the fragment -/
 
 /-- An unguarded message quantifier. -/
@@ -78,6 +102,14 @@ example : ev (.exM .msg x .tt) = none := by decide +kernel
 
 /-- A time quantifier that its body does not bound to the trace. -/
 example : ev (.allT i (.action (.ProtoAction .Finish []) i)) = none := by decide +kernel
+
+/-- An equality of two time points neither of which is guarded guards neither:
+`∃ #i #j. #i = #j`. -/
+example : ev (.exT i (.exT j (.tEq i j))) = none := by decide +kernel
+
+/-- An ordering is no guard: `∃ #i. Finish() @ #i ∧ ∃ #j. #j < #i`. -/
+example : ev (.exT i (.and (.action (.ProtoAction .Finish []) i) (.exT j (.tLt j i)))) = none := by
+  decide +kernel
 
 /-- An equality whose other side is not fixed: it mentions a variable bound after `x`. -/
 example : ev (.exM .msg x (.exM .msg ⟨1⟩ (.mEq (.metaVar x) (.metaVar ⟨1⟩)))) = none := by
@@ -133,7 +165,7 @@ example : TraceFormula.Sat registry (.exT i (.action (.ProtoAction .Reveal [cA])
   witness happyRun
 
 /--
-error: witness: the trace is no witness: the formula is outside the fragment the evaluator decides: the quantifier ∀#0 of (∀#0. Finish() @ #0) is not decided: its premise has no action at #0 that bounds it to the trace
+error: witness: the trace is no witness: the formula is outside the fragment the evaluator decides: the quantifier ∀#0 of (∀#0. Finish() @ #0) is not decided: #0 has no guard, an action of its premise at #0, or an equality of #0 with a time point bound further out or guarded in turn
 -/
 #guard_msgs in
 example : TraceFormula.Sat registry (.allT i (.action (.ProtoAction .Finish []) i)) := by
