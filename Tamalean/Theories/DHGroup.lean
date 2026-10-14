@@ -19,3 +19,4 @@ import Tamalean.Theories.DHGroup.Deduction
 import Tamalean.Theories.DHGroup.DeductionClosure
 import Tamalean.Theories.DHGroup.DeductionPatterns
 import Tamalean.Theories.DHGroup.NormalDeduction
+import Tamalean.Theories.DHGroup.DeductionOrder
