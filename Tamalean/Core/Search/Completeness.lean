@@ -192,7 +192,13 @@ theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData S
     (ctx : Ctx Sig) (cert : Certificate Sig) :
     constructFrom registry D (readCtx ctx) (cert.withNodes ctx) =
       constructFrom registry D ctx cert := by
-  simp only [constructFrom, constructSound, Certificate.withNodes_readCtx, readCtx_readCtx]
+  -- the state's proof is about the context it reads, so the two are rewritten together
+  have key : ∀ (a c : Ctx Sig) (b d : Certificate Sig), a = c → b = d →
+      (constructRead registry D a b).map Subtype.val =
+        (constructRead registry D c d).map Subtype.val := by
+    rintro a c b d rfl rfl
+    rfl
+  exact key _ _ _ _ (readCtx_readCtx ctx) (Certificate.withNodes_readCtx _ _)
 
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
 trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
@@ -1573,7 +1579,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
   have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
     ⟨hrecord, ⟨hl, hopen⟩, hsolved, hbr⟩
-  obtain ⟨s, hs, hw⟩ := sound_of_buildRealized hbr
+  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hbr
   have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hn : nonRedundantB registry D w = true := hw ▸ hs.nonRedundantB
