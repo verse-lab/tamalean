@@ -89,7 +89,10 @@ construction, which the check proposes as the search does, and every one of whic
 accepts with progress (`hasMove_of_unmerged`, `hasMove_of_unsplit`, from `EagerMoves.lean`, and
 `hasMove_of_unordered`, from `OrderMoves.lean`; a split under the resolved pattern needs that the
 definitions leave it alone, `resolveN_ctxDefs_resolveN`, from `Resolution.lean`; an ordering
-proposed under a pattern the checker reads as the move means it).
+proposed under a pattern the checker reads as the move means it).  And two instances of one rule
+at one class of slots, both nodes, have a move unless they differ only modulo the theory
+(`hasMove_of_twoInstances`): where the search has no move, `nodeEq` has left their parameters
+equated.
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -2520,6 +2523,273 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
       · cases hc
     · cases hc
 
+/-! ## Two instances of one rule at one class of slots, the leaf read as it is
+
+The check fails a leaf with two instances of one rule at one class of slots whose parameters the
+definitions leave apart (`Failure.twoInstances`).  Where the search has no move, it reads the
+leaf as it is, and an instance at a slot with a node of the rule is a node's
+(`View.mem_instances`): at each parameter of two nodes of one step, the leaf's definitions
+equate the two patterns, or it has the equation, which the first condition then finds equated
+(`equated_or_mem_of_nodePairs`, `equated_of_equationFailure`).  `equated` reads them as one, or,
+where the carrier compares open terms, equal modulo the theory (`ApartModuloTheory`); the check
+asks for the first. -/
+
+/-- The condition on equations and sorts passes where the first failure is one of the classes
+and instances. -/
+theorem equationFailure_eq_none_of_class {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
+    (hc : f.condition = "classes and instances") :
+    equationFailure registry (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) = none := by
+  unfold firstFailure at h
+  simp only [firstOf] at h
+  split at h
+  · rename_i b hb
+    cases h
+    rw [equationFailure_condition hb] at hc
+    simp at hc
+  · assumption
+
+/-- **An equation of the context that passes the first condition is equated** after the view's
+definitions. -/
+theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (h : equationFailure registry v ctx = none)
+    (hc : Constraint.eqTerm p q ∈ ctx) :
+    equated registry v.defs (v.defs.length + 1) p q = true := by
+  have := List.findSome?_eq_none_iff.mp h _ hc
+  simp only [Constraint.eqTerm] at this
+  split at this
+  · assumption
+  · cases this
+
+/-- The definitions the check reads are its context's. -/
+theorem View.of_defs (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
+    (View.of registry ctx cert).defs = ctxDefs registry.theory ctx := rfl
+
+/-- **Two instances of one rule at one class, as the check reads them**: a leaf that fails the
+solved check with two instances of `R` at `#s` and `#t` has steps of `R` there, of one class,
+whose instances differ at a parameter after the definitions; and it passes the first
+condition. -/
+theorem twoInstances_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {R : GLawfulProtocolRule Sig} {s t : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next = some (.twoInstances R s t)) :
+    ∃ r a b, (r, R, s, some a) ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).steps ∧
+      (r, R, t, some b) ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).steps ∧
+      sameInstance (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)) R a b = false := by
+  have h := (firstFailure_condition h).2.1 rfl
+  unfold classFailure at h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at h
+  rcases h with h | ⟨-, h⟩
+  · obtain ⟨c, -, hcf⟩ := List.exists_of_findSome?_eq_some h
+    split at hcf <;> (repeat' split at hcf) <;> cases hcf
+  · obtain ⟨⟨⟨r₁, R₁, s₁, n₁⟩, ⟨r₂, R₂, s₂, n₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
+    simp only at hcf
+    split at hcf
+    · cases hcf
+    rename_i hr
+    simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hr
+    split at hcf
+    · cases hcf
+    rename_i hR
+    simp only [ne_eq, Decidable.not_not] at hR
+    subst hr hR
+    obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+    split at hcf
+    · rename_i a b
+      split at hcf
+      · cases hcf
+      · rename_i hsame
+        simp only [Option.some.injEq, Failure.twoInstances.injEq] at hcf
+        obtain ⟨rfl, rfl, rfl⟩ := hcf
+        exact ⟨_, a, b, h₁, h₂, by simpa using hsame⟩
+    · cases hcf
+
+/-- **An instance the check reads is a node of the certificate** at its slot, of its rule, or
+the certificate has none there. -/
+theorem View.mem_instances {ctx : Ctx Sig} {cert : Certificate Sig}
+    {R : GLawfulProtocolRule Sig} {s : TimeMetaId} {a : SolvedForm.Node Sig}
+    (h : (R, s, some a) ∈ View.instances ctx cert) :
+    (a ∈ cert.nodes ∧ a.slot = s ∧ a.rule = R) ∨
+      ∀ n ∈ cert.nodes, ¬(n.slot = s ∧ n.rule = R) := by
+  unfold View.instances at h
+  rw [List.mem_reverse] at h
+  refine (mem_foldl_append
+      (P := fun y : GLawfulProtocolRule Sig × TimeMetaId × Option (SolvedForm.Node Sig) =>
+        ∀ a, y.2.2 = some a → (a ∈ cert.nodes ∧ a.slot = y.2.1 ∧ a.rule = y.1) ∨
+          ∀ n ∈ cert.nodes, ¬(n.slot = y.2.1 ∧ n.rule = y.1)) ?_ h).elim
+    (fun h => by cases h) (fun h => h a rfl)
+  intro acc ⟨lr, u⟩ _ y hy
+  simp only [List.mem_append, List.mem_singleton] at hy
+  rcases hy with hy | rfl
+  · exact .inl hy
+  · right
+    intro a ha
+    dsimp only at ha
+    cases hk : (cert.nodes.filter fun n => n.slot == u && decide (n.rule = lr))[
+        acc.countP fun (lr', s', _) => s' == u && decide (lr' = lr)]? with
+    | some x =>
+        rw [hk] at ha
+        simp only [Option.orElse_some, Option.some.injEq] at ha
+        subst ha
+        obtain ⟨hx, hxp⟩ := List.mem_filter.mp (List.mem_of_getElem? hk)
+        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hxp
+        exact .inl ⟨hx, hxp⟩
+    | none =>
+        rw [hk] at ha
+        simp only [Option.orElse_none, nodeAt] at ha
+        cases hf : cert.nodes.find? (fun n => n.slot == u && decide (n.rule = lr)) with
+        | some x =>
+            rw [hf] at ha
+            simp only [Option.orElse_some, Option.some.injEq] at ha
+            subst ha
+            have hxp := List.find?_some hf
+            simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hxp
+            exact .inl ⟨List.mem_of_find?_eq_some hf, hxp⟩
+        | none =>
+            refine .inr fun n hn hnp => ?_
+            have := List.find?_eq_none.mp hf n hn
+            simp [hnp.1, hnp.2] at this
+
+/-- The instances the nodes of a context give the certificate, where it has none of its own,
+are the nodes'. -/
+theorem mem_withNodes_nodes {cert : Certificate Sig} {ctx : Ctx Sig} (hcert : cert.nodes = [])
+    {a : SolvedForm.Node Sig} :
+    a ∈ (cert.withNodes ctx).nodes ↔
+      ∃ s n, Constraint.node s n ∈ ctx ∧ a = ⟨s, n.rule, paramPatterns n.rule n.σ⟩ := by
+  simp only [Certificate.withNodes, hcert, List.nil_append, List.mem_reverse, List.mem_filterMap]
+  constructor
+  · rintro ⟨c, hc, hca⟩
+    cases c <;> simp only [Option.some.injEq, reduceCtorEq] at hca
+    exact ⟨_, _, hc, hca.symm⟩
+  · rintro ⟨s, n, hn, rfl⟩
+    exact ⟨_, hn, rfl⟩
+
+/-- Two members of a list, that are two, are one in a part of it and the other in the rest. -/
+theorem exists_split_of_ne {α : Type} {x y : α} :
+    ∀ {L : List α}, x ∈ L → y ∈ L → x ≠ y →
+      ∃ X Y, L = X ++ Y ∧ ((x ∈ X ∧ y ∈ Y) ∨ (y ∈ X ∧ x ∈ Y))
+  | [], hx, _, _ => by cases hx
+  | z :: L, hx, hy, hne => by
+      rcases List.mem_cons.mp hx with hxz | hx'
+      · subst hxz
+        exact ⟨[x], L, rfl, .inl ⟨List.mem_singleton_self _,
+          (List.mem_cons.mp hy).resolve_left fun h => hne h.symm⟩⟩
+      rcases List.mem_cons.mp hy with hyz | hy'
+      · subst hyz
+        exact ⟨[y], L, rfl, .inr ⟨List.mem_singleton_self _, hx'⟩⟩
+      obtain ⟨X, Y, rfl, h⟩ := exists_split_of_ne hx' hy' hne
+      exact ⟨z :: X, Y, rfl, h.imp (fun h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩)
+        (fun h => ⟨List.mem_cons_of_mem _ h.1, h.2⟩)⟩
+
+/-- **Two nodes of the rule `R` at `#s` and at `#t` whose instances differ only modulo the
+theory** at one of its parameters: the leaf's definitions resolve the parameter's two patterns
+to two terms that differ, and that `equated` reads as one all the same, which only the carrier's
+comparison of open terms does (`openEq`, where its gate is open), so that one of them is not in
+normal form.  The solved check asks the two to be one after the definitions, as the trace's
+construction does, which evaluates them without normalizing. -/
+def ApartModuloTheory (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (R : GLawfulProtocolRule Sig) (s t : TimeMetaId) : Prop :=
+  ∃ n n' x, Constraint.node s n ∈ ctx ∧ Constraint.node t n' ∈ ctx ∧ n.rule = R ∧ n'.rule = R ∧
+    x ∈ R.rule.params ∧
+    resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (n.σ x) ≠
+      resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (n'.σ x) ∧
+    equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (n.σ x) (n'.σ x) = true
+
+/-- **Two instances of one rule at one class of slots, both nodes, have a move**, unless they
+differ only modulo the theory (`ApartModuloTheory`): where the search has no move, the check
+reads the leaf as it is, its instances at the two slots are nodes', and the two nodes' patterns
+at every parameter are equated, as `nodeEq` leaves them, or the leaf has their equation, which
+the first condition finds equated. -/
+theorem hasMove_of_twoInstances {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {R : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hcert : cert.nodes = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.twoInstances R s t))
+    (hs : ∃ n, Constraint.node s n ∈ l.ctx ∧ n.rule = R)
+    (ht : ∃ n, Constraint.node t n ∈ l.ctx ∧ n.rule = R)
+    (hap : ¬ApartModuloTheory registry l.ctx R s t) : HasMove registry refs D l := by
+  intro hm
+  have hread := instanceEquations_eq_nil hm hcert (cert := cert)
+  obtain ⟨r, a, b, ha, hb, hsame⟩ := twoInstances_of_firstFailure hff
+  have heq := equationFailure_eq_none_of_class hff rfl
+  rw [hread, List.nil_append] at ha hb hsame heq
+  -- the two slots are one class
+  obtain ⟨hra, -⟩ := View.mem_steps ha
+  obtain ⟨hrb, -⟩ := View.mem_steps hb
+  -- the two instances are nodes' of the leaf
+  have hnode : ∀ {u : TimeMetaId} {c : SolvedForm.Node Sig},
+      (r, R, u, some c) ∈ (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).steps →
+      (∃ n, Constraint.node u n ∈ l.ctx ∧ n.rule = R) →
+      ∃ n, Constraint.node u n ∈ l.ctx ∧ c = ⟨u, n.rule, paramPatterns n.rule n.σ⟩ ∧
+        n.rule = R := by
+    intro u c hc ⟨n₀, hn₀, hr₀⟩
+    simp only [View.of, List.mem_map] at hc
+    obtain ⟨⟨lr, u', c'⟩, hi, he⟩ := hc
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨-, rfl, rfl, rfl⟩ := he
+    rcases View.mem_instances hi with ⟨hc, hcs, hcr⟩ | hnone
+    · obtain ⟨u'', n, hn, rfl⟩ := (mem_withNodes_nodes hcert).mp hc
+      simp only at hcs hcr
+      subst hcs
+      exact ⟨n, hn, rfl, hcr⟩
+    · exact absurd ⟨rfl, hr₀⟩ (hnone _ ((mem_withNodes_nodes hcert).mpr ⟨_, _, hn₀, rfl⟩))
+  obtain ⟨na, hna, rfl, hra'⟩ := hnode ha hs
+  obtain ⟨nb, hnb, rfl, hrb'⟩ := hnode hb ht
+  -- a parameter at which the two differ after the definitions
+  simp only [sameInstance, List.all_eq_false, beq_iff_eq] at hsame
+  obtain ⟨x, hx, hne⟩ := hsame
+  rw [inst_paramPatterns (hra' ▸ hx), inst_paramPatterns (hrb' ▸ hx)] at hne
+  -- the two nodes are a pair of the step, whose patterns at `x` are equated
+  have hst : (s, na) ≠ (t, nb) := fun h => by
+    simp only [Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact hne rfl
+  have hne' : Constraint.node s na ≠ Constraint.node t nb := fun h => by
+    cases h
+    exact hst rfl
+  obtain ⟨X, Y, hXY, hsplit⟩ := exists_split_of_ne hna hnb hne'
+  have hcls : classRep (slotClasses (readCtx l.ctx)) s.val =
+      classRep (slotClasses (readCtx l.ctx)) t.val := hra.symm.trans hrb
+  -- an equation of the leaf is equated: it passes the first condition
+  have heq' : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = true := fun p q hpq => by
+    have := equated_of_equationFailure heq hpq
+    rwa [View.of_defs] at this
+  have heqd : equated registry (ctxDefs registry.theory (readCtx l.ctx))
+      ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (na.σ x) (nb.σ x) = true := by
+    have key : ∀ {s₁ s₂ : TimeMetaId} {n₁ n₂ : Checker.Node Sig},
+        Constraint.node s₁ n₁ ∈ X → Constraint.node s₂ n₂ ∈ Y →
+        classRep (slotClasses (readCtx l.ctx)) s₂.val =
+          classRep (slotClasses (readCtx l.ctx)) s₁.val → n₁.rule = R → n₂.rule = R →
+        equated registry (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (n₁.σ x) (n₂.σ x) = true := by
+      intro s₁ s₂ n₁ n₂ h₁ h₂ hc hr₁ hr₂
+      obtain ⟨a', b', u, w, huw, hab, hab'⟩ := exists_nodePairs hXY h₁ h₂ hc
+      have hxa : x ∈ a'.rule.rule.params := by
+        rcases hab' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact hr₁ ▸ hx
+        · exact hr₂ ▸ hx
+      have he := equated_or_mem_of_nodePairs hm huw hab hxa
+      replace he : equated registry (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (a'.σ x) (b'.σ x) = true :=
+        he.elim id fun hm' => heq' _ _ hm'
+      rcases hab' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact he
+      · rw [equated_comm]; exact he
+    rcases hsplit with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+    · exact key h₁ h₂ hcls.symm hra' hrb'
+    · rw [equated_comm]; exact key h₁ h₂ hcls hrb' hra'
+  exact hap ⟨na, nb, x, hna, hnb, hra', hrb', hx, hne, heqd⟩
+
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
 reaches and leaves open fails the solved check (`SolvedForm.Failure`): that a move answers it
@@ -2580,13 +2850,22 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     leafFailure registry refs D lemmas l = some (.twoRules R R' s t) →
     (Constraint.ruleAt R s ∈ l.ctx ∨ Constraint.ruleAt R' t ∈ l.ctx) → HasMove registry refs D l
   /-- TODO (completeness gap): **two instances of one rule at one step that differ have a
-  move**: the eager `nodeEq` (`instanceEqMoves`, before any other move), parameter by
-  parameter; in the fragment each parameter's equation becomes a definition along
-  argument-wise heads, or a closer closes it.  Believed unreachable: the model `TwoIn`
-  (`Tamalean/Test/Search/SolvedCheck.lean`) shows `nodeEq` resolving it.  Discharged by a proof
-  that the collision tier proposes `nodeEq` wherever the instances differ, with progress. -/
+  move, where one of them is recorded loosely, or the two differ only modulo the theory**.
+  Where both are nodes, the eager `nodeEq` leaves their parameters equated, which the check reads
+  where the search has no move, and the equations the leaf has are equated by its first
+  condition (`hasMove_of_twoInstances`).  A step recorded loosely (a source case's construction
+  step, `FactSourceCase.built`) has the instance its actions give (`nodeByActions`), which
+  `nodeEq` does not read, and `instanceEq` equates two instances fact by fact only where the
+  rule has a single pattern for the fact.  Two nodes whose parameters the definitions leave
+  apart and the theory equates (`ApartModuloTheory`) need a pattern that is not in normal form,
+  which no protocol rule has.  No model is known.  Discharged by a move for a step recorded
+  loosely, as for `twoRulesLoose`, and an invariant of `SearchReachable`: the patterns of its
+  nodes are normal forms. -/
   twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.twoInstances R s t) → HasMove registry refs D l
+    leafFailure registry refs D lemmas l = some (.twoInstances R s t) →
+    ((∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R) ∨
+      (∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R) ∨ ApartModuloTheory registry l.ctx R s t) →
+    HasMove registry refs D l
   /-- TODO (completeness gap): **every step of a search leaf has an instance of a rule of the
   registry**: every step a reduction adds is a node, whose instance the certificate takes
   (`Certificate.withNodes`), of a rule the registry has, but the construction step a source case
@@ -2766,7 +3045,9 @@ sides the definitions make one is closed by `openContra` under the open-comparis
 `coerce` of a transparent application and a `KD` of a term without a fresh name by the
 criteria's forbidden patterns, and a pending merge, eager split or ordering has a move
 (`hasMove_of_unmerged`, `hasMove_of_unsplit`, `hasMove_of_unordered`; the last where only
-`isend` concludes `In`, `hin`).  Every other case is a gap of `ProgressGaps`. -/
+`isend` concludes `In`, `hin`), and so have two instances of one rule at one class, both nodes,
+that differ after the definitions and not only modulo the theory (`hasMove_of_twoInstances`).
+Every other case is a gap of `ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
@@ -2816,7 +3097,14 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       by_cases hloose : Constraint.ruleAt R s ∈ l.ctx ∨ Constraint.ruleAt R' t ∈ l.ctx
       · exact gaps.twoRulesLoose l R R' s t ho hf hloose
       · exact ho.move_of_twoRules hf (fun h => hloose (.inl h)) (fun h => hloose (.inr h))
-  | twoInstances R s t => exact gaps.twoInstances l R s t ho hf
+  | twoInstances R s t =>
+      by_cases hs : ∃ n, Constraint.node s n ∈ l.ctx ∧ n.rule = R
+      · by_cases ht : ∃ n, Constraint.node t n ∈ l.ctx ∧ n.rule = R
+        · by_cases hap : ApartModuloTheory registry l.ctx R s t
+          · exact gaps.twoInstances l R s t ho hf (.inr (.inr hap))
+          · exact hasMove_of_twoInstances (certificateOf_nodes hcert) hff hs ht hap
+        · exact gaps.twoInstances l R s t ho hf (.inr (.inl fun n hn hr => ht ⟨n, hn, hr⟩))
+      · exact gaps.twoInstances l R s t ho hf (.inl fun n hn hr => hs ⟨n, hn, hr⟩)
   | cycle a b =>
       exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inl (cyclicOrder_of_cycle hff))))))
   | notBefore i j =>

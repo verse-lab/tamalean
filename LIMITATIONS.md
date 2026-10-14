@@ -2399,7 +2399,9 @@ of them being accepted with progress (`EagerMoves.lean`, `OrderMoves.lean`;
 the definitions of a context have no cycle, so resolving a resolved pattern
 changes nothing: `Resolution.lean`; an ordering is proposed under a pattern
 the checker, which reads the facts as recorded first, reads as the move
-means it). Under a
+means it); and two instances of one rule at one class of slots, both nodes,
+that differ after the leaf's definitions have a move, unless they differ only
+modulo the theory, which needs a pattern not in normal form. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2425,7 +2427,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `sort` | closed by `sortedClash` or `sortConflict` | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
 | `twoRulesLoose` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
-| `twoInstances` | a move: the eager `nodeEq` | no model known |
+| `twoInstances` | a move where one of the two steps is recorded loosely, or the two differ only modulo the theory (two nodes otherwise: `nodeEq`, proved) | no model known |
 | `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
