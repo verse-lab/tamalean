@@ -244,33 +244,59 @@ theorem noRule_materializeConcluded (q : TimeMetaId) :
 
 /-! ## The rules the cases of a reduction record loosely -/
 
+/-- **Every case puts constraints in front of the context, none of them a step's rule**: the
+shape of the cases of every reduction but those that read a source refinement or a source
+table, or that substitute, rewrite or drop a constraint of the context. -/
+def AddsNoRule (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
+  ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ NoRule X
+
+theorem AddsNoRule.of_mem {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ NoRule X) : AddsNoRule ctx cases := h
+
+/-- One case that puts constraints recording no step loosely in front of the context. -/
+theorem AddsNoRule.case {ctx X : Ctx Sig} {next : Supply} (h : NoRule X) :
+    AddsNoRule ctx [next.case X ctx] := fun c hc => by
+  rw [List.mem_singleton.mp hc]
+  exact ⟨X, rfl, h⟩
+
+theorem AddsNoRule.nil {ctx : Ctx Sig} : AddsNoRule ctx [] := nofun
+
+theorem AddsNoRule.append {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
+    (hA : AddsNoRule ctx A) (hB : AddsNoRule ctx B) : AddsNoRule ctx (A ++ B) := fun c hc =>
+  (List.mem_append.mp hc).elim (hA c) (hB c)
+
 /-- **Every step a case records loosely is the context's, or a construction**: for every case,
 each `ruleAt R s` of it is one of the context, or `R` is `ku_f` of a symbol `f`. -/
 def RulesKept (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, ∀ R s, Constraint.ruleAt R s ∈ c.2 →
     Constraint.ruleAt R s ∈ ctx ∨ ∃ f, R = AttackerRules.kuApplyLawful Sig f
 
-/-- Cases that put constraints recording no step loosely in front of the context keep its
-rules. -/
-theorem RulesKept.of_mem {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
-    (h : ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ NoRule X) : RulesKept ctx cases := by
-  intro c hc R s hm
+/-- **Every case keeps the context's steps recorded loosely and its observations**: each
+`ruleAt R s` of a case is one of the context, or `R` is `ku_f` of a symbol and the case observes
+an action at `s`; and each slot at which the context observes an action, the case observes one
+at. -/
+def Kept (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
+  ∀ c ∈ cases, (∀ R s, Constraint.ruleAt R s ∈ c.2 → Constraint.ruleAt R s ∈ ctx ∨
+      (∃ f, R = AttackerRules.kuApplyLawful Sig f) ∧ ∃ A, Constraint.observed A s ∈ c.2) ∧
+    ∀ A s, Constraint.observed A s ∈ ctx → ∃ A', Constraint.observed A' s ∈ c.2
+
+theorem Kept.of_adds {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : AddsNoRule ctx cases) : Kept ctx cases := by
+  intro c hc
   obtain ⟨X, hX, hnr⟩ := h c hc
-  rw [hX, List.mem_append] at hm
-  exact .inl (hm.resolve_left (hnr.not_mem R s))
+  refine ⟨fun R s hm => ?_, fun A s hm => ⟨A, ?_⟩⟩
+  · rw [hX, List.mem_append] at hm
+    exact .inl (hm.resolve_left (hnr.not_mem R s))
+  · rw [hX]
+    exact List.mem_append_right _ hm
 
-/-- One case that puts constraints recording no step loosely in front of the context. -/
-theorem RulesKept.case {ctx X : Ctx Sig} {next : Supply} (h : NoRule X) :
-    RulesKept ctx [next.case X ctx] :=
-  RulesKept.of_mem fun c hc => by
-    rw [List.mem_singleton.mp hc]
-    exact ⟨X, rfl, h⟩
+theorem Kept.rulesKept {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (h : Kept ctx cases) :
+    RulesKept ctx cases := fun c hc R s hm =>
+  ((h c hc).1 R s hm).imp id (·.1)
 
-theorem RulesKept.nil {ctx : Ctx Sig} : RulesKept ctx [] := nofun
-
-theorem RulesKept.append {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
-    (hA : RulesKept ctx A) (hB : RulesKept ctx B) : RulesKept ctx (A ++ B) := fun c hc =>
-  (List.mem_append.mp hc).elim (hA c) (hB c)
+theorem RulesKept.of_adds {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : AddsNoRule ctx cases) : RulesKept ctx cases :=
+  (Kept.of_adds h).rulesKept
 
 /-- **The steps the context records loosely are constructions**: the rule of every `ruleAt` of
 the context itself (a node's record is not in it) is `ku_f` of a symbol `f`. -/
@@ -284,23 +310,52 @@ theorem LooseSteps.of_rulesKept {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig
     LooseSteps c.2 := fun R s hm =>
   (hk c hc R s hm).elim (h R s) id
 
+/-- **The context observes an action at the slot of every step it records loosely**: the `KU` a
+construction logs. -/
+def LooseObserved (ctx : Ctx Sig) : Prop :=
+  ∀ R s, Constraint.ruleAt R s ∈ ctx → ∃ A, Constraint.observed A s ∈ ctx
 
-/-- Cases of the context with constraints that record no step loosely in front of a context
-whose loose steps are the context's keep its rules: the context with a definition substituted, a
-term rewritten, an equation or a sort condition dropped. -/
-theorem RulesKept.of_sub {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+theorem LooseObserved.of_kept {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : LooseObserved ctx) (hk : Kept ctx cases) {c : Supply × Ctx Sig} (hc : c ∈ cases) :
+    LooseObserved c.2 := fun R s hm =>
+  ((hk c hc).1 R s hm).elim (fun h' => (h R s h').elim fun A hA => (hk c hc).2 A s hA) (·.2)
+
+/-- The cases of a reduction that substitutes, rewrites or drops constraints of the context
+other than steps' rules and observations, with constraints recording no step loosely in front,
+keep its steps and its observations. -/
+theorem Kept.of_sub {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
     (h : ∀ c ∈ cases, ∃ X Y, c.2 = X ++ Y ∧ NoRule X ∧
-      ∀ R s, Constraint.ruleAt R s ∈ Y → Constraint.ruleAt R s ∈ ctx) :
-    RulesKept ctx cases := by
-  intro c hc R s hm
-  obtain ⟨X, Y, hXY, hX, hY⟩ := h c hc
-  rw [hXY, List.mem_append] at hm
-  exact .inl (hY R s (hm.resolve_left (hX.not_mem R s)))
+      (∀ R s, Constraint.ruleAt R s ∈ Y → Constraint.ruleAt R s ∈ ctx) ∧
+      ∀ A s, Constraint.observed A s ∈ ctx → ∃ A', Constraint.observed A' s ∈ Y) :
+    Kept ctx cases := by
+  intro c hc
+  obtain ⟨X, Y, hXY, hX, hY, hO⟩ := h c hc
+  refine ⟨fun R s hm => ?_, fun A s hm => ?_⟩
+  · rw [hXY, List.mem_append] at hm
+    exact .inl (hY R s (hm.resolve_left (hX.not_mem R s)))
+  · obtain ⟨A', hA'⟩ := hO A s hm
+    exact ⟨A', hXY ▸ List.mem_append_right _ hA'⟩
 
 theorem ruleAt_mem_filter {ctx : Ctx Sig} {p : Constraint Sig → Bool}
     {R : GLawfulProtocolRule Sig} {s : TimeMetaId} (h : Constraint.ruleAt R s ∈ ctx.filter p) :
     Constraint.ruleAt R s ∈ ctx :=
   List.mem_of_mem_filter h
+
+/-- A filter that keeps every observation keeps the context's observations. -/
+theorem observed_mem_filter {ctx : Ctx Sig} {p : Constraint Sig → Bool}
+    (hp : ∀ A s, p (Constraint.observed A s) = true) {A : GActionPattern Sig} {s : TimeMetaId}
+    (h : Constraint.observed A s ∈ ctx) : ∃ A', Constraint.observed A' s ∈ ctx.filter p :=
+  ⟨A, List.mem_filter.mpr ⟨h, hp A s⟩⟩
+
+/-- Substituting a definition makes an observation one at the same slot. -/
+theorem Constraint.substitute_observed (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (A : GActionPattern Sig) (s : TimeMetaId) :
+    ∃ A', (Constraint.observed A s).substitute T x t = Constraint.observed A' s := by
+  simp only [Constraint.observed, Constraint.substitute, substFormula, definesAt,
+    Bool.false_eq_true, ↓reduceIte]
+  split
+  · exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
 
 /-! ## Each reduction keeps the context's rules -/
 
@@ -319,9 +374,10 @@ theorem copyAssigned_isRuleAt {A : List (TermMetaId × TermMetaId)} {c d : Const
   unfold copyAssigned at h
   split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
 
-theorem actionOriginBranches_rulesKept [RegistryEvidence registry] (A : GActionPattern Sig) (slot : TimeMetaId) :
-    RulesKept ctx (actionOriginBranches registry next ctx A slot) :=
-  RulesKept.of_mem fun c hc => by
+theorem actionOriginBranches_adds [RegistryEvidence registry] (A : GActionPattern Sig)
+    (slot : TimeMetaId) :
+    AddsNoRule ctx (actionOriginBranches registry next ctx A slot) :=
+  AddsNoRule.of_mem fun c hc => by
     simp only [actionOriginBranches, List.mem_flatMap, List.mem_filterMap] at hc
     obtain ⟨lr, -, ap, -, hap⟩ := hc
     split at hap
@@ -329,9 +385,9 @@ theorem actionOriginBranches_rulesKept [RegistryEvidence registry] (A : GActionP
     · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hap
       exact ⟨_, rfl, noRule_withExploit _ (noRule_unifiedRuleBody _ _ _ _) _⟩
 
-theorem nodeActionBranches_rulesKept (n : Node Sig) (A : GActionPattern Sig) :
-    RulesKept ctx (nodeActionBranches registry next ctx n A) :=
-  RulesKept.of_mem fun c hc => by
+theorem nodeActionBranches_adds (n : Node Sig) (A : GActionPattern Sig) :
+    AddsNoRule ctx (nodeActionBranches registry next ctx n A) :=
+  AddsNoRule.of_mem fun c hc => by
     simp only [nodeActionBranches, List.mem_filterMap] at hc
     obtain ⟨a, -, ha⟩ := hc
     split at ha
@@ -339,10 +395,10 @@ theorem nodeActionBranches_rulesKept (n : Node Sig) (A : GActionPattern Sig) :
     · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
       exact ⟨_, rfl, by simp⟩
 
-theorem producerBranches_rulesKept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+theorem producerBranches_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     (F : GFactPattern Sig) (slot : TimeMetaId) :
-    RulesKept ctx (producerBranches registry refs next ctx F slot) :=
-  RulesKept.of_mem fun c hc => by
+    AddsNoRule ctx (producerBranches registry refs next ctx F slot) :=
+  AddsNoRule.of_mem fun c hc => by
     simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
     obtain ⟨lr, -, fp, -, hfp⟩ := hc
     split at hfp
@@ -351,9 +407,10 @@ theorem producerBranches_rulesKept [RegistryEvidence registry] (refs : List (Sou
       exact ⟨_, rfl, noRule_cons.mpr ⟨rfl, noRule_withExploit _ (noRule_unifiedRuleBody _ _ _ _)
         _⟩⟩
 
-theorem solvePremiseBranches_rulesKept [RegistryEvidence registry] (P : GFactPattern Sig) (t : TimeMetaId) (l : Nat) :
-    RulesKept ctx (solvePremiseBranches registry next ctx P t l) :=
-  RulesKept.of_mem fun c hc => by
+theorem solvePremiseBranches_adds [RegistryEvidence registry] (P : GFactPattern Sig)
+    (t : TimeMetaId) (l : Nat) :
+    AddsNoRule ctx (solvePremiseBranches registry next ctx P t l) :=
+  AddsNoRule.of_mem fun c hc => by
     simp only [solvePremiseBranches, List.mem_flatMap, List.mem_filterMap] at hc
     obtain ⟨lr, -, ⟨fp, k⟩, -, hfp⟩ := hc
     split at hfp
@@ -366,13 +423,18 @@ theorem solvePremiseBranches_rulesKept [RegistryEvidence registry] (P : GFactPat
 `built` names. -/
 theorem FactSourceCase.ruleAt_mem_added {sc : FactSourceCase Sig} {q : TimeMetaId} {k : Nat}
     {R : GLawfulProtocolRule Sig} {s : TimeMetaId} (h : Constraint.ruleAt R s ∈ sc.added q k) :
-    ∃ t, (R, t) ∈ sc.built := by
+    ∃ t, (R, t) ∈ sc.built ∧ Constraint.observed (.KU t) s ∈ sc.added q k := by
   simp only [FactSourceCase.added, List.mem_append] at h
   rcases h with ((h | h) | h) | h
   · simp [Constraint.eqTerm] at h
   · exact absurd h ((noRule_materializeFrom _ _ _).not_mem R s)
   · exact absurd h ((noRule_materializeConcluded _ _ _).not_mem R s)
-  · revert h
+  · have hobs : ∀ t, Constraint.observed (.KU t) s ∈ FactSourceCase.materializeBuilt q
+        (k + sc.ingredientFacts.length + sc.concluded.length) sc.built →
+          Constraint.observed (.KU t) s ∈ sc.added q k := fun t ht => by
+      simp only [FactSourceCase.added, List.mem_append]
+      exact .inr ht
+    revert h hobs
     generalize sc.built = b
     cases b with
     | none => simp [FactSourceCase.materializeBuilt]
@@ -380,88 +442,90 @@ theorem FactSourceCase.ruleAt_mem_added {sc : FactSourceCase Sig} {q : TimeMetaI
         obtain ⟨R', t⟩ := b
         simp only [FactSourceCase.materializeBuilt, List.mem_cons, Constraint.ruleAt.injEq,
           List.not_mem_nil, or_false]
-        rintro (⟨rfl, -⟩ | h | h)
-        · exact ⟨t, rfl⟩
+        rintro (⟨rfl, rfl⟩ | h | h) hobs
+        · exact ⟨t, rfl, hobs t (.inr (.inl rfl))⟩
         · simp [Constraint.observed] at h
         · simp [Constraint.ltIdx] at h
 
-theorem producerCases_rulesKept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+theorem producerCases_kept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     (hrec : StepRecordingSources refs) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    RulesKept ctx (producerCases registry refs next ctx F slot) := by
+    Kept ctx (producerCases registry refs next ctx F slot) := by
   unfold producerCases
   split
   · rename_i refined hrefined
     split
     · rename_i cs hcs
-      intro c hc R s hm
+      intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, hsc, rfl⟩ := hc
+      refine ⟨fun R s hm => ?_, fun A s hm => ⟨A, List.mem_append_right _ hm⟩⟩
       rcases List.mem_append.mp hm with hm | hm
-      · obtain ⟨t, hb⟩ := FactSourceCase.ruleAt_mem_added hm
+      · obtain ⟨t, hb, hobs⟩ := FactSourceCase.ruleAt_mem_added hm
         have hR := (registry.resolveSources_recordsSteps hrec.recorded F refined hrefined) next
           ctx.sourceView cs hcs sc hsc
-        exact .inr (hR.built_construction _ hb)
+        exact .inr ⟨hR.built_construction _ hb, _, List.mem_append_left _ hobs⟩
       · exact .inl hm
-    · exact producerBranches_rulesKept registry refs F slot
-  · exact producerBranches_rulesKept registry refs F slot
+    · exact Kept.of_adds (producerBranches_adds registry refs F slot)
+  · exact Kept.of_adds (producerBranches_adds registry refs F slot)
 
-theorem consumes_rulesKept {A : GActionPattern Sig} {L : GFactPattern Sig} {off : Nat}
-    (h : checkConsumesReduction registry next ctx A L off = some cases) : RulesKept ctx cases := by
+theorem consumes_adds {A : GActionPattern Sig} {L : GFactPattern Sig} {off : Nat}
+    (h : checkConsumesReduction registry next ctx A L off = some cases) : AddsNoRule ctx cases := by
   unfold checkConsumesReduction checkConsumesStateReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem freshUnique_rulesKept [RegistryEvidence registry] {n : Sig.GTermPattern}
-    (h : checkFreshUniqueReduction registry next ctx n = some cases) : RulesKept ctx cases := by
+theorem freshUnique_adds [RegistryEvidence registry] {n : Sig.GTermPattern}
+    (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsNoRule ctx cases := by
   unfold checkFreshUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem actionOrigin_rulesKept [RegistryEvidence registry] {A : GActionPattern Sig}
-    (h : checkActionOriginReduction registry next ctx A = some cases) : RulesKept ctx cases := by
+theorem actionOrigin_adds [RegistryEvidence registry] {A : GActionPattern Sig}
+    (h : checkActionOriginReduction registry next ctx A = some cases) : AddsNoRule ctx cases := by
   unfold checkActionOriginReduction at h
   split at h
   · cases h
   · cases h
-    exact actionOriginBranches_rulesKept registry _ _
+    exact actionOriginBranches_adds registry _ _
 
-theorem actionOriginAt_rulesKept [RegistryEvidence registry] {A : GActionPattern Sig} {slot : TimeMetaId}
+theorem actionOriginAt_adds [RegistryEvidence registry] {A : GActionPattern Sig} {slot : TimeMetaId}
     (h : checkActionOriginAtReduction registry next ctx A slot = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkActionOriginAtReduction at h
   split at h
   · cases h
-    exact actionOriginBranches_rulesKept registry _ _
+    exact actionOriginBranches_adds registry _ _
   · cases h
 
-theorem splitEq_rulesKept {a b : TermMetaId}
-    (h : checkSplitEqReduction next ctx a b = some cases) : RulesKept ctx cases := by
+theorem splitEq_adds {a b : TermMetaId}
+    (h : checkSplitEqReduction next ctx a b = some cases) : AddsNoRule ctx cases := by
   unfold checkSplitEqReduction at h
   split at h
   · cases h
   · cases h
-    refine RulesKept.of_mem fun c hc => ?_
+    refine AddsNoRule.of_mem fun c hc => ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl
     · exact ⟨_, rfl, noRule_cons.mpr ⟨rfl, noRule_filterMap fun _ _ _ hd => copyWith_isRuleAt hd⟩⟩
     · exact ⟨_, rfl, by simp⟩
 
-theorem consumerCollide_rulesKept [RegistryEvidence registry] {n : Sig.GTermPattern} {chain : List (GFactPattern Sig)}
+theorem consumerCollide_adds [RegistryEvidence registry] {n : Sig.GTermPattern}
+    {chain : List (GFactPattern Sig)}
     {off : Nat} (h : checkConsumerCollideReduction registry next ctx n chain off = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkConsumerCollideReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem splitAtoms_rulesKept {l r : Sig.GTermPattern}
-    (h : checkSplitAtomsReduction registry next ctx l r = some cases) : RulesKept ctx cases := by
+theorem splitAtoms_adds {l r : Sig.GTermPattern}
+    (h : checkSplitAtomsReduction registry next ctx l r = some cases) : AddsNoRule ctx cases := by
   unfold checkSplitAtomsReduction at h
   split at h
   · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    refine RulesKept.of_mem fun c hc => ?_
+    refine AddsNoRule.of_mem fun c hc => ?_
     obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
     refine ⟨_, rfl, ?_⟩
     simp only [noRule_append]
@@ -469,202 +533,203 @@ theorem splitAtoms_rulesKept {l r : Sig.GTermPattern}
       noRule_flatMap fun _ _ => by simp⟩
   · cases h
 
-theorem conclusionEq_rulesKept {F G : GFactPattern Sig} {s t : TimeMetaId}
-    (h : checkConclusionEqReduction next ctx F G s t = some cases) : RulesKept ctx cases := by
+theorem conclusionEq_adds {F G : GFactPattern Sig} {s t : TimeMetaId}
+    (h : checkConclusionEqReduction next ctx F G s t = some cases) : AddsNoRule ctx cases := by
   unfold checkConclusionEqReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem instantiate_rulesKept {φ : NNFFormula Sig} {σ : Bindings Sig}
+theorem instantiate_adds {φ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkInstantiateReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals first | exact RulesKept.nil | exact RulesKept.case (by simp)
+  all_goals first | exact AddsNoRule.nil | exact AddsNoRule.case (by simp)
 
-theorem openExistsMsg_rulesKept {φ : NNFFormula Sig}
-    (h : checkOpenExistsMsg next ctx φ = some cases) : RulesKept ctx cases := by
+theorem openExistsMsg_adds {φ : NNFFormula Sig}
+    (h : checkOpenExistsMsg next ctx φ = some cases) : AddsNoRule ctx cases := by
   unfold checkOpenExistsMsg at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  exact RulesKept.case (by
+  exact AddsNoRule.case (by
     simp only [noRule_cons, Constraint.isRuleAt_formula, true_and]
     unfold sortConditions
     split <;> simp)
 
-theorem kuLog_rulesKept [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKuLogReduction registry next ctx t s = some cases) : RulesKept ctx cases := by
+theorem kuLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsNoRule ctx cases := by
   unfold checkKuLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem kuFact_rulesKept [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
-    (h : checkKuFactReduction registry next ctx t j = some cases) : RulesKept ctx cases := by
+theorem kuFact_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
+    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoRule ctx cases := by
   unfold checkKuFactReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem inLog_rulesKept [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : RulesKept ctx cases := by
+theorem inLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoRule ctx cases := by
   unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem producer_rulesKept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+theorem producer_kept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     (hrec : StepRecordingSources refs) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : RulesKept ctx cases := by
+    (h : checkProducerReduction registry refs next ctx F = some cases) : Kept ctx cases := by
   unfold checkProducerReduction at h
   split at h
   · cases h
-    exact producerCases_rulesKept registry refs hrec F _
+    exact producerCases_kept registry refs hrec F _
   · cases h
 
-theorem producerAt_rulesKept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+theorem producerAt_kept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     (hrec : StepRecordingSources refs) {F : GFactPattern Sig} {slot : TimeMetaId}
     (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    RulesKept ctx cases := by
+    Kept ctx cases := by
   unfold checkProducerAtReduction at h
   split at h
   · cases h
-    exact producerCases_rulesKept registry refs hrec F _
+    exact producerCases_kept registry refs hrec F _
   · cases h
 
-theorem openExistsAction_rulesKept {φ : NNFFormula Sig}
-    (h : checkOpenExistsAction next ctx φ = some cases) : RulesKept ctx cases := by
+theorem openExistsAction_adds {φ : NNFFormula Sig}
+    (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoRule ctx cases := by
   unfold checkOpenExistsAction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem decomposeFormula_rulesKept {φ : NNFFormula Sig}
-    (h : checkDecomposeFormula next ctx φ = some cases) : RulesKept ctx cases := by
+theorem decomposeFormula_adds {φ : NNFFormula Sig}
+    (h : checkDecomposeFormula next ctx φ = some cases) : AddsNoRule ctx cases := by
   unfold checkDecomposeFormula at h
   repeat' split at h
   all_goals (try cases h)
-  · exact RulesKept.case (by simp)
-  · exact RulesKept.append (RulesKept.case (by simp)) (RulesKept.case (by simp))
+  · exact AddsNoRule.case (by simp)
+  · exact AddsNoRule.append (AddsNoRule.case (by simp)) (AddsNoRule.case (by simp))
 
-theorem stepActionEq_rulesKept {A₁ A₂ : GActionPattern Sig}
+theorem stepActionEq_adds {A₁ A₂ : GActionPattern Sig}
     (h : checkStepActionEqReduction registry next ctx A₁ A₂ = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkStepActionEqReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem rewriteObserved_rulesKept {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
+theorem rewriteObserved_adds {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkRewriteObservedReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem rewriteFact_rulesKept {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : RulesKept ctx cases := by
+theorem rewriteFact_adds {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
+    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsNoRule ctx cases := by
   unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem decomposeTermEq_rulesKept {l r : Sig.GTermPattern}
+theorem decomposeTermEq_adds {l r : Sig.GTermPattern}
     (h : checkDecomposeTermEqReduction registry next ctx l r = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkDecomposeTermEqReduction decomposeResolved at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem openExistsFormula_rulesKept {φ : NNFFormula Sig}
-    (h : checkOpenExistsFormula next ctx φ = some cases) : RulesKept ctx cases := by
+theorem openExistsFormula_adds {φ : NNFFormula Sig}
+    (h : checkOpenExistsFormula next ctx φ = some cases) : AddsNoRule ctx cases := by
   unfold checkOpenExistsFormula openExistsGeneral at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem chainUnique_rulesKept [RegistryEvidence registry] {A : GActionPattern Sig} {n : Sig.GTermPattern}
+theorem chainUnique_adds [RegistryEvidence registry] {A : GActionPattern Sig} {n : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)} {off : Nat}
     (h : checkChainUniqueReduction registry next ctx A n chain off = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkChainUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem instanceEq_rulesKept {s t : TimeMetaId}
-    (h : checkInstanceEqReduction registry next ctx s t = some cases) : RulesKept ctx cases := by
+theorem instanceEq_adds {s t : TimeMetaId}
+    (h : checkInstanceEqReduction registry next ctx s t = some cases) : AddsNoRule ctx cases := by
   unfold checkInstanceEqReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem nodeEq_rulesKept {s t : TimeMetaId}
-    (h : checkNodeEqReduction next ctx s t = some cases) : RulesKept ctx cases := by
+theorem nodeEq_adds {s t : TimeMetaId}
+    (h : checkNodeEqReduction next ctx s t = some cases) : AddsNoRule ctx cases := by
   unfold checkNodeEqReduction nodeEqBranches at h
   repeat' split at h
   all_goals (try cases h)
-  · exact RulesKept.case (by simp)
-  · exact RulesKept.nil
+  · exact AddsNoRule.case (by simp)
+  · exact AddsNoRule.nil
 
-theorem solvePremise_rulesKept [RegistryEvidence registry] {t : TimeMetaId} {l : Nat}
+theorem solvePremise_adds [RegistryEvidence registry] {t : TimeMetaId} {l : Nat}
     (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkSolvePremiseReduction at h
   repeat' split at h
   all_goals (try cases h)
-  · exact RulesKept.case (noRule_append.mpr ⟨noRule_stepRecord _ _ _, by simp⟩)
-  · exact solvePremiseBranches_rulesKept registry _ _ _
+  · exact AddsNoRule.case (noRule_append.mpr ⟨noRule_stepRecord _ _ _, by simp⟩)
+  · exact solvePremiseBranches_adds registry _ _ _
 
-theorem edgeUnique_rulesKept {e₁ e₂ : EdgePos}
-    (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) : RulesKept ctx cases := by
+theorem edgeUnique_adds {e₁ e₂ : EdgePos}
+    (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) : AddsNoRule ctx cases := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals first | exact RulesKept.nil | exact RulesKept.case (by simp)
+  all_goals first | exact AddsNoRule.nil | exact AddsNoRule.case (by simp)
 
-theorem solveAction_rulesKept [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
-    (h : checkSolveActionReduction registry next ctx s A = some cases) : RulesKept ctx cases := by
+theorem solveAction_adds [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
+    (h : checkSolveActionReduction registry next ctx s A = some cases) : AddsNoRule ctx cases := by
   unfold checkSolveActionReduction at h
   repeat' split at h
   all_goals (try cases h)
-  · exact nodeActionBranches_rulesKept registry _ _
-  · exact actionOriginBranches_rulesKept registry _ _
+  · exact nodeActionBranches_adds registry _ _
+  · exact actionOriginBranches_adds registry _ _
 
-theorem splitNotBefore_rulesKept {i j : TimeMetaId}
-    (h : checkSplitNotBeforeReduction next ctx i j = some cases) : RulesKept ctx cases := by
+theorem splitNotBefore_adds {i j : TimeMetaId}
+    (h : checkSplitNotBeforeReduction next ctx i j = some cases) : AddsNoRule ctx cases := by
   unfold checkSplitNotBeforeReduction at h
   split at h
   · cases h
-    exact RulesKept.append (RulesKept.case (by simp)) (RulesKept.case (by simp))
+    exact AddsNoRule.append (AddsNoRule.case (by simp)) (AddsNoRule.case (by simp))
   · cases h
 
-theorem kdSource_rulesKept [RegistryEvidence registry] {u : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkKdSourceReduction registry next ctx u s = some cases) : RulesKept ctx cases := by
+theorem kdSource_adds [RegistryEvidence registry] {u : Sig.GTermPattern} {s : TimeMetaId}
+    (h : checkKdSourceReduction registry next ctx u s = some cases) : AddsNoRule ctx cases := by
   unfold checkKdSourceReduction kdSourceBranch at h
   split at h
   · cases h
-    exact RulesKept.case (noRule_append.mpr ⟨noRule_append.mpr ⟨noRule_stepRecord _ _ _,
+    exact AddsNoRule.case (noRule_append.mpr ⟨noRule_append.mpr ⟨noRule_stepRecord _ _ _,
       by simp⟩, by simp⟩)
   · cases h
 
-theorem kdChainStep_rulesKept [RegistryEvidence registry] {t : Sig.GTermPattern} {c : TimeMetaId} {u : Sig.GTermPattern}
+theorem kdChainStep_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {c : TimeMetaId}
+    {u : Sig.GTermPattern}
     {s : TimeMetaId} (h : checkChainStepReduction registry next ctx t c u s = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkChainStepReduction at h
   split at h
   · cases h
     unfold chainStepBranches
-    refine RulesKept.append ?_ ?_
+    refine AddsNoRule.append ?_ ?_
     · split
-      · exact RulesKept.case (by simp)
-      · exact RulesKept.nil
-    · refine RulesKept.of_mem fun c hc => ?_
+      · exact AddsNoRule.case (by simp)
+      · exact AddsNoRule.nil
+    · refine AddsNoRule.of_mem fun c hc => ?_
       obtain ⟨lr, -, hlr⟩ := List.mem_filterMap.mp hc
       split at hlr
       · split at hlr
@@ -679,18 +744,19 @@ theorem kdChainStep_rulesKept [RegistryEvidence registry] {t : Sig.GTermPattern}
       · cases hlr
   · cases h
 
-theorem chainStep_rulesKept [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
+theorem chainStep_adds [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
+    {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkChainStepAtReduction at h
   repeat' split at h
   all_goals (try cases h)
   unfold chainStepAtBranches
-  refine RulesKept.append ?_ ?_
+  refine AddsNoRule.append ?_ ?_
   · split
-    · exact RulesKept.case (by simp)
-    · exact RulesKept.nil
-  · refine RulesKept.of_mem fun c hc => ?_
+    · exact AddsNoRule.case (by simp)
+    · exact AddsNoRule.nil
+  · refine AddsNoRule.of_mem fun c hc => ?_
     obtain ⟨lr, -, hlr⟩ := List.mem_flatMap.mp hc
     split at hlr
     · obtain ⟨⟨P, kd⟩, -, hP⟩ := List.mem_filterMap.mp hlr
@@ -709,126 +775,136 @@ theorem chainStep_rulesKept [RegistryEvidence registry] {s : TimeMetaId} {k : Na
       · cases hP
     · cases hlr
 
-theorem variants_rulesKept {l r : Sig.GTermPattern}
-    (h : checkVariantsReduction registry next ctx l r = some cases) : RulesKept ctx cases := by
+theorem variants_adds {l r : Sig.GTermPattern}
+    (h : checkVariantsReduction registry next ctx l r = some cases) : AddsNoRule ctx cases := by
   unfold checkVariantsReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  refine RulesKept.of_mem fun c hc => ?_
+  refine AddsNoRule.of_mem fun c hc => ?_
   obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
   refine ⟨_, rfl, ?_⟩
   simp only [noRule_append]
   refine ⟨⟨⟨by simp, by simp⟩, by simp⟩, noRule_ite (by simp) (by simp)⟩
 
-theorem irreducibleEq_rulesKept {l r p q : Sig.GTermPattern}
+theorem irreducibleEq_adds {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkIrreducibleEqReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (by simp)
+  all_goals exact AddsNoRule.case (by simp)
 
-theorem substitute_rulesKept {x : TermMetaId} {t : Sig.GTermPattern}
-    (h : checkSubstituteReduction registry next ctx x t = some cases) : RulesKept ctx cases := by
+theorem substitute_kept {x : TermMetaId} {t : Sig.GTermPattern}
+    (h : checkSubstituteReduction registry next ctx x t = some cases) : Kept ctx cases := by
   have hY : ∀ R s, Constraint.ruleAt R s ∈ ctx.map (Constraint.substitute registry.theory x t) →
       Constraint.ruleAt R s ∈ ctx := fun R s hm => by
     obtain ⟨c, hc, he⟩ := List.mem_map.mp hm
     rwa [Constraint.substitute_eq_ruleAt he] at hc
+  have hO : ∀ A s, Constraint.observed A s ∈ ctx → ∃ A', Constraint.observed A' s ∈
+      ctx.map (Constraint.substitute registry.theory x t) := fun A s hm => by
+    obtain ⟨A', hA'⟩ := Constraint.substitute_observed registry.theory x t A s
+    exact ⟨A', hA' ▸ List.mem_map_of_mem hm⟩
   unfold checkSubstituteReduction at h
   repeat' split at h
   all_goals (try cases h)
-  · exact RulesKept.of_sub fun c hc => by
+  · exact Kept.of_sub fun c hc => by
       rw [List.mem_singleton.mp hc]
-      exact ⟨[], _, rfl, noRule_nil, hY⟩
-  · exact RulesKept.of_sub fun c hc => by
+      exact ⟨[], _, rfl, noRule_nil, hY, hO⟩
+  · exact Kept.of_sub fun c hc => by
       rw [List.mem_singleton.mp hc]
-      exact ⟨_, _, rfl, by simp, hY⟩
+      exact ⟨_, _, rfl, by simp, hY, hO⟩
 
-theorem solveFor_rulesKept {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
-    (h : checkSolveForReduction registry next ctx l r x t = some cases) : RulesKept ctx cases := by
+theorem solveFor_kept {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
+    (h : checkSolveForReduction registry next ctx l r x t = some cases) : Kept ctx cases := by
   unfold checkSolveForReduction at h
   dsimp only at h
   split at h
   · cases h
-    exact RulesKept.of_sub fun c hc => by
+    exact Kept.of_sub fun c hc => by
       rw [List.mem_singleton.mp hc]
-      exact ⟨_, _, rfl, by simp, fun _ _ => ruleAt_mem_filter⟩
+      exact ⟨_, _, rfl, by simp, fun _ _ => ruleAt_mem_filter,
+        fun _ _ => observed_mem_filter fun _ _ => by simp [isEquationOf, Constraint.observed,
+          Constraint.eqTerm]⟩
   · cases h
 
-theorem defVariants_rulesKept {x : TermMetaId} {t : Sig.GTermPattern}
-    (h : checkDefVariantsReduction registry next ctx x t = some cases) : RulesKept ctx cases := by
+theorem defVariants_kept {x : TermMetaId} {t : Sig.GTermPattern}
+    (h : checkDefVariantsReduction registry next ctx x t = some cases) : Kept ctx cases := by
   unfold checkDefVariantsReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  refine RulesKept.of_sub fun c hc => ?_
+  refine Kept.of_sub fun c hc => ?_
   obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
-  refine ⟨_, _, rfl, by simp, fun _ _ => ruleAt_mem_filter⟩
+  refine ⟨_, _, rfl, by simp, fun _ _ => ruleAt_mem_filter,
+    fun _ _ => observed_mem_filter fun _ _ => by simp [isEquationOf, Constraint.observed,
+      Constraint.eqTerm]⟩
 
-theorem sortVariants_rulesKept {c : GTermCondition Sig.toGTermSignature}
-    (h : checkSortVariantsReduction registry next ctx c = some cases) : RulesKept ctx cases := by
+theorem sortVariants_kept {c : GTermCondition Sig.toGTermSignature}
+    (h : checkSortVariantsReduction registry next ctx c = some cases) : Kept ctx cases := by
   unfold checkSortVariantsReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  refine RulesKept.of_sub fun c hc => ?_
+  refine Kept.of_sub fun c hc => ?_
   obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
-  refine ⟨_, _, rfl, by simp, fun _ _ => ruleAt_mem_filter⟩
+  refine ⟨_, _, rfl, by simp, fun _ _ => ruleAt_mem_filter,
+    fun _ _ => observed_mem_filter fun _ _ => by simp [Constraint.observed]⟩
 
-theorem normalize_rulesKept {p q : Sig.GTermPattern}
-    (h : checkNormalizeReduction registry next ctx p q = some cases) : RulesKept ctx cases := by
+theorem normalize_kept {p q : Sig.GTermPattern}
+    (h : checkNormalizeReduction registry next ctx p q = some cases) : Kept ctx cases := by
   unfold checkNormalizeReduction at h
   dsimp only at h
   split at h
   · cases h
-    exact RulesKept.of_sub fun c hc => by
+    exact Kept.of_sub fun c hc => by
       rw [List.mem_singleton.mp hc]
-      refine ⟨[], _, rfl, noRule_nil, fun R s hm => ?_⟩
+      refine ⟨[], _, rfl, noRule_nil, fun R s hm => ?_, fun A s hm =>
+        ⟨A.replaceP p q, List.mem_map.mpr ⟨_, hm, rfl⟩⟩⟩
       obtain ⟨d, hd, he⟩ := List.mem_map.mp hm
       rwa [Constraint.replaceP_eq_ruleAt he] at hd
   · cases h
 
-theorem kuImplicit_rulesKept {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
+theorem kuImplicit_adds {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {j : TimeMetaId}
     (h : checkKuImplicitReduction registry transparent next ctx t j = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkKuImplicitReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (noRule_kuImplicitAdded _ _ _ _)
+  all_goals exact AddsNoRule.case (noRule_kuImplicitAdded _ _ _ _)
 
-theorem kuUnion_rulesKept {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
+theorem kuUnion_adds {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkKuUnionReduction at h
   repeat' split at h
   all_goals (try cases h)
-  all_goals exact RulesKept.case (noRule_kuImplicitAdded _ _ _ _)
+  all_goals exact AddsNoRule.case (noRule_kuImplicitAdded _ _ _ _)
 
-theorem kuUnique_rulesKept {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
+theorem kuUnique_adds {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkKuUniqueReduction at h
   split at h
   · cases h
-    exact RulesKept.case (by simp)
+    exact AddsNoRule.case (by simp)
   · cases h
 
-theorem kdUnique_rulesKept {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
+theorem kdUnique_adds {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdUniqueReduction registry enabled next ctx t i j = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkKdUniqueReduction at h
   split at h
   · cases h
-    exact RulesKept.case (by simp)
+    exact AddsNoRule.case (by simp)
   · cases h
 
-theorem kdBeforeKu_rulesKept {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
+theorem kdBeforeKu_adds {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKdBeforeKuReduction registry enabled heads next ctx t i j = some cases) :
-    RulesKept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  all_goals exact RulesKept.case (noRule_cons.mpr ⟨by simp, noRule_coerceAtSlot _ _ _ _⟩)
+  all_goals exact AddsNoRule.case (noRule_cons.mpr ⟨by simp, noRule_coerceAtSlot _ _ _ _⟩)
 
 /-- **The cases of a source table record only constructions loosely**: every leaf of the plan of
 every entry, which a case renames into the using context, records only constructions loosely
@@ -865,114 +941,135 @@ end Checkers
 
 /-! ## Every reduction keeps the context's rules -/
 
-/-- **Every case of a reduction records loosely only the context's steps and constructions**,
-where the sources record exactly the steps of their derivations. -/
-theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+/-- **Every case of a reduction keeps the steps the context records loosely and its
+observations, and records loosely no step but a construction**, where the sources record exactly
+the steps of their derivations. -/
+theorem checkReductionFrom_kept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrec : StepRecordingSources refs) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFrom registry refs next ctx r = some cases) : RulesKept ctx cases := by
+    (h : checkReductionFrom registry refs next ctx r = some cases) : Kept ctx cases := by
   cases r with
-  | producer F => exact producer_rulesKept registry refs hrec h
-  | consumes A L off => exact consumes_rulesKept registry h
-  | actionOrigin A => exact actionOrigin_rulesKept registry h
-  | freshUnique n => exact freshUnique_rulesKept registry h
-  | openExistsAction φ => exact openExistsAction_rulesKept h
-  | decomposeFormula φ => exact decomposeFormula_rulesKept h
-  | stepActionEq A₁ A₂ => exact stepActionEq_rulesKept registry h
-  | rewriteObserved A src dst => exact rewriteObserved_rulesKept h
-  | rewriteFact F src dst => exact rewriteFact_rulesKept h
-  | decomposeTermEq l r => exact decomposeTermEq_rulesKept registry h
-  | openExistsFormula φ => exact openExistsFormula_rulesKept h
-  | chainUnique A n chain off => exact chainUnique_rulesKept registry h
-  | actionOriginAt A slot => exact actionOriginAt_rulesKept registry h
-  | splitEq a b => exact splitEq_rulesKept h
-  | consumerCollide n chain off => exact consumerCollide_rulesKept registry h
-  | splitAtoms l r => exact splitAtoms_rulesKept registry h
-  | conclusionEq F G s t => exact conclusionEq_rulesKept h
-  | instantiate φ σ ρ => exact instantiate_rulesKept registry h
-  | openExistsMsg φ => exact openExistsMsg_rulesKept h
-  | kuLog t s => exact kuLog_rulesKept registry h
-  | kuFact t j => exact kuFact_rulesKept registry h
-  | inLog t s => exact inLog_rulesKept registry h
+  | producer F => exact producer_kept registry refs hrec h
+  | producerAt F slot => exact producerAt_kept registry refs hrec h
+  | substitute x t => exact substitute_kept registry h
+  | solveFor l r x t => exact solveFor_kept registry h
+  | defVariants x t => exact defVariants_kept registry h
+  | sortVariants c => exact sortVariants_kept registry h
+  | normalize p q => exact normalize_kept registry h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
-  | producerAt F slot => exact producerAt_rulesKept registry refs hrec h
-  | instanceEq s t => exact instanceEq_rulesKept registry h
-  | splitNotBefore i j => exact splitNotBefore_rulesKept h
-  | kdSource u s => exact kdSource_rulesKept registry h
-  | kdChainStep t c u s => exact kdChainStep_rulesKept registry h
-  | nodeEq s t => exact nodeEq_rulesKept h
-  | solvePremise t l => exact solvePremise_rulesKept registry h
-  | edgeUnique e₁ e₂ => exact edgeUnique_rulesKept h
-  | solveAction s A => exact solveAction_rulesKept registry h
-  | variants l r => exact variants_rulesKept registry h
-  | irreducibleEq l r p q => exact irreducibleEq_rulesKept registry h
-  | substitute x t => exact substitute_rulesKept registry h
-  | solveFor l r x t => exact solveFor_rulesKept registry h
-  | defVariants x t => exact defVariants_rulesKept registry h
-  | sortVariants c => exact sortVariants_rulesKept registry h
-  | normalize p q => exact normalize_rulesKept registry h
-  | chainStep s k t l => exact chainStep_rulesKept registry h
+  | consumes A L off => exact Kept.of_adds (consumes_adds registry h)
+  | actionOrigin A => exact Kept.of_adds (actionOrigin_adds registry h)
+  | freshUnique n => exact Kept.of_adds (freshUnique_adds registry h)
+  | openExistsAction φ => exact Kept.of_adds (openExistsAction_adds h)
+  | decomposeFormula φ => exact Kept.of_adds (decomposeFormula_adds h)
+  | stepActionEq A₁ A₂ => exact Kept.of_adds (stepActionEq_adds registry h)
+  | rewriteObserved A src dst => exact Kept.of_adds (rewriteObserved_adds h)
+  | rewriteFact F src dst => exact Kept.of_adds (rewriteFact_adds h)
+  | decomposeTermEq l r => exact Kept.of_adds (decomposeTermEq_adds registry h)
+  | openExistsFormula φ => exact Kept.of_adds (openExistsFormula_adds h)
+  | chainUnique A n chain off => exact Kept.of_adds (chainUnique_adds registry h)
+  | actionOriginAt A slot => exact Kept.of_adds (actionOriginAt_adds registry h)
+  | splitEq a b => exact Kept.of_adds (splitEq_adds h)
+  | consumerCollide n chain off => exact Kept.of_adds (consumerCollide_adds registry h)
+  | splitAtoms l r => exact Kept.of_adds (splitAtoms_adds registry h)
+  | conclusionEq F G s t => exact Kept.of_adds (conclusionEq_adds h)
+  | instantiate φ σ ρ => exact Kept.of_adds (instantiate_adds registry h)
+  | openExistsMsg φ => exact Kept.of_adds (openExistsMsg_adds h)
+  | kuLog t s => exact Kept.of_adds (kuLog_adds registry h)
+  | kuFact t j => exact Kept.of_adds (kuFact_adds registry h)
+  | inLog t s => exact Kept.of_adds (inLog_adds registry h)
+  | instanceEq s t => exact Kept.of_adds (instanceEq_adds registry h)
+  | splitNotBefore i j => exact Kept.of_adds (splitNotBefore_adds h)
+  | kdSource u s => exact Kept.of_adds (kdSource_adds registry h)
+  | kdChainStep t c u s => exact Kept.of_adds (kdChainStep_adds registry h)
+  | nodeEq s t => exact Kept.of_adds (nodeEq_adds h)
+  | solvePremise t l => exact Kept.of_adds (solvePremise_adds registry h)
+  | edgeUnique e₁ e₂ => exact Kept.of_adds (edgeUnique_adds h)
+  | solveAction s A => exact Kept.of_adds (solveAction_adds registry h)
+  | variants l r => exact Kept.of_adds (variants_adds registry h)
+  | irreducibleEq l r p q => exact Kept.of_adds (irreducibleEq_adds registry h)
+  | chainStep s k t l => exact Kept.of_adds (chainStep_adds registry h)
 
 /-- **Every case of a reduction over the traces the criteria keep records loosely only the
 context's steps and constructions**, where the sources record exactly the steps of their
-derivations and the source table's leaves record only constructions loosely. -/
-theorem checkReductionFromR_rulesKept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+derivations and the source table's leaves record only constructions loosely; and **it keeps the
+context's observations, and observes an action at every step it records loosely**, where the
+criteria's data has no source table. -/
+theorem checkReductionFromR_kept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
     (hrec : StepRecordingSources refs) (ht : TableLooseSteps D.table) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (h : checkReductionFromR registry refs D next ctx r = some cases) : RulesKept ctx cases := by
+    (h : checkReductionFromR registry refs D next ctx r = some cases) :
+    RulesKept ctx cases ∧ (D.table = [] → Kept ctx cases) := by
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
       cases hi : checkKuImplicitReduction registry D.transparent next ctx t j with
       | none =>
           rw [hi] at h
-          exact kuUnion_rulesKept registry h
+          have := Kept.of_adds (kuUnion_adds registry h)
+          exact ⟨this.rulesKept, fun _ => this⟩
       | some x =>
           rw [hi] at h
           cases h
-          exact kuImplicit_rulesKept registry hi
-  | kuUnique t i j => exact kuUnique_rulesKept registry h
-  | kdUnique t i j => exact kdUnique_rulesKept registry h
-  | kdBeforeKu t i j => exact kdBeforeKu_rulesKept registry h
+          have := Kept.of_adds (kuImplicit_adds registry hi)
+          exact ⟨this.rulesKept, fun _ => this⟩
+  | kuUnique t i j =>
+      have := Kept.of_adds (kuUnique_adds registry h)
+      exact ⟨this.rulesKept, fun _ => this⟩
+  | kdUnique t i j =>
+      have := Kept.of_adds (kdUnique_adds registry h)
+      exact ⟨this.rulesKept, fun _ => this⟩
+  | kdBeforeKu t i j =>
+      have := Kept.of_adds (kdBeforeKu_adds registry h)
+      exact ⟨this.rulesKept, fun _ => this⟩
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with
       | none =>
           rw [hi] at h
-          exact solveAction_rulesKept registry h
+          have := Kept.of_adds (solveAction_adds registry h)
+          exact ⟨this.rulesKept, fun _ => this⟩
       | some x =>
           rw [hi] at h
           cases h
-          exact tableSolveActionCases?_rulesKept registry ht hi
+          refine ⟨tableSolveActionCases?_rulesKept registry ht hi, fun hD => ?_⟩
+          simp [hD, tableSolveActionCases?] at hi
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_rulesKept registry refs hrec h
+      have := checkReductionFrom_kept registry refs hrec h
+      exact ⟨this.rulesKept, fun _ => this⟩
 
 /-! ## The leaves the search reaches -/
 
 /-- **The steps the leaves of the search record loosely are constructions** (`LooseSteps`): the
 rule of every `ruleAt` of a leaf, with no node, is `ku_f` of a symbol, where the seed's are, the
 sources record exactly the steps of their derivations (`StepRecordingSources`), and the source
-table's leaves record only constructions loosely.  Every move the search takes is checked
-(`mem_acceptedMoves_pruned`), and every case of a checked reduction adds no step loosely but a
-source case's building step, which is a construction (`checkReductionFromR_rulesKept`). -/
+table's leaves record only constructions loosely.  And **the leaf observes an action at each of
+them** (`LooseObserved`), the `KU` the construction logs, where the seed does and the criteria's
+data has no source table.  Every move the search takes is checked (`mem_acceptedMoves_pruned`),
+and every case of a checked reduction adds no step loosely but a source case's building step,
+which is a construction and comes with its `KU` (`checkReductionFromR_kept`). -/
 theorem SearchReachable.looseSteps {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hseed : LooseSteps ctx₀) (hrec : StepRecordingSources refs) (ht : TableLooseSteps D.table)
-    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : LooseSteps l.ctx := by
+    (hobs : D.table = [] → LooseObserved ctx₀)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
+    LooseSteps l.ctx ∧ (D.table = [] → LooseObserved l.ctx) := by
   induction hl with
-  | root => exact hseed
+  | root => exact ⟨hseed, hobs⟩
   | step _ _ hhead hk ih =>
       rename_i l r cases k c
       have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
       have hc := List.mem_of_getElem? hk
       rcases hm with hm | hm
       · obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-        exact ih.of_rulesKept (checkReductionFromR_rulesKept registry refs D hrec ht hcs)
-          (List.mem_of_mem_filter hc)
+        have hc := List.mem_of_mem_filter hc
+        have hk := checkReductionFromR_kept registry refs D hrec ht hcs
+        exact ⟨ih.1.of_rulesKept hk.1 hc, fun hD => (ih.2 hD).of_kept (hk.2 hD) hc⟩
       · obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-        exact ih.of_rulesKept (checkReductionFrom_rulesKept registry refs hrec hcs)
-          (List.mem_of_mem_filter hc)
+        have hc := List.mem_of_mem_filter hc
+        have hk := checkReductionFrom_kept registry refs hrec hcs
+        exact ⟨ih.1.of_rulesKept hk.rulesKept hc, fun hD => (ih.2 hD).of_kept hk hc⟩
 
 end Tamalean.Core.Refutation.Search
