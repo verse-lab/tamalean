@@ -657,9 +657,11 @@ symbols, pairing, and destructor equations only, such as those of `hashing`,
 four built-in ones: pairing on the transparent heads `heads`, fresh names (`fresh`), both
 merges, and deconstruction before construction (`order`), without union elements and without
 normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their data, as
-`RedundancyCriteria.checkerData` reads it off them, and the search does not substitute
-definitions as soon as it has them (`CriteriaData.eagerSubstitution`), which only the
-equational builtins switch on.
+`RedundancyCriteria.checkerData` reads it off them (`SolvedCheckFragment.of_builtin`), with a
+source table or not; the fields below are what the statements read of it, and the search does
+not substitute definitions as soon as it has them (`CriteriaData.eagerSubstitution`), which only
+the equational builtins switch on.  The gaps on forbidden patterns take `D`'s to be the
+criteria's.
 
 The model's sources and the lemma are not stated here.  The sources are the derived default
 sources, or the raw sources with a source table in `D`.  The lemma is bridgeable and does not
