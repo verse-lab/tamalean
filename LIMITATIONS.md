@@ -2358,10 +2358,10 @@ The trace built from a solved leaf (`SolvedGaps`):
 | `stepLocal` | the built-in criteria hold on each of its steps | no model known |
 | `pairwise` | the built-in criteria hold between its steps, where the sources record their steps | no model known (MinimalPSK's nonce secrecy without its escape and `executable` negated, before the sources recorded their steps: `Test/Search/SolvedCheck.lean`) |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false: the leaf keeps a universal whose `∀y` is not decided, as `b` is bound after `y` (a time point an equality guards is decided: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
+| `formulas` | the witness evaluator finds the leaf's formulas true on it | no model known (`Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false, before the evaluator guarded a variable through one bound after it: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
 | `steps` | the leaf's other constraints hold on it | no model known |
-| `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas`, and `All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i`, false: `∃x` is not decided, as `y` is bound after `x` |
+| `violates` | the witness evaluator finds the lemma's negation true on it | no model known (as `formulas`, and `All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i`, false, before the same change) |
 
 An open leaf that fails the solved check (`ProgressGaps`), by the way it fails:
 a move answers it, a closer of the search closes it, or no open leaf fails so
