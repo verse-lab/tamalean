@@ -2246,8 +2246,11 @@ Limitations:
     whose attack `certify` prints, and the xor pair-gap model); where they do
     not, the leaf is not solved (classes and instances; stuck);
   - two rules at two slots that the context's equalities identify through a
-    third slot only: the rule-mismatch closer reads one equality (classes and
-    instances; stuck);
+    third slot only, where one of the two steps is recorded loosely (a source
+    case's construction step): the rule-mismatch closer reads one equality, and
+    `nodeEq`, which closes two nodes of different rules at one class with no
+    case and which the search takes with the eager moves, reads nodes (classes
+    and instances; stuck);
   - a `KD` of a message variable that nothing constrains, a name of the
     attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
     forbids the chain from a message variable. Where a step of the leaf
@@ -2343,9 +2346,11 @@ documentation: that the driver `goGreedyMin` follows `SearchReachable` until
 its fuel ends, and that the steps that cost no fuel come in finite runs.
 Proved instead of assumed: the construction runs on a solved leaf; a negated
 equality of two slots of one class, a slot between two that no step lies
-between, and a negated ordering the context refutes are closed; no condition
-fails for the lack of a certificate; and no fact is solved only by a case
-without a derivation where every case of the certificate has one. Under a
+between, and a negated ordering the context refutes are closed; two rules at
+one class of slots that the leaf records as nodes have a move (`nodeEq`, from
+the eager collision moves); no condition fails for the lack of a certificate;
+and no fact is solved only by a case without a derivation where every case of
+the certificate has one. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2374,7 +2379,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `disequation` | closed by `openContra` | no model known |
 | `sort` | closed by `sortedClash` or `sortConflict` | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
-| `twoRules` | a move: `nodeEq`, which the search does not propose | no model known |
+| `twoRulesLoose` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
 | `twoInstances` | a move: the eager `nodeEq` | no model known |
 | `cycle` | closed by `cyclicOrder` | no model known |
 | `notBefore` | a move for an undecided negated ordering: its split | no model known |
