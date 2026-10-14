@@ -5,7 +5,8 @@ import Tamalean.Examples.Minimal.ExampleTraces
 
 Unit tests of the formula evaluator (`TraceEval.evalG`) and of the witness check, on the labels
 of MinimalPSK's 17-step happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
-quantifiers decided through action guards and equality guards, a formula the trace does not
+quantifiers decided through action guards and equality guards, through variables and time points
+bound after them too, a formula the trace does not
 satisfy (`some false`), formulas outside the decided fragment (`none`), and witnesses that fail
 the check.  Then `witness` on the happy path, and its messages on witnesses that fail.
 `certify` on the goals a witness proves is tested in
@@ -26,6 +27,8 @@ private abbrev ev (φ : TraceFormula protocolSig) : Option Bool :=
   evalG registry.theory L (φ.toNNF true) (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV
 
 private abbrev x : TermMetaId := ⟨0⟩
+private abbrev y : TermMetaId := ⟨1⟩
+private abbrev z : TermMetaId := ⟨2⟩
 private abbrev i : TimeMetaId := ⟨0⟩
 private abbrev j : TimeMetaId := ⟨1⟩
 private abbrev cA : protocolSig.GTermPattern := .concrete (.const "A")
@@ -76,6 +79,30 @@ example : ev (.exT ⟨2⟩ (.exT j (.exT i (.and (.and (.action (.ProtoAction .F
 example : ev (.allT i (.allT j (.imp (.and (.action (.ProtoAction .Finish []) i) (.tEq j i))
     (.action (.ProtoAction .Finish []) j)))) = some true := by decide +kernel
 
+/-- A message variable guarded by an equality with one bound after it, which an action guards:
+`∃ x y. (∃ #i. Honest(y) @ #i) ∧ x = y ∧ x = 'B'`. -/
+example : ev (.exM .msg x (.exM .msg y (.and (.and (.exT i (.action (.ProtoAction .Honest
+    [.metaVar y]) i)) (.mEq (.metaVar x) (.metaVar y))) (.mEq (.metaVar x) cB)))) = some true := by
+  decide +kernel
+
+/-- The same in the other orientation, `y = x`. -/
+example : ev (.exM .msg x (.exM .msg y (.and (.and (.exT i (.action (.ProtoAction .Honest
+    [.metaVar y]) i)) (.mEq (.metaVar y) (.metaVar x))) (.mEq (.metaVar x) cB)))) = some true := by
+  decide +kernel
+
+/-- Through a pair, and a chain of equalities: `∃ x y z. (∃ #i. Honest(z) @ #i) ∧ y = z ∧
+x = <y, 'B'> ∧ x = <'A', 'B'>`. -/
+example : ev (.exM .msg x (.exM .msg y (.exM .msg z (.and (.and (.and (.exT i (.action
+    (.ProtoAction .Honest [.metaVar z]) i)) (.mEq (.metaVar y) (.metaVar z)))
+    (.mEq (.metaVar x) (.func .pair [.metaVar y, cB]))) (.mEq (.metaVar x)
+      (.func .pair [cA, cB])))))) = some true := by decide +kernel
+
+/-- A universal guarded through a variable bound after it: `∀ x y #i. Honest(y) @ #i ∧ x = y ⇒
+x = 'A' ∨ x = 'B'`. -/
+example : ev (.allM .msg x (.allM .msg y (.allT i (.imp (.and (.action (.ProtoAction .Honest
+    [.metaVar y]) i) (.mEq (.metaVar x) (.metaVar y)))
+    (.or (.mEq (.metaVar x) cA) (.mEq (.metaVar x) cB)))))) = some true := by decide +kernel
+
 /-! ## Decided, false: the formula fails on this trace -/
 
 /-- Nobody is revealed. -/
@@ -95,6 +122,18 @@ example : ev (.allM .msg x (.allT i (.imp (.action (.ProtoAction .Honest [.metaV
 example : ev (.exT i (.exT j (.and (.and (.action (.ProtoAction .Finish []) i) (.tEq j i))
     (.neg (.action (.ProtoAction .Finish []) j))))) = some false := by decide +kernel
 
+/-- An honest agent is revealed: `∃ x y. (∃ #i. Honest(y) @ #i) ∧ x = y ∧ ∃ #j. Reveal(x) @ #j`
+is false, with `x` guarded through `y`. -/
+example : ev (.exM .msg x (.exM .msg y (.and (.and (.exT i (.action (.ProtoAction .Honest
+    [.metaVar y]) i)) (.mEq (.metaVar x) (.metaVar y)))
+    (.exT j (.action (.ProtoAction .Reveal [.metaVar x]) j))))) = some false := by decide +kernel
+
+/-- No value differs from every honest agent: `∀ x y #j. ¬ Honest(y) @ #j ∨ x ≠ y` is false, with
+`x` guarded through `y` in the premise. -/
+example : ev (.allM .msg x (.allM .msg y (.allT j (.or (.neg (.action (.ProtoAction .Honest
+    [.metaVar y]) j)) (.neg (.mEq (.metaVar x) (.metaVar y))))))) = some false := by
+  decide +kernel
+
 /-! ## Not decided: outside the fragment -/
 
 /-- An unguarded message quantifier. -/
@@ -111,9 +150,14 @@ example : ev (.exT i (.exT j (.tEq i j))) = none := by decide +kernel
 example : ev (.exT i (.and (.action (.ProtoAction .Finish []) i) (.exT j (.tLt j i)))) = none := by
   decide +kernel
 
-/-- An equality whose other side is not fixed: it mentions a variable bound after `x`. -/
-example : ev (.exM .msg x (.exM .msg ⟨1⟩ (.mEq (.metaVar x) (.metaVar ⟨1⟩)))) = none := by
+/-- An equality of two message variables neither of which is guarded guards neither:
+`∃ x y. x = y`. -/
+example : ev (.exM .msg x (.exM .msg y (.mEq (.metaVar x) (.metaVar y)))) = none := by
   decide +kernel
+
+/-- Nor does a cycle of equalities: `∃ x y. x = y ∧ y = x`. -/
+example : ev (.exM .msg x (.exM .msg y (.and (.mEq (.metaVar x) (.metaVar y))
+    (.mEq (.metaVar y) (.metaVar x))))) = none := by decide +kernel
 
 /-! ## The witness check -/
 
@@ -169,6 +213,14 @@ error: witness: the trace is no witness: the formula is outside the fragment the
 -/
 #guard_msgs in
 example : TraceFormula.Sat registry (.allT i (.action (.ProtoAction .Finish []) i)) := by
+  witness happyRun
+
+/--
+error: witness: the trace is no witness: the formula is outside the fragment the evaluator decides: the quantifier ∃?0 of (∃?0. (∃?1. ?0 = ?1)) is not decided: ?0 has no guard, an action of its body in which it occurs where normalization keeps it (not under a theory symbol), or an equation whose other side is fixed further out or guarded in turn
+-/
+#guard_msgs in
+example : TraceFormula.Sat registry
+    (.exM .msg x (.exM .msg y (.mEq (.metaVar x) (.metaVar y)))) := by
   witness happyRun
 
 /--

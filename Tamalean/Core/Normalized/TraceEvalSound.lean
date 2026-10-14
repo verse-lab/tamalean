@@ -12,7 +12,9 @@ facts behind it:
   guarded formula holds (or fails) at a normalized value of its variable, that value is among the
   candidates.  The variable sits at an argument-wise position of its guard, and normalization
   commutes with the symbols on the path to it (`GTheory.argwise_sound`), so the normal form of the
-  guard has the value itself at that position (`termAt?_argwisePath`);
+  guard has the value itself at that position (`termAt?_argwisePath`).  A guard that reads a
+  variable `y` bound inside runs through `y`'s own guards, which do not read `y` or the guarded
+  variable, so they admit `y`'s value whatever the quantifier gives it (`mem_cands_subst`);
 * **the time candidates are complete** (`admits_of_posTimeGuards`, `admits_of_negTimeGuards`):
   when a time-guarded formula holds (or fails), a guard admits its time point's position: an
   action the positions of the trace, an equality the position of the other time point.  A guard
@@ -209,20 +211,59 @@ theorem mem_cands_eqGuard (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : TermM
           · simp [hpa, hpb, hfa] at hg
       | none => simp [hpa, hpb] at hg
 
+/-- A guard admits the same values under two valuations that agree on the variables it reads. -/
+theorem Guard.cands_congr (T : GTheory Sig) (L : Labels Sig) :
+    ∀ (g : Guard Sig) (tv tv' : Sig.TermValuation), (∀ z, g.reads z = true → tv z = tv' z) →
+      g.cands T L tv = g.cands T L tv'
+  | .action _ _, _, _, _ => rfl
+  | .eq p s, tv, tv', h => by
+      simp only [Guard.cands]
+      rw [GTermPattern.eval_congr s fun z hz => h z (by simp [Guard.reads, hz])]
+  | .through y hg g, tv, tv', h => by
+      simp only [Guard.cands]
+      rw [Guard.cands_congr T L hg tv tv' fun z hz => h z (by simp [Guard.reads, hz])]
+      congr 1
+      funext c
+      refine Guard.cands_congr T L g _ _ fun z hz => ?_
+      by_cases hzy : z = y
+      · simp [TermValuation.set, hzy]
+      · simp only [TermValuation.set, hzy, ↓reduceIte]
+        exact h z (by simp [Guard.reads, hz, Ne.symm hzy])
+
+/-- **Through a variable bound inside**: when the guards `gs` admit `v` with `y` at `c`, and the
+guards `hs` of `y` admit `c`, then `gs` with `y` at each value `hs` admits admit `v`. -/
+theorem mem_cands_subst (T : GTheory Sig) (L : Labels Sig) {y : TermMetaId}
+    {hs gs : List (Guard Sig)} {tv : Sig.TermValuation} {c v : Sig.GTerm}
+    (hv : v ∈ gs.flatMap (Guard.cands T L (tv.set y c)))
+    (hc : c ∈ hs.flatMap (Guard.cands T L tv)) :
+    v ∈ (Guard.subst y hs gs).flatMap (Guard.cands T L tv) := by
+  obtain ⟨g, hg, hvg⟩ := List.mem_flatMap.mp hv
+  obtain ⟨h, hh, hch⟩ := List.mem_flatMap.mp hc
+  simp only [Guard.subst, List.flatMap_assoc, List.mem_flatMap]
+  refine ⟨g, hg, ?_⟩
+  by_cases hr : g.reads y = true
+  · refine ⟨.through y h g, by simp [Guard.substOne, hr, hh], ?_⟩
+    simp only [Guard.cands, List.mem_flatMap]
+    exact ⟨c, hch, hvg⟩
+  · refine ⟨g, by simp [Guard.substOne, hr], ?_⟩
+    rwa [Guard.cands_congr T L g tv (tv.set y c) fun z hz => by
+      have hzy : z ≠ y := fun e => hr (e ▸ hz)
+      simp [TermValuation.set, hzy]]
+
 /-- **Completeness of the candidates for `∃`**: when `φ` holds at a normalized value of `x`, the
 value is admitted by one of the guards `posGuards` finds. -/
-theorem mem_cands_of_posGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : TermMetaId) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) (gs : List (Guard Sig))
+theorem mem_cands_of_posGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) :
+    ∀ (φ : NNFFormula Sig) (x : TermMetaId) (bound : List TermMetaId) (gs : List (Guard Sig))
       (tv tv₀ : Sig.TermValuation) (iv : TimeValuation),
       posGuards T x bound φ = some gs → (∀ z, z ∉ bound → z ≠ x → tv z = tv₀ z) →
       T.normTerm (tv x) = tv x → φ.evalT T dt tv iv →
       tv x ∈ gs.flatMap (Guard.cands T (labelsOf dt) tv₀) := by
   intro φ
   induction φ with
-  | tt => intro bound gs tv tv₀ iv hg; simp [posGuards] at hg
-  | ff => intro bound gs tv tv₀ iv _ _ _ h; exact absurd h (by simp [NNFFormula.evalT])
+  | tt => intro x bound gs tv tv₀ iv hg; simp [posGuards] at hg
+  | ff => intro x bound gs tv tv₀ iv _ _ _ h; exact absurd h (by simp [NNFFormula.evalT])
   | atom pos a =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       cases pos <;> cases a <;> simp only [posGuards, reduceCtorEq] at hg
       case true.action A i =>
         obtain ⟨π, hπ, rfl⟩ := Option.map_eq_some_iff.mp hg
@@ -230,52 +271,72 @@ theorem mem_cands_of_posGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : 
       case true.mEq a b =>
         exact mem_cands_eqGuard T dt x bound tv tv₀ a b gs hg hagree hx h
   | and a b iha ihb =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       rcases preferGuards_eq hg with hg | hg
-      · exact iha bound gs tv tv₀ iv hg hagree hx h.1
-      · exact ihb bound gs tv tv₀ iv hg hagree hx h.2
+      · exact iha x bound gs tv tv₀ iv hg hagree hx h.1
+      · exact ihb x bound gs tv tv₀ iv hg hagree hx h.2
   | or a b iha ihb =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       simp only [posGuards, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
         Option.some.injEq] at hg
       obtain ⟨ga, hga, gb, hgb, rfl⟩ := hg
       rw [List.flatMap_append, List.mem_append]
       rcases h with h | h
-      · exact Or.inl (iha bound ga tv tv₀ iv hga hagree hx h)
-      · exact Or.inr (ihb bound gb tv tv₀ iv hgb hagree hx h)
-  | allM s y body ih => intro bound gs tv tv₀ iv hg; simp [posGuards] at hg
+      · exact Or.inl (iha x bound ga tv tv₀ iv hga hagree hx h)
+      · exact Or.inr (ihb x bound gb tv tv₀ iv hgb hagree hx h)
+  | allM s y body ih => intro x bound gs tv tv₀ iv hg; simp [posGuards] at hg
   | exM s y body ih =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       simp only [posGuards] at hg
       split_ifs at hg with hyx
       obtain ⟨t, -, ht⟩ := h
       have hset : (tv.set y (T.normTerm t)) x = tv x := by
         simp [TermValuation.set, Ne.symm hyx]
       rw [← hset]
-      refine ih (y :: bound) gs _ tv₀ iv hg (fun z hz hzx => ?_) (by rw [hset]; exact hx) ht
-      have hzy : z ≠ y := fun e => hz (by simp [e])
-      simp only [TermValuation.set, hzy, ↓reduceIte]
-      exact hagree z (fun hm => hz (List.mem_cons_of_mem _ hm)) hzx
-  | allT i body ih => intro bound gs tv tv₀ iv hg; simp [posGuards] at hg
+      split at hg
+      · rename_i gs' hgs'
+        simp only [Option.some.injEq] at hg; subst hg
+        refine ih x (y :: bound) gs' _ tv₀ iv hgs' (fun z hz hzx => ?_) (by rw [hset]; exact hx)
+          ht
+        have hzy : z ≠ y := fun e => hz (by simp [e])
+        simp only [TermValuation.set, hzy, ↓reduceIte]
+        exact hagree z (fun hm => hz (List.mem_cons_of_mem _ hm)) hzx
+      · -- through `y`: `x`'s guards with `y` at its value, and `y`'s guards without `x`
+        simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+          Option.some.injEq] at hg
+        obtain ⟨ga, hga, hs, hhs, rfl⟩ := hg
+        have hxa := ih x bound ga _ (tv₀.set y (T.normTerm t)) iv hga (fun z hz hzx => by
+            by_cases hzy : z = y
+            · simp [TermValuation.set, hzy]
+            · simp only [TermValuation.set, hzy, ↓reduceIte]
+              exact hagree z hz hzx)
+          (by rw [hset]; exact hx) ht
+        have hyh := ih y (x :: bound) hs _ tv₀ iv hhs (fun z hz hzy => by
+            simp only [TermValuation.set, hzy, ↓reduceIte]
+            exact hagree z (fun hm => hz (List.mem_cons_of_mem _ hm)) (fun e => hz (by simp [e])))
+          (by simp [TermValuation.set, T.normTerm_idempotent]) ht
+        simp only [TermValuation.set, ↓reduceIte] at hyh
+        exact mem_cands_subst T _ hxa hyh
+  | allT i body ih => intro x bound gs tv tv₀ iv hg; simp [posGuards] at hg
   | exT i body ih =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       obtain ⟨k, hk⟩ := h
-      exact ih bound gs tv tv₀ _ hg hagree hx hk
+      exact ih x bound gs tv tv₀ _ hg hagree hx hk
 
 /-- **Completeness of the candidates for `∀`**: when `φ` fails at a normalized value of `x`, the
 value is admitted by one of the guards `negGuards` finds. -/
-theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : TermMetaId) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) (gs : List (Guard Sig))
+theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) :
+    ∀ (φ : NNFFormula Sig) (x : TermMetaId) (bound : List TermMetaId) (gs : List (Guard Sig))
       (tv tv₀ : Sig.TermValuation) (iv : TimeValuation),
       negGuards T x bound φ = some gs → (∀ z, z ∉ bound → z ≠ x → tv z = tv₀ z) →
       T.normTerm (tv x) = tv x → ¬ φ.evalT T dt tv iv →
       tv x ∈ gs.flatMap (Guard.cands T (labelsOf dt) tv₀) := by
   intro φ
   induction φ with
-  | tt => intro bound gs tv tv₀ iv _ _ _ h; exact absurd trivial h
-  | ff => intro bound gs tv tv₀ iv hg; simp [negGuards] at hg
+  | tt => intro x bound gs tv tv₀ iv _ _ _ h; exact absurd trivial h
+  | ff => intro x bound gs tv tv₀ iv hg; simp [negGuards] at hg
   | atom pos a =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       cases pos <;> cases a <;> simp only [negGuards, reduceCtorEq] at hg
       case false.action A i =>
         obtain ⟨π, hπ, rfl⟩ := Option.map_eq_some_iff.mp hg
@@ -285,24 +346,24 @@ theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : 
         simp only [NNFFormula.evalT, not_not, FormulaAtom.evalT, GTheory.TermEq] at h
         exact mem_cands_eqGuard T dt x bound tv tv₀ a b gs hg hagree hx h
   | or a b iha ihb =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       simp only [NNFFormula.evalT, not_or] at h
       rcases preferGuards_eq hg with hg | hg
-      · exact iha bound gs tv tv₀ iv hg hagree hx h.1
-      · exact ihb bound gs tv tv₀ iv hg hagree hx h.2
+      · exact iha x bound gs tv tv₀ iv hg hagree hx h.1
+      · exact ihb x bound gs tv tv₀ iv hg hagree hx h.2
   | and a b iha ihb =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       simp only [negGuards, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
         Option.some.injEq] at hg
       obtain ⟨ga, hga, gb, hgb, rfl⟩ := hg
       rw [List.flatMap_append, List.mem_append]
       simp only [NNFFormula.evalT, not_and_or] at h
       rcases h with h | h
-      · exact Or.inl (iha bound ga tv tv₀ iv hga hagree hx h)
-      · exact Or.inr (ihb bound gb tv tv₀ iv hgb hagree hx h)
-  | exM s y body ih => intro bound gs tv tv₀ iv hg; simp [negGuards] at hg
+      · exact Or.inl (iha x bound ga tv tv₀ iv hga hagree hx h)
+      · exact Or.inr (ihb x bound gb tv tv₀ iv hgb hagree hx h)
+  | exM s y body ih => intro x bound gs tv tv₀ iv hg; simp [negGuards] at hg
   | allM s y body ih =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       simp only [negGuards] at hg
       split_ifs at hg with hyx
       simp only [NNFFormula.evalT, not_forall] at h
@@ -310,16 +371,36 @@ theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : 
       have hset : (tv.set y (T.normTerm t)) x = tv x := by
         simp [TermValuation.set, Ne.symm hyx]
       rw [← hset]
-      refine ih (y :: bound) gs _ tv₀ iv hg (fun z hz hzx => ?_) (by rw [hset]; exact hx) ht
-      have hzy : z ≠ y := fun e => hz (by simp [e])
-      simp only [TermValuation.set, hzy, ↓reduceIte]
-      exact hagree z (fun hm => hz (List.mem_cons_of_mem _ hm)) hzx
-  | exT i body ih => intro bound gs tv tv₀ iv hg; simp [negGuards] at hg
+      split at hg
+      · rename_i gs' hgs'
+        simp only [Option.some.injEq] at hg; subst hg
+        refine ih x (y :: bound) gs' _ tv₀ iv hgs' (fun z hz hzx => ?_) (by rw [hset]; exact hx)
+          ht
+        have hzy : z ≠ y := fun e => hz (by simp [e])
+        simp only [TermValuation.set, hzy, ↓reduceIte]
+        exact hagree z (fun hm => hz (List.mem_cons_of_mem _ hm)) hzx
+      · -- through `y`: `x`'s guards with `y` at its value, and `y`'s guards without `x`
+        simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+          Option.some.injEq] at hg
+        obtain ⟨ga, hga, hs, hhs, rfl⟩ := hg
+        have hxa := ih x bound ga _ (tv₀.set y (T.normTerm t)) iv hga (fun z hz hzx => by
+            by_cases hzy : z = y
+            · simp [TermValuation.set, hzy]
+            · simp only [TermValuation.set, hzy, ↓reduceIte]
+              exact hagree z hz hzx)
+          (by rw [hset]; exact hx) ht
+        have hyh := ih y (x :: bound) hs _ tv₀ iv hhs (fun z hz hzy => by
+            simp only [TermValuation.set, hzy, ↓reduceIte]
+            exact hagree z (fun hm => hz (List.mem_cons_of_mem _ hm)) (fun e => hz (by simp [e])))
+          (by simp [TermValuation.set, T.normTerm_idempotent]) ht
+        simp only [TermValuation.set, ↓reduceIte] at hyh
+        exact mem_cands_subst T _ hxa hyh
+  | exT i body ih => intro x bound gs tv tv₀ iv hg; simp [negGuards] at hg
   | allT i body ih =>
-      intro bound gs tv tv₀ iv hg hagree hx h
+      intro x bound gs tv tv₀ iv hg hagree hx h
       simp only [NNFFormula.evalT, not_forall] at h
       obtain ⟨k, hk⟩ := h
-      exact ih bound gs tv tv₀ _ hg hagree hx hk
+      exact ih x bound gs tv tv₀ _ hg hagree hx hk
 
 /-! ## Time quantifiers range over the positions their guards admit -/
 
@@ -760,7 +841,7 @@ theorem evalG_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) :
         constructor
         · rintro ⟨t, hok, ht⟩
           have hn : T.normTerm (T.normTerm t) = T.normTerm t := T.normTerm_idempotent t
-          have hmem := mem_cands_of_posGuards T dt x body [] gs (tv.set x (T.normTerm t)) tv iv
+          have hmem := mem_cands_of_posGuards T dt body x [] gs (tv.set x (T.normTerm t)) tv iv
             hg (fun z _ hzx => by simp [TermValuation.set, hzx]) (by simpa [TermValuation.set])
             ht
           refine ⟨T.normTerm t, ?_, ?_⟩
@@ -790,7 +871,7 @@ theorem evalG_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) :
         · intro hall t hok
           by_contra ht
           have hn : T.normTerm (T.normTerm t) = T.normTerm t := T.normTerm_idempotent t
-          have hmem := mem_cands_of_negGuards T dt x body [] gs (tv.set x (T.normTerm t)) tv iv
+          have hmem := mem_cands_of_negGuards T dt body x [] gs (tv.set x (T.normTerm t)) tv iv
             hg (fun z _ hzx => by simp [TermValuation.set, hzx]) (by simpa [TermValuation.set])
             ht
           have := hall (T.normTerm t) (by simpa [cands, TermValuation.set] using hmem)

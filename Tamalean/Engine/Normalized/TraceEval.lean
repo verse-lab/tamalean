@@ -16,9 +16,13 @@ Connectives and atoms are evaluated directly.  A quantifier ranges over infinite
 * **A message quantifier** `∃ x. φ` is decided over the *candidates* for `x`: the values a guard of
   `φ` admits.  A guard is an atom that holds whenever `φ` holds (`posGuards`): an action `A @ i`
   in which `x` occurs, or an equality `p = s` whose side `p` contains `x` and whose side `s` is
-  already fixed (by the quantifiers outside `x`; Tamarin's `remainingUnguarded`).  The candidates
-  of an action guard are the subterms, at the position of `x`, of the actions of the labels; those
-  of an equality guard are the subterm, at that position, of the normal form of `s`.  This is
+  already fixed (by the quantifiers outside `x`; Tamarin's `remainingUnguarded`), or whose
+  variables bound inside `x`'s quantifier are guarded in turn without `x`, so that a chain of
+  equalities that ends at an action or at a term fixed outside guards `x`, in either orientation
+  and in any order of the quantifiers (`Guard.through`).  The candidates of an action guard are
+  the subterms, at the position of `x`, of the actions of the labels; those of an equality guard
+  are the subterm, at that position, of the normal form of `s`, at each value its variables' own
+  guards admit for them.  This is
   complete only when normalization does not disturb the position of `x`: every symbol on the path
   from the root to `x` must be one at which the theory normalizes argument-wise
   (`GTheory.argwise`).  A variable that occurs in its guards only below a theory symbol (under
@@ -103,21 +107,51 @@ def sameHead : GActionPattern Sig → GAction Sig → Bool
 inductive Guard (Sig : GProtocolSignature) where
   /-- The action `A @ i`, with the variable at `path` of `A`. -/
   | action (A : GActionPattern Sig) (path : List Nat)
-  /-- An equality `p = s`, with the variable at `path` of `p`, and `s` fixed. -/
+  /-- An equality `p = s`, with the variable at `path` of `p`, and `s` fixed outside the
+  variable's quantifier, but for the variables a `through` around it sets. -/
   | eq (path : List Nat) (s : Sig.GTermPattern)
+  /-- The guard `g`, which reads a variable `y` bound after the guarded one, at each value the
+  guard `h` of `y` admits for it. -/
+  | through (y : TermMetaId) (h g : Guard Sig)
 
 /-- How many candidates a guard yields, roughly: one for an equality, many for an action. -/
 def Guard.cost : Guard Sig → Nat
   | .action .. => 16
   | .eq .. => 1
+  | .through _ h g => h.cost * g.cost
 
-/-- Of two guard sets, either of which is complete, the cheaper one. -/
+/-- The guard reads no variable bound after the guarded one. -/
+def Guard.direct : Guard Sig → Bool
+  | .through .. => false
+  | _ => true
+
+/-- Of two guard sets, either of which is complete, the one whose guards are all direct, if just
+one is (as the evaluator read every message quantifier it decided before a variable bound after
+it guarded), else the cheaper one. -/
 def preferGuards : Option (List (Guard Sig)) → Option (List (Guard Sig)) →
     Option (List (Guard Sig))
   | some gs, some hs =>
-      if (hs.map Guard.cost).sum < (gs.map Guard.cost).sum then some hs else some gs
+      if gs.all Guard.direct && !hs.all Guard.direct then some gs
+      else if hs.all Guard.direct && !gs.all Guard.direct then some hs
+      else if (hs.map Guard.cost).sum < (gs.map Guard.cost).sum then some hs else some gs
   | some gs, none => some gs
   | none, hs => hs
+
+/-- The guard reads the value of the variable `y`. -/
+def Guard.reads (y : TermMetaId) : Guard Sig → Bool
+  | .action .. => false
+  | .eq _ s => s.metas.contains y
+  | .through z h g => h.reads y || (z != y && g.reads y)
+
+/-- The guard `g` with `y`, bound after the guarded variable, at each value one of `y`'s guards
+`hs` admits: `g` itself if it does not read `y`. -/
+def Guard.substOne (y : TermMetaId) (hs : List (Guard Sig)) (g : Guard Sig) : List (Guard Sig) :=
+  if g.reads y then hs.map fun h => .through y h g else [g]
+
+/-- The guards `gs` with `y`, bound after the guarded variable, at each value one of `y`'s guards
+`hs` admits. -/
+def Guard.subst (y : TermMetaId) (hs gs : List (Guard Sig)) : List (Guard Sig) :=
+  gs.flatMap (Guard.substOne y hs)
 
 /-- The pattern `s` is fixed outside `x`'s quantifier: it mentions neither `x` nor a variable of
 `bound`. -/
@@ -138,7 +172,10 @@ def eqGuard (T : GTheory Sig) (x : TermMetaId) (bound : List TermMetaId)
 
 /-- **The guards of `x` in `φ`**: some guard in the list holds whenever `φ` holds (at a value of
 `x`, for some values of the variables `φ` binds).  `bound` are the variables bound between `x`'s
-quantifier and `φ`, which an equality guard must not depend on. -/
+quantifier and `φ`, which a guard must not read.  A variable `y` bound in `φ` is not fixed
+outside it: `x` is guarded without `y` if it can be, and else through `y`, by the guards of `y`
+that do not read `x` (`Guard.subst`), so that a chain of equalities that ends at an action, or at
+a term fixed further out, guards `x`. -/
 def posGuards (T : GTheory Sig) (x : TermMetaId) :
     List TermMetaId → NNFFormula Sig → Option (List (Guard Sig))
   | _, .ff => some []
@@ -149,11 +186,19 @@ def posGuards (T : GTheory Sig) (x : TermMetaId) :
       let gs ← posGuards T x bound a
       let hs ← posGuards T x bound b
       pure (gs ++ hs)
-  | bound, .exM _ y body => if y = x then none else posGuards T x (y :: bound) body
+  | bound, .exM _ y body =>
+      if y = x then none else
+        match posGuards T x (y :: bound) body with
+        | some gs => some gs
+        | none => do
+            let gs ← posGuards T x bound body
+            let hs ← posGuards T y (x :: bound) body
+            pure (Guard.subst y hs gs)
   | bound, .exT _ body => posGuards T x bound body
   | _, _ => none
 
-/-- **The guards of `x` against `φ`**: some guard in the list holds whenever `φ` fails. -/
+/-- **The guards of `x` against `φ`**: some guard in the list holds whenever `φ` fails.  The dual
+of `posGuards`, through a variable bound by a `∀` in `φ`. -/
 def negGuards (T : GTheory Sig) (x : TermMetaId) :
     List TermMetaId → NNFFormula Sig → Option (List (Guard Sig))
   | _, .tt => some []
@@ -164,7 +209,14 @@ def negGuards (T : GTheory Sig) (x : TermMetaId) :
       let gs ← negGuards T x bound a
       let hs ← negGuards T x bound b
       pure (gs ++ hs)
-  | bound, .allM _ y body => if y = x then none else negGuards T x (y :: bound) body
+  | bound, .allM _ y body =>
+      if y = x then none else
+        match negGuards T x (y :: bound) body with
+        | some gs => some gs
+        | none => do
+            let gs ← negGuards T x bound body
+            let hs ← negGuards T y (x :: bound) body
+            pure (Guard.subst y hs gs)
   | bound, .allT _ body => negGuards T x bound body
   | _, _ => none
 
@@ -175,6 +227,7 @@ def Guard.cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) :
   | .action A p => L.flatMap fun l => l.filterMap fun a =>
       if sameHead A a then actionTermAt? a p else none
   | .eq p s => (termAt? (T.normTerm (s.eval tv)) p).toList
+  | .through y h g => (h.cands T L tv).flatMap fun c => g.cands T L (tv.set y c)
 
 /-- **The candidates** of a variable with guards `gs`: every value one of them admits. -/
 def cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (gs : List (Guard Sig)) :

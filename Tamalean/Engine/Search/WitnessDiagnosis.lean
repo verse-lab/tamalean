@@ -83,7 +83,8 @@ partial def undecided (T : GTheory Sig) (L : Labels Sig) :
       match posGuards T x [] body with
       | none => some s!"the quantifier ∃?{x.val} of {showF φ} is not decided: ?{x.val} has no \
           guard, an action of its body in which it occurs where normalization keeps it (not \
-          under a theory symbol), or an equation with a fixed side"
+          under a theory symbol), or an equation whose other side is fixed further out or \
+          guarded in turn"
       | some gs => (cands T L tv gs).findSome? fun c =>
           let tv' := tv.set x (T.normTerm c)
           if s.okB (T.normTerm c) && evalG T L body tv' iv = none then
@@ -92,7 +93,8 @@ partial def undecided (T : GTheory Sig) (L : Labels Sig) :
       match negGuards T x [] body with
       | none => some s!"the quantifier ∀?{x.val} of {showF φ} is not decided: ?{x.val} has no \
           guard, an action of its premise in which it occurs where normalization keeps it (not \
-          under a theory symbol), or an equation with a fixed side"
+          under a theory symbol), or an equation whose other side is fixed further out or \
+          guarded in turn"
       | some gs => (cands T L tv gs).findSome? fun c =>
           let tv' := tv.set x (T.normTerm c)
           if s.okB (T.normTerm c) && evalG T L body tv' iv = none then
