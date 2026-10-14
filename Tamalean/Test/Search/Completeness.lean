@@ -14,8 +14,9 @@ known gap (`SolvedGaps`, `ProgressGaps`).  This file checks
 * that the fragment they are stated for is not empty: MinimalPSK
   (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the data of its criteria, is in it
   (`SolvedCheckFragment.of_builtin`), its default sources record their attacker steps, the
-  requirement `SearchReachable.attack_of_solved` takes (`StepRecordingSources`), and they are
-  exact, the requirement `SearchReachable.move_of_unsolved` takes (`ExactSources`);
+  requirement `SearchReachable.attack_of_solved` takes (`StepRecordingSources`), they are
+  exact, a requirement `SearchReachable.move_of_unsolved` takes (`ExactSources`), and only
+  `isend` concludes `In` in its registry, the other (`inOnlyFromSendB`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -60,6 +61,11 @@ example : SolvedCheckFragment Tamalean.Examples.Minimal.MinimalPSK.registry
   SolvedCheckFragment.of_builtin Tamalean.Examples.Minimal.MinimalPSK.registry_mergeFacts _ _
     (by decide +kernel) (by simp)
 
+/-- **MinimalPSK's registry has only `isend` conclude `In`**, the evidence
+`SearchReachable.move_of_unsolved` takes. -/
+example : Tamalean.Examples.Minimal.MinimalPSK.registry.inOnlyFromSendB = true := by
+  decide +kernel
+
 open Tamalean.Examples.Minimal.MinimalPSK in
 /-- **MinimalPSK's default sources record their attacker steps**: the instance the frontend
 registers for the sources it derives. -/
@@ -91,7 +97,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``SolvedGaps
 
-/-- info: (27, 27) -/
+/-- info: (26, 26) -/
 #guard_msgs in
 #eval markedFields ``ProgressGaps
 

@@ -1,6 +1,7 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.LayoutSound
 
 /-!
@@ -82,11 +83,13 @@ closed by what the search reads after the same definitions: a negated equation w
 make one, by `openContra` under the open-comparison gate (`openContra_of_disequation`), and a
 `coerce` of a transparent application and a `KD` of a term without a fresh name, by the
 forbidden patterns of pairing and of fresh names (`patternCloses_of_coerceOfTransparent`,
-`patternCloses_of_kdWithoutFreshName`).  And two ways the search answers with a move on the leaf
-as it is: a pending merge and a pending eager split, which the check proposes as the search does,
-and every one of which the search accepts with progress (`hasMove_of_unmerged`,
-`hasMove_of_unsplit`, from `EagerMoves.lean`; a split under the resolved pattern needs that the
-definitions leave it alone, `resolveN_ctxDefs_resolveN`, from `Resolution.lean`).
+`patternCloses_of_kdWithoutFreshName`).  And three ways the search answers with a move on the leaf
+as it is: a pending merge, a pending eager split and a pending ordering of deconstruction before
+construction, which the check proposes as the search does, and every one of which the search
+accepts with progress (`hasMove_of_unmerged`, `hasMove_of_unsplit`, from `EagerMoves.lean`, and
+`hasMove_of_unordered`, from `OrderMoves.lean`; a split under the resolved pattern needs that the
+definitions leave it alone, `resolveN_ctxDefs_resolveN`, from `Resolution.lean`; an ordering
+proposed under a pattern the checker reads as the move means it).
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -115,6 +118,9 @@ records a derivation.  `SearchReachable.move_of_unsolved` takes it, as a require
 way: the frontend registers it for the derived default sources
 (`derivedDefaultSourcesStructural_exact`), and the raw sources refine nothing.  Without it a fact
 solved only by a case without a derivation fails the solved check with no move to answer it.
+It takes the registry's evidence that only `isend` concludes `In` (`inOnlyFromSendB`) too, which
+the frontend decides for every model (`emitRegistryEvidence`): without it the checker does not
+send a received message whose `KD` a step concludes (`inLog`), which the ordering needs.
 
 **Outside the two statements.**  TODO (completeness gap): **the driver follows
 `SearchReachable`**.  That `goGreedyMin`, with `acceptedMoves` nonempty at a leaf it does not
@@ -1255,6 +1261,42 @@ theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
     · rw [freshNamesFailure_condition huf] at hc; simp at hc
     · exact huf
     · rw [orderFailure_condition huf] at hc; simp at hc
+  · simp only at htf
+    split at htf
+    · cases htf
+    · cases htf
+      simp [Failure.condition] at hc
+
+/-- **A failure of deconstruction before construction is that condition's**, on the context as
+the check reads it. -/
+theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
+    (hc : f.condition = "deconstruction before construction") :
+    orderFailure registry D (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+      (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
+      (Resolved.of registry (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++
+        readCtx ctx)) = some f := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · rw [equationFailure_condition htf] at hc; simp at hc
+  · rw [classFailure_condition htf] at hc; simp at hc
+  · rw [layoutFailure_condition htf] at hc; simp at hc
+  · rcases instanceFailure_condition htf with h' | h' <;> rw [h'] at hc <;> simp at hc
+  · rw [supplyFailure_condition htf] at hc; simp at hc
+  · rw [actionFailure_condition htf] at hc; simp at hc
+  · rw [explainedFailure_condition htf] at hc; simp at hc
+  · rw [formulaFailure_condition htf] at hc; simp at hc
+  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl | rfl
+    · rw [pairingFailure_condition huf] at hc; simp at hc
+    · rw [freshNamesFailure_condition huf] at hc; simp at hc
+    · rw [mergeFailure_condition huf] at hc; simp at hc
+    · exact huf
   · simp only at htf
     split at htf
     · cases htf
@@ -2445,6 +2487,39 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
       exact acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hm₀)) ha
     · cases hcf
 
+/-- **A pending ordering has a move**: the check proposes the first of the orderings, or of the
+loggings they need, that the search proposes, on the leaf as it is, and the search accepts every
+one of them (`acceptR_of_kdBeforeKuMoves`, `acceptR_of_orderLogMoves`), where every rule that
+concludes `KU` logs it and every rule that concludes `In` is `isend`. -/
+theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {cert : Certificate Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true) (hin : registry.inOnlyFromSendB = true)
+    (h : orderFailure registry D (View.of registry (readCtx l.ctx) cert) (readCtx l.ctx)
+      (Resolved.of registry (readCtx l.ctx)) = some (.unordered m)) :
+    HasMove registry refs D l := by
+  unfold orderFailure at h
+  split at h
+  · cases h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff, Option.map_eq_some_iff] at h
+  rcases h with ⟨m', hm', -⟩ | ⟨-, h⟩
+  · rcases hm' with hm' | ⟨-, hm'⟩
+    · have hmem := List.mem_of_head? hm'
+      exact acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inl hmem))
+        (acceptR_of_kdBeforeKuMoves hmem)
+    · have hmem := List.mem_of_head? hm'
+      exact acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inr hmem))
+        (acceptR_of_orderLogMoves hku hin hmem)
+  · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
+    split at hc
+    · split at hc
+      · split at hc <;> cases hc
+      · cases hc
+    · split at hc
+      · split at hc <;> cases hc
+      · cases hc
+    · cases hc
+
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
 reaches and leaves open fails the solved check (`SolvedForm.Failure`): that a move answers it
@@ -2650,18 +2725,6 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   a seed.  Discharged by an invariant of `SearchReachable` from a guarded seed. -/
   unguarded : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ some (.unguarded φ)
-  /-- TODO (completeness gap): **a `KD` and a logged `KU` of one term not ordered have a move**:
-  the same ordering (`kdBeforeKuMoves`, `orderLogMoves`, among the eager moves), which the check
-  proposes on the leaf as it is, as the search does (`instanceEquations_eq_nil`).  What is not
-  proved is that the checker accepts it with progress: it reads the `KU` and the `KD` as recorded
-  before it reads them after the definitions, and can then add a `KD` in the state where the
-  moves meant the order of two steps, which a leaf may have already (a `KD` of the term in the
-  state at both slots, and a step concluding it under another pattern).  No model is known where
-  it fails.  Discharged by an invariant of `SearchReachable` that excludes such a leaf, or a
-  proof, reading by reading, that the case adds what the leaf lacks, as for the merges and the
-  splits (`hasMove_of_unmerged`, `hasMove_of_unsplit`). -/
-  unordered : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.unordered r) → HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move**.
   None answers it directly (no closer for a deconstruction chain from a message variable);
   where the variable's `KU` or `In` is in the leaf, `orderLogMoves`, `kdBeforeKu` and
@@ -2683,8 +2746,9 @@ solved check, `acceptedMoves` offers a move, which the search takes: the search 
 there.  So a leaf the search fails with is out of fuel, or below an attacker move by the rules
 or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of_solved`).
 
-Proved from the gaps of `ProgressGaps`, the fragment, and the requirement that the model's
-sources are exact (`ExactSources`).  The proof is the case analysis of the leaf's first failing
+Proved from the gaps of `ProgressGaps`, the fragment, the requirement that the model's
+sources are exact (`ExactSources`), and the registry's evidence that only `isend` concludes `In`
+(`hin`).  The proof is the case analysis of the leaf's first failing
 condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
 (`SearchReachable.certificate`).  Some cases are proved: a negated equality of two slots of one
 class, a slot between two that no step lies between, and a negated ordering the context refutes
@@ -2700,15 +2764,16 @@ a derivation, which the certificate's cases all record where the sources are exa
 move, the check reads the leaf as it is (`instanceEquations_eq_nil`), so a negated equation whose
 sides the definitions make one is closed by `openContra` under the open-comparison gate, and a
 `coerce` of a transparent application and a `KD` of a term without a fresh name by the
-criteria's forbidden patterns, and a pending merge or eager split has a move
-(`hasMove_of_unmerged`, `hasMove_of_unsplit`).  Every other case is a gap of `ProgressGaps`. -/
+criteria's forbidden patterns, and a pending merge, eager split or ordering has a move
+(`hasMove_of_unmerged`, `hasMove_of_unsplit`, `hasMove_of_unordered`; the last where only
+`isend` concludes `In`, `hin`).  Every other case is a gap of `ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
-    (hexact : ExactSources refs)
+    (hexact : ExactSources refs) (hin : registry.inOnlyFromSendB = true)
     (gaps : ProgressGaps registry refs D lemmas ctx₀ scope)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
@@ -2818,7 +2883,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       have h := mergeFailure_of_firstFailure hff rfl
       rw [hread hm, List.nil_append] at h
       exact hasMove_of_unmerged scope.kuUnique hkuLogged h hm
-  | unordered r => exact gaps.unordered l r ho hf
+  | unordered r =>
+      intro hm
+      have h := orderFailure_of_firstFailure hff rfl
+      rw [hread hm, List.nil_append] at h
+      exact hasMove_of_unordered scope.kuUnique hkuLogged hin h hm
   | kdOfVariable t s => exact gaps.kdOfVariable l t s ho hf
   | blocked why => exact gaps.blocked l why ho hf
 

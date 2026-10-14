@@ -2350,14 +2350,16 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (6 and 27). The first statement also takes a requirement of the
+counts (6 and 26). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
 passes through, a construction its rule), which the frontend registers for
 the sources it derives, and the gaps on the built trace are claimed for such
 sources only; the second takes that every source case records a derivation
-(`ExactSources`), which the frontend registers too. One more gap is outside
+(`ExactSources`), which the frontend registers too, and that only `isend`
+concludes `In` (`inOnlyFromSendB`), which the frontend decides for every
+model's registry evidence. One more gap is outside
 the statements, in the module's documentation: that the driver `goGreedyMin`
 follows `SearchReachable` until its fuel ends, and that the steps that cost no
 fuel come in finite runs. Proved instead of assumed: the construction runs on
@@ -2391,10 +2393,13 @@ only where `nodeEq` would, at the rule's parameters, and the search takes
 that move; so a negated equation whose sides the leaf's definitions make one
 is closed by `openContra` under the open-comparison gate, and a `coerce` of a
 transparent application and a `KD` of a term without a fresh name by the
-forbidden patterns of pairing and of fresh names; and a pending merge or
-eager split has a move, every one of them being accepted with progress
-(`EagerMoves.lean`; the definitions of a context have no cycle, so resolving
-a resolved pattern changes nothing: `Resolution.lean`). Under a
+forbidden patterns of pairing and of fresh names; and a pending merge, eager
+split or ordering of deconstruction before construction has a move, every one
+of them being accepted with progress (`EagerMoves.lean`, `OrderMoves.lean`;
+the definitions of a context have no cycle, so resolving a resolved pattern
+changes nothing: `Resolution.lean`; an ordering is proposed under a pattern
+the checker, which reads the facts as recorded first, reads as the move
+means it). Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2439,7 +2444,6 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `uninstantiated` | a move: the instance (past `reuseChainBound` deferred), the check's and the search's agreeing | no model known |
 | `unrecordedGuard` | never: no universal guarded by `KU` or `Fresh` | outside the fragment: a lemma that mentions `KU` |
 | `unguarded` | never: no universal without a guard | no model known |
-| `unordered` | a move: the eager ordering, which the checker reads as recorded first and may give a case the leaf has | no model known |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable | no model known |
 | `blocked` | a move where the construction is blocked | no model known |
 
