@@ -2358,8 +2358,9 @@ passes through, a construction its rule), which the frontend registers for
 the sources it derives, and the gaps on the built trace are claimed for such
 sources only; the second takes that every source case records a derivation
 (`ExactSources`), which the frontend registers too, and that only `isend`
-concludes `In` (`inOnlyFromSendB`), which the frontend decides for every
-model's registry evidence. One more gap is outside
+concludes `In` and only `fr` concludes `Fr` (`inOnlyFromSendB`,
+`frFromFreshB`), which the frontend decides for every model's registry
+evidence. One more gap is outside
 the statements, in the module's documentation: that the driver `goGreedyMin`
 follows `SearchReachable` until its fuel ends, and that the steps that cost no
 fuel come in finite runs. Proved instead of assumed: the construction runs on
@@ -2404,7 +2405,9 @@ that differ after the leaf's definitions have a move, unless they differ only
 modulo the theory, which needs a pattern not in normal form; and a sort
 condition the leaf records and does not meet is closed by `sortConflict` or
 `sortedClash`, unless its term has a head the carrier does not normalize
-argument-wise, or normalizes to a name of the sort. Under a
+argument-wise, or normalizes to a name of the sort; and a step that is a
+node and takes one fresh name at two of its premises is closed by
+`freshTwiceClash`. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2435,7 +2438,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |
-| `freshTwiceOneStep` | closed by `freshTwiceClash` | no model known |
+| `freshTwiceOneStep` | a move where the step is recorded loosely (a node: `freshTwiceClash`, proved) | no model known |
 | `freshTwice` | a move: the eager `freshUnique` | no model known |
 | `foreignAction` | a move: `instanceEq` or `solveAction` | no model known |
 | `actionWithoutStep` | a move with a source table (without one: the action's origin, proved) | no model known |

@@ -16,7 +16,8 @@ known gap (`SolvedGaps`, `ProgressGaps`).  This file checks
   (`SolvedCheckFragment.of_builtin`), its default sources record their attacker steps, the
   requirement `SearchReachable.attack_of_solved` takes (`StepRecordingSources`), they are
   exact, a requirement `SearchReachable.move_of_unsolved` takes (`ExactSources`), and only
-  `isend` concludes `In` in its registry, the other (`inOnlyFromSendB`);
+  `isend` concludes `In` and only `fr` concludes `Fr` in its registry, the others
+  (`inOnlyFromSendB`, `frFromFreshB`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -61,9 +62,10 @@ example : SolvedCheckFragment Tamalean.Examples.Minimal.MinimalPSK.registry
   SolvedCheckFragment.of_builtin Tamalean.Examples.Minimal.MinimalPSK.registry_mergeFacts _ _
     (by decide +kernel) (by simp)
 
-/-- **MinimalPSK's registry has only `isend` conclude `In`**, the evidence
-`SearchReachable.move_of_unsolved` takes. -/
-example : Tamalean.Examples.Minimal.MinimalPSK.registry.inOnlyFromSendB = true := by
+/-- **MinimalPSK's registry has only `isend` conclude `In`, and only `fr` conclude `Fr`**, the
+evidence `SearchReachable.move_of_unsolved` takes. -/
+example : Tamalean.Examples.Minimal.MinimalPSK.registry.inOnlyFromSendB = true ∧
+    Tamalean.Examples.Minimal.MinimalPSK.registry.frFromFreshB = true := by
   decide +kernel
 
 open Tamalean.Examples.Minimal.MinimalPSK in
