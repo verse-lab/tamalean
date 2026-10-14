@@ -9,13 +9,16 @@ A search that fails ends in leaves it could not close, and a trace is built from
 non-redundant trace that the construction builds.  `firstFailure` tests the conditions below on
 a leaf's context and its certificate, in order, and returns the first that fails, as data
 (`Failure`); `solvedB` says that none does.  Both are total and structural, and decide nothing
-about the search: the dead-end reports are built on them (`SearchGoals.lean`), and the theorems
-planned on them are that a solved leaf has a valid non-redundant trace that realizes it, and that
-a leaf that is neither solved nor closed has a move the checker accepts.  Nothing is proved
-here.  Of the first, the last step is proved (`Builtin.realized_of_realizesB`,
+about the search: the dead-end reports are built on them (`SearchGoals.lean`), and so are two
+theorems, that a solved leaf yields an attack, a valid non-redundant trace that realizes it, and
+that a leaf that is neither solved nor closed has a move the search takes.  Nothing is proved
+here.  The theorems are stated in `Tamalean/Core/Search/Completeness.lean`, over the leaves the
+search reaches, each proved from hypotheses, one for each gap that remains (`SolvedGaps`,
+`ProgressGaps`).  Of the first, the last step is proved (`Builtin.realized_of_realizesB`,
 `SolvedFormSound.lean`): the trace the construction builds, if it replays, generates each fresh
 name once, passes the criteria and realizes the context under the valuations the construction
-records, is such a trace.  That it does so on every solved leaf is what remains.
+records, is such a trace.  That it does so on every solved leaf is what the gaps of the first
+leave open.
 
 Tamarin calls a constraint system solved when no constraint-reduction rule applies to it and it
 has no open goal (`openGoals`, `Theory/Constraint/Solver/Goals.hs`; the contradictions of
@@ -131,10 +134,10 @@ it derives a `KU` of a term without a fresh name from public names whatever the 
 it.
 
 **What the check does not test.**  That no closer of the checker fires: a solved leaf has a
-trace, so none does.  And the fragment the planned theorems are for (a model without an
-equational builtin, the four built-in criteria, sources that record derivations, a lemma
-without a `KU` guard): outside it the conditions are tested as they are, and a report says
-which of these a leaf is outside of (`Search.scopeNotes`).
+trace, so none does.  And the fragment the theorems are stated for (`Search.SolvedCheckFragment`:
+a model without an equational builtin, the four built-in criteria, sources that record
+derivations, a lemma without a `KU` guard): outside it the conditions are tested as they are,
+and a report says which of these a leaf is outside of (`Search.scopeNotes`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm

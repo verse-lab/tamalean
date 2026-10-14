@@ -1912,10 +1912,11 @@ Limitations:
   as the construction reads it: with the equations that make two instances of
   one rule at one step agree (attack extraction, below). It is meant to say
   that the leaf describes a non-redundant trace that the trace's construction
-  builds. **That is not proved**: the check is the definition on which a
-  solved-form theorem (a solved leaf has a valid non-redundant trace that
-  realizes it) and progress (a leaf that is neither solved nor closed has a
-  move the checker accepts) are to be stated. Of the first, the last step is
+  builds. **That is not proved outright**: the check is the definition on
+  which a solved-form theorem (a solved leaf has a valid non-redundant trace
+  that realizes it, and gives an attack) and progress (a leaf that is neither
+  solved nor closed has a move the search takes) are stated, each with the
+  gaps that remain as hypotheses (§6.1). Of the first, the last step is
   proved. The construction records, with its trace, how the trace realizes
   the leaf (`SolvedForm.buildRealized`, a `Witness.Realization`: the value of
   each metavariable of the context, and the time point of each of its slots,
@@ -2301,8 +2302,8 @@ Limitations:
   `witness` names the quantifier it does not decide. Sources lemmas and
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;
-- there is no completeness theorem saying every valid property in a fragment
-  has an accepted plan;
+- there is no completeness theorem without hypotheses: the two statements of
+  §6.1 take every known gap as one;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
   order, binder numbering, or normalization can require plan updates;
 - source branch ordering follows registry/source-list ordering and therefore
@@ -2314,6 +2315,85 @@ These are automation and ergonomics limitations, not soundness gaps: an accepted
 plan is still lifted to a kernel-checked contradiction proof. (Under the opt-in
 development mode `tamalean.nativeCheck`, compiled code checks the plan instead,
 and the proof trusts the Lean compiler.)
+
+### 6.1 The completeness statements and their gaps
+
+`Tamalean/Core/Search/Completeness.lean` states the two theorems by which
+`certify` ends in a checked proof, a checked attack, or out of fuel, over the
+leaves the search reaches (`SearchReachable`), on a model without an
+equational builtin with the four built-in criteria (`SolvedCheckFragment`):
+a solved leaf yields an attack (`SearchReachable.attack_of_solved`), and
+every other leaf the search leaves open has a move
+(`SearchReachable.move_of_unsolved`). Each is proved from hypotheses, one for
+each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
+`TODO (completeness gap)`, with the smallest model where it fails today and
+what would discharge it. A gap is closed by proving its field and removing
+it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
+counts (8 and 35). One more gap is outside the statements, in the module's
+documentation: that the driver `goGreedyMin` follows `SearchReachable` until
+its fuel ends, and that the steps that cost no fuel come in finite runs.
+Proved instead of assumed: the construction runs on a solved leaf; a negated
+equality of two slots of one class, a slot between two that no step lies
+between, and a negated ordering the context refutes are closed; no condition
+fails for the lack of a certificate; and no fact is solved only by a case
+without a derivation where every case of the certificate has one. Under a
+ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
+module's documentation), and nothing is stated yet.
+
+The trace built from a solved leaf (`SolvedGaps`):
+
+| Hypothesis | The gap | Where it fails today |
+|---|---|---|
+| `replays` | the trace replays | no model known |
+| `freshUnique` | it generates each fresh name once | no model known |
+| `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
+| `providers` | the greedy providers are a provider assignment of it | no model known |
+| `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i & #j = #i ==> Other(a) @ #j`, false: `∃#j` is not decided |
+| `states` | the leaf's facts in a state hold at its slots' time points | no model known |
+| `steps` | the leaf's other constraints hold on it | no model known |
+| `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas` |
+
+An open leaf that fails the solved check (`ProgressGaps`), by the way it fails:
+a move answers it, a closer of the search closes it, or no open leaf fails so
+("never"):
+
+| Hypothesis | The gap | Where it fails today |
+|---|---|---|
+| `certificate` | never: the leaf's path replays into its certificate | no model known |
+| `equation` | a move: the decomposition on the substituted sides | no model known |
+| `disequation` | closed by `openContra` | no model known |
+| `sort` | closed by `sortedClash` or `sortConflict` | no model known (under a ground equation it fails) |
+| `reducible` | never: no irreducible pattern without a table of variants | no model known |
+| `twoRules` | a move: `nodeEq`, which the search does not propose | no model known |
+| `twoInstances` | a move: the eager `nodeEq` | no model known |
+| `cycle` | closed by `cyclicOrder` | no model known |
+| `notBefore` | a move for an undecided negated ordering: its split | no model known |
+| `noInstance` | never: every step is a node of a rule of the registry | no model known |
+| `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
+| `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
+| `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |
+| `freshTwiceOneStep` | closed by `freshTwiceClash` | no model known |
+| `freshTwice` | a move: the eager `freshUnique` | no model known |
+| `foreignAction` | a move: `instanceEq` or `solveAction` | no model known |
+| `actionWithoutStep` | a move: the action's origin | no model known |
+| `negatedLogged` | a move or a closer, at a slot without a step | no model known |
+| `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded | no model known |
+| `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds | no model known |
+| `derivations` | every case the certificate records has a derivation | no model known (a source table's cases: not shown) |
+| `openChain` | never: no chain between two terms | no model known |
+| `openChainAt` | a move: the chain's next step | no model known |
+| `falsum` | never: `⊥` has no move and no closer | no model known |
+| `unopened` | a move: the formula's opening | no model known |
+| `uninstantiated` | a move: the instance, which `reuseChainBound` withholds | no model known |
+| `unrecordedGuard` | never: no universal guarded by `KU` or `Fresh` | outside the fragment: a lemma that mentions `KU` |
+| `unguarded` | never: no universal without a guard | no model known |
+| `coerceOfTransparent` | closed by pairing's forbidden pattern | no model known |
+| `unsplit` | a move: the eager split | no model known |
+| `kdWithoutFreshName` | closed by the fresh-names criterion's forbidden pattern | no model known |
+| `unmerged` | a move: the eager merge | no model known |
+| `unordered` | a move: the eager ordering | no model known |
+| `kdOfVariable` | a move or a closer for a `KD` of a free message variable | no model known |
+| `blocked` | a move where the construction is blocked | no model known |
 
 ## 7. Term theory and rewrite semantics
 
