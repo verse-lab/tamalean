@@ -38,6 +38,7 @@ import Tamalean.Test.FullAttacker.DH
 import Tamalean.Test.FullAttacker.Tactics
 import Tamalean.Test.FullAttacker.Frontend
 import Tamalean.Test.Redundancy.DeconstructionFirst
+import Tamalean.Test.Redundancy.DeductionOrder
 import Tamalean.Test.Redundancy.FreshNames
 import Tamalean.Test.Redundancy.Merges
 import Tamalean.Test.Redundancy.NoIEquality

@@ -234,17 +234,20 @@ example : (requirements.eliminate chain).kuFreeLabels.getLast? =
 private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- **The traces the model's criteria keep**: normal construction, normal deduction right after
-it, no coerced pair, the merges, and no step of the deconstruction rule at the second argument
-of `mult`. -/
+it, no coerced pair, the merges, no step of the deconstruction rule at the second argument of
+`mult`, and deconstruction before construction
+(`Tamalean/Test/Redundancy/DeductionOrder.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_deduction
+        MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
+  Builtin.nonRedundant_iff_deductionOrder
 
-/-- The checker's evidence for them: eager splitting of `pair`, and the merges. -/
+/-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering
+of deconstruction before construction). -/
 example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true := by decide

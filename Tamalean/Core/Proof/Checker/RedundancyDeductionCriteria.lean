@@ -360,8 +360,9 @@ registry that passes the requirements of normal deduction (`hr`) and of the last
 model over Diffie–Hellman whose rules pass the multiplication restriction has them.  Each
 elimination keeps the criteria before it: pairing's and the commutative one's keep normal
 deduction (`normalDeduction_pairingEliminate`, `normalDeduction_commutativeEliminate`), and the
-merges remove steps.  Fresh names and deconstruction before construction need a structural
-normalizer, which a theory with normal deduction has not. -/
+merges remove steps.  Fresh names need a structural normalizer, which a theory with normal
+deduction has not; deconstruction before construction comes on top of these criteria, with
+another elimination (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`). -/
 def Builtin.deductionCriteria (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) : RedundancyCriteria registry :=

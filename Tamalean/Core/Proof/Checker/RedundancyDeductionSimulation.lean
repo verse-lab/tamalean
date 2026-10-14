@@ -366,27 +366,30 @@ theorem sameStep_spec (hacc : GSteps registry initialState acc t)
       List.nil_append]
 
 include hr in
-/-- **What the walk gives.**  On a run that meets the criterion, for a pattern `p` with a closed
-walk whose instance the run has only as `KU`, and keys whose instances it knows: where the walk
-returns no rule, the instance of `ρ` is known; where it returns a rule, that is a rule of the
-registry with the one conclusion `KD ρ`, no action and no side condition, no deconstruction rule
-of a theory symbol, whose `KD` premise the run has and whose `KU` premises it knows. -/
-theorem rebaseOnto_spec (hacc : GSteps registry initialState acc t)
-    (hcrit : normalDeduction hr.deduction acc) {v : Sig.TermValuation} {ρ : Sig.GTermPattern} :
+/-- **What the walk gives**, for a property `K` of terms that every term with `KU` in the state
+has.  On a run that meets the criterion, for a pattern `p` with a closed walk whose instance the
+run has only as `KU`, and keys whose instances have `K`: where the walk returns no rule, the
+instance of `ρ` has `K`; where it returns a rule, that is a rule of the registry with the one
+conclusion `KD ρ`, no action and no side condition, no deconstruction rule of a theory symbol,
+whose `KD` premise the run has and whose `KU` premises have `K`. -/
+theorem rebaseOnto_spec_with (hacc : GSteps registry initialState acc t)
+    (hcrit : normalDeduction hr.deduction acc) (K : Sig.GTerm → Prop)
+    (hK : ∀ u, GFact.KU u ∈ t.persistent → K u) {v : Sig.TermValuation}
+    {ρ : Sig.GTermPattern} :
     ∀ (n : Nat) (p : Sig.GTermPattern) (keys : List Sig.GTermPattern),
       walkOk registry hr.deduction.inT ρ n p keys = true →
       GFact.KU (registry.theory.normTerm (p.eval v)) ∈ t.persistent →
       GFact.KD (registry.theory.normTerm (p.eval v)) ∉ t.persistent →
-      (∀ k ∈ keys, Known t (registry.theory.normTerm (k.eval v))) →
+      (∀ k ∈ keys, K (registry.theory.normTerm (k.eval v))) →
       (rebaseOnto registry acc v ρ n p keys = none →
-        Known t (registry.theory.normTerm (ρ.eval v))) ∧
+        K (registry.theory.normTerm (ρ.eval v))) ∧
       ∀ lr, rebaseOnto registry acc v ρ n p keys = some lr →
         lr ∈ registry.rules ∧ lr.rule.actions = [] ∧ lr.rule.sideConditions = [] ∧
         lr.rule.conclusions = [.KD ρ] ∧
         (theoryDeconstruction? hr.deduction.inT lr.rule).isNone = true ∧
         ∀ P ∈ lr.rule.premises,
           (∃ q, P = .KD q ∧ GFact.KD (registry.theory.normTerm (q.eval v)) ∈ t.persistent) ∨
-            ∃ k, P = .KU k ∧ Known t (registry.theory.normTerm (k.eval v)) := by
+            ∃ k, P = .KU k ∧ K (registry.theory.normTerm (k.eval v)) := by
   intro n
   induction n with
   | zero => intro p keys hw; simp [walkOk] at hw
@@ -400,12 +403,11 @@ theorem rebaseOnto_spec (hacc : GSteps registry initialState acc t)
       fun c hc => ku_only_argwise hr.normal hacc
         (hr.normalConstruction_of_normalDeduction ⟨t, hacc⟩ hcrit) hku hkd hf _
         (List.mem_map.mpr ⟨c, hc, rfl⟩)
-    have hkeys' : ∀ k ∈ keys ++ cs.eraseIdx i,
-        Known t (registry.theory.normTerm (k.eval v)) := by
+    have hkeys' : ∀ k ∈ keys ++ cs.eraseIdx i, K (registry.theory.normTerm (k.eval v)) := by
       intro k hk
       rcases List.mem_append.mp hk with hk | hk
       · exact hkeys k hk
-      · exact .inl (hcs k (List.mem_of_mem_eraseIdx hk))
+      · exact hK _ (hcs k (List.mem_of_mem_eraseIdx hk))
     simp only [rebaseOnto, hi, hq]
     by_cases hdone : (decide (q = ρ) || (keys ++ cs.eraseIdx i).contains ρ) = true
     · -- the conclusion's term is the argument on the path, or a `KU` premise one level down
@@ -413,7 +415,7 @@ theorem rebaseOnto_spec (hacc : GSteps registry initialState acc t)
       refine ⟨fun _ => ?_, fun lr h => by cases h⟩
       rcases Bool.or_eq_true _ _ ▸ hdone with hqρ | hmem
       · rw [← of_decide_eq_true hqρ]
-        exact .inl (hcs q hqcs)
+        exact hK _ (hcs q hqcs)
       · exact hkeys' ρ (List.contains_iff_mem.mp hmem)
     · rw [ite_eq_right hdone]
       rcases hcase with hqρ | hρk | ⟨lr, hlr, hnone, hw'⟩
@@ -443,6 +445,30 @@ theorem rebaseOnto_spec (hacc : GSteps registry initialState acc t)
           exact ih q _ hw' (hcs q hqcs) (fun h => by
             rw [(kd_mem_iff hacc).mp h] at hfire
             exact absurd hfire.2 (by simp)) hkeys'
+
+include hr in
+/-- **What the walk gives.**  On a run that meets the criterion, for a pattern `p` with a closed
+walk whose instance the run has only as `KU`, and keys whose instances it knows: where the walk
+returns no rule, the instance of `ρ` is known; where it returns a rule, that is a rule of the
+registry with the one conclusion `KD ρ`, no action and no side condition, no deconstruction rule
+of a theory symbol, whose `KD` premise the run has and whose `KU` premises it knows. -/
+theorem rebaseOnto_spec (hacc : GSteps registry initialState acc t)
+    (hcrit : normalDeduction hr.deduction acc) {v : Sig.TermValuation} {ρ : Sig.GTermPattern}
+    (n : Nat) (p : Sig.GTermPattern) (keys : List Sig.GTermPattern)
+    (hw : walkOk registry hr.deduction.inT ρ n p keys = true)
+    (hku : GFact.KU (registry.theory.normTerm (p.eval v)) ∈ t.persistent)
+    (hkd : GFact.KD (registry.theory.normTerm (p.eval v)) ∉ t.persistent)
+    (hkeys : ∀ k ∈ keys, Known t (registry.theory.normTerm (k.eval v))) :
+    (rebaseOnto registry acc v ρ n p keys = none →
+        Known t (registry.theory.normTerm (ρ.eval v))) ∧
+      ∀ lr, rebaseOnto registry acc v ρ n p keys = some lr →
+        lr ∈ registry.rules ∧ lr.rule.actions = [] ∧ lr.rule.sideConditions = [] ∧
+        lr.rule.conclusions = [.KD ρ] ∧
+        (theoryDeconstruction? hr.deduction.inT lr.rule).isNone = true ∧
+        ∀ P ∈ lr.rule.premises,
+          (∃ q, P = .KD q ∧ GFact.KD (registry.theory.normTerm (q.eval v)) ∈ t.persistent) ∨
+            ∃ k, P = .KU k ∧ Known t (registry.theory.normTerm (k.eval v)) :=
+  rebaseOnto_spec_with hr hacc hcrit (Known t) (fun _ h => .inl h) n p keys hw hku hkd hkeys
 
 /-- **The answer of a step simulates it**: it runs from the new run's state to one that answers
 the state the step leads to, the new run with it meets the criterion, and it has the step's

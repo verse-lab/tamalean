@@ -118,15 +118,17 @@ example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .pair].map inT =
 
 /-- The traces they keep: no construction at a theory symbol concludes a layer atom, normal
 deduction (the model's rules do not multiply: `Tamalean/Test/Redundancy/NormalDeduction.lean`),
-no pair is coerced, the merges, and no step of the deconstruction rule at the second argument of
-`mult` (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`). -/
+no pair is coerced, the merges, no step of the deconstruction rule at the second argument of
+`mult` (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`), and deconstruction before
+construction (`Tamalean/Test/Redundancy/DeductionOrder.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        CommutativeDeconstruction.criterion registry dt :=
-  Builtin.nonRedundant_iff_deduction
+        CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
+  Builtin.nonRedundant_iff_deductionOrder
 
 /-- The patterns are normal construction's, normal deduction's four, pairing's and the second
 argument's. -/
