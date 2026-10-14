@@ -173,7 +173,7 @@ theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData S
     (ctx : Ctx Sig) (cert : Certificate Sig) :
     constructFrom registry D (readCtx ctx) (cert.withNodes ctx) =
       constructFrom registry D ctx cert := by
-  simp only [constructFrom, Certificate.withNodes_readCtx, readCtx_readCtx]
+  simp only [constructFrom, constructSound, Certificate.withNodes_readCtx, readCtx_readCtx]
 
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
 trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
@@ -1011,40 +1011,6 @@ theorem twoRules_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDat
       · split at hcf <;> (repeat' split at hcf) <;> cases hcf
 
 end Tamalean.Core.Refutation.SolvedForm
-
-/-! ## The criteria on a witness, on single steps and between steps -/
-
-namespace Tamalean.Core.Witness
-
-open Tamalean.Core
-
-variable {Sig : GProtocolSignature}
-
-/-- **The built-in criteria on single steps, decided on a witness** (the first two conjuncts of
-`nonRedundantB`): no `coerce` of an application of a transparent head, and, under fresh names,
-no `KD` of a term without a fresh name. -/
-def stepLocalB (registry : GRuleRegistry Sig) (D : Refutation.Checker.CriteriaData Sig)
-    (w : List (StepD Sig)) : Bool :=
-  let vs := views registry w
-  vs.all (noTransparentCoerceB D.transparent) && (!D.freshNames || vs.all kdHasFreshNameB)
-
-/-- **The built-in criteria between two steps, decided on a witness** (the last three conjuncts
-of `nonRedundantB`): no `KU` and no `KD` fact derived twice, and deconstruction before
-construction. -/
-def betweenStepsB (registry : GRuleRegistry Sig) (D : Refutation.Checker.CriteriaData Sig)
-    (w : List (StepD Sig)) : Bool :=
-  let vs := views registry w
-  (!D.kuUnique || pairwiseOrderedB (mergedPairB isKUFact) vs) &&
-    (!D.kdUnique || pairwiseOrderedB (mergedPairB isKDFact) vs) &&
-    (!D.kdBeforeKu || pairwiseOrderedB (deconstructionFirstPairB D.transparent) vs)
-
-/-- The built-in criteria on a witness are those on single steps and those between steps. -/
-theorem nonRedundantB_eq (registry : GRuleRegistry Sig) (D : Refutation.Checker.CriteriaData Sig)
-    (w : List (StepD Sig)) :
-    nonRedundantB registry D w = (stepLocalB registry D w && betweenStepsB registry D w) := by
-  simp only [nonRedundantB, stepLocalB, betweenStepsB, Bool.and_assoc]
-
-end Tamalean.Core.Witness
 
 /-! ## The fragment, and the leaves the statements are about -/
 
