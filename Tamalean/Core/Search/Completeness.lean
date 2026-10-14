@@ -824,8 +824,9 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   since (`Tamalean/Test/Search/SolvedCheck.lean`).  A lift's steps (a pair's projections) are not
   recorded: which it takes depends on the instance.  Discharged by an invariant of the
   construction's knowledge across the assembly, with those conditions. -/
-  pairwise : StepRecordingSources refs → ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    betweenStepsB registry D w = true
+  pairwise : StepRecordingSources refs →
+    ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+      betweenStepsB registry D w = true
   /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
   built trace** (`providersB`).  The construction picks them greedily (`SolvedForm.providersD`),
   the leaf's edges first.  No model is known where it fails.  Discharged by a proof that the

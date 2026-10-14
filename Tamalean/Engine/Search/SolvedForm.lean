@@ -656,7 +656,8 @@ def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Si
               if classRep cls s.val == r then some (s.val, A.evalT T tv) else none
           | _ => none
         concluded := ctx.reverse.filterMap fun c => match c with
-          | .conclusionAt F s => if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
+          | .conclusionAt F s =>
+              if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
           | _ => none }
 
 /-- The orderings of a context, between classes, each once. -/
