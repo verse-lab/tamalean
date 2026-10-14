@@ -2369,9 +2369,10 @@ its proof, `SolvedForm.Built.Sound`); where every slot of a solved leaf has a
 time point (the construction records one only where it places the slot's
 class: the class's own step, or for a class without a step one that logs its
 actions and concludes what it records), the trace realizes the leaf's rules,
-nodes, premises, conclusions and sort conditions, and its facts in the state
-at a class with a step, read through the solved check's conditions on
-equations and sorts, classes and instances, and the steps' instances
+nodes, premises, conclusions, observed actions and sort conditions, and its
+facts in the state at a class with a step, read through the solved check's
+conditions on equations and sorts, classes and instances, the steps'
+instances and observed actions
 (`RealizationSound.lean`), and a solved leaf has no chain between two terms;
 the path of every leaf the search
 reaches replays into its certificate, every move the search takes being
@@ -2402,8 +2403,8 @@ The trace built from a solved leaf (`SolvedGaps`):
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
 | `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas true on it | no model known (`Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false, before the evaluator guarded a variable through one bound after it: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
-| `placed` | every slot of the leaf's constraints other than formulas has a time point: the construction places each class at its own step, or, without a step, at one that logs its actions and concludes what it records | no model known |
+| `formulas` | the witness evaluator finds the leaf's formulas other than its observed actions true on it | no model known (`Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false, before the evaluator guarded a variable through one bound after it: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
+| `placed` | every slot of the leaf's constraints other than formulas, and of its observed actions, has a time point: the construction places each class at its own step, or, without a step, at one that logs its actions and concludes what it records | no model known |
 | `states` | the leaf's facts in a state at a class without a step hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
 | `steps` | the leaf's edges, chains and normal-form conditions hold on it | no model known |
 | `violates` | the witness evaluator finds the lemma's negation true on it | no model known (as `formulas`, and `All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i`, false, before the same change) |

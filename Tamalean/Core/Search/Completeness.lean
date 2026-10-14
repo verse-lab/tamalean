@@ -43,13 +43,14 @@ expansion, which is the construction on the leaf.  That the trace it builds, fro
 replays, generates each fresh name once and meets the built-in criteria
 (`SolvedForm.sound_of_buildRealized`): the construction keeps them by design, an invariant its
 state carries with its proof (`SolvedForm.Built.Sound`).  That where every slot of a solved leaf
-has a time point, the trace realizes the leaf's rules, nodes, premises, conclusions, sort
-conditions, and facts in the state at a class with a step (`BuiltFromSolved.holdsB`, from
+has a time point, the trace realizes the leaf's rules, nodes, premises, conclusions, observed
+actions, sort conditions, and facts in the state at a class with a step (`BuiltFromSolved.holdsB`, from
 `RealizationSound.lean`): the construction records a time point only where it places the slot's
 class, at the class's own step or, without one, at a step that logs the class's actions and
 concludes what it records (`SolvedForm.Group.placedB`, carried by its state), and the solved
-check's conditions on equations and sorts, classes and instances, and the steps' instances relate
-the leaf's patterns to that step's values; and a solved leaf has no chain between two terms.
+check's conditions on equations and sorts, classes and instances, the steps' instances and
+observed actions relate the leaf's patterns to that step's values; and a solved leaf has no chain
+between two terms.
 That the path of every leaf the search
 reaches replays into its certificate (`SearchReachable.certificate`), and that every explanation
 of a certificate records a derivation where the model's sources are exact
@@ -1499,6 +1500,13 @@ def realizationGap : Constraint Sig → Bool
   | .edge .. | .chain .. | .irreducible _ => true
   | _ => false
 
+/-- **The constraints of a leaf whose slots the realization must give time points**: every one but
+a formula, and a formula that observes an action at a slot (`SolvedGaps.placed`). -/
+def placesAtSlots : Constraint Sig → Bool
+  | .formula (.atom true (.action _ _)) => true
+  | .formula _ => false
+  | _ => true
+
 /-- **The trace built from a solved leaf, with what its realization reads**: the state the
 construction ends with keeps its invariant for the leaf's classes, the leaf passes the conditions
 of the solved check (`SolvedForm.SolvedBuilt`), the witness is the state's trace, and the
@@ -1525,16 +1533,16 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
           unfold leafFailure at hsolved
           rw [hc] at hsolved
           simp only [firstFailure, firstOf_cons_eq_none] at hsolved
-          obtain ⟨he, hcl, -, hi, -, -, hx, -⟩ := hsolved
-          refine ⟨cert, gs, s, ⟨certificateOf_nodes hc, hgs, hsound, ?_, he, hcl, hi, hx⟩, rfl,
-            rfl⟩
+          obtain ⟨he, hcl, -, hi, -, hact, hx, -⟩ := hsolved
+          refine ⟨cert, gs, s, ⟨certificateOf_nodes hc, hgs, hsound, ?_, he, hcl, hi, hact, hx⟩,
+            rfl, rfl⟩
           rw [slotClasses_instanceEquations_append, slotClasses_readCtx]
 
 /-- **The trace built from a solved leaf realizes its constraints of steps and sorts**, under the
 realization the construction records, where their slots have time points: a rule, a node, a
-premise or a conclusion at a slot, a fact in the state at a slot of a class with a step, and a
-sort condition (`SolvedForm.SolvedBuilt`, `RealizationSound.lean`).  A solved leaf has no chain
-between two terms. -/
+premise or a conclusion at a slot, an observed action, a fact in the state at a slot of a class
+with a step, and a sort condition (`SolvedForm.SolvedBuilt`, `RealizationSound.lean`).  A solved
+leaf has no chain between two terms. -/
 theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -1543,14 +1551,14 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
-    (hplaced : ∀ c ∈ l.ctx, (∀ ψ, c ≠ .formula ψ) → ∀ t ∈ c.timeMetas,
+    (hplaced : ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ rz.times.map Prod.fst)
-    {c : Constraint Sig} (hc : c ∈ l.ctx) (hform : ∀ ψ, c ≠ .formula ψ)
+    {c : Constraint Sig} (hc : c ∈ l.ctx) (hk : placesAtSlots c = true)
     (hedge : realizationGap c = false)
     (hstate : ∀ F s, c = .factInState F s → ∃ R t, Constraint.ruleAt R t ∈ readCtx l.ctx ∧
       classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val) :
     c.holdsB registry w rz.tv rz.iv rz.π = true := by
-  have hpl := hplaced c hc hform
+  have hpl := hplaced c hc hk
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt
   have hp : ∀ t ∈ c.timeMetas, (classRep (slotClasses l.ctx) t.val,
       (s.realization registry l.ctx (valuation registry (leafRead registry l.ctx cert))).iv t) ∈
@@ -1560,7 +1568,16 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
         valuation registry (leafRead registry l.ctx cert) m := fun m hm =>
     Built.realization_tv s l.ctx _ (List.mem_flatMap.mpr ⟨c, hc, hm⟩)
   cases c with
-  | formula ψ => exact absurd rfl (hform ψ)
+  | formula ψ =>
+      cases ψ with
+      | atom pos a =>
+          cases pos <;> cases a <;> first
+            | exact h.holdsB_action hc (hp _ (by simp [Constraint.timeMetas, NNFFormula.timeMetas,
+                NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]))
+                (fun m hm => htv m (by simpa [Constraint.termMetas, NNFFormula.termMetas,
+                  NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas] using hm)) _
+            | cases hk
+      | _ => cases hk
   | frPremise u t => exact h.holdsB_frPremise hc (hp t (by simp [Constraint.timeMetas])) htv _
   | factInState F t =>
       obtain ⟨R, t', hR, hrep⟩ := hstate F t rfl
@@ -1584,10 +1601,11 @@ leaf, on that trace: two of the five checks `Builtin.realized_of_realizesB` comp
 construction keeps the other three by design, an invariant of its state: the trace replays,
 generates each fresh name once and meets the built-in criteria,
 `SolvedForm.sound_of_buildRealized`), the realization's split by the kind of constraint, and the
-witness evaluator on the lemma's negation.  The realization at the leaf's steps is proved where
-its slots have time points (`BuiltFromSolved.holdsB`), so what is left of it is that they have
-them (`placed`), the facts in a state at a class without a step (`states`), and the edges, chains
-and normal-form conditions (`steps`).  Each is a gap, to be proved and removed. -/
+witness evaluator on the lemma's negation.  The realization at the leaf's steps and observed
+actions is proved where their slots have time points (`BuiltFromSolved.holdsB`), so what is left
+of it is that they have them (`placed`), the other formulas (`formulas`), the facts in a state at
+a class without a step (`states`), and the edges, chains and normal-form conditions (`steps`).
+Each is a gap, to be proved and removed. -/
 structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig)
     (φ : TraceFormula Sig) {heads : List (TransparentHead registry)}
@@ -1600,8 +1618,9 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   greedy choice succeeds where the replay does. -/
   providers : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     providersB (traceOfD registry w) rz.π = true
-  /-- TODO (completeness gap): **the built trace realizes the leaf's formulas** under the
-  realization: the witness evaluator decides each and finds it true (`Constraint.holdsB`,
+  /-- TODO (completeness gap): **the built trace realizes the leaf's formulas other than its
+  observed actions** under the realization (an observed action holds where its slot has a time
+  point, `placed`): the witness evaluator decides each and finds it true (`Constraint.holdsB`,
   `TraceEval.evalG`).  The evaluator decides a message variable or a time point that an action
   or an equality guards, through variables and time points bound after it too
   (`TraceEval.posGuards`, `negGuards`, `posTimeGuards`, `negTimeGuards`).  Failed on
@@ -1612,23 +1631,23 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   `Tamalean/Test/Semantics/GuardedEqualities.lean`).  Discharged by a proof that every formula of
   a solved leaf is in the fragment the evaluator decides, and holds on the built trace. -/
   formulas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ ψ, Constraint.formula ψ ∈ l.ctx →
+    ∀ ψ, Constraint.formula ψ ∈ l.ctx → placesAtSlots (.formula ψ) = false →
       (Constraint.formula ψ).holdsB registry w rz.tv rz.iv rz.π = true
-  /-- TODO (completeness gap): **every slot of the leaf's constraints other than formulas has a
-  time point** in the realization: the construction places each class of a solved leaf
+  /-- TODO (completeness gap): **every slot of the leaf's constraints other than formulas, and of
+  its observed actions, has a time point** in the realization (`placesAtSlots`): the construction places each class of a solved leaf
   (`SolvedForm.Group.placedB`).  It records a class's time point only where the step there
   stands for the class: the class's own step, of its rule with its instance's values, or, for a
   class without a step, one that logs the class's actions and concludes what the class records.
   Where the trace had what a class's step concludes from another step (the assembly then adds no
   step, `known` and `reuse` in `assemble` and `emit`), or the criteria put a `coerce` in its
   place or left it out, the class gets none.  With time points, the leaf's rules, nodes,
-  premises, conclusions, sort conditions, and facts in the state at a class with a step, hold
-  (`BuiltFromSolved.holdsB`).  No model is known where it fails: every solved leaf of the corpus
+  premises, conclusions, observed actions, sort conditions, and facts in the state at a class
+  with a step, hold (`BuiltFromSolved.holdsB`).  No model is known where it fails: every solved leaf of the corpus
   realizes its leaf (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a proof that on a
   solved leaf the assembly adds each class's step as it is, or that the earlier step it finds is
   the class's own (the conditions on the merges and the layout). -/
   placed : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ c ∈ l.ctx, (∀ ψ, c ≠ .formula ψ) → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst
+    ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst
   /-- TODO (completeness gap): **the built trace has the leaf's facts in its states, at a class
   without a step**, at the time points the realization gives their slots (at a class with a step
   the fact is a premise of the step, which fires in the state before it: proved,
@@ -1706,18 +1725,21 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hreal : realizesB registry w rz.tv rz.iv rz.π l.ctx = true :=
     List.all_eq_true.mpr fun c hc => by
       cases c with
-      | formula ψ => exact gaps.formulas l w rz hB ψ hc
+      | formula ψ =>
+          cases hk : placesAtSlots (.formula ψ)
+          · exact gaps.formulas l w rz hB ψ hc hk
+          · exact hB.holdsB scope (gaps.placed l w rz hB) hc hk rfl (fun _ _ => nofun)
       | edge => exact gaps.steps l w rz hB _ hc rfl
       | chain => exact gaps.steps l w rz hB _ hc rfl
       | irreducible => exact gaps.steps l w rz hB _ hc rfl
       | factInState F s =>
           by_cases hstep : ∃ R t, Constraint.ruleAt R t ∈ readCtx l.ctx ∧
               classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val
-          · exact hB.holdsB scope (gaps.placed l w rz hB) hc (fun _ => nofun) rfl
+          · exact hB.holdsB scope (gaps.placed l w rz hB) hc rfl rfl
               fun _ _ h => by cases h; exact hstep
           · exact gaps.states l w rz hB F s hc fun R t hR hrep => hstep ⟨R, t, hR, hrep⟩
       | _ =>
-          exact hB.holdsB scope (gaps.placed l w rz hB) hc (fun _ => nofun) rfl (fun _ _ => nofun)
+          exact hB.holdsB scope (gaps.placed l w rz hB) hc rfl rfl (fun _ _ => nofun)
   refine ⟨w, rz, hb, hbr, ?_, Builtin.realized_of_realizesB scope.transparent scope.kuUnique
     scope.kdUnique (fun _ => scope.freshNames.2) (fun _ => scope.kdBeforeKu.2) hreplay hfresh hn
     (gaps.providers l w rz hB) hreal⟩
