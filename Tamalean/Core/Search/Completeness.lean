@@ -1479,12 +1479,13 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KU` the leaf needs that nothing explains has a chase**:
   `kuFact` for a logged one, `producer` or `producerAt` by the sources, by the rules
-  (`rawAttackerMoves`), and past `chaseBound` and `lastResortBound` deferred, not withheld.
-  What still withholds one: `rawChaseBound`, on the raw sources or a source table, and an
-  occurrence chased once on a path.  No model is known in the fragment where it fails:
-  `KeyChain` and `TwoHashes` (`Tamalean/Test/Search/DeferredChases.lean`), which `chaseBound`
-  and `lastResortBound` withheld, are proved since the deferral.  Discharged by deferring past
-  `rawChaseBound` too, and the chases' acceptance with progress. -/
+  (`rawAttackerMoves`), and past `chaseBound`, `lastResortBound` and `rawChaseBound` deferred,
+  not withheld (`deferredMoves`, the last tier of `acceptedMoves`).  What is not proved is that
+  one of them is proposed and that the checker accepts it with progress at such a leaf; what
+  still withholds one: an occurrence chased once on a path.  No model is known in the fragment
+  where it fails: `KeyChain` and `TwoHashes` (`Tamalean/Test/Search/DeferredChases.lean`), which
+  `chaseBound` and `lastResortBound` withheld, are proved since the deferral.  Discharged by the
+  chases' acceptance with progress. -/
   unexplained : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.unexplained F s) → (∀ t, F ≠ .KD t) →
     HasMove registry refs D l
@@ -1527,12 +1528,13 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     leafFailure registry refs D lemmas l = some (.unopened φ) → φ ≠ .ff →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a guarded universal with a new instance has a move**: the
-  pending instance (`saturationMove?`), which the search takes before the chases.  The check asks
-  `saturationMove?` on the leaf without its seeded lemmas, its expansion and an empty
-  bookkeeping, the search on the leaf with its own; and `reuseChainBound` withholds an instance
-  matched on what earlier instances added.  No model is known where it fails (the bound needs a
-  lemma that feeds itself).  Discharged by a proof that the two calls agree on a search leaf, and
-  a deferral past the bound. -/
+  pending instance (`saturationMove?`), which the search takes before the chases, and past
+  `reuseChainBound` (an instance matched on what earlier instances added) only where it has no
+  other move (`deferredMoves`), as a step that costs fuel.  The check asks `saturationMove?` on
+  the leaf without its seeded lemmas, its expansion and an empty bookkeeping, the search on the
+  leaf with its own: that the two agree, and that the checker accepts the instance with progress,
+  is not proved.  No model is known where it fails.  Discharged by a proof that the two calls
+  agree on a search leaf, and the instance's acceptance. -/
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.uninstantiated r) → HasMove registry refs D l
   /-- TODO (completeness gap): **no universal of a search leaf is guarded by `KU` or by the

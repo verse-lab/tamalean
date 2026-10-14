@@ -1334,16 +1334,19 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   `runningImpliesFresh` of `minimal.spthy` (72 nodes, 22 with the derived sources) and the
   corollary of nonce secrecy without it (`Test/Reuse/Lemmas.lean`).
 
-Backstops of the search for these moves, each reported when it withholds a move:
+Backstops of the search for these moves:
 
-- `rawChaseBound` (3): `KU` facts chased by the rules on one path;
-- `chainDepthBound` (3): steps of a theory's deconstruction rules, of the chains toward one
-  premise. A step of a destructor rule is not counted (`Search.destructorRule`: a rule of a
-  destructor equation, a builtin's or a model's own, told by its shape): it concludes a proper
-  part of the term it reads, or a new message variable, at which the chain waits, so a chain of
-  such steps ends by itself, and `certify` follows one of six steps (`chain_nested.spthy`,
-  `Test/Checker/Chains.lean`). A chain through a theory's deconstruction rule need not end:
-  `d_xor_0` reads any term `x` and concludes `x ⊕ y`, so the rule applies to every start, and
+- `rawChaseBound` (3): `KU` facts chased by the rules on one path before the search defers
+  the others: past it a chase is not withheld, the search takes it only where it has no other
+  move (`Search.deferredMoves`), and it costs fuel, so such a path ends at the fuel;
+- `chainDepthBound` (3), reported when it withholds a move: steps of a theory's
+  deconstruction rules, of the chains toward one premise. A step of a destructor rule is not
+  counted (`Search.destructorRule`: a rule of a destructor equation, a builtin's or a model's
+  own, told by its shape): it concludes a proper part of the term it reads, or a new message
+  variable, at which the chain waits, so a chain of such steps ends by itself, and `certify`
+  follows one of six steps (`chain_nested.spthy`, `Test/Checker/Chains.lean`). A chain
+  through a theory's deconstruction rule need not end: `d_xor_0` reads any term `x` and
+  concludes `x ⊕ y`, so the rule applies to every start, and
   the chain goes on from a larger term; on the xor gap's model with raw sources the starts grow
   `xor(pair(~5, ~6), ~7)`, `xor(xor(pair(~5, ~6), ~7), ?9)`, …, and over Diffie–Hellman a
   report names the chains the bound stops (`Test/Search/DeadEnds.lean`). The union
@@ -1753,8 +1756,11 @@ for a fallback the kernel's evaluator does not accept). This is a deliberate
 choice: such a gap is a missing translation lemma, to be added to
 `tamalean_leaf`, and a proof never rests on a generic closer the kernel
 evaluates in its place; a theory's leaf that falls back is a missing lemma of
-the theory's set, which the theory's closer covers. No leaf of the tests and
-examples is a gap, and only three fall back: a product of three distinct names
+the theory's set, which the theory's closer covers. One leaf of the tests is a
+gap: `refute` on the xor gap without its sources closes, past the raw-chase
+bound, a subtree with a leaf the degrees of xor's group judged closed (a sum
+of seven summands against one of two), which `omega` and `grind` do not close
+(`Tamalean/Test/Search/DeadEnds.lean`). Only three leaves fall back: a product of three distinct names
 sorted fresh, which the Diffie–Hellman group's lemma set does not refute
 (`Tamalean/Test/Spthy/ProductAtoms.lean`;
 `Tamalean/Test/Tactics/GrindLeavesFallback.lean` makes two Diffie–Hellman leaves
@@ -1893,11 +1899,11 @@ Limitations:
   move the search would take next); a gate of the search withholds the move,
   which is a missing source (the fact, resolved through the leaf's definitions,
   the step that consumes it, and the refinement that declined it) or a bound
-  (`protoChaseBound`, `reuseChainBound`, `rawChaseBound`, `chainDepthBound`; past
-  `chaseBound` and `lastResortBound` a chase is not withheld but deferred, to where
-  the search has no other move, so that such a path ends at the fuel); the
-  fact was solved by a source case that records no derivation, and the leaf is
-  unverifiable; the checker accepts a move that the search does not propose
+  (`protoChaseBound`, `chainDepthBound`; past `chaseBound`, `lastResortBound` and
+  `rawChaseBound` a chase is not withheld but deferred, to where the search has no
+  other move, and so is an instance past `reuseChainBound`, so that such a path
+  ends at the fuel); the fact was solved by a source case that records no
+  derivation, and the leaf is unverifiable; the checker accepts a move that the search does not propose
   there; or the checker accepts no move, and the search is *stuck*, which the
   report says in that word, with the reason where it is a gap listed below or
   the leaf is outside the fragment the check is designed for. The report also
@@ -2393,13 +2399,13 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `actionWithoutStep` | a move: the action's origin | no model known |
 | `negatedLogged` | a move or a closer, at a slot without a step | no model known |
 | `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded | no model known |
-| `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds | no model known |
+| `unexplained` | a chase of a `KU` (past the bounds deferred), accepted with progress | no model known |
 | `derivations` | every case the certificate records has a derivation | no model known (a source table's cases: not shown) |
 | `openChain` | never: no chain between two terms | no model known |
 | `openChainAt` | a move: the chain's next step | no model known |
 | `falsum` | never: `⊥` has no move and no closer | no model known |
 | `unopened` | a move: the formula's opening | no model known |
-| `uninstantiated` | a move: the instance, which `reuseChainBound` withholds | no model known |
+| `uninstantiated` | a move: the instance (past `reuseChainBound` deferred), the check's and the search's agreeing | no model known |
 | `unrecordedGuard` | never: no universal guarded by `KU` or `Fresh` | outside the fragment: a lemma that mentions `KU` |
 | `unguarded` | never: no universal without a guard | no model known |
 | `coerceOfTransparent` | closed by pairing's forbidden pattern | no model known |
