@@ -2341,7 +2341,8 @@ and the proof trusts the Lean compiler.)
 `Tamalean/Core/Search/Completeness.lean` states the two theorems by which
 `certify` ends in a checked proof, a checked attack, or out of fuel, over the
 leaves the search reaches (`SearchReachable`), on a model without an
-equational builtin with the four built-in criteria (`SolvedCheckFragment`):
+equational builtin with the four built-in criteria, their forbidden patterns
+included (`SolvedCheckFragment`):
 a solved leaf yields an attack (`SearchReachable.attack_of_solved`), and
 every other leaf the search leaves open has a move
 (`SearchReachable.move_of_unsolved`). Each is proved from hypotheses, one for
@@ -2349,7 +2350,7 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (5 and 31). The first statement also takes a requirement of the
+counts (5 and 29). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
@@ -2375,7 +2376,13 @@ the eager collision moves), and so have a negated ordering the leaf leaves
 undecided (its split) and, without a source table, an action at a slot
 without a step (its origin; `ProgressMoves.lean`); no condition fails for the lack of a certificate;
 and no fact is solved only by a case without a derivation, every case of the
-certificate having one where the sources are exact. Under a
+certificate having one where the sources are exact. Where the search has no
+move, the check reads the leaf as it is: it equates the instances of one step
+only where `nodeEq` would, at the rule's parameters, and the search takes
+that move; so a negated equation whose sides the leaf's definitions make one
+is closed by `openContra` under the open-comparison gate, and a `coerce` of a
+transparent application and a `KD` of a term without a fresh name by the
+forbidden patterns of pairing and of fresh names. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2396,7 +2403,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
 | `equation` | a move: the decomposition on the substituted sides | no model known |
-| `disequation` | closed by `openContra` | no model known |
+| `disequation` | closed, under a carrier without the open-comparison gate (with it: `openContra`, proved) | no model of the frontend lacks the gate |
 | `sort` | closed by `sortedClash` or `sortConflict` | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
 | `twoRulesLoose` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
@@ -2419,9 +2426,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `uninstantiated` | a move: the instance (past `reuseChainBound` deferred), the check's and the search's agreeing | no model known |
 | `unrecordedGuard` | never: no universal guarded by `KU` or `Fresh` | outside the fragment: a lemma that mentions `KU` |
 | `unguarded` | never: no universal without a guard | no model known |
-| `coerceOfTransparent` | closed by pairing's forbidden pattern | no model known |
 | `unsplit` | a move: the eager split | no model known |
-| `kdWithoutFreshName` | closed by the fresh-names criterion's forbidden pattern | no model known |
 | `unmerged` | a move: the eager merge | no model known |
 | `unordered` | a move: the eager ordering | no model known |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable | no model known |

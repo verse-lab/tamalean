@@ -65,10 +65,19 @@ negated ordering the leaf leaves undecided, which the completion moves split
 (`acceptedMoves_ne_nil_of_notBefore`); and an action at a slot without a step, other than a `KU`
 and a `K`, whose origin the chases take where the criteria's data has no source table
 (`acceptedMoves_ne_nil_of_actionWithoutStep`), both in `ProgressMoves.lean`.
+And that where the search has no move, the check reads the leaf as it is: the equations it adds
+between the instances of one step are those `nodeEq` would add, at the rule's parameters, which
+the search takes (`instanceEquations_eq_nil`).  So three more ways a leaf fails the check are
+closed by what the search reads after the same definitions: a negated equation whose sides they
+make one, by `openContra` under the open-comparison gate (`openContra_of_disequation`), and a
+`coerce` of a transparent application and a `KD` of a term without a fresh name, by the
+forbidden patterns of pairing and of fresh names (`patternCloses_of_coerceOfTransparent`,
+`patternCloses_of_kdWithoutFreshName`).
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
-and deconstruction before construction, which its search runs with.  Its sources are the derived
+and deconstruction before construction, which its search runs with, forbidden patterns
+included.  Its sources are the derived
 default sources, or the raw sources with a source table; the lemma is bridgeable and does not
 mention `KU`.  Those two are not stated in Lean: the seed `ctx₀`, the context the search starts
 from, is built by the tactic in `MetaM` (`enterSeed`), and the statements take it as it is, with
@@ -1028,6 +1037,296 @@ theorem twoRules_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDat
         rw [← hr₁, ← hr₂, hr]
       · split at hcf <;> (repeat' split at hcf) <;> cases hcf
 
+/-! ## Failures a forbidden pattern or `openContra` answers, the leaf read as it is
+
+Where the check reads the leaf as it is, without equations between the instances of one step
+(`instanceEquations`, which add none where the search has no move:
+`Search.instanceEquations_eq_nil`), it reads the definitions the search's closers read.  Then a
+negated equation whose sides it reads as one is closed by `openContra`, and a `coerce` of a
+transparent application, and a `KD` of a term without a fresh name, by the forbidden patterns of
+pairing and of fresh names, which read the same facts after the same definitions. -/
+
+/-- The certificate a path gives has no instance of its own: the instances are the leaf's
+nodes' (`Certificate.withNodes`). -/
+theorem certificateOf_nodes {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {leaf : Ctx Sig} :
+    ∀ {path : List (PathStep Sig)} {cert : Certificate Sig},
+      certificateOf registry refs leaf path = .ok cert → cert.nodes = []
+  | [], cert, h => by
+      simp only [certificateOf, Except.ok.injEq] at h
+      subst h
+      rfl
+  | st :: rest, cert, h => by
+      rw [certificateOf_cons] at h
+      split at h
+      · rename_i hc _
+        cases h
+        have := certificateOf_nodes hc
+        exact this
+      · rename_i hc _
+        cases h
+        have := certificateOf_nodes hc
+        exact this
+      · cases h
+      · cases h
+
+/-- The condition on the steps' instances fails with failures of its own, or with a side
+condition of a step's instance that is not met. -/
+theorem instanceFailure_cases {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {f : Failure Sig} (h : instanceFailure registry v ctx cert = some f) :
+    f.condition = "the steps' instances" ∨ ∃ c, f = .sort c := by
+  unfold instanceFailure at h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at h
+  rcases h with h | ⟨-, h | ⟨-, h⟩⟩
+  · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
+    split at hc <;> cases hc
+    exact .inl rfl
+  · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
+    split at hc <;> (repeat' split at hc) <;> cases hc <;> exact .inl rfl
+  · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
+    simp only [Option.or_eq_some_iff] at hc
+    rcases hc with hc | ⟨-, hc | ⟨-, hc⟩⟩ <;>
+    · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some hc
+      (repeat' split at hc) <;> cases hc
+      first | exact .inr ⟨_, rfl⟩ | exact .inl rfl
+
+/-- **A negated equation the check finds equal is the condition on equations'**. -/
+theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {a b : Sig.GTermPattern}
+    (h : firstFailure registry D lemmas ctx cert next = some (.disequation a b)) :
+    equationFailure registry (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some (.disequation a b) := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact htf
+  · exact absurd (classFailure_condition htf) (by simp [Failure.condition])
+  · exact absurd (layoutFailure_condition htf) (by simp [Failure.condition])
+  · rcases instanceFailure_cases htf with h' | ⟨_, h'⟩
+    · exact absurd h' (by simp [Failure.condition])
+    · cases h'
+  · exact absurd (supplyFailure_condition htf) (by simp [Failure.condition])
+  · exact absurd (actionFailure_condition htf) (by simp [Failure.condition])
+  · exact absurd (explainedFailure_condition htf) (by simp [Failure.condition])
+  · exact absurd (formulaFailure_condition htf) (by simp [Failure.condition])
+  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl | rfl
+    · exact absurd (pairingFailure_condition huf) (by simp [Failure.condition])
+    · exact absurd (freshNamesFailure_condition huf) (by simp [Failure.condition])
+    · exact absurd (mergeFailure_condition huf) (by simp [Failure.condition])
+    · exact absurd (orderFailure_condition huf) (by simp [Failure.condition])
+  · simp only at htf
+    split at htf <;> cases htf
+
+/-- `openEq` holds of the sides of an equation `equated` reads as one. -/
+theorem openEq_of_equated {registry : GRuleRegistry Sig}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {k : Nat} {a b : Sig.GTermPattern}
+    (h : equated registry defs k a b = true) :
+    openEq registry.theory (resolveN defs k a) (resolveN defs k b) = true := by
+  unfold equated at h
+  simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+  rcases h with h | ⟨-, h⟩
+  · rw [h]
+    simp [openEq]
+  · exact h
+
+/-- **A negated equation whose sides the check reads as one is closed** by `openContra`, which
+reads the same definitions, under the open-comparison gate. -/
+theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {a b : Sig.GTermPattern}
+    (h : equationFailure registry (View.of registry ctx cert) ctx = some (.disequation a b))
+    (ho : registry.theory.openSubst = true) : openContra registry ctx = true := by
+  unfold equationFailure at h
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
+  split at hcf
+  · split at hcf <;> cases hcf
+  · rename_i l r
+    split at hcf
+    · rename_i heq
+      cases hcf
+      have hneq : (a, b) ∈ negEqs ctx := List.mem_filterMap.mpr ⟨_, hc, rfl⟩
+      unfold openContra
+      simp only [openCandidates, ho, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
+        Bool.not_eq_true', List.isEmpty_eq_false_iff]
+      refine ⟨.inr (List.ne_nil_of_mem hneq), ?_⟩
+      unfold openContraWith
+      simp only [Bool.or_eq_true, List.any_eq_true]
+      exact .inr ⟨(a, b), hneq, openEq_of_equated heq⟩
+    · cases hcf
+  · split at hcf <;> cases hcf
+  · dsimp only at hcf
+    split at hcf <;> cases hcf
+  · cases hcf
+
+/-- **A failure of pairing, or of fresh names, is that condition's**, on the context as the
+check reads it. -/
+theorem criteriaFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
+    (hc : f.condition = "pairing" ∨ f.condition = "fresh names") :
+    (f.condition = "pairing" →
+      pairingFailure registry D (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
+        (Resolved.of registry (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++
+          readCtx ctx)) = some f) ∧
+    (f.condition = "fresh names" →
+      freshNamesFailure D (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) =
+          some f) := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · rw [equationFailure_condition htf] at hc; simp at hc
+  · rw [classFailure_condition htf] at hc; simp at hc
+  · rw [layoutFailure_condition htf] at hc; simp at hc
+  · rcases instanceFailure_condition htf with h' | h' <;> rw [h'] at hc <;> simp at hc
+  · rw [supplyFailure_condition htf] at hc; simp at hc
+  · rw [actionFailure_condition htf] at hc; simp at hc
+  · rw [explainedFailure_condition htf] at hc; simp at hc
+  · rw [formulaFailure_condition htf] at hc; simp at hc
+  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl | rfl
+    · have := pairingFailure_condition huf
+      exact ⟨fun _ => huf, fun h' => absurd (this.symm.trans h') (by decide)⟩
+    · have := freshNamesFailure_condition huf
+      exact ⟨fun h' => absurd (this.symm.trans h') (by decide), fun _ => huf⟩
+    · rw [mergeFailure_condition huf] at hc; simp at hc
+    · rw [orderFailure_condition huf] at hc; simp at hc
+  · simp only at htf
+    split at htf
+    · cases htf
+    · cases htf
+      simp [Failure.condition] at hc
+
+/-- A substitution of definitions leaves a constant alone. -/
+theorem resolveN_concrete (defs : List (TermMetaId × Sig.GTermPattern)) (t : Sig.GTerm) :
+    ∀ n, resolveN defs n (.concrete t) = .concrete t
+  | 0 => rfl
+  | n + 1 => by simp [resolveN]
+
+/-- A substitution of definitions keeps the head of an application, and its arity. -/
+theorem resolveN_func (defs : List (TermMetaId × Sig.GTermPattern)) (f : Sig.FunSym) :
+    ∀ n (as : List Sig.GTermPattern), ∃ bs, resolveN defs n (.func f as) = .func f bs ∧
+      bs.length = as.length
+  | 0, as => ⟨as, rfl, rfl⟩
+  | n + 1, as => by
+      simp only [resolveN, GTermPattern.subst_func]
+      split
+      · exact ⟨as, rfl, rfl⟩
+      · obtain ⟨bs, h, hl⟩ := resolveN_func defs f n (as.map (GTermPattern.subst (defsSubst defs)))
+        exact ⟨bs, h, by simp [hl]⟩
+
+/-- **What the check reads as a transparent application, pairing's pattern does too**, where the
+criteria's data names the pattern's heads. -/
+theorem resolvesTransparent_of_transparentApp {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
+    (htr : D.transparent = heads.map fun h => (h.f, h.arity))
+    {defs : List (TermMetaId × Sig.GTermPattern)} {k : Nat} {p : Sig.GTermPattern}
+    (h : transparentApp registry D (resolveN defs k p) = true) :
+    resolvesTransparent registry heads (resolveN defs k) p = true := by
+  have key : ∀ q : Sig.GTermPattern, transparentApp registry D q = true →
+      transparentPattern registry heads q = true := by
+    intro q hq
+    cases q with
+    | func f as =>
+        simp only [transparentApp, htr, List.any_map, Bool.and_eq_true] at hq
+        simpa [transparentPattern, Function.comp_def] using hq.1
+    | _ => simp [transparentApp] at hq
+  cases p with
+  | metaVar m => exact key _ h
+  | concrete t => rw [resolveN_concrete] at h; simp [transparentApp] at h
+  | func f as =>
+      obtain ⟨bs, hb, hl⟩ := resolveN_func defs f k as
+      rw [hb] at h
+      have := key _ h
+      simpa [resolvesTransparent, transparentPattern, hl] using this
+
+/-- **A `coerce` of a transparent application the check reads is closed** by pairing's forbidden
+pattern (`illegalCoerce`), which reads the `coerce` off the same expansion, after the same
+definitions, where the criteria's data has the pattern. -/
+theorem patternCloses_of_coerceOfTransparent {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
+    (htr : D.transparent = heads.map fun h => (h.f, h.arity))
+    (hpat : ForbiddenPattern.resolvedStepCheck registry.theory (illegalCoerceShape registry heads) ∈
+      D.patterns)
+    {ctx : Ctx Sig} {cert : Certificate Sig} {r : Resolved Sig} {p : Sig.GTermPattern}
+    {j : TimeMetaId}
+    (h : pairingFailure registry D (View.of registry (readCtx ctx) cert) (readCtx ctx) r =
+      some (.coerceOfTransparent p j)) :
+    patternCloses D ctx = true := by
+  unfold pairingFailure at h
+  split at h
+  · cases h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff, Option.map_eq_some_iff] at h
+  rcases h with h | ⟨-, _, -, h⟩
+  swap
+  · cases h
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
+  split at hcf
+  swap
+  · cases hcf
+  rename_i R j'
+  split at hcf
+  · cases hcf
+  rename_i hR
+  simp only [ne_eq, Decidable.not_not] at hR
+  subst hR
+  obtain ⟨q, hq, hqf⟩ := List.exists_of_findSome?_eq_some hcf
+  split at hqf
+  swap
+  · cases hqf
+  rename_i htq
+  refine List.any_eq_true.mpr ⟨_, hpat, ?_⟩
+  unfold ForbiddenPattern.resolvedStepCheck
+  refine List.any_eq_true.mpr ⟨_, hc, ?_⟩
+  have ht := resolvesTransparent_of_transparentApp htr htq
+  simp only [illegalCoerceShape, decide_true, Bool.true_and, Bool.or_eq_true, List.any_eq_true]
+  rcases List.mem_append.mp hq with hq | hq
+  · obtain ⟨F, hF, hFq⟩ := List.mem_filterMap.mp hq
+    cases F <;> simp only [reduceCtorEq, Option.some.injEq] at hFq
+    subst hFq
+    exact .inr ⟨_, hF, ht⟩
+  · obtain ⟨F, hF, hFq⟩ := List.mem_filterMap.mp hq
+    cases F <;> simp only [reduceCtorEq, Option.some.injEq] at hFq
+    subst hFq
+    exact .inl ⟨_, hF, ht⟩
+
+/-- **A `KD` of a term without a fresh name the check reads is closed** by the fresh-names
+criterion's forbidden pattern (`kdFresh`), which reads the same facts with the same shape test
+(`kdFreshShape`), after the same definitions, where the criteria's data has the pattern. -/
+theorem patternCloses_of_kdWithoutFreshName {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig}
+    (hpat : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns)
+    {ctx : Ctx Sig} {cert : Certificate Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : freshNamesFailure D (View.of registry (readCtx ctx) cert) (readCtx ctx) =
+      some (.kdWithoutFreshName t s)) :
+    patternCloses D ctx = true := by
+  unfold freshNamesFailure at h
+  split at h
+  · cases h
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
+  refine List.any_eq_true.mpr ⟨_, hpat, ?_⟩
+  unfold ForbiddenPattern.resolvedFactCheck
+  refine List.any_eq_true.mpr ⟨_, hc, ?_⟩
+  split at hcf
+  · split at hcf
+    · rename_i hsh
+      exact hsh
+    · cases hcf
+  · split at hcf
+    · rename_i hsh
+      exact hsh
+    · cases hcf
+  · cases hcf
+
 end Tamalean.Core.Refutation.SolvedForm
 
 /-! ## The fragment, and the leaves the statements are about -/
@@ -1049,8 +1348,8 @@ normal construction (`Builtin.criteria registry heads fresh order`).  `D` is the
 `RedundancyCriteria.checkerData` reads it off them (`SolvedCheckFragment.of_builtin`), with a
 source table or not; the fields below are what the statements read of it, and the search does
 not substitute definitions as soon as it has them (`CriteriaData.eagerSubstitution`), which only
-the equational builtins switch on.  The gaps on forbidden patterns take `D`'s to be the
-criteria's.
+the equational builtins switch on.  Its forbidden patterns include those of pairing and of fresh
+names (`illegalCoerce`, `kdFresh`), with which the search closes a leaf.
 
 The model's sources and the lemma are not stated here.  The sources are the derived default
 sources, or the raw sources with a source table in `D`.  The lemma is bridgeable and does not
@@ -1078,6 +1377,28 @@ structure SolvedCheckFragment (registry : GRuleRegistry Sig) (D : CriteriaData S
   unions : D.unions = []
   /-- No eager substitution of definitions. -/
   noEagerSubstitution : D.eagerSubstitution = false
+  /-- Pairing's forbidden pattern, a `coerce` of a transparent application, among the data's. -/
+  illegalCoerce : ForbiddenPattern.resolvedStepCheck registry.theory
+    (illegalCoerceShape registry heads) ∈ D.patterns
+  /-- The fresh-names criterion's forbidden pattern, a `KD` of a term without a fresh name,
+  among the data's. -/
+  kdFresh : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns
+
+/-- A check of a forbidden pattern of criteria is one of the criteria extended. -/
+theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
+    {S : RedundancyStep registry R.NonRedundant} {c : Ctx Sig → Bool}
+    (h : c ∈ R.patterns.map fun p => p.check) :
+    c ∈ (R.extend S).patterns.map fun p => p.check := by
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
+  exact List.mem_map.mpr ⟨_, List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩), rfl⟩
+
+/-- A check of a forbidden pattern of a step is one of the criteria the step extends. -/
+theorem mem_patterns_extend_right {registry : GRuleRegistry Sig}
+    {R : RedundancyCriteria registry} {S : RedundancyStep registry R.NonRedundant}
+    {c : Ctx Sig → Bool} (h : c ∈ S.patterns.map fun p => p.check) :
+    c ∈ (R.extend S).patterns.map fun p => p.check := by
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
+  exact List.mem_map.mpr ⟨_, List.mem_append_right _ hp, rfl⟩
 
 /-- **The data of the four built-in criteria, on a structural carrier, are in the fragment**:
 those a model of the frontend without an equational builtin declares, with their evidence
@@ -1101,6 +1422,14 @@ theorem SolvedCheckFragment.of_builtin {registry : GRuleRegistry Sig}
   kdBeforeKu := ⟨rfl, rfl⟩
   unions := rfl
   noEagerSubstitution := rfl
+  illegalCoerce := by
+    refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
+      (mem_patterns_extend_left (mem_patterns_extend_right ?_))))
+    simp [pairingStep, ForbiddenPattern.weaken, Core.illegalCoerce, ForbiddenPattern.ofStepResolved]
+  kdFresh := by
+    refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
+      (mem_patterns_extend_right ?_)))
+    simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
 
 /-- **A leaf the search reaches from `ctx₀` and leaves open**: it does not close it at once
 (`searchCloses`), so it asks `acceptedMoves` for a move there, or, when there is none, reports
@@ -1551,6 +1880,327 @@ theorem OpenReachable.move_of_twoRules {registry : GRuleRegistry Sig}
     · exact hasMove_of_twoRuleNodes hlt hcls hn hn' hRs hRt hne
     · exact hasMove_of_twoRuleNodes hlt hcls.symm hn' hn hRt hRs (Ne.symm hne)
 
+/-! ## Where the search has no move, the check reads the leaf as it is
+
+The check reads a leaf with the equations that make the instances of one step agree
+(`SolvedForm.instanceEquations`): those `nodeEq` would add, at the rule's parameters, that the
+leaf neither equates after its definitions (`equated`) nor has.  The search proposes `nodeEq` on
+two nodes of one step where their parameters are not equated (`nodeEqMove?`, in the eager
+collision tier), and takes it where it adds an equation the leaf lacks.  So where the search has
+no move, the check adds none (`instanceEquations_eq_nil`), and reads the leaf as it is. -/
+
+/-- Where the search has no move, it accepts no eager collision move. -/
+theorem collisionCases_eq_none {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (h : acceptedMoves registry refs D ctx memo next = [])
+    {r : Reduction Sig} (hr : r ∈ collisionMoves registry ctx next D.eagerSubstitution) :
+    collisionCases registry refs D next ctx r (readCtx ctx) = none := by
+  cases hc : collisionCases registry refs D next ctx r (readCtx ctx) with
+  | none => rfl
+  | some cases => exact absurd h (acceptedMoves_ne_nil_of_collision hr hc)
+
+/-- `equated` is symmetric. -/
+theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a b : Sig.GTermPattern) :
+    equated registry defs k a b = equated registry defs k b a := by
+  unfold equated openEq
+  dsimp only
+  rw [Nat.max_comm (resolveN defs k a).freshCeil]
+  congr 1
+  · exact Bool.eq_iff_iff.mpr ⟨fun h => beq_iff_eq.mpr (beq_iff_eq.mp h).symm,
+      fun h => beq_iff_eq.mpr (beq_iff_eq.mp h).symm⟩
+  · exact congrArg _ (decide_eq_decide.mpr ⟨Eq.symm, Eq.symm⟩)
+
+/-- A pattern is equated with itself. -/
+theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a : Sig.GTermPattern) : equated registry defs k a a = true := by
+  simp [equated]
+
+/-- Two slots of a pair of instances of one step are one slot, or two of one class. -/
+theorem sameClass_of_mem_identifiedInstances {ctx : Ctx Sig} {s t : TimeMetaId}
+    (h : (s, t) ∈ identifiedInstances ctx) :
+    s = t ∨ classRep (slotClasses (readCtx ctx)) s.val =
+      classRep (slotClasses (readCtx ctx)) t.val := by
+  unfold identifiedInstances at h
+  dsimp only at h
+  split at h
+  · cases h
+  · split at h
+    · obtain ⟨u, -, hu⟩ := List.mem_map.mp h
+      cases hu
+      exact .inl rfl
+    · rcases List.mem_append.mp h with h | h
+      · obtain ⟨u, -, hu⟩ := List.mem_map.mp h
+        cases hu
+        exact .inl rfl
+      · obtain ⟨u, -, hu⟩ := List.mem_flatMap.mp h
+        obtain ⟨v, -, hv⟩ := List.mem_filterMap.mp hu
+        split at hv
+        · rename_i hc
+          cases hv
+          simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+          exact .inr hc.2
+        · cases hv
+
+/-- On a pair of instances of one step, with nodes at both, the checker's `nodeEq` has the cases
+of the nodes' pairs. -/
+theorem checkNodeEqReduction_of_identified {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId}
+    (hst : (s, t) ∈ identifiedInstances (readCtx ctx)) (hne : nodePairs ctx s t ≠ []) :
+    checkNodeEqReduction next ctx s t = some (nodeEqBranches (nodePairs ctx s t) next ctx) := by
+  have hc := sameClass_of_mem_identifiedInstances hst
+  rw [readCtx_readCtx] at hc
+  simp only [readCtx, slotClasses_expand] at hc
+  unfold checkNodeEqReduction
+  have : (decide (s = t) ||
+      classRep (slotClasses ctx) s.val == classRep (slotClasses ctx) t.val) = true := by
+    rcases hc with h | h <;> simp [h]
+  simp only [this, ↓reduceIte]
+
+/-- Where the search has no move, two nodes of a pair of instances of one step agree at each
+parameter: the context's definitions equate their patterns there, or it has the equation. -/
+theorem equated_or_mem_of_nodePairs {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
+    {s t : TimeMetaId} {a b : Checker.Node Sig}
+    (hst : (s, t) ∈ identifiedInstances (readCtx ctx)) (hab : (a, b) ∈ nodePairs ctx s t)
+    {x : TermMetaId} (hx : x ∈ a.rule.rule.params) :
+    equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (a.σ x) (b.σ x) = true ∨
+      Constraint.eqTerm (a.σ x) (b.σ x) ∈ readCtx ctx := by
+  by_cases heq : a.σ x = b.σ x
+  · exact .inl (heq ▸ equated_self _)
+  have hpe : (a.σ x, b.σ x) ∈ a.paramEquations b :=
+    List.mem_filterMap.mpr ⟨x, hx, by simp [heq]⟩
+  have hne : (nodePairs ctx s t).isEmpty = false := by
+    cases h : nodePairs ctx s t with
+    | nil => rw [h] at hab; cases hab
+    | cons _ _ => rfl
+  -- the instance moves have the pair's `nodeEqMove?`
+  have hmem : ∀ r, nodeEqMove? registry ctx (ctxDefs registry.theory (readCtx ctx)) s t =
+      some r → r ∈ instanceEqMoves registry ctx := by
+    intro r hr
+    unfold instanceEqMoves
+    dsimp only
+    split
+    · rename_i h; rw [h] at hst; cases hst
+    · exact List.mem_filterMap.mpr ⟨(s, t), hst, by simp [hne, hr]⟩
+  cases hn : nodeEqMove? registry ctx (ctxDefs registry.theory (readCtx ctx)) s t with
+  | none =>
+      left
+      unfold nodeEqMove? at hn
+      split at hn
+      · rename_i h; rw [h] at hab; cases hab
+      · split at hn
+        · cases hn
+        · rename_i hc
+          simp only [Bool.or_eq_true, Bool.not_eq_true', not_or, List.any_eq_true,
+            not_exists, not_and] at hc
+          have := hc.2 (a, b) hab (a.σ x, b.σ x) hpe
+          simpa using this
+  | some r =>
+      right
+      have hr := hmem r hn
+      have hnone := collisionCases_eq_none hm (mem_collisionMoves_of_instanceEqMoves hr _)
+      obtain rfl : r = .nodeEq s t := by
+        unfold nodeEqMove? at hn
+        split at hn
+        · cases hn
+        · split at hn <;> cases hn
+          rfl
+      have hck := checkNodeEqReduction_of_identified (next := next) hst
+        (by simpa using hne)
+      unfold collisionCases at hnone
+      simp only [prunedCasesR, checkReductionFromR, checkReductionFrom, hck, Bool.not_true,
+        Bool.false_eq_true, ↓reduceIte, Option.map_some] at hnone
+      have hall : (nodePairs ctx s t).all (fun p => decide (p.1.rule = p.2.rule)) = true := by
+        cases h : (nodePairs ctx s t).all (fun p => decide (p.1.rule = p.2.rule))
+        · simp [nodeEqBranches, h] at hnone
+        · rfl
+      simp only [nodeEqBranches, hall, ↓reduceIte, List.filter_cons, List.filter_nil] at hnone
+      generalize hE : (((nodePairs ctx s t).flatMap fun p => p.1.paramEquations p.2).eraseDups.map
+        fun e => Constraint.eqTerm e.1 e.2) = eqs at hnone
+      cases hp : prunedCase registry (next.case eqs ctx).2
+      · simp only [hp, Bool.not_false, ↓reduceIte] at hnone
+        have hprog : progresses ctx [next.case eqs ctx] (readCtx ctx) = false := by
+          cases h : progresses ctx [next.case eqs ctx] (readCtx ctx)
+          · rfl
+          · simp [h] at hnone
+        have hin : Constraint.eqTerm (a.σ x) (b.σ x) ∈ eqs := by
+          rw [← hE]
+          exact List.mem_map.mpr ⟨_, List.mem_eraseDups.mpr
+            (List.mem_flatMap.mpr ⟨(a, b), hab, hpe⟩), rfl⟩
+        simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel,
+          List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_false] at hprog
+        have := hprog _ hin
+        simp only [Constraint.eqTerm, Constraint.isNode, Bool.false_eq_true, ↓reduceIte] at this
+        exact Classical.byContradiction fun hc => this (decide_eq_true hc)
+      · simp [hp] at hnone
+/-- A slot at which the expansion records a rule twice, once in each of two parts, is a pair of
+instances of one step with itself. -/
+theorem mem_identifiedInstances_self {ctx : Ctx Sig} {s : TimeMetaId}
+    {R R' : GLawfulProtocolRule Sig} {X Y : Ctx Sig} (hXY : readCtx ctx = X ++ Y)
+    (hX : Constraint.ruleAt R s ∈ X) (hY : Constraint.ruleAt R' s ∈ Y) :
+    (s, s) ∈ identifiedInstances ctx := by
+  let f : Constraint Sig → Option TimeMetaId := fun c => match c with
+    | .ruleAt _ s => some s
+    | _ => none
+  have hcount : 2 ≤ ((readCtx ctx).filterMap f).count s := by
+    rw [hXY, List.filterMap_append, List.count_append]
+    have h₁ : 0 < (X.filterMap f).count s :=
+      List.count_pos_iff.mpr (List.mem_filterMap.mpr ⟨_, hX, rfl⟩)
+    have h₂ : 0 < (Y.filterMap f).count s :=
+      List.count_pos_iff.mpr (List.mem_filterMap.mpr ⟨_, hY, rfl⟩)
+    omega
+  have hlen : 2 ≤ ((readCtx ctx).filterMap f).length :=
+    Nat.le_trans hcount (List.count_le_length)
+  have hs : s ∈ (readCtx ctx).filterMap f :=
+    List.count_pos_iff.mp (Nat.lt_of_lt_of_le (by decide) hcount)
+  have htwice : (s, s) ∈ ((((readCtx ctx).filterMap f).eraseDups).filter
+      fun u => 1 < ((readCtx ctx).filterMap f).count u).map fun u => (u, u) :=
+    List.mem_map.mpr ⟨s, List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hs,
+      decide_eq_true (Nat.lt_of_lt_of_le (by decide) hcount)⟩, rfl⟩
+  unfold identifiedInstances
+  dsimp only
+  split
+  · rename_i h
+    exact absurd h (Nat.not_lt.mpr hlen)
+  · split
+    · exact htwice
+    · exact List.mem_append_left _ htwice
+
+/-- A node's record names its rule at its slot. -/
+theorem ruleAt_mem_flatMap_expandOne {X : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
+    (h : Constraint.node s n ∈ X) : Constraint.ruleAt n.rule s ∈ X.flatMap Constraint.expandOne :=
+  List.mem_flatMap.mpr ⟨_, h, by simp [Constraint.expandOne, Node.record]⟩
+
+/-- Every element of the first part with every element of the second is an unordered pair of
+the whole. -/
+theorem mem_unorderedPairs_append {α : Type} {A B : List α} {a b : α} (ha : a ∈ A) (hb : b ∈ B) :
+    (a, b) ∈ unorderedPairs (A ++ B) := by
+  induction A with
+  | nil => cases ha
+  | cons a' A ih =>
+      rcases List.mem_cons.mp ha with rfl | ha
+      · exact List.mem_append_left _ (List.mem_map.mpr ⟨b, List.mem_append_right _ hb, rfl⟩)
+      · exact List.mem_append_right _ (ih ha)
+
+/-- The pattern of a parameter of the instance a node gives the certificate is the node's. -/
+theorem inst_paramPatterns {s : TimeMetaId} {lr : GLawfulProtocolRule Sig}
+    {σ : TermMetaId → Sig.GTermPattern} {x : TermMetaId} (hx : x ∈ lr.rule.params) :
+    (⟨s, lr, paramPatterns lr σ⟩ : SolvedForm.Node Sig).inst x = σ x := by
+  have hlt : x.val < metaCeil (lr.rule.params ++ lr.rule.metas) :=
+    metaCeil_gt (List.mem_append_left _ hx)
+  simp [SolvedForm.Node.inst, paramPatterns, List.getD_eq_getElem?_getD, hlt]
+
+/-- **Two instances of the certificate of a leaf**, the first older: the context has their nodes,
+the younger in front of the older. -/
+theorem nodes_of_withNodes {cert : Certificate Sig} {ctx : Ctx Sig} (hcert : cert.nodes = [])
+    {n first : SolvedForm.Node Sig} {i : Nat} (hn : (cert.withNodes ctx).nodes[i]? = some n)
+    (hf : first ∈ (cert.withNodes ctx).nodes.take i) :
+    ∃ X Y sn nn sf nf, ctx = X ++ Y ∧ Constraint.node sn nn ∈ X ∧ Constraint.node sf nf ∈ Y ∧
+      n = ⟨sn, nn.rule, paramPatterns nn.rule nn.σ⟩ ∧
+      first = ⟨sf, nf.rule, paramPatterns nf.rule nf.σ⟩ := by
+  simp only [Certificate.withNodes, hcert, List.nil_append] at hn hf
+  generalize hL : (ctx.filterMap fun c => match c with
+    | .node s n => some (⟨s, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig)
+    | _ => none) = F at hn hf
+  have hnd : n ∈ F.reverse.drop i :=
+    List.mem_of_getElem? (i := 0) (by rw [List.getElem?_drop, Nat.add_zero]; exact hn)
+  have hsplit : F = (F.reverse.drop i).reverse ++ (F.reverse.take i).reverse := by
+    rw [← List.reverse_append, List.take_append_drop, List.reverse_reverse]
+  rw [hsplit] at hL
+  obtain ⟨X, Y, rfl, hX, hY⟩ := List.filterMap_eq_append_iff.mp hL
+  obtain ⟨cn, hcn, hgn⟩ := List.mem_filterMap.mp (hX ▸ List.mem_reverse.mpr hnd)
+  obtain ⟨cf, hcf, hgf⟩ := List.mem_filterMap.mp (hY ▸ List.mem_reverse.mpr hf)
+  cases cn <;> simp only [Option.some.injEq, reduceCtorEq] at hgn
+  cases cf <;> simp only [Option.some.injEq, reduceCtorEq] at hgf
+  exact ⟨X, Y, _, _, _, _, rfl, hcn, hcf, hgn.symm, hgf.symm⟩
+
+/-- Two nodes of the context at two slots of one class of its expansion's slot equations, or at
+one slot at two positions, are a pair of nodes of a pair of instances of one step, in one order
+or the other. -/
+theorem exists_nodePairs {ctx X Y : Ctx Sig} (hctx : ctx = X ++ Y) {sn sf : TimeMetaId}
+    {nn nf : Checker.Node Sig} (hnX : Constraint.node sn nn ∈ X)
+    (hfY : Constraint.node sf nf ∈ Y)
+    (hcls : classRep (slotClasses (readCtx ctx)) sf.val =
+      classRep (slotClasses (readCtx ctx)) sn.val) :
+    ∃ a b s t, (s, t) ∈ identifiedInstances (readCtx ctx) ∧ (a, b) ∈ nodePairs ctx s t ∧
+      ((a = nn ∧ b = nf) ∨ (a = nf ∧ b = nn)) := by
+  have hn : Constraint.node sn nn ∈ ctx := hctx ▸ List.mem_append_left _ hnX
+  have hf : Constraint.node sf nf ∈ ctx := hctx ▸ List.mem_append_right _ hfY
+  have hrn := ruleAt_mem_readCtx_of_node hn
+  have hrf := ruleAt_mem_readCtx_of_node hf
+  by_cases hs : sn = sf
+  · subst hs
+    have hexp : readCtx (readCtx ctx) = X.flatMap Constraint.expandOne ++
+        Y.flatMap Constraint.expandOne := by
+      rw [readCtx_readCtx, readCtx, Ctx.expand_eq_flatMap (List.any_eq_true.mpr ⟨_, hn, rfl⟩),
+        hctx, List.flatMap_append]
+    refine ⟨nn, nf, sn, sn, mem_identifiedInstances_self hexp
+      (ruleAt_mem_flatMap_expandOne hnX) (ruleAt_mem_flatMap_expandOne hfY), ?_, .inl ⟨rfl, rfl⟩⟩
+    simp only [nodePairs, instancePairs, decide_true, ↓reduceIte, nodesAt, hctx,
+      List.filterMap_append]
+    exact mem_unorderedPairs_append (List.mem_filterMap.mpr ⟨_, hnX, by simp⟩)
+      (List.mem_filterMap.mpr ⟨_, hfY, by simp⟩)
+  · have hval : sn.val ≠ sf.val := fun h => hs (by cases sn; cases sf; simp_all)
+    rcases Nat.lt_or_gt_of_ne hval with hlt | hlt
+    · refine ⟨nn, nf, sn, sf, ?_, mem_nodePairs_of_mem hs hn hf, .inl ⟨rfl, rfl⟩⟩
+      refine mem_identifiedInstances (R := nn.rule) (R' := nf.rule) ?_ ?_ hlt ?_ <;>
+        rw [readCtx_readCtx]
+      · exact hrn
+      · exact hrf
+      · exact hcls.symm
+    · refine ⟨nf, nn, sf, sn, ?_, mem_nodePairs_of_mem (Ne.symm hs) hf hn, .inr ⟨rfl, rfl⟩⟩
+      refine mem_identifiedInstances (R := nf.rule) (R' := nn.rule) ?_ ?_ hlt ?_ <;>
+        rw [readCtx_readCtx]
+      · exact hrf
+      · exact hrn
+      · exact hcls
+
+/-- **Where the search has no move, the solved check adds no equation between the instances of
+one step** (`instanceEquations`) to the leaf it reads: at each parameter of two nodes of one
+step, the leaf's definitions equate the two patterns, or it has the equation, since otherwise
+the eager collision tier would take `nodeEq` on them, with progress
+(`equated_or_mem_of_nodePairs`).  So the check reads the leaf as it is. -/
+theorem instanceEquations_eq_nil {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
+    {cert : Certificate Sig} (hcert : cert.nodes = []) :
+    SolvedForm.instanceEquations registry (readCtx ctx) (cert.withNodes ctx) = [] := by
+  apply List.eq_nil_iff_forall_not_mem.mpr
+  intro c hc
+  unfold SolvedForm.instanceEquations at hc
+  obtain ⟨⟨n, i⟩, hni, hc⟩ := List.mem_flatMap.mp hc
+  dsimp only at hc
+  split at hc
+  swap
+  · cases hc
+  rename_i first hfirst
+  obtain ⟨x, hx, hpq⟩ := List.mem_filterMap.mp hc
+  split at hpq
+  · cases hpq
+  rename_i hcond
+  apply hcond
+  have hpred := List.find?_some hfirst
+  have hmf := List.mem_of_find?_eq_some hfirst
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hpred
+  obtain ⟨hcls, hrule⟩ := hpred
+  obtain ⟨X, Y, sn, nn, sf, nf, hctx, hnX, hfY, rfl, rfl⟩ :=
+    nodes_of_withNodes hcert (List.mem_zipIdx_iff_getElem?.mp hni) hmf
+  dsimp only at hcls hrule hx ⊢
+  rw [inst_paramPatterns (hrule ▸ hx), inst_paramPatterns hx]
+  obtain ⟨a, b, s, t, hst, hab, hab'⟩ := exists_nodePairs hctx hnX hfY hcls
+  have hxa : x ∈ a.rule.rule.params := by
+    rcases hab' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact hx
+    · exact hrule ▸ hx
+  rcases equated_or_mem_of_nodePairs hm hst hab hxa with h | h <;>
+    rcases hab' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · simp [equated_comm, h]
+  · simp [h]
+  · simp [h]
+  · simp [h]
+
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
 reaches and leaves open fails the solved check (`SolvedForm.Failure`): that a move answers it
@@ -1574,13 +2224,15 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.equation a b) → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated equation whose sides are equal after the definitions
-  is closed** by `openContra`, which compares them as the check does (`equated`), except that
-  the check reads the definitions with the equations between the instances of one step, which
-  the search adds itself (`nodeEq`).  Believed true; no model is known where it fails.
-  Discharged by a proof that those equations define nothing the leaf's do not. -/
-  disequation : ∀ l a b, SearchReachable registry refs D ctx₀ l →
+  is closed, under a carrier without the open-comparison gate** (`GTheory.openSubst`).  With the
+  gate, `openContra` closes it, which reads the definitions the check reads where the search has
+  no move (`openContra_of_disequation`, `instanceEquations_eq_nil`).  Without it, no closer of
+  the search compares the two sides after the definitions.  No model of the frontend is without
+  the gate: a carrier of destructor equations, which name no fresh value, has it.  Discharged by
+  a closer of a negated equation whose sides the definitions make one, which needs no gate. -/
+  disequation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.disequation a b) →
-    openContra registry (readCtx l.ctx) = true
+    registry.theory.openSubst = false → leafCloses registry l.ctx = true
   /-- TODO (completeness gap): **a sort condition whose term is not of its sort is closed**: by
   `sortedClash` (an application at an argument-wise head is no name) or `sortConflict` (a
   variable sorted both fresh and public, a closed term sorted as the other kind of name).  The
@@ -1754,25 +2406,12 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   a seed.  Discharged by an invariant of `SearchReachable` from a guarded seed. -/
   unguarded : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ some (.unguarded φ)
-  /-- TODO (completeness gap): **a `coerce` of an application of a transparent constructor is
-  closed** by pairing's forbidden pattern (`illegalCoerce`), which reads the same `coerce` after
-  the definitions.  Believed true.  Discharged by a proof that the two tests agree. -/
-  coerceOfTransparent : ∀ l t s, SearchReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.coerceOfTransparent t s) →
-    patternCloses D l.ctx = true
   /-- TODO (completeness gap): **a pending split of a `KU` has a move**: the same split, from
   `eagerSplitMoves` among the eager moves, before the chases; the check reads the leaf with the
   equations between the instances of one step, the search without.  Believed true.  Discharged
   by a proof that the eager moves take every split the checker accepts with progress. -/
   unsplit : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.unsplit r) → HasMove registry refs D l
-  /-- TODO (completeness gap): **a `KD` in a state of a term none of whose instances has a fresh
-  name is closed** by the fresh-names criterion's forbidden pattern (`kdFresh`), with the same
-  shape test (`kdFreshShape`).  Believed true.  Discharged by a proof that the two tests
-  agree. -/
-  kdWithoutFreshName : ∀ l t s, SearchReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.kdWithoutFreshName t s) →
-    patternCloses D l.ctx = true
   /-- TODO (completeness gap): **two slots that log one `KU`, or conclude one `KD`, have a
   move**: the same merge (`mergeMoves`, `mergeLogMoves`, among the eager moves); and two slots
   without a step that log one `KU`, whatever the criteria.  Believed true.  Discharged as for
@@ -1818,8 +2457,11 @@ at one class of slots that the leaf records as nodes have a move
 a step (`acceptedMoves_ne_nil_of_actionWithoutStep`); no condition of the check fails for the
 lack of a certificate (`firstFailure_condition`); and no fact is solved only by a case without
 a derivation, which the certificate's cases all record where the sources are exact
-(`firstFailure_ne_inexact`, `SolvedForm.certificateOf_derivation`).  Every other case is a gap
-of `ProgressGaps`. -/
+(`firstFailure_ne_inexact`, `SolvedForm.certificateOf_derivation`).  Where the search has no
+move, the check reads the leaf as it is (`instanceEquations_eq_nil`), so a negated equation whose
+sides the definitions make one is closed by `openContra` under the open-comparison gate, and a
+`coerce` of a transparent application and a `KD` of a term without a fresh name by the
+criteria's forbidden patterns.  Every other case is a gap of `ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
@@ -1843,11 +2485,20 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     unfold leafFailure at hf
     rw [hcert] at hf
     exact hf
+  -- where the search has no move, the check reads the leaf as it is
+  have hread : acceptedMoves registry refs D l.ctx l.memo l.next = [] →
+      instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) = [] := fun hm =>
+    instanceEquations_eq_nil hm (certificateOf_nodes hcert)
   cases f with
   | noCertificate why => exact absurd rfl ((firstFailure_condition hff).1)
   | equation a b => exact gaps.equation l a b ho hf
   | disequation a b =>
-      exact closed (leafCloses_of_closer (.inl (gaps.disequation l a b hl hf)))
+      cases hgate : registry.theory.openSubst
+      · exact closed (gaps.disequation l a b ho hf hgate)
+      · intro hm
+        have h := equationFailure_of_disequation hff
+        rw [hread hm, List.nil_append] at h
+        exact closed (leafCloses_of_closer (.inl (openContra_of_disequation h hgate))) hm
   | sort c => exact closed (gaps.sort l c hl hf)
   | reducible p => exact absurd hf (gaps.reducible l p ho)
   | sameSlot a b =>
@@ -1900,12 +2551,18 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | unrecordedGuard φ => exact absurd hf (gaps.unrecordedGuard l φ ho)
   | unguarded φ => exact absurd hf (gaps.unguarded l φ ho)
   | coerceOfTransparent t s =>
-      have h := gaps.coerceOfTransparent l t s hl hf
+      intro hm
+      have h := (criteriaFailure_of_firstFailure hff (.inl rfl)).1 rfl
+      rw [hread hm, List.nil_append] at h
+      have h := patternCloses_of_coerceOfTransparent scope.transparent scope.illegalCoerce h
       rw [hpc] at h
       cases h
   | unsplit r => exact gaps.unsplit l r ho hf
   | kdWithoutFreshName t s =>
-      have h := gaps.kdWithoutFreshName l t s hl hf
+      intro hm
+      have h := (criteriaFailure_of_firstFailure hff (.inr rfl)).2 rfl
+      rw [hread hm, List.nil_append] at h
+      have h := patternCloses_of_kdWithoutFreshName scope.kdFresh h
       rw [hpc] at h
       cases h
   | unmerged r => exact gaps.unmerged l r ho hf
