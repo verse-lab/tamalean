@@ -87,7 +87,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (9, 9) -/
+/-- info: (7, 7) -/
 #guard_msgs in
 #eval markedFields ``SolvedGaps
 

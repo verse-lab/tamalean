@@ -29,15 +29,13 @@ This file has
   the construction builds a trace from it, the kernel accepts the witness check of the trace,
   the built-in criteria keep it, and it realizes the leaf under the valuations the construction
   recorded (`Witness.realizesB`, by the kernel).  No leaf the check rejects gives a trace, and
-  every leaf the check accepts has all four but two of nonce secrecy without its escape and two
-  of the negation of `executable`, which the tables mark: the criteria do not keep their traces,
-  in which the attacker builds a ciphertext that he received before (deconstruction before
-  construction), a gap of the check.  Three of these searches are over multiset union, outside
-  the fragment the check is designed for: none of their leaves is solved;
+  every leaf the check accepts has all four.  The criteria keep every trace the construction
+  builds, whatever the leaf, which it keeps by design (`SolvedForm.nonRedundantB_of_buildRealized`).
+  Three of these searches are over multiset union, outside the fragment the check is designed
+  for: none of their leaves is solved;
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
-  solved; on a false one, the solved ones are those with a trace, but for leaves of the two
-  searches above;
+  solved; on a false one, the solved ones are those with a trace;
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
   the same tables, and an attack that needs a third chase of a fact of one shape on a path,
   which the search takes past `chaseBound`; a leaf in which one step takes a fresh name twice,

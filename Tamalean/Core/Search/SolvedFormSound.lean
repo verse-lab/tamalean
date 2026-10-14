@@ -30,9 +30,10 @@ assignment (`providersB`) and realizes the context under those valuations and pr
 (`Witness.realizesB`) gives a valid trace the criteria keep that realizes the context:
 `Builtin.realized_of_realizesB`, the statement that a solved leaf has such a trace, with the
 five checks as hypotheses.  That the construction's result passes them on a leaf the solved
-check accepts is not proved here: `SearchReachable.attack_of_solved`
-(`Tamalean/Core/Search/Completeness.lean`) composes this with each check of the trace built from
-a solved leaf as a hypothesis of its own (`SolvedGaps`).
+check accepts is not proved here.  It passes the criteria from every leaf, which the construction
+keeps by design (`SolvedForm.nonRedundantB_of_buildRealized`); `SearchReachable.attack_of_solved`
+(`Tamalean/Core/Search/Completeness.lean`) composes this with that, and with each other check of
+the trace built from a solved leaf as a hypothesis of its own (`SolvedGaps`).
 -/
 
 namespace Tamalean.Core.Witness
@@ -266,7 +267,8 @@ It is meant for what the construction returns from a leaf (`SolvedForm.buildReal
 witness, and its realization, `Witness.Realization.tv`, `iv` and `π`), and it is the
 composition of the five checks' soundness theorems.  It claims nothing about the construction or
 the solved check: not that the construction succeeds on a leaf the solved check accepts, nor
-that its result passes the five checks.  The trace it gives is the witness's, so nothing is
+that its result passes the five checks (it passes the criteria:
+`SolvedForm.nonRedundantB_of_buildRealized`).  The trace it gives is the witness's, so nothing is
 searched for. -/
 theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     {fresh : Option (FreshNames.Requirements registry)}

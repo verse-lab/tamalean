@@ -38,13 +38,15 @@ each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
-expansion, which is the construction on the leaf.  That the path of every leaf the search
-reaches replays into its certificate (`SearchReachable.certificate`), and that every
-explanation of a certificate records a derivation where the model's sources are exact
-(`SolvedForm.certificateOf_derivation`), both in `ReachableSound.lean`, from the fact that every
-move the search takes is checked, with its pruned cases (`mem_acceptedMoves_pruned`).  Which
-condition a failure of the check is of (`SolvedForm.firstFailure_condition`), so that no
-condition fails for the lack of a certificate.
+expansion, which is the construction on the leaf.  That the trace it builds meets the built-in
+criteria, from any leaf (`SolvedForm.nonRedundantB_of_buildRealized`): the construction keeps
+them by design, an invariant its state carries with its proof (`SolvedForm.Built.Sound`).  That
+the path of every leaf the search reaches replays into its certificate
+(`SearchReachable.certificate`), and that every explanation of a certificate records a
+derivation where the model's sources are exact (`SolvedForm.certificateOf_derivation`), both in
+`ReachableSound.lean`, from the fact that every move the search takes is checked, with its pruned
+cases (`mem_acceptedMoves_pruned`).  Which condition a failure of the check is of
+(`SolvedForm.firstFailure_condition`), so that no condition fails for the lack of a certificate.
 And three ways a leaf fails the check that a closer of the search answers, because the two read
 the same constraints and the equations the check adds between the instances of one step are
 term equations, which neither reads: a negated equality of two slots of one class
@@ -77,9 +79,12 @@ records the steps of the derivation it stands for in the context it adds, the `K
 extraction's steps conclude and the rule of a construction (`FactSourceCase.RecordsSteps`).
 `SearchReachable.attack_of_solved` takes it of the model's sources, as a requirement and not as a
 gap: it is decided per model, as the sources' certificates are (the frontend registers it for
-the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`), and without it a
-leaf that records a derivation as state facts only can hide from the solved check a message the
-attacker deconstructs and builds again.
+the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`).  Without it a leaf
+that records a derivation as state facts only can hide from the solved check a message the
+attacker deconstructs and builds again.  The construction keeps the criteria all the same (it
+puts a `coerce` in place of the construction, `SolvedForm.admission`), but its trace then need
+not be the leaf's: the gaps on the built trace are claimed only for sources that record their
+steps (`BuiltFromSolved`).
 
 **The sources are exact** (`ExactSources`): every case of a refinement of the model's sources
 records a derivation.  `SearchReachable.move_of_unsolved` takes it, as a requirement in the same
@@ -1093,22 +1098,30 @@ def OpenReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
 
 /-! ## A solved leaf yields an attack -/
 
-/-- **The trace built from a solved leaf**: `l` is a leaf the search reaches from `ctx₀` and
-leaves open, it passes the solved check with the seeded lemmas `lemmas`, and the construction
-builds the witness `w` from it, with the realization `rz` (`SolvedForm.buildRealized`). -/
+/-- **The trace built from a solved leaf**: the model's sources record their attacker steps
+(`StepRecordingSources`), `l` is a leaf the search reaches from `ctx₀` and leaves open, it passes
+the solved check with the seeded lemmas `lemmas`, and the construction builds the witness `w`
+from it, with the realization `rz` (`SolvedForm.buildRealized`).
+
+The requirement on the sources is here because the construction keeps the built-in criteria
+whatever the leaf: where a step would break them, it reuses an earlier step, puts a `coerce` in
+its place, or leaves it out (`SolvedForm.admission`), and the trace is then not the leaf's.
+That the criteria keep every step of a solved leaf is what the solved check's conditions on the
+merges and the ordering are for, which read the steps the sources record; for sources that do
+not record them, the gaps on the built trace are not claimed. -/
 def BuiltFromSolved (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig)
     (w : List (StepD Sig)) (rz : Realization Sig) : Prop :=
-  OpenReachable registry refs D ctx₀ l ∧ leafFailure registry refs D lemmas l = none ∧
-    buildRealized registry refs D l = .ok (w, rz)
+  StepRecordingSources refs ∧ OpenReachable registry refs D ctx₀ l ∧
+    leafFailure registry refs D lemmas l = none ∧ buildRealized registry refs D l = .ok (w, rz)
 
 /-- **The gaps between a solved leaf and an attack**, for the search from `ctx₀` on a model of
 the fragment (`scope`), with the seeded lemmas `lemmas`, refuting the lemma `φ` (`ctx₀` is the
 seed of its negation).  Each field is a check of the trace the construction builds from a solved
-leaf, on that trace: the five checks `Builtin.realized_of_realizesB` composes (the criteria's
-split into those on single steps and those between steps), the realization's split by the kind
-of constraint, and the witness evaluator on the lemma's negation.  Each is a gap, to be proved
-and removed. -/
+leaf, on that trace: four of the five checks `Builtin.realized_of_realizesB` composes (the
+construction keeps the fifth, the built-in criteria, by design:
+`SolvedForm.nonRedundantB_of_buildRealized`), the realization's split by the kind of constraint,
+and the witness evaluator on the lemma's negation.  Each is a gap, to be proved and removed. -/
 structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig)
     (φ : TraceFormula Sig) {heads : List (TransparentHead registry)}
@@ -1128,33 +1141,6 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   model is known where it fails.  Discharged by an invariant of the construction. -/
   freshUnique : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     freshUniqueB (labelsD registry w) = true
-  /-- TODO (completeness gap): **the built trace meets the built-in criteria on single steps**
-  (`Witness.stepLocalB`): no `coerce` of an application of a transparent head, and, under fresh
-  names, no `KD` of a term without a fresh name.  A step of a derivation run meets them
-  (`Derivation.Run.stepLocal_builtin`); a step of the leaf meets the solved check's conditions
-  on pairing and on fresh names; the construction's own steps (`pub`, `fr`, `gen_fresh`, a
-  construction rule, `isend`) neither coerce nor conclude `KD`.  No model is known where it
-  fails.  Discharged by a characterization of the construction's steps (each is a step of the
-  leaf, of a derivation run, or one of its own), with those facts. -/
-  stepLocal : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    stepLocalB registry D w = true
-  /-- TODO (completeness gap): **the built trace meets the merges and deconstruction before
-  construction between its steps** (`Witness.betweenStepsB`), where the sources record the attacker
-  steps of their derivations (`StepRecordingSources`).  Within one derivation run they hold: each
-  step derives a fact new to the knowledge the construction threads (`Derivation.Run.mergedKU`,
-  `mergedKD`, `kd_after_ku`).  Across derivations and the leaf's steps, the solved check's
-  conditions on the merges and on the ordering read the steps the sources record: two recorded
-  conclusions of one `KD` are one step (`kdUnique`), and a logged `KU` after a recorded `KD` is
-  a `coerce` (`kdBeforeKu`), which closes a recorded construction (two rules at one step).
-  Failed on MinimalPSK's nonce secrecy without its escape and the negation of `executable`
-  while the sources recorded a derivation as state facts only (the attacker decrypts the
-  initiator's message and builds it again for the responder); no model is known where it fails
-  since (`Tamalean/Test/Search/SolvedCheck.lean`).  A lift's steps (a pair's projections) are not
-  recorded: which it takes depends on the instance.  Discharged by an invariant of the
-  construction's knowledge across the assembly, with those conditions. -/
-  pairwise : StepRecordingSources refs →
-    ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-      betweenStepsB registry D w = true
   /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
   built trace** (`providersB`).  The construction picks them greedily (`SolvedForm.providersD`),
   the leaf's edges first.  No model is known where it fails.  Discharged by a proof that the
@@ -1215,7 +1201,8 @@ that realizes the leaf (`Builtin.realized_of_realizesB`).
 Proved from the gaps of `SolvedGaps`, each a check of the built trace, the fragment
 (`SolvedCheckFragment`), and the requirement that the model's sources record their attacker
 steps (`StepRecordingSources`); that the construction runs on a solved leaf is proved
-(`SolvedForm.built_of_leafFailure`). -/
+(`SolvedForm.built_of_leafFailure`), and so is that its trace meets the built-in criteria
+(`SolvedForm.nonRedundantB_of_buildRealized`). -/
 theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -1234,12 +1221,10 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
         CtxRealized registry dt l.ctx := by
   obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
   have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
-    ⟨⟨hl, hopen⟩, hsolved, hbr⟩
+    ⟨hrecord, ⟨hl, hopen⟩, hsolved, hbr⟩
   have hreplay := gaps.replays l w rz hB
   have hfresh := gaps.freshUnique l w rz hB
-  have hn : nonRedundantB registry D w = true := by
-    rw [nonRedundantB_eq, gaps.stepLocal l w rz hB, gaps.pairwise hrecord l w rz hB]
-    rfl
+  have hn : nonRedundantB registry D w = true := nonRedundantB_of_buildRealized hbr
   have hreal : realizesB registry w rz.tv rz.iv rz.π l.ctx = true :=
     List.all_eq_true.mpr fun c hc => by
       cases c with
