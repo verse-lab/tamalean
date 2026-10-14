@@ -22,7 +22,7 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
   declines it: the fact, resolved, who consumes it, and which refinement declined), a chain that
   waits at a message variable, or
   **a bound** (the search's loop backstops that withhold a move: `protoChaseBound`,
-  `reuseChainBound`, `rawChaseBound`, `chainDepthBound`);
+  `chainDepthBound`);
 * **unverifiable** — the fact was solved by a source case that records no derivation, so no
   trace can be built from the leaf, and it is no attack;
 * **a move the search does not propose** — the checker accepts a move for the condition, and no
@@ -251,8 +251,8 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
-    -- the gates of the search's last tier (`bounded := false`): a chase that `chaseBound` or
-    -- `lastResortBound` deferred is proposed there, as any other
+    -- the gates of the search's last tier (`bounded := false`): a chase that `chaseBound`,
+    -- `lastResortBound` or `rawChaseBound` deferred is proposed there, as any other
     let gate := match premiseGate registry refs D ctx memo F next (bounded := false) with
       | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
       | g => g
@@ -271,12 +271,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
       | .noSource =>
           -- solved by the rules and by chains (`rawAttackerMove?`), if it is a goal
           match rawAttackerMove? registry refs D ctx F s with
-          | some r =>
-              match F with
-              | .KU _ =>
-                  if rawChaseBound ≤ memo.rawChases then .blocked (.bound .raw memo.rawChases)
-                  else status r
-              | _ => status r
+          | some r => status r
           | none =>
             match F with
             | .KU t => if trivialKU t then .trivial
@@ -287,12 +282,10 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     | .kuLog t s => .log true t s
     | .inLog t s => .log false t s
     | _ => .formula .tt
-  let saturation := match saturationMove? registry ctx memo (next := next) with
+  -- the instance of the search's last tier: one past `reuseChainBound` is proposed there
+  let saturation := match saturationMove? registry ctx memo (chainBound := false) (next := next) with
     | some r => [(satKey r, status r)]
-    | none =>
-        match saturationMove? registry ctx memo (chainBound := false) (next := next) with
-        | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
-        | none => []
+    | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
       ++ splitEqMoves registry ctx ++ variantEquationMoves registry ctx memo).filterMap fun r =>
     let key : Option (GoalKey Sig) := match r with
@@ -639,25 +632,15 @@ def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : 
 /-- The value of a bound. -/
 def SearchBound.value : SearchBound → Nat
   | .protoChase => protoChaseBound
-  | .reuseChain => reuseChainBound
-  | .raw => rawChaseBound
   | .chainDepth => chainDepthBound
 
 /-- The headline of a bound that withholds the goal `g` when `count` things of the kind it
 bounds were done on the path. -/
 def boundText (g : String) : SearchBound → Nat → String
-  | .reuseChain, count =>
-      s!"the lemma-chaining bound withholds {g}: this path already took \
-{plural count "instance" "instances"} matched on what earlier instances added \
-(reuseChainBound = {reuseChainBound})"
   | .chainDepth, count =>
       s!"the chain-depth bound withholds {g}: the chains toward its end took \
 {plural count "step" "steps"} of the theory's deconstruction rules \
 (chainDepthBound = {chainDepthBound})"
-  | .raw, count =>
-      s!"the raw-chase bound withholds {g}: this path already chased \
-{plural count "attacker fact" "attacker facts"} no source abstracts by the rules \
-(rawChaseBound = {rawChaseBound})"
   | b, count =>
       s!"the chase bound withholds {g}: facts of its shape were chased \
 {plural count "time" "times"} on this path already ({b.name} = {b.value})"
