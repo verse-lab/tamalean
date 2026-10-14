@@ -2342,7 +2342,7 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (9 and 33). The first statement also takes a requirement of the
+counts (9 and 32). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
@@ -2355,7 +2355,8 @@ Proved instead of assumed: the construction runs on a solved leaf; the path
 of every leaf the search reaches replays into its certificate, every move the
 search takes being checked with its pruned cases (`ReachableSound.lean`); a negated
 equality of two slots of one class, a slot between two that no step lies
-between, and a negated ordering the context refutes are closed; two rules at
+between, a negated ordering the context refutes, and orderings the layout's
+depth-first order does not follow, which have a cycle, are closed; two rules at
 one class of slots that the leaf records as nodes have a move (`nodeEq`, from
 the eager collision moves); no condition fails for the lack of a certificate;
 and no fact is solved only by a case without a derivation, every case of the
@@ -2389,7 +2390,6 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
 | `twoRulesLoose` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
 | `twoInstances` | a move: the eager `nodeEq` | no model known |
-| `cycle` | closed by `cyclicOrder` | no model known |
 | `notBefore` | a move for an undecided negated ordering: its split | no model known |
 | `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |

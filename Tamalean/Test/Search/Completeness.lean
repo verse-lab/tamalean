@@ -91,7 +91,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``SolvedGaps
 
-/-- info: (33, 33) -/
+/-- info: (32, 32) -/
 #guard_msgs in
 #eval markedFields ``ProgressGaps
 

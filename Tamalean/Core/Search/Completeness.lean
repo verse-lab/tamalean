@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.ReachableSound
+import Tamalean.Core.Search.LayoutSound
 
 /-!
 # Where the search ends: two statements, with their gaps as hypotheses
@@ -49,9 +50,12 @@ the same constraints and the equations the check adds between the instances of o
 term equations, which neither reads: a negated equality of two slots of one class
 (`slotEqClash_of_sameSlot`), a slot between two that no step lies between
 (`adjacentClash_of_between`), a negated ordering the context refutes
-(`orderClash_of_notBefore`).  And that no fact is solved only by a source case without a
-derivation where every case the certificate records has one
-(`SolvedForm.firstFailure_ne_inexact`), so that the gap there is the sources', not the check's.
+(`orderClash_of_notBefore`).  And a fourth, where the two read the same orderings by two
+algorithms: orderings the layout's depth-first order does not follow have a cycle, which
+`cyclicOrder` finds (`cyclicOrder_of_cycle`, from `LayoutSound.lean`).  And that no fact is
+solved only by a source case without a derivation where every case the certificate records has
+one (`SolvedForm.firstFailure_ne_inexact`), so that the gap there is the sources', not the
+check's.
 And one way the search answers with a move: two rules at one class of slots, both steps nodes,
 which the eager collision tier closes by `nodeEq` (`OpenReachable.move_of_twoRules`).
 
@@ -586,6 +590,59 @@ theorem orderClash_of_notBefore {registry : GRuleRegistry Sig} {D : CriteriaData
         intro p q hpq
         cases hpq
     · cases hcf
+  · obtain ⟨e, -, hcf⟩ := List.exists_of_findSome?_eq_some h
+    split at hcf <;> cases hcf
+
+/-- The orderings between the classes of the slots ignore term equations. -/
+theorem classOrderings_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certificate Sig} :
+    classOrderings (instanceEquations ctx cert ++ rc) = classOrderings rc := by
+  unfold classOrderings
+  rw [slotClasses_instanceEquations_append]
+  exact filterMap_instanceEquations_append fun _ _ => rfl
+
+/-- The classes of the two slots of an ordering are among those the layout lays out. -/
+theorem mem_classReps_of_classOrderings {ctx : Ctx Sig} {x y : Nat}
+    (h : (x, y) ∈ classOrderings ctx) :
+    x ∈ classReps ctx (slotClasses ctx) ∧ y ∈ classReps ctx (slotClasses ctx) := by
+  unfold classOrderings at h
+  obtain ⟨c, hc, hcxy⟩ := List.mem_filterMap.mp h
+  split at hcxy
+  · rename_i s t
+    simp only [Option.some.injEq, Prod.mk.injEq] at hcxy
+    obtain ⟨rfl, rfl⟩ := hcxy
+    have hs : ∀ u ∈ [s.val, t.val],
+        classRep (slotClasses ctx) u ∈ classReps ctx (slotClasses ctx) :=
+      fun u hu => List.mem_mergeSort.mpr (List.mem_eraseDups.mpr (List.mem_map.mpr
+        ⟨u, List.mem_flatMap.mpr ⟨_, hc, by simpa [constraintSlots] using hu⟩, rfl⟩))
+    exact ⟨hs _ (by simp), hs _ (by simp)⟩
+  · cases hcxy
+
+/-- **Orderings with a cycle are closed** (`cyclicOrder`): an ordering the layout's depth-first
+order does not follow lies on a cycle of the orderings (`reach_of_layoutOrder`), which the closer
+finds (`cyclicCore_of_reach`); the equations between the instances of one step add no ordering. -/
+theorem cyclicOrder_of_cycle {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {a b : Nat} (h : firstFailure registry D lemmas ctx cert next = some (.cycle a b)) :
+    cyclicOrder (readCtx ctx) = true := by
+  have h := (firstFailure_condition h).2.2.1 rfl
+  unfold layoutFailure at h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at h
+  rcases h with h | ⟨-, h | ⟨-, h⟩⟩
+  · obtain ⟨⟨a', b'⟩, hab, hcf⟩ := List.exists_of_findSome?_eq_some h
+    split at hcf
+    · cases hcf
+    · rename_i hlt
+      have hab' := List.mem_eraseDups.mp hab
+      obtain ⟨x, hx⟩ := reach_of_layoutOrder
+        (fun x y hxy => mem_classReps_of_classOrderings (List.mem_eraseDups.mp hxy)) hab hlt
+      have hx' : Relation.TransGen (Ordered (classOrderings (readCtx ctx))) x x := by
+        refine Relation.TransGen.mono (fun u w huw => ?_) x x hx
+        have := List.mem_eraseDups.mp huw
+        rwa [classOrderings_instanceEquations_append] at this
+      have := cyclicCore_of_reach hx'
+      exact this
+  · obtain ⟨c, -, hcf⟩ := List.exists_of_findSome?_eq_some h
+    split at hcf <;> (repeat' split at hcf) <;> cases hcf
   · obtain ⟨e, -, hcf⟩ := List.exists_of_findSome?_eq_some h
     split at hcf <;> cases hcf
 
@@ -1391,13 +1448,6 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   that the collision tier proposes `nodeEq` wherever the instances differ, with progress. -/
   twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.twoInstances R s t) → HasMove registry refs D l
-  /-- TODO (completeness gap): **orderings with a cycle are closed** by `cyclicOrder`, which reads
-  the same orderings between the same classes by another algorithm (the core of a cycle,
-  `cycleCore`, where the layout takes a depth-first order, `layoutOrder`).  Believed true; no
-  model is known where it fails.  Discharged by a proof that the depth-first order is a linear
-  extension of every ordering without a cycle. -/
-  cycle : ∀ l a b, SearchReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.cycle a b) → cyclicOrder (readCtx l.ctx) = true
   /-- TODO (completeness gap): **a negated ordering `¬(#i < #j)` the leaf leaves undecided has a
   move**: its split (`splitNotBefore`, from `notBeforeMoves`, tried where nothing else is
   accepted), which the checker accepts when the formula is in the context.  (One the context
@@ -1597,8 +1647,9 @@ condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gi
 (`SearchReachable.certificate`).  Some cases are proved: a negated equality of two slots of one
 class, a slot between two that no step lies between, and a negated ordering the context refutes
 are closed (`slotEqClash_of_sameSlot`, `adjacentClash_of_between`, `orderClash_of_notBefore`),
-so the leaf is not open; two rules at one class of slots that the leaf records as nodes have a
-move (`OpenReachable.move_of_twoRules`); no condition of the check fails for the lack of a
+and so are orderings with a cycle (`cyclicOrder_of_cycle`), so the leaf is not open; two rules
+at one class of slots that the leaf records as nodes have a move
+(`OpenReachable.move_of_twoRules`); no condition of the check fails for the lack of a
 certificate (`firstFailure_condition`); and no fact is solved only by a case without a
 derivation, which the certificate's cases all record where the sources are exact
 (`firstFailure_ne_inexact`, `SolvedForm.certificateOf_derivation`).  Every other case is a gap
@@ -1641,7 +1692,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       · exact ho.move_of_twoRules hf (fun h => hloose (.inl h)) (fun h => hloose (.inr h))
   | twoInstances R s t => exact gaps.twoInstances l R s t ho hf
   | cycle a b =>
-      exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inl (gaps.cycle l a b hl hf))))))
+      exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inl (cyclicOrder_of_cycle hff))))))
   | notBefore i j =>
       cases hb : before (readCtx l.ctx) i j
       · exact gaps.notBefore l i j ho hf hb
