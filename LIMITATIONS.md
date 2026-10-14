@@ -273,9 +273,11 @@ What this is, and is not:
     closes (`freshTwiceClash`, §4.1), or an attacker fact whose source case
     records no derivation. The search left 55 leaves open as before, one of
     them the attack. Since it closes such a step and reads the degrees of
-    the group (below) it leaves 13: four at a fact that no step supplies,
+    the group (below) it left 13: four at a fact that no step supplies,
     six at an attacker fact, two at an equation with no variable among its
-    summands, and the attack;
+    summands, and the attack. Since the chase bound and the last-resort
+    bound defer a chase instead of withholding it, it leaves 18, one of
+    them the attack;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
@@ -1891,7 +1893,9 @@ Limitations:
   move the search would take next); a gate of the search withholds the move,
   which is a missing source (the fact, resolved through the leaf's definitions,
   the step that consumes it, and the refinement that declined it) or a bound
-  (`chaseBound`, `protoChaseBound`, `lastResortBound`, `reuseChainBound`); the
+  (`protoChaseBound`, `reuseChainBound`, `rawChaseBound`, `chainDepthBound`; past
+  `chaseBound` and `lastResortBound` a chase is not withheld but deferred, to where
+  the search has no other move, so that such a path ends at the fuel); the
   fact was solved by a source case that records no derivation, and the leaf is
   unverifiable; the checker accepts a move that the search does not propose
   there; or the checker accepts no move, and the search is *stuck*, which the
@@ -1925,7 +1929,10 @@ Limitations:
   check accepts. `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
   open leaf of the corpus: every leaf the check accepts builds a trace on
   which the kernel evaluates them to true, and the witness check against the
-  lemma's negation too. A report's "solved" therefore still means "probably
+  lemma's negation too, but leaves of two searches over MinimalPSK, in whose
+  traces the attacker builds a ciphertext he received before: the
+  criteria do not keep them (deconstruction before construction), and the
+  check does not see it. A report's "solved" therefore still means "probably
   false, a candidate attack": what makes an attack is the kernel's check of
   the trace `certify` builds.
   `Witness.realizesB` decides every constraint of a context on a witness,
@@ -2171,8 +2178,8 @@ Limitations:
   search is stuck at, its report points to `certify`.
   A leaf in which a persistent fact is used through two patterns has two steps
   that take one fresh name, which the search identifies (above): nonce secrecy
-  without its escape (the key is registered once for the responder and once
-  for the reveal) gives its 16-step attack, and `minimal.spthy`'s `executable`
+  without its escape (the key is registered for the responder, the initiator
+  and the reveal) gives its 20-step attack, and `minimal.spthy`'s `executable`
   (the initiator and the responder each chase their `!Psk`) its 17-step happy
   path (`Tamalean/Test/Search/AttackExtraction.lean`).
   Its limits:
@@ -2237,12 +2244,6 @@ Limitations:
     (`Tamalean/Test/Search/SolvedCheck.lean`: a rule with two `In` premises,
     whose attack `certify` prints, and the xor pair-gap model); where they do
     not, the leaf is not solved (classes and instances; stuck);
-  - one step that takes one fresh name at two of its premises, as when two
-    steps of a rule with two `Fr` premises are identified crosswise: Tamarin
-    closes it, and here it is stuck (supplies). A search can end there instead
-    of at the attack: `Tamalean/Test/Search/SolvedCheck.lean` has a lemma whose
-    attack needs the attacker's knowledge of three fresh names, which the chase
-    bound withholds on one branch, while another branch ends in such a step;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);
