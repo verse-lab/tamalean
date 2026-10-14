@@ -40,7 +40,9 @@ wellformedness check; the bridges' verdicts on time points are Tamarin's:
 The equalities are read once, in order, as Tamarin reads them: `#k = #j & #j = #i` leaves `#k`
 unguarded, since `#j` is not guarded yet when `#k = #j` is read.  Lemmas of the accepted shapes
 are proved by `certify`, through the bridge to non-redundant traces; the rejected ones are
-refused by it, and the DSL rejects those it can write.
+refused by it, and the DSL rejects those it can write.  A false lemma of an accepted shape is
+refuted by an attack, and an exists-trace lemma proved by a witness, whose check decides a time
+point an equality guards (`TraceEval.posTimeGuards`), in any order of the quantifiers.
 -/
 
 namespace Tamalean.Test.Semantics.GuardedEqualities
@@ -101,9 +103,7 @@ example : ModuloTheory.SatNonRedundant registry
 
 /-- `Ex A B s #i #j. Secret(A, B, s) @ #i & #j = #i & not (Reveal(A) @ #j)`: a secret step that
 logs no reveal of `A`, where only the equality guards `#j`.  It is bridgeable, so a witness over
-every trace is one over the non-redundant traces.  `certify` does not find its witness yet: the
-evaluator that checks a witness decides a time quantifier from an action at its variable only
-(`TraceEval.inTraceIfTrue`). -/
+every trace is one over the non-redundant traces. -/
 private def stepUnrevealed : TraceFormula S :=
   .exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
     (.and (.and (secretAt 0) (.tEq ⟨1⟩ ⟨0⟩)) (.neg (revealAt 1)))))))
@@ -113,6 +113,16 @@ example : stepUnrevealed.bridgeableB = true := by decide
 example : ModuloTheory.Sat registry stepUnrevealed ↔
     ModuloTheory.SatNonRedundant registry stepUnrevealed :=
   ModuloTheory.sat_iff_satNonRedundant (by decide)
+
+/-- `certify` finds its witness: the evaluator that checks a witness decides `∃ #j` from the
+equality with `#i` (`TraceEval.posTimeGuards`). -/
+theorem step_unrevealed_exists : ModuloTheory.Sat registry
+    (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
+      (.and (.and (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
+        (.tEq ⟨1⟩ ⟨0⟩)) (.neg (.action (.ProtoAction .Reveal [.metaVar ⟨0⟩]) ⟨1⟩)))))))) := by
+  certify
+
+example : ModuloTheory.Sat registry stepUnrevealed := step_unrevealed_exists
 
 /-- A time point bound further out counts as guarded: `#j`, guarded here by its action too. -/
 theorem secret_honest_later :
@@ -232,6 +242,14 @@ info: 'Tamalean.Test.Semantics.GuardedEqualities.step_honest_exists' depends on 
 -/
 #guard_msgs in
 #print axioms step_honest_exists
+
+/--
+info: 'Tamalean.Test.Semantics.GuardedEqualities.step_unrevealed_exists' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms step_unrevealed_exists
 
 /--
 info: 'Tamalean.Test.Semantics.GuardedEqualities.secret_honest_later' depends on axioms: [propext,
@@ -355,3 +373,80 @@ info: 'Tamalean.Core.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [p
 #print axioms TraceFormula.timeGuardedIn_toNNF_not
 
 end Tamalean.Test.Semantics.GuardedEqualities
+
+/-! ## Attacks on a time point that only an equality guards
+
+A false lemma whose negation has `∃ #j` guarded by `#j = #i` alone: the search ends at a solved
+leaf, and the trace built from it is an attack only if the evaluator that checks it decides
+`∃ #j`.  It does, from the equality: with `#i` bound further out, the position of `#i`; with `#i`
+bound after `#j`, through `#i`'s action (`TraceEval.posTimeGuards`). -/
+
+namespace Tamalean.Test.Semantics.GuardedEqualities
+
+open Tamalean.Core.Frontend
+
+/-! Two rules, each with a fresh name and an action of its own. -/
+tamarin_theory TimeEq
+rule RA:
+  [ Fr(~a) ]
+  --[ Act(~a) ]->
+  [ ]
+rule RB:
+  [ Fr(~b) ]
+  --[ Other(~b) ]->
+  [ ]
+end
+
+end Tamalean.Test.Semantics.GuardedEqualities
+
+namespace Tamalean.Test.Semantics.GuardedEqualities.TimeEq
+
+open Tamalean.Core
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (2 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. RA: [Fr(~0)] --[Act(~0)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j := by
+  certify
+
+theorem act_other :
+    ¬ (tamarinProperty All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
+  certify
+
+/-- `#j` bound before `#i`: the equality guards `#j` through `#i`, which `Act` guards. -/
+theorem act_other_reversed :
+    ¬ (tamarinProperty All a #j #i. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
+  certify
+
+/-- A chain of equalities. -/
+theorem act_other_chain :
+    ¬ (tamarinProperty All a #i #j #k. Act(a) @ #i & #j = #i & #k = #j ==> Other(a) @ #k) := by
+  certify
+
+/--
+info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms act_other
+
+/--
+info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other_reversed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms act_other_reversed
+
+/--
+info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other_chain' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms act_other_chain
+
+end Tamalean.Test.Semantics.GuardedEqualities.TimeEq
