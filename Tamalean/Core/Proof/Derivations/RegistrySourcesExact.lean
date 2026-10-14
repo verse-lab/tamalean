@@ -175,7 +175,9 @@ theorem anchoredKUFlat_along_exact (registry : GRuleRegistry Sig) (hstd : regist
                      derivation := some (.extractLift []),
                      concluded := pathSteps (.func f args) [] } : FactSourceCase Sig),
                   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
-                    derivation := some .construct }] = some cases := h
+                    derivation := some .construct,
+                    built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }] =
+                some cases := h
   cases h'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl <;> exact ⟨_, rfl, rfl⟩

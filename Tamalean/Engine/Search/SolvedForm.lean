@@ -361,7 +361,7 @@ def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 
 /-- **The explanation with `?x` replaced by `t`**, as the checker replaces it in what the
 explanation's step recorded (`Constraint.substitute`): the fact, the case's ingredient facts, its
-equations, the defining equation staying, and its recorded conclusions. -/
+equations, the defining equation staying, and its recorded steps. -/
 def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanation Sig) :
     Explanation Sig :=
   let θ := substAt x t
@@ -371,18 +371,20 @@ def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanat
       ingredientFacts := e.case.ingredientFacts.map (·.subst θ)
       equations := e.case.equations.map fun (a, b) =>
         if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ)
-      concluded := e.case.concluded.map (·.subst θ) } }
+      concluded := e.case.concluded.map (·.subst θ)
+      built := e.case.built.map fun (R, u) => (R, u.subst θ) } }
 
 /-- **The explanation with every occurrence of `p` replaced by `q`**, as the checker replaces it
 in what the explanation's step recorded (`Constraint.replaceP`): the fact, the case's ingredient
-facts, its equations, and its recorded conclusions. -/
+facts, its equations, and its recorded steps. -/
 def Explanation.replaceP (p q : Sig.GTermPattern) (e : Explanation Sig) : Explanation Sig :=
   { e with
     fact := e.fact.replaceP p q
     case := { e.case with
       ingredientFacts := e.case.ingredientFacts.map (·.replaceP p q)
       equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q)
-      concluded := e.case.concluded.map (·.replaceP p q) } }
+      concluded := e.case.concluded.map (·.replaceP p q)
+      built := e.case.built.map fun (R, u) => (R, u.replaceP p q) } }
 
 /-- The slot of the `i`-th recorded conclusion of an explanation's case: after its ingredient
 facts' (`FactSourceCase.added`). -/
@@ -980,16 +982,10 @@ def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Build
         gives them two instances"
 
 /-- **The layout and the assembly**: of the classes left, in the layout's order of preference,
-the first that nothing left comes before and that waits for no fact, a class without a step
-before one with a step; its steps; and on.  When every class left has one of them before it, the
-orderings have a cycle.  A leaf of the search has none, since the checker's closer closes such a
-branch (`cyclicOrder`, on the same orderings between the same classes); a context built by hand
-can.
-
-A class without a step goes first because its time point is a cut, or the step of a derivation:
-a step of the leaf laid out early leaves no step between a cut that comes later and a step the
-context orders after the cut, where the cut must be strictly before that step.  The attacker's
-facts of a source case's ingredients, which nothing after them needs, are such cuts. -/
+the first that nothing left comes before and that waits for no fact; its steps; and on.  When
+every class left has one of them before it, the orderings have a cycle.  A leaf of the search
+has none, since the checker's closer closes such a branch (`cyclicOrder`, on the same
+orderings between the same classes); a context built by hand can. -/
 def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
     Nat → List (Group Sig) → BuildM Sig Unit
   | _, [] => pure ()
@@ -1003,8 +999,7 @@ def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
           throw s!"the leaf's orderings have a cycle through \
             {String.intercalate ", " (left.map fun g => s!"#{g.rep}")}"
       | first :: _ =>
-          let ready := free.filter fun g => (waitsFor env s g).isNone
-          match (ready.find? (·.nodes.isEmpty)).orElse fun _ => ready.head? with
+          match free.find? fun g => (waitsFor env s g).isNone with
           | none =>
               match waitsFor env s first with
               | some (slot, f) => throw s!"{f}, needed at #{slot}, is not in the state: no step \

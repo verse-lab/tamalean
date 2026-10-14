@@ -379,6 +379,40 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
       exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdUnionRule])
   · exact absurd hfpmem (hnoKU _ hPs p)
 
+
+/-- **A step of a construction rule `ku_f` logs the `KU` it concludes**: the rule's one action and
+one conclusion are `KU f(x₀, …)`, read at the step's valuation. -/
+theorem kuApply_logs {step : GStep Sig} {f : Sig.FunSym}
+    (hku : step.lawfulRule.rule = AttackerRules.kuApplyRule Sig f) {u : Sig.GTerm}
+    (hC : GFact.KU u ∈ step.conclusion) : GAction.KU u ∈ step.label := by
+  rw [GStep.conclusion, hku] at hC
+  rw [GStep.label, hku]
+  simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+    List.mem_singleton] at hC ⊢
+  rw [GFactPattern.evalT, step.theory.normFact_eq] at hC
+  rw [GActionPattern.evalT, step.theory.normAction_eq]
+  simp only [GFactPattern.eval, GFact.mapTerms, GFact.KU.injEq] at hC
+  simp only [GActionPattern.eval, GAction.mapTerms, hC]
+
+/-- **The rule of a construction step in a standard registry is the attacker's `ku_f`**
+(`AttackerRules.kuApplyLawful`): a protocol rule concludes no `KU`, and every rule of the default
+attacker is the attacker's. -/
+theorem kuApply_lawful {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions) {lr : GLawfulProtocolRule Sig}
+    (hmem : lr ∈ registry.rules) {f : Sig.FunSym}
+    (hku : lr.rule = AttackerRules.kuApplyRule Sig f) : lr = AttackerRules.kuApplyLawful Sig f := by
+  obtain ⟨_, axioms, ps, hrules, hnoKUKD, _⟩ := hstd
+  rw [hrules, List.mem_append] at hmem
+  rcases hmem with hmem | hmem
+  · have hrole := AttackerRules.defaultAttackerRules_role Sig axioms thys unions lr hmem
+    cases lr
+    simp only at hku hrole
+    subst hku hrole
+    rfl
+  · have h := List.all_eq_true.mp hnoKUKD lr hmem
+    simp only [protoConcludesNoAttacker, Bool.and_eq_true, List.all_eq_true, hku,
+      AttackerRules.kuApplyRule] at h
+    exact absurd (h.2 _ List.mem_cons_self) (by simp)
 /-- Over a registry that is standard for the theory symbols `thys` and the union symbols
 `unions`, any step concluding a `KD` fact fired `irecv` (network receipt), a destruction rule of
 one of the axioms — of the shape `[KD carrier, KU keys…] --> [KD ?rid]` with the rhs in the

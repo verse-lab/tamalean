@@ -22,7 +22,8 @@ the extraction path to a position of the output's pattern (`chain_collectSub`).
 
 `compoundKUCases` for `KU(f(t₁, …, tₙ))`, `f` a constructor, lists
 
-* **construct**: `KU(t₁), …, KU(tₙ)` before — Tamarin's `c_f`, and for a pair its split;
+* **construct**: `KU(t₁), …, KU(tₙ)` before, and the step of `c_f` that builds the term —
+  Tamarin's `c_f`, and for a pair its split;
 * **extracted**: for every protocol output `Out(o)` and every position `p` of `o` that the
   attacker's deconstructions reach (through a destructor's carrier, collecting the keys it
   demands), unless `p` clashes with the query: `Out(o')` and `KU` of every key before, where
@@ -168,13 +169,14 @@ def compoundKDCases (registry : GRuleRegistry Sig)
             (positionCase rules op t next.term)
       | _ => []
 
-/-- **The cases of `KU(f(args))`**: constructed from the arguments, or extracted. -/
+/-- **The cases of `KU(f(args))`**: constructed from the arguments, by the step of `ku_f`
+(`AttackerRules.kuApplyLawful`), or extracted. -/
 def compoundKUCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (f : Sig.FunSym) (args : List Sig.GTermPattern) (next : Supply) :
     List (FactSourceCase Sig) :=
   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
-    derivation := some .construct }
+    derivation := some .construct, built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }
     :: compoundKDCases registry axioms (.func f args) next
 
 /-- A variable position carries the atomicity flag; other positions pass. -/

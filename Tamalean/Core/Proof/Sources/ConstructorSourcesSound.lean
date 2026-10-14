@@ -529,10 +529,34 @@ theorem compoundKU_sound_law (registry : GRuleRegistry Sig)
     have hokKU : okFact ok (GFactPattern.KU (.func g ((List.range (Sig.funArity g)).map
         fun i => GTermPattern.metaVar ⟨i⟩)) : GFactPattern Sig) = true := by
       simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
+    -- the step of `ku_f` logs the query's `KU`
+    have hbuilt : ∀ b ∈ some (AttackerRules.kuApplyLawful Sig f,
+        (GTermPattern.func f args : Sig.GTermPattern)),
+        BuiltBefore dt (iv querySlot) b.1
+          ((GActionPattern.KU b.2).evalT registry.theory tv) := by
+      intro b hb
+      cases hb
+      have hlog := kuApply_logs hku hconcl
+      have hconcl' := hconcl
+      rw [GStep.conclusion, hku] at hconcl'
+      simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+        List.mem_singleton, hevalT _ hokKU, GFactPattern.eval, GTermPattern.eval_func] at hconcl'
+      injection hconcl' with hfunc
+      injection hfunc with hfg
+      subst hfg
+      refine ⟨p, hp, hpi, kuApply_lawful hstd hrule hku, ?_⟩
+      have hn := hlaw.normTerm_eval tv _ hokq
+      rw [GActionPattern.evalT, registry.theory.normAction_eq]
+      simp only [GActionPattern.eval, GAction.mapTerms]
+      rw [hn, GTermPattern.eval_func]
+      exact hlog
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU,
-              derivation := some .construct }, List.mem_cons_self, ?_⟩
+              derivation := some .construct,
+              built := some (AttackerRules.kuApplyLawful Sig f, .func f args) },
+      List.mem_cons_self, ?_⟩
     refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
+      (hbuilt := hbuilt)
     intro G hG
     rw [List.mem_map] at hG
     obtain ⟨a, ha, rfl⟩ := hG
