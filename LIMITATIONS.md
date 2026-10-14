@@ -2342,21 +2342,24 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (9 and 35). The first statement also takes a requirement of the
+counts (9 and 33). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
 passes through, a construction its rule), which the frontend registers for
-the sources it derives. One more gap is outside the statements, in the module's
+the sources it derives; the second takes that every source case records a
+derivation (`ExactSources`), which the frontend registers too. One more gap is outside the statements, in the module's
 documentation: that the driver `goGreedyMin` follows `SearchReachable` until
 its fuel ends, and that the steps that cost no fuel come in finite runs.
-Proved instead of assumed: the construction runs on a solved leaf; a negated
+Proved instead of assumed: the construction runs on a solved leaf; the path
+of every leaf the search reaches replays into its certificate, every move the
+search takes being checked with its pruned cases (`ReachableSound.lean`); a negated
 equality of two slots of one class, a slot between two that no step lies
 between, and a negated ordering the context refutes are closed; two rules at
 one class of slots that the leaf records as nodes have a move (`nodeEq`, from
 the eager collision moves); no condition fails for the lack of a certificate;
-and no fact is solved only by a case without a derivation where every case of
-the certificate has one. Under a
+and no fact is solved only by a case without a derivation, every case of the
+certificate having one where the sources are exact. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2380,7 +2383,6 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `certificate` | never: the leaf's path replays into its certificate | no model known |
 | `equation` | a move: the decomposition on the substituted sides | no model known |
 | `disequation` | closed by `openContra` | no model known |
 | `sort` | closed by `sortedClash` or `sortConflict` | no model known (under a ground equation it fails) |
@@ -2400,7 +2402,6 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `negatedLogged` | a move or a closer, at a slot without a step | no model known |
 | `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded | no model known |
 | `unexplained` | a chase of a `KU` (past the bounds deferred), accepted with progress | no model known |
-| `derivations` | every case the certificate records has a derivation | no model known (a source table's cases: not shown) |
 | `openChain` | never: no chain between two terms | no model known |
 | `openChainAt` | a move: the chain's next step | no model known |
 | `falsum` | never: `⊥` has no move and no closer | no model known |

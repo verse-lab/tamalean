@@ -1,7 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Proof.Derivations.DerivationSound
-import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Engine.Search.Reachable
+import Tamalean.Core.Search.ReachableSound
 
 /-!
 # Where the search ends: two statements, with their gaps as hypotheses
@@ -39,8 +37,13 @@ each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
-expansion, which is the construction on the leaf.  Which condition a failure of the check is of
-(`SolvedForm.firstFailure_condition`), so that no condition fails for the lack of a certificate.
+expansion, which is the construction on the leaf.  That the path of every leaf the search
+reaches replays into its certificate (`SearchReachable.certificate`), and that every
+explanation of a certificate records a derivation where the model's sources are exact
+(`SolvedForm.certificateOf_derivation`), both in `ReachableSound.lean`, from the fact that every
+move the search takes is checked, with its pruned cases (`mem_acceptedMoves_pruned`).  Which
+condition a failure of the check is of (`SolvedForm.firstFailure_condition`), so that no
+condition fails for the lack of a certificate.
 And three ways a leaf fails the check that a closer of the search answers, because the two read
 the same constraints and the equations the check adds between the instances of one step are
 term equations, which neither reads: a negated equality of two slots of one class
@@ -69,6 +72,12 @@ gap: it is decided per model, as the sources' certificates are (the frontend reg
 the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`), and without it a
 leaf that records a derivation as state facts only can hide from the solved check a message the
 attacker deconstructs and builds again.
+
+**The sources are exact** (`ExactSources`): every case of a refinement of the model's sources
+records a derivation.  `SearchReachable.move_of_unsolved` takes it, as a requirement in the same
+way: the frontend registers it for the derived default sources
+(`derivedDefaultSourcesStructural_exact`), and the raw sources refine nothing.  Without it a fact
+solved only by a case without a derivation fails the solved check with no move to answer it.
 
 **Outside the two statements.**  TODO (completeness gap): **the driver follows
 `SearchReachable`**.  That `goGreedyMin`, with `acceptedMoves` nonempty at a leaf it does not
@@ -1329,14 +1338,6 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order) : Prop where
-  /-- TODO (completeness gap): **the path of a leaf the search reaches replays**: the solved
-  check recovers the leaf's certificate from it (`SolvedForm.certificate`), the source case each
-  chase took.  The annotated branches are pinned to the checker's
-  (`SolvedForm.annotatedBranches_ctx`), and the replay prunes as the search does.  No model is
-  known where it fails.  Discharged by a proof that the replay finds each step's case on a path
-  of `SearchReachable`: the kept branches of a chase are the search's pruned cases. -/
-  certificate : ∀ l, OpenReachable registry refs D ctx₀ l →
-    ∃ cert, SolvedForm.certificate registry refs l = .ok cert
   /-- TODO (completeness gap): **an equation whose sides differ after the definitions has a
   move**: its decomposition on the substituted sides (`decomposeTermEq`, from
   `resolvedEquationMoves`, tried where nothing else is accepted), which the checker accepts at
@@ -1489,16 +1490,6 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   unexplained : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.unexplained F s) → (∀ t, F ≠ .KD t) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **every source case the certificate of a search leaf records has
-  a derivation** (`FactSourceCase.derivation`), so that no fact of the leaf is solved only by a
-  case without one (`SolvedForm.firstFailure_ne_inexact`).  The cases are the sources'
-  (`SolvedForm.annotatedBranches`), and every case of the derived default sources records one
-  (`RegistrySources.derivedDefaultSourcesStructural_exact`); the raw sources refine nothing; a
-  source table's cases are not shown to.  Believed true.  Discharged by a proof that the
-  certificate's explanations are the sources' cases, with that theorem. -/
-  derivations : ∀ l cert, OpenReachable registry refs D ctx₀ l →
-    SolvedForm.certificate registry refs l = .ok cert →
-    ∀ e ∈ cert.explanations, e.case.derivation.isSome = true
   /-- TODO (completeness gap): **no search leaf has a chain between two terms**
   (`Constraint.kdChain`): only `kdSource` and `kdChainStep` add one, which no generator of the
   search proposes; plans written by hand do.  Believed true.  Discharged by an invariant of
@@ -1600,21 +1591,25 @@ solved check, `acceptedMoves` offers a move, which the search takes: the search 
 there.  So a leaf the search fails with is out of fuel, or below an attacker move by the rules
 or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of_solved`).
 
-The proof is the case analysis of the leaf's first failing condition (`SolvedForm.Failure`).
-Some cases are proved: a negated equality of two slots of one class, a slot between two that no
-step lies between, and a negated ordering the context refutes are closed
-(`slotEqClash_of_sameSlot`, `adjacentClash_of_between`, `orderClash_of_notBefore`), so the leaf
-is not open; two rules at one class of slots that the leaf records as nodes have a move
-(`OpenReachable.move_of_twoRules`); no condition of the check fails for the lack of a certificate
-(`firstFailure_condition`); and no fact is solved only by a case without a derivation where the
-certificate's cases all record one (`firstFailure_ne_inexact`).  Every other case is a gap of
-`ProgressGaps`. -/
+Proved from the gaps of `ProgressGaps`, the fragment, and the requirement that the model's
+sources are exact (`ExactSources`).  The proof is the case analysis of the leaf's first failing
+condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
+(`SearchReachable.certificate`).  Some cases are proved: a negated equality of two slots of one
+class, a slot between two that no step lies between, and a negated ordering the context refutes
+are closed (`slotEqClash_of_sameSlot`, `adjacentClash_of_between`, `orderClash_of_notBefore`),
+so the leaf is not open; two rules at one class of slots that the leaf records as nodes have a
+move (`OpenReachable.move_of_twoRules`); no condition of the check fails for the lack of a
+certificate (`firstFailure_condition`); and no fact is solved only by a case without a
+derivation, which the certificate's cases all record where the sources are exact
+(`firstFailure_ne_inexact`, `SolvedForm.certificateOf_derivation`).  Every other case is a gap
+of `ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
+    (hexact : ExactSources refs)
     (gaps : ProgressGaps registry refs D lemmas ctx₀ scope)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
@@ -1626,7 +1621,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [hlc] at h
     cases h
-  obtain ⟨cert, hcert⟩ := gaps.certificate l ho
+  obtain ⟨cert, hcert⟩ := hl.certificate
   have hff : firstFailure registry D lemmas l.ctx cert l.next = some f := by
     unfold leafFailure at hf
     rw [hcert] at hf
@@ -1671,7 +1666,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases F with
       | KD t => exact gaps.unexplainedKD l t s ho hf
       | _ => exact gaps.unexplained l _ s ho hf fun _ => nofun
-  | inexact F s c => exact absurd hff (firstFailure_ne_inexact (gaps.derivations l cert ho hcert))
+  | inexact F s c => exact absurd hff (firstFailure_ne_inexact (certificateOf_derivation hcert))
   | openChain t c u s => exact absurd hf (gaps.openChain l t c u s ho)
   | openChainAt s k t i => exact gaps.openChainAt l s k t i ho hf
   | unopened φ =>
