@@ -767,7 +767,7 @@ theorem normalBlock_cases (pre : GDetailedTrace Sig) (st : GStep Sig) :
           | none => left; simp [normalBlock, hgc, hl, hgd, hi]
           | some i =>
               right
-              refine ⟨g, by rfl, hl, hgd, i, by first | rfl | exact hi, ?_⟩
+              refine ⟨g, by rfl, hl, hgd, i, hi, ?_⟩
               cases hD : kdRoute registry inT
                   (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) pre
                   (registry.theory.normTerm (st.valuation ⟨i⟩)) with

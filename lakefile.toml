@@ -2,11 +2,14 @@ name = "tamalean"
 version = "0.1.0"
 defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor"]
 testDriver = "Tamalean.Test"
+# Mathlib is written for the module system (`requiresModuleSystem`), and Lake warns about each file
+# without a `module` header that imports it.  No file of this package has one: this says so.
+allowNonModules = true
 
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
-rev = "v4.34.1"
+rev = "v4.35.0"
 
 # A library is named after its root module, which is its path and its namespace too.  For the
 # precompiled engine that is a requirement: Lake loads a library's shared library as a plugin
