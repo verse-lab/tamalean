@@ -53,8 +53,10 @@ Tamarin's counterpart:
    false (`S_{¬,≈}`), and unification is sorted.
 2. **Classes and instances.**  No negated equality of two slots of one class; the steps of a
    class have one rule, and one instance of it, once their instances are equated parameter by
-   parameter.  Tamarin: time-point equalities are substituted (`S_≐`, `S_{¬,≐}`), and a node
-   has one rule instance (`U_lbl`: `solveRuleEqs`).
+   parameter: equal as the search equates two nodes (`Search.equated`), which, where the
+   carrier compares open terms, is modulo the theory.  Tamarin: time-point equalities are
+   substituted (`S_≐`, `S_{¬,≐}`), and a node has one rule instance (`U_lbl`:
+   `solveRuleEqs`).
 3. **The layout.**  The order the construction lays the classes out in (`layoutOrder`) follows
    every ordering of the context; every negated ordering is decided, by its slots being one
    class or by the context's orderings (`before`); and no slot lies between two the context says
@@ -62,11 +64,11 @@ Tamarin's counterpart:
    The last has no counterpart: Tamarin solves a `KU` action at its own node.
 4. **The steps' instances.**  Every step has an instance (the certificate's, or the one its
    actions give) of a rule of the registry; every premise, conclusion and state fact the context
-   records at a step is one of its instance's, after the definitions, and a conclusion at a slot
-   without a step is one that a source case's derivation makes there (`concludedOnTheWay`); and
-   the instance meets its rule's side conditions, and its actions, and those of its premises
-   that a step must conclude, are recorded at the step.  Tamarin: a node is a rule instance, and
-   its premises and actions are goals.
+   records at a step is one of an instance's of its class, after the definitions, and a
+   conclusion at a slot without a step is one that a source case's derivation makes there
+   (`concludedOnTheWay`); and the instance meets its rule's side conditions, and its actions,
+   and those of its premises that a step must conclude, are recorded at the step.  Tamarin: a
+   node is a rule instance, and its premises and actions are goals.
 5. **Supplies.**  Every premise of a linear protocol fact of a node has an edge into it, and
    every other occurrence of a protocol fact or an output has a step that concludes it
    (`Search.unsuppliedOccurrences`: by counting, a linear fact needs as many steps that conclude
@@ -76,8 +78,9 @@ Tamarin's counterpart:
    node (`DG4`, `enforceNodeUniqueness`).  Where the leaf has no edge, this is weaker than
    Tamarin's: the construction's layout finds the matching, and is blocked where there is
    none.
-6. **Observed actions.**  An action observed at a step is one of its instance's; at a slot
-   without a step it is a `KU`, which a step of the attacker's derivation logs, or the `K` of
+6. **Observed actions.**  An action observed at a step is one an instance of its class logs,
+   its arguments equal as the search reads a step's own actions (`Search.sameActionIn`); at a
+   slot without a step it is a `KU`, which a step of the attacker's derivation logs, or the `K` of
    the sending step an `In` premise stands for, and the only action there.  A negated action is
    not one its slot's step logs.  Tamarin: `S_@`, `S_{¬,@}`.
 7. **Attacker facts.**  Every `KU` and `KD` the leaf needs (in a state, as a premise of a step,
@@ -318,6 +321,11 @@ def rep (s : TimeMetaId) : Nat := classRep v.cls s.val
 def stepAt (s : TimeMetaId) : Option (GLawfulProtocolRule Sig × Node Sig) :=
   (v.steps.find? fun x => x.1 == v.rep s).bind fun (_, R, _, n) => n.map (R, ·)
 
+/-- The steps of the class of `#s` that have an instance, each with it: one rule instance up to
+the theory, where the condition on classes and instances holds (`sameInstance`). -/
+def stepsAt (s : TimeMetaId) : List (GLawfulProtocolRule Sig × Node Sig) :=
+  v.steps.filterMap fun (r, R, _, n) => if r == v.rep s then n.map (R, ·) else none
+
 /-- One step for each class that has one: its first, with its slot and its instance. -/
 def distinctSteps : List (TimeMetaId × GLawfulProtocolRule Sig × Node Sig) :=
   (v.steps.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × Node Sig)) x =>
@@ -403,13 +411,18 @@ def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
 
 /-! ## Classes and instances -/
 
-/-- Two instances of the rule `R` are one, after the definitions: parameter by parameter. -/
-def sameInstance (v : View Sig) (R : GLawfulProtocolRule Sig) (a b : Node Sig) : Bool :=
-  R.rule.params.all fun m => v.res (a.inst m) == v.res (b.inst m)
+/-- Two instances of the rule `R` are one, after the definitions: parameter by parameter, as the
+search equates two nodes (`Search.equated`, which `nodeEq` tests): one term after the
+definitions, or, where the carrier compares open terms, equal modulo the theory.  The
+construction takes them for one step, whose values have their normal forms (`sameStep`). -/
+def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
+    (a b : Node Sig) : Bool :=
+  R.rule.params.all fun m => equated registry v.defs (v.defs.length + 1) (a.inst m) (b.inst m)
 
 /-- **Classes and instances.**  Tamarin: time-point equalities are substituted, and a node has
 one rule instance. -/
-def classFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
+def classFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
+    Option (Failure Sig) :=
   (ctx.findSome? fun c => match c with
     | .formula (.atom false (.tEq a b)) =>
         if v.rep a == v.rep b then some (Failure.sameSlot a b) else none
@@ -418,7 +431,8 @@ def classFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
     if r₁ != r₂ then none
     else if R₁ ≠ R₂ then some (.twoRules R₁ R₂ s₁ s₂)
     else match n₁, n₂ with
-      | some a, some b => if sameInstance v R₁ a b then none else some (.twoInstances R₁ s₁ s₂)
+      | some a, some b =>
+          if sameInstance registry v R₁ a b then none else some (.twoInstances R₁ s₁ s₂)
       | _, _ => none
 
 /-! ## The layout -/
@@ -481,12 +495,11 @@ def instanceFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
     if n.isNone || !registry.rules.contains R then some (Failure.noInstance R s)
     else none).orElse fun _ =>
   (ctx.findSome? fun c =>
-    -- a premise or a conclusion is its step's instance's
+    -- a premise or a conclusion is one of an instance's of the slot's class: the instances of a
+    -- class are one up to the theory, and each node records its own
     let ofStep := fun (s : TimeMetaId)
         (has : GLawfulProtocolRule Sig → Node Sig → Bool) =>
-      match v.stepAt s with
-      | some (R, n) => if has R n then none else some (Failure.notOfStep c)
-      | none => some (Failure.notOfStep c)
+      if (v.stepsAt s).any fun (R, n) => has R n then none else some (Failure.notOfStep c)
     match c with
     | .premiseAt F s => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
     | .frPremise t s => ofStep s fun R n => (v.premises R n).contains (v.resFact (.Fr t))
@@ -496,8 +509,7 @@ def instanceFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
         else ofStep s fun R n => (v.conclusions R n).contains (v.resFact F)
     | .factInState F s =>
         match v.stepAt s with
-        | some (R, n) =>
-            if (v.premises R n).contains (v.resFact F) then none else some (.notOfStep c)
+        | some _ => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
         | none => none
     | _ => none).orElse fun _ =>
   v.distinctSteps.findSome? fun (s, R, n) =>
@@ -536,13 +548,26 @@ def supplyFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx S
 
 /-! ## Observed actions -/
 
-/-- **Observed actions.**  Tamarin: `S_@`, `S_{¬,@}`. -/
-def actionFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
+/-- **The instance `n` of `R` logs the action `A`**, as the search reads the actions its steps
+bring (`Search.sameActionIn`): one of the rule's actions, under the instance, has `A`'s head,
+and its arguments are `A`'s, each `equated` after the definitions. -/
+def logsAction (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
+    (n : Node Sig) (A : GActionPattern Sig) : Bool :=
+  R.rule.actions.any fun P => match actionArgEquations (P.subst n.inst) A with
+    | some eqs => eqs.all fun (a, b) => equated registry v.defs (v.defs.length + 1) a b
+    | none => false
+
+/-- **Observed actions.**  Tamarin: `S_@`, `S_{¬,@}`.  An action observed at a step is one that
+an instance of its class logs (`logsAction`): the instances of a class are one up to the theory,
+and the search reads an action as its step's modulo the theory too. -/
+def actionFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
+    Option (Failure Sig) :=
   ctx.findSome? fun c => match c with
     | .formula (.atom true (.action A s)) =>
         match v.stepAt s with
-        | some (R, n) =>
-            if (v.actions R n).contains (v.resAct A) then none else some (.foreignAction A s)
+        | some _ =>
+            if (v.stepsAt s).any fun (R, n) => logsAction registry v R n A then none
+            else some (.foreignAction A s)
         | none =>
             match A with
             | .KU _ | .K _ =>
@@ -814,11 +839,11 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   let v := View.of registry read cert
   firstOf
     [fun _ => equationFailure registry v ctx,
-     fun _ => classFailure v read,
+     fun _ => classFailure registry v read,
      fun _ => layoutFailure v read,
      fun _ => instanceFailure registry v read cert,
      fun _ => supplyFailure registry v read raw,
-     fun _ => actionFailure v read,
+     fun _ => actionFailure registry v read,
      fun _ => explainedFailure registry D v read cert,
      fun _ => formulaFailure registry lemmas read next,
      fun _ =>

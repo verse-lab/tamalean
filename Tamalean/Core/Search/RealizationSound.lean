@@ -22,7 +22,9 @@ valuation (`Constraint.holdsB`).
   (`premise_mem_stateAtD`).
 * **Evaluation reads a pattern after the definitions** (`eval_valuation`, `eval_eq_of_res`,
   `evalT_eq_of_resFact`): the valuation of a leaf is that of what its definitions resolve each
-  metavariable to, so two patterns the check finds equal after the definitions have one value.
+  metavariable to, so two patterns the check finds equal after the definitions have one value,
+  and two it finds `equated` (modulo the theory, where the carrier compares open terms) one
+  normal form (`normEval_of_equated`, from `openEq_sound`).
   And a sort condition the check finds met holds (`condB_of_sortMet`), on a carrier whose
   constructors are structural, where normalization fixes names.
 * **The instances of one class**: the classes the construction assembles (`groups`) give every
@@ -30,7 +32,9 @@ valuation (`Constraint.holdsB`).
   `ruleAt` of a rule at a slot that same instance (`View.mem_instances_nodeAt`) and every node of
   the certificate to some `ruleAt` of it (`View.mem_instances_of_mem_nodes`, as the leaf's
   expansion has a `ruleAt` for each of its nodes).  The check's condition on classes relates any
-  two of them (`sameInstance_of_classFailure`); the class's group, placed, has one step.
+  two of them, as the search equates two nodes (`sameInstance_of_classFailure`); the class's
+  group, placed, has one step, whose values have every instance's normal forms (`stepAt`), so
+  what any instance of the class records holds there.
 * **The constraints at a placed class** (`SolvedBuilt`, the facts a solved leaf and its built
   trace give): its rules, nodes, premises and conclusions are the step's at its time point
   (`SolvedBuilt.holdsB_ruleAt`, `holdsB_node`, `holdsB_premiseAt`, `holdsB_frPremise`,
@@ -39,6 +43,31 @@ valuation (`Constraint.holdsB`).
   between two terms (`kdChain_not_mem`).  The realization the construction records reads its
   values and its time points off the state (`Built.realization_tv`, `Built.realization_iv`).
 -/
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-- `equated` is symmetric. -/
+theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a b : Sig.GTermPattern) :
+    equated registry defs k a b = equated registry defs k b a := by
+  unfold equated openEq
+  dsimp only
+  rw [Nat.max_comm (resolveN defs k a).freshCeil]
+  congr 1
+  · exact Bool.eq_iff_iff.mpr ⟨fun h => beq_iff_eq.mpr (beq_iff_eq.mp h).symm,
+      fun h => beq_iff_eq.mpr (beq_iff_eq.mp h).symm⟩
+  · exact congrArg _ (decide_eq_decide.mpr ⟨Eq.symm, Eq.symm⟩)
+
+/-- A pattern is equated with itself. -/
+theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a : Sig.GTermPattern) : equated registry defs k a a = true := by
+  simp [equated]
+
+end Tamalean.Core.Refutation.Search
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -256,6 +285,54 @@ theorem act_evalT_eq_of_resAct {registry : GRuleRegistry Sig} {read : Ctx Sig}
   rw [act_eval_valuation, act_eval_valuation]
   exact congrArg (fun A => registry.theory.normAction (A.eval (openNames registry read))) h
 
+/-- **Two patterns the solved check finds equated after the definitions have one normal form**
+under the construction's valuation: one value, or, where the carrier compares open terms, values
+equal modulo the theory (`openEq_sound`, under the open-comparison law). -/
+theorem normEval_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
+    {p q : Sig.GTermPattern}
+    (h : equated registry (ctxDefs registry.theory read)
+      ((ctxDefs registry.theory read).length + 1) p q = true) :
+    registry.theory.normTerm (p.eval (valuation registry read)) =
+      registry.theory.normTerm (q.eval (valuation registry read)) := by
+  rw [eval_valuation, eval_valuation]
+  simp only [equated, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+  rcases h with h | ⟨hs, ho⟩
+  · rw [h]
+  · exact openEq_sound registry.theory hs ho _
+
+/-- **An action whose arguments have the normal forms of another's** has its normal form. -/
+theorem GActionPattern.evalT_eq_of_argEquations (T : GTheory Sig) {A B : GActionPattern Sig}
+    {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} {tv : Sig.TermValuation}
+    (h : actionArgEquations A B = some eqs)
+    (heq : ∀ e ∈ eqs, T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv)) :
+    A.evalT T tv = B.evalT T tv := by
+  unfold GActionPattern.evalT
+  rw [T.normAction_eq, T.normAction_eq]
+  cases A <;> cases B <;> simp only [actionArgEquations, reduceCtorEq] at h
+  case ProtoAction.ProtoAction x as y bs =>
+    split at h
+    · rename_i hc
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      obtain ⟨rfl, hlen⟩ := hc
+      cases h
+      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      congr 1
+      induction as generalizing bs with
+      | nil => cases bs <;> simp_all
+      | cons a as ih =>
+          cases bs with
+          | nil => simp at hlen
+          | cons b bs =>
+              simp only [List.map_cons, List.cons.injEq, Function.comp_apply]
+              exact ⟨heq (a, b) (by simp), ih bs (by simpa using hlen)
+                fun e he => heq e (by simp [he])⟩
+    · cases h
+  all_goals
+    cases h
+    have h₁ := heq _ (List.mem_singleton_self _)
+    simp only at h₁
+    simp only [GActionPattern.eval, GAction.mapTerms, h₁]
+
 /-- **A sort condition the solved check finds met holds** under the construction's valuation, on
 a carrier whose constructors are structural: what its term resolves to is a name of its sort, or
 a variable the valuation gives a name of that sort. -/
@@ -307,10 +384,10 @@ theorem condB_congr {T : GTheory Sig} {tv₁ tv₂ : Sig.TermValuation}
 section Classes
 
 /-- What the fold of `dedupSteps` keeps is what it started with, or a step it read. -/
-theorem mem_foldl_keepFirst :
+theorem mem_foldl_keepFirst {T : GTheory Sig} :
     ∀ (l acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
       (y : Nat × GLawfulProtocolRule Sig × StepD Sig),
-      y ∈ l.foldl keepFirst acc → y ∈ acc ∨ y ∈ l
+      y ∈ l.foldl (keepFirst T) acc → y ∈ acc ∨ y ∈ l
   | [], _, _, h => .inl h
   | a :: l, acc, y, h => by
       rw [List.foldl_cons] at h
@@ -324,9 +401,9 @@ theorem mem_foldl_keepFirst :
       · exact .inr (List.mem_cons_of_mem _ h)
 
 /-- The fold of `dedupSteps` keeps what it kept. -/
-theorem mem_foldl_keepFirst_of_mem :
+theorem mem_foldl_keepFirst_of_mem {T : GTheory Sig} :
     ∀ (l acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
-      (y : Nat × GLawfulProtocolRule Sig × StepD Sig), y ∈ acc → y ∈ l.foldl keepFirst acc
+      (y : Nat × GLawfulProtocolRule Sig × StepD Sig), y ∈ acc → y ∈ l.foldl (keepFirst T) acc
   | [], _, _, h => h
   | a :: l, acc, y, h => by
       rw [List.foldl_cons]
@@ -336,14 +413,15 @@ theorem mem_foldl_keepFirst_of_mem :
       · exact h
       · exact List.mem_append_left _ h
 
-theorem sameStep_self (lr : GLawfulProtocolRule Sig) (a : StepD Sig) : sameStep lr a a = true := by
+theorem sameStep_self (T : GTheory Sig) (lr : GLawfulProtocolRule Sig) (a : StepD Sig) :
+    sameStep T lr a a = true := by
   simp [sameStep]
 
 /-- **Every step of a class is one instance with a step `dedupSteps` keeps**, of its rule. -/
-theorem exists_mem_foldl_keepFirst :
+theorem exists_mem_foldl_keepFirst {T : GTheory Sig} :
     ∀ (l acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
       (x : Nat × GLawfulProtocolRule Sig × StepD Sig), x ∈ l →
-      ∃ y ∈ l.foldl keepFirst acc, y.2.1 = x.2.1 ∧ sameStep x.2.1 y.2.2 x.2.2 = true
+      ∃ y ∈ l.foldl (keepFirst T) acc, y.2.1 = x.2.1 ∧ sameStep T x.2.1 y.2.2 x.2.2 = true
   | [], _, _, h => absurd h List.not_mem_nil
   | a :: l, acc, x, h => by
       rw [List.foldl_cons]
@@ -355,16 +433,18 @@ theorem exists_mem_foldl_keepFirst :
           simp only [Bool.and_eq_true, decide_eq_true_eq] at hyx
           exact ⟨y, mem_foldl_keepFirst_of_mem l acc y hy, hyx.1, hyx.2⟩
         · exact ⟨x, mem_foldl_keepFirst_of_mem l _ x
-            (List.mem_append_right _ (List.mem_singleton_self _)), rfl, sameStep_self _ _⟩
+            (List.mem_append_right _ (List.mem_singleton_self _)), rfl, sameStep_self _ _ _⟩
       · exact exists_mem_foldl_keepFirst l _ x h
 
-theorem mem_of_mem_dedupSteps {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
-    {y : Nat × GLawfulProtocolRule Sig × StepD Sig} (h : y ∈ dedupSteps mine) : y ∈ mine :=
+theorem mem_of_mem_dedupSteps {T : GTheory Sig}
+    {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
+    {y : Nat × GLawfulProtocolRule Sig × StepD Sig} (h : y ∈ dedupSteps T mine) : y ∈ mine :=
   (mem_foldl_keepFirst mine [] y h).elim (fun h => absurd h List.not_mem_nil) id
 
-theorem exists_mem_dedupSteps {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
+theorem exists_mem_dedupSteps {T : GTheory Sig}
+    {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
     {x : Nat × GLawfulProtocolRule Sig × StepD Sig} (h : x ∈ mine) :
-    ∃ y ∈ dedupSteps mine, y.2.1 = x.2.1 ∧ sameStep x.2.1 y.2.2 x.2.2 = true :=
+    ∃ y ∈ dedupSteps T mine, y.2.1 = x.2.1 ∧ sameStep T x.2.1 y.2.2 x.2.2 = true :=
   exists_mem_foldl_keepFirst mine [] x h
 
 /-- What `mapExcept` returns is what `f` returns on each element, one for one. -/
@@ -589,29 +669,31 @@ theorem mem_unorderedPairs_of_ne {α : Type} :
           · exact .inl (.inr h)
           · exact .inr (.inr h)
 
-theorem sameInstance_self (v : View Sig) (R : GLawfulProtocolRule Sig) (a : Node Sig) :
-    sameInstance v R a a = true := by
-  simp [sameInstance]
+theorem sameInstance_self (registry : GRuleRegistry Sig) (v : View Sig)
+    (R : GLawfulProtocolRule Sig) (a : Node Sig) : sameInstance registry v R a a = true := by
+  simp [sameInstance, equated]
 
-theorem sameInstance_comm {v : View Sig} {R : GLawfulProtocolRule Sig} {a b : Node Sig}
-    (h : sameInstance v R a b = true) : sameInstance v R b a = true := by
-  simp only [sameInstance, List.all_eq_true, beq_iff_eq] at h ⊢
-  exact fun m hm => (h m hm).symm
+theorem sameInstance_comm {registry : GRuleRegistry Sig} {v : View Sig}
+    {R : GLawfulProtocolRule Sig} {a b : Node Sig}
+    (h : sameInstance registry v R a b = true) : sameInstance registry v R b a = true := by
+  simp only [sameInstance, List.all_eq_true] at h ⊢
+  exact fun m hm => (Search.equated_comm _ _).trans (h m hm)
 
 /-- **Two steps the check reads in one class**, after the condition on classes: one rule, and,
-both with an instance, one instance after the definitions, parameter by parameter. -/
-theorem sameInstance_of_classFailure {v : View Sig} {ctx : Ctx Sig}
-    (h : classFailure v ctx = none)
+both with an instance, one instance after the definitions, parameter by parameter, as the search
+equates two nodes. -/
+theorem sameInstance_of_classFailure {registry : GRuleRegistry Sig} {v : View Sig}
+    {ctx : Ctx Sig} (h : classFailure registry v ctx = none)
     {x y : Nat × GLawfulProtocolRule Sig × TimeMetaId × Option (Node Sig)}
     (hx : x ∈ v.steps) (hy : y ∈ v.steps) (hr : x.1 = y.1) :
     x.2.1 = y.2.1 ∧ ∀ a b, x.2.2.2 = some a → y.2.2.2 = some b →
-      sameInstance v x.2.1 a b = true := by
+      sameInstance registry v x.2.1 a b = true := by
   by_cases hxy : x = y
   · subst hxy
     refine ⟨rfl, fun a b ha hb => ?_⟩
     rw [ha] at hb
     cases hb
-    exact sameInstance_self v _ a
+    exact sameInstance_self registry v _ a
   unfold classFailure at h
   simp only [Option.orElse_eq_or, Option.or_eq_none_iff] at h
   have hpairs := List.findSome?_eq_none_iff.mp h.2
@@ -619,7 +701,7 @@ theorem sameInstance_of_classFailure {v : View Sig} {ctx : Ctx Sig}
   have key : ∀ p q : Nat × GLawfulProtocolRule Sig × TimeMetaId × Option (Node Sig),
       (p, q) ∈ unorderedPairs v.steps → p.1 = q.1 →
         p.2.1 = q.2.1 ∧ ∀ a b, p.2.2.2 = some a → q.2.2.2 = some b →
-          sameInstance v p.2.1 a b = true := by
+          sameInstance registry v p.2.1 a b = true := by
     rintro ⟨r₁, R₁, s₁, n₁⟩ ⟨r₂, R₂, s₂, n₂⟩ hp hpq
     have := hpairs _ hp
     simp only at hpq this
@@ -673,6 +755,23 @@ theorem View.mem_steps_of_stepAt {v : View Sig} {t : TimeMetaId} {R : GLawfulPro
           obtain ⟨rfl, rfl⟩ := hst
           have hr : r = v.rep t := by simpa using List.find?_some hf
           exact ⟨t', hr ▸ List.mem_of_find?_eq_some hf⟩
+
+/-- An instance of the class of a slot is that of a step the check reads in the class. -/
+theorem View.mem_steps_of_mem_stepsAt {v : View Sig} {t : TimeMetaId}
+    {R : GLawfulProtocolRule Sig} {a : Node Sig} (h : (R, a) ∈ v.stepsAt t) :
+    ∃ t', (v.rep t, R, t', some a) ∈ v.steps := by
+  unfold View.stepsAt at h
+  obtain ⟨⟨r, R', t', n⟩, he, hx⟩ := List.mem_filterMap.mp h
+  simp only at hx
+  split at hx
+  · rename_i hr
+    cases n with
+    | none => cases hx
+    | some a' =>
+        simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hx
+        obtain ⟨rfl, rfl⟩ := hx
+        exact ⟨t', beq_iff_eq.mp hr ▸ he⟩
+  · cases hx
 
 /-- **A slot in a class with a step has an instance the check reads**, after the condition on
 instances: every step it reads has one. -/
@@ -909,11 +1008,13 @@ structure SolvedBuilt (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X :
   sound : s.Sound registry D gs
   classes : slotClasses (leafRead registry X cert) = slotClasses X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
-  noClassFailure : classFailure (leafView registry X cert) (leafRead registry X cert) = none
+  noClassFailure :
+    classFailure registry (leafView registry X cert) (leafRead registry X cert) = none
   noInstanceFailure :
     instanceFailure registry (leafView registry X cert) (leafRead registry X cert)
       (cert.withNodes X) = none
-  noActionFailure : actionFailure (leafView registry X cert) (leafRead registry X cert) = none
+  noActionFailure :
+    actionFailure registry (leafView registry X cert) (leafRead registry X cert) = none
   noExplainedFailure :
     explainedFailure registry D (leafView registry X cert) (leafRead registry X cert)
       (cert.withNodes X) = none
@@ -949,7 +1050,7 @@ theorem step {k : Nat} {R : GLawfulProtocolRule Sig} {t : TimeMetaId}
   obtain ⟨r, -, rfl⟩ := List.mem_map.mp hg
   have hgn : (Group.of registry.theory (leafRead registry X cert)
       (slotClasses (leafRead registry X cert)) (valuation registry (leafRead registry X cert))
-      nodes r).nodes = dedupSteps (nodes.filter fun x =>
+      nodes r).nodes = dedupSteps registry.theory (nodes.filter fun x =>
         classRep (slotClasses (leafRead registry X cert)) x.1 == r) := rfl
   have hr : r = classRep (slotClasses (leafRead registry X cert)) t.val := hgrep
   subst hr
@@ -985,8 +1086,9 @@ theorem step {k : Nat} {R : GLawfulProtocolRule Sig} {t : TimeMetaId}
   rw [hinst]
 
 /-- **Every instance the check reads in a class agrees with the class's**: its rule is the
-class's, and its patterns at the rule's parameters have the values of `n₀`'s, the instance
-`nodeAt` finds for a `ruleAt` of the class (the condition on classes and instances). -/
+class's, and its patterns at the rule's parameters have the normal forms of `n₀`'s, the instance
+`nodeAt` finds for a `ruleAt` of the class (the condition on classes and instances, which
+equates them as the search does: one value, or equal modulo the theory). -/
 theorem eval_inst {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Option (Node Sig)}
     (he : e ∈ (leafView registry X cert).steps) {a : Node Sig} (ha : e.2.2.2 = some a)
     {R : GLawfulProtocolRule Sig} {slot₀ : TimeMetaId} {n₀ : Node Sig}
@@ -994,8 +1096,9 @@ theorem eval_inst {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Option (N
     (hrep : classRep (slotClasses (leafRead registry X cert)) slot₀.val = e.1)
     (hn₀ : nodeAt (leafRead registry X cert) (cert.withNodes X) R slot₀ = some n₀) :
     e.2.1 = R ∧ ∀ x ∈ R.rule.params,
-      (a.inst x).eval (valuation registry (leafRead registry X cert)) =
-        (n₀.inst x).eval (valuation registry (leafRead registry X cert)) := by
+      registry.theory.normTerm ((a.inst x).eval (valuation registry (leafRead registry X cert))) =
+        registry.theory.normTerm
+          ((n₀.inst x).eval (valuation registry (leafRead registry X cert))) := by
   have h₀ := View.mem_steps_of_mem_instances (registry := registry)
     (View.mem_instances_nodeAt (cert := cert.withNodes X) hR)
   rw [hn₀] at h₀
@@ -1003,8 +1106,8 @@ theorem eval_inst {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Option (N
   simp only at hRe hs
   refine ⟨hRe, fun x hx => ?_⟩
   have := hs a n₀ ha rfl
-  simp only [sameInstance, List.all_eq_true, beq_iff_eq] at this
-  exact eval_eq_of_res (this x (hRe ▸ hx))
+  simp only [sameInstance, List.all_eq_true] at this
+  exact normEval_of_equated (this x (hRe ▸ hx))
 
 omit h in
 /-- **A pattern of a rule's fact, read through an instance the check finds equal to `F` after the
@@ -1027,16 +1130,17 @@ theorem evalT_of_resFact {R : GLawfulProtocolRule Sig} {P F : GFactPattern Sig}
   rw [GFactPattern.eval_subst]
   exact this
 
-/-- **The step at the time point of a slot where the check reads an instance**: of the instance's
-rule, and its values agree with the instance's at the rule's parameters, up to the normalizer. -/
+/-- **The step at the time point of a slot, for an instance the check reads in its class**: of
+the instance's rule, and its values agree with the instance's at the rule's parameters, up to
+the normalizer. -/
 theorem stepAt {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val, k) ∈ s.points)
     {R : GLawfulProtocolRule Sig} {a : Node Sig}
-    (hst : (leafView registry X cert).stepAt t = some (R, a)) :
+    (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) :
     ∃ st, stepRuleAt? registry s.steps.reverse k = some (R, st) ∧
       ∀ x ∈ R.rule.params, registry.theory.normTerm
         ((a.inst x).eval (valuation registry (leafRead registry X cert))) =
           registry.theory.normTerm (st.valuation x) := by
-  obtain ⟨t', he⟩ := View.mem_steps_of_stepAt hst
+  obtain ⟨t', he⟩ := View.mem_steps_of_mem_stepsAt hst
   obtain ⟨⟨lr, t'', n'⟩, hi, heq⟩ := List.mem_map.mp he
   simp only [Prod.mk.injEq] at heq
   obtain ⟨hrep', rfl, rfl, rfl⟩ := heq
@@ -1059,7 +1163,7 @@ theorem stepAt {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val,
 /-- **A premise the check reads at a slot is a premise of the step at its time point.** -/
 theorem premise {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val, k) ∈ s.points)
     {R : GLawfulProtocolRule Sig} {a : Node Sig}
-    (hst : (leafView registry X cert).stepAt t = some (R, a)) {F : GFactPattern Sig}
+    (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {F : GFactPattern Sig}
     (hF : ((leafView registry X cert).premises R a).contains
       ((leafView registry X cert).resFact F) = true) :
     ∃ st, stepRuleAt? registry s.steps.reverse k = some (R, st) ∧
@@ -1075,7 +1179,7 @@ theorem premise {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val
 /-- **A conclusion the check reads at a slot is a conclusion of the step at its time point.** -/
 theorem conclusion {k : Nat} {t : TimeMetaId}
     (hp : (classRep (slotClasses X) t.val, k) ∈ s.points) {R : GLawfulProtocolRule Sig}
-    {a : Node Sig} (hst : (leafView registry X cert).stepAt t = some (R, a))
+    {a : Node Sig} (hst : (R, a) ∈ (leafView registry X cert).stepsAt t)
     {F : GFactPattern Sig}
     (hF : ((leafView registry X cert).conclusions R a).contains
       ((leafView registry X cert).resFact F) = true) :
@@ -1110,20 +1214,30 @@ theorem act_evalT_of_resAct {R : GLawfulProtocolRule Sig} {P A : GActionPattern 
   rw [GActionPattern.eval_subst]
   exact this
 
-/-- **An action the check reads at a slot is logged by the step at its time point.** -/
+/-- **An action an instance the check reads at a slot logs is logged by the step at its time
+point**: the instance logs it argument by argument, `equated` after the definitions
+(`logsAction`), so it has the normal form of the rule's action under the step's values. -/
 theorem action {k : Nat} {t : TimeMetaId} (hp : (classRep (slotClasses X) t.val, k) ∈ s.points)
     {R : GLawfulProtocolRule Sig} {a : Node Sig}
-    (hst : (leafView registry X cert).stepAt t = some (R, a)) {A : GActionPattern Sig}
-    (hA : ((leafView registry X cert).actions R a).contains
-      ((leafView registry X cert).resAct A) = true) :
+    (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {A : GActionPattern Sig}
+    (hA : logsAction registry (leafView registry X cert) R a A = true) :
     ∃ st, stepRuleAt? registry s.steps.reverse k = some (R, st) ∧
       A.evalT registry.theory (valuation registry (leafRead registry X cert)) ∈
         (stepView registry.theory R st).label := by
   obtain ⟨st, hst', hagree⟩ := h.stepAt hp hst
-  obtain ⟨P, hP, hPA⟩ := List.mem_map.mp (List.contains_iff_mem.mp hA)
+  obtain ⟨P, hP, hPA⟩ := List.any_eq_true.mp hA
   refine ⟨st, hst', ?_⟩
-  rw [act_evalT_of_resAct
-    (fun x hx => Checker.Node.mem_params_of_action (n := ⟨R, []⟩) hP x hx) hagree hPA]
+  -- the action has the normal form of the instance's, argument by argument
+  have heq : (P.subst a.inst).evalT registry.theory
+        (valuation registry (leafRead registry X cert)) =
+      A.evalT registry.theory (valuation registry (leafRead registry X cert)) := by
+    split at hPA
+    · rename_i eqs heqs
+      exact GActionPattern.evalT_eq_of_argEquations registry.theory heqs fun e he =>
+        normEval_of_equated (List.all_eq_true.mp hPA e he)
+    · cases hPA
+  rw [← heq, act_evalT_of_resAct
+    (fun x hx => Checker.Node.mem_params_of_action (n := ⟨R, []⟩) hP x hx) hagree rfl]
   exact List.mem_map.mpr ⟨P, hP, rfl⟩
 
 /-- **A slot whose class has a step has an instance the check reads.** -/
@@ -1143,9 +1257,7 @@ theorem stepAt_isSome {t : TimeMetaId}
 theorem instanceFailure_at {c : Constraint Sig} (hc : c ∈ leafRead registry X cert) :
     (let v := leafView registry X cert
      let ofStep := fun (s : TimeMetaId) (has : GLawfulProtocolRule Sig → Node Sig → Bool) =>
-       match v.stepAt s with
-       | some (R, n) => if has R n then none else some (Failure.notOfStep c)
-       | none => some (Failure.notOfStep c)
+       if (v.stepsAt s).any fun (R, n) => has R n then none else some (Failure.notOfStep c)
      match c with
      | .premiseAt F s => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
      | .frPremise t s => ofStep s fun R n => (v.premises R n).contains (v.resFact (.Fr t))
@@ -1156,8 +1268,7 @@ theorem instanceFailure_at {c : Constraint Sig} (hc : c ∈ leafRead registry X 
          else ofStep s fun R n => (v.conclusions R n).contains (v.resFact F)
      | .factInState F s =>
          match v.stepAt s with
-         | some (R, n) =>
-             if (v.premises R n).contains (v.resFact F) then none else some (.notOfStep c)
+         | some _ => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
          | none => none
      | _ => none) = none := by
   have hI := h.noInstanceFailure
@@ -1166,21 +1277,14 @@ theorem instanceFailure_at {c : Constraint Sig} (hc : c ∈ leafRead registry X 
   exact List.findSome?_eq_none_iff.mp hI.2.1 c hc
 
 omit h in
-/-- What the condition on the steps' instances says of a step's premise: it is one of the
-instance's the check reads at its slot. -/
-theorem stepAt_of_ofStep {t : TimeMetaId} {has : GLawfulProtocolRule Sig → Node Sig → Bool}
-    {c : Constraint Sig}
-    (hc : (match (leafView registry X cert).stepAt t with
-      | some (R, n) => if has R n then none else some (Failure.notOfStep c)
-      | none => some (Failure.notOfStep c)) = none) :
-    ∃ R a, (leafView registry X cert).stepAt t = some (R, a) ∧ has R a = true := by
-  cases hs : (leafView registry X cert).stepAt t with
-  | none => rw [hs] at hc; cases hc
-  | some p =>
-      obtain ⟨R, a⟩ := p
-      cases hhas : has R a
-      · simp [hs, hhas] at hc
-      · exact ⟨R, a, rfl, hhas⟩
+/-- What a test of the check that fails unless a member of a list passes says, where it does
+not fail: a member passes.  (The condition on the steps' instances reads a step's premise so,
+against the instances of its class; the condition on observed actions an action.) -/
+theorem exists_of_ite_any {α β : Type} {L : List α} {p : α → Bool} {b : β}
+    (hc : (if L.any p then none else some b) = none) : ∃ x ∈ L, p x = true := by
+  split at hc
+  · exact List.any_eq_true.mp (by assumption)
+  · cases hc
 
 /-- **A rule the leaf records at a slot is the rule of the step at its time point.** -/
 theorem holdsB_ruleAt {R : GLawfulProtocolRule Sig} {t : TimeMetaId}
@@ -1234,7 +1338,7 @@ theorem holdsB_premiseAt {F : GFactPattern Sig} {t : TimeMetaId}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.premiseAt F t).holdsB registry s.steps.reverse tv iv π = true := by
   have := h.instanceFailure_at (List.mem_append_right _ (Ctx.mem_expand_of_mem hc rfl))
-  obtain ⟨R, a, hst, hF⟩ := stepAt_of_ofStep this
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any this
   obtain ⟨st, hst', hmem⟩ := h.premise hp hst hF
   simp only [Constraint.holdsB]
   rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
@@ -1249,7 +1353,7 @@ theorem holdsB_frPremise {u : Sig.GTermPattern} {t : TimeMetaId}
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.frPremise u t).holdsB registry s.steps.reverse tv iv π = true := by
   have := h.instanceFailure_at (List.mem_append_right _ (Ctx.mem_expand_of_mem hc rfl))
-  obtain ⟨R, a, hst, hF⟩ := stepAt_of_ofStep this
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any this
   obtain ⟨st, hst', hmem⟩ := h.premise hp hst hF
   simp only [Constraint.holdsB]
   rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory (.Fr u) htv]
@@ -1267,14 +1371,10 @@ theorem holdsB_factInState {F : GFactPattern Sig} {t : TimeMetaId}
     (htv : ∀ m ∈ F.metas, tv m = valuation registry (leafRead registry X cert) m)
     (π : Nat → Nat → Option (Nat × Nat)) :
     (Constraint.factInState F t).holdsB registry s.steps.reverse tv iv π = true := by
-  obtain ⟨⟨R, a⟩, hst⟩ := Option.isSome_iff_exists.mp (h.stepAt_isSome hstep)
+  obtain ⟨⟨R₀, a₀⟩, hst₀⟩ := Option.isSome_iff_exists.mp (h.stepAt_isSome hstep)
   have := h.instanceFailure_at (List.mem_append_right _ (Ctx.mem_expand_of_mem hc rfl))
-  simp only [hst] at this
-  have hF : ((leafView registry X cert).premises R a).contains
-      ((leafView registry X cert).resFact F) = true := by
-    split at this
-    · assumption
-    · cases this
+  simp only [hst₀] at this
+  obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any this
   obtain ⟨st, hst', hmem⟩ := h.premise hp hst hF
   obtain ⟨S, hS, hin⟩ := premise_mem_stateAtD h.sound.replays hst' hmem
   simp only [Constraint.holdsB, hS]
@@ -1315,7 +1415,7 @@ theorem holdsB_conclusionAt {F : GFactPattern Sig} {t : TimeMetaId}
     have := h.instanceFailure_at hcr
     simp only [Option.isNone_eq_false_iff.mpr hsome, Bool.false_and,
       Bool.false_eq_true, ite_false] at this
-    obtain ⟨R, a, hst, hF⟩ := stepAt_of_ofStep this
+    obtain ⟨⟨R, a⟩, hst, hF⟩ := exists_of_ite_any this
     obtain ⟨st, hst', hmem⟩ := h.conclusion hp hst hF
     simp only [Constraint.holdsB]
     rw [stepB_eq h.rules hst', GFactPattern.evalT_congr registry.theory F htv]
@@ -1325,7 +1425,7 @@ theorem holdsB_conclusionAt {F : GFactPattern Sig} {t : TimeMetaId}
     have hnil : (Group.of registry.theory (leafRead registry X cert)
         (slotClasses (leafRead registry X cert)) (valuation registry (leafRead registry X cert))
         nodes (classRep (slotClasses (leafRead registry X cert)) t.val)).nodes = [] := by
-      show dedupSteps _ = []
+      show dedupSteps _ _ = []
       rw [List.filter_eq_nil_iff.mpr fun x hx => ?_]
       · rfl
       obtain ⟨⟨lr, s'⟩, hs', hfx⟩ := (mapExcept_ok hm).2 _ hx
@@ -1392,16 +1492,12 @@ theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
     rw [GActionPattern.evalT_congr registry.theory A htv, List.contains_iff_mem.mpr hmem]
   by_cases hstep : ∃ R t', Constraint.ruleAt R t' ∈ leafRead registry X cert ∧
       classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val
-  · obtain ⟨⟨R, a⟩, hst⟩ := Option.isSome_iff_exists.mp (h.stepAt_isSome hstep)
+  · obtain ⟨⟨R₀, a₀⟩, hst₀⟩ := Option.isSome_iff_exists.mp (h.stepAt_isSome hstep)
     have hA := h.noActionFailure
     unfold actionFailure at hA
     have := List.findSome?_eq_none_iff.mp hA _ hcr
-    simp only [hst] at this
-    have hin : ((leafView registry X cert).actions R a).contains
-        ((leafView registry X cert).resAct A) = true := by
-      split at this
-      · assumption
-      · cases this
+    simp only [hst₀] at this
+    obtain ⟨⟨R, a⟩, hst, hin⟩ := exists_of_ite_any this
     obtain ⟨st, hst', hmem⟩ := h.action hp hst hin
     exact ⟨R, st, hst', hmem⟩
   · -- a class without a step: the step it is placed at logs what it observes
@@ -1409,7 +1505,7 @@ theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
     have hnil : (Group.of registry.theory (leafRead registry X cert)
         (slotClasses (leafRead registry X cert)) (valuation registry (leafRead registry X cert))
         nodes (classRep (slotClasses (leafRead registry X cert)) t.val)).nodes = [] := by
-      show dedupSteps _ = []
+      show dedupSteps _ _ = []
       rw [List.filter_eq_nil_iff.mpr fun x hx => ?_]
       · rfl
       obtain ⟨⟨lr, s'⟩, hs', hfx⟩ := (mapExcept_ok hm).2 _ hx

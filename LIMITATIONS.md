@@ -2401,8 +2401,10 @@ the definitions of a context have no cycle, so resolving a resolved pattern
 changes nothing: `Resolution.lean`; an ordering is proposed under a pattern
 the checker, which reads the facts as recorded first, reads as the move
 means it); and two instances of one rule at one class of slots, both nodes,
-that differ after the leaf's definitions have a move, unless they differ only
-modulo the theory, which needs a pattern not in normal form; and a sort
+that differ after the leaf's definitions have a move (the check compares them
+as `nodeEq` does, modulo the theory where the carrier compares open terms, and
+the construction takes two steps whose values have one normal form for one
+step); and a sort
 condition the leaf records and does not meet is closed by `sortConflict` or
 `sortedClash`, unless its term has a head the carrier does not normalize
 argument-wise, or normalizes to a name of the sort; and a step that is a
@@ -2436,7 +2438,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `sort` | closed, where the leaf does not record the condition (a side condition of an instance), or its term has a head the carrier does not normalize argument-wise, or normalizes to a name of the sort (recorded otherwise: `sortedClash` or `sortConflict`, proved) | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
 | `twoRulesLoose` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
-| `twoInstances` | a move where one of the two steps is recorded loosely, or the two differ only modulo the theory (two nodes otherwise: `nodeEq`, proved) | no model known |
+| `twoInstances` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
 | `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
