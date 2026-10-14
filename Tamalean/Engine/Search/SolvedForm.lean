@@ -39,10 +39,12 @@ the case's ingredients under the new spelling, and so does the explanation
    derivation starts from.
 4. *The assembly.*  Every attacker fact of the leaf, in layout order, by the derivation its
    source case records (`DerivationShape.run`), through one knowledge state (`Knowledge`).  So
-   each message is derived once, and deconstruction comes before construction.  A fact no case
-   solved gets the generic step: `pub` for a public name, `fr` and `gen_fresh` for a name of the
-   attacker's own, the construction rule for an application whose arguments are derived.  A
-   missing `Fr` or `In` premise gets an inserted `fr` or `isend`.
+   each message is derived once, and deconstruction comes before construction.  A step a case
+   records (`FactSourceCase.concluded`) is derived by the part of its derivation that makes it,
+   the extraction along a prefix of its path (`Explanation.steps`).  A fact no case solved gets
+   the generic step: `pub` for a public name, `fr` and `gen_fresh` for a name of the attacker's
+   own, the construction rule for an application whose arguments are derived.  A missing `Fr`
+   or `In` premise gets an inserted `fr` or `isend`.
 
 A step is added only if it fires in the state built so far, so a failure names the first
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
@@ -62,6 +64,8 @@ recorded when the class is assembled:
   of the step that concluded it, or generated the name;
 * *a class without a step that observes an action*: the position of the step that logs the
   action: the `isend` added for a `K t`; the one step that derives `KU t`, or generates `t`;
+* *a class without a step that records a conclusion*, a step of a source case's derivation: the
+  position of the step that concluded it;
 * *a class that only places facts in a state*: a cut, the earliest one after the time point of
   every class the context orders before it at which the trace has concluded each of its facts
   (`Built.cut`): the greatest of the positions after those time points and after the first
@@ -920,8 +924,8 @@ def Built.cut (s : Built Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Nat 
 /-- **The steps of the class `g`**, whose facts the state holds.  A class with a step: its
 attacker premises, then the step, unless it is an attacker step whose knowledge the trace has
 (each message is derived once) or an `fr` of a name generated already.  A class without one: its
-attacker facts, and the step each observed action stands for (`KU t`: its derivation; `K t`:
-`isend`; the built-in `Fresh t`: `fr`).
+attacker facts, the conclusions it records, and the step each observed action stands for
+(`KU t`: its derivation; `K t`: `isend`; the built-in `Fresh t`: `fr`).
 
 **The time point of the class** is recorded with them (`Built.points`):
 
@@ -931,7 +935,9 @@ attacker facts, and the step each observed action stands for (`KU t`: its deriva
 * a class without a step that observes an action: the position of the latest step that logs its
   first action (the `isend` just added, for `K t`; the one step that derives `KU t` or generates
   `t`, for the other two);
-* a class with neither, whose slots stand for a state: its cut (`Built.cut`). -/
+* a class without a step that records a conclusion, a step of a source case's derivation: the
+  position of the step that concluded its first;
+* a class with none of these, whose slots stand for a state: its cut (`Built.cut`). -/
 def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) : BuildM Sig Unit := do
   let T := env.registry.theory
   match g.nodes with

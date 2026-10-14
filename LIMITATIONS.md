@@ -2334,7 +2334,12 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (8 and 35). One more gap is outside the statements, in the module's
+counts (9 and 35). The first statement also takes a requirement of the
+model's sources, decided per model as their certificates are: that every
+source case records the attacker steps of its derivation in the context
+(`StepRecordingSources`: an extraction the `KD` of every term its path
+passes through, a construction its rule), which the frontend registers for
+the sources it derives. One more gap is outside the statements, in the module's
 documentation: that the driver `goGreedyMin` follows `SearchReachable` until
 its fuel ends, and that the steps that cost no fuel come in finite runs.
 Proved instead of assumed: the construction runs on a solved leaf; a negated
@@ -2351,7 +2356,8 @@ The trace built from a solved leaf (`SolvedGaps`):
 |---|---|---|
 | `replays` | the trace replays | no model known |
 | `freshUnique` | it generates each fresh name once | no model known |
-| `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
+| `stepLocal` | the built-in criteria hold on each of its steps | no model known |
+| `pairwise` | the built-in criteria hold between its steps, where the sources record their steps | no model known (MinimalPSK's nonce secrecy without its escape and `executable` negated, before the sources recorded their steps: `Test/Search/SolvedCheck.lean`) |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
 | `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false: the leaf keeps a universal whose `∀y` is not decided, as `b` is bound after `y` (a time point an equality guards is decided: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
@@ -2373,7 +2379,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `twoInstances` | a move: the eager `nodeEq` | no model known |
 | `cycle` | closed by `cyclicOrder` | no model known |
 | `notBefore` | a move for an undecided negated ordering: its split | no model known |
-| `noInstance` | never: every step is a node of a rule of the registry | no model known |
+| `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |

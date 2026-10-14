@@ -26,7 +26,9 @@ within one case are conjunctive ingredient facts, which a case may relate by ter
 The checker, rather than the refinement, turns those facts and equations into constraints.
 Consequently a refinement can expose only source facts and equations between terms -- it
 cannot inject an arbitrary property-specific consequence into a plan context.  A case may also
-name the derivation it stands for (`DerivationShape`), which no checker reads.
+name the derivation it stands for (`DerivationShape`), which no checker reads, and record the
+attacker steps of that derivation (`FactSourceCase.concluded`, `built`), which its certificate
+covers as it covers the ingredient facts.
 
 **Data and certificates.**  The search and the checker read only the data: `Sources`,
 `RefinedSources` and `SourceRefinement` are plain data, and every bundle that builds them is a

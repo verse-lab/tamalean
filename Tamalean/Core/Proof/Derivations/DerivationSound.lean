@@ -52,7 +52,10 @@ is found by instance search, as `CertifiedSources` is.
 Nothing here is about the merges or the ordering of deconstruction before construction as
 criteria of a trace: those relate pairs of steps, also of different derivations.  A run gives
 what an assembly of derivations needs for them: each step's fact is new to the knowledge
-(`Derivation.Run.mergedKU`, `mergedKD` for the steps of one run).
+(`Derivation.Run.mergedKU`, `mergedKD` for the steps of one run).  Between derivations, the
+solved check reads the steps a case records in the context (`FactSourceCase.concluded`, `built`):
+**a list of sources records its attacker steps** (`StepRecordingSources`) when every case records
+those of its derivation (`FactSourceCase.RecordsSteps`).
 -/
 
 namespace Tamalean.Core

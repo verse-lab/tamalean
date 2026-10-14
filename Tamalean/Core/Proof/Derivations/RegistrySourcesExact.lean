@@ -17,6 +17,11 @@ The five families are taken in the order of the list: the anchored flat `KU` sch
 anchored `KD` schemas, the constructor `KU` schemas, the flat atomic `KU` source and the atomic
 `KD` source.  For each, the cases its refinement returns are read off its definition; a matched
 query outside a refinement's gate gets the raw sources, which have no case.
+
+The same reading shows that the derived sources **record their attacker steps**
+(`derivedDefaultSourcesStructural_recordsSteps`, `StepRecordingSources`): an extracted case
+records the `KD` of every term its path passes through, and a construction its rule.  The
+frontend registers that too.
 -/
 
 namespace Tamalean.Core.DerivedSources.Keyed

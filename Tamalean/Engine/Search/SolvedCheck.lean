@@ -62,10 +62,11 @@ Tamarin's counterpart:
    The last has no counterpart: Tamarin solves a `KU` action at its own node.
 4. **The steps' instances.**  Every step has an instance (the certificate's, or the one its
    actions give) of a rule of the registry; every premise, conclusion and state fact the context
-   records at a step is one of its instance's, after the definitions; and the instance meets its
-   rule's side conditions, and its actions, and those of its premises that a step must conclude,
-   are recorded at the step.  Tamarin: a node is a rule instance, and its premises and actions
-   are goals.
+   records at a step is one of its instance's, after the definitions, and a conclusion at a slot
+   without a step is one that a source case's derivation makes there (`concludedOnTheWay`); and
+   the instance meets its rule's side conditions, and its actions, and those of its premises
+   that a step must conclude, are recorded at the step.  Tamarin: a node is a rule instance, and
+   its premises and actions are goals.
 5. **Supplies.**  Every premise of a linear protocol fact of a node has an edge into it, and
    every other occurrence of a protocol fact or an output has a step that concludes it
    (`Search.unsuppliedOccurrences`: by counting, a linear fact needs as many steps that conclude
@@ -82,7 +83,8 @@ Tamarin's counterpart:
 7. **Attacker facts.**  Every `KU` and `KD` the leaf needs (in a state, as a premise of a step,
    logged at a slot without a step, or for an `In` premise no step concludes) is concluded by a
    step of the leaf, or solved by a source case of the certificate that records a derivation,
-   or, for `KU`, trivial: a public name, a message variable that nothing constrains, or an
+   or concluded on the way by one (a step it records, `FactSourceCase.concluded`), or, for `KU`,
+   trivial: a public name, a message variable that nothing constrains, or an
    application of a head the criteria split (a transparent constructor, a union) whose
    arguments' `KU` stand so; a `KD` premise of a step into which the leaf has an edge or a chain
    is explained by it.  Every chain between two positions (`Constraint.chain`) has ended (the
@@ -108,8 +110,8 @@ Tamarin's counterpart:
    `insertAction`).  For criteria with union elements, the same moves split every logged `KU` of
    a union on its elements, as Tamarin's `insertAction` does; the criterion itself, that the
    elements of a union are known before it, is not tested here.
-10. **Fresh names.**  No `KD` in a state of a term no instance of which has a fresh name
-    (`kdFreshShape`).  Tamarin: `hasForbiddenKD`.
+10. **Fresh names.**  No `KD` in a state, or recorded as a step's conclusion, of a term no
+    instance of which has a fresh name (`kdFreshShape`).  Tamarin: `hasForbiddenKD`.
 11. **Merges.**  No two slots log one `KU`, or conclude one `KD`, that the context does not
     identify (`Search.mergeMoves`, `Search.mergeLogMoves`).  Tamarin: `N5`.  Two slots without a
     step that log one `KU` fail it whatever the criteria: the construction derives a message
