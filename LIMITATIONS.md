@@ -273,9 +273,11 @@ What this is, and is not:
     closes (`freshTwiceClash`, §4.1), or an attacker fact whose source case
     records no derivation. The search left 55 leaves open as before, one of
     them the attack. Since it closes such a step and reads the degrees of
-    the group (below) it leaves 13: four at a fact that no step supplies,
+    the group (below) it left 13: four at a fact that no step supplies,
     six at an attacker fact, two at an equation with no variable among its
-    summands, and the attack;
+    summands, and the attack. Since the chase bound and the last-resort
+    bound defer a chase instead of withholding it, it leaves 18, one of
+    them the attack;
 - an irreducible pattern is about the pattern as written: under the sorted
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
