@@ -3776,8 +3776,91 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
       | _ => .reduce r [sub]
   | p => p
 
+/-! ### An equation no instance satisfies, by the variants of its side
+
+A deconstruction step of a chain reads the term it is given as the `KD` premise of its rule.  The
+premise of a destructor rule is an application of a symbol outside the theory, `pair(?a, ?b)` or a
+model's `sign(?m, ?k)`, and where the chain's term is an application of a symbol of the theory,
+`('g'^~x)^?y`, the step leaves the equation of the two: the theory's clash test does not tell
+them apart, since an application of a theory's symbol may normalize to anything, and the step's
+conclusion is a new message variable, at which the chain waits.  Tamarin's unification modulo the
+theory finds no unifier there, and its solver rejects a chain whose end cannot be what it is
+unified with (`hasImpossibleChain`).
+
+Here the carrier's table of variants decides it, with the checked reductions and the closers the
+search has: the split of the equation on the variants of the theory's side
+(`Reduction.variants`), where every case is closed by the leaf closer (the variant's result is an
+irreducible application of another symbol, or a constant), or by the moves on the equations the
+variants solve (`variantEquationMoves`: a further split, or the decomposition of an equation
+between two irreducible applications) on the equations the split added, a few steps deep
+(`closingSplitDepth`).  The plan is one the kernel checks as any other: the search only chooses
+to try it.  It is tried where a leaf does not close otherwise, costs no fuel, and leaves a context
+it does not close as it is, so an equation that has a solution, `?X^~y` read as a pair with `?X`
+a message variable, stays for the moves on equations.  It reads no theory: a carrier without a
+table of variants gets none. -/
+
+/-- The steps on a path of the plan `closingSplit?` tries.  `('g'^~x)^?y` read as a pair takes
+four: the split has the case in which `'g'^~x` is an irreducible `?b^?e` with `?e·?y = one` and
+`?b` the pair, which the variants of `'g'^~x`, then the decomposition of `'g'^~x = ?b^?e`, show
+to have no solution.  A tower one exponentiation higher takes five (`(('g'^~a)^~b)^?y`, from a
+protocol's `Out(('g'^~a)^~b)`).  An attempt that does not close ends at the first case it cannot
+close, so the bound costs where it is too small, not where it is large. -/
+def closingSplitDepth : Nat := 8
+
+/-- **The splits that may show an equation has no solution**: `variants l r` for each equation of
+the context (`ctxEqPairs`) that the definitions and the open comparison do not solve, whose side
+`l` resolves to an application of a symbol with a table of variants that no irreducible pattern
+covers, and whose side `r` resolves to an application of a symbol at which the carrier
+normalizes argument-wise (a constructor outside the theory). -/
+def closingSplitMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let T := registry.theory
+  if T.variants.isEmpty then [] else
+    let defs := ctxDefs T ctx
+    let res := resolveN defs (defs.length + 1)
+    let irrs := irreducibles ctx
+    let tabled : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func g as => (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
+      | _ => false
+    let rigid : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func h _ => T.argwise h
+      | _ => false
+    (ctxEqPairs T ctx).eraseDups.flatMap fun (l, r) =>
+      if res l == res r || openEq T (res l) (res r) then []
+      else (if tabled l && rigid r then [Reduction.variants l r] else [])
+        ++ (if tabled r && rigid l then [Reduction.variants r l] else [])
+
+/-- **The plan that closes `ctx` by such a split**, at most `depth` steps deep, if there is one.
+At the leaf itself (`base = none`) the move is a split of `closingSplitMoves`; below it, a move
+on the equations the variants solve (`variantEquationMoves`) that is about an equation the plan
+added: none of the leaf's own (`base`, its `ctxEqPairs`), and none twice on a path (`done`).  The
+plan takes the first move each of whose cases the syntactic closer prunes, the leaf closer
+closes, or such a plan closes in turn.  So what it tries is about the equation it started from,
+however many others the leaf has.  `next` is the supply of `ctx`. -/
+def closingSplit? (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry)) :
+    Nat → Option (List (Sig.GTermPattern × Sig.GTermPattern)) →
+      List (Sig.GTermPattern × Sig.GTermPattern) → Supply → Ctx Sig → Option (Plan Sig)
+  | 0, _, _, _, _ => none
+  | depth + 1, base, done, next, ctx =>
+      let own := base.getD (ctxEqPairs registry.theory ctx)
+      let added := fun (l r : Sig.GTermPattern) => !(own.contains (l, r) || own.contains (r, l))
+      let moves := match base with
+        | none => closingSplitMoves registry ctx
+        | some _ => (variantEquationMoves registry ctx { variantSplit := done }).filter fun r =>
+            match r with
+            | .variants l r' | .irreducibleEq l r' _ _ => added l r'
+            | _ => false
+      moves.findSome? fun r =>
+        (prunedCases registry refs next ctx r).bind fun cases =>
+          let done := match r with
+            | .variants l r' => (l, r') :: done
+            | _ => done
+          (cases.mapM fun c =>
+            if leafCloses registry c.2 then some (Plan.close .contra)
+            else closingSplit? registry refs depth (some own) done c.1 c.2).map (Plan.reduce r ·)
+
 /-- The closing suffix at `ctx`, whose supply is `next`, if it closes the leaf, emitting only the
-moves the closure needs. -/
+moves the closure needs; else the splits that show an equation of the leaf to have no solution
+(`closingSplit?`). -/
 def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
     (substituted : Bool := false) : Option (Plan Sig) :=
@@ -3800,7 +3883,8 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
     if ms.isEmpty then some (.close .contra)
     else (buildSuffixChain registry refs next ctx ms).map (minimizeChain registry refs next ctx)
-  else none
+  -- else an equation of the leaf that the variants of its side show to have no solution
+  else closingSplit? registry refs closingSplitDepth none [] next ctx
 
 /-! ### A substitution the kernel does not need
 

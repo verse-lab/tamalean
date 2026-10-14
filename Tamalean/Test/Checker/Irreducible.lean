@@ -23,7 +23,10 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
    lemma set (`Tamalean/Theories/DHGroup/Leaves.lean`);
 6. the solved check's condition on an irreducible pattern;
 7. a table of variants of a symbol other than `exp`, on a carrier of its own: `fst`, whose
-   argument is a pair or whose application is irreducible.
+   argument is a pair or whose application is irreducible;
+8. an equation the variants show to have no solution, a tower over `'g'` that a chain's
+   destructor step reads as a pair, which the search closes (`Search.closingSplit?`), and one
+   that has a solution, which it leaves.
 
 `Tamalean/Test/Spthy/DHExponent.lean` has the two lemmas `certify` proves with these.
 -/
@@ -509,6 +512,57 @@ example :
       [.irreducible (fstP (mv 0)), eq (mv 0) (pairP (mv 1) (mv 2))] = false := by decide
 
 end OtherSymbol
+
+/-! ## 8. An equation the variants show to have no solution
+
+A destructor step of a chain reads the term it is given as its rule's premise: `kd_fst` reads
+`('g'^~2)^?5`, the conclusion of `d_exp_0` on a received `'g'^~2`, as `pair(?6, ?7)`, and leaves
+the equation of the two with a chain that waits at `?6`.  No instance satisfies it, and the
+search closes the context by the split on the variants of the tower and the moves on equations
+below it (`Search.closingSplit?`), a plan the checker accepts.  The same over a message variable,
+`?1^~2` read as a pair, has a solution, and the search leaves it as it is. -/
+
+section Closing
+
+open Tamalean.Core.Refutation.Search
+
+/-- `('g'^~2)^?5` read as a pair. -/
+def towerAsPair : Ctx protocolSig :=
+  [eq (pairP (mv 6) (mv 7)) (expP (expP g (mv 2)) (mv 5)), isFresh 2]
+
+/-- A tower one exponentiation higher, as after a protocol's `Out(('g'^~1)^~2)`. -/
+def highTowerAsPair : Ctx protocolSig :=
+  [eq (pairP (mv 6) (mv 7)) (expP (expP (expP g (mv 1)) (mv 2)) (mv 5)), isFresh 1, isFresh 2]
+
+/-- `?1^~2` read as a pair. -/
+def variableAsPair : Ctx protocolSig :=
+  [eq (pairP (mv 6) (mv 7)) (expP (mv 1) (mv 2)), isFresh 2]
+
+/-- The plan that closes `ctx` so, with its size and whether the checker accepts it. -/
+def closing (ctx : Ctx protocolSig) : Option (Nat × Bool) :=
+  (closingSplit? registry [] closingSplitDepth none [] (Supply.ofCtx ctx) ctx).map fun p =>
+    (planSize p, planChecks registry [] (Supply.ofCtx ctx) ctx p)
+
+-- No closer closes the contexts as they stand, and each has the one split to try.
+#guard [towerAsPair, highTowerAsPair, variableAsPair].all fun c =>
+  !leafCloses registry c && (closingSplitMoves registry c).length == 1
+
+-- The two towers are closed, by plans of 8 and of 20 nodes that the checker accepts; the
+-- exponentiation over a message variable is not.
+#guard closing towerAsPair == some (8, true)
+#guard closing highTowerAsPair == some (20, true)
+#guard closing variableAsPair == none
+
+/-- `?1 ↦ pair(c, c)^inv(~0)`, `?2 ↦ ~0`, `?6, ?7 ↦ c`: a solution of `?1^~2 = pair(?6, ?7)`. -/
+def solution : protocolSig.TermValuation := fun m =>
+  match m.val with
+  | 1 => .func .exp [.func .pair [.const "c", .const "c"], .func .inv [.fresh 0]]
+  | 2 => .fresh 0
+  | _ => .const "c"
+
+example : variableAsPair.all (·.holdsB registry [] solution iv π) = true := by decide
+
+end Closing
 
 /-! ## The axioms -/
 

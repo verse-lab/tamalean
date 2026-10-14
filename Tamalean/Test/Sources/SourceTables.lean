@@ -24,9 +24,10 @@ in Lean's context, and from these the entry's certificate (`SourceEntry.CheckedO
 * **`chain_wrapped.spthy`, `chain_aenc.spthy`, `deep.spthy`**: their tables, with the criteria
   and over every trace.
 * **`dh_exponent.spthy`, a model over Diffie–Hellman with normal deduction among its criteria**:
-  its table with them, in which no chain is stopped by the search's bound; the frontend
-  registers it as the model's on request (`tamalean.theorySourceTables`), and `certify` then
-  proves the secrecy of a registered exponent by a smaller plan.
+  its table with them, in which no chain is stopped by the search's bound and no destructor
+  step reads an exponentiation over `'g'` as a pair; the frontend registers it as the model's on
+  request (`tamalean.theorySourceTables`), and `certify` then proves the secrecy of a registered
+  exponent by a smaller plan.
 * **Where the command declines**: the same model over every trace, and a model over
   Diffie–Hellman without normal deduction (`chain_exp.spthy`), where nothing but the bound ends
   a chain through the theory's deconstruction rules.
@@ -350,11 +351,9 @@ private abbrev D : CriteriaData protocolSig :=
 source_table sources for registry
 
 /--
-info: KU(exp(?0, ?1)): 12 cases, 2 closed leaves
+info: KU(exp(?0, ?1)): 10 cases, 12 closed leaves
   KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
   KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
-  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
-  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?8
   KU(exp(?0, ?1)) by pub | open KU: —
   KU(exp(?0, ?1)) by gen_fresh | open KU: —
   KU(exp(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?3, ?2
@@ -363,11 +362,9 @@ info: KU(exp(?0, ?1)): 12 cases, 2 closed leaves
   KU(exp(?0, ?1)) by ku_one | open KU: —
   KU(exp(?0, ?1)) by ku_DH_neutral | open KU: —
   KU(exp(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?3, ?2
-KU(mult(?0, ?1)): 12 cases, 2 closed leaves
+KU(mult(?0, ?1)): 10 cases, 12 closed leaves
   KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
   KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
-  KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
-  KU(mult(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?6 | chain left: (#8, 0) ~~> (#0, 0) waits at ?8
   KU(mult(?0, ?1)) by pub | open KU: —
   KU(mult(?0, ?1)) by gen_fresh | open KU: —
   KU(mult(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?3, ?2
@@ -376,11 +373,9 @@ KU(mult(?0, ?1)): 12 cases, 2 closed leaves
   KU(mult(?0, ?1)) by ku_one | open KU: —
   KU(mult(?0, ?1)) by ku_DH_neutral | open KU: —
   KU(mult(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?3, ?2
-KU(inv(?0)): 12 cases, 2 closed leaves
+KU(inv(?0)): 10 cases, 12 closed leaves
   KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | open KU: —
   KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0 | open KU: — | KU that is no goal: ?5
-  KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?6
-  KU(inv(?0)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
   KU(inv(?0)) by pub | open KU: —
   KU(inv(?0)) by gen_fresh | open KU: —
   KU(inv(?0)) by ku_exp | open KU: — | KU that is no goal: ?2, ?1
@@ -389,10 +384,8 @@ KU(inv(?0)): 12 cases, 2 closed leaves
   KU(inv(?0)) by ku_one | open KU: —
   KU(inv(?0)) by ku_DH_neutral | open KU: —
   KU(inv(?0)) by ku_pair | open KU: — | KU that is no goal: ?2, ?1
-KU(~?0): 4 cases, 7 closed leaves
+KU(~?0): 2 cases, 17 closed leaves
   KU(exp(exp($g, ~?2), ?5)) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0 | open KU: — | KU that is no goal: ?5
-  KU(~?0) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_fst | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?6
-  KU(~?0) by coerce | Register sends Out(exp($g, ~?2)) | chain d_exp_0, kd_snd | open KU: — | KU that is no goal: ?5 | chain left: (#8, 0) ~~> (#0, 0) waits at ?7
   KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in
@@ -403,6 +396,16 @@ KU(~?0): 4 cases, 7 closed leaves
 -- No chain of a case is stopped by the search's bound; over every trace, 625 are.
 #guard (unfoldTable registry D).all (·.atBound == 0)
 #guard ((unfoldTable registry {}).map (·.atBound)).sum == 625
+
+-- No case has a chain left.  A destructor step that read the tower `('g'^~x)^?y` as a pair was a
+-- case with a chain that waits at the step's new variable; the unfolding now drops it, by the
+-- split on the tower's variants that shows the equation to have no solution
+-- (`Search.closingSplit?`).  The goal `exp(?0, ?1)` read as a pair by `ku_pair` has one, and
+-- stays a case.
+#guard sources.all fun e => e.cases.all fun c => (openChains c).isEmpty
+#guard sources.any fun e => e.cases.any fun c =>
+  !(closingSplitMoves registry c).isEmpty &&
+    (closingSplit? registry [] closingSplitDepth none [] (Supply.ofCtx c) c).isNone
 
 example : ∀ e ∈ sources, e.CheckedOn registry []
     (HasRedundancyCriteria.criteria (registry := registry)).checkerData
@@ -427,7 +430,7 @@ Hint: Additional diagnostic information may be available using the `set_option d
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 30 nodes, 16 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 6 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **A registered exponent stays secret**, with the model's table: the entry of a fresh name has

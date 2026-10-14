@@ -542,32 +542,36 @@ there yet:
   the entry of `KU(exp(?0, ?1))` has a case for every rule that logs a `KU`
   (`pub`, `gen_fresh`, the construction rule of each symbol), and `mult` and
   `inv` have entries of their own, where Tamarin splits the `KU` of a product
-  or an inverse into its factors'. A case whose chain waits at a message
-  variable stays a case. Of the 691 such cases in five tables (`dh_exponent`,
-  the signed Diffie–Hellman example and three of Tamarin's CSF'12 examples),
-  93% wait at a parameter of a destructor step that read an exponentiation over
-  a public constant as a pair, a `format` or a signature, an equation without a
-  solution that the unfolding does not close; 3% at a variable the sending step
+  or an inverse into its factors'. A destructor step of a chain that reads an
+  exponentiation over a public constant as a pair, a `format` or a signature
+  leaves an equation without a solution and a chain that waits at the step's
+  new variable: classified over five tables (`dh_exponent`, the signed
+  Diffie–Hellman example and three of Tamarin's CSF'12 examples), these were
+  93% of the 691 open cases with a chain. The unfolding now drops such a
+  branch, with the plan that shows the equation to have no solution
+  (`closingSplit?`, §3): the five tables have 605 open cases where they had
+  1322, and the 49 that still have a chain wait at a variable the sending step
   read through `In` where the attacker projects to it without a key, which the
-  attacker knew before (the chain Tamarin forbids, `hasForbiddenChain`); and 4%
-  at a variable of a protocol-fact premise the unfolding leaves unsolved. So a
-  table does not replace hand-written sources yet. The signed Diffie–Hellman
-  example has 8 entries and 327 cases (192 of the first kind and 16 of the
-  second); with its three sources its
-  five plans are the ones found without the table, and with the table alone,
-  or without one of the sources, the search has no verdict within two minutes
-  on a lemma that needs the source, where without the table it mostly ran out
-  of fuel or stopped at a bound within seconds (`Examples/DH/Certified.lean`).
-  `tamalean.certifySourceTables` switches a table off for a search. The table
-  of that model takes 29 s to emit and check (9 s for the kernel's plan checks,
-  19 s for its 575 contradictory leaves) and 21 s more for the model with its
-  ground equation, against 3 s for the model alone, and 0.8 s for
-  `dh_exponent.spthy`. On the Diffie–Hellman models of Tamarin's CSF'12
-  examples (24 models, 44 lemmas; tables of 68 to 252 cases, 3 to 22 s each)
-  no search that ended out of fuel or at a bound ended in a proof or an attack
-  with the table: at the default fuel 32 had no verdict within 150 s, and the
-  six attacks found at fuel 60 without it were not found within four minutes.
-  So the frontend emits such a table on request only;
+  attacker knew before (23: the chain Tamarin forbids, `hasForbiddenChain`),
+  or at a variable of a protocol-fact premise the unfolding leaves unsolved
+  (26). A dropped branch costs its plan, of 8 nodes or more with five leaves
+  closed in Lean's context. The signed Diffie–Hellman example has 8 entries,
+  123 cases and 1595 such leaves, where it had 327 cases and 575 leaves, and
+  takes 66 s to emit and check where it took 29 (50 s more for the model with
+  its ground equation, against 3 s for the model alone, and 1.8 s for
+  `dh_exponent.spthy`). A table still does not replace hand-written sources:
+  with its three sources the example's five plans are the ones found without
+  the table, and with the table alone, or without one of the sources, the
+  search has no verdict within two minutes on a lemma that needs the source,
+  where without the table it runs out of fuel, stops at a bound or is stuck
+  within seconds (`Examples/DH/Certified.lean`).
+  `tamalean.certifySourceTables` switches a table off for a search. On the
+  Diffie–Hellman models of Tamarin's CSF'12 examples (24 models, 44 lemmas;
+  tables of 57 to 162 cases, 4 to 49 s each) no search that ended out of fuel
+  or at a bound ends in a proof or an attack with the table: at the default
+  fuel 29 have no verdict within 150 s, and the six attacks found at fuel 60
+  without it are not found within four minutes. So the frontend emits such a
+  table on request only;
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
   an entry, through a bounded number of edges) and none for a destructor;
@@ -1417,7 +1421,15 @@ What does not exist:
   equation, and against a fresh or a public name, which the equation defines, by the split
   that replaces the definition (`defVariants`), or the sort condition where a source case
   put the tower in a rule's fresh parameter (`sortVariants`). The secrecy of `~x` after
-  `Out('g'^~x)` is proved so (`Tamalean/Test/Spthy/DHExponent.lean`);
+  `Out('g'^~x)` is proved so (`Tamalean/Test/Spthy/DHExponent.lean`). A deconstruction step
+  of a destructor rule that reads such a tower as its premise, `('g'^~x)^?k` as a pair, leaves
+  the equation of the two and a chain that waits at the step's new variable; where the split
+  of the equation and the moves on equations below it close every case, the search closes
+  the leaf with that plan, at no fuel (`closingSplit?`, tried where a leaf does not close
+  otherwise, `closingSplitDepth` steps deep). An exponentiation over a message variable read
+  as a pair has a solution, and stays (`Tamalean/Test/Checker/Irreducible.lean`). A tower
+  that a chain's end equates with a fresh name is still decided by the late moves above, and
+  xor, whose carrier records no table of variants, has no counterpart;
 - no reflected closer for the case of the rule `pub` in a plan that traces the attacker's
   knowledge of a fresh name through the rules, in which one name is sorted both fresh and
   public. Tamarin's unification is sorted and has no such case. Here no reflected closer

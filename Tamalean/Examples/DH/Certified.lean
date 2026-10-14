@@ -39,15 +39,13 @@ knowledge checked over every rule) gives no source at all, which is what closes
 that `decide` checks.
 
 The model can also have a source table: it has normal deduction among its criteria, so
-`source_table` computes one (8 entries and 327 cases for the base model), which the frontend
+`source_table` computes one (8 entries and 123 cases for the base model), which the frontend
 registers on request (`tamalean.theorySourceTables`).  `certify` reads a table where no source
 of the model engages, and with the model's sources its plans are the ones it finds without
-one.  The table does not replace them.  208 of its cases have a chain that waits at a message
-variable: in 192 the variable is a parameter of a destructor step that read an exponentiation
-over `'g'` as a pair, a `format` or a signature, an equation without a solution that the
-unfolding does not close; in 16 it is a message a role received (Alice's `Y`, Bob's `X`), which
-the attacker knew before.  With the table alone, or without any one of the three sources, the
-search has no verdict within two minutes on the lemmas that need that source.
+one.  The table does not replace them.  16 of its cases have a chain that waits at a message a
+role received (Alice's `Y`, Bob's `X`), which the attacker knew before; and with the table
+alone, or without any one of the three sources, the search has no verdict within two minutes
+on the lemmas that need that source.
 
 This file is also the regression test for the sources, the checker's theory-aware closers
 (`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge
