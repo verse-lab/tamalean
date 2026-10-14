@@ -41,7 +41,8 @@ The requirements, and how each is decided for a model:
 The frontend emits these requirements for a model over `diffie-hellman`
 (`{registry}NormalDeduction`), and such a model's redundancy criteria are those with normal
 deduction (`Builtin.deductionCriteria` at `requirements`), whose forbidden patterns run the
-tests of `DeductionPatterns.lean`.  A model that fails a check keeps the criteria without it.
+tests of `DeductionPatterns.lean`, with deconstruction before construction on top
+(`DeductionOrder.lean`).  A model that fails a check keeps the criteria without it.
 -/
 
 namespace Tamalean.Theories.DHGroup

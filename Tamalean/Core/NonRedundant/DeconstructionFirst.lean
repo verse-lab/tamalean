@@ -42,7 +42,8 @@ components):
   deconstruction rules, closed under the walk (`walkClosed`; `AttackerRules.kdRulesOf` generates
   them, `destructionWalk`); the attacker's rules as the only ones concluding knowledge; no
   theory-deconstruction rule (`d_exp`, `d_xor`), whose `KD` premise does not carry its conclusion.
-  A model without an equational builtin or ground equations passes.
+  A model without an equational builtin or ground equations passes; a model with normal
+  deduction has the criterion with another first pass (`RedundancyDeductionOrder.lean`).
 
 The checker's use of the criterion (`Reduction.kdBeforeKu`) lives on the checker's side; what it
 needs is proved here as a trace fact (`kdBeforeKu_of_deconstructionFirst`): on a non-redundant

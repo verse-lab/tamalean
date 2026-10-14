@@ -2481,7 +2481,8 @@ or xor another, *deconstruction at the first argument of a commutative symbol*
 (`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A model over
 Diffie-Hellman whose rules pass the multiplication restriction also has *normal
 deduction*, right after normal construction (`Builtin.deductionCriteria`,
-`RedundancyDeductionCriteria.lean`, below). A package
+`RedundancyDeductionCriteria.lean`, below), and deconstruction before construction on top
+(`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`, below). A package
 belongs to what it is about: pairing to implicit pairing, which every model has,
 normal construction and the commutative symbols to Diffie-Hellman and xor, normal
 deduction to Diffie-Hellman, union elements to multiset union.
@@ -2494,7 +2495,7 @@ which default sources the frontend registers for them (§3):
 | no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
 | ground equations, no equational builtin | – | – | ✓ | ✓ | – | ✓ | – | – | derived, for the model without its ground equations |
 | multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | – | ✓ | – | – | none: the model's file registers its analyses |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | – | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -2758,8 +2759,8 @@ symbol changes no step at a theory symbol, since the theory admits no deconstruc
 construction, normal deduction, pairing, the merges and the commutative criterion
 (`Builtin.deductionCriteria`, `Builtin.nonRedundant_iff_deduction`), and the checker's
 evidence for them is eager splitting and the merges (`Builtin.deductionEvidence`). Fresh
-names and deconstruction before construction need a structural normalizer and are not
-among them, as before.
+names need a structural normalizer and are not among them; deconstruction before
+construction comes on top of them (below).
 
 It has four forbidden patterns, each proved from the criterion and generic in a theory's
 tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellman's are in
@@ -2974,22 +2975,49 @@ concluding `KD` that log nothing, and every rule reading `KD` the equality check
 `coerce`, or a destruction whose walk down its equation is closed under the
 registry's rules, `walkClosed`), and declares the package for exactly the models that
 pass: those without an equational builtin or ground equations. A theory-deconstruction
-rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion, and the
-versions of the package for Diffie-Hellman and xor are still to come, with Tamarin's
-chain condition N6′ (`hasForbiddenChain`), which needs chain goals in the search (the
-checker has them, §3.2: on the model of its test, the ordering on a chain's step and
-the cycle closer close the branch that the condition closes, and the search takes
-those moves once the step is there). For a model
+rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion: a model
+with normal deduction has the package with another first pass (below), and xor's version
+is still to come, as is Tamarin's chain condition N6′ (`hasForbiddenChain`) as a
+condition of its own, which needs chain goals in the search (the checker has them,
+§3.2: on the model of its test, the ordering on a chain's step and the cycle closer
+close the branch that the condition closes, and the search takes those moves once the
+step is there). For a model
 without an equational builtin, the four packages are Tamarin's attacker-general
 normal-form conditions N2, forbidden-`KD`, N5 and N6 (N1 holds by construction:
 traces consist of normal forms). Unlike the other three, deconstruction before
-construction tells no two lemmas apart: its elimination keeps the label of every
+construction tells no two lemmas apart: its elimination (the structural one; with
+normal deduction it keeps the labels apart from `KU` actions) keeps the label of every
 step it keeps, `KU` actions included, in order, and drops only steps that log
 nothing, so a guarded formula has the same truth value on a trace and on its
 elimination (Tamarin's Lemma 19; stated in Lean only for formulas without `KU`,
 below). A lemma holds over the traces the four packages keep exactly when it holds
 over those the first three keep; the package changes how lemmas are proved, not
-which ones hold. A model
+which ones hold.
+
+Under Diffie-Hellman with normal deduction the package is the last of the model's
+criteria, after the commutative criterion (`Builtin.deductionOrderCriteria`,
+`RedundancyDeductionOrder.lean`), with the same criterion and the same evidence for the
+checker (`Builtin.deductionOrderEvidence`). Its first pass is no removal: after
+`ku_exp('g', ~a)`, an echo and its reception, `d_exp_0('g'^~a, ~b)` reads a `KD` that the
+pass drops, and normal deduction admits no other step that concludes `KD('g'^(~a*~b))`,
+since `'g'` is no exponentiation. The pass builds the counterpart step by step, as normal
+deduction's elimination does, keeping every fact that is no `KD` and each `KD` as `KD` or
+as `KU` (`AnswersKU`): a `KD` whose `KU` came first is dropped, with the `coerce`s and
+equality checks that read it; a destruction that read it moves down the walk
+(`rebaseOnto`); a deconstruction at a symbol of the group that read it is answered by the
+group's block (`OrderClosure`, `Theories/DHGroup/DeductionOrder.lean`): `q^w` was built by
+`ku_exp(q, w)`, so the merged exponent `(w*x)↓` is built from its atoms and
+`ku_exp(q, (w*x)↓)` concludes `KU(q^((w*x)↓))`. The pass comes after pairing, so an atom
+that is a pair the run knows only as `KD` (a rule may send `inv(<~n, ~m>)`) is rebuilt from
+its components, projecting only those the run does not know (`kuFromKD`), never coerced.
+Its result meets every earlier criterion, the merges because what would be derived twice
+is left out, and has the labels of the trace apart from `KU` actions. The requirements are
+normal deduction's, the commutative criterion's and that the carrier's commutative symbols
+are the group's, which the kernel decides once per model. The ordering then closes the
+case of a chain from a message the attacker sent, at the chain's end
+(`Tamalean/Test/Redundancy/DeductionOrder.lean`).
+
+A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose
 author proves only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones, and keeps the labels that are
@@ -3143,8 +3171,8 @@ What these tests still do not read, so that an open leaf can have it:
 - a reachable `KU(?x)` that the equations make a pair's is logged and split at
   once, and the search still rewrites the fact along the equation afterwards, a
   step that adds nothing;
-- Tamarin's chain condition N6′ and the versions of fresh names and of the
-  ordering modulo Diffie-Hellman and xor (above).
+- Tamarin's chain condition N6′ as a condition of its own, the versions of fresh
+  names modulo Diffie-Hellman and xor, and of the ordering modulo xor (above).
 
 `certify_all_traces` runs the same search with the data of no criteria, where it
 neither splits eagerly, merges nor orders and closes no leaf by a pattern, and

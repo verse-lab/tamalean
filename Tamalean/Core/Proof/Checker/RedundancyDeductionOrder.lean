@@ -1239,6 +1239,24 @@ def Builtin.deductionOrderCriteria (registry : GRuleRegistry Sig)
     RedundancyCriteria registry :=
   (Builtin.deductionCriteria registry heads R.deduction R.commutative).extend (DeductionOrder.step R)
 
+/-- The traces the built-in criteria with normal deduction and deconstruction before
+construction keep: those of the criteria with normal deduction
+(`Builtin.nonRedundant_iff_deduction`), on which no step concludes `KD t` after a step
+concluding `KU t`, and a step concluding `KU t` after a step concluding `KD t` is a `coerce`
+unless `t` is an application of a transparent head. -/
+theorem Builtin.nonRedundant_iff_deductionOrder {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {dt : GDetailedTrace Sig} :
+    (Builtin.deductionOrderCriteria registry heads R).NonRedundant dt ↔
+      normalConstructionCriterion R.deduction.normal.inT dt ∧
+        normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
+        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        CommutativeDeconstruction.criterion registry dt ∧
+        DeconstructionFirst (transparentTerm registry heads) dt :=
+  ⟨fun h => ⟨h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩,
+    fun h => ⟨⟨⟨⟨⟨⟨⟨trivial, h.1⟩, h.2.1⟩, h.2.2.1⟩, h.2.2.2.1⟩, h.2.2.2.2.1⟩, h.2.2.2.2.2.1⟩,
+      h.2.2.2.2.2.2⟩⟩
+
 /-- **The checker's evidence for the built-in criteria with normal deduction and deconstruction
 before construction**, with `MergeFacts`: eager splitting of every transparent head
 (`Reduction.kuImplicit`), the merges (`Reduction.kuUnique`, `Reduction.kdUnique`) and the

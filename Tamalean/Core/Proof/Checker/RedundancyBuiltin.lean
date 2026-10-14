@@ -65,7 +65,8 @@ steps at a theory's symbols, sits right after normal construction and before pai
 model whose theory supplies its requirements; such a model's criteria are assembled apart
 (`Builtin.deductionCriteria`, `Builtin.deductionEvidence`, in
 `RedundancyDeductionCriteria.lean`), since the two criteria here that need a structural
-normalizer do not go with it.
+normalizer do not go with it; deconstruction before construction comes on top of them with
+another elimination (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`).
 -/
 
 namespace Tamalean.Core
