@@ -2409,7 +2409,10 @@ the decomposition of the smallest one that fails (comparing open terms does
 not depend on the offset of their encoding, so `equated` is a congruence at
 a head the carrier normalizes argument-wise), or is closed by `sortedClash`
 or `occursClash`, unless an equation of the leaf has a shape none of them
-reads; and a sort
+reads; and an action observed at a step that no instance of its class logs
+has a move, its origin, which the search reads as foreign as the check does,
+modulo the theory, unless a step of the class is recorded loosely or the
+search withholds the origin; and a sort
 condition the leaf records and does not meet is closed by `sortConflict` or
 `sortedClash`, unless its term has a head the carrier does not normalize
 argument-wise, or normalizes to a name of the sort; and a step that is a
@@ -2450,7 +2453,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |
 | `freshTwiceOneStep` | a move where the step is recorded loosely (a node: `freshTwiceClash`, proved) | no model known |
 | `freshTwice` | a move where a step is no node taking the name (recorded loosely, or generating it), the carrier lacks the open-comparison gate, or a consumption is recorded under a metavariable defined as a term (nodes otherwise: `freshUnique`, after the restatements `splitEq`, proved) | no model known |
-| `foreignAction` | a move: `instanceEq` or `solveAction` | no model known |
+| `foreignAction` | a move where the search does not answer the action: a step recorded loosely in the class, an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step (at a node: its origin `solveAction`, proved; at a slot without a rule: its chase, proved) | no model known |
 | `actionWithoutStep` | a move with a source table (without one: the action's origin, proved) | no model known |
 | `negatedLogged` | a move or a closer, at a slot without a step | no model known |
 | `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded | no model known |
