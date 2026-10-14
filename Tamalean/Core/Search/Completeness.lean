@@ -204,14 +204,15 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
       | error e => simp [hs, Except.map] at hw
       | ok s =>
           refine ⟨s.steps.reverse, s.realization registry l.ctx (valuation registry
-            (instanceEquations (readCtx l.ctx) (cert.withNodes l.ctx) ++ readCtx l.ctx)), ?_, ?_⟩
+            (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
+              readCtx l.ctx)), ?_, ?_⟩
           · simp only [build, hc]
             exact (by simp [buildFrom, hs, Except.map] :
               buildFrom registry D l.ctx cert = .ok s.steps.reverse)
           · simp only [buildRealized, hc]
             have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
                 s.realization registry l.ctx (valuation registry
-                  (instanceEquations (readCtx l.ctx) (cert.withNodes l.ctx) ++
+                  (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
                     readCtx l.ctx))) := by
               simp [buildRealizedFrom, hs, Except.map]
             exact this
@@ -343,7 +344,8 @@ theorem pairingFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaDat
     · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
       split at hc <;> (repeat' split at hc) <;> try cases hc
       obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some hc
-      split at hc <;> (repeat' split at hc) <;> cases hc <;> rfl
+      split at hc <;> cases hc
+      rfl
     · rfl
 
 /-- The condition of fresh names fails with failures of its own. -/
@@ -392,17 +394,17 @@ theorem firstFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData 
     {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
     f.condition ≠ "the certificate" ∧
     (f.condition = "classes and instances" →
-      classFailure (View.of registry (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++
-        readCtx ctx) (cert.withNodes ctx))
-        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f) ∧
-    (f.condition = "the layout" →
-      layoutFailure (View.of registry (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++
-        readCtx ctx) (cert.withNodes ctx))
-        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f) ∧
-    (f.condition = "attacker facts" →
-      explainedFailure registry D (View.of registry (instanceEquations (readCtx ctx)
+      classFailure (View.of registry (instanceEquations registry (readCtx ctx)
         (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
-        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f) ∧
+    (f.condition = "the layout" →
+      layoutFailure (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f) ∧
+    (f.condition = "attacker facts" →
+      explainedFailure registry D (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
         (cert.withNodes ctx) = some f) := by
   unfold firstFailure at h
   obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
@@ -456,23 +458,25 @@ theorem firstFailure_of_leafFailure {registry : GRuleRegistry Sig}
 /-! ## What the equations between the instances of one step leave alone -/
 
 /-- The equations between the instances of one step are term equations. -/
-theorem eq_of_mem_instanceEquations {ctx : Ctx Sig} {cert : Certificate Sig} {c : Constraint Sig}
-    (hc : c ∈ instanceEquations ctx cert) : ∃ p q, c = Constraint.eqTerm p q := by
+theorem eq_of_mem_instanceEquations {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {c : Constraint Sig}
+    (hc : c ∈ instanceEquations registry ctx cert) : ∃ p q, c = Constraint.eqTerm p q := by
   unfold instanceEquations at hc
   obtain ⟨⟨n, i⟩, -, hc⟩ := List.mem_flatMap.mp hc
   dsimp only at hc
   split at hc
-  · obtain ⟨⟨p, q⟩, -, hpq⟩ := List.mem_filterMap.mp hc
+  · obtain ⟨x, -, hpq⟩ := List.mem_filterMap.mp hc
     split at hpq
     · cases hpq
     · cases hpq
-      exact ⟨p, q, rfl⟩
+      exact ⟨_, _, rfl⟩
   · cases hc
 
 /-- A slot equality, a negated one, an ordering or a negated one of the context with the
 equations between the instances of one step is the context's. -/
-theorem mem_of_mem_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certificate Sig}
-    {c : Constraint Sig} (hc : c ∈ instanceEquations ctx cert ++ rc)
+theorem mem_of_mem_instanceEquations_append {registry : GRuleRegistry Sig} {ctx rc : Ctx Sig}
+    {cert : Certificate Sig} {c : Constraint Sig}
+    (hc : c ∈ instanceEquations registry ctx cert ++ rc)
     (hne : ∀ p q, c ≠ Constraint.eqTerm p q) : c ∈ rc := by
   rcases List.mem_append.mp hc with hc | hc
   · obtain ⟨p, q, rfl⟩ := eq_of_mem_instanceEquations hc
@@ -481,9 +485,10 @@ theorem mem_of_mem_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certifica
 
 /-- A `filterMap` that sends a term equation to `none` reads nothing of the equations between
 the instances of one step. -/
-theorem filterMap_instanceEquations_append {β : Type} {ctx rc : Ctx Sig} {cert : Certificate Sig}
-    {g : Constraint Sig → Option β} (hg : ∀ p q, g (Constraint.eqTerm p q) = none) :
-    (instanceEquations ctx cert ++ rc).filterMap g = rc.filterMap g := by
+theorem filterMap_instanceEquations_append {β : Type} {registry : GRuleRegistry Sig}
+    {ctx rc : Ctx Sig} {cert : Certificate Sig} {g : Constraint Sig → Option β}
+    (hg : ∀ p q, g (Constraint.eqTerm p q) = none) :
+    (instanceEquations registry ctx cert ++ rc).filterMap g = rc.filterMap g := by
   rw [List.filterMap_append, List.filterMap_eq_nil_iff.mpr, List.nil_append]
   intro c hc
   obtain ⟨p, q, rfl⟩ := eq_of_mem_instanceEquations hc
@@ -491,9 +496,10 @@ theorem filterMap_instanceEquations_append {β : Type} {ctx rc : Ctx Sig} {cert 
 
 /-- A fold that leaves its state alone at a term equation folds nothing over the equations
 between the instances of one step. -/
-theorem foldl_instanceEquations {β : Type} {ctx : Ctx Sig} {cert : Certificate Sig}
-    {g : β → Constraint Sig → β} (hg : ∀ b p q, g b (Constraint.eqTerm p q) = b) (b : β) :
-    (instanceEquations ctx cert).foldl g b = b := by
+theorem foldl_instanceEquations {β : Type} {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {g : β → Constraint Sig → β}
+    (hg : ∀ b p q, g b (Constraint.eqTerm p q) = b) (b : β) :
+    (instanceEquations registry ctx cert).foldl g b = b := by
   have h : ∀ (es : Ctx Sig) b, (∀ e ∈ es, ∃ p q, e = Constraint.eqTerm p q) →
       es.foldl g b = b := by
     intro es
@@ -507,22 +513,25 @@ theorem foldl_instanceEquations {β : Type} {ctx : Ctx Sig} {cert : Certificate 
   exact h _ b fun _ he => eq_of_mem_instanceEquations he
 
 /-- The classes of the slots ignore term equations. -/
-theorem slotClasses_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certificate Sig} :
-    slotClasses (instanceEquations ctx cert ++ rc) = slotClasses rc := by
+theorem slotClasses_instanceEquations_append {registry : GRuleRegistry Sig} {ctx rc : Ctx Sig}
+    {cert : Certificate Sig} :
+    slotClasses (instanceEquations registry ctx cert ++ rc) = slotClasses rc := by
   unfold slotClasses
   rw [List.foldl_append, foldl_instanceEquations fun _ _ _ => rfl]
 
 /-- The statements that no step lies between two slots ignore term equations. -/
-theorem adjEdges_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certificate Sig} :
-    adjEdges (instanceEquations ctx cert ++ rc) = adjEdges rc :=
+theorem adjEdges_instanceEquations_append {registry : GRuleRegistry Sig} {ctx rc : Ctx Sig}
+    {cert : Certificate Sig} :
+    adjEdges (instanceEquations registry ctx cert ++ rc) = adjEdges rc :=
   filterMap_instanceEquations_append fun _ _ => rfl
 
 /-- The ordering of the slots ignores term equations. -/
-theorem before_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certificate Sig}
-    (a b : TimeMetaId) : before (instanceEquations ctx cert ++ rc) a b = before rc a b := by
-  have hlt : ltEdges (instanceEquations ctx cert ++ rc) = ltEdges rc :=
+theorem before_instanceEquations_append {registry : GRuleRegistry Sig} {ctx rc : Ctx Sig}
+    {cert : Certificate Sig} (a b : TimeMetaId) :
+    before (instanceEquations registry ctx cert ++ rc) a b = before rc a b := by
+  have hlt : ltEdges (instanceEquations registry ctx cert ++ rc) = ltEdges rc :=
     filterMap_instanceEquations_append fun _ _ => rfl
-  have heq : eqEdges (instanceEquations ctx cert ++ rc) = eqEdges rc :=
+  have heq : eqEdges (instanceEquations registry ctx cert ++ rc) = eqEdges rc :=
     filterMap_instanceEquations_append fun _ _ => rfl
   simp only [before, hlt, heq, adjEdges_instanceEquations_append]
 
@@ -604,8 +613,9 @@ theorem orderClash_of_notBefore {registry : GRuleRegistry Sig} {D : CriteriaData
     split at hcf <;> cases hcf
 
 /-- The orderings between the classes of the slots ignore term equations. -/
-theorem classOrderings_instanceEquations_append {ctx rc : Ctx Sig} {cert : Certificate Sig} :
-    classOrderings (instanceEquations ctx cert ++ rc) = classOrderings rc := by
+theorem classOrderings_instanceEquations_append {registry : GRuleRegistry Sig}
+    {ctx rc : Ctx Sig} {cert : Certificate Sig} :
+    classOrderings (instanceEquations registry ctx cert ++ rc) = classOrderings rc := by
   unfold classOrderings
   rw [slotClasses_instanceEquations_append]
   exact filterMap_instanceEquations_append fun _ _ => rfl
@@ -714,13 +724,14 @@ theorem actionFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criter
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
     (hc : f.condition = "observed actions") :
-    instanceFailure registry (View.of registry (instanceEquations (readCtx ctx)
+    instanceFailure registry (View.of registry (instanceEquations registry (readCtx ctx)
         (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
-        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
         (cert.withNodes ctx) = none ∧
-      actionFailure (View.of registry (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++
-        readCtx ctx) (cert.withNodes ctx))
-        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f := by
+      actionFailure (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+        (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) =
+          some f := by
   have hcons : ∀ {α : Type} (t : Unit → Option α) (ts : List (Unit → Option α)),
       firstOf (t :: ts) = match t () with
         | some a => some a
@@ -844,14 +855,15 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
           fun _ => nofun, fun _ => nofun, fun R hR => ?_⟩
         -- a rule at the slot is a step of its class, which has an instance
         have hR' : Constraint.ruleAt R s' ∈
-            instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx :=
+            instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx :=
           List.mem_append_right _ hR
         obtain ⟨n, hn⟩ := View.exists_mem_steps (registry := registry)
           (cert := cert.withNodes ctx) hR'
         unfold View.stepAt at hstep
-        cases hf : (View.of registry (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++
-            readCtx ctx) (cert.withNodes ctx)).steps.find? (fun x => x.1 == View.rep
-              (View.of registry (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++
+        cases hf : (View.of registry (instanceEquations registry (readCtx ctx)
+            (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).steps.find?
+              (fun x => x.1 == View.rep
+              (View.of registry (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++
                 readCtx ctx) (cert.withNodes ctx)) s') with
         | none =>
             have := List.find?_eq_none.mp hf _ hn

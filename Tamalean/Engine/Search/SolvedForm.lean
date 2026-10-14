@@ -581,10 +581,14 @@ def constraintSlots : Constraint Sig → List Nat
   | .edge s _ t _ | .chain s _ t _ => [s.val, t.val]
   | .irreducible _ => []
 
+/-- The pattern of a rule's parameter `m` at the instance `n`. -/
+def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
+  n.params.getD m.val (.metaVar m)
+
 /-- **The equations that make the instances of one step agree.**  Two nodes of the certificate
 with one rule, at slots the leaf identifies, are one step of a trace.  The construction takes
-them for one instance of the rule, parameter by parameter: where the patterns of a parameter
-differ, it equates them.
+them for one instance of the rule, parameter by parameter: where the patterns of a parameter of
+the rule differ, it equates them.
 
 The search equates two such nodes itself, parameter by parameter (`Reduction.nodeEq`), so a
 leaf of its search has these equations already.  A leaf whose merges were not all taken, or
@@ -596,18 +600,29 @@ then leaves it open, the valuation would give it a name of its own, and the step
 instances.  The certificate has each instance with its parameters in order, so the construction
 equates by position.
 
+It adds what `nodeEq` would add and the leaf lacks, and nothing else: an equation at each of the
+rule's parameters (`Node.paramEquations`; a position below the largest parameter that is none
+names nothing of the step), unless the leaf's definitions already equate its sides
+(`Search.equated`, as the search tests before it proposes `nodeEq`) or the leaf has the equation
+itself.  So a leaf where the search has no move gets none, and the check reads it as it is.
+
 The equations go to the valuation with the leaf's, which reads them as definitions where it can
 (`ctxDefs`).  Like everything here they are a guess, which the witness check decides: two
 instances that are one step under a symmetry of the rule's facts are equated wrongly, and the
 leaf then gives no trace. -/
-def instanceEquations (ctx : Ctx Sig) (cert : Certificate Sig) : Ctx Sig :=
+def instanceEquations (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
+    Ctx Sig :=
   let cls := slotClasses ctx
+  let defs := ctxDefs registry.theory ctx
   cert.nodes.zipIdx.flatMap fun (n, i) =>
     match (cert.nodes.take i).find? fun m =>
         classRep cls m.slot.val == classRep cls n.slot.val && decide (m.rule = n.rule) with
     | some first =>
-        (first.params.zip n.params).filterMap fun (p, q) =>
-          if p = q then none else some (Constraint.eqTerm p q)
+        n.rule.rule.params.filterMap fun x =>
+          if equated registry defs (defs.length + 1) (first.inst x) (n.inst x) ||
+              ctx.contains (Constraint.eqTerm (first.inst x) (n.inst x)) ||
+              ctx.contains (Constraint.eqTerm (n.inst x) (first.inst x)) then none
+          else some (Constraint.eqTerm (first.inst x) (n.inst x))
     | none => []
 
 /-- **A class of slots, instantiated**: its steps, the facts the context places in the state
@@ -1575,7 +1590,7 @@ def Built.realization (registry : GRuleRegistry Sig) (s : Built Sig) (ctx : Ctx 
 instances of its nodes (`constructSound`). -/
 def constructRead (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : Ctx Sig)
     (cert : Certificate Sig) : Except String {s : Built Sig // s.Sound registry D} := do
-  let ctx := instanceEquations read cert ++ read
+  let ctx := instanceEquations registry read cert ++ read
   let T := registry.theory
   let tv := valuation registry ctx
   let gs ← groups registry ctx cert tv
@@ -1646,8 +1661,8 @@ def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
   let read := readCtx ctx
   let cert' := cert.withNodes ctx
   (constructFrom registry D ctx cert).map fun s =>
-    (s.steps.reverse,
-      s.realization registry ctx (valuation registry (instanceEquations read cert' ++ read)))
+    (s.steps.reverse, s.realization registry ctx
+      (valuation registry (instanceEquations registry read cert' ++ read)))
 
 /-- **A trace from an open leaf**: the witness the construction gives for its context, with the
 certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot

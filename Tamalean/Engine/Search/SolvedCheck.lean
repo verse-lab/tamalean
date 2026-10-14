@@ -264,10 +264,6 @@ def Failure.condition : Failure Sig → String
 
 /-! ## What the conditions read -/
 
-/-- The pattern of a rule's parameter `m` at the instance `n`. -/
-def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
-  n.params.getD m.val (.metaVar m)
-
 /-- **A leaf as the conditions read it**, computed once: its definitions, the classes of its
 slots, its steps (the class, the rule, the slot and the instance of each `ruleAt`), and the
 variables it sorts. -/
@@ -732,19 +728,23 @@ def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig
 /-! ## The redundancy criteria -/
 
 /-- **Pairing.**  Tamarin: `N2`.  And the split of a union, for criteria with union elements
-(`insertAction`). -/
+(`insertAction`).  A `coerce` is read as pairing's forbidden pattern reads it
+(`illegalCoerceShape`): the `KD` the context records as its premise, and the `KU` it records as
+its conclusion. -/
 def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   if D.transparent.isEmpty && D.unions.isEmpty then none else
   (ctx.findSome? fun c => match c with
     | .ruleAt R j =>
         if R ≠ AttackerRules.coerce Sig then none else
-        (ForbiddenPattern.premisesAt ctx j ++ ForbiddenPattern.conclusionsAt ctx j).findSome?
-          fun F => match F with
-            | .KD p | .KU p =>
-                if transparentApp registry D (v.res p) then some (Failure.coerceOfTransparent p j)
-                else none
-            | _ => none
+        ((ForbiddenPattern.premisesAt ctx j).filterMap (fun F => match F with
+            | .KD p => some p
+            | _ => none) ++
+          (ForbiddenPattern.conclusionsAt ctx j).filterMap fun F => match F with
+            | .KU p => some p
+            | _ => none).findSome? fun p =>
+          if transparentApp registry D (v.res p) then some (Failure.coerceOfTransparent p j)
+          else none
     | _ => none).orElse fun _ =>
   (eagerSplitMoves registry D ctx r).head?.map .unsplit
 
@@ -810,7 +810,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   let raw := ctx
   let ctx := readCtx ctx
   -- the context as the construction reads it: the instances of one step are one
-  let read := instanceEquations ctx cert ++ ctx
+  let read := instanceEquations registry ctx cert ++ ctx
   let v := View.of registry read cert
   firstOf
     [fun _ => equationFailure registry v ctx,

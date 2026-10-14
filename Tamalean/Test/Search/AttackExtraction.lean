@@ -405,14 +405,19 @@ private def twoInstances : SolvedForm.Certificate protocolSig :=
   { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, registerPsk, [mv 7, mv 1, mv 8]⟩] }
 
 /-- With `#0 = #5` in the leaf, the parameters that differ are equated. -/
-example : SolvedForm.instanceEquations [Constraint.eqIdx ⟨5⟩ ⟨0⟩] twoInstances =
+example : SolvedForm.instanceEquations registry [Constraint.eqIdx ⟨5⟩ ⟨0⟩] twoInstances =
     [.eqTerm (mv 0) (mv 7), .eqTerm (mv 2) (mv 8)] := by decide +kernel
 
+/-- A parameter the leaf already equates, as `nodeEq` would have, gets no equation. -/
+example : SolvedForm.instanceEquations registry
+    [Constraint.eqIdx ⟨5⟩ ⟨0⟩, .eqTerm (mv 7) (mv 0)] twoInstances =
+    [.eqTerm (mv 2) (mv 8)] := by decide +kernel
+
 /-- Two steps the leaf keeps apart are two instances. -/
-example : SolvedForm.instanceEquations [] twoInstances = [] := by decide +kernel
+example : SolvedForm.instanceEquations registry [] twoInstances = [] := by decide +kernel
 
 /-- So are two steps of two rules. -/
-example : SolvedForm.instanceEquations [Constraint.eqIdx ⟨5⟩ ⟨0⟩]
+example : SolvedForm.instanceEquations registry [Constraint.eqIdx ⟨5⟩ ⟨0⟩]
     { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, revealPsk, [mv 7, mv 1, mv 8]⟩] } =
     [] := by decide +kernel
 
