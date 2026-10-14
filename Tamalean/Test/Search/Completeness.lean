@@ -15,9 +15,10 @@ known gap (`SolvedGaps`, `ProgressGaps`).  This file checks
   (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the data of its criteria, is in it
   (`SolvedCheckFragment.of_builtin`), its default sources record their attacker steps, the
   requirement `SearchReachable.attack_of_solved` takes (`StepRecordingSources`), they are
-  exact, a requirement `SearchReachable.move_of_unsolved` takes (`ExactSources`), and only
-  `isend` concludes `In` and only `fr` concludes `Fr` in its registry, the others
-  (`inOnlyFromSendB`, `frFromFreshB`);
+  exact, a requirement `SearchReachable.move_of_unsolved` takes (`ExactSources`), only
+  `isend` concludes `In` and only `fr` concludes `Fr` in its registry, two others
+  (`inOnlyFromSendB`, `frFromFreshB`), and the data of its criteria has no source table, whose
+  leaves would have to record no step loosely but a construction (`TableLooseSteps`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -86,6 +87,13 @@ example : Tamalean.Core.ExactSources
       ([Fun.senc] : List Fun) rfl registry_sourcesCheck) :=
   inferInstance
 
+/-- **MinimalPSK's criteria data has no source table**: its leaves record no step loosely but a
+construction (`TableLooseSteps`), the requirement `SearchReachable.move_of_unsolved` takes of a
+table. -/
+example : TableLooseSteps (Tamalean.Core.HasRedundancyCriteria.criteria
+    (registry := Tamalean.Examples.Minimal.MinimalPSK.registry)).checkerData.table :=
+  fun _ h => nomatch h
+
 /-- The fields of the structure `n`, and how many of them are marked as a gap: their docstring
 starts with `TODO (completeness gap):`. -/
 def markedFields (n : Name) : MetaM (Nat × Nat) := do
@@ -99,7 +107,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``SolvedGaps
 
-/-- info: (26, 26) -/
+/-- info: (25, 25) -/
 #guard_msgs in
 #eval markedFields ``ProgressGaps
 

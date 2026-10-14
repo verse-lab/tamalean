@@ -4,6 +4,7 @@ import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.EquationMoves
+import Tamalean.Core.Search.LooseSteps
 
 /-!
 # Where the search ends: two statements, with their gaps as hypotheses
@@ -108,6 +109,12 @@ step that is a node and takes one fresh name at two of its premises by `freshTwi
 `freshUnique`, under a structural carrier with the open-comparison gate
 (`hasMove_of_freshTwice`): where the search has no move, it has restated every consumption
 recorded under a metavariable the definitions rename (`splitEq`), down to the name.
+And that the steps a leaf of the search records loosely, without a node, are the constructions
+of source cases (`SearchReachable.looseSteps`, from `LooseSteps.lean`): every reduction adds a
+step as a node, but a source case's building step, which is `ku_f` where the sources record
+their steps.  A construction takes no fresh name, so no step recorded loosely takes one twice
+(`not_freshTwice_of_loose`), and the steps that take a fresh name are nodes
+(`takesAt_of_freshTwice`).
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -121,8 +128,9 @@ on the sources or on the lemma say so.
 
 **The sources record their attacker steps** (`StepRecordingSources`): every case of a source
 records the steps of the derivation it stands for in the context it adds, the `KD` an
-extraction's steps conclude and the rule of a construction (`FactSourceCase.RecordsSteps`).
-`SearchReachable.attack_of_solved` takes it of the model's sources, as a requirement and not as a
+extraction's steps conclude and the rule of a construction, and no building step otherwise
+(`FactSourceCase.RecordsSteps`).  `SearchReachable.attack_of_solved` and
+`SearchReachable.move_of_unsolved` take it of the model's sources, as a requirement and not as a
 gap: it is decided per model, as the sources' certificates are (the frontend registers it for
 the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`).  Without it a leaf
 that records a derivation as state facts only can hide from the solved check a message the
@@ -140,7 +148,10 @@ It takes two facts of the registry's evidence too, which the frontend decides fo
 (`emitRegistryEvidence`): that only `isend` concludes `In` (`inOnlyFromSendB`), without which the
 checker does not send a received message whose `KD` a step concludes (`inLog`), which the
 ordering needs; and that only `fr` concludes `Fr` (`frFromFreshB`), without which
-`freshTwiceClash` does not close a step that takes one fresh name twice.
+`freshTwiceClash` does not close a step that takes one fresh name twice.  And two of the seed and
+of the source table: that the steps they record loosely are constructions (`LooseSteps`,
+`TableLooseSteps`), which a seed the bridge builds, of observations and formulas, and the empty
+table meet, so that the leaves' loose steps are too.
 
 **Outside the two statements.**  TODO (completeness gap): **the driver follows
 `SearchReachable`**.  That `goGreedyMin`, with `acceptedMoves` nonempty at a leaf it does not
@@ -3756,6 +3767,122 @@ theorem freshTwiceClash_of_freshTwice {registry : GRuleRegistry Sig}
         (List.length_filterMap_le _ _))
       simp [View.conclusions, AttackerRules.fr] at h₂
 
+/-- The equations the check adds between the instances of one step record no step. -/
+theorem noRule_instanceEquations (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : NoRule (SolvedForm.instanceEquations registry ctx cert) := by
+  unfold SolvedForm.instanceEquations
+  refine noRule_flatMap fun ⟨n, i⟩ _ => ?_
+  dsimp only
+  split
+  · refine noRule_filterMap fun x _ c hc => ?_
+    split at hc
+    · cases hc
+    · cases hc
+      rfl
+  · exact noRule_nil
+
+/-- A construction takes no fresh name: its premises are the `KU` of its arguments. -/
+theorem kuApply_premises_not_fr (f : Sig.FunSym) (v : View Sig) (nd : SolvedForm.Node Sig)
+    {g : GFactPattern Sig → Option Sig.GTermPattern}
+    (hg : ∀ F, g F = match F with
+      | .Fr t => some t
+      | _ => none) :
+    (v.premises (AttackerRules.kuApplyLawful Sig f) nd).filterMap g = [] := by
+  refine List.filterMap_eq_nil_iff.mpr fun F hF => ?_
+  simp only [View.premises, AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule,
+    List.map_map, List.mem_map, Function.comp_apply] at hF
+  obtain ⟨i, -, rfl⟩ := hF
+  rw [hg]
+  simp [View.resFact, resolveFact, GFactPattern.subst]
+
+/-- **No step that a leaf records loosely takes one fresh name at two of its premises**, where
+its loose steps are constructions (`LooseSteps`): the step the check reads at the slot has the
+rule recorded there, or the leaf has two rules at one slot, which its closer closes; and a
+construction takes no fresh name.  Nor do two steps generate one name at one slot. -/
+theorem not_freshTwice_of_loose {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {n : Sig.GTermPattern} {s : TimeMetaId} (hlc : leafCloses registry l.ctx = false)
+    (hls : LooseSteps l.ctx)
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.freshTwice n s s))
+    (hR : ∃ R, Constraint.ruleAt R s ∈ l.ctx) : False := by
+  obtain ⟨R, hR⟩ := hR
+  obtain ⟨f, rfl⟩ := hls R s hR
+  have h := supplyFailure_of_firstFailure hff rfl
+  unfold supplyFailure at h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff, Option.map_eq_some_iff] at h
+  rcases h with ⟨_, -, hf⟩ | ⟨-, h⟩
+  · cases hf
+  obtain ⟨⟨⟨t, s₁⟩, ⟨u, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hcf
+  split at hcf
+  swap
+  · cases hcf
+  rename_i htu
+  simp only [Option.some.injEq, Failure.freshTwice.injEq] at hcf
+  obtain ⟨rfl, hs₁, hs₂⟩ := hcf
+  subst s₁ s₂
+  simp only [beq_iff_eq] at htu
+  subst htu
+  obtain ⟨hdist, hnd, -⟩ := View.distinctSteps_spec (registry := registry)
+    (ctx := instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++ readCtx l.ctx)
+    (cert := cert.withNodes l.ctx)
+  rcases List.mem_append.mp hp with hp | hp
+  · -- one step takes the name at two of its premises
+    have hc := two_le_count_of_unorderedPairs hp
+    unfold View.taken at hc
+    obtain ⟨⟨s', R', nd⟩, he, hce⟩ := two_le_count_of_flatMap (fun e _ y hy => by
+      obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hy
+      cases F <;> simp only [Option.some.injEq, reduceCtorEq] at hF
+      rw [← hF]) hnd hc
+    dsimp only at hce
+    have hss : s' = s := by
+      obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp (List.count_pos_iff.mp
+        (Nat.lt_of_lt_of_le (by decide) hce))
+      cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+      exact hF.2
+    subst s'
+    obtain ⟨r, hst⟩ := hdist _ he
+    have hR' := (List.mem_append.mp (View.mem_steps hst).2).resolve_left
+      ((noRule_instanceEquations _ _ _).not_mem _ _)
+    -- the step the check reads has the construction's rule, else two rules at one slot close
+    by_cases hne : AttackerRules.kuApplyLawful Sig f = R'
+    · subst hne
+      have key : ∀ g : GFactPattern Sig → Option (Sig.GTermPattern × TimeMetaId),
+          (∀ F, g F = (match F with
+            | .Fr t' => some t'
+            | _ => none).map (·, s)) →
+          ((View.of registry (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx)
+            ++ readCtx l.ctx) (cert.withNodes l.ctx)).premises
+              (AttackerRules.kuApplyLawful Sig f) nd).filterMap g = [] := by
+        intro g hg
+        rw [List.filterMap_congr (fun F _ => hg F), ← List.map_filterMap,
+          kuApply_premises_not_fr f _ nd (fun F => by cases F <;> rfl), List.map_nil]
+      rw [key _ (fun F => by cases F <;> rfl)] at hce
+      simp at hce
+    · have hc := leafCloses_of_twoRules_slot (registry := registry)
+        (Ctx.mem_expand_of_mem hR rfl) hR' hne
+      rw [hlc] at hc
+      cases hc
+  · -- no two steps generate one fresh name at one slot
+    have hc := two_le_count_of_unorderedPairs hp
+    obtain ⟨⟨s', R', nd⟩, -, hce⟩ := two_le_count_of_flatMap (fun e _ y hy => by
+      obtain ⟨s'', R'', nd'⟩ := e
+      dsimp only at hy
+      split at hy
+      · cases hy
+      · obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hy
+        cases F <;> simp only [Option.some.injEq, reduceCtorEq] at hF
+        rw [← hF]) hnd hc
+    dsimp only at hce
+    split at hce
+    · simp at hce
+    · rename_i hR''
+      simp only [ne_eq, Decidable.not_not] at hR''
+      subst hR''
+      have h₂ := Nat.le_trans hce (Nat.le_trans List.count_le_length
+        (List.length_filterMap_le _ _))
+      simp [View.conclusions, AttackerRules.fr] at h₂
+
 /-! ## A fresh name two steps take, the leaf read as it is
 
 The check fails a leaf where steps of two classes take one fresh name (`Failure.freshTwice n s t`,
@@ -4215,6 +4342,125 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
     (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp).1
     hc hm
 
+/-- **The step at `#s` is one of `fr`**, which generates a fresh name: the leaf records the rule
+`fr` at `#s`. -/
+def FrStepAt (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
+  Constraint.ruleAt (AttackerRules.fr Sig) s ∈ readCtx ctx
+
+/-- **A fresh name the check finds taken is taken by a node**, where the leaf's loose steps are
+constructions (`LooseSteps`) and the search has no move: a construction takes no fresh name, so
+the step that takes it has a node of its rule at its slot, whose instance is the one the check
+reads (`View.instance_of_node`). -/
+theorem takesAt_of_taken {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
+    {cert : Certificate Sig} (hls : LooseSteps l.ctx) (hcert : cert.nodes = [])
+    {x : Sig.GTermPattern} {u : TimeMetaId}
+    (h : (x, u) ∈ (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).taken) :
+    TakesAt registry l.ctx x u := by
+  unfold View.taken at h
+  obtain ⟨⟨u', R, nd⟩, he, hx⟩ := List.mem_flatMap.mp h
+  obtain ⟨F, hF, hFx⟩ := List.mem_filterMap.mp hx
+  cases F with
+  | Fr p =>
+      simp only [Option.some.injEq, Prod.mk.injEq] at hFx
+      obtain ⟨rfl, rfl⟩ := hFx
+      obtain ⟨hdist, -, -⟩ := View.distinctSteps_spec (registry := registry)
+        (ctx := readCtx l.ctx) (cert := cert.withNodes l.ctx)
+      obtain ⟨r, hst⟩ := hdist _ he
+      dsimp only at hst
+      have hR := (View.mem_steps hst).2
+      by_cases hl : Constraint.ruleAt R u' ∈ l.ctx
+      · -- a construction takes no fresh name
+        obtain ⟨f, rfl⟩ := hls R u' hl
+        have hp : p ∈ ((View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).premises
+            (AttackerRules.kuApplyLawful Sig f) nd).filterMap fun F => match F with
+              | .Fr t => some t
+              | _ => none := List.mem_filterMap.mpr ⟨_, hF, rfl⟩
+        rw [kuApply_premises_not_fr f _ nd (fun F => rfl)] at hp
+        cases hp
+      · obtain ⟨nn, hnn, hnr⟩ := node_of_ruleAt hR hl
+        obtain ⟨nn', hnn', rfl, hnr'⟩ := View.instance_of_node hcert hst ⟨nn, hnn, hnr⟩
+        subst hnr'
+        refine ⟨nn', hnn', ?_⟩
+        rw [← freshTaken_of_node (g := fun F => match F with
+          | .Fr t => some t
+          | _ => none) (fun F => by cases F <;> rfl)]
+        exact List.mem_filterMap.mpr ⟨_, hF, rfl⟩
+  | _ => simp at hFx
+
+/-- **A fresh name the check finds two steps taking, or generating, where the leaf's loose steps
+are constructions**: where the search has no move, two nodes take it (`TakesAt`), unless steps of
+`fr` at both slots generate it. -/
+theorem takesAt_of_freshTwice {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {n : Sig.GTermPattern} {s t : TimeMetaId} (hls : LooseSteps l.ctx)
+    (hcert : cert.nodes = []) (hm : acceptedMoves registry refs D l.ctx l.memo l.next = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.freshTwice n s t))
+    (hgen : ¬(FrStepAt l.ctx s ∧ FrStepAt l.ctx t)) :
+    TakesAt registry l.ctx n s ∧ TakesAt registry l.ctx n t := by
+  have hread := instanceEquations_eq_nil hm hcert (cert := cert)
+  have h := supplyFailure_of_firstFailure hff rfl
+  rw [hread, List.nil_append] at h
+  unfold supplyFailure at h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff, Option.map_eq_some_iff] at h
+  rcases h with ⟨_, -, hf⟩ | ⟨-, h⟩
+  · cases hf
+  obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hcf
+  split at hcf
+  swap
+  · cases hcf
+  rename_i hxy
+  simp only [Option.some.injEq, Failure.freshTwice.injEq] at hcf
+  obtain ⟨rfl, rfl, rfl⟩ := hcf
+  simp only [beq_iff_eq] at hxy
+  subst hxy
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+    exact ⟨takesAt_of_taken hls hcert h₁, takesAt_of_taken hls hcert h₂⟩
+  · -- steps of `fr` generate it at both slots
+    obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+    obtain ⟨hdist, -, -⟩ := View.distinctSteps_spec (registry := registry)
+      (ctx := readCtx l.ctx) (cert := cert.withNodes l.ctx)
+    have hfr : ∀ z u, (z, u) ∈ (View.of registry (readCtx l.ctx)
+        (cert.withNodes l.ctx)).distinctSteps.flatMap (fun x => match x with
+          | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+              ((View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).conclusions R n).filterMap
+                fun F => match F with
+                  | .Fr t => some (t, s)
+                  | _ => none) → FrStepAt l.ctx u := by
+      intro z u hzu
+      obtain ⟨⟨u', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      dsimp only at hz
+      split at hz
+      · cases hz
+      · rename_i hR
+        simp only [ne_eq, Decidable.not_not] at hR
+        subst hR
+        obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+        cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+        obtain ⟨-, rfl⟩ := hF
+        obtain ⟨r, hst⟩ := hdist _ he
+        dsimp only at hst
+        exact (View.mem_steps hst).2
+    exact absurd ⟨hfr _ _ h₁, hfr _ _ h₂⟩ hgen
+
+/-- **A step the check reads at a slot without a node of its rule is a construction**, where the
+leaf's loose steps are constructions (`LooseSteps`): the leaf records its rule there loosely. -/
+theorem construction_of_step {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {r : Nat} {R : GLawfulProtocolRule Sig} {s : TimeMetaId}
+    {n : Option (SolvedForm.Node Sig)} (hls : LooseSteps ctx)
+    (hst : (r, R, s, n) ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).steps)
+    (hno : ∀ n, Constraint.node s n ∈ ctx → n.rule ≠ R) :
+    ∃ f, R = AttackerRules.kuApplyLawful Sig f := by
+  have hR := (List.mem_append.mp (View.mem_steps hst).2).resolve_left
+    ((noRule_instanceEquations _ _ _).not_mem _ _)
+  by_cases hl : Constraint.ruleAt R s ∈ ctx
+  · exact hls R s hl
+  · obtain ⟨nn, hnn, hnr⟩ := node_of_ruleAt hR hl
+    exact absurd hnr (hno nn hnn)
+
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
 reaches and leaves open fails the solved check (`SolvedForm.Failure`): that a move answers it
@@ -4282,31 +4528,37 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   carrier without a table of variants. -/
   reducible : ∀ l p, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ some (.reducible p)
-  /-- TODO (completeness gap): **one step with two rules, one of them recorded loosely, has a
-  move**.  Where the leaf records both steps as nodes, the search closes it by `nodeEq`
-  (`OpenReachable.move_of_twoRules`).  A source case records its construction step loosely
-  (`FactSourceCase.built`: the rule at its slot, the `KU` it logs), which `nodeEq` does not
-  read, and the closer for two rules at one step reads one slot, or one equality of slots, not a
-  class.  No model is known; a leaf whose slot equalities join such a step and a step of another
-  rule through a third slot would reach it (the context `twoRules`, built by hand, in
-  `Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by recording the construction step as a
-  node, or a closer that reads the classes. -/
+  /-- TODO (completeness gap): **one step with two rules, one of them a construction recorded
+  loosely, has a move**.  Where the leaf records both steps as nodes, the search closes it by
+  `nodeEq` (`OpenReachable.move_of_twoRules`).  The steps a leaf records loosely are the
+  construction steps of source cases (`FactSourceCase.built`: the rule `ku_f` at its slot, the
+  `KU` it logs; `SearchReachable.looseSteps`), which `nodeEq` does not read, and the closer for
+  two rules at one step reads one slot, or one equality of slots, not a class.  No model is
+  known; a leaf whose slot equalities join such a step and a step of another rule through a
+  third slot would reach it (the context `twoRules`, built by hand, in
+  `Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a move that puts a node at the loose
+  step's slot, or a closer that reads the classes. -/
   twoRulesLoose : ∀ l R R' s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.twoRules R R' s t) →
-    (Constraint.ruleAt R s ∈ l.ctx ∨ Constraint.ruleAt R' t ∈ l.ctx) → HasMove registry refs D l
+    ((∃ f, R = AttackerRules.kuApplyLawful Sig f) ∧ Constraint.ruleAt R s ∈ l.ctx ∨
+      (∃ f, R' = AttackerRules.kuApplyLawful Sig f) ∧ Constraint.ruleAt R' t ∈ l.ctx) →
+    HasMove registry refs D l
   /-- TODO (completeness gap): **two instances of one rule at one step that differ have a
-  move, where one of them is recorded loosely**.  Where both are nodes, the eager `nodeEq`
-  leaves their parameters equated, which the check reads where the search has no move, and as
-  `nodeEq` does, modulo the theory where the carrier compares open terms; the equations the
-  leaf has are equated by its first condition (`hasMove_of_twoInstances`).  A step recorded
-  loosely (a source case's construction step, `FactSourceCase.built`) has the instance its
-  actions give (`nodeByActions`), which `nodeEq` does not read, and `instanceEq` equates two
-  instances fact by fact only where the rule has a single pattern for the fact.  No model is
-  known.  Discharged by a move for a step recorded loosely, as for `twoRulesLoose`. -/
+  move, where one of them is a construction recorded loosely**.  Where both are nodes, the
+  eager `nodeEq` leaves their parameters equated, which the check reads where the search has no
+  move, and as `nodeEq` does, modulo the theory where the carrier compares open terms; the
+  equations the leaf has are equated by its first condition (`hasMove_of_twoInstances`).  A
+  step recorded loosely is a source case's construction step (`FactSourceCase.built`,
+  `SearchReachable.looseSteps`), whose instance the `KU` it logs gives (`nodeByActions`), which
+  `nodeEq` does not read; `instanceEq` equates two instances fact by fact where the rule has a
+  single pattern for the fact, as `ku_f` has for its action, which is not shown to be taken
+  there.  No model is known.  Discharged by the acceptance with progress of `instanceEq` on two
+  constructions. -/
   twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.twoInstances R s t) →
-    ((∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R) ∨
-      (∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R)) →
+    ((∃ f, R = AttackerRules.kuApplyLawful Sig f) ∧
+      ((∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R) ∨
+        (∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **every step of a search leaf has an instance of a rule of the
   registry**: every step a reduction adds is a node, whose instance the certificate takes
@@ -4337,32 +4589,21 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   consumers of one linear conclusion, as `edgeUnique` does for the premises of nodes. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.unsupplied F s) → HasMove registry refs D l
-  /-- TODO (completeness gap): **a step recorded loosely that takes one fresh name at two of its
-  premises has a move**.  A step that is a node is closed by `freshTwiceClash`, which reads the
-  node's two premises after the definitions the check reads where the search has no move, under
-  the registry's evidence that only `fr` concludes `Fr` (`freshTwiceClash_of_freshTwice`);
-  `TwoFresh` (`Tamalean/Test/Spthy/TwoFresh.lean`, one rule
-  `[Fr(~a), Fr(~b)] --[Secret(~a)]-> [Out(~b)]`) is proved since that closer.  No closer reads a
-  step recorded loosely; the one a source case records, a construction step, takes no fresh
-  name.  No model is known.  Discharged by an invariant of `SearchReachable`: a step recorded
-  loosely takes no fresh name. -/
-  freshTwiceOneStep : ∀ l n s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.freshTwice n s s) →
-    (∃ R, Constraint.ruleAt R s ∈ l.ctx) → HasMove registry refs D l
-  /-- TODO (completeness gap): **a fresh name two steps take, or two generate, has a move, where
-  a step is no node taking it, the carrier does not compare open terms, or the leaf records a
-  consumption of it under a pattern the search does not restate**.  Where nodes of two classes
-  take it, the eager `freshUnique` identifies them, under a structural carrier with the
-  open-comparison gate (`hasMove_of_freshTwice`): the checker reads the consumptions recorded
-  under the name, and the search restates one recorded under a metavariable the definitions
-  rename (`splitEq`), which it takes where the case `?a ≠ ?b` closes, by `openContra`.  Left: a
-  step recorded loosely, two steps that generate the name (no move identifies two `fr`), a
-  carrier without the gate, and a consumption under a metavariable defined as a term
+  /-- TODO (completeness gap): **a fresh name two steps generate, or two take, has a move, where
+  both steps are `fr`'s, the carrier does not compare open terms, or the leaf records a
+  consumption of it under a pattern the search does not restate**.  Where steps of two classes
+  take it, they are nodes (a step recorded loosely is a construction, which takes no fresh name:
+  `takesAt_of_freshTwice`), and the eager `freshUnique` identifies them, under a structural
+  carrier with the open-comparison gate (`hasMove_of_freshTwice`): the checker reads the
+  consumptions recorded under the name, and the search restates one recorded under a
+  metavariable the definitions rename (`splitEq`), which it takes where the case `?a ≠ ?b`
+  closes, by `openContra`.  Left: two steps that generate the name (no move identifies two `fr`),
+  a carrier without the gate, and a consumption under a metavariable defined as a term
   (`UnrestatedFresh`).  No model is known where it fails.  Discharged by a move for each of
   those, or invariants of `SearchReachable` that exclude them. -/
   freshTwice : ∀ l n s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.freshTwice n s t) → s ≠ t →
-    (¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+    (FrStepAt l.ctx s ∧ FrStepAt l.ctx t ∨
       registry.theory.openSubst = false ∨ UnrestatedFresh registry l.ctx n) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
@@ -4491,9 +4732,11 @@ solved check, `acceptedMoves` offers a move, which the search takes: the search 
 there.  So a leaf the search fails with is out of fuel, or below an attacker move by the rules
 or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of_solved`).
 
-Proved from the gaps of `ProgressGaps`, the fragment, the requirement that the model's
-sources are exact (`ExactSources`), and the registry's evidence that only `isend` concludes `In`
-(`hin`) and only `fr` concludes `Fr` (`hfr`).  The proof is the case analysis of the leaf's first failing
+Proved from the gaps of `ProgressGaps`, the fragment, the requirements that the model's
+sources are exact (`ExactSources`) and record their steps (`StepRecordingSources`), the
+registry's evidence that only `isend` concludes `In` (`hin`) and only `fr` concludes `Fr`
+(`hfr`), and that the seed and the source table record only constructions loosely (`hseed`,
+`htable`).  The proof is the case analysis of the leaf's first failing
 condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
 (`SearchReachable.certificate`).  Some cases are proved: a negated equality of two slots of one
 class, a slot between two that no step lies between, and a negated ordering the context refutes
@@ -4518,22 +4761,26 @@ equation whose sides differ after the definitions, unless an equation of the lea
 unless the search does not answer it (`hasMove_of_foreignAction`);
 and a sort condition the leaf records and does not meet is closed, where a closer judges its
 term (`leafCloses_of_sort`), and so is a node that takes one fresh name at two of its premises
-(`freshTwiceClash_of_freshTwice`); and nodes of two classes that take one fresh name have a move,
-under the open-comparison gate (`hasMove_of_freshTwice`).  Every other case is a gap of
-`ProgressGaps`. -/
+(`freshTwiceClash_of_freshTwice`), where a step recorded loosely, a construction
+(`SearchReachable.looseSteps`), takes none (`not_freshTwice_of_loose`); and steps of two classes
+that take one fresh name, which are nodes (`takesAt_of_freshTwice`), have a move, under the
+open-comparison gate (`hasMove_of_freshTwice`).  Every other case is a gap of `ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
-    (hexact : ExactSources refs) (hin : registry.inOnlyFromSendB = true)
-    (hfr : registry.frFromFreshB = true)
+    (hexact : ExactSources refs) (hrecord : StepRecordingSources refs)
+    (hin : registry.inOnlyFromSendB = true) (hfr : registry.frFromFreshB = true)
+    (hseed : LooseSteps ctx₀) (htable : TableLooseSteps D.table)
     (gaps : ProgressGaps registry refs D lemmas ctx₀ scope)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
     (hf : leafFailure registry refs D lemmas l = some f) : HasMove registry refs D l := by
   have ho : OpenReachable registry refs D ctx₀ l := ⟨hl, hopen⟩
+  -- the steps the leaf records loosely are constructions
+  have hls := hl.looseSteps hseed hrecord htable
   have hlc := leafCloses_eq_false hopen
   have hpc := patternCloses_eq_false hopen
   -- a leaf the leaf test closes is not open
@@ -4579,14 +4826,19 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       exact closed (leafCloses_of_closer (.inr (.inl (slotEqClash_of_sameSlot hff))))
   | twoRules R R' s t =>
       by_cases hloose : Constraint.ruleAt R s ∈ l.ctx ∨ Constraint.ruleAt R' t ∈ l.ctx
-      · exact gaps.twoRulesLoose l R R' s t ho hf hloose
+      · exact gaps.twoRulesLoose l R R' s t ho hf
+          (hloose.imp (fun h => ⟨hls R s h, h⟩) (fun h => ⟨hls R' t h, h⟩))
       · exact ho.move_of_twoRules hf (fun h => hloose (.inl h)) (fun h => hloose (.inr h))
   | twoInstances R s t =>
       by_cases hs : ∃ n, Constraint.node s n ∈ l.ctx ∧ n.rule = R
       · by_cases ht : ∃ n, Constraint.node t n ∈ l.ctx ∧ n.rule = R
         · exact hasMove_of_twoInstances (certificateOf_nodes hcert) hff hs ht
-        · exact gaps.twoInstances l R s t ho hf (.inr fun n hn hr => ht ⟨n, hn, hr⟩)
-      · exact gaps.twoInstances l R s t ho hf (.inl fun n hn hr => hs ⟨n, hn, hr⟩)
+        · obtain ⟨r, a, b, -, hb, -⟩ := twoInstances_of_firstFailure hff
+          have hno : ∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R := fun n hn hr => ht ⟨n, hn, hr⟩
+          exact gaps.twoInstances l R s t ho hf ⟨construction_of_step hls hb hno, .inr hno⟩
+      · obtain ⟨r, a, b, ha, -, -⟩ := twoInstances_of_firstFailure hff
+        have hno : ∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R := fun n hn hr => hs ⟨n, hn, hr⟩
+        exact gaps.twoInstances l R s t ho hf ⟨construction_of_step hls ha hno, .inl hno⟩
   | cycle a b =>
       exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inl (cyclicOrder_of_cycle hff))))))
   | notBefore i j =>
@@ -4605,18 +4857,20 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       by_cases hst : s = t
       · subst hst
         by_cases hloose : ∃ R, Constraint.ruleAt R s ∈ l.ctx
-        · exact gaps.freshTwiceOneStep l n s ho hf hloose
+        · exact (not_freshTwice_of_loose hlc hls hff hloose).elim
         · intro hm
           exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inr (.inr
             (freshTwiceClash_of_freshTwice hfr (certificateOf_nodes hcert) hm hff
               fun R h => hloose ⟨R, h⟩))))))) hm
-      · by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+      · by_cases hres : FrStepAt l.ctx s ∧ FrStepAt l.ctx t ∨
             registry.theory.openSubst = false ∨ UnrestatedFresh registry l.ctx n
         · exact gaps.freshTwice l n s t ho hf hst hres
         · simp only [not_or, Bool.not_eq_false] at hres
-          obtain ⟨h₁, h₂, h₃, h₄⟩ := hres
+          obtain ⟨h₁, h₃, h₄⟩ := hres
+          intro hm
+          obtain ⟨hns, hnt⟩ := takesAt_of_freshTwice hls (certificateOf_nodes hcert) hm hff h₁
           exact hasMove_of_freshTwice scope.structural hfr h₃ hlc (certificateOf_nodes hcert) hff
-            hst (Classical.not_not.mp h₁) (Classical.not_not.mp h₂) h₄
+            hst hns hnt h₄ hm
   | foreignAction A s =>
       by_cases hu : ForeignUnanswered registry D l.ctx A s
       · exact gaps.foreignAction l A s ho hf hu
