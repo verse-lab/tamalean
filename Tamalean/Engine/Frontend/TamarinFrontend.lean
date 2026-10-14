@@ -1004,7 +1004,8 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
 * For every model, the merges, Tamarin's N5↑ and N5↓.
 * For every model that passes its requirements, deconstruction before construction, Tamarin's
   N6 (`{registry}DeconstructionFirst`): the kernel decides them here, and a model that fails them
-  (one with an equational builtin or ground equations) is declared without the package.
+  (one with an equational builtin or ground equations) is declared without the package, unless
+  its theory has normal deduction (below).
 * For every model over multiset union that passes its requirements, union elements, Tamarin's
   condition on the `KU` of a union (`{registry}UnionElements`, from `union?`: the union symbol
   and the carrier's law for it, `unionProofs`): the elements of a union are known before it.  The
@@ -1019,7 +1020,8 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
   (`deduction?`, which emits them from the names of the model's pairing head, merge facts, normal
   construction and commutative criterion, and returns the criteria, their evidence and its
   certificate as terms; `emitNormalDeduction`, for a model over Diffie-Hellman), the criteria
-  are those: `Builtin.deductionCriteria`, with normal deduction right after normal construction.
+  are those: `Builtin.deductionCriteria`, with normal deduction right after normal construction,
+  and with deconstruction before construction on top (`Builtin.deductionOrderCriteria`).
 
 Every model also registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`), whose requirements the kernel decides once too, in named theorems: the
@@ -1205,12 +1207,16 @@ are the five of the DH group (`DHGroup.symbolsOkB`), and that every rule that re
 the criterion's elimination covers (`NormalDeduction.readerOkB`).  Elaborated synchronously, so
 that a failure is caught here.
 
-When the kernel confirms them, it returns the model's criteria (`Builtin.deductionCriteria`:
-normal construction, normal deduction, pairing, the merges, the commutative criterion), the
-checker's evidence for them and its certificate, as terms.  Otherwise the model keeps the
-criteria without normal deduction, and with `tamalean.criteriaInfo` the frontend logs why: the
-rules that fail the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated by the
-compiled code, or the other requirement that fails. -/
+When the kernel confirms them, it emits the requirements of deconstruction before construction
+on top (`{registry}DeductionOrder`, `DHGroup.DeductionRequirements.order`), whose one check, that
+the carrier's commutative symbols are the group's, the kernel decides here, and returns the
+model's criteria (`Builtin.deductionOrderCriteria`: normal construction, normal deduction,
+pairing, the merges, the commutative criterion, deconstruction before construction), the
+checker's evidence for them and its certificate, as terms; without that check, the criteria
+without deconstruction before construction (`Builtin.deductionCriteria`).  Otherwise the model
+keeps the criteria without normal deduction, and with `tamalean.criteriaInfo` the frontend logs
+why: the rules that fail the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated
+by the compiled code, or the other requirement that fails. -/
 def emitNormalDeduction (registry : String) (theory : Option String) (ground : Bool := false)
     (head merges normalName commName : String) :
     CommandElabM (Option (String × String × String)) := do
@@ -1221,6 +1227,14 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
     s!"  ⟨{normalName}, ⟨{carrier}, by decide +kernel⟩, by decide +kernel, by decide +kernel⟩")
   if ok then
     let args := s!"{registry} [{head}]"
+    let orderName := s!"{registry}DeductionOrder"
+    let order ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
+      s!"  {name}.order {commName} (by decide +kernel) [{head}]")
+    if order then
+      return some (s!"Tamalean.Core.Builtin.deductionOrderCriteria {args} {orderName}",
+        s!"Tamalean.Core.Builtin.deductionOrderEvidence {args} {merges} {orderName}",
+        s!"Tamalean.Core.Builtin.deductionOrderEvidence_sound {args} {merges} {orderName}")
     let reqs := s!"{name}.requirements {commName}"
     return some (s!"Tamalean.Core.Builtin.deductionCriteria {args} {reqs}",
       s!"Tamalean.Core.Builtin.deductionEvidence {args} {merges} {reqs}",
