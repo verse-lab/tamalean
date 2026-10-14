@@ -45,7 +45,9 @@ the same constraints and the equations the check adds between the instances of o
 term equations, which neither reads: a negated equality of two slots of one class
 (`slotEqClash_of_sameSlot`), a slot between two that no step lies between
 (`adjacentClash_of_between`), a negated ordering the context refutes
-(`orderClash_of_notBefore`).
+(`orderClash_of_notBefore`).  And that no fact is solved only by a source case without a
+derivation where every case the certificate records has one
+(`SolvedForm.firstFailure_ne_inexact`), so that the gap there is the sources', not the check's.
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -333,8 +335,8 @@ theorem orderFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData 
 only `leafFailure` reports; and a failure of the condition on classes and instances is that
 condition's, on the context as the check reads it (its expansion with the equations that make
 the instances of one step agree, `instanceEquations`, and the instances its nodes give), and so
-is one of the layout.  Every other condition fails with failures of its own
-(`Failure.condition`). -/
+is one of the layout, and one of the attacker facts.  Every other condition fails with failures
+of its own (`Failure.condition`). -/
 theorem firstFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
@@ -346,24 +348,32 @@ theorem firstFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData 
     (f.condition = "the layout" →
       layoutFailure (View.of registry (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++
         readCtx ctx) (cert.withNodes ctx))
-        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f) := by
+        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx) = some f) ∧
+    (f.condition = "attacker facts" →
+      explainedFailure registry D (View.of registry (instanceEquations (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx))
+        (instanceEquations (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
+        (cert.withNodes ctx) = some f) := by
   unfold firstFailure at h
   obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · have := equationFailure_condition htf
     simp [this]
-  · exact ⟨by simp [classFailure_condition htf], fun _ => htf,
-      fun hc => by simp [classFailure_condition htf] at hc⟩
-  · exact ⟨by simp [layoutFailure_condition htf], fun hc => by
-      simp [layoutFailure_condition htf] at hc, fun _ => htf⟩
+  · have := classFailure_condition htf
+    exact ⟨by simp [this], fun _ => htf, fun hc => by simp [this] at hc,
+      fun hc => by simp [this] at hc⟩
+  · have := layoutFailure_condition htf
+    exact ⟨by simp [this], fun hc => by simp [this] at hc, fun _ => htf,
+      fun hc => by simp [this] at hc⟩
   · rcases instanceFailure_condition htf with hc | hc <;> simp [hc]
   · have := supplyFailure_condition htf
     simp [this]
   · have := actionFailure_condition htf
     simp [this]
   · have := explainedFailure_condition htf
-    simp [this]
+    exact ⟨by simp [this], fun hc => by simp [this] at hc, fun hc => by simp [this] at hc,
+      fun _ => htf⟩
   · have := formulaFailure_condition htf
     simp [this]
   · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
@@ -500,7 +510,7 @@ theorem adjacentClash_of_between {registry : GRuleRegistry Sig} {D : CriteriaDat
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {a b : TimeMetaId} (h : firstFailure registry D lemmas ctx cert next = some (.between a b)) :
     adjacentClash (readCtx ctx) = true := by
-  have h := (firstFailure_condition h).2.2 rfl
+  have h := (firstFailure_condition h).2.2.1 rfl
   unfold layoutFailure at h
   simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at h
   rcases h with h | ⟨-, h | ⟨-, h⟩⟩
@@ -524,7 +534,7 @@ theorem orderClash_of_notBefore {registry : GRuleRegistry Sig} {D : CriteriaData
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {i j : TimeMetaId} (h : firstFailure registry D lemmas ctx cert next = some (.notBefore i j))
     (hb : before (readCtx ctx) i j = true) : orderClash (readCtx ctx) = true := by
-  have h := (firstFailure_condition h).2.2 rfl
+  have h := (firstFailure_condition h).2.2.1 rfl
   unfold layoutFailure at h
   simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at h
   rcases h with h | ⟨-, h | ⟨-, h⟩⟩
@@ -541,6 +551,76 @@ theorem orderClash_of_notBefore {registry : GRuleRegistry Sig} {D : CriteriaData
     · cases hcf
   · obtain ⟨e, -, hcf⟩ := List.exists_of_findSome?_eq_some h
     split at hcf <;> cases hcf
+
+/-! ## A fact solved only by a case without a derivation -/
+
+/-- Where every explanation of the certificate records a derivation, no fact stands solved only
+by a case without one. -/
+theorem recordedStanding_ne_inexact {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {F : GFactPattern Sig} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    recordedStanding v ctx cert F ≠ .inexact c := by
+  unfold recordedStanding
+  split
+  · nofun
+  · dsimp only
+    split
+    · nofun
+    · rename_i e es hfind hes
+      have he : e ∈ cert.explanations.filter
+          (fun e => v.resFact e.fact == F && e.recordedIn ctx) := by
+        rw [hes]
+        exact List.mem_cons_self
+      have := List.find?_eq_none.mp hfind e he
+      exact absurd (h e (List.mem_filter.mp he).1) this
+    · nofun
+
+/-- Where every explanation of the certificate records a derivation, no `KU` stands solved only
+by a case without one: `kuStanding` returns what the leaf records, or trivial. -/
+theorem kuStanding_ne_inexact {registry : GRuleRegistry Sig} {split : Sig.FunSym → Nat → Bool}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    ∀ fuel r, kuStanding registry split v ctx cert fuel r ≠ .inexact c
+  | 0, _ => nofun
+  | fuel + 1, r => by
+      have hr := recordedStanding_ne_inexact (v := v) (ctx := ctx) (F := .KU r) (c := c) h
+      unfold kuStanding
+      split
+      · nofun
+      · split <;> (repeat' split) <;> first | exact hr | (intro he; cases he)
+
+/-- **No attacker fact is solved only by a case without a derivation** where every explanation
+of the certificate records one: the condition on attacker facts reads how each fact stands
+(`recordedStanding`, `kuStanding`), and neither is then `inexact`. -/
+theorem explainedFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {F : GFactPattern Sig}
+    {s : TimeMetaId} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    explainedFailure registry D v ctx cert ≠ some (.inexact F s c) := by
+  intro hf
+  unfold explainedFailure at hf
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at hf
+  rcases hf with hf | ⟨-, hf⟩
+  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some hf
+    split at hx <;> (repeat' split at hx) <;> (try cases hx) <;>
+      first
+      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
+      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
+  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some hf
+    obtain ⟨y, -, hy⟩ := List.exists_of_findSome?_eq_some hx
+    split at hy <;> (repeat' split at hy) <;> (try cases hy) <;>
+      first
+      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
+      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
+
+/-- **No leaf fails the solved check for a fact solved only by a case without a derivation**
+where every explanation of its certificate records one. -/
+theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {F : GFactPattern Sig} {s : TimeMetaId} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    firstFailure registry D lemmas ctx cert next ≠ some (.inexact F s c) := fun hf =>
+  explainedFailure_ne_inexact (cert := cert.withNodes ctx) h ((firstFailure_condition hf).2.2.2 rfl)
 
 end Tamalean.Core.Refutation.SolvedForm
 
@@ -590,6 +670,29 @@ structure SolvedCheckFragment (registry : GRuleRegistry Sig) (D : CriteriaData S
   unions : D.unions = []
   /-- No eager substitution of definitions. -/
   noEagerSubstitution : D.eagerSubstitution = false
+
+/-- **The data of the four built-in criteria, on a structural carrier, are in the fragment**:
+those a model of the frontend without an equational builtin declares, with their evidence
+(`Builtin.evidence`), when its rules pass the requirements of fresh names and of deconstruction
+before construction. -/
+theorem SolvedCheckFragment.of_builtin {registry : GRuleRegistry Sig}
+    {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
+    (fresh : FreshNames.Requirements registry) (order : DeconstructionFirst.Requirements registry)
+    (hs : registry.theory.constructorStructural = true) (hh : heads ≠ []) :
+    SolvedCheckFragment registry
+      (@RedundancyCriteria.checkerData Sig registry
+        (Builtin.criteria registry heads (some fresh) (some order))
+        (Builtin.evidence registry heads hm (some fresh) (some order)))
+      heads (some fresh) (some order) where
+  structural := hs
+  transparent := rfl
+  pairing := hh
+  kuUnique := rfl
+  kdUnique := rfl
+  freshNames := ⟨rfl, rfl⟩
+  kdBeforeKu := ⟨rfl, rfl⟩
+  unions := rfl
+  noEagerSubstitution := rfl
 
 /-- **A leaf the search reaches from `ctx₀` and leaves open**: it does not close it at once
 (`searchCloses`), so it asks `acceptedMoves` for a move there, or, when there is none, reports
@@ -897,9 +1000,10 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     leafFailure registry refs D lemmas l = some (.unsupplied F s) → HasMove registry refs D l
   /-- TODO (completeness gap): **a step that takes one fresh name at two of its premises is
   closed** by `freshTwiceClash`, which reads the step's node and the registry's evidence that
-  only `fr` concludes `Fr`.  `rule R: [Fr(~a), Fr(~b)] --[Secret(~a)]-> [Out(~b)]` with the
-  secrecy of `~a` is proved since that closer.  Believed true where the evidence holds.
-  Discharged by a proof that the check's two premises, after the definitions, are the node's. -/
+  only `fr` concludes `Fr`.  `TwoFresh` (`Tamalean/Test/Spthy/TwoFresh.lean`, one rule
+  `[Fr(~a), Fr(~b)] --[Secret(~a)]-> [Out(~b)]`) is proved since that closer.  Believed true
+  where the evidence holds.  Discharged by a proof that the check's two premises, after the
+  definitions, are the node's. -/
   freshTwiceOneStep : ∀ l n s, SearchReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.freshTwice n s s) →
     freshTwiceClash registry l.ctx = true
@@ -941,20 +1045,23 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   `kuFact` for a logged one, `producer` or `producerAt` by the sources, by the rules
   (`rawAttackerMoves`), and past `chaseBound` and `lastResortBound` deferred, not withheld.
   What still withholds one: `rawChaseBound`, on the raw sources or a source table, and an
-  occurrence chased once on a path.  No model is known in the fragment where it fails (three
-  keys each encrypting the next, and a rule that takes two hashes, the first of a name the
-  attacker knows, are proved since the deferral).  Discharged by deferring past
+  occurrence chased once on a path.  No model is known in the fragment where it fails:
+  `KeyChain` and `TwoHashes` (`Tamalean/Test/Search/DeferredChases.lean`), which `chaseBound`
+  and `lastResortBound` withheld, are proved since the deferral.  Discharged by deferring past
   `rawChaseBound` too, and the chases' acceptance with progress. -/
   unexplained : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.unexplained F s) → (∀ t, F ≠ .KD t) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **no fact of a search leaf is solved only by a source case that
-  records no derivation**: every case of the derived default sources records one
-  (`RegistrySources.derivedDefaultSourcesStructural_exact`), and the raw sources refine nothing;
-  a source table's cases are not shown to.  Believed true.  Discharged by a proof that the
+  /-- TODO (completeness gap): **every source case the certificate of a search leaf records has
+  a derivation** (`FactSourceCase.derivation`), so that no fact of the leaf is solved only by a
+  case without one (`SolvedForm.firstFailure_ne_inexact`).  The cases are the sources'
+  (`SolvedForm.annotatedBranches`), and every case of the derived default sources records one
+  (`RegistrySources.derivedDefaultSourcesStructural_exact`); the raw sources refine nothing; a
+  source table's cases are not shown to.  Believed true.  Discharged by a proof that the
   certificate's explanations are the sources' cases, with that theorem. -/
-  inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ some (.inexact F s c)
+  derivations : ∀ l cert, OpenReachable registry refs D ctx₀ l →
+    SolvedForm.certificate registry refs l = .ok cert →
+    ∀ e ∈ cert.explanations, e.case.derivation.isSome = true
   /-- TODO (completeness gap): **no search leaf has a chain between two terms**
   (`Constraint.kdChain`): only `kdSource` and `kdChainStep` add one, which no generator of the
   search proposes; plans written by hand do.  Believed true.  Discharged by an invariant of
@@ -1056,11 +1163,13 @@ there.  So a leaf the search fails with is out of fuel, or below an attacker mov
 or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of_solved`).
 
 The proof is the case analysis of the leaf's first failing condition (`SolvedForm.Failure`).
-Three cases are proved: a negated equality of two slots of one class, a slot between two that no
+Some cases are proved: a negated equality of two slots of one class, a slot between two that no
 step lies between, and a negated ordering the context refutes are closed
 (`slotEqClash_of_sameSlot`, `adjacentClash_of_between`, `orderClash_of_notBefore`), so the leaf
-is not open; and no condition of the check fails for the lack of a certificate
-(`firstFailure_condition`).  Every other case is a gap of `ProgressGaps`. -/
+is not open; no condition of the check fails for the lack of a certificate
+(`firstFailure_condition`); and no fact is solved only by a case without a derivation where the
+certificate's cases all record one (`firstFailure_ne_inexact`).  Every other case is a gap of
+`ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
@@ -1120,7 +1229,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases F with
       | KD t => exact gaps.unexplainedKD l t s ho hf
       | _ => exact gaps.unexplained l _ s ho hf fun _ => nofun
-  | inexact F s c => exact absurd hf (gaps.inexact l F s c ho)
+  | inexact F s c => exact absurd hff (firstFailure_ne_inexact (gaps.derivations l cert ho hcert))
   | openChain t c u s => exact absurd hf (gaps.openChain l t c u s ho)
   | openChainAt s k t i => exact gaps.openChainAt l s k t i ho hf
   | unopened φ =>
