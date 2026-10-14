@@ -9,10 +9,11 @@ import Tamalean.Engine.Normalized.ConstraintEval
 A search that fails ends in leaves it could not close.  A leaf is a set of constraints, and a
 trace that realizes it and violates the lemma is an attack.  `SolvedForm.build` builds a
 candidate: a witness (`Witness.StepD`), which the witness check (`Witness.check`) then decides.
-`build` is untrusted and total.  One thing is proved about it here: every trace it returns meets
-the built-in redundancy criteria (`nonRedundantB_of_build`), which the construction keeps by design.
-Nothing else: a trace it returns is an attack only once the check has passed, and `certify` has
-the kernel run the check before it reports one.
+`build` is untrusted and total.  What is proved about it here is an invariant of its state
+(`Built.Sound`, `sound_of_build`): every trace it returns replays, generates each fresh name once,
+and meets the built-in redundancy criteria (`nonRedundantB_of_build`), which the construction keeps
+by design.  Nothing else: a trace it returns is an attack only once the check has passed, and
+`certify` has the kernel run the check before it reports one.
 
 **What a leaf lacks, and the certificate.**  A context records each step as a node
 (`Constraint.node`): its rule and its instance, the patterns of the rule's parameters.  The
@@ -852,6 +853,13 @@ def admission (D : CriteriaData Sig) (K : Knowledge Sig) (v : StepView Sig) : Ad
             else .keep
         | _ => .keep
 
+/-- **The step generates a fresh name the trace has generated** (its built-in `Fresh` action):
+a trace that generates each fresh name once has no such step. -/
+def regeneratesB (generated : List Sig.GTerm) (v : StepView Sig) : Bool :=
+  v.label.any fun a => match a with
+    | .Fresh t => generated.contains t
+    | _ => false
+
 /-- The position of the first step that concluded the fact `f`. -/
 def Built.concludedAt (s : Built Sig) (f : GFact Sig) : Option Nat :=
   (s.concluded.find? (·.1 == f)).map (·.2)
@@ -889,10 +897,13 @@ def Built.push (T : GTheory Sig) (s : Built Sig) (st : StepD Sig) (r : GLawfulPr
 /-! ## The invariant of the assembly
 
 The trace under construction is carried with a proof of `Built.Sound`: the knowledge it threads
-has every attacker fact its steps conclude, and it meets the built-in criteria, as `D` has them.
+has every attacker fact its steps conclude, and it meets the built-in criteria, as `D` has them;
+it replays to the state the construction threads, which is how the construction decides that a
+step fires; and it generates each fresh name once, the names it generates being recorded.
 The assembly's state is the trace with that proof (`BuildM`), so every state the assembly reaches
 keeps the invariant, and so does the trace it ends with (`constructSound`).  Only `Built.push`
-adds a step, and the assembly pushes a step only where the criteria keep it after the trace so far
+adds a step, and the assembly pushes a step only where it fires in that state, generates no name
+the trace has generated (`regeneratesB`), and the criteria keep it after the trace so far
 (`admitsB`), which keeps the invariant (`Built.Sound.push`); recording a time point does not
 touch it (`Built.Sound.withPoints`). -/
 
@@ -1057,8 +1068,76 @@ theorem betweenStepsB_append_single {w : List (StepD Sig)} {st : StepD Sig}
       · exact .inr ⟨ho, List.all_eq_true.mpr fun a ha =>
           deconstructionFirst_of_admitsB (hK a ha) hD h⟩
 
+/-- Firing the steps of two witnesses, one after the other. -/
+theorem replayFromD_append (registry : GRuleRegistry Sig) :
+    ∀ (s : StateD Sig) (a b : List (StepD Sig)),
+      replayFromD registry s (a ++ b) = (replayFromD registry s a).bind (replayFromD registry · b)
+  | s, [], b => by simp [replayFromD]
+  | s, st :: a, b => by
+      simp only [List.cons_append, replayFromD]
+      cases registry.rules[st.rule]? with
+      | none => rfl
+      | some r =>
+          simp only
+          cases fireD registry.theory s r st.valuation with
+          | none => rfl
+          | some s' => exact replayFromD_append registry s' a b
+
+/-- A witness that replays to `s`, with one more step that fires there, replays. -/
+theorem replayD_append_single {w : List (StepD Sig)} {st : StepD Sig}
+    {r : GLawfulProtocolRule Sig} {s state : StateD Sig} (hw : replayD registry w = some s)
+    (hr : registry.rules[st.rule]? = some r)
+    (hf : fireD registry.theory s r st.valuation = some state) :
+    replayD registry (w ++ [st]) = some state := by
+  unfold replayD at hw ⊢
+  rw [replayFromD_append, hw]
+  simp [replayFromD, hr, hf]
+
+/-- The labels of a witness with one more step. -/
+theorem labelsD_append_single {w : List (StepD Sig)} {st : StepD Sig}
+    {r : GLawfulProtocolRule Sig} (hr : registry.rules[st.rule]? = some r) :
+    labelsD registry (w ++ [st]) =
+      labelsD registry w ++ [(stepView registry.theory r st).label] := by
+  simp [labelsD, instances, List.filterMap_append, hr, stepView]
+
+/-- The fresh names of labels with one more label: those of the new one are at its position. -/
+theorem freshOccs_append_single (L : List (List (GAction Sig))) (l : List (GAction Sig)) :
+    ∃ ys, freshOccs (L ++ [l]) = freshOccs L ++ ys ∧
+      ∀ y ∈ ys, y.2 = L.length ∧ GAction.Fresh y.1 ∈ l := by
+  refine ⟨_, by simp [freshOccs, List.zipIdx_append, List.flatMap_append]; rfl, ?_⟩
+  intro y hy
+  obtain ⟨a, ha, h⟩ := List.mem_filterMap.mp hy
+  cases a with
+  | Fresh t =>
+      simp only [Option.some.injEq] at h
+      subst h
+      exact ⟨rfl, ha⟩
+  | _ => cases h
+
+/-- No two entries of one name at different positions, in two lists. -/
+theorem pairwiseB_append : ∀ (xs ys : List (Sig.GTerm × Nat)), pairwiseB xs = true →
+    pairwiseB ys = true → (∀ x ∈ xs, ∀ y ∈ ys, x.1 ≠ y.1) →
+    pairwiseB (xs ++ ys) = true
+  | [], _, _, hy, _ => hy
+  | x :: xs, ys, hx, hy, hc => by
+      simp only [pairwiseB, List.cons_append, Bool.and_eq_true, List.all_append,
+        List.all_eq_true] at hx ⊢
+      refine ⟨⟨hx.1, fun y hy' => ?_⟩,
+        pairwiseB_append xs ys hx.2 hy fun a ha b hb => hc a (.tail _ ha) b hb⟩
+      simp [hc x (.head _) y hy']
+
+/-- Entries at one position have no two of one name at different positions. -/
+theorem pairwiseB_of_position (n : Nat) :
+    ∀ ys : List (Sig.GTerm × Nat), (∀ y ∈ ys, y.2 = n) → pairwiseB ys = true
+  | [], _ => rfl
+  | y :: ys, h => by
+      simp only [pairwiseB, Bool.and_eq_true, List.all_eq_true]
+      refine ⟨fun z hz => ?_, pairwiseB_of_position n ys fun a ha => h a (.tail _ ha)⟩
+      simp [h y (.head _), h z (.tail _ hz)]
+
 /-- **The invariant of the assembly**: the knowledge has every attacker fact a step of the trace
-under construction concludes, and the trace meets the built-in criteria, as `D` has them. -/
+under construction concludes, and the trace meets the built-in criteria, as `D` has them, replays
+to the state the construction threads, and generates each fresh name once. -/
 structure Built.Sound (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (s : Built Sig) :
     Prop where
   /-- The knowledge has every attacker fact the trace concludes. -/
@@ -1067,23 +1146,44 @@ structure Built.Sound (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (s :
   stepLocal : stepLocalB registry D s.steps.reverse = true
   /-- The criteria between steps hold on the trace. -/
   betweenSteps : betweenStepsB registry D s.steps.reverse = true
+  /-- The trace replays, to the state the construction threads. -/
+  replays : replayD registry s.steps.reverse = some s.state
+  /-- The fresh names the trace generates are recorded. -/
+  generated : ∀ p ∈ freshOccs (labelsD registry s.steps.reverse), p.1 ∈ s.generated
+  /-- The trace generates each fresh name once. -/
+  freshUnique : freshUniqueB (labelsD registry s.steps.reverse) = true
 
 /-- The empty trace keeps the invariant. -/
 theorem Built.Sound.empty : ({} : Built Sig).Sound registry D where
   known := by simp [views, instances]
   stepLocal := by simp [stepLocalB, views, instances]
   betweenSteps := by simp [betweenStepsB, views, instances, pairwiseOrderedB]
+  replays := rfl
+  generated := by simp [freshOccs, labelsD, instances]
+  freshUnique := by simp [freshUniqueB, freshOccs, labelsD, instances, pairwiseB]
 
-/-- **A step the criteria keep keeps the invariant.** -/
+/-- **A step the criteria keep, which fires in the state and generates no fresh name the trace
+has generated, keeps the invariant.** -/
 theorem Built.Sound.push {s : Built Sig} (hs : s.Sound registry D) {st : StepD Sig}
     {r : GLawfulProtocolRule Sig} {state : StateD Sig} (hr : registry.rules[st.rule]? = some r)
-    (h : admitsB D s.known (stepView registry.theory r st) = true) :
+    (hf : fireD registry.theory s.state r st.valuation = some state)
+    (h : admitsB D s.known (stepView registry.theory r st) = true)
+    (hg : regeneratesB s.generated (stepView registry.theory r st) = false) :
     (s.push registry.theory st r state).Sound registry D := by
   have hrev : (s.push registry.theory st r state).steps.reverse = s.steps.reverse ++ [st] := by
     simp [Built.push]
   have hknown : (s.push registry.theory st r state).known =
       knownAfter s.known (stepView registry.theory r st).conclusions := rfl
-  refine ⟨?_, ?_, ?_⟩
+  have hgen : (s.push registry.theory st r state).generated =
+      (stepView registry.theory r st).label.filterMap (fun a => match a with
+        | .Fresh t => some t
+        | _ => none) ++ s.generated := rfl
+  obtain ⟨ys, hys, hy⟩ := freshOccs_append_single (labelsD registry s.steps.reverse)
+    (stepView registry.theory r st).label
+  have hnew : ∀ y ∈ ys, y.1 ∉ s.generated := fun y hy' hin => by
+    simp only [regeneratesB, List.any_eq_false] at hg
+    exact absurd hin (by simpa using hg _ (hy y hy').2)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hrev, views_append_single hr, hknown]
     intro a ha
     rcases List.mem_append.mp ha with ha | ha
@@ -1095,11 +1195,24 @@ theorem Built.Sound.push {s : Built Sig} (hs : s.Sound registry D) {st : StepD S
     exact stepLocalB_append_single hr hs.stepLocal h
   · rw [hrev]
     exact betweenStepsB_append_single hr hs.known hs.betweenSteps h
+  · rw [hrev]
+    exact replayD_append_single hs.replays hr hf
+  · rw [hrev, labelsD_append_single hr, hys, hgen]
+    intro p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact List.mem_append_right _ (hs.generated p hp)
+    · refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨_, (hy p hp).2, rfl⟩)
+  · rw [hrev, labelsD_append_single hr]
+    unfold freshUniqueB
+    rw [hys]
+    exact pairwiseB_append _ _ hs.freshUnique
+      (pairwiseB_of_position _ ys fun y hy' => (hy y hy').1)
+      fun x hx y hy' heq => hnew y hy' (heq ▸ hs.generated x hx)
 
 /-- Recording a time point keeps the invariant. -/
 theorem Built.Sound.withPoints {s : Built Sig} (hs : s.Sound registry D) (p : List (Nat × Nat)) :
     { s with points := p }.Sound registry D :=
-  ⟨hs.known, hs.stepLocal, hs.betweenSteps⟩
+  ⟨hs.known, hs.stepLocal, hs.betweenSteps, hs.replays, hs.generated, hs.freshUnique⟩
 
 end Invariant
 
@@ -1108,9 +1221,10 @@ invariant (`Built.Sound`), or the first constraint it cannot meet. -/
 abbrev BuildM (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :=
   StateT {s : Built Sig // s.Sound registry D} (Except String)
 
-/-- **Add a step the criteria keep**: if it fires in the state built so far, and the criteria
-keep it after the trace so far (`admitsB`); else the construction fails, saying why.  `at_` says
-what the step is for.  Its position is returned. -/
+/-- **Add a step the criteria keep**: if it fires in the state built so far, generates no fresh
+name the trace has generated (`regeneratesB`; the callers test that first), and the criteria keep
+it after the trace so far (`admitsB`); else the construction fails, saying why.  `at_` says what
+the step is for.  Its position is returned. -/
 def emitKept (env : Env Sig) (at_ : String) (st : StepD Sig) :
     BuildM env.registry env.D (Option Nat) := do
   let ⟨s, hs⟩ ← get
@@ -1118,11 +1232,13 @@ def emitKept (env : Env Sig) (at_ : String) (st : StepD Sig) :
   | none => throw s!"{at_}: the registry has no rule {st.rule}"
   | some r =>
       let T := env.registry.theory
-      match fireD T s.state r st.valuation with
+      match hf : fireD T s.state r st.valuation with
       | none => throw s!"{at_}: {r.name} cannot fire: {whyNot T s.state r st.valuation}"
       | some state =>
-          if h : admitsB env.D s.known (stepView T r st) then
-            set (⟨s.push T st r state, hs.push hr h⟩ :
+          if hg : regeneratesB s.generated (stepView T r st) then
+            throw s!"{at_}: {r.name} generates a fresh name the trace has generated"
+          else if h : admitsB env.D s.known (stepView T r st) then
+            set (⟨s.push T st r state, hs.push hr hf h (Bool.eq_false_iff.mpr hg)⟩ :
               {s : Built Sig // s.Sound env.registry env.D})
             return some s.steps.length
           else
@@ -1552,66 +1668,83 @@ def buildRealized (registry : GRuleRegistry Sig) (refs : List (SourceRefinement 
   buildRealizedFrom registry D leaf.ctx cert
 
 
-/-! ## The criteria hold on every trace the construction builds -/
+/-! ## What every trace the construction builds meets -/
 
 section Built
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
-/-- The trace the construction ends with meets the built-in criteria. -/
-theorem nonRedundantB_of_constructFrom {ctx : Ctx Sig} {cert : Certificate Sig} {s : Built Sig}
-    (h : constructFrom registry D ctx cert = .ok s) :
+/-- A trace that keeps the invariant meets the built-in criteria. -/
+theorem Built.Sound.nonRedundantB {s : Built Sig} (hs : s.Sound registry D) :
     nonRedundantB registry D s.steps.reverse = true := by
-  have hs := constructFrom_sound h
   rw [nonRedundantB_eq, hs.stepLocal, hs.betweenSteps]
   rfl
 
-/-- **A trace of a context meets the built-in criteria**, as `D` has them, whatever the context:
-the construction keeps them by design (`Built.Sound`). -/
-theorem nonRedundantB_of_buildFrom {ctx : Ctx Sig} {cert : Certificate Sig}
-    {w : List (StepD Sig)} (h : buildFrom registry D ctx cert = .ok w) :
-    nonRedundantB registry D w = true := by
+/-- **A trace of a context is the trace of a construction that keeps the invariant**
+(`Built.Sound`), whatever the context. -/
+theorem sound_of_buildFrom {ctx : Ctx Sig} {cert : Certificate Sig} {w : List (StepD Sig)}
+    (h : buildFrom registry D ctx cert = .ok w) :
+    ∃ s : Built Sig, s.Sound registry D ∧ w = s.steps.reverse := by
   unfold buildFrom at h
   cases hc : constructFrom registry D ctx cert with
   | error e => simp [hc, Except.map] at h
   | ok s =>
       simp only [hc, Except.map, Except.ok.injEq] at h
-      exact h ▸ nonRedundantB_of_constructFrom hc
+      exact ⟨s, constructFrom_sound hc, h.symm⟩
 
-/-- A trace of a context, with how it realizes the context, meets the built-in criteria. -/
-theorem nonRedundantB_of_buildRealizedFrom {ctx : Ctx Sig} {cert : Certificate Sig}
+/-- A trace of a context, with how it realizes the context, is the trace of a construction that
+keeps the invariant. -/
+theorem sound_of_buildRealizedFrom {ctx : Ctx Sig} {cert : Certificate Sig}
     {w : List (StepD Sig)} {rz : Realization Sig}
     (h : buildRealizedFrom registry D ctx cert = .ok (w, rz)) :
-    nonRedundantB registry D w = true := by
+    ∃ s : Built Sig, s.Sound registry D ∧ w = s.steps.reverse := by
   unfold buildRealizedFrom at h
   cases hc : constructFrom registry D ctx cert with
   | error e => simp [hc, Except.map] at h
   | ok s =>
       simp only [hc, Except.map, Except.ok.injEq, Prod.mk.injEq] at h
-      exact h.1 ▸ nonRedundantB_of_constructFrom hc
+      exact ⟨s, constructFrom_sound hc, h.1.symm⟩
 
-/-- **A trace from an open leaf meets the built-in criteria** (`nonRedundantB_of_buildFrom`). -/
-theorem nonRedundantB_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+/-- **A trace from an open leaf is the trace of a construction that keeps the invariant**: it
+replays, generates each fresh name once, and meets the built-in criteria. -/
+theorem sound_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
     {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
-    nonRedundantB registry D w = true := by
+    ∃ s : Built Sig, s.Sound registry D ∧ w = s.steps.reverse := by
   unfold build at h
   cases hc : certificate registry refs l with
   | error e => simp [hc, bind, Except.bind] at h
   | ok cert =>
       simp only [hc, bind, Except.bind] at h
-      exact nonRedundantB_of_buildFrom h
+      exact sound_of_buildFrom h
+
+/-- A trace from an open leaf, with how it realizes the leaf, is the trace of a construction that
+keeps the invariant. -/
+theorem sound_of_buildRealized {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} {rz : Realization Sig}
+    (h : buildRealized registry refs D l = .ok (w, rz)) :
+    ∃ s : Built Sig, s.Sound registry D ∧ w = s.steps.reverse := by
+  unfold buildRealized at h
+  cases hc : certificate registry refs l with
+  | error e => simp [hc, bind, Except.bind] at h
+  | ok cert =>
+      simp only [hc, bind, Except.bind] at h
+      exact sound_of_buildRealizedFrom h
+
+/-- **A trace from an open leaf meets the built-in criteria**, as `D` has them, whatever the
+leaf: the construction keeps them by design. -/
+theorem nonRedundantB_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
+    nonRedundantB registry D w = true := by
+  obtain ⟨s, hs, rfl⟩ := sound_of_build h
+  exact hs.nonRedundantB
 
 /-- A trace from an open leaf, with how it realizes the leaf, meets the built-in criteria. -/
 theorem nonRedundantB_of_buildRealized {refs : List (SourceRefinement registry)}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig}
     (h : buildRealized registry refs D l = .ok (w, rz)) :
     nonRedundantB registry D w = true := by
-  unfold buildRealized at h
-  cases hc : certificate registry refs l with
-  | error e => simp [hc, bind, Except.bind] at h
-  | ok cert =>
-      simp only [hc, bind, Except.bind] at h
-      exact nonRedundantB_of_buildRealizedFrom h
+  obtain ⟨s, hs, rfl⟩ := sound_of_buildRealized h
+  exact hs.nonRedundantB
 
 end Built
 

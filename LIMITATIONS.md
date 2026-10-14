@@ -1932,10 +1932,11 @@ Limitations:
   that realizes the leaf
   (`Builtin.realized_of_realizesB`,
   `Tamalean/Core/Search/SolvedFormSound.lean`). That the construction's trace
-  passes the criteria is proved too, on every leaf: the construction keeps
-  them by design (`SolvedForm.nonRedundantB_of_buildRealized`, attack
-  extraction, below). What is not proved is that it passes the other three
-  checks on every leaf the solved check accepts.
+  replays, generates each fresh name once and passes the criteria is proved
+  too, on every leaf: an invariant the construction keeps by design
+  (`SolvedForm.sound_of_buildRealized`, attack extraction, below). What is not
+  proved is that it realizes the context on every leaf the solved check
+  accepts.
   `Tamalean/Test/Search/SolvedCheck.lean` tests that on every open leaf of the
   corpus: every leaf the check accepts builds a trace on which the kernel
   evaluates them to true, and the witness check against the lemma's negation
@@ -2168,13 +2169,14 @@ Limitations:
   (`Witness.check`, as `witness` does; for a lemma stated over non-redundant
   traces also `Witness.nonRedundantB`, the built-in redundancy criteria decided
   on the witness and proved sound for them). Only a trace the kernel accepts is
-  called an attack. The construction is untrusted, and one thing is proved
-  about it: its trace meets the built-in criteria, which it keeps by design
-  (where a step would break them, it reuses the step that concluded the fact,
-  puts a `coerce` in place of a construction after a deconstruction, or leaves
-  the step out: `SolvedForm.admission`), an invariant its state carries with
-  its proof (`SolvedForm.Built.Sound`, `nonRedundantB_of_build`). Otherwise
-  the instance of each step is its node's, and the source case that solved
+  called an attack. The construction is untrusted, and what is proved about
+  it is an invariant its state carries with its proof (`SolvedForm.Built.Sound`,
+  `sound_of_build`): its trace replays, generates each fresh name once, and
+  meets the built-in criteria, which it keeps by design (where a step would
+  break them, it reuses the step that concluded the fact, puts a `coerce` in
+  place of a construction after a deconstruction, or leaves the step out:
+  `SolvedForm.admission`). Otherwise the instance of each step is its node's,
+  and the source case that solved
   each attacker fact is recovered from the leaf's path; a variable the leaf
   leaves open becomes a fresh name of the attacker's own, or a public name; two
   instances of one rule at steps the leaf identifies are taken for one
@@ -2347,7 +2349,7 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (7 and 31). The first statement also takes a requirement of the
+counts (5 and 31). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
@@ -2358,11 +2360,12 @@ sources only; the second takes that every source case records a derivation
 the statements, in the module's documentation: that the driver `goGreedyMin`
 follows `SearchReachable` until its fuel ends, and that the steps that cost no
 fuel come in finite runs. Proved instead of assumed: the construction runs on
-a solved leaf; the trace it builds, from any leaf, meets the built-in criteria
-(it keeps them by design: where a step would break them it reuses an earlier
-one, puts a `coerce` in its place or leaves it out, an invariant its state
-carries with its proof, `SolvedForm.Built.Sound`); the path of every leaf the
-search reaches replays into its certificate, every move the search takes being
+a solved leaf; the trace it builds, from any leaf, replays, generates each
+fresh name once and meets the built-in criteria (it keeps them by design:
+where a step would break the criteria it reuses an earlier one, puts a
+`coerce` in its place or leaves it out; an invariant its state carries with
+its proof, `SolvedForm.Built.Sound`); the path of every leaf the search
+reaches replays into its certificate, every move the search takes being
 checked with its pruned cases (`ReachableSound.lean`); a negated
 equality of two slots of one class, a slot between two that no step lies
 between, a negated ordering the context refutes, and orderings the layout's
@@ -2380,8 +2383,6 @@ The trace built from a solved leaf (`SolvedGaps`):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `replays` | the trace replays | no model known |
-| `freshUnique` | it generates each fresh name once | no model known |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
 | `formulas` | the witness evaluator finds the leaf's formulas true on it | no model known (`Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false, before the evaluator guarded a variable through one bound after it: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
