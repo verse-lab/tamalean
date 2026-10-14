@@ -2407,7 +2407,10 @@ condition the leaf records and does not meet is closed by `sortConflict` or
 `sortedClash`, unless its term has a head the carrier does not normalize
 argument-wise, or normalizes to a name of the sort; and a step that is a
 node and takes one fresh name at two of its premises is closed by
-`freshTwiceClash`. Under a
+`freshTwiceClash`; and nodes of two classes that take one fresh name have a
+move, `freshUnique`, under the open-comparison gate, the search having
+restated every consumption recorded under a renamed metavariable
+(`splitEq`). Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2439,7 +2442,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |
 | `freshTwiceOneStep` | a move where the step is recorded loosely (a node: `freshTwiceClash`, proved) | no model known |
-| `freshTwice` | a move: the eager `freshUnique` | no model known |
+| `freshTwice` | a move where a step is no node taking the name (recorded loosely, or generating it), the carrier lacks the open-comparison gate, or a consumption is recorded under a metavariable defined as a term (nodes otherwise: `freshUnique`, after the restatements `splitEq`, proved) | no model known |
 | `foreignAction` | a move: `instanceEq` or `solveAction` | no model known |
 | `actionWithoutStep` | a move with a source table (without one: the action's origin, proved) | no model known |
 | `negatedLogged` | a move or a closer, at a slot without a step | no model known |

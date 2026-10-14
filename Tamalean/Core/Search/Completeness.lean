@@ -96,7 +96,10 @@ equated.  And a sort condition the leaf records, whose term the definitions make
 sort, is closed by `sortConflict` or `sortedClash` (`leafCloses_of_sort`), unless its term has a
 head the carrier does not normalize argument-wise, or normalizes to a name of the sort; and a
 step that is a node and takes one fresh name at two of its premises by `freshTwiceClash`
-(`freshTwiceClash_of_freshTwice`).
+(`freshTwiceClash_of_freshTwice`).  And a fresh name that nodes of two classes take has a move,
+`freshUnique`, under a structural carrier with the open-comparison gate
+(`hasMove_of_freshTwice`): where the search has no move, it has restated every consumption
+recorded under a metavariable the definitions rename (`splitEq`), down to the name.
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -3115,18 +3118,33 @@ theorem substIter_eq_subst (σ : TermMetaId → Sig.GTermPattern) :
       funext m
       rw [substIter_succ']
 
+/-- Resolution is the substitution applied as often as there are definitions, where they have no
+cycle. -/
+theorem resolveN_eq_substIter_length {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hac : DefsAcyclic defs) (q : Sig.GTermPattern) :
+    resolveN defs (defs.length + 1) q = substIter (defsSubst defs) defs.length q := by
+  obtain ⟨j, he, hk⟩ := resolveN_eq_substIter_fixed hac q
+  have hL := substIter_of_fixed (substIter_fixed hac q)
+  rw [he, ← hk (max j defs.length) (Nat.le_max_left _ _),
+    hL (max j defs.length) (Nat.le_max_right _ _)]
+
+/-- **Resolving a metavariable resolves its definition**, where the definitions have no
+cycle. -/
+theorem resolveN_metaVar_step {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hac : DefsAcyclic defs) (a : TermMetaId) :
+    resolveN defs (defs.length + 1) (.metaVar a) =
+      resolveN defs (defs.length + 1) (defsSubst defs a) := by
+  rw [resolveN_eq_substIter_length hac, resolveN_eq_substIter_length hac,
+    ← substIter_of_fixed (substIter_fixed hac (.metaVar a)) (defs.length + 1) (Nat.le_succ _)]
+  rfl
+
 /-- **Resolving a pattern resolves each of its metavariables**, where the definitions have no
 cycle: both are the substitution applied as often as there are definitions. -/
 theorem resolveN_eq_subst {defs : List (TermMetaId × Sig.GTermPattern)} (hac : DefsAcyclic defs)
     (p : Sig.GTermPattern) :
     resolveN defs (defs.length + 1) p =
       p.subst fun m => resolveN defs (defs.length + 1) (.metaVar m) := by
-  have key : ∀ q, resolveN defs (defs.length + 1) q = substIter (defsSubst defs) defs.length q := by
-    intro q
-    obtain ⟨j, he, hk⟩ := resolveN_eq_substIter_fixed hac q
-    have hL := substIter_of_fixed (substIter_fixed hac q)
-    rw [he, ← hk (max j defs.length) (Nat.le_max_left _ _),
-      hL (max j defs.length) (Nat.le_max_right _ _)]
+  have key := resolveN_eq_substIter_length hac (defs := defs)
   rw [key p, substIter_eq_subst]
   congr 1
   funext m
@@ -3205,12 +3223,14 @@ theorem two_le_count_of_flatMap {X Y : Type} [BEq Y] [LawfulBEq Y]
       exact absurd (List.mem_map.mpr ⟨e', he', hs₂.symm.trans hs₁⟩) (List.nodup_cons.mp hnd).1
 
 /-- **The steps the check keeps, one for each class of slots** (`View.distinctSteps`): each is a
-step of the view, and no two are at one slot. -/
+step of the view, and no two are at one slot, nor at two slots of one class. -/
 theorem View.distinctSteps_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} :
     (∀ e ∈ (View.of registry ctx cert).distinctSteps,
       ∃ r, (r, e.2.1, e.1, some e.2.2) ∈ (View.of registry ctx cert).steps) ∧
-    ((View.of registry ctx cert).distinctSteps.map (·.1)).Nodup := by
+    ((View.of registry ctx cert).distinctSteps.map (·.1)).Nodup ∧
+    ((View.of registry ctx cert).distinctSteps.map
+      fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
   -- the fold's state: steps of the view, of classes each once
   have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId ×
       Option (SolvedForm.Node Sig)))
@@ -3265,23 +3285,25 @@ theorem View.distinctSteps_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
                 intro he
                 exact hany (List.any_eq_true.mpr ⟨y, hy, by simp [he]⟩)
   obtain ⟨hmem, hnd⟩ := key _ [] (fun _ h => h) nofun List.nodup_nil
+  -- the classes are each once, and a step's class is its slot's
+  have nodup_classes : ∀ L : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+      SolvedForm.Node Sig), (∀ y ∈ L, y.1 = classRep (slotClasses ctx) y.2.1.val) →
+      (L.map (·.1)).Nodup →
+      ((L.map (·.2)).map fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
+    intro L hL hnd
+    have : ((L.map (·.2)).map fun e => classRep (slotClasses ctx) e.1.val) = L.map (·.1) := by
+      simp only [List.map_map]
+      exact List.map_congr_left fun y hy => (hL y hy).symm
+    rw [this]
+    exact hnd
   unfold View.distinctSteps
-  refine ⟨fun e he => ?_, ?_⟩
+  have hcl := nodup_classes _ (fun y hy => (View.mem_steps (hmem y hy)).1) hnd
+  refine ⟨fun e he => ?_, ?_, hcl⟩
   · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
     exact ⟨y.1, hmem y hy⟩
-  · -- the classes are each once, and a step's class is its slot's
-    have nodup_slots : ∀ L : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
-        SolvedForm.Node Sig), (∀ y ∈ L, y.1 = classRep (slotClasses ctx) y.2.1.val) →
-        (L.map (·.1)).Nodup → ((L.map (·.2)).map (·.1)).Nodup := by
-      intro L hL hnd
-      refine List.Nodup.of_map (fun s : TimeMetaId => classRep (slotClasses ctx) s.val) ?_
-      have : ((L.map (·.2)).map (·.1)).map
-          (fun s : TimeMetaId => classRep (slotClasses ctx) s.val) = L.map (·.1) := by
-        simp only [List.map_map]
-        exact List.map_congr_left fun y hy => (hL y hy).symm
-      rw [this]
-      exact hnd
-    exact nodup_slots _ (fun y hy => (View.mem_steps (hmem y hy)).1) hnd
+  · refine List.Nodup.of_map (fun s : TimeMetaId => classRep (slotClasses ctx) s.val) ?_
+    rw [List.map_map]
+    exact hcl
 
 /-- **A failure of the supplies is that condition's**, on the context as the check reads it. -/
 theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -3378,7 +3400,7 @@ theorem freshTwiceClash_of_freshTwice {registry : GRuleRegistry Sig}
   subst s₁ s₂
   simp only [beq_iff_eq] at htu
   subst htu
-  obtain ⟨hdist, hnd⟩ := View.distinctSteps_spec (registry := registry) (ctx := readCtx l.ctx)
+  obtain ⟨hdist, hnd, -⟩ := View.distinctSteps_spec (registry := registry) (ctx := readCtx l.ctx)
     (cert := cert.withNodes l.ctx)
   rcases List.mem_append.mp hp with hp | hp
   · -- one step takes the name at two of its premises
@@ -3461,6 +3483,465 @@ theorem freshTwiceClash_of_freshTwice {registry : GRuleRegistry Sig}
       have h₂ := Nat.le_trans hce (Nat.le_trans List.count_le_length
         (List.length_filterMap_le _ _))
       simp [View.conclusions, AttackerRules.fr] at h₂
+
+/-! ## A fresh name two steps take, the leaf read as it is
+
+The check fails a leaf where steps of two classes take one fresh name (`Failure.freshTwice n s t`,
+`s ≠ t`).  The search identifies the two steps by `freshUnique` (`collisionMoves`, from
+`pendingFresh`), which the checker reads off the consumption constraints whose pattern is the
+name (`sameNonce`, syntactic under a structural carrier); a premise recorded under a
+metavariable that the definitions define as another the search restates first (`splitEq`),
+which it takes where the case `?a ≠ ?b` closes, under the open-comparison gate.  So where the
+search has no move, the leaf records the name at both slots, as it resolves
+(`frPremise_of_resolved`), and `freshUnique` would add their equality, which it lacks; unless a
+premise is recorded under a pattern the search does not restate (`UnrestatedFresh`). -/
+
+/-- A constraint other than a node, in front of a context, is in front of its expansion. -/
+theorem readCtx_cons {ctx : Ctx Sig} {c : Constraint Sig} (hn : c.isNode = false)
+    (he : Constraint.expandOne c = [c]) : readCtx (c :: ctx) = c :: readCtx ctx := by
+  simp only [readCtx, Ctx.expand, List.any_cons, hn, Bool.false_or]
+  by_cases h : ctx.any Constraint.isNode = true <;> simp [h, List.flatMap_cons, he]
+
+/-- A negated equation adds no definition. -/
+theorem ctxDefs_cons_neg (T : GTheory Sig) (ctx : Ctx Sig) (a b : Sig.GTermPattern) :
+    ctxDefs T (.formula (.atom false (.mEq a b)) :: ctx) = ctxDefs T ctx := by
+  simp [ctxDefs, ctxEqPairs]
+
+/-- **A negated equation whose sides the definitions make one closes a context** by
+`openContra`, under the open-comparison gate. -/
+theorem openContra_of_negEq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {a b : Sig.GTermPattern} (ho : registry.theory.openSubst = true)
+    (hc : Constraint.formula (.atom false (.mEq a b)) ∈ ctx)
+    (hab : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a =
+      resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) b) :
+    openContra registry ctx = true := by
+  have hneq : (a, b) ∈ negEqs ctx := List.mem_filterMap.mpr ⟨_, hc, rfl⟩
+  unfold openContra
+  simp only [openCandidates, ho, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
+    Bool.not_eq_true', List.isEmpty_eq_false_iff]
+  refine ⟨.inr (List.ne_nil_of_mem hneq), ?_⟩
+  unfold openContraWith
+  simp only [Bool.or_eq_true, List.any_eq_true]
+  exact .inr ⟨(a, b), hneq, by rw [hab]; simp [openEq]⟩
+
+/-- **The restatement of a fresh premise along a renaming is a move the search takes**, under
+the open-comparison gate, at a leaf the leaf test does not close: its case `?a ≠ ?b` closes, the
+definitions making the two one, and its case `?a = ?b` restates the premise under `?b`, which the
+leaf lacks. -/
+theorem collisionCases_splitEq {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {a b : TermMetaId} {u : TimeMetaId}
+    (ho : registry.theory.openSubst = true) (hopen : leafCloses registry ctx = false)
+    (hab : a ≠ b) (hdef : defsSubst (ctxDefs registry.theory (readCtx ctx)) a = .metaVar b)
+    (ha : Constraint.frPremise (.metaVar a) u ∈ readCtx ctx)
+    (hb : Constraint.frPremise (.metaVar b) u ∉ readCtx ctx) :
+    ∃ cases, collisionCases registry refs D next ctx (.splitEq a b) (readCtx ctx) =
+      some cases := by
+  have hres : resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar a) =
+      resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar b) := by
+    rw [resolveN_metaVar_step (ctxDefs_acyclic _ _), hdef]
+  -- the case `?a ≠ ?b` closes
+  have hneg : ∀ X : Ctx Sig, (∀ c ∈ readCtx ctx, c ∈ X) →
+      ctxDefs registry.theory X = ctxDefs registry.theory (readCtx ctx) →
+      Constraint.formula (.atom false (.mEq (.metaVar a) (.metaVar b))) ∈ X →
+      openContra registry X = true := fun X _ hX hc =>
+    openContra_of_negEq ho hc (by rw [hX]; exact hres)
+  have hcloses : leafCloses registry
+      ([Constraint.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ++ ctx) = true := by
+    refine leafCloses_of_closer (.inl ?_)
+    rw [List.singleton_append, readCtx_cons rfl rfl]
+    exact hneg _ (fun c hc => List.mem_cons_of_mem _ hc) (ctxDefs_cons_neg _ _ _ _)
+      List.mem_cons_self
+  have hc : checkReductionFrom registry refs next ctx (.splitEq a b) =
+      some [next.case (Constraint.eqTerm (.metaVar a) (.metaVar b) ::
+          ctx.expand.filterMap (copyWith a b)) ctx,
+        next.case [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx] := by
+    simp [checkReductionFrom, checkSplitEqReduction, hab]
+  -- each case progresses: the restated premise, and the negated equation the leaf lacks
+  have hprog : ∀ c ∈ [next.case (Constraint.eqTerm (.metaVar a) (.metaVar b) ::
+        ctx.expand.filterMap (copyWith a b)) ctx,
+      next.case [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx],
+      progresses ctx [c] (readCtx ctx) = true := by
+    intro c hcm
+    rcases List.mem_cons.mp hcm with rfl | hcm
+    · refine progresses_of_mem (k := Constraint.frPremise (.metaVar b) u) ?_ rfl hb
+      refine List.mem_cons_of_mem _ (List.mem_filterMap.mpr ⟨_, ha, ?_⟩)
+      simp [copyWith, metaSubst1]
+    · rw [List.mem_singleton.mp hcm]
+      refine progresses_single rfl fun hin => ?_
+      have := leafCloses_of_closer (registry := registry) (ctx := ctx)
+        (.inl (hneg _ (fun _ h => h) rfl hin))
+      rw [hopen] at this
+      cases this
+  have hcl' : leafCloses registry
+      (next.case [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx).2 = true :=
+    hcloses
+  unfold collisionCases
+  simp only [hc, hcl', prunedCasesR, checkReductionFromR, Option.map_some, Bool.not_true,
+    Bool.false_eq_true, ↓reduceIte]
+  rcases progresses_filter hprog (fun br => !prunedCase registry br.2) with h | h
+  · simp [h]
+  · generalize List.filter _ _ = F at h ⊢
+    cases F with
+    | nil => simp
+    | cons c cs => simp [h]
+
+/-- Two members of a list, that are two, are a pair of `slotPairs`, in one order or the other. -/
+theorem mem_slotPairs_of_ne {x y : TimeMetaId} :
+    ∀ {L : List TimeMetaId}, x ∈ L → y ∈ L → x ≠ y → (x, y) ∈ slotPairs L ∨ (y, x) ∈ slotPairs L
+  | [], hx, _, _ => by cases hx
+  | z :: L, hx, hy, hne => by
+      rw [slotPairs, List.mem_append, List.mem_append]
+      rcases List.mem_cons.mp hx with rfl | hx'
+      · exact .inl (.inl (List.mem_map.mpr ⟨y,
+          (List.mem_cons.mp hy).resolve_left fun h => hne h.symm, rfl⟩))
+      rcases List.mem_cons.mp hy with rfl | hy'
+      · exact .inr (.inl (List.mem_map.mpr ⟨x, hx', rfl⟩))
+      rcases mem_slotPairs_of_ne hx' hy' hne with h | h
+      · exact .inl (.inr h)
+      · exact .inr (.inr h)
+
+/-- **Two slots of two classes that consume one fresh name, as recorded, give a move**: the
+checker's `freshUnique` adds the equality of every two of the slots that consume it, which the
+leaf lacks for these two. -/
+theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
+    (hfr : registry.frFromFreshB = true)
+    (h₁ : Constraint.frPremise r s ∈ readCtx ctx) (h₂ : Constraint.frPremise r t ∈ readCtx ctx)
+    (hst : s ≠ t)
+    (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
+      classRep (slotClasses (readCtx ctx)) t.val) :
+    ∃ cases, collisionCases registry refs D next ctx (.freshUnique r) (readCtx ctx) =
+      some cases := by
+  unfold collisionCases
+  simp only [prunedCasesR, checkReductionFromR, checkReductionFrom, checkFreshUniqueReduction,
+    Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  have hE : (RegistryEvidence.ofChecks registry).frFromFresh = true := hfr
+  generalize hL : List.filterMap _ ctx.expand = L
+  have hsL : s ∈ L := hL ▸ List.mem_filterMap.mpr ⟨_, h₁, by simp [sameNonce]⟩
+  have htL : t ∈ L := hL ▸ List.mem_filterMap.mpr ⟨_, h₂, by simp [sameNonce]⟩
+  -- the pair of the two slots, in one order or the other
+  obtain ⟨x, y, hxy, hxyp, hne⟩ : ∃ x y, (x, y) ∈ slotPairs L ∧
+      ((x = s ∧ y = t) ∨ (x = t ∧ y = s)) ∧ x ≠ y := by
+    rcases mem_slotPairs_of_ne hsL htL hst with h | h
+    · exact ⟨s, t, h, .inl ⟨rfl, rfl⟩, hst⟩
+    · exact ⟨t, s, h, .inr ⟨rfl, rfl⟩, fun h => hst h.symm⟩
+  have hmem : (x, y) ∈ (slotPairs L).filter fun p => p.1 != p.2 :=
+    List.mem_filter.mpr ⟨hxy, by simpa using hne⟩
+  have hnil : ((slotPairs L).filter fun p => p.1 != p.2).isEmpty = false := by
+    cases h : (slotPairs L).filter fun p => p.1 != p.2 with
+    | nil => rw [h] at hmem; cases hmem
+    | cons _ _ => rfl
+  have hprog : ∀ c ∈ [next.case (((slotPairs L).filter fun p => p.1 != p.2).map
+      fun p => Constraint.eqIdx p.1 p.2) ctx], progresses ctx [c] (readCtx ctx) = true := by
+    intro c hcm
+    rw [List.mem_singleton.mp hcm]
+    refine progresses_of_mem (k := Constraint.eqIdx x y)
+      (List.mem_map.mpr ⟨(x, y), hmem, rfl⟩) (isNode_eqIdx x y) fun hin => hcls ?_
+    have := classRep_eq_of_eqIdx hin
+    rcases hxyp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · exact this
+    · exact this.symm
+  simp only [hE, hnil, Bool.false_eq_true, ↓reduceIte, Option.map_some]
+  rcases progresses_filter hprog (fun br => !prunedCase registry br.2) with h | h
+  · simp [h]
+  · generalize List.filter _ _ = F at h ⊢
+    cases F with
+    | nil => simp
+    | cons c cs => simp [h]
+
+/-- **The group of a fresh name the search finds pending**: two consumptions of one name, after
+the definitions, at two slots the leaf does not equate as recorded, with every consumption of
+it. -/
+theorem mem_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {p₁ p₂ : Sig.GTermPattern}
+    {s t : TimeMetaId} (h₁ : Constraint.frPremise p₁ s ∈ readCtx ctx)
+    (h₂ : Constraint.frPremise p₂ t ∈ readCtx ctx)
+    (hr : resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p₁ =
+      resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p₂) (hst : s ≠ t)
+    (hts : Constraint.formula (.atom true (.tEq s t)) ∉ readCtx ctx)
+    (hts' : Constraint.formula (.atom true (.tEq t s)) ∉ readCtx ctx) :
+    ∃ members, (resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p₁, members) ∈
+        pendingFresh registry (readCtx ctx) ∧
+      ∀ p u, Constraint.frPremise p u ∈ readCtx ctx →
+        resolveN (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p =
+        resolveN (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p₁ → (p, u) ∈ members := by
+  have hf₁ : (p₁, s) ∈ frPremiseList (readCtx ctx) := List.mem_filterMap.mpr ⟨_, h₁, rfl⟩
+  have hf₂ : (p₂, t) ∈ frPremiseList (readCtx ctx) := List.mem_filterMap.mpr ⟨_, h₂, rfl⟩
+  have hlen : ¬(frPremiseList (readCtx ctx)).length < 2 := by
+    intro hl
+    match hL : frPremiseList (readCtx ctx), hl with
+    | [], _ => rw [hL] at hf₁; cases hf₁
+    | [x], _ =>
+        rw [hL, List.mem_singleton] at hf₁ hf₂
+        exact hst (Prod.mk.inj (hf₁.trans hf₂.symm)).2
+  unfold pendingFresh
+  simp only [readCtx_idem, hlen, ↓reduceIte]
+  refine ⟨?members, ?hmem, ?hall⟩
+  case hmem =>
+    refine List.mem_filterMap.mpr ⟨_, List.mem_eraseDups.mpr (List.mem_map.mpr
+      ⟨_, List.mem_map.mpr ⟨_, hf₁, rfl⟩, rfl⟩), ?_⟩
+    dsimp only
+    split
+    · rfl
+    · rename_i hc
+      refine (hc (List.any_eq_true.mpr ⟨(p₁, s), List.mem_map.mpr ⟨(_, p₁, s),
+        List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hf₁, rfl⟩, beq_iff_eq.mpr rfl⟩, rfl⟩,
+        List.any_eq_true.mpr ⟨(p₂, t), List.mem_map.mpr ⟨(_, p₂, t),
+          List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hf₂, rfl⟩, beq_iff_eq.mpr hr.symm⟩, rfl⟩,
+          ?_⟩⟩)).elim
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, ne_eq]
+      refine ⟨⟨hst, Bool.eq_false_iff.mpr fun h => ?_⟩, Bool.eq_false_iff.mpr fun h => ?_⟩
+      · obtain ⟨x, hx, h⟩ := List.mem_filterMap.mp (List.contains_iff_mem.mp h)
+        split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          exact hts hx
+        · cases h
+      · obtain ⟨x, hx, h⟩ := List.mem_filterMap.mp (List.contains_iff_mem.mp h)
+        split at h
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          exact hts' hx
+        · cases h
+  case hall =>
+    intro p u hp hpr
+    exact List.mem_map.mpr ⟨(_, p, u), List.mem_filter.mpr
+      ⟨List.mem_map.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hp, rfl⟩, rfl⟩, by simp [hpr]⟩, rfl⟩
+
+/-- **The collision moves of a pending fresh name**, under a structural carrier: its
+`freshUnique`, and the restatement of each of its consumptions recorded under a metavariable
+that the definitions define as another, where the leaf lacks it. -/
+theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {next : Supply} {sub : Bool} (hs : registry.theory.constructorStructural = true)
+    {r : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
+    (hp : (r, members) ∈ pendingFresh registry (readCtx ctx)) :
+    Reduction.freshUnique r ∈ collisionMoves registry ctx next sub ∧
+      ∀ a b u, ((.metaVar a : Sig.GTermPattern), u) ∈ members →
+        defsSubst (ctxDefs registry.theory (readCtx ctx)) a = .metaVar b → a ≠ b →
+        Constraint.frPremise (.metaVar b) u ∉ readCtx ctx →
+        Reduction.splitEq a b ∈ collisionMoves registry ctx next sub := by
+  constructor
+  · unfold collisionMoves
+    simp only [List.mem_append]
+    refine .inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩)))))
+    simp [hs]
+  · intro a b u hm hb hab hnb
+    unfold collisionMoves
+    simp only [List.mem_append]
+    refine .inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩)))))
+    simp only [hs, ↓reduceIte, List.mem_append, List.mem_map, List.mem_eraseDups,
+      List.mem_filterMap]
+    refine .inl ⟨(a, b), ⟨_, hm, ?_⟩, rfl⟩
+    simpa [hb, hab] using hnb
+
+/-- **A consumption of the fresh name `n` that the search does not restate**: a premise `Fr p`
+the leaf records, `p` resolving to `n`, where `p` is not `n` and is no metavariable that the
+leaf's definitions define as another metavariable (`splitEq` restates only along those). -/
+def UnrestatedFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Sig.GTermPattern) :
+    Prop :=
+  ∃ p u, Constraint.frPremise p u ∈ readCtx ctx ∧
+    resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = n ∧ p ≠ n ∧
+    ∀ a, p = .metaVar a → ∀ b, defsSubst (ctxDefs registry.theory (readCtx ctx)) a ≠ .metaVar b
+
+/-- **Where the search has no move, a pending fresh name is recorded as it resolves**, at each
+slot that consumes it: a consumption recorded under a metavariable the definitions define as
+another is restated under that one (`splitEq`, which the search would take otherwise), down to
+the name; unless one is recorded under a pattern the search does not restate. -/
+theorem frPremise_of_resolved {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    (hs : registry.theory.constructorStructural = true) (ho : registry.theory.openSubst = true)
+    (hopen : leafCloses registry l.ctx = false)
+    (hm : acceptedMoves registry refs D l.ctx l.memo l.next = [])
+    {n : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
+    (hp : (n, members) ∈ pendingFresh registry (readCtx l.ctx))
+    (hmem : ∀ p u, Constraint.frPremise p u ∈ readCtx l.ctx →
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n → (p, u) ∈ members)
+    (hun : ¬UnrestatedFresh registry l.ctx n) :
+    ∀ (k : Nat) (p : Sig.GTermPattern) (u : TimeMetaId),
+      Constraint.frPremise p u ∈ readCtx l.ctx →
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n →
+      substIter (defsSubst (ctxDefs registry.theory (readCtx l.ctx))) k p = n →
+      Constraint.frPremise n u ∈ readCtx l.ctx := by
+  intro k
+  induction k with
+  | zero =>
+      intro p u hfp _ hk
+      rw [← hk]
+      exact hfp
+  | succ k ih =>
+      intro p u hfp hres hk
+      by_cases hpn : p = n
+      · rw [← hpn]; exact hfp
+      cases p with
+      | metaVar a =>
+          cases hσ : defsSubst (ctxDefs registry.theory (readCtx l.ctx)) a with
+          | metaVar b =>
+              by_cases hab : a = b
+              · -- an undefined metavariable resolves to itself
+                subst hab
+                have hfix := substIter_of_fixed (σ := defsSubst (ctxDefs registry.theory
+                  (readCtx l.ctx))) (p := .metaVar a) (j := 0) (by simp [substIter, hσ])
+                  (k + 1) (Nat.zero_le _)
+                exact absurd (hk.symm.trans hfix) (Ne.symm hpn)
+              · -- the restatement under `?b` is there: else the search would take it
+                have hb : Constraint.frPremise (.metaVar b) u ∈ readCtx l.ctx := by
+                  refine Classical.byContradiction fun hb => ?_
+                  have hsplit := (mem_collisionMoves_of_pendingFresh (next := l.next)
+                    (sub := D.eagerSubstitution) hs hp).2 a b u (hmem _ _ hfp hres) hσ hab hb
+                  obtain ⟨cs, hc⟩ := collisionCases_splitEq (refs := refs) (D := D)
+                    (next := l.next) ho hopen hab hσ hfp hb
+                  exact acceptedMoves_ne_nil_of_collision hsplit hc hm
+                refine ih _ u hb ?_ ?_
+                · rw [← hres, resolveN_metaVar_step (ctxDefs_acyclic _ _) a, hσ]
+                · rw [← hk]
+                  simp [substIter, hσ]
+          | _ =>
+              exact absurd ⟨_, u, hfp, hres, hpn, fun a' ha' b' => by
+                cases ha'; rw [hσ]; nofun⟩ hun
+      | _ => exact absurd ⟨_, u, hfp, hres, hpn, fun a' ha' => by cases ha'⟩ hun
+
+/-- **Two steps of the check that take one fresh name are of two classes**: the check keeps one
+step for each class (`View.distinctSteps_spec`), and the two entries are of two of them. -/
+theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next = some (.freshTwice n s t)) (hst : s ≠ t) :
+    classRep (slotClasses (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++
+        readCtx ctx)) s.val ≠
+      classRep (slotClasses (instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++
+        readCtx ctx)) t.val := by
+  have h := supplyFailure_of_firstFailure h rfl
+  unfold supplyFailure at h
+  simp only [Option.orElse_eq_or, Option.or_eq_some_iff, Option.map_eq_some_iff] at h
+  rcases h with ⟨_, -, hf⟩ | ⟨-, h⟩
+  · cases hf
+  obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hcf
+  split at hcf
+  swap
+  · cases hcf
+  simp only [Option.some.injEq, Failure.freshTwice.injEq] at hcf
+  obtain ⟨-, rfl, rfl⟩ := hcf
+  obtain ⟨-, -, hcl⟩ := View.distinctSteps_spec (registry := registry)
+    (ctx := instanceEquations registry (readCtx ctx) (cert.withNodes ctx) ++ readCtx ctx)
+    (cert := cert.withNodes ctx)
+  -- an entry of either list is at the slot of a step the check keeps
+  have hslot : ∀ z u, (z, u) ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).taken ∨
+      (z, u) ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap
+        (fun x => match x with
+          | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+              ((View.of registry (instanceEquations registry (readCtx ctx)
+                (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).conclusions R n).filterMap
+                fun F => match F with
+                  | .Fr t => some (t, s)
+                  | _ => none) →
+      ∃ e ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).distinctSteps, e.1 = u := by
+    intro z u hzu
+    rcases hzu with hzu | hzu
+    · unfold View.taken at hzu
+      obtain ⟨⟨s', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+      cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+      exact ⟨_, he, hF.2⟩
+    · obtain ⟨⟨s', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      dsimp only at hz
+      split at hz
+      · cases hz
+      · obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+        cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+        exact ⟨_, he, hF.2⟩
+  have hboth : ∃ e₁ ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).distinctSteps, e₁.1 = s₁ ∧
+      ∃ e₂ ∈ (View.of registry (instanceEquations registry (readCtx ctx)
+        (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)).distinctSteps, e₂.1 = s₂ := by
+    rcases List.mem_append.mp hp with hp | hp
+    · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨e₁, he₁, rfl⟩ := hslot _ _ (.inl h₁)
+      obtain ⟨e₂, he₂, rfl⟩ := hslot _ _ (.inl h₂)
+      exact ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩
+    · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨e₁, he₁, rfl⟩ := hslot _ _ (.inr h₁)
+      obtain ⟨e₂, he₂, rfl⟩ := hslot _ _ (.inr h₂)
+      exact ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩
+  obtain ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩ := hboth
+  intro hcls
+  exact hst (congrArg (·.1) (List.inj_on_of_nodup_map hcl he₁ he₂ hcls))
+
+/-- **A node that takes the fresh name `n` at `#s`**, after the leaf's definitions. -/
+def TakesAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Sig.GTermPattern)
+    (s : TimeMetaId) : Prop :=
+  ∃ ns, Constraint.node s ns ∈ ctx ∧
+    n ∈ ns.freshTaken.map (resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1))
+
+/-- **A fresh name that nodes of two classes take has a move**, under a structural carrier with
+the open-comparison gate, where the leaf records no consumption of it under a pattern the search
+does not restate: the leaf then records the name, as it resolves, at both slots
+(`frPremise_of_resolved`), and the search takes `freshUnique` on it
+(`collisionCases_freshUnique`). -/
+theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (hs : registry.theory.constructorStructural = true) (hfr : registry.frFromFreshB = true)
+    (ho : registry.theory.openSubst = true) (hopen : leafCloses registry l.ctx = false)
+    (hcert : cert.nodes = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.freshTwice n s t))
+    (hst : s ≠ t) (hns : TakesAt registry l.ctx n s) (hnt : TakesAt registry l.ctx n t)
+    (hun : ¬UnrestatedFresh registry l.ctx n) : HasMove registry refs D l := by
+  intro hm
+  have hread := instanceEquations_eq_nil hm hcert (cert := cert)
+  have hcls := freshTwice_classes hff hst
+  rw [hread, List.nil_append] at hcls
+  -- the consumptions the two nodes record
+  have hcons : ∀ u, TakesAt registry l.ctx n u → ∃ p, Constraint.frPremise p u ∈ readCtx l.ctx ∧
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n := by
+    rintro u ⟨nu, hnu, hn⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hn
+    refine ⟨p, mem_readCtx_of_record hnu ?_, rfl⟩
+    obtain ⟨F, hF, hFp⟩ := List.mem_filterMap.mp hp
+    cases F <;> simp only [Option.some.injEq, reduceCtorEq] at hFp
+    subst hFp
+    refine List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_flatMap.mpr
+      ⟨_, List.mem_map.mpr ⟨_, hF, rfl⟩, ?_⟩))
+    simp [Node.recordPremise, GFactPattern.subst]
+  obtain ⟨ps, hps, hrs⟩ := hcons s hns
+  obtain ⟨pt, hpt, hrt⟩ := hcons t hnt
+  -- the two slots are apart, so the name is pending
+  have hapart : ∀ x y, Constraint.formula (.atom true (.tEq x y)) ∈ readCtx l.ctx →
+      classRep (slotClasses (readCtx l.ctx)) x.val =
+        classRep (slotClasses (readCtx l.ctx)) y.val := fun _ _ h => classRep_eq_of_tEq h
+  obtain ⟨members, hp, hmem⟩ := mem_pendingFresh (registry := registry) hps hpt
+    (hrs.trans hrt.symm) hst (fun h => hcls (hapart _ _ h))
+    (fun h => hcls (hapart _ _ h).symm)
+  rw [hrs] at hp hmem
+  -- the leaf records the name, as it resolves, at both slots
+  have hfix := frPremise_of_resolved hs ho hopen hm hp hmem hun
+    (ctxDefs registry.theory (readCtx l.ctx)).length
+  have hs' := hfix ps s hps hrs
+    (by rw [← resolveN_eq_substIter_length (ctxDefs_acyclic _ _)]; exact hrs)
+  have ht' := hfix pt t hpt hrt
+    (by rw [← resolveN_eq_substIter_length (ctxDefs_acyclic _ _)]; exact hrt)
+  obtain ⟨cs, hc⟩ := collisionCases_freshUnique (refs := refs) (D := D) (next := l.next) hfr
+    hs' ht' hst hcls
+  exact acceptedMoves_ne_nil_of_collision
+    (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp).1
+    hc hm
 
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
@@ -3587,12 +4068,21 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   freshTwiceOneStep : ∀ l n s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.freshTwice n s s) →
     (∃ R, Constraint.ruleAt R s ∈ l.ctx) → HasMove registry refs D l
-  /-- TODO (completeness gap): **a fresh name two steps take, or two generate, has a move**: the
-  eager collision `freshUnique` (`collisionMoves`, before any other move), which the checker
-  accepts when two slots consume `Fr n`.  No model is known where it fails.  Discharged by the
-  collision's acceptance with progress. -/
+  /-- TODO (completeness gap): **a fresh name two steps take, or two generate, has a move, where
+  a step is no node taking it, the carrier does not compare open terms, or the leaf records a
+  consumption of it under a pattern the search does not restate**.  Where nodes of two classes
+  take it, the eager `freshUnique` identifies them, under a structural carrier with the
+  open-comparison gate (`hasMove_of_freshTwice`): the checker reads the consumptions recorded
+  under the name, and the search restates one recorded under a metavariable the definitions
+  rename (`splitEq`), which it takes where the case `?a ≠ ?b` closes, by `openContra`.  Left: a
+  step recorded loosely, two steps that generate the name (no move identifies two `fr`), a
+  carrier without the gate, and a consumption under a metavariable defined as a term
+  (`UnrestatedFresh`).  No model is known where it fails.  Discharged by a move for each of
+  those, or invariants of `SearchReachable` that exclude them. -/
   freshTwice : ∀ l n s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.freshTwice n s t) → s ≠ t →
+    (¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+      registry.theory.openSubst = false ∨ UnrestatedFresh registry l.ctx n) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step, none of whose instance's it is,
   has a move**: `instanceEq s s` or `solveAction` (`stepActionMoves`, tried where nothing else
@@ -3735,7 +4225,9 @@ criteria's forbidden patterns, and a pending merge, eager split or ordering has 
 that differ after the definitions and not only modulo the theory (`hasMove_of_twoInstances`);
 and a sort condition the leaf records and does not meet is closed, where a closer judges its
 term (`leafCloses_of_sort`), and so is a node that takes one fresh name at two of its premises
-(`freshTwiceClash_of_freshTwice`).  Every other case is a gap of `ProgressGaps`. -/
+(`freshTwiceClash_of_freshTwice`); and nodes of two classes that take one fresh name have a move,
+under the open-comparison gate (`hasMove_of_freshTwice`).  Every other case is a gap of
+`ProgressGaps`. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
@@ -3824,7 +4316,13 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inr (.inr
             (freshTwiceClash_of_freshTwice hfr (certificateOf_nodes hcert) hm hff
               fun R h => hloose ⟨R, h⟩))))))) hm
-      · exact gaps.freshTwice l n s t ho hf hst
+      · by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+            registry.theory.openSubst = false ∨ UnrestatedFresh registry l.ctx n
+        · exact gaps.freshTwice l n s t ho hf hst hres
+        · simp only [not_or, Bool.not_eq_false] at hres
+          obtain ⟨h₁, h₂, h₃, h₄⟩ := hres
+          exact hasMove_of_freshTwice scope.structural hfr h₃ hlc (certificateOf_nodes hcert) hff
+            hst (Classical.not_not.mp h₁) (Classical.not_not.mp h₂) h₄
   | foreignAction A s => exact gaps.foreignAction l A s ho hf
   | actionWithoutStep A s =>
       by_cases ht : D.table = []
