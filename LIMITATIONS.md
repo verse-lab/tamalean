@@ -2342,7 +2342,7 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (9 and 32). The first statement also takes a requirement of the
+counts (9 and 31). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
@@ -2358,7 +2358,9 @@ equality of two slots of one class, a slot between two that no step lies
 between, a negated ordering the context refutes, and orderings the layout's
 depth-first order does not follow, which have a cycle, are closed; two rules at
 one class of slots that the leaf records as nodes have a move (`nodeEq`, from
-the eager collision moves); no condition fails for the lack of a certificate;
+the eager collision moves), and so have a negated ordering the leaf leaves
+undecided (its split) and, without a source table, an action at a slot
+without a step (its origin; `ProgressMoves.lean`); no condition fails for the lack of a certificate;
 and no fact is solved only by a case without a derivation, every case of the
 certificate having one where the sources are exact. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
@@ -2390,7 +2392,6 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
 | `twoRulesLoose` | a move where one of the two steps is recorded loosely (two nodes: `nodeEq`, proved) | no model known |
 | `twoInstances` | a move: the eager `nodeEq` | no model known |
-| `notBefore` | a move for an undecided negated ordering: its split | no model known |
 | `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
@@ -2398,7 +2399,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `freshTwiceOneStep` | closed by `freshTwiceClash` | no model known |
 | `freshTwice` | a move: the eager `freshUnique` | no model known |
 | `foreignAction` | a move: `instanceEq` or `solveAction` | no model known |
-| `actionWithoutStep` | a move: the action's origin | no model known |
+| `actionWithoutStep` | a move with a source table (without one: the action's origin, proved) | no model known |
 | `negatedLogged` | a move or a closer, at a slot without a step | no model known |
 | `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded | no model known |
 | `unexplained` | a chase of a `KU` (past the bounds deferred), accepted with progress | no model known |
