@@ -113,6 +113,16 @@ private def twoRules : Ctx S := [.ruleAt registerPsk ⟨0⟩, .ruleAt revealPsk 
 #guard failure twoRules matches some (.twoRules ..)
 #guard !leafCloses registry twoRules
 
+/-- The same two steps as nodes, as the reductions that introduce a step record it: the search
+closes the leaf by `nodeEq`, which the checker accepts with no case, two nodes of one step with
+two rules (`nodeEqMove?`). -/
+private def twoRuleNodes : Ctx S :=
+  matchedRuleBody registerPsk [] 0 ⟨0⟩ ++ matchedRuleBody revealPsk [] 3 ⟨1⟩ ++ [eqI 0 2, eqI 1 2]
+
+#guard failure twoRuleNodes matches some (.twoRules ..)
+#guard !leafCloses registry twoRuleNodes
+#guard acceptedMoves registry [] D twoRuleNodes {} matches [(.nodeEq ⟨0⟩ ⟨1⟩, [])]
+
 /-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
 and `b`: the two instances cannot agree in their second parameter. -/
 private def twoInstances : Certificate S :=

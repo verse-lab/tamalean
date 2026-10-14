@@ -363,6 +363,7 @@ display only: nothing is proved about it, and it decides no move. -/
 search would try them; none for a failure a closer answers, or nothing does. -/
 def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .equation l r => [.decomposeTermEq l r, .variants l r, .variants r l]
+  | .twoRules _ _ s t => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .twoInstances _ s t => if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
   | .notBefore i j => [.splitNotBefore i j]
   | .unsupplied F s =>
@@ -789,8 +790,9 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
       a rule's patterns a fact is"
   | .twoRules _ _ s t =>
       if (readCtx ctx).contains (Constraint.eqIdx s t) then none
-      else some "a known gap: the closer for two rules at one step reads a single equality of \
-        slots, and these two are identified through a third"
+      else some "a known gap: one of the two steps is recorded loosely (a source case's \
+        construction step), where `nodeEq` reads nodes, and the closer for two rules at one step \
+        reads a single equality of slots, and these two are identified through a third"
   | .freshTwice _ s t =>
       if s == t then some "the closer for a step that takes one fresh name twice \
         (`freshTwiceClash`) reads the step's node, and the registry's evidence that only `fr` \

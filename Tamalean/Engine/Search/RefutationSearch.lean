@@ -2859,24 +2859,26 @@ def instanceEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   | none => none
 
 /-- `nodeEq s t`, when the nodes the context `ctx` records at `s` and at `t` (`nodePairs`) have
-one rule, and their equations parameter by parameter (`Node.paramEquations`) include one the
-context does not have yet (`equated`, under the definitions `defs` of its expansion).  Two nodes
-with two rules are left to the closers. -/
+two rules, which the checker closes with no case (a step fires one rule), or have one rule and
+their equations parameter by parameter (`Node.paramEquations`) include one the context does not
+have yet (`equated`, under the definitions `defs` of its expansion).  The closers read two rules
+at one slot, or at two slots of one equality, and not at two slots a third identifies. -/
 def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
     Option (Reduction Sig) :=
   match nodePairs ctx s t with
   | [] => none
   | ps =>
-      if ps.all (fun p => decide (p.1.rule = p.2.rule)) &&
+      if !ps.all (fun p => decide (p.1.rule = p.2.rule)) ||
           ps.any fun p => (p.1.paramEquations p.2).any fun (a, b) =>
             !equated registry defs (defs.length + 1) a b
       then some (.nodeEq s t) else none
 
 /-- **The instance moves**: for the rule instances of one step (`identifiedInstances`) that the
 context does not equate yet, `nodeEq s t` where it records them as nodes (`nodeEqMove?`), which
-equates them parameter by parameter, and `instanceEq s t` where it records one of them loosely,
-which equates their premises, actions and conclusions. -/
+equates them parameter by parameter, or closes the branch where their rules differ, and
+`instanceEq s t` where it records one of them loosely, which equates their premises, actions and
+conclusions. -/
 def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let rc := readCtx ctx
   match identifiedInstances rc with
@@ -2919,8 +2921,9 @@ and that is not yet restated under `?b` (one definition at a time, so that the e
 split adds is one the context has).  Then the collisions through a linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
 steps the context identifies (`identifiedConclusions`), unless its definitions already equate
-their arguments.  Then `nodeEq` on two nodes of one step, or `instanceEq` on two rule instances
-of one step recorded loosely, for what the recorded conclusions leave apart (`instanceEqMoves`).
+their arguments.  Then `nodeEq` on two nodes of one step, which closes the branch where their
+rules differ, or `instanceEq` on two rule instances of one step recorded loosely, for what the
+recorded conclusions leave apart (`instanceEqMoves`).
 Last, edge uniqueness (`edgeUniqueMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
