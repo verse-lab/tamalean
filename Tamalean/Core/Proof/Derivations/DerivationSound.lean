@@ -1881,6 +1881,95 @@ theorem GRuleRegistry.resolveSources_exact (registry : GRuleRegistry Sig) :
       · exact registry.resolveSources_exact
           (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
 
+/-! ## Sources that record their attacker steps -/
+
+/-- **A case records the attacker steps of its derivation** of the queried fact `F`, in the
+context it adds (`FactSourceCase.added`):
+
+* an extraction (`extract`, `extractLift`), from its first ingredient `Out o`, records the `KD`
+  of every term its path passes through as a conclusion of a step before the query
+  (`pathSteps o path ⊆ concluded`): the receipt and each deconstruction step.  The lift's steps,
+  a pair's projections, are not recorded: which it takes depends on the instance;
+* a construction of `KU(f(args))` records its step (`built`): the rule `ku_f`, which logs the
+  query's `KU`;
+* a lift records nothing: its steps depend on the instance;
+* an extraction modulo the equations records nothing it could: the terms its path passes through
+  are no arguments of one another;
+* a case without a derivation has no steps to record.
+
+So the merges and the ordering of deconstruction before construction, which read recorded
+conclusions, logged `KU` and the rules at the slots, see the steps of the derivation as the
+steps of the leaf. -/
+def FactSourceCase.RecordsSteps (F : GFactPattern Sig) (c : FactSourceCase Sig) : Prop :=
+  match c.derivation, c.ingredientFacts, F with
+  | some (.extract path), .Out o :: _, _ => ∀ G ∈ pathSteps o path, G ∈ c.concluded
+  | some (.extractLift path), .Out o :: _, _ => ∀ G ∈ pathSteps o path, G ∈ c.concluded
+  | some .construct, _, .KU (.func f args) =>
+      c.built = some (AttackerRules.kuApplyLawful Sig f, .func f args)
+  | some .lift, _, _ => True
+  | none, _, _ => True
+  | _, _, _ => False
+
+/-- **A refined source query records its steps**: every case it returns, from any supply, records
+the attacker steps of its derivation (`FactSourceCase.RecordsSteps`). -/
+def RefinedSources.RecordsSteps {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (R : RefinedSources registry F) : Prop :=
+  ∀ (next : Supply) (ctx : Ctx Sig) (cases : List (FactSourceCase Sig)),
+    R.alternatives next ctx = some cases → ∀ c ∈ cases, c.RecordsSteps F
+
+/-- **A source set records its steps** when its refinement, if any, does: a step of one of its
+rules is a step of the leaf. -/
+def Sources.RecordsSteps {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+    (S : Sources registry F) : Prop :=
+  ∀ R ∈ S.refined, R.RecordsSteps
+
+/-- **A source-refinement schema records its steps** when the source set it gives for every
+matcher substitution does. -/
+def SourceRefinement.RecordsSteps {registry : GRuleRegistry Sig} (r : SourceRefinement registry) :
+    Prop :=
+  ∀ σ, (r.sourcesFor σ).RecordsSteps
+
+/-- The raw sources record their steps: they have no refinement. -/
+theorem GRuleRegistry.rawSources_recordsSteps (registry : GRuleRegistry Sig)
+    (F : GFactPattern Sig) : (registry.rawSources F).RecordsSteps :=
+  fun _ h => nomatch h
+
+/-- **The raw sources, refined under a condition, record their steps** when the refinement
+does. -/
+theorem GRuleRegistry.rawSources_dite_recordsSteps (registry : GRuleRegistry Sig)
+    (F : GFactPattern Sig) {c : Prop} [Decidable c] {R : c → RefinedSources registry F}
+    (hR : ∀ h, (R h).RecordsSteps) :
+    (if h : c then ({ registry.rawSources F with refined := some (R h) } : Sources registry F)
+      else registry.rawSources F).RecordsSteps := by
+  by_cases h : c
+  · rw [dite_eq_left h]
+    exact fun _ hm => Option.some.inj hm ▸ hR h
+  · rw [dite_eq_right h]
+    exact registry.rawSources_recordsSteps F
+
+/-- **Sources that record their attacker steps**, found by instance search: every refinement of
+`refs` records the steps of the derivation each of its cases stands for
+(`SourceRefinement.RecordsSteps`).  It is a requirement on a model's sources that the statement
+that a solved leaf yields an attack takes (`SearchReachable.attack_of_solved`): the solved
+check's conditions on the merges and on the ordering of deconstruction before construction read
+the leaf, and a derivation whose steps the leaf does not record could conclude a `KD` that the
+leaf's construction of the same message comes after.  The instances below cover the empty list
+and appends, and the frontend registers one for the sources it derives
+(`RegistrySources.derivedDefaultSourcesStructural_recordsSteps`), next to `ExactSources`: a
+model proves nothing for it. -/
+class StepRecordingSources {registry : GRuleRegistry Sig}
+    (refs : List (SourceRefinement registry)) : Prop where
+  recorded : ∀ r ∈ refs, r.RecordsSteps
+
+instance StepRecordingSources.nil {registry : GRuleRegistry Sig} :
+    StepRecordingSources ([] : List (SourceRefinement registry)) :=
+  ⟨fun _ h => nomatch h⟩
+
+instance StepRecordingSources.append {registry : GRuleRegistry Sig}
+    {refs refs' : List (SourceRefinement registry)} [h : StepRecordingSources refs]
+    [h' : StepRecordingSources refs'] : StepRecordingSources (refs ++ refs') :=
+  ⟨fun r hr => (List.mem_append.mp hr).elim (h.recorded r) (h'.recorded r)⟩
+
 /-! ## The built-in criteria -/
 
 /-- **A derivation run under the built-in criteria meets their criteria on single steps**: with

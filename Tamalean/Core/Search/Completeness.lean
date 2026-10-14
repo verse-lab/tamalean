@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Engine.Search.Reachable
 
@@ -57,6 +58,15 @@ mention `KU`.  Those two are not stated in Lean: the seed `ctx₀`, the context 
 from, is built by the tactic in `MetaM` (`enterSeed`), and the statements take it as it is, with
 the lemmas seeded into it (`lemmas`) and the lemma `φ` whose negation it is.  The gaps that depend
 on the sources or on the lemma say so.
+
+**The sources record their attacker steps** (`StepRecordingSources`): every case of a source
+records the steps of the derivation it stands for in the context it adds, the `KD` an
+extraction's steps conclude and the rule of a construction (`FactSourceCase.RecordsSteps`).
+`SearchReachable.attack_of_solved` takes it of the model's sources, as a requirement and not as a
+gap: it is decided per model, as the sources' certificates are (the frontend registers it for
+the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`), and without it a
+leaf that records a derivation as state facts only can hide from the solved check a message the
+attacker deconstructs and builds again.
 
 **Outside the two statements.**  TODO (completeness gap): **the driver follows
 `SearchReachable`**.  That `goGreedyMin`, with `acceptedMoves` nonempty at a leaf it does not
@@ -640,6 +650,40 @@ theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData
 
 end Tamalean.Core.Refutation.SolvedForm
 
+/-! ## The criteria on a witness, on single steps and between steps -/
+
+namespace Tamalean.Core.Witness
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **The built-in criteria on single steps, decided on a witness** (the first two conjuncts of
+`nonRedundantB`): no `coerce` of an application of a transparent head, and, under fresh names,
+no `KD` of a term without a fresh name. -/
+def stepLocalB (registry : GRuleRegistry Sig) (D : Refutation.Checker.CriteriaData Sig)
+    (w : List (StepD Sig)) : Bool :=
+  let vs := views registry w
+  vs.all (noTransparentCoerceB D.transparent) && (!D.freshNames || vs.all kdHasFreshNameB)
+
+/-- **The built-in criteria between two steps, decided on a witness** (the last three conjuncts
+of `nonRedundantB`): no `KU` and no `KD` fact derived twice, and deconstruction before
+construction. -/
+def betweenStepsB (registry : GRuleRegistry Sig) (D : Refutation.Checker.CriteriaData Sig)
+    (w : List (StepD Sig)) : Bool :=
+  let vs := views registry w
+  (!D.kuUnique || pairwiseOrderedB (mergedPairB isKUFact) vs) &&
+    (!D.kdUnique || pairwiseOrderedB (mergedPairB isKDFact) vs) &&
+    (!D.kdBeforeKu || pairwiseOrderedB (deconstructionFirstPairB D.transparent) vs)
+
+/-- The built-in criteria on a witness are those on single steps and those between steps. -/
+theorem nonRedundantB_eq (registry : GRuleRegistry Sig) (D : Refutation.Checker.CriteriaData Sig)
+    (w : List (StepD Sig)) :
+    nonRedundantB registry D w = (stepLocalB registry D w && betweenStepsB registry D w) := by
+  simp only [nonRedundantB, stepLocalB, betweenStepsB, Bool.and_assoc]
+
+end Tamalean.Core.Witness
+
 /-! ## The fragment, and the leaves the statements are about -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -733,9 +777,10 @@ def BuiltFromSolved (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 /-- **The gaps between a solved leaf and an attack**, for the search from `ctx₀` on a model of
 the fragment (`scope`), with the seeded lemmas `lemmas`, refuting the lemma `φ` (`ctx₀` is the
 seed of its negation).  Each field is a check of the trace the construction builds from a solved
-leaf, on that trace: the five checks `Builtin.realized_of_realizesB` composes, the
-realization's split by the kind of constraint, and the witness evaluator on the lemma's
-negation.  Each is a gap, to be proved and removed. -/
+leaf, on that trace: the five checks `Builtin.realized_of_realizesB` composes (the criteria's
+split into those on single steps and those between steps), the realization's split by the kind
+of constraint, and the witness evaluator on the lemma's negation.  Each is a gap, to be proved
+and removed. -/
 structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig)
     (φ : TraceFormula Sig) {heads : List (TransparentHead registry)}
@@ -755,17 +800,32 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   model is known where it fails.  Discharged by an invariant of the construction. -/
   freshUnique : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     freshUniqueB (labelsD registry w) = true
-  /-- TODO (completeness gap): **the built-in criteria keep the built trace**
-  (`Witness.nonRedundantB`).  The solved check's conditions on pairing, fresh names, the merges
-  and deconstruction before construction are about the leaf's constraints; the steps a source
-  case's derivation adds are not among them.  Fails today: MinimalPSK's nonce secrecy without
-  its escape (leaves 4 and 6) and the negation of `executable` (leaves 2 and 4), where the
-  derivation builds a ciphertext the attacker received before
-  (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a condition on the derivations'
-  steps against the leaf's, and a proof that the criteria hold across derivations (within one,
-  `Derivation.Run.stepLocal_builtin`). -/
-  nonRedundant : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    nonRedundantB registry D w = true
+  /-- TODO (completeness gap): **the built trace meets the built-in criteria on single steps**
+  (`Witness.stepLocalB`): no `coerce` of an application of a transparent head, and, under fresh
+  names, no `KD` of a term without a fresh name.  A step of a derivation run meets them
+  (`Derivation.Run.stepLocal_builtin`); a step of the leaf meets the solved check's conditions
+  on pairing and on fresh names; the construction's own steps (`pub`, `fr`, `gen_fresh`, a
+  construction rule, `isend`) neither coerce nor conclude `KD`.  No model is known where it
+  fails.  Discharged by a characterization of the construction's steps (each is a step of the
+  leaf, of a derivation run, or one of its own), with those facts. -/
+  stepLocal : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    stepLocalB registry D w = true
+  /-- TODO (completeness gap): **the built trace meets the merges and deconstruction before
+  construction between its steps** (`Witness.betweenStepsB`), where the sources record the attacker
+  steps of their derivations (`StepRecordingSources`).  Within one derivation run they hold: each
+  step derives a fact new to the knowledge the construction threads (`Derivation.Run.mergedKU`,
+  `mergedKD`, `kd_after_ku`).  Across derivations and the leaf's steps, the solved check's
+  conditions on the merges and on the ordering read the steps the sources record: two recorded
+  conclusions of one `KD` are one step (`kdUnique`), and a logged `KU` after a recorded `KD` is
+  a `coerce` (`kdBeforeKu`), which closes a recorded construction (two rules at one step).
+  Failed on MinimalPSK's nonce secrecy without its escape and the negation of `executable`
+  while the sources recorded a derivation as state facts only (the attacker decrypts the
+  initiator's message and builds it again for the responder); no model is known where it fails
+  since (`Tamalean/Test/Search/SolvedCheck.lean`).  A lift's steps (a pair's projections) are not
+  recorded: which it takes depends on the instance.  Discharged by an invariant of the
+  construction's knowledge across the assembly, with those conditions. -/
+  pairwise : StepRecordingSources refs → ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    betweenStepsB registry D w = true
   /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
   built trace** (`providersB`).  The construction picks them greedily (`SolvedForm.providersD`),
   the leaf's edges first.  No model is known where it fails.  Discharged by a proof that the
@@ -824,8 +884,9 @@ passes the witness check against `φ`'s negation and the built-in criteria, the 
 kernel evaluates before `certify` reports an attack; and it is a valid trace the criteria keep
 that realizes the leaf (`Builtin.realized_of_realizesB`).
 
-Proved from the gaps of `SolvedGaps`, each a check of the built trace, and the fragment
-(`SolvedCheckFragment`); that the construction runs on a solved leaf is proved
+Proved from the gaps of `SolvedGaps`, each a check of the built trace, the fragment
+(`SolvedCheckFragment`), and the requirement that the model's sources record their attacker
+steps (`StepRecordingSources`); that the construction runs on a solved leaf is proved
 (`SolvedForm.built_of_leafFailure`). -/
 theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
@@ -833,6 +894,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
+    (hrecord : StepRecordingSources refs)
     (gaps : SolvedGaps registry refs D lemmas ctx₀ φ scope)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false)
@@ -847,7 +909,9 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     ⟨⟨hl, hopen⟩, hsolved, hbr⟩
   have hreplay := gaps.replays l w rz hB
   have hfresh := gaps.freshUnique l w rz hB
-  have hn := gaps.nonRedundant l w rz hB
+  have hn : nonRedundantB registry D w = true := by
+    rw [nonRedundantB_eq, gaps.stepLocal l w rz hB, gaps.pairwise hrecord l w rz hB]
+    rfl
   have hreal : realizesB registry w rz.tv rz.iv rz.π l.ctx = true :=
     List.all_eq_true.mpr fun c hc => by
       cases c with
@@ -868,12 +932,13 @@ theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
+    (hrecord : StepRecordingSources refs)
     (gaps : SolvedGaps registry refs D lemmas ctx₀ φ scope)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false)
     (hsolved : leafFailure registry refs D lemmas l = none) :
     ¬ φ.HoldsNonRedundant registry (Builtin.criteria registry heads fresh order) := by
-  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved scope gaps hopen hsolved
+  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved scope hrecord gaps hopen hsolved
   simp only [Bool.and_eq_true] at hc
   exact Witness.not_holdsNonRedundant_of_check hc.1
     (Builtin.nonRedundant_of_nonRedundantB scope.transparent scope.kuUnique scope.kdUnique
@@ -1000,8 +1065,9 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     before (readCtx l.ctx) i j = false → HasMove registry refs D l
   /-- TODO (completeness gap): **every step of a search leaf has an instance of a rule of the
   registry**: every step a reduction adds is a node, whose instance the certificate takes
-  (`Certificate.withNodes`), of a rule the registry has.  Believed true.  Discharged by an
-  invariant of `SearchReachable`. -/
+  (`Certificate.withNodes`), of a rule the registry has, but the construction step a source case
+  records (`FactSourceCase.built`), whose instance the `KU` it logs gives (`nodeByActions`).
+  Believed true.  Discharged by an invariant of `SearchReachable`. -/
   noInstance : ∀ l R s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ some (.noInstance R s)
   /-- TODO (completeness gap): **every premise, conclusion and state fact a search leaf records
