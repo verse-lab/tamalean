@@ -1900,18 +1900,35 @@ context it adds (`FactSourceCase.added`):
   are no arguments of one another;
 * a case without a derivation has no steps to record.
 
-So the merges and the ordering of deconstruction before construction, which read recorded
-conclusions, logged `KU` and the rules at the slots, see the steps of the derivation as the
-steps of the leaf. -/
+A case records no building step but a construction's (`built` is `none` otherwise): the steps a
+leaf records loosely, without a node, are then the attacker's constructions
+(`Search.LooseSteps`).  So the merges and the ordering of deconstruction before construction,
+which read recorded conclusions, logged `KU` and the rules at the slots, see the steps of the
+derivation as the steps of the leaf. -/
 def FactSourceCase.RecordsSteps (F : GFactPattern Sig) (c : FactSourceCase Sig) : Prop :=
   match c.derivation, c.ingredientFacts, F with
-  | some (.extract path), .Out o :: _, _ => ∀ G ∈ pathSteps o path, G ∈ c.concluded
-  | some (.extractLift path), .Out o :: _, _ => ∀ G ∈ pathSteps o path, G ∈ c.concluded
+  | some (.extract path), .Out o :: _, _ =>
+      (∀ G ∈ pathSteps o path, G ∈ c.concluded) ∧ c.built = none
+  | some (.extractLift path), .Out o :: _, _ =>
+      (∀ G ∈ pathSteps o path, G ∈ c.concluded) ∧ c.built = none
   | some .construct, _, .KU (.func f args) =>
       c.built = some (AttackerRules.kuApplyLawful Sig f, .func f args)
-  | some .lift, _, _ => True
-  | none, _, _ => True
+  | some .lift, _, _ => c.built = none
+  | none, _, _ => c.built = none
   | _, _, _ => False
+
+/-- **The building step a case that records its steps records is a construction**: the rule
+`ku_f` of a symbol `f`. -/
+theorem FactSourceCase.RecordsSteps.built_construction {F : GFactPattern Sig}
+    {c : FactSourceCase Sig} (h : c.RecordsSteps F) :
+    ∀ b ∈ c.built, ∃ f, b.1 = AttackerRules.kuApplyLawful Sig f := by
+  intro b hb
+  unfold FactSourceCase.RecordsSteps at h
+  split at h <;> first
+    | (rw [h.2] at hb; cases hb)
+    | (rw [h] at hb; cases hb; exact ⟨_, rfl⟩)
+    | (rw [h] at hb; cases hb)
+    | exact h.elim
 
 /-- **A refined source query records its steps**: every case it returns, from any supply, records
 the attacker steps of its derivation (`FactSourceCase.RecordsSteps`). -/
@@ -1949,6 +1966,28 @@ theorem GRuleRegistry.rawSources_dite_recordsSteps (registry : GRuleRegistry Sig
     exact fun _ hm => Option.some.inj hm ▸ hR h
   · rw [dite_eq_right h]
     exact registry.rawSources_recordsSteps F
+
+/-- **The source set a list that records its steps resolves a query to records its steps**: the
+first schema that matches gives it, and the raw sources record theirs. -/
+theorem GRuleRegistry.resolveSources_recordsSteps (registry : GRuleRegistry Sig) :
+    ∀ {refs : List (SourceRefinement registry)}, (∀ r ∈ refs, r.RecordsSteps) →
+      ∀ F, (registry.resolveSources refs F).RecordsSteps
+  | [], _, F => registry.rawSources_recordsSteps F
+  | r :: rest, hrefs, F => by
+      have cast : ∀ {G : GFactPattern Sig} (heq : G = F) (S' : Sources registry G),
+          S'.RecordsSteps → (heq ▸ S' : Sources registry F).RecordsSteps := by
+        intro G heq S' hS'
+        subst heq
+        exact hS'
+      simp only [GRuleRegistry.resolveSources]
+      split
+      · rename_i sources h
+        unfold SourceRefinement.resolve? at h
+        split at h
+        · exact nomatch h
+        · exact Option.some.inj h ▸ cast _ _ (hrefs r (List.mem_cons_self ..) _)
+      · exact registry.resolveSources_recordsSteps
+          (fun r' hr' => hrefs r' (List.mem_cons_of_mem _ hr')) F
 
 /-- **Sources that record their attacker steps**, found by instance search: every refinement of
 `refs` records the steps of the derivation each of its cases stands for

@@ -205,7 +205,7 @@ theorem compoundKDCases_recordsSteps (registry : GRuleRegistry Sig)
       split at hq
       · cases hq
       · cases hq
-        exact fun _ hG => hG
+        exact ⟨fun _ hG => hG, rfl⟩
   | _ => simp at hc
 
 /-- Every case of `KU` of a constructor application records the steps of its derivation: the
@@ -239,12 +239,12 @@ theorem freshKDCases_recordsSteps (registry : GRuleRegistry Sig)
         · cases hq
           unfold FactSourceCase.RecordsSteps
           rcases hshape (rulePath (moveRules registry axioms) q.path) with h | h <;>
-            simp only [h] <;> exact fun _ hG => hG
+            simp only [h] <;> exact ⟨fun _ hG => hG, trivial⟩
         · cases hq
       · cases hq
         unfold FactSourceCase.RecordsSteps
         rcases hshape (rulePath (moveRules registry axioms) q.path) with h | h <;>
-          simp only [h] <;> exact fun _ hG => hG
+          simp only [h] <;> exact ⟨fun _ hG => hG, trivial⟩
   | _ => simp at hc
 
 /-! ## The refinements record their steps -/
@@ -344,7 +344,7 @@ theorem anchoredKUFlat_along_recordsSteps (registry : GRuleRegistry Sig)
   cases h'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
-  · exact fun _ hG => hG
+  · exact ⟨fun _ hG => hG, rfl⟩
   · rfl
 
 end Tamalean.Core.DerivedSources.Keyed
@@ -550,7 +550,7 @@ theorem anchoredKDRefined_recordsSteps (registry : GRuleRegistry Sig) (hstd : re
   cases h'
   simp only [anchoredKDCases, List.mem_singleton] at hc
   subst hc
-  exact fun _ hG => hG
+  exact ⟨fun _ hG => hG, rfl⟩
 
 section RecordsSteps
 
@@ -584,7 +584,7 @@ theorem derivedDefaultSources_recordsSteps (heads : List Sig.FunSym)
       cases h'
       simp only [anchoredKDCases, List.mem_singleton] at hc
       subst hc
-      exact fun _ hG => hG
+      exact ⟨fun _ hG => hG, rfl⟩
     · cases hfa
   · exact compoundKUSchemas_recordsSteps registry axioms ps hrules h.protocol h.decon h.payload
       h.keyedFlat hal h.posWF (registryAtomic registry) _ h.sub r hr
