@@ -59,23 +59,19 @@ private abbrev sentHc : TraceFormula S :=
 
 The model's derived sources are sound over every trace, so `KU(h('c'))` has two cases: the
 attacker received `h('c')` from the protocol, or built it.  The first is what the fresh-names
-criterion rules out, and the case names no `KD(h('c'))`, which the forbidden pattern `kdFresh`
-reads.  But the sending step has logged `KU(h('c'))` before it since its node was added (the
-exploitation of its premise), and the search solves that logging by the rules that log a `KU`
-(`solveAction`), as Tamarin solves a `KU` goal whose deconstruction the criteria forbid: the
-`coerce` reads `KD(h('c'))`, which `kdFresh` closes, `pub` and `gen_fresh` a name, and `ku_h`
-has `KU('c')` logged before it, against the negated consequent.  So `certify` proves the lemma
-with the derived sources. -/
+criterion rules out: the case records the step of its receipt, which concludes `KD(h('c'))`
+(`FactSourceCase.concluded`), and the forbidden pattern `kdFresh` reads it and closes the case.
+The second records the step of `ku_h`, which logs `KU(h('c'))` and has `KU('c')` logged before
+it, against the negated consequent.  So `certify` proves the lemma with the derived sources. -/
 
 theorem sent_hc_derived : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify
 
 /-- Its plan: the sending step (`solveAction`), the derived sources' cases of its `KU(h('c'))`
-(`producer`), one closed by solving the logging by the rules (`solveAction`), the other by
-`KU('c')` logged (`kuLog`). -/
+(`producer`), one closed by the forbidden pattern, the other by `KU('c')` logged (`kuLog`). -/
 example : ModuloTheory.HoldsNonRedundant registry sentHc := by
   refute_enter
-  guard_plan_exactly "solveAction" "producer" "solveAction" "kuLog"
+  guard_plan_exactly "solveAction" "producer" "kuLog"
   certify_leaf
 
 /-! ## The source -/
@@ -422,15 +418,15 @@ that violates the lemma's formula and passes the built-in redundancy criteria
 (`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if
 these are the model's criteria: they are unless the model has an equational builtin or criteria of
 its own
-attack trace (4 steps; ~n is a fresh name, $c a public name):
+attack trace (3 steps; ~n is a fresh name, $c a public name):
   0. pub: [] --[KU($c)]-> [KU($c)]
   1. ku_h: [KU($c)] --[KU(h($c))]-> [KU(h($c))]
-  2. Publish: [] --[]-> [Out(h($c))]
-  3. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
+  2. isend: [KU(h($c))] --[K(h($c))]-> [In(h($c))]
 -/
 #guard_msgs in
--- Without the registered source, the leaf's `KU(h('c'))` is explained by the derived sources'
--- case, that the attacker received it: the trace has the `Publish` that the case starts from.
+-- Without the registered source, the derived sources' case that the attacker received
+-- `h('c')` records the receipt's `KD(h('c'))`, which the fresh-names criterion closes: the leaf's
+-- `KU(h('c'))` is built, as with the registered source.
 example : ModuloTheory.HoldsNonRedundant registry neverSent := by
   certify
 

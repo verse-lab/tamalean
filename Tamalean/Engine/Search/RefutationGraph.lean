@@ -107,6 +107,9 @@ structure Node where
   actions : List String := []
   /-- Facts in the state at this slot (`factInState`) beyond the premise view. -/
   facts : List String := []
+  /-- Conclusions recorded at a slot without a rule: the steps a source case records
+  (`FactSourceCase.concluded`). -/
+  concluded : List String := []
   deriving Repr, Inhabited
 
 /-- The rendered graph: nodes in happens-before layers plus labelled edges and
@@ -129,6 +132,7 @@ private structure Raw where
   ruleAts : List (Nat × String × List String) := []
   prems : List (Nat × String) := []
   facts : List (Nat × String) := []
+  concls : List (Nat × String) := []
   acts : List (Nat × String) := []
   lts : List (Nat × Nat) := []
   eqs : List (Nat × Nat) := []
@@ -147,8 +151,9 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     | .frPremise n s => { r with prems := (s.val, s!"Fr({pr.pat n})") :: r.prems }
     | .factInState F s => { r with facts := (s.val, pr.fact F) :: r.facts }
     | .termCondition c => { r with notes := pr.cond c :: r.notes }
-    -- a step's conclusions are drawn from its rule; the records add nothing to the graph
-    | .conclusionAt _ _ => r
+    -- a step's conclusions are drawn from its rule; at a slot without one, they are the steps a
+    -- source case records, drawn as such
+    | .conclusionAt F s => { r with concls := (s.val, pr.fact F) :: r.concls }
     -- a chain is a path whose inner steps are not in the context: a note, as Tamarin prints it
     | .kdChain t c u s =>
       { r with notes :=
@@ -210,7 +215,7 @@ def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
   let r := collect pr ctx.expand
   let slots :=
     (r.ruleAts.map (·.1)) ++ (r.prems.map (·.1)) ++ (r.facts.map (·.1)) ++
-    (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
+    (r.concls.map (·.1)) ++ (r.acts.map (·.1)) ++ r.lts.map (·.1) ++ r.lts.map (·.2) ++
     r.eqs.map (·.1) ++ r.eqs.map (·.2) ++ r.nes.map (·.1) ++ r.nes.map (·.2)
   let gs := groupsOf slots.eraseDups r.eqs
   let nodes := gs.map fun g =>
@@ -223,7 +228,8 @@ def buildGraphWith (pr : Printer Sig) (ctx : Ctx Sig) : Graph :=
       premises := prems
       actions := lookupAll r.acts g
       -- the premise view usually re-lists the in-state fact; show only the rest
-      facts := facts.filter (fun f => !prems.contains f) : Node }
+      facts := facts.filter (fun f => !prems.contains f)
+      concluded := if ras.isEmpty then lookupAll r.concls g else [] : Node }
   let reps := nodes.map fun n => (n.slots.headD 0)
   let edgePairs := (r.lts.map fun (a, b) => (repOf gs a, repOf gs b)).eraseDups
     |>.filter fun (a, b) => a != b
@@ -295,6 +301,8 @@ def renderText (g : Graph) : String := Id.run do
         out := out ++ s!"    actions:  {String.intercalate ", " n.actions}\n"
       unless n.facts.isEmpty do
         out := out ++ s!"    in state: {String.intercalate ", " n.facts}\n"
+      unless n.concluded.isEmpty do
+        out := out ++ s!"    concludes: {String.intercalate ", " n.concluded}\n"
       for (a, b, labels) in g.edges do
         if a == rep then
           let lab := if labels.isEmpty then "" else s!"  [{String.intercalate ", " labels}]"

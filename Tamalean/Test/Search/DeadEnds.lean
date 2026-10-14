@@ -248,19 +248,19 @@ path from the goal (21 steps):
   6. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
   7. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
   8. `chase KU 1` — case-split the sources of KU(senc(pair($1, ~?2), ~?6)) → case 1 of 2: Out(senc(pair($1, ~?2), ~?6)) at #13
-  9. `chase Out` — case-split the sources of Out(senc(pair($1, ~?2), ~?6)) → case 2 of 2: i1Send at #14
-  10. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #18
-  11. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #20
-  12. `collide 6` — the two consumers of Fr(~?6) coincide → #11 = #20
-  13. #20 and #11 are one step: Psk($?7, $?9, ~?6) = Psk($?1, $?0, ~?6)
-  14. the edges #21.0 → #20.0 and #12.0 → #11.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #12 = #21
-  15. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #22, KU(~?6) at #23
-  16. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #24
-  17. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #25
-  18. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #26
+  9. `chase Out` — case-split the sources of Out(senc(pair($1, ~?2), ~?6)) → case 2 of 2: i1Send at #15
+  10. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #19
+  11. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #21
+  12. `collide 6` — the two consumers of Fr(~?6) coincide → #11 = #21
+  13. #21 and #11 are one step: Psk($?7, $?9, ~?6) = Psk($?1, $?0, ~?6)
+  14. the edges #22.0 → #21.0 and #12.0 → #11.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #12 = #22
+  15. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
+  16. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
+  17. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
+  18. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
   19. `collide 6` — the two consumers of Fr(~?6) coincide
-  20. #26 and #20 are one step: Psk($?10, $?11, ~?6) = Psk($?7, $?9, ~?6)
-  21. the edges #27.0 → #26.0 and #21.0 → #20.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #21 = #27
+  20. #31 and #21 are one step: Psk($?10, $?11, ~?6) = Psk($?7, $?9, ~?6)
+  21. the edges #32.0 → #31.0 and #22.0 → #21.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #22 = #32
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #3  KU(~?2)
@@ -270,45 +270,60 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #10  fr
     actions:  FreshBuiltin(~?4)
     ⤷ before #9  [Fr(~?4)]
-■ #12 = #21 = #27  fr
+■ #12 = #22 = #32  fr
     actions:  FreshBuiltin(~?6)
     ⤷ before #11  [Fr(~?6)]
-■ #17  fr
+■ #14  ?
+    concludes: KD(senc(pair($1, ~?2), ~?6))
+    ⤷ before #7  [KU(senc(pair($1, ~?2), ~?6)) ?]
+■ #18  fr
     actions:  FreshBuiltin(~?2)
-    ⤷ before #14  [Fr(~?2)]
-■ #19  fr
+    ⤷ before #15  [Fr(~?2)]
+■ #20  fr
     actions:  FreshBuiltin(~?8)
-    ⤷ before #18  [Fr(~?8)]
-■ #22  ?
+    ⤷ before #19  [Fr(~?8)]
+■ #23  ?
     in state: Out(senc(pair($1, ~?2), ~?6))
     ⤷ before #2  [KU(~?2) ?]
-■ #11 = #20 = #26  registerPsk
+■ #25  ?
+    concludes: KD(senc(pair($1, ~?2), ~?6))
+    ⤷ before #2  [KU(~?2) ?]
+■ #26  ?
+    concludes: KD(pair($1, ~?2))
+    ⤷ before #2  [KU(~?2) ?]
+■ #27  ?
+    concludes: KD(~?2)
+    ⤷ before #2  [KU(~?2) ?]
+■ #29  ?
+    concludes: KD(~?6)
+    ⤷ before #24  [KU(~?6) ?]
+■ #11 = #21 = #31  registerPsk
     consumes: Fr(~?6)
     actions:  Register($?1, $?0, ~?6)
-    ⤷ before #25  [Psk($?1, $?0, ~?6)]
-    ⤷ before #18  [Psk($?1, $?0, ~?6)]
+    ⤷ before #30  [Psk($?1, $?0, ~?6)]
+    ⤷ before #19  [Psk($?1, $?0, ~?6)]
     ⤷ before #9  [Psk($?1, $?0, ~?6)]
 ■ #9  initB
     consumes: Fr(~?4), Psk($?1, $?0, ~?6)
     ⤷ before #4  [Setup_R($?0, ~?4, $?1, ~?6)]
-■ #18  initA
+■ #19  initA
     consumes: Fr(~?8), Psk($?1, $?0, ~?6)
-    ⤷ before #14  [Setup_I($?1, ~?8, $?0, ~?6)]
-■ #25  revealPsk
+    ⤷ before #15  [Setup_I($?1, ~?8, $?0, ~?6)]
+■ #30  revealPsk
     consumes: Psk($?1, $?0, ~?6)
     actions:  Reveal($?1), Reveal($?0)
-    ⤷ before #24  [Out(~?6)]
-■ #14  i1Send
+    ⤷ before #28  [Out(~?6)]
+■ #15  i1Send
     consumes: Setup_I($?1, ~?8, $?0, ~?6), Fr(~?2)
     actions:  Running($R, $I, pair(pair($?1, $?0), ~?2)), Fresh(~?2)
     ⤷ before #13  [Out(senc(pair($1, ~?2), ~?6))]
-■ #24  ?
+■ #28  ?
     in state: Out(~?6)
-    ⤷ before #23  [KU(~?6)]
+    ⤷ before #24  [KU(~?6) ?]
 ■ #13  ?
     in state: Out(senc(pair($1, ~?2), ~?6))
     ⤷ before #7  [KU(senc(pair($1, ~?2), ~?6)) ?]
-■ #23  ?
+■ #24  ?
     in state: KU(~?6)
     ⤷ before #2  [KU(~?2) ?]
 ■ #2  isend
@@ -354,47 +369,56 @@ note: `certify_all_traces` only proves, and builds no trace.  `certify` builds o
 path from the goal (11 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
   2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
-  3. `chase Out` — case-split the sources of Out(senc(pair($1, ~?0), ~?4)) → case 2 of 2: i1Send at #6
-  4. `chase Setup_I` — case-split the sources of Setup_I($?5, ~?6, $?7, ~?4) → initA at #10
-  5. `chase Psk` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #12
-  6. `chase KU 1` — case-split the sources of KU(~?4) → Out(~?4) at #14
-  7. `chase Out 1` — case-split the sources of Out(~?4) → revealPsk at #15
-  8. `chase Psk 1` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #16
-  9. `collide 4` — the two consumers of Fr(~?4) coincide → #12 = #16
-  10. #16 and #12 are one step: Psk($?8, $?9, ~?4) = Psk($?5, $?7, ~?4)
-  11. the edges #17.0 → #16.0 and #13.0 → #12.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #17
+  3. `chase Out` — case-split the sources of Out(senc(pair($1, ~?0), ~?4)) → case 2 of 2: i1Send at #8
+  4. `chase Setup_I` — case-split the sources of Setup_I($?5, ~?6, $?7, ~?4) → initA at #12
+  5. `chase Psk` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #14
+  6. `chase KU 1` — case-split the sources of KU(~?4) → Out(~?4) at #16
+  7. `chase Out 1` — case-split the sources of Out(~?4) → revealPsk at #18
+  8. `chase Psk 1` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #19
+  9. `collide 4` — the two consumers of Fr(~?4) coincide → #14 = #19
+  10. #19 and #14 are one step: Psk($?8, $?9, ~?4) = Psk($?5, $?7, ~?4)
+  11. the edges #20.0 → #19.0 and #15.0 → #14.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #15 = #20
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  KU(pair($1, ~?0))
     ⤷ before #2  [KU(pair($1, ~?0)) ?]
-■ #9  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #6  [Fr(~?0)]
+■ #6  ?
+    concludes: KD(senc(pair($1, ~?0), ~?4))
+    ⤷ before #2  [KU(pair($1, ~?0)) ?]
+■ #7  ?
+    concludes: KD(pair($1, ~?0))
+    ⤷ before #2  [KU(pair($1, ~?0)) ?]
 ■ #11  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #8  [Fr(~?0)]
+■ #13  fr
     actions:  FreshBuiltin(~?6)
-    ⤷ before #10  [Fr(~?6)]
-■ #13 = #17  fr
+    ⤷ before #12  [Fr(~?6)]
+■ #15 = #20  fr
     actions:  FreshBuiltin(~?4)
-    ⤷ before #12  [Fr(~?4)]
-■ #12 = #16  registerPsk
+    ⤷ before #14  [Fr(~?4)]
+■ #17  ?
+    concludes: KD(~?4)
+    ⤷ before #5  [KU(~?4) ?]
+■ #14 = #19  registerPsk
     consumes: Fr(~?4)
     actions:  Register($?5, $?7, ~?4)
-    ⤷ before #15  [Psk($?5, $?7, ~?4)]
-    ⤷ before #10  [Psk($?5, $?7, ~?4)]
-■ #10  initA
+    ⤷ before #18  [Psk($?5, $?7, ~?4)]
+    ⤷ before #12  [Psk($?5, $?7, ~?4)]
+■ #12  initA
     consumes: Fr(~?6), Psk($?5, $?7, ~?4)
-    ⤷ before #6  [Setup_I($?5, ~?6, $?7, ~?4)]
-■ #15  revealPsk
+    ⤷ before #8  [Setup_I($?5, ~?6, $?7, ~?4)]
+■ #18  revealPsk
     consumes: Psk($?5, $?7, ~?4)
     actions:  Reveal($?5), Reveal($?7)
-    ⤷ before #14  [Out(~?4)]
-■ #6  i1Send
+    ⤷ before #16  [Out(~?4)]
+■ #8  i1Send
     consumes: Setup_I($?5, ~?6, $?7, ~?4), Fr(~?0)
     actions:  Running($R, $I, pair(pair($?5, $?7), ~?0)), Fresh(~?0)
     ⤷ before #4  [Out(senc(pair($1, ~?0), ~?4))]
-■ #14  ?
+■ #16  ?
     in state: Out(~?4)
-    ⤷ before #5  [KU(~?4)]
+    ⤷ before #5  [KU(~?4) ?]
 ■ #4  ?
     in state: Out(senc(pair($1, ~?0), ~?4))
     ⤷ before #2  [KU(pair($1, ~?0)) ?]
