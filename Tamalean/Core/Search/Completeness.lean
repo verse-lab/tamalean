@@ -117,7 +117,9 @@ name, so no step recorded loosely takes one twice (`not_freshTwice_of_loose`), a
 take a fresh name are nodes (`takesAt_of_freshTwice`).  And two rules at one class of slots, one
 of them recorded loosely, have a move where the criteria's data has no source table:
 `instanceEq`, or the origin of the step recorded loosely, which puts a node at its slot
-(`looseRuleMove?`, `hasMove_of_twoRules_lt`).
+(`looseRuleMove?`, `hasMove_of_twoRules_lt`); and so have two instances of a construction at one
+class of slots, both recorded loosely, that the check does not find equated: `instanceEq` on the
+`KU` they log, unless the two differ only modulo the theory (`hasMove_of_twoLooseInstances`).
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
@@ -4637,7 +4639,8 @@ theorem looseRuleMove?_isSome {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s 
   simp only [hne, ↓reduceIte]
   rw [← Option.isSome_iff_exists, List.findSome?_isSome_iff]
   rcases hnp with hu | hu
-  · exact ⟨s, List.mem_cons_self, by simp only [hu, List.isEmpty_nil, ↓reduceIte]; exact hfind hRs hu⟩
+  · exact ⟨s, List.mem_cons_self,
+      by simp only [hu, List.isEmpty_nil, ↓reduceIte]; exact hfind hRs hu⟩
   · exact ⟨t, List.mem_cons_of_mem _ List.mem_cons_self,
       by simp only [hu, List.isEmpty_nil, ↓reduceIte]; exact hfind hRt hu⟩
 
@@ -4755,6 +4758,316 @@ theorem hasMove_of_twoRules_lt {registry : GRuleRegistry Sig}
     subst hxr hyr
     exact hasMove_of_twoRuleNodes hlt hcls hx' hy' hRs hRt hne
 
+/-! ## Two instances of a construction at one class of slots, both recorded loosely
+
+A step recorded loosely has the instance the actions observed at its slot give
+(`nodeByActions`): for a construction `ku_f`, the arguments of the first `KU (f(…))` there.
+Two such steps of one class whose instances the check does not find equated log two `KU` that
+differ after the definitions, which `instanceEq` equates (`ku_f` has one action pattern), and
+the instance moves propose it, unless the two are equal modulo the theory only. -/
+
+/-- **The instance the check reads at a step without a node of its rule** is the one the actions
+observed at its slot give (`nodeByActions`), where the certificate has none of its own there. -/
+theorem View.instance_of_loose {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {r : Nat} {R : GLawfulProtocolRule Sig} {s : TimeMetaId}
+    {a : SolvedForm.Node Sig} (hst : (r, R, s, some a) ∈ (View.of registry ctx cert).steps)
+    (hno : ∀ n ∈ cert.nodes, ¬(n.slot = s ∧ n.rule = R)) : nodeByActions ctx R s = some a := by
+  simp only [View.of, List.mem_map] at hst
+  obtain ⟨⟨lr, u, c⟩, hi, he⟩ := hst
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨-, rfl, rfl, rfl⟩ := he
+  unfold View.instances at hi
+  rw [List.mem_reverse] at hi
+  refine (mem_foldl_append
+      (P := fun y : GLawfulProtocolRule Sig × TimeMetaId × Option (SolvedForm.Node Sig) =>
+        ∀ a, y.2.2 = some a → (∃ n ∈ cert.nodes, n.slot = y.2.1 ∧ n.rule = y.1) ∨
+          nodeByActions ctx y.1 y.2.1 = some a) ?_ hi).elim (fun h => by cases h)
+    (fun h => (h a rfl).resolve_left fun ⟨n, hn, hns, hnr⟩ => hno n hn ⟨hns, hnr⟩)
+  intro acc ⟨lr, u⟩ _ y hy
+  simp only [List.mem_append, List.mem_singleton] at hy
+  rcases hy with hy | rfl
+  · exact .inl hy
+  · right
+    intro a ha
+    dsimp only at ha
+    cases hk : (cert.nodes.filter fun n => n.slot == u && decide (n.rule = lr))[
+        acc.countP fun (lr', s', _) => s' == u && decide (lr' = lr)]? with
+    | some x =>
+        left
+        obtain ⟨hx, hxp⟩ := List.mem_filter.mp (List.mem_of_getElem? hk)
+        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hxp
+        exact ⟨x, hx, hxp⟩
+    | none =>
+        rw [hk] at ha
+        simp only [Option.orElse_none, nodeAt] at ha
+        cases hf : cert.nodes.find? (fun n => n.slot == u && decide (n.rule = lr)) with
+        | some x =>
+            left
+            have hxp := List.find?_some hf
+            simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hxp
+            exact ⟨x, List.mem_of_find?_eq_some hf, hxp⟩
+        | none =>
+            right
+            rw [hf] at ha
+            simpa using ha
+
+/-- The pattern of the `KU` a construction `ku_f` logs: `f(?0, …, ?n-1)`. -/
+def kuApplyTerm (f : Sig.FunSym) : Sig.GTermPattern :=
+  .func f ((List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩)
+
+/-- **The instance of a construction its actions give** is the match of its `KU` with a `KU`
+observed at its slot. -/
+theorem nodeByActions_kuApply {ctx : Ctx Sig} {f : Sig.FunSym} {s : TimeMetaId}
+    {a : SolvedForm.Node Sig}
+    (h : nodeByActions ctx (AttackerRules.kuApplyLawful Sig f) s = some a) :
+    ∃ σ : Bindings Sig, Constraint.observed (.KU ((kuApplyTerm f).subst σ.toSubst)) s ∈ ctx ∧
+      a = ⟨s, AttackerRules.kuApplyLawful Sig f,
+        paramPatterns (AttackerRules.kuApplyLawful Sig f) σ.toSubst⟩ := by
+  unfold nodeByActions at h
+  have hacts : (AttackerRules.kuApplyLawful Sig f).rule.actions = [.KU (kuApplyTerm f)] := rfl
+  rw [hacts] at h
+  simp only [List.foldl_cons, List.foldl_nil, Option.bind_some] at h
+  obtain ⟨σ, hσ, h⟩ := Option.bind_eq_some_iff.mp h
+  split at h
+  · cases h
+    obtain ⟨⟨A, v⟩, hAv, hm⟩ := List.exists_of_findSome?_eq_some hσ
+    obtain ⟨hAv', hv⟩ := List.mem_filter.mp hAv
+    simp only [beq_iff_eq] at hv
+    subst hv
+    have hA : GActionPattern.KU ((kuApplyTerm f).subst σ.toSubst) = A :=
+      GActionPattern.matchActionPat_sound hm
+    refine ⟨σ, ?_, rfl⟩
+    simp only [observedList] at hAv'
+    obtain ⟨c, hc, hcA⟩ := List.mem_filterMap.mp hAv'
+    split at hcA
+    · cases hcA
+      rw [hA]
+      exact hc
+    · cases hcA
+  · cases h
+
+/-- **A `KU` no clash tells apart from its instances.** -/
+theorem clashAction_KU_subst (T : GTheory Sig) (p : Sig.GTermPattern)
+    (σ : TermMetaId → Sig.GTermPattern) : T.clashAction (.KU p) (.KU (p.subst σ)) = false := by
+  cases h : T.clashAction (.KU p) (.KU (p.subst σ))
+  · rfl
+  · exfalso
+    have := T.clashAction_sound h (fun m => (σ m).eval fun _ => .const "") (fun _ => .const "")
+    apply this
+    simp [GActionPattern.evalT, GActionPattern.eval, GTermPattern.eval_subst]
+
+/-- **`instanceEq` on two constructions recorded loosely is proposed** where the `KU` the two
+log are not equated: the checker's equations between their actions include those two. -/
+theorem instanceEqMove?_of_ku {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {f : Sig.FunSym}
+    {p q : TimeMetaId} {σp σq : Bindings Sig} (hlc : leafCloses registry ctx = false)
+    (hR : Constraint.ruleAt (AttackerRules.kuApplyLawful Sig f) p ∈ readCtx ctx) (hpq : p ≠ q)
+    (hp : Constraint.observed (.KU ((kuApplyTerm f).subst σp.toSubst)) p ∈ readCtx ctx)
+    (hq : Constraint.observed (.KU ((kuApplyTerm f).subst σq.toSubst)) q ∈ readCtx ctx)
+    (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) ((kuApplyTerm f).subst σp.toSubst)
+      ((kuApplyTerm f).subst σq.toSubst) = false) :
+    ∃ r, instanceEqMove? registry (readCtx ctx) (ctxDefs registry.theory (readCtx ctx)) p q =
+      some r := by
+  have hacts : (AttackerRules.kuApplyLawful Sig f).rule.actions = [.KU (kuApplyTerm f)] := rfl
+  -- the two `KU` are different, since their sides are not equated
+  have hdiff : (kuApplyTerm f).subst σp.toSubst ≠ (kuApplyTerm f).subst σq.toSubst := by
+    intro h
+    rw [h, equated_self] at hne
+    cases hne
+  have hmem : ((kuApplyTerm f).subst σp.toSubst, (kuApplyTerm f).subst σq.toSubst) ∈
+      Checker.instanceEquations registry (AttackerRules.kuApplyLawful Sig f) (readCtx ctx) p q := by
+    unfold Checker.instanceEquations
+    refine List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨List.mem_append_left _
+      (List.mem_append_right _ ?_), by simpa using hdiff⟩)
+    unfold instanceActionEquations
+    refine List.mem_flatMap.mpr ⟨(.KU ((kuApplyTerm f).subst σp.toSubst),
+      .KU ((kuApplyTerm f).subst σq.toSubst)), ?_, ?_⟩
+    · simp only [instancePairs, decide_eq_false hpq, Bool.false_eq_true, ↓reduceIte]
+      refine List.mem_flatMap.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hp, by simp [Constraint.observed]⟩,
+        List.mem_map.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hq, by simp [Constraint.observed]⟩, rfl⟩⟩
+    · rw [hacts]
+      simp [onePattern, clashAction_KU_subst, hdiff, actionArgEquations]
+  unfold instanceEqMove?
+  simp only [readCtx_readCtx, ruleAtSlot?_of_open hlc hR, Option.orElse_some]
+  split
+  · exact ⟨_, rfl⟩
+  · rename_i hno
+    exact (hno (List.any_eq_true.mpr ⟨_, hmem, by simp [hne]⟩)).elim
+
+/-- **Two `KU` the leaf observes at `#s` and at `#t` that differ only modulo the theory**: the
+leaf's definitions resolve them to two terms that differ, and that `equated` reads as one all the
+same, which only the carrier's comparison of open terms does (`openEq`, where its gate is open),
+so that one of them is not in normal form.  Where the check does not find two instances of a
+construction recorded loosely equated and the search has no move, the `KU` they log are two
+such (`hasMove_of_twoLooseInstances`). -/
+def LooseKUApart (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s t : TimeMetaId) : Prop :=
+  ∃ a b, Constraint.observed (.KU a) s ∈ readCtx ctx ∧ Constraint.observed (.KU b) t ∈ readCtx ctx ∧
+    resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) a ≠
+      resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) b ∧
+    equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) a b = true
+
+/-- **Two instances of a construction at one class of slots, both recorded loosely, that the
+check does not find equated have a move**, where the `KU` they log do not differ only modulo the
+theory (`LooseKUApart`): the instances are those the `KU` observed there give
+(`View.instance_of_loose`, `nodeByActions_kuApply`), whose arguments are the instances'
+parameters, so the two `KU` differ after the definitions, and are not equated, and `instanceEq`
+on the two (`instanceEqMove?_of_ku`), which equates them, is proposed and accepted. -/
+theorem hasMove_of_twoLooseInstances {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {R : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hlc : leafCloses registry l.ctx = false)
+    (hls : LooseSteps l.ctx) (hcert : cert.nodes = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.twoInstances R s t))
+    (hs : ∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R)
+    (ht : ∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R)
+    (hap : ¬LooseKUApart registry l.ctx s t) : HasMove registry refs D l := by
+  intro hm
+  have hread := instanceEquations_eq_nil hm hcert (cert := cert)
+  obtain ⟨r, a, b, ha, hb, hsame⟩ := twoInstances_of_firstFailure hff
+  have heq := equationFailure_eq_none_of_class hff rfl
+  rw [hread, List.nil_append] at ha hb hsame heq
+  have heq' : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = true := fun p q hpq => by
+    have := equated_of_equationFailure heq hpq
+    rwa [View.of_defs] at this
+  obtain ⟨hra, hRs⟩ := View.mem_steps ha
+  obtain ⟨hrb, hRt⟩ := View.mem_steps hb
+  -- the rule is a construction, recorded loosely at both slots
+  have hRs' : Constraint.ruleAt R s ∈ l.ctx := by
+    by_contra hl
+    obtain ⟨n, hn, hnr⟩ := node_of_ruleAt hRs hl
+    exact hs n hn hnr
+  have hRt' : Constraint.ruleAt R t ∈ l.ctx := by
+    by_contra hl
+    obtain ⟨n, hn, hnr⟩ := node_of_ruleAt hRt hl
+    exact ht n hn hnr
+  obtain ⟨f, rfl⟩ := hls R s hRs'
+  -- the instances the check reads are the ones the observed `KU` give
+  have hno : ∀ u, (∀ n, Constraint.node u n ∈ l.ctx → n.rule ≠ AttackerRules.kuApplyLawful Sig f) →
+      ∀ n ∈ (cert.withNodes l.ctx).nodes,
+        ¬(n.slot = u ∧ n.rule = AttackerRules.kuApplyLawful Sig f) := by
+    intro u hu n hn ⟨hns, hnr⟩
+    obtain ⟨u', nn, hnn, rfl⟩ := (mem_withNodes_nodes hcert).mp hn
+    simp only at hns hnr
+    subst hns
+    exact hu nn hnn hnr
+  have hia := View.instance_of_loose ha (hno s hs)
+  have hib := View.instance_of_loose hb (hno t ht)
+  -- the two slots are two: one slot has one instance its actions give
+  have hst : s ≠ t := by
+    rintro rfl
+    rw [hia] at hib
+    cases hib
+    simp only [sameInstance, List.all_eq_false] at hsame
+    obtain ⟨_, _, h⟩ := hsame
+    exact h (equated_self _)
+  obtain ⟨σs, hos, rfl⟩ := nodeByActions_kuApply hia
+  obtain ⟨σt, hot, rfl⟩ := nodeByActions_kuApply hib
+  -- a parameter at which the check does not find them equated, as `nodeEq` reads them
+  simp only [sameInstance, List.all_eq_false] at hsame
+  obtain ⟨x, hx, hxne⟩ := hsame
+  rw [inst_paramPatterns hx, inst_paramPatterns hx] at hxne
+  simp only [View.of_defs] at hxne
+  -- so the two `KU` differ after the definitions: one term, they would make the parameter, one
+  -- of their arguments, one term too, which `equated` reads as one
+  have hres : resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1)
+        ((kuApplyTerm f).subst σs.toSubst) ≠
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1)
+        ((kuApplyTerm f).subst σt.toSubst) := by
+    intro h
+    rw [resolveN_eq_subst (ctxDefs_acyclic _ _), resolveN_eq_subst (ctxDefs_acyclic _ _),
+      subst_subst, subst_subst] at h
+    simp only [kuApplyTerm, GTermPattern.subst_func, List.map_map, Function.comp_def,
+      GTermPattern.func.injEq, true_and] at h
+    simp only [AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule, List.mem_map,
+      List.mem_range] at hx
+    obtain ⟨i, hi, rfl⟩ := hx
+    have := congrArg (·[i]?) h
+    simp only [List.getElem?_map, List.getElem?_range hi, Option.map_some,
+      Option.some.injEq] at this
+    have hx' : resolveN (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (σs.toSubst ⟨i⟩) =
+        resolveN (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (σt.toSubst ⟨i⟩) := by
+      rw [resolveN_eq_subst (ctxDefs_acyclic _ _), resolveN_eq_subst (ctxDefs_acyclic _ _)]
+      exact this
+    exact hxne (by simp [equated, hx'])
+  have hne : equated registry (ctxDefs registry.theory (readCtx l.ctx))
+      ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) ((kuApplyTerm f).subst σs.toSubst)
+      ((kuApplyTerm f).subst σt.toSubst) = false := by
+    cases h : equated registry (ctxDefs registry.theory (readCtx l.ctx))
+      ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) ((kuApplyTerm f).subst σs.toSubst)
+      ((kuApplyTerm f).subst σt.toSubst)
+    · rfl
+    · exact absurd ⟨_, _, hos, hot, hres, h⟩ hap
+  -- neither slot has a node: one of another rule would be a second rule at its slot
+  have hnone : ∀ u, Constraint.ruleAt (AttackerRules.kuApplyLawful Sig f) u ∈ readCtx l.ctx →
+      (∀ n, Constraint.node u n ∈ l.ctx → n.rule ≠ AttackerRules.kuApplyLawful Sig f) →
+      nodesAt l.ctx u = [] := by
+    intro u hRu hu
+    refine List.eq_nil_iff_forall_not_mem.mpr fun n hn => ?_
+    obtain ⟨c, hc, hcn⟩ := List.mem_filterMap.mp hn
+    split at hcn
+    · split at hcn
+      · cases hcn
+        rename_i h
+        subst h
+        have := leafCloses_of_twoRules_slot (registry := registry) hRu
+          (mem_readCtx_of_record hc List.mem_cons_self) (Ne.symm (hu _ hc))
+        rw [hlc] at this
+        cases this
+      · cases hcn
+    · cases hcn
+  have hns := hnone s hRs hs
+  have hnt := hnone t hRt ht
+  have hcls : classRep (slotClasses (readCtx l.ctx)) s.val =
+      classRep (slotClasses (readCtx l.ctx)) t.val := hra.symm.trans hrb
+  -- `instanceEq` on the two, in the order of their numbers
+  have key : ∀ {p q : TimeMetaId} {σp σq : Bindings Sig}, p.val < q.val →
+      Constraint.ruleAt (AttackerRules.kuApplyLawful Sig f) p ∈ readCtx l.ctx →
+      Constraint.ruleAt (AttackerRules.kuApplyLawful Sig f) q ∈ readCtx l.ctx →
+      classRep (slotClasses (readCtx l.ctx)) p.val = classRep (slotClasses (readCtx l.ctx)) q.val →
+      nodesAt l.ctx p = [] →
+      Constraint.observed (.KU ((kuApplyTerm f).subst σp.toSubst)) p ∈ readCtx l.ctx →
+      Constraint.observed (.KU ((kuApplyTerm f).subst σq.toSubst)) q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) ((kuApplyTerm f).subst σp.toSubst)
+        ((kuApplyTerm f).subst σq.toSubst) = false → False := by
+    intro p q σp σq hlt hRp hRq hc hnp hp hq hne
+    have hpq : p ≠ q := fun h => by subst h; exact Nat.lt_irrefl _ hlt
+    have hpair : (p, q) ∈ identifiedInstances (readCtx l.ctx) := by
+      refine mem_identifiedInstances (R := AttackerRules.kuApplyLawful Sig f)
+        (R' := AttackerRules.kuApplyLawful Sig f) ?_ ?_ hlt ?_ <;>
+        rw [readCtx_readCtx] <;> assumption
+    obtain ⟨r, hie⟩ := instanceEqMove?_of_ku hlc hRp hpq hp hq hne
+    have hpairs : nodePairs l.ctx p q = [] := by
+      simp [nodePairs, instancePairs, hpq, hnp]
+    have hmem : r ∈ instanceEqMoves registry l.ctx := by
+      unfold instanceEqMoves
+      dsimp only
+      split
+      · rename_i h; rw [h] at hpair; cases hpair
+      · exact List.mem_filterMap.mpr ⟨(p, q), hpair, by simp [hpairs, hie]⟩
+    have hsplit : ∀ a b, r ≠ .splitEq a b := by
+      unfold instanceEqMove? at hie
+      dsimp only at hie
+      split at hie
+      · split at hie <;> cases hie
+        exact fun _ _ => nofun
+      · cases hie
+    exact acceptedMoves_ne_nil_of_instanceEqMoves hmem hsplit
+      (acceptR_instanceEqMove hpair hie heq') hm
+  have hval : s.val ≠ t.val := fun h => hst (by cases s; cases t; simp_all)
+  rcases Nat.lt_or_gt_of_ne hval with hlt | hlt
+  · exact key hlt hRs hRt hcls hns hos hot hne
+  · exact key hlt hRt hRs hcls.symm hnt hot hos (by rw [equated_comm]; exact hne)
+
 /-- **The gaps between the search and progress**, for the search from `ctx₀` on a model of the
 fragment (`scope`), with the seeded lemmas `lemmas`.  A field is about one way a leaf the search
 reaches and leaves open fails the solved check (`SolvedForm.Failure`): that a move answers it
@@ -4840,21 +5153,32 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
       (∃ f, R' = AttackerRules.kuApplyLawful Sig f) ∧ Constraint.ruleAt R' t ∈ l.ctx) →
     D.table ≠ [] → HasMove registry refs D l
   /-- TODO (completeness gap): **two instances of one rule at one step that differ have a
-  move, where one of them is a construction recorded loosely**.  Where both are nodes, the
-  eager `nodeEq` leaves their parameters equated, which the check reads where the search has no
-  move, and as `nodeEq` does, modulo the theory where the carrier compares open terms; the
-  equations the leaf has are equated by its first condition (`hasMove_of_twoInstances`).  A
-  step recorded loosely is a source case's construction step (`FactSourceCase.built`,
-  `SearchReachable.looseSteps`), whose instance the `KU` it logs gives (`nodeByActions`), which
-  `nodeEq` does not read; `instanceEq` equates two instances fact by fact where the rule has a
-  single pattern for the fact, as `ku_f` has for its action, which is not shown to be taken
-  there.  No model is known.  Discharged by the acceptance with progress of `instanceEq` on two
-  constructions. -/
+  move, where one of them is a construction recorded loosely and the other a node, or the two
+  are constructions recorded loosely whose `KU` differ only modulo the theory**.  Where both are
+  nodes, the eager `nodeEq` leaves their parameters equated, which the check reads where the
+  search has no move, and as `nodeEq` does, modulo the theory where the carrier compares open
+  terms; the equations the leaf has are equated by its first condition
+  (`hasMove_of_twoInstances`).  A step recorded loosely is a source case's construction step
+  (`FactSourceCase.built`, `SearchReachable.looseSteps`), whose instance the `KU` it logs gives
+  (`nodeByActions`); where both are, `instanceEq` equates their `KU`, `ku_f` having one action
+  pattern (`hasMove_of_twoLooseInstances`), unless the two `KU` are equated already: then they
+  differ after the definitions (one term, they would make the instances' parameters, their
+  arguments, one term too) and the theory equates them (`LooseKUApart`), which needs a pattern
+  that is not in normal form.  Where the other is a node, whose `KU` the leaf need not observe
+  as its instance's, `nodeEq` does not read the step recorded loosely and `instanceEq` is not
+  shown to be taken.  No model is known.  Discharged by a move for a construction recorded
+  loosely next to a node of it, and, for `LooseKUApart`, an invariant of `SearchReachable`: the
+  patterns of its actions are normal forms, or a step recorded loosely constructs at a head the
+  carrier normalizes argument-wise (two `KU` there that are equated have equated arguments, so
+  the check finds the two instances equated). -/
   twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.twoInstances R s t) →
     ((∃ f, R = AttackerRules.kuApplyLawful Sig f) ∧
-      ((∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R) ∨
-        (∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R))) →
+        ((∃ n, Constraint.node s n ∈ l.ctx ∧ n.rule = R) ∨
+          (∃ n, Constraint.node t n ∈ l.ctx ∧ n.rule = R)) ∧
+        ((∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R) ∨
+          (∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R)) ∨
+      LooseKUApart registry l.ctx s t) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **every step of a search leaf has an instance of a rule of the
   registry**: every step a reduction adds is a node, whose instance the certificate takes
@@ -5032,8 +5356,8 @@ Proved from the gaps of `ProgressGaps`, the fragment, the requirements that the 
 sources are exact (`ExactSources`) and record their steps (`StepRecordingSources`), the
 registry's evidence that only `isend` concludes `In` (`hin`) and only `fr` concludes `Fr`
 (`hfr`), that the seed records no step loosely (`hseed`), and that the source table's leaves
-record only constructions loosely (`htable`).  The proof is the case analysis of the leaf's first failing
-condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
+record only constructions loosely (`htable`).  The proof is the case analysis of the leaf's
+first failing condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
 (`SearchReachable.certificate`).  Some cases are proved: a negated equality of two slots of one
 class, a slot between two that no step lies between, and a negated ordering the context refutes
 are closed (`slotEqClash_of_sameSlot`, `adjacentClash_of_between`, `orderClash_of_notBefore`),
@@ -5052,10 +5376,12 @@ sides the definitions make one is closed by `openContra` under the open-comparis
 criteria's forbidden patterns, and a pending merge, eager split or ordering has a move
 (`hasMove_of_unmerged`, `hasMove_of_unsplit`, `hasMove_of_unordered`; the last where only
 `isend` concludes `In`, `hin`), and so have two instances of one rule at one class, both nodes,
-that the check does not find equated as `nodeEq` would (`hasMove_of_twoInstances`), an
-equation whose sides differ after the definitions, unless an equation of the leaf is unanswered
-(`hasMove_of_equation`), and an action observed at a step that no instance of its class logs,
-unless the search does not answer it (`hasMove_of_foreignAction`);
+that the check does not find equated as `nodeEq` would (`hasMove_of_twoInstances`), and two
+instances of a construction, both recorded loosely, unless their `KU` differ only modulo the
+theory (`hasMove_of_twoLooseInstances`), an equation whose sides differ after the definitions,
+unless an equation of the leaf is unanswered (`hasMove_of_equation`), and an action observed at
+a step that no instance of its class logs, unless the search does not answer it
+(`hasMove_of_foreignAction`);
 and a sort condition the leaf records and does not meet is closed, where a closer judges its
 term (`leafCloses_of_sort`), and so is a node that takes one fresh name at two of its premises
 (`freshTwiceClash_of_freshTwice`), where a step recorded loosely, a construction
@@ -5155,10 +5481,20 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
         · exact hasMove_of_twoInstances (certificateOf_nodes hcert) hff hs ht
         · obtain ⟨r, a, b, -, hb, -⟩ := twoInstances_of_firstFailure hff
           have hno : ∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R := fun n hn hr => ht ⟨n, hn, hr⟩
-          exact gaps.twoInstances l R s t ho hf ⟨construction_of_step hls hb hno, .inr hno⟩
+          exact gaps.twoInstances l R s t ho hf
+            (.inl ⟨construction_of_step hls hb hno, .inl hs, .inr hno⟩)
       · obtain ⟨r, a, b, ha, -, -⟩ := twoInstances_of_firstFailure hff
         have hno : ∀ n, Constraint.node s n ∈ l.ctx → n.rule ≠ R := fun n hn hr => hs ⟨n, hn, hr⟩
-        exact gaps.twoInstances l R s t ho hf ⟨construction_of_step hls ha hno, .inl hno⟩
+        by_cases ht : ∃ n, Constraint.node t n ∈ l.ctx ∧ n.rule = R
+        · exact gaps.twoInstances l R s t ho hf
+            (.inl ⟨construction_of_step hls ha hno, .inr ht, .inl hno⟩)
+        · -- both recorded loosely
+          have hnot : ∀ n, Constraint.node t n ∈ l.ctx → n.rule ≠ R :=
+            fun n hn hr => ht ⟨n, hn, hr⟩
+          by_cases hap : LooseKUApart registry l.ctx s t
+          · exact gaps.twoInstances l R s t ho hf (.inr hap)
+          · exact hasMove_of_twoLooseInstances hlc hls (certificateOf_nodes hcert) hff hno hnot
+              hap
   | cycle a b =>
       exact closed (leafCloses_of_closer (.inr (.inr (.inr (.inl (cyclicOrder_of_cycle hff))))))
   | notBefore i j =>
