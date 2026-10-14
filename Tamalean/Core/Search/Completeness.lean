@@ -3014,9 +3014,12 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     leafFailure registry refs D lemmas l = some (.kdOfVariable t s) → HasMove registry refs D l
   /-- TODO (completeness gap): **a leaf whose constraints pass the check and whose construction
   does not run has a move**: a case the conditions do not cover, such as an output a source case
-  extracts from although the attacker built the message himself.  No model is known.
-  Discharged by a condition for each way the construction is blocked, with its move, or a proof
-  that none is left. -/
+  extracts from although the attacker built the message himself; a step the built-in criteria
+  do not keep that the construction cannot repair, which it refuses (`SolvedForm.emitKept`); or
+  a `KD` it leaves out (`SolvedForm.Admission.drop`) that a later step needs, which cannot fire
+  then.  No model is known: neither of the last two happens on a leaf of the tests.  Discharged
+  by a condition for each way the construction is blocked, with its move, or a proof that none
+  is left. -/
   blocked : ∀ l why, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = some (.blocked why) → HasMove registry refs D l
 

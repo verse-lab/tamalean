@@ -2447,7 +2447,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `unrecordedGuard` | never: no universal guarded by `KU` or `Fresh` | outside the fragment: a lemma that mentions `KU` |
 | `unguarded` | never: no universal without a guard | no model known |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable | no model known |
-| `blocked` | a move where the construction is blocked | no model known |
+| `blocked` | a move where the construction is blocked: a case the conditions do not cover, a step the criteria do not keep that it cannot repair, a `KD` it leaves out that a later step needs | no model known |
 
 ## 7. Term theory and rewrite semantics
 
