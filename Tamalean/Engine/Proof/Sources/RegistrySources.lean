@@ -74,10 +74,11 @@ def outHeads (registry : GRuleRegistry Sig) : List Sig.FunSym :=
   (outApplications registry).foldl (init := []) fun acc fa =>
     if decide (fa.1 ∈ acc) then acc else acc ++ [fa.1]
 
-/-- The one case of the anchored `KD` source of `t`: received in an output `Out(t)`. -/
+/-- The one case of the anchored `KD` source of `t`: received in an output `Out(t)`, by a step
+that concludes `KD(t)` (`pathSteps t []`). -/
 def anchoredKDCases (t : Sig.GTermPattern) : List (FactSourceCase Sig) :=
   [{ description := "received (anchored)", ingredientFacts := [.Out t],
-     derivation := some (.extract []) }]
+     derivation := some (.extract []), concluded := pathSteps t [] }]
 
 /-- **The anchored heads**: the output heads that pass the anchoring walk under the registry's
 atomicity flags.  Computed once, by the frontend when it installs a model's sources, and passed

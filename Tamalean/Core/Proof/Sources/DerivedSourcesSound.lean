@@ -1211,7 +1211,7 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1230,14 +1230,19 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
     hmax _ (iv querySlot) hOut hchain
   subst ho
   refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t],
-            derivation := some (.extract []) }, by simp, ?_⟩
+            derivation := some (.extract []), concluded := pathSteps t [] }, by simp, ?_⟩
   refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext
-    (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
-  intro G hG
-  simp only [List.mem_singleton] at hG
-  subst G
-  rw [GFactPattern.evalT, registry.theory.normFact_eq]
-  simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hOut
+    (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl ?_
+  · intro G hG
+    simp only [List.mem_singleton] at hG
+    subst G
+    rw [GFactPattern.evalT, registry.theory.normFact_eq]
+    simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hOut
+  · -- the receipt's step: `KD t`, in the state at the query, was concluded before it
+    intro G hG
+    simp only [pathSteps, pathTerms, List.map_cons, List.map_nil, List.mem_singleton] at hG
+    subst G
+    exact concludedBefore_of_mem hpre hKD
 
 /-- The anchored refinement under the carrier-wide gate — the signature existing callers use. -/
 theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
@@ -1245,7 +1250,7 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1338,7 +1343,7 @@ theorem anchoredReceived_sound_along (registry : GRuleRegistry Sig) (hstd : regi
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1756,7 +1761,7 @@ theorem DerivedSources.anchoredReceived_sound_ofRTheory {registry : GRuleRegistr
       DerivedSources.SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →

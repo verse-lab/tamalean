@@ -70,6 +70,56 @@ theorem ExtractableKeys.head_cases {registry : GRuleRegistry Sig} {o c : Sig.GTe
       · exact Or.inr ⟨_, _, [], hstep, .refl _, by simp⟩
       · exact Or.inr ⟨m, k₁, k₂ ++ _, hom, hchain.step hstep, by simp⟩
 
+/-- **A keyed chain whose every deconstructed term meets `P`**: `ExtractableKeys`, with `P` of
+the output and of every term a step deconstructs (all but the chain's end). -/
+inductive ExtractableAbove (registry : GRuleRegistry Sig) (P : Sig.GTerm → Prop) :
+    Sig.GTerm → Sig.GTerm → List Sig.GTerm → Prop
+  | refl (t : Sig.GTerm) : ExtractableAbove registry P t t []
+  | step {o mid child : Sig.GTerm} {ks ks' : List Sig.GTerm}
+      (rest : ExtractableAbove registry P o mid ks) (hmid : P mid)
+      (h : ExtractStepKeys registry mid child ks') :
+      ExtractableAbove registry P o child (ks ++ ks')
+
+namespace ExtractableAbove
+
+variable {registry : GRuleRegistry Sig} {P Q : Sig.GTerm → Prop} {o c : Sig.GTerm}
+  {keys : List Sig.GTerm}
+
+/-- Forgetting `P` recovers the keyed chain. -/
+theorem toKeys (h : ExtractableAbove registry P o c keys) : ExtractableKeys registry o c keys := by
+  induction h with
+  | refl => exact .refl _
+  | step _ _ hstep ih => exact ih.step hstep
+
+/-- A weaker property of the deconstructed terms. -/
+theorem mono (hPQ : ∀ t, P t → Q t) (h : ExtractableAbove registry P o c keys) :
+    ExtractableAbove registry Q o c keys := by
+  induction h with
+  | refl => exact .refl _
+  | step _ hmid hstep ih => exact ih.step (hPQ _ hmid) hstep
+
+/-- A chain whose every term meets `P`: every keyed chain, for a property of every term. -/
+theorem of_keys (hP : ∀ t, P t) (h : ExtractableKeys registry o c keys) :
+    ExtractableAbove registry P o c keys := by
+  induction h with
+  | refl => exact .refl _
+  | step _ hstep ih => exact ih.step (hP _) hstep
+
+/-- **Peel the chain from the front**: nothing was extracted, or the output meets `P`, a first
+step leaves it and the rest continues. -/
+theorem head_cases (h : ExtractableAbove registry P o c keys) :
+    (c = o ∧ keys = []) ∨
+    ∃ mid ks₁ ks₂, P o ∧ ExtractStepKeys registry o mid ks₁ ∧
+      ExtractableAbove registry P mid c ks₂ ∧ keys = ks₁ ++ ks₂ := by
+  induction h with
+  | refl => exact Or.inl ⟨rfl, rfl⟩
+  | step _ hmid hstep ih =>
+      rcases ih with ⟨rfl, rfl⟩ | ⟨m, k₁, k₂, hPo, hom, hchain, rfl⟩
+      · exact Or.inr ⟨_, _, [], hmid, hstep, .refl _, by simp⟩
+      · exact Or.inr ⟨m, k₁, k₂ ++ _, hPo, hom, hchain.step hmid hstep, by simp⟩
+
+end ExtractableAbove
+
 /-! ## The keyed anchoring lemma -/
 
 /-- **Keyed anchoring, at the law level.**  In a standard registry, whenever `KD(c)` is
@@ -78,11 +128,16 @@ reachable there is an output `Out(o)` reachable strictly before it, a keyed chai
 construction premise of the destruction step that consumed it.  This is the full provenance of
 destruction knowledge; `kd_extractable_of_out_law` is this statement with the keys erased.
 
+The chain also says that a step before the bound concludes the `KD` of every term it
+deconstructs (`ExtractableAbove`): each was the `KD` premise of a deconstruction step.  With
+`KD(c)` itself, those are the conclusions of the attacker's steps of the extraction, which a
+source case records (`FactSourceCase.concluded`).
+
 Modulo a collapsing carrier the fired step pins its parameters only through `normTerm`, so the
 chain and its keys are realized at each step's **normalized** valuation: the `KD` carrier and
 rhs patterns are read there (`KDPatternsOK`), and so are the `KU` key premises
 (`KUPatternsOK`). -/
-theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+theorem kd_keyed_above_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Standard)
     {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)
     (hkdOK : KDPatternsOK registry ok) (hkuOK : KUPatternsOK registry ok)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
@@ -90,7 +145,7 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
     ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
       ∃ o keys, ReachableFactBefore registry dt i (GFact.Out o) ∧
         registry.theory.normTerm o = o ∧
-        ExtractableKeys registry o c keys ∧
+        ExtractableAbove registry (fun m => ConcludedBefore dt i (GFact.KD m)) o c keys ∧
         ∀ k ∈ keys, ReachableFactBefore registry dt i (GFact.KU k) := by
   intro i
   induction i using Nat.strongRecOn with
@@ -163,9 +218,11 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
           (·.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)), ?_, hnormo, ?_, ?_⟩
       · obtain ⟨j, hj, hj_reach⟩ := hOut
         exact ⟨j, Nat.lt_trans hj hpi, hj_reach⟩
-      · exact hchain.step ⟨carrier, kps, .metaVar rid,
-          (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)),
-          ⟨(dt[p]'hp).lawfulRule, hrule, hshape⟩, hocc, rfl, hc_eq, rfl⟩
+      · exact (hchain.mono fun _ h => h.mono (Nat.le_of_lt hpi)).step
+          ((concludedBefore_of_mem hpre0 hKDcarrier).mono (Nat.le_of_lt hpi))
+          ⟨carrier, kps, .metaVar rid,
+            (fun m => registry.theory.normTerm ((dt[p]'hp).valuation m)),
+            ⟨(dt[p]'hp).lawfulRule, hrule, hshape⟩, hocc, rfl, hc_eq, rfl⟩
       · intro k hk
         rw [List.mem_append] at hk
         rcases hk with hk | hk
@@ -177,6 +234,22 @@ theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Stan
           simpa [GFact.mapTerms,
             hlaw.normTerm_evalN ((dt[p]'hp).valuation) (hokKey kp hkp)] using
             hkeyPrem _ (List.mem_map_of_mem hkp)
+
+/-- `kd_keyed_above_of_out_law` without the steps of the chain. -/
+theorem kd_keyed_of_out_law {registry : GRuleRegistry Sig} (hstd : registry.Standard)
+    {ok : Sig.GTermPattern → Bool} (hlaw : PatternLaw registry.theory ok)
+    (hkdOK : KDPatternsOK registry ok) (hkuOK : KUPatternsOK registry ok)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+    ∀ (i : Nat) {s : GState Sig}, GSteps registry initialState (dt.take i) s →
+    ∀ {c : Sig.GTerm}, GFact.KD c ∈ s →
+      ∃ o keys, ReachableFactBefore registry dt i (GFact.Out o) ∧
+        registry.theory.normTerm o = o ∧
+        ExtractableKeys registry o c keys ∧
+        ∀ k ∈ keys, ReachableFactBefore registry dt i (GFact.KU k) := by
+  intro i s hpre c hc
+  obtain ⟨o, keys, hOut, hnorm, hchain, hkeys⟩ :=
+    kd_keyed_above_of_out_law hstd hlaw hkdOK hkuOK htr i hpre hc
+  exact ⟨o, keys, hOut, hnorm, hchain.toKeys, hkeys⟩
 
 /-! ## Output producers are protocol rules -/
 
@@ -397,14 +470,14 @@ theorem posWFArgs_get {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat} 
           exact ⟨m, hmem, hh, ha, by omega⟩
 
 /-- Membership intro for the argument walk: a collected position of a selected argument lifts,
-prefixed with the selecting move's keys, at some path. -/
+prefixed with the selecting move's keys, at the path that selects the argument first. -/
 private theorem collectArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat}
     {all : List Sig.GTermPattern} {m : KeyedMove Sig} (hm : m ∈ moves)
     (hh : m.head = g) (hn : m.arity = n) :
     ∀ {as : List Sig.GTermPattern} {i k : Nat} {a : Sig.GTermPattern},
       as[k]? = some a → m.index = i + k →
       ∀ {q : Reached Sig TermMetaId}, q ∈ collectPos moves a →
-      ∃ path, (⟨q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, path⟩ :
+      ∃ j, (⟨q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, (j, m.index) :: q.path⟩ :
         Reached Sig TermMetaId) ∈ collectArgs moves g n all i as := by
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hm
   intro as
@@ -417,10 +490,10 @@ private theorem collectArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.Fun
       | zero =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
           subst hk
-          refine ⟨(j, i) :: q.path, List.mem_append_left _ (List.mem_flatMap.mpr ?_)⟩
+          refine ⟨j, List.mem_append_left _ (List.mem_flatMap.mpr ?_)⟩
           refine ⟨(m, j), List.mem_filter.mpr
             ⟨List.mk_mem_zipIdx_iff_getElem?.mpr hj, by simp [hh, hn, hidx]⟩, ?_⟩
-          exact List.mem_map.mpr ⟨q, hq, rfl⟩
+          exact List.mem_map.mpr ⟨q, hq, by simp [hidx]⟩
       | succ k' =>
           simp only [List.getElem?_cons_succ] at hk
           obtain ⟨path, h⟩ := ih (i := i + 1) hk (by omega) hq
@@ -495,9 +568,53 @@ theorem filterMap_getElem?_map {f : Sig.GTermPattern → Sig.GTerm}
       · simpa using ih
       · simpa using ih
 
+/-! ## The terms on a path -/
+
+/-- The terms on a path through a pattern of an argument-closed class are in it. -/
+theorem pathTerms_ok {ok : Sig.GTermPattern → Bool} (harg : ArgClosed ok) :
+    ∀ (path : List (Nat × Nat)) {p : Sig.GTermPattern}, ok p = true →
+      ∀ a ∈ pathTerms p path, ok a = true
+  | [], p, hp, a, ha => by
+      simp only [pathTerms, List.mem_singleton] at ha
+      subst ha
+      exact hp
+  | (_, i) :: rest, p, hp, a, ha => by
+      simp only [pathTerms, List.mem_cons] at ha
+      rcases ha with rfl | ha
+      · exact hp
+      · cases p with
+        | func f args =>
+            cases hi : args[i]? with
+            | none => simp [hi] at ha
+            | some b =>
+                simp only [hi] at ha
+                exact pathTerms_ok harg rest (harg f args hp b (List.mem_of_getElem? hi)) a ha
+        | metaVar _ => simp at ha
+        | concrete _ => simp at ha
+
+/-- A path with the registry's rules in place of the walk's moves passes through the same terms:
+`pathTerms` reads the arguments a path selects, not its rules. -/
+theorem pathTerms_rulePath (rules : List Nat) :
+    ∀ (path : List (Nat × Nat)) (p : Sig.GTermPattern),
+      pathTerms p (rulePath rules path) = pathTerms p path
+  | [], _ => rfl
+  | (r, i) :: rest, p => by
+      have ih := pathTerms_rulePath rules rest
+      rw [show rulePath rules ((r, i) :: rest) = (rules.getD r 0, i) :: rulePath rules rest
+        from rfl]
+      cases p with
+      | func f args =>
+          cases hi : args[i]? with
+          | none => simp only [pathTerms, hi]
+          | some a => simp only [pathTerms, hi, ih]
+      | metaVar _ => rfl
+      | concrete _ => rfl
+
 /-- **The simulation lemma.**  A keyed ground chain from an evaluated pattern to a *fresh atom*
 is tracked exactly by the collecting walk: the chain ends at a reachable metavariable position
-`x` with `c = v x`, and the accumulated ground keys are the collected key patterns, evaluated.
+`x` with `c = v x`, the accumulated ground keys are the collected key patterns, evaluated, and
+every term on the position's path (`pathTerms`), evaluated, is the end or a term the chain
+deconstructs, which meets `P` (`ExtractableAbove`).
 
 Requires: flat-keyed axioms (each ground step is a move, `extractStepKeys_move`); walk
 well-formedness (reachable concretes are constants, so a chain never enters them); and
@@ -508,20 +625,23 @@ theorem chain_collect {registry : GRuleRegistry Sig}
     (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
     (hps : ps.all protoConcludesNoAttacker = true)
     (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
-    {v : Sig.TermValuation} {c : Sig.GTerm} (hcfresh : c.IsFresh) :
+    {v : Sig.TermValuation} {P : Sig.GTerm → Prop} {c : Sig.GTerm} (hcfresh : c.IsFresh) :
     ∀ op : Sig.GTermPattern,
       posWF (keyedMovesOf (Sig := Sig) axioms) op = true →
       (∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op,
         ∀ g gargs, v q.1 ≠ .func g gargs) →
-      ∀ {keys : List Sig.GTerm}, ExtractableKeys registry (op.eval v) c keys →
+      ∀ {keys : List Sig.GTerm}, ExtractableAbove registry P (op.eval v) c keys →
       ∃ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op,
-        c = v q.1 ∧ keys = q.2.map (·.eval v) := by
+        c = v q.1 ∧ keys = q.2.map (·.eval v) ∧
+        (∀ a ∈ pathTerms op q.path, a.eval v = c ∨ P (a.eval v)) ∧
+        ∀ θ, pathTerms (op.subst θ) q.path = (pathTerms op q.path).map (·.subst θ) := by
   intro op
   induction op using GTermPattern.inductionOn with
   | metaVar x =>
       intro _ hatom keys hchain
-      rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
-      · exact ⟨⟨x, [], []⟩, by simp [collectPos], rfl, by simp⟩
+      rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
+      · exact ⟨⟨x, [], []⟩, by simp [collectPos], rfl, by simp,
+          by simp [pathTerms, GTermPattern.eval], fun _ => by simp [pathTerms]⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         exact absurd hparent (by
           simpa [GTermPattern.eval] using hatom ⟨x, [], []⟩ (by simp [collectPos]) m.head pargs)
@@ -530,14 +650,14 @@ theorem chain_collect {registry : GRuleRegistry Sig}
       cases t with
       | fresh n => simp [posWF] at hwf
       | const s =>
-          rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
+          rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
           · simp [GTermPattern.eval, GTerm.IsFresh] at hcfresh
           · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
             simp [GTermPattern.eval] at hparent
       | func g gargs => simp [posWF] at hwf
   | func f args ih =>
       intro hwf hatom keys hchain
-      rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, hstep, hrest, rfl⟩
+      rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, hPo, hstep, hrest, rfl⟩
       · rw [GTermPattern.eval_func] at hcfresh
         simp [GTerm.IsFresh] at hcfresh
       · obtain ⟨m, hmmem, pargs, hparent, hlen, hget, hks₁⟩ :=
@@ -567,19 +687,27 @@ theorem chain_collect {registry : GRuleRegistry Sig}
         have haatom : ∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) a,
             ∀ g gargs, v q.1 ≠ .func g gargs := by
           intro q hq g gargs
-          obtain ⟨path, hmem⟩ := collectArgs_mem_lift (n := args.length) (all := args) (i := 0)
+          obtain ⟨j, hmem⟩ := collectArgs_mem_lift (n := args.length) (all := args) (i := 0)
             hmmem hhead (by simpa using hlen.symm) ha (by omega) hq
-          exact hatom ⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩
+          exact hatom ⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, (j, m.index) :: q.path⟩
             (by rw [collectPos]; exact hmem) g gargs
         rw [hmid] at hrest
-        obtain ⟨q, hqmem, hcval, hks₂⟩ := ih a hamem hawf haatom hrest
-        obtain ⟨path, hmem⟩ := collectArgs_mem_lift (n := args.length) (all := args) (i := 0)
+        obtain ⟨q, hqmem, hcval, hks₂, habove, hsub⟩ := ih a hamem hawf haatom hrest
+        obtain ⟨j, hmem⟩ := collectArgs_mem_lift (n := args.length) (all := args) (i := 0)
           hmmem hhead (by simpa using hlen.symm) ha (by omega) hqmem
-        refine ⟨⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩, ?_, hcval, ?_⟩
+        refine ⟨⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, (j, m.index) :: q.path⟩,
+          ?_, hcval, ?_, ?_, ?_⟩
         · rw [collectPos]
           exact hmem
         · simp only [List.map_append]
           rw [← hks₁', ← hks₂]
+        · intro b hb
+          simp only [pathTerms, ha, List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · exact Or.inr hPo
+          · exact habove b hb
+        · intro θ
+          simp [pathTerms, ha, hsub θ]
 
 /-! ## The derived atomic `KD` source
 
@@ -834,7 +962,8 @@ theorem keyedGateAlong_free (registry : GRuleRegistry Sig) :
 /-- Realize one derived case: the composed substitution normalizes (under the
 ceiling-extended valuation) to the producing step's own **normalized** valuation, so the
 ingredients evaluate to the anchor output and its accumulated keys — all reachable before the
-query slot. -/
+query slot — and the recorded conclusions to the `KD` of terms `apats` that steps before the
+query conclude. -/
 theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hπ : Providers dt π)
@@ -858,17 +987,16 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
         else tv id2))
       (e.2.eval (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
         else tv id2)))
-    (d : Option DerivationShape) :
+    (d : Option DerivationShape)
+    {apats : List Sig.GTermPattern} (hokap : ∀ a ∈ apats, ok a = true)
+    (habove : ∀ a ∈ apats, ConcludedBefore dt (iv querySlot) (GFact.KD (a.eval val)))
+    {cs : List (GFactPattern Sig)} (hcs : cs = apats.map fun a => .KD (a.subst σ')) :
     CtxRealized registry dt
       (({ description := desc
           ingredientFacts := .Out (op.subst σ') :: kpats.map (fun k => .KU (k.subst σ'))
           equations := eqs
-          derivation := d } : FactSourceCase Sig).materialize querySlot next.slot ctx) := by
-  refine FactSourceCase.realized_of_reachable_eqs _ tv iv hπ henv hnext hq
-    (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩ else tv id2)
-    (fun c hc id hid => by
-      show (if next.term ≤ id.val then val ⟨id.val - next.term⟩ else tv id) = tv id
-      rw [ite_eq_right (by have := hnext.term_lt hc hid; omega)]) ?_ heqs
+          derivation := d
+          concluded := cs } : FactSourceCase Sig).materialize querySlot next.slot ctx) := by
   have hbridge : ∀ x : Sig.GTermPattern, ok x = true →
       registry.theory.normTerm ((x.subst σ').eval
         (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
@@ -876,28 +1004,45 @@ theorem realize_case_law {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
     intro x hx
     rw [GTermPattern.eval_subst, hlaw.normTerm_eval _ x hx]
     exact GTermPattern.eval_congr x fun id _ => hcompose id
-  intro F hF
-  rcases List.mem_cons.mp hF with rfl | hF'
-  · -- the anchor output
-    have hfact : (GFactPattern.Out (op.subst σ')).evalT registry.theory
+  refine FactSourceCase.realized_of_reachable_eqs _ tv iv hπ henv hnext hq
+    (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩ else tv id2)
+    (fun c hc id hid => by
+      show (if next.term ≤ id.val then val ⟨id.val - next.term⟩ else tv id) = tv id
+      rw [ite_eq_right (by have := hnext.term_lt hc hid; omega)]) ?_ heqs ?_
+  · intro F hF
+    rcases List.mem_cons.mp hF with rfl | hF'
+    · -- the anchor output
+      have hfact : (GFactPattern.Out (op.subst σ')).evalT registry.theory
+          (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
+            else tv id2) = GFact.Out o := by
+        rw [GFactPattern.evalT, registry.theory.normFact_eq]
+        simp only [GFactPattern.eval, GFact.mapTerms]
+        rw [hbridge op hokop, hopev]
+      rw [hfact]
+      exact hOut
+    · -- one accumulated key
+      rw [List.mem_map] at hF'
+      obtain ⟨kpat, hkmem, rfl⟩ := hF'
+      have hfact : (GFactPattern.KU (kpat.subst σ')).evalT registry.theory
+          (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
+            else tv id2) = GFact.KU (kpat.eval val) := by
+        rw [GFactPattern.evalT, registry.theory.normFact_eq]
+        simp only [GFactPattern.eval, GFact.mapTerms]
+        rw [hbridge kpat (hokk kpat hkmem)]
+      rw [hfact]
+      exact hkeys _ (hkeysval ▸ List.mem_map_of_mem hkmem)
+  · -- one recorded conclusion
+    intro F hF
+    rw [hcs, List.mem_map] at hF
+    obtain ⟨a, ha, rfl⟩ := hF
+    have hfact : (GFactPattern.KD (a.subst σ')).evalT registry.theory
         (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
-          else tv id2) = GFact.Out o := by
+          else tv id2) = GFact.KD (a.eval val) := by
       rw [GFactPattern.evalT, registry.theory.normFact_eq]
       simp only [GFactPattern.eval, GFact.mapTerms]
-      rw [hbridge op hokop, hopev]
+      rw [hbridge a (hokap a ha)]
     rw [hfact]
-    exact hOut
-  · -- one accumulated key
-    rw [List.mem_map] at hF'
-    obtain ⟨kpat, hkmem, rfl⟩ := hF'
-    have hfact : (GFactPattern.KU (kpat.subst σ')).evalT registry.theory
-        (fun id2 => if next.term ≤ id2.val then val ⟨id2.val - next.term⟩
-          else tv id2) = GFact.KU (kpat.eval val) := by
-      rw [GFactPattern.evalT, registry.theory.normFact_eq]
-      simp only [GFactPattern.eval, GFact.mapTerms]
-      rw [hbridge kpat (hokk kpat hkmem)]
-    rw [hfact]
-    exact hkeys _ (hkeysval ▸ List.mem_map_of_mem hkmem)
+    exact habove a ha
 
 /-! ### The derived refinement -/
 
@@ -971,7 +1116,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     hnext.term_lt hfrC (by simpa [Constraint.termMetas] using hid)
   -- the keyed provenance, at the analysis bound, then weakened below the query slot
   obtain ⟨o, keys, hOutb, hnormo, hchain, hkeysb⟩ :=
-    kd_keyed_of_out_law hstd hlaw hpat.kd hpat.ku htr _ hpre hKD'
+    kd_keyed_above_of_out_law hstd hlaw hpat.kd hpat.ku htr _ hpre hKD'
   obtain ⟨j, hjlt, statej, hprej, hOmem⟩ := hOutb
   obtain ⟨p, hp, hpj, hconcl, hprule, _⟩ := fact_origin hprej hOmem
   have hconcl' : GFact.Out o ∈ (dt[p]'hp).conclusion := by
@@ -992,10 +1137,23 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
     have h2' : ∀ q ∈ collectPos (keyedMovesOf (Sig := Sig) axioms) op,
         atomic (dt[p]'hp).lawfulRule.rule q.1 = true := by simpa using h2
     exact horacle htr p hp hprule q.1 (h2' q hq) g gargs
-  obtain ⟨q, hqmem, hcval, hkeysval⟩ :=
+  obtain ⟨q, hqmem, hcval, hkeysval, hterms, hsub⟩ :=
     chain_collect hrules hps hflat htFresh op hwfop hatomop hchain
   have hokkeys : ∀ k ∈ q.2, ok k = true :=
     collectPos_keys_ok harg op hokop q hqmem
+  -- the extraction's steps: a step before the query concludes the `KD` of each term of the path
+  have hsteps : ∀ a ∈ pathTerms op q.path, ConcludedBefore dt (iv querySlot)
+      (GFact.KD (a.eval fun m => registry.theory.normTerm ((dt[p]'hp).valuation m))) := by
+    intro a ha
+    rcases hterms a ha with h | h
+    · rw [h]
+      exact (concludedBefore_of_mem hpre hKD').mono hble
+    · exact h.mono hble
+  have hcs : ∀ θ, pathSteps (op.subst θ) (rulePath (moveRules registry axioms) q.path) =
+      (pathTerms op q.path).map fun a => .KD (a.subst θ) := by
+    intro θ
+    rw [pathSteps, pathTerms_rulePath, hsub θ, List.map_map]
+    rfl
   have hOut' : ReachableFactBefore registry dt (iv querySlot) (GFact.Out o) :=
     ⟨j, Nat.lt_of_lt_of_le hjlt hble, statej, hprej, hOmem⟩
   have hkeys : ∀ k ∈ keys, ReachableFactBefore registry dt (iv querySlot) (GFact.KU k) :=
@@ -1082,7 +1240,9 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
                     (next.term) t))
                   :: q.2.map (fun k => .KU (k.subst
                     (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2)) (next.term) t)))
-              derivation := some (shape (rulePath (moveRules registry axioms) q.path)) },
+              derivation := some (shape (rulePath (moveRules registry axioms) q.path))
+              concluded := pathSteps (op.subst (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
+                (next.term) t)) (rulePath (moveRules registry axioms) q.path) },
       ?_, ?_⟩
     · rw [freshKDCases]
       refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -1092,7 +1252,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       rw [ite_eq_left hflag, ite_eq_left (by rw [hRR])]
     · exact realize_case_law hπ henv hnext hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut'
         hkeys _
-        (by simp) _
+        (by simp) _ (pathTerms_ok harg q.path hokop) hsteps (hcs _)
   · -- ungated case: the reached position is not the rule's own freshness resource
     have hcompose : ∀ id,
         registry.theory.normTerm
@@ -1118,7 +1278,9 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
               ingredientFacts :=
                 .Out (op.subst (caseSubst q.1 none (next.term) t))
                   :: q.2.map (fun k => .KU (k.subst (caseSubst q.1 none (next.term) t)))
-              derivation := some (shape (rulePath (moveRules registry axioms) q.path)) },
+              derivation := some (shape (rulePath (moveRules registry axioms) q.path))
+              concluded := pathSteps (op.subst (caseSubst q.1 none (next.term) t))
+                (rulePath (moveRules registry axioms) q.path) },
       ?_, ?_⟩
     · rw [freshKDCases]
       refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -1128,7 +1290,7 @@ private theorem freshKD_analysis_law (registry : GRuleRegistry Sig)
       rw [ite_eq_right hflag]
     · exact realize_case_law hπ henv hnext hlaw hq' hcompose hokop hokkeys hopeval hkeysval hOut'
         hkeys _
-        (by simp) _
+        (by simp) _ (pathTerms_ok harg q.path hokop) hsteps (hcs _)
 
 /-- **The coercion is the only source of construction knowledge for an honest nonce, at the
 law level.**  `AtomicSources.honestFresh_KU_source_KD` asks the carrier to be `FreshSafe`
@@ -1425,7 +1587,8 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored, flat)",
                ingredientFacts := [.Out (.func f args)],
-               derivation := some (.extractLift []) },
+               derivation := some (.extractLift []),
+               concluded := pathSteps (.func f args) [] },
              { description := "construct", ingredientFacts := args.map GFactPattern.KU,
                derivation := some .construct }] :
         Option (List (FactSourceCase Sig))) = some cases →
@@ -1457,13 +1620,6 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     exact hlaw.factEvalT _ G hG
   rcases ku_producer_classification hstd hrule hconcl with hco | hpub | hgf | ⟨g, hku⟩
   · -- coerce: the KD it lifted anchors to its own output
-    refine ⟨{ description := "received (anchored, flat)",
-              ingredientFacts := [.Out (.func f args)],
-              derivation := some (.extractLift []) }, by simp, ?_⟩
-    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
-    intro G hG
-    simp only [List.mem_singleton] at hG
-    subst G
     obtain ⟨_final, hsteps⟩ := id htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
     have hvalEq : registry.theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) =
@@ -1484,6 +1640,22 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
       · rw [hco]; simp [AttackerRules.coerce]
       · simpa [GFactPattern.eval, AttackerRules.x, AttackerRules.x_id, hvalEq] using
           hevalT (.KD AttackerRules.x) (by simpa using hlaw.metaVar AttackerRules.x_id)
+    refine ⟨{ description := "received (anchored, flat)",
+              ingredientFacts := [.Out (.func f args)],
+              derivation := some (.extractLift []),
+              concluded := pathSteps (.func f args) [] }, by simp, ?_⟩
+    refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl ?_
+    rotate_left
+    · -- the step of the extraction: the `coerce`'s `KD` premise was concluded before it
+      intro G hG
+      simp only [pathSteps, pathTerms, List.map_cons, List.map_nil, List.mem_singleton] at hG
+      subst G
+      rw [hlaw.factEvalT tv (.KD (.func f args)) (by simpa using hokq)]
+      simpa [GFactPattern.eval, GTermPattern.eval_func] using
+        (concludedBefore_of_mem hpre0 hKDstate).mono (Nat.le_of_lt hpi)
+    intro G hG
+    simp only [List.mem_singleton] at hG
+    subst G
     obtain ⟨o, hOut, hchain⟩ := kd_extractable_of_out_law hstd hlaw hkdOK htr p hpre0 hKDstate
     have ho : o = GTerm.func f (args.map fun a =>
         a.eval fun m => registry.theory.normTerm (tv m)) := by
@@ -1561,7 +1733,8 @@ def anchoredKUFlat_along (registry : GRuleRegistry Sig) (_hstd : registry.Standa
   alternatives := fun _ _ =>
     some [{ description := "received (anchored, flat)",
             ingredientFacts := [.Out (.func f args)],
-            derivation := some (.extractLift []) },
+            derivation := some (.extractLift []),
+            concluded := pathSteps (.func f args) [] },
           { description := "construct",
             ingredientFacts := args.map GFactPattern.KU,
             derivation := some .construct }]

@@ -44,6 +44,34 @@ def ReachableFactBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   ∃ i, i < bound ∧ ∃ state, GSteps registry initialState (dt.take i) state ∧
     registry.theory.normFact fact ∈ state
 
+/-- A ground fact is concluded by a step of `dt` strictly below `bound`: the witness of a
+recorded conclusion of a refined source case (`FactSourceCase.concluded`), whose fresh slot
+receives an `ltIdx` edge below the query slot. -/
+def ConcludedBefore (dt : GDetailedTrace Sig) (bound : Nat) (fact : GFact Sig) : Prop :=
+  ∃ p, ∃ hp : p < dt.length, p < bound ∧ fact ∈ (dt[p]'hp).conclusion
+
+/-- A fact in a reachable state was concluded by an earlier step. -/
+theorem concludedBefore_of_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
+    {fact : GFact Sig} (hmem : fact ∈ state) : ConcludedBefore dt i fact := by
+  obtain ⟨p, hp, hpi, hconcl, -⟩ := fact_origin hpre hmem
+  exact ⟨p, hp, hpi, hconcl⟩
+
+/-- A fact reachable before a bound was concluded by a step before it. -/
+theorem ReachableFactBefore.concludedBefore {registry : GRuleRegistry Sig}
+    {dt : GDetailedTrace Sig} {bound : Nat} {fact : GFact Sig}
+    (h : ReachableFactBefore registry dt bound fact) :
+    ConcludedBefore dt bound (registry.theory.normFact fact) := by
+  obtain ⟨i, hi, state, hpre, hmem⟩ := h
+  obtain ⟨p, hp, hpi, hconcl⟩ := concludedBefore_of_mem hpre hmem
+  exact ⟨p, hp, Nat.lt_trans hpi hi, hconcl⟩
+
+/-- Weakening: a fact concluded before `i` is concluded before any `j ≥ i`. -/
+theorem ConcludedBefore.mono {dt : GDetailedTrace Sig} {i j : Nat} {fact : GFact Sig}
+    (h : ConcludedBefore dt i fact) (hij : i ≤ j) : ConcludedBefore dt j fact := by
+  obtain ⟨p, hp, hpi, hconcl⟩ := h
+  exact ⟨p, hp, Nat.lt_of_lt_of_le hpi hij, hconcl⟩
+
 /-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
 the completeness contract a covering search relies on — and the soundness
@@ -155,14 +183,141 @@ private theorem materializeFrom_realized_of_reachable
               exact holdNe (congrArg TimeMetaId.val heq))]
         exact htail c hc
 
-/-- Realize an AND source case from one reachable-fact witness per ingredient, and the case's
-equations.
+/-- A slot of a materialized ingredient is below the slots after the ingredients, or the query
+slot. -/
+private theorem slot_lt_of_mem_materializeFrom
+    {querySlot : TimeMetaId} {nextSlot : Nat}
+    {ingredientFacts : List (GFactPattern Sig)}
+    {c : Constraint Sig}
+    (hc : c ∈ materializeFrom querySlot nextSlot ingredientFacts)
+    {slot : TimeMetaId} (hslot : slot ∈ c.timeMetas) :
+    slot.val < nextSlot + ingredientFacts.length ∨ slot = querySlot := by
+  induction ingredientFacts generalizing nextSlot with
+  | nil => simp [materializeFrom] at hc
+  | cons F rest ih =>
+      simp only [materializeFrom, List.mem_cons] at hc
+      rcases hc with rfl | rfl | hc
+      · simp [Constraint.timeMetas] at hslot
+        subst slot
+        exact Or.inl (by simp)
+      · simp only [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas,
+          List.mem_cons, List.not_mem_nil, or_false] at hslot
+        rcases hslot with rfl | rfl
+        · exact Or.inl (by simp)
+        · exact Or.inr rfl
+      · rcases ih (nextSlot := nextSlot + 1) hc with hlt | hq
+        · exact Or.inl (by simp only [List.length_cons]; omega)
+        · exact Or.inr hq
+
+private theorem slot_of_mem_materializeConcluded
+    {querySlot : TimeMetaId} {nextSlot : Nat}
+    {concluded : List (GFactPattern Sig)}
+    {c : Constraint Sig}
+    (hc : c ∈ materializeConcluded querySlot nextSlot concluded)
+    {slot : TimeMetaId} (hslot : slot ∈ c.timeMetas) :
+    nextSlot ≤ slot.val ∨ slot = querySlot := by
+  induction concluded generalizing nextSlot with
+  | nil => simp [materializeConcluded] at hc
+  | cons F rest ih =>
+      simp only [materializeConcluded, List.mem_cons] at hc
+      rcases hc with rfl | rfl | hc
+      · simp [Constraint.timeMetas] at hslot
+        subst slot
+        exact Or.inl (Nat.le_refl _)
+      · simp only [Constraint.ltIdx, Constraint.timeMetas, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas,
+          List.mem_cons, List.not_mem_nil, or_false] at hslot
+        rcases hslot with rfl | rfl
+        · exact Or.inl (Nat.le_refl _)
+        · exact Or.inr rfl
+      · rcases ih (nextSlot := nextSlot + 1) hc with hge | hq
+        · exact Or.inl (Nat.le_trans (Nat.le_succ nextSlot) hge)
+        · exact Or.inr hq
+
+/-- Realize the recorded conclusions of a case on top of a realized context `base` whose slots
+are below `nextSlot`: each at the step that concludes it, before the query step. -/
+private theorem materializeConcluded_realized
+    {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {base : Ctx Sig} (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hbase : ∀ c ∈ base, c.holds registry dt tv iv π)
+    {querySlot : TimeMetaId} {nextSlot : Nat}
+    (hslots : ∀ c ∈ base, ∀ s ∈ c.timeMetas, s.val < nextSlot) (hq : querySlot.val < nextSlot)
+    (concluded : List (GFactPattern Sig))
+    (hconcluded : ∀ F ∈ concluded,
+      ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv)) :
+    ∃ iv', (∀ s : TimeMetaId, s.val < nextSlot → iv' s = iv s) ∧
+      ∀ c ∈ materializeConcluded querySlot nextSlot concluded ++ base,
+        c.holds registry dt tv iv' π := by
+  induction concluded generalizing nextSlot with
+  | nil =>
+      refine ⟨iv, fun _ _ => rfl, ?_⟩
+      simpa [materializeConcluded] using hbase
+  | cons F rest ih =>
+      obtain ⟨atIdx, hatLen, hatlt, hfact⟩ := hconcluded F (by simp)
+      obtain ⟨ivTail, hagreeTail, htail⟩ := ih
+        (fun c hc s hs => Nat.lt_succ_of_lt (hslots c hc s hs))
+        (Nat.lt_trans hq (Nat.lt_succ_self nextSlot))
+        (fun G hG => hconcluded G (by simp [hG]))
+      let slot : TimeMetaId := ⟨nextSlot⟩
+      let iv' : TimeValuation := ivTail.set slot atIdx
+      have hquntouched : iv' querySlot = iv querySlot := by
+        have hne : querySlot ≠ slot := by
+          intro heq
+          have := congrArg TimeMetaId.val heq
+          simp only [slot] at this
+          omega
+        simp only [iv', TimeValuation.set]
+        rw [ite_eq_right hne]
+        exact hagreeTail querySlot (Nat.lt_succ_of_lt hq)
+      have hslotval : iv' slot = atIdx := by
+        simp [iv', TimeValuation.set]
+      refine ⟨iv', ?_, ?_⟩
+      · intro s hs
+        have hne : s ≠ slot := by
+          intro heq
+          have := congrArg TimeMetaId.val heq
+          simp only [slot] at this
+          omega
+        simp only [iv', TimeValuation.set]
+        rw [ite_eq_right hne]
+        exact hagreeTail s (Nat.lt_trans hs (Nat.lt_succ_self nextSlot))
+      intro c hc
+      simp only [materializeConcluded, List.cons_append, List.mem_cons] at hc
+      rcases hc with rfl | rfl | hc
+      · simp only [Constraint.holds]
+        rw [hslotval]
+        exact ⟨hatLen, hfact⟩
+      · -- the `ltIdx` edge: the concluding step is before the query step
+        simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT,
+          FormulaAtom.evalT]
+        rw [hslotval, hquntouched]
+        exact hatlt
+      · rw [Constraint.holds_congr_iv registry dt tv c
+            (fun old hold => by
+              simp only [iv', TimeValuation.set]
+              rw [ite_eq_right]
+              intro heq
+              have holdNe : old.val ≠ nextSlot := by
+                rcases List.mem_append.mp hc with hmaterialized | hbaseMem
+                · rcases slot_of_mem_materializeConcluded hmaterialized hold with hge | rfl
+                  · omega
+                  · omega
+                · have hlt := hslots c hbaseMem old hold
+                  omega
+              exact holdNe (congrArg TimeMetaId.val heq))]
+        exact htail c hc
+
+/-- Realize an AND source case from one reachable-fact witness per ingredient, one witness of a
+concluding step per recorded conclusion, and the case's equations.
 
 `tv'` may assign case-local existential term metavariables.  `hagree` ensures
 that this extension does not change the old context.  The theorem allocates and
 assigns every fresh time slot introduced by `materialize`, from the next slot of a supply that
 bounds the context, so protocol source
-proofs only have to provide the semantic reachable facts, and that the equations hold. -/
+proofs only have to provide the semantic reachable facts, the steps that conclude the recorded
+conclusions, and that the equations hold.  A case without recorded conclusions needs no witness
+for them (`hconcluded` is then closed by itself). -/
 theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     (tv : Sig.TermValuation) (iv : TimeValuation) (hπ : Providers dt π)
@@ -174,21 +329,40 @@ theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv'))
     (heqs : ∀ e ∈ sourceCase.equations,
-      registry.theory.TermEq (e.1.eval tv') (e.2.eval tv')) :
+      registry.theory.TermEq (e.1.eval tv') (e.2.eval tv'))
+    (hconcluded : ∀ F ∈ sourceCase.concluded,
+      ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv') := by
+      intro _ h; cases h) :
     CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv π := by
     intro c hc
     rw [Constraint.holds_congr registry dt iv c (hagree c hc)]
     exact hctx c hc
-  obtain ⟨iv', _, hreal⟩ := materializeFrom_realized_of_reachable
-    tv' iv hctx' hnext.2 (Nat.lt_of_lt_of_le hq hnext.2) sourceCase.ingredientFacts hreachable
-  refine ⟨tv', iv', π, hπ, fun c hc => ?_⟩
-  simp only [FactSourceCase.materialize, FactSourceCase.added, List.append_assoc,
-    List.mem_append] at hc
-  rcases hc with hc | hc
+  have hqn : querySlot.val < next.slot := Nat.lt_of_lt_of_le hq hnext.2
+  obtain ⟨iv', hagree', hreal⟩ := materializeFrom_realized_of_reachable
+    tv' iv hctx' hnext.2 hqn sourceCase.ingredientFacts hreachable
+  -- the recorded conclusions, at the slots after the ingredients'
+  have hslots : ∀ c ∈ materializeFrom querySlot next.slot sourceCase.ingredientFacts ++ ctx,
+      ∀ s ∈ c.timeMetas, s.val < next.slot + sourceCase.ingredientFacts.length := by
+    intro c hc s hs
+    rcases List.mem_append.mp hc with hc | hc
+    · rcases slot_lt_of_mem_materializeFrom hc hs with hlt | rfl
+      · exact hlt
+      · omega
+    · have := slot_lt_ctxSlotCeil hc hs
+      have := hnext.2
+      omega
+  obtain ⟨iv'', _, hreal'⟩ := materializeConcluded_realized tv' iv' hreal hslots
+    (Nat.lt_of_lt_of_le hqn (Nat.le_add_right _ _)) sourceCase.concluded
+    (fun F hF => by rw [hagree' querySlot hqn]; exact hconcluded F hF)
+  refine ⟨tv', iv'', π, hπ, fun c hc => ?_⟩
+  simp only [FactSourceCase.materialize, FactSourceCase.added, List.mem_append] at hc
+  rcases hc with ((hc | hc) | hc) | hc
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
     exact heqs e he
-  · exact hreal c (List.mem_append.mpr hc)
+  · exact hreal' c (List.mem_append_right _ (List.mem_append_left _ hc))
+  · exact hreal' c (List.mem_append_left _ hc)
+  · exact hreal' c (List.mem_append_right _ (List.mem_append_right _ hc))
 
 /-- `realized_of_reachable_eqs` for a case without equations. -/
 theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
@@ -201,10 +375,13 @@ theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     (hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv'))
-    (hnone : sourceCase.equations = []) :
+    (hnone : sourceCase.equations = [])
+    (hconcluded : ∀ F ∈ sourceCase.concluded,
+      ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv') := by
+      intro _ h; cases h) :
     CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) :=
   sourceCase.realized_of_reachable_eqs tv iv hπ hctx hnext hq tv' hagree hreachable
-    (by simp [hnone])
+    (by simp [hnone]) hconcluded
 
 /-- Specialization of `realized_of_reachable` when a source case introduces no
 new term valuation. -/
@@ -216,10 +393,13 @@ theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     {querySlot : TimeMetaId} (hq : querySlot.val < ctxSlotCeil ctx)
     (hreachable : ∀ F ∈ sourceCase.ingredientFacts,
       ReachableFactBefore registry dt (iv querySlot) (F.evalT registry.theory tv))
-    (hnone : sourceCase.equations = []) :
+    (hnone : sourceCase.equations = [])
+    (hconcluded : ∀ F ∈ sourceCase.concluded,
+      ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv) := by
+      intro _ h; cases h) :
     CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) :=
   sourceCase.realized_of_reachable tv iv hπ hctx hnext hq tv
-    (by simp) hreachable hnone
+    (by simp) hreachable hnone hconcluded
 
 end FactSourceCase
 

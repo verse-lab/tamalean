@@ -25,14 +25,14 @@ arguments some move selects, their positions, each with the key patterns crossed
 and its path. -/
 
 /-- Membership intro for the argument walk: a collected position of a selected argument lifts,
-prefixed with the selecting move's keys, at some path. -/
+prefixed with the selecting move's keys, at the path that selects the argument first. -/
 theorem collectSubArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.FunSym} {n : Nat}
     {all : List Sig.GTermPattern} {m : KeyedMove Sig} (hm : m ∈ moves)
     (hh : m.head = g) (hn : m.arity = n) :
     ∀ {as : List Sig.GTermPattern} {i k : Nat} {a : Sig.GTermPattern},
       as[k]? = some a → m.index = i + k →
       ∀ {q : Reached Sig Sig.GTermPattern}, q ∈ collectSub moves a →
-      ∃ path, (⟨q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, path⟩ :
+      ∃ j, (⟨q.1, m.keyIdxs.filterMap (fun j => all[j]?) ++ q.2, (j, m.index) :: q.path⟩ :
         Reached Sig Sig.GTermPattern) ∈ collectSubArgs moves g n all i as := by
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hm
   intro as
@@ -45,10 +45,10 @@ theorem collectSubArgs_mem_lift {moves : List (KeyedMove Sig)} {g : Sig.FunSym} 
       | zero =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
           subst hk
-          refine ⟨(j, i) :: q.path, List.mem_append_left _ (List.mem_flatMap.mpr ?_)⟩
+          refine ⟨j, List.mem_append_left _ (List.mem_flatMap.mpr ?_)⟩
           refine ⟨(m, j), List.mem_filter.mpr
             ⟨List.mk_mem_zipIdx_iff_getElem?.mpr hj, by simp [hh, hn, hidx]⟩, ?_⟩
-          exact List.mem_map.mpr ⟨q, hq, rfl⟩
+          exact List.mem_map.mpr ⟨q, hq, by simp [hidx]⟩
       | succ k' =>
           simp only [List.getElem?_cons_succ] at hk
           obtain ⟨path, h⟩ := ih (i := i + 1) hk (by omega) hq
@@ -109,9 +109,11 @@ theorem collectSub_keys_ok {moves : List (KeyedMove Sig)} {ok : Sig.GTermPattern
           (fun a ha => ih a ha (harg f args hok a ha)) 0 args (fun a ha => ha) q hq k hk
 
 /-- **The simulation lemma for any target.**  A keyed ground chain out of an evaluated pattern
-ends at a position the walk collects: the target is that position, evaluated, and the
-accumulated ground keys are the collected key patterns, evaluated.  `chain_collect` is the
-special case of a fresh target, which can only be a variable position.
+ends at a position the walk collects: the target is that position, evaluated, the accumulated
+ground keys are the collected key patterns, evaluated, and every term on the position's path
+(`pathTerms`), evaluated, is the target or a term the chain deconstructs, which meets `P`
+(`ExtractableAbove`).  `chain_collect` is the special case of a fresh target, which can only be
+a variable position.
 
 Requires flat-keyed axioms (each ground step is a move), walk well-formedness (reachable
 concretes are constants, so a chain never enters them) and atomic values at the variable
@@ -121,28 +123,32 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
     (hrules : registry.rules = defaultAttackerRules Sig axioms ++ ps)
     (hps : ps.all protoConcludesNoAttacker = true)
     (hflat : axioms.all (fun ax => (keyedMoveOf (Sig := Sig) ax).isSome) = true)
-    {v : Sig.TermValuation} :
+    {v : Sig.TermValuation} {P : Sig.GTerm → Prop} :
     ∀ op : Sig.GTermPattern,
       posWF (keyedMovesOf (Sig := Sig) axioms) op = true →
       (∀ q ∈ collectSub (keyedMovesOf (Sig := Sig) axioms) op, ∀ x, q.1 = .metaVar x →
         ∀ g gargs, v x ≠ .func g gargs) →
-      ∀ {c : Sig.GTerm} {keys : List Sig.GTerm}, ExtractableKeys registry (op.eval v) c keys →
+      ∀ {c : Sig.GTerm} {keys : List Sig.GTerm}, ExtractableAbove registry P (op.eval v) c keys →
       ∃ q ∈ collectSub (keyedMovesOf (Sig := Sig) axioms) op,
-        c = q.1.eval v ∧ keys = q.2.map (·.eval v) := by
+        c = q.1.eval v ∧ keys = q.2.map (·.eval v) ∧
+        (∀ a ∈ pathTerms op q.path, a.eval v = c ∨ P (a.eval v)) ∧
+        ∀ θ, pathTerms (op.subst θ) q.path = (pathTerms op q.path).map (·.subst θ) := by
   intro op
   induction op using GTermPattern.inductionOn with
   | metaVar x =>
       intro _ hatom c keys hchain
-      rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
-      · exact ⟨⟨.metaVar x, [], []⟩, by simp [collectSub], hc, by simp [hk]⟩
+      rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
+      · exact ⟨⟨.metaVar x, [], []⟩, by simp [collectSub], hc, by simp [hk],
+          by simp [pathTerms, hc], fun _ => by simp [pathTerms]⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         exact absurd hparent (by
           simpa [GTermPattern.eval] using
             hatom ⟨.metaVar x, [], []⟩ (by simp [collectSub]) x rfl m.head pargs)
   | concrete t =>
       intro hwf _ c keys hchain
-      rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hstep, _, rfl⟩
-      · exact ⟨⟨.concrete t, [], []⟩, by simp [collectSub], hc, by simp [hk]⟩
+      rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
+      · exact ⟨⟨.concrete t, [], []⟩, by simp [collectSub], hc, by simp [hk],
+          by simp [pathTerms, hc], fun _ => by simp [pathTerms]⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         cases t with
         | fresh n => simp [posWF] at hwf
@@ -150,8 +156,9 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
         | func g gargs => simp [posWF] at hwf
   | func f args ih =>
       intro hwf hatom c keys hchain
-      rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hstep, hrest, rfl⟩
-      · exact ⟨⟨.func f args, [], []⟩, by simp [collectSub], hc, by simp [hk]⟩
+      rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hPo, hstep, hrest, rfl⟩
+      · exact ⟨⟨.func f args, [], []⟩, by simp [collectSub], hc, by simp [hk],
+          by simp [pathTerms, hc], fun _ => by simp [pathTerms]⟩
       · obtain ⟨m, hmmem, pargs, hparent, hlen, hget, hks₁⟩ :=
           extractStepKeys_move hrules hps hflat hstep
         rw [GTermPattern.eval_func] at hparent
@@ -174,14 +181,14 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
           rw [hks₁, filterMap_getElem?_map]
         have hlift : ∀ {q : Reached Sig Sig.GTermPattern},
             q ∈ collectSub (keyedMovesOf (Sig := Sig) axioms) a →
-            ∃ path, (⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩ :
-              Reached Sig Sig.GTermPattern) ∈
+            ∃ j, (⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2,
+              (j, m.index) :: q.path⟩ : Reached Sig Sig.GTermPattern) ∈
                 collectSub (keyedMovesOf (Sig := Sig) axioms) (.func f args) := by
           intro q hq
-          obtain ⟨path, h⟩ := collectSubArgs_mem_lift (n := args.length) (all := args) (i := 0)
+          obtain ⟨j, h⟩ := collectSubArgs_mem_lift (n := args.length) (all := args) (i := 0)
             hmmem hhead (by simpa using hlen.symm) ha (by omega) hq
           rw [collectSub]
-          exact ⟨path, List.mem_cons_of_mem _ h⟩
+          exact ⟨j, List.mem_cons_of_mem _ h⟩
         -- descend
         rw [posWF] at hwf
         have hawf : posWF (keyedMovesOf (Sig := Sig) axioms) a = true :=
@@ -189,14 +196,22 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
         have haatom : ∀ q ∈ collectSub (keyedMovesOf (Sig := Sig) axioms) a, ∀ x,
             q.1 = .metaVar x → ∀ g gargs, v x ≠ .func g gargs := by
           intro q hq x hx g gargs
-          obtain ⟨path, hmem⟩ := hlift hq
+          obtain ⟨j, hmem⟩ := hlift hq
           exact hatom _ hmem x hx g gargs
         rw [hmid] at hrest
-        obtain ⟨q, hqmem, hcval, hks₂⟩ := ih a hamem hawf haatom hrest
-        obtain ⟨path, hmem⟩ := hlift hqmem
-        refine ⟨⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, path⟩, hmem, hcval, ?_⟩
-        simp only [List.map_append]
-        rw [← hks₁', ← hks₂]
+        obtain ⟨q, hqmem, hcval, hks₂, habove, hsub⟩ := ih a hamem hawf haatom hrest
+        obtain ⟨j, hmem⟩ := hlift hqmem
+        refine ⟨⟨q.1, m.keyIdxs.filterMap (fun j => args[j]?) ++ q.2, (j, m.index) :: q.path⟩,
+          hmem, hcval, ?_, ?_, ?_⟩
+        · simp only [List.map_append]
+          rw [← hks₁', ← hks₂]
+        · intro b hb
+          simp only [pathTerms, ha, List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · exact Or.inr hPo
+          · exact habove b hb
+        · intro θ
+          simp [pathTerms, ha, hsub θ]
 
 /-! ## The cases -/
 
@@ -301,7 +316,7 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
   set tvN : Sig.TermValuation := fun m => registry.theory.normTerm (tv m) with htvN
   -- the keyed provenance, at the analysis bound, then weakened below the query slot
   obtain ⟨o, keys, hOutb, hnormo, hchain, hkeysb⟩ :=
-    kd_keyed_of_out_law hstd hlaw hpat.kd hpat.ku htr _ hpre hKD
+    kd_keyed_above_of_out_law hstd hlaw hpat.kd hpat.ku htr _ hpre hKD
   obtain ⟨j, hjlt, statej, hprej, hOmem⟩ := hOutb
   obtain ⟨p, hp, hpj, hconcl, hprule, _⟩ := fact_origin hprej hOmem
   have hconcl' : GFact.Out o ∈ (dt[p]'hp).conclusion := by
@@ -326,10 +341,23 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     have h3 := List.all_eq_true.mp h2 q hq
     rw [hx, varAtomic] at h3
     exact horacle htr p hp hprule x h3 g gargs
-  obtain ⟨q, hqmem, hcval, hkeysval⟩ :=
+  obtain ⟨q, hqmem, hcval, hkeysval, hterms, hsub⟩ :=
     chain_collectSub hrules hps hflat op hwfop hatomop hchain
   have hokkeys : ∀ k ∈ q.2, ok k = true :=
     collectSub_keys_ok harg op hokop q hqmem
+  -- the extraction's steps: a step before the query concludes the `KD` of each term of the path
+  have hsteps : ∀ a ∈ pathTerms op q.path, ConcludedBefore dt (iv querySlot)
+      (GFact.KD (a.eval val)) := by
+    intro a ha
+    rcases hterms a ha with h | h
+    · rw [h]
+      exact (concludedBefore_of_mem hpre hKD).mono hble
+    · exact h.mono hble
+  have hcs : ∀ θ, pathSteps (op.subst θ) (rulePath (moveRules registry axioms) q.path) =
+      (pathTerms op q.path).map fun a => .KD (a.subst θ) := by
+    intro θ
+    rw [pathSteps, pathTerms_rulePath, hsub θ, List.map_map]
+    rfl
   have hOut' : ReachableFactBefore registry dt (iv querySlot) (GFact.Out o) :=
     ⟨j, Nat.lt_of_lt_of_le hjlt hble, statej, hprej, hOmem⟩
   have hkeys : ∀ k ∈ keys, ReachableFactBefore registry dt (iv querySlot) (GFact.KU k) :=
@@ -380,7 +408,6 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     · simp only [linkSubst, ite_eq_right hsome]
       exact hfresh
   -- the realized case is in the list
-  -- the realized case is in the list
   refine ⟨{ description := "extracted from an output"
             ingredientFacts :=
               .Out (op.subst (linkSubst (positionBind q.1 t) (next.term)))
@@ -388,7 +415,9 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
                   .KU (k.subst (linkSubst (positionBind q.1 t) (next.term))))
             equations :=
               positionEq (q.1.subst (linkSubst (positionBind q.1 t) (next.term))) t
-            derivation := some (.extractLift (rulePath (moveRules registry axioms) q.path)) },
+            derivation := some (.extractLift (rulePath (moveRules registry axioms) q.path))
+            concluded := pathSteps (op.subst (linkSubst (positionBind q.1 t) (next.term)))
+              (rulePath (moveRules registry axioms) q.path) },
     ?_, ?_⟩
   · rw [compoundKDCases]
     refine List.mem_flatMap.mpr ⟨(dt[p]'hp).lawfulRule, hprule, ?_⟩
@@ -400,6 +429,7 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
       hkeys _
       (positionEq_holds hcompose hcval
         (fun m hm => ite_eq_right (by have := htmetas m hm; omega))) _
+      (pathTerms_ok harg q.path hokop) hsteps (hcs _)
 
 /-- **The source of `KU(f(args))`, at the law level.**  The producing step is a construction
 (the `construct` case), a coercion (an extracted case, by `compoundKD_analysis_law` at the step

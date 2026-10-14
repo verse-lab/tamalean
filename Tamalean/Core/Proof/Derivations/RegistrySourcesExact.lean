@@ -172,7 +172,8 @@ theorem anchoredKUFlat_along_exact (registry : GRuleRegistry Sig) (hstd : regist
   refine RefinedSources.exact_of_recorded hs fun next ctx cases h c hc => ?_
   have h' : some [({ description := "received (anchored, flat)",
                      ingredientFacts := [.Out (.func f args)],
-                     derivation := some (.extractLift []) } : FactSourceCase Sig),
+                     derivation := some (.extractLift []),
+                     concluded := pathSteps (.func f args) [] } : FactSourceCase Sig),
                   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
                     derivation := some .construct }] = some cases := h
   cases h'
