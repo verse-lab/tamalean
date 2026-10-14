@@ -320,7 +320,8 @@ earlier instance included, as Tamarin's `S_∀` does, whether or not a lemma is 
 is, and its guard matches nothing).  It matches `inner` against the second `Commit`, whose data
 equals the first only through the definition `?9 = ?2`; the first `Commit` would only give
 `#7 = #7`.  A path that has already taken `reuseChainBound` instances fed by earlier instances
-takes no further one at such a slot. -/
+takes a further one at such a slot only where it has no other move (`deferredMoves`, which asks
+with `chainBound := false`), as a step that costs fuel. -/
 
 open Tamalean.Core.Refutation.Search in
 section
@@ -348,6 +349,10 @@ example : (saturationMove? registry ctxS { chainCount := 1, derivedSlots := [⟨
     true := by decide
 example : (saturationMove? registry ctxS { chainCount := 2, derivedSlots := [⟨8⟩] }).isNone =
     true := by decide
+example : isInstance inner [] [(⟨60⟩, ⟨8⟩)] (saturationMove? registry ctxS
+    { chainCount := 2, derivedSlots := [⟨8⟩] } (chainBound := false)) = true := by decide
+example : Memo.freeStep registry ctxS { chainCount := 2, derivedSlots := [⟨8⟩] }
+    (.instantiate inner [] [(⟨60⟩, ⟨8⟩)]) = false := by decide
 
 /-- Origins on `KU` are ranked as Tamarin ranks its `KU` goals (`kuDiscipline`): none on a
 message variable that nothing constrains (`?5`); one on a fresh value (`?3`, fresh by the term
