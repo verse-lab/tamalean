@@ -13,7 +13,7 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
    instance of `p` under the normal forms of the values is a normal form;
 2. the split on the variants of a symbol (`Reduction.variants`), at Diffie–Hellman's table for
    `exp` (`Tamalean.Theories.DHGroup.expVariants`): its five cases, the cases the sorts and the
-   heads leave out, and what it rejects;
+   heads leave out, the split of an application where it stands, and what it rejects;
 3. decomposition under irreducibility (`Reduction.irreducibleEq`): what it adds, through the
    context's definitions and the open comparison too, and what it rejects;
 4. a plan of the two with an explicit leaf for every case (`checkLeafPlan`);
@@ -180,6 +180,48 @@ example :
         (Tamalean.Examples.Minimal.Pattern.mv 1)]
       (.variants (Tamalean.Examples.Minimal.Pattern.mv 0)
         (Tamalean.Examples.Minimal.Pattern.mv 1)) = none := by decide
+
+/-! ### An application where it stands
+
+The split needs no equation: `variants t t` splits the application `t` where the context has it,
+the attacker's knowledge of `exp(?0, ?1)` say, and each case equates `t` with the variant's result
+(and, in the case that keeps the application, says only that it is irreducible). -/
+
+/-- `KU(exp(?0, ?1))` in the state at `#0`. -/
+def knownCtx : Ctx protocolSig := [.factInState (.KU (expP (mv 0) (mv 1))) ⟨0⟩]
+
+/-- **The five cases**, each with the equation of its result with the application. -/
+example :
+    checkReduction registry [] knownCtx (.variants (expP (mv 0) (mv 1)) (expP (mv 0) (mv 1))) = some
+      [ [eq (mv 1) oneP, eq (mv 0) (expP (mv 0) (mv 1))] ++ knownCtx,
+        [eq (mv 0) neutralP, eq neutralP (expP (mv 0) (mv 1))] ++ knownCtx,
+        [eq (mv 0) (expP (mv 2) (mv 3)), eq (multP (mv 3) (mv 1)) oneP,
+          .irreducible (expP (mv 2) (mv 3)), eq (mv 2) (expP (mv 0) (mv 1))] ++ knownCtx,
+        [eq (mv 0) (expP (mv 2) (mv 3)), eq (mv 5) (multP (mv 3) (mv 1)),
+          .irreducible (expP (mv 2) (mv 3)), .irreducible (expP (mv 2) (mv 5)),
+          eq (expP (mv 2) (mv 5)) (expP (mv 0) (mv 1))] ++ knownCtx,
+        [.irreducible (expP (mv 0) (mv 1))] ++ knownCtx ] := by decide
+
+/-- **One case where the sorts leave one**: `'g'^?1` with `?1` a fresh name is irreducible, and
+the split says nothing more. -/
+example :
+    checkReduction registry [] [isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]
+      (.variants (expP g (mv 1)) (expP g (mv 1)))
+      = some [[.irreducible (expP g (mv 1)), isFresh 1, .factInState (.KU (expP g (mv 1))) ⟨0⟩]] := by
+  decide
+
+/-- The test that the table leaves an application one case, its own (`oneCase`), which the search
+reads to leave such an application unsplit: `'g'^?1` with `?1` fresh; not where the exponent may
+be `one`, nor where the base may be `DH-neutral` or an exponentiation. -/
+example :
+    (oneCase registry.theory [⟨1⟩] .exp [g, mv 1], oneCase registry.theory [] .exp [g, mv 1],
+      oneCase registry.theory [⟨1⟩] .exp [mv 0, mv 1],
+      oneCase registry.theory [⟨1⟩] .exp [expP g (mv 1), mv 2]) = (true, false, false, false) := by
+  decide
+
+/-- Rejected: two patterns with no equation between them. -/
+example : checkReduction registry [] knownCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = none := by
+  decide
 
 end Variants
 

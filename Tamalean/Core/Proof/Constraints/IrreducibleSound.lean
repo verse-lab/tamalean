@@ -290,10 +290,10 @@ theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
   · simp
 
 /-- **`variants`, extending the valuation**: the context's equation between `l` and `r` holds
-under the context's valuation, and `l` resolves to `f(args)`.  The table's law gives a variant and
-values of its metavariables for the arguments' normal forms; the valuation extended by them at
-the new metavariables, from the context's supply up, realizes that variant's case, which is not
-pruned (`variantPruned_false`). -/
+under the context's valuation (or `r` is `l`), and `l` resolves to `f(args)`.  The table's law
+gives a variant and values of its metavariables for the arguments' normal forms; the valuation
+extended by them at the new metavariables, from the context's supply up, realizes that variant's
+case, which is not pruned (`variantPruned_false`). -/
 theorem variants_extends (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
@@ -306,8 +306,10 @@ theorem variants_extends (registry : GRuleRegistry Sig)
   split_ifs at hred with hmem
   simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hmem
   have hdefs := ctxDefs_sound registry henv
+  -- the two sides are equal: by an equation of the context, or as one pattern
   have hlr : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv) := by
-    obtain ⟨_, hmem, rfl | rfl⟩ := hmem
+    rcases hmem with rfl | ⟨_, hmem, rfl | rfl⟩
+    · rfl
     · exact ctxEqPairs_sound registry henv _ hmem
     · exact (ctxEqPairs_sound registry henv _ hmem).symm
   have hres := resolveN_sound registry.theory tv hdefs

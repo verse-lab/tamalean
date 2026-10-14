@@ -79,7 +79,7 @@ theorem defVariants_extends (registry : GRuleRegistry Sig)
             (GTermPattern.metaVar x : Sig.GTermPattern).metas)))
           args (.func f args) (.metaVar x) c next ctx) := by
     unfold checkVariantsReduction
-    rw [ite_eq_left hpair]
+    rw [ite_eq_left (by rw [hpair, Bool.or_true])]
     simp only [hl, hV]
   obtain ⟨c', hc', -, -, -, tv', iv', htv, hiv, hholds⟩ :=
     variants_extends registry hnext hold henv
@@ -257,7 +257,7 @@ theorem sortVariants_extends (registry : GRuleRegistry Sig)
           args (.func f args) (condPattern c) v next
           (Constraint.eqTerm (condPattern c) (condPattern c) :: ctx)) := by
     unfold checkVariantsReduction
-    rw [ite_eq_left hpair]
+    rw [ite_eq_left (by rw [hpair, Bool.or_true])]
     simp only [ctxDefs_cons_refl, hl, hV]
     rfl
   obtain ⟨d', hd', -, -, -, tv', iv', htv, hiv, hholds⟩ :=
