@@ -1395,10 +1395,20 @@ theorem ku_shape {rules : List (GLawfulProtocolRule Sig)} {lr : GLawfulProtocolR
   · subst h; exact ⟨_, rfl, rfl⟩
   · rw [h]; exact ⟨_, rfl, rfl⟩
 
+/-- **Every rule of the registry that concludes `KU` concludes it alone, and logs it**: what the
+second pass needs of a registry. -/
+def KUShape (registry : GRuleRegistry Sig) : Prop :=
+  ∀ lr ∈ registry.rules, concludesKU lr.rule = true →
+    ∃ p, lr.rule.conclusions = [.KU p] ∧ lr.rule.actions = [.KU p]
+
+theorem Requirements.kuShape {registry : GRuleRegistry Sig} (hr : Requirements registry) :
+    KUShape registry :=
+  fun _ hmem hku => ku_shape (hr.ruleOk hmem) hku
+
 variable {registry : GRuleRegistry Sig}
 
 /-- **The second pass keeps a step's conclusion and label.** -/
-theorem coerceKnownStep_spec (hr : Requirements registry) {transparent : Sig.GTerm → Bool}
+theorem coerceKnownStep_spec (hshape : KUShape registry) {transparent : Sig.GTerm → Bool}
     {pre : GDetailedTrace Sig} {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.rules) :
     (coerceKnownStep transparent pre st).conclusion = st.conclusion ∧
       (coerceKnownStep transparent pre st).label = st.label := by
@@ -1407,7 +1417,7 @@ theorem coerceKnownStep_spec (hr : Requirements registry) {transparent : Sig.GTe
   · rename_i t ht
     split
     · obtain ⟨p, hcs, rfl⟩ := kuConclusion?_spec ht
-      obtain ⟨p', hcs', hact⟩ := ku_shape (hr.ruleOk hmem)
+      obtain ⟨p', hcs', hact⟩ := hshape _ hmem
         (List.any_eq_true.mpr ⟨_, by rw [hcs]; exact List.mem_singleton_self _, rfl⟩)
       rw [hcs] at hcs'
       simp only [List.cons.injEq, GFactPattern.KU.injEq, and_true] at hcs'
@@ -1420,7 +1430,7 @@ theorem coerceKnownStep_spec (hr : Requirements registry) {transparent : Sig.GTe
   · exact ⟨rfl, rfl⟩
 
 /-- **The second pass keeps the conclusions and labels, in order.** -/
-theorem coerceKnown_map (hr : Requirements registry) {transparent : Sig.GTerm → Bool}
+theorem coerceKnown_map (hshape : KUShape registry) {transparent : Sig.GTerm → Bool}
     {dt : GDetailedTrace Sig} (hdt : ∀ st ∈ dt, st.lawfulRule ∈ registry.rules) :
     (coerceKnown transparent dt).map (fun st => (st.conclusion, st.label)) =
       dt.map fun st => (st.conclusion, st.label) := by
@@ -1430,7 +1440,7 @@ theorem coerceKnown_map (hr : Requirements registry) {transparent : Sig.GTerm �
       simp only [coerceKnown] at ih ⊢
       rw [GDetailedTrace.rewrite_append_singleton, List.map_append, List.map_append,
         ih fun x hx => hdt x (by simp [hx])]
-      obtain ⟨h1, h2⟩ := coerceKnownStep_spec hr (transparent := transparent) (pre := dt)
+      obtain ⟨h1, h2⟩ := coerceKnownStep_spec hshape (transparent := transparent) (pre := dt)
         (hdt st (by simp))
       simp [h1, h2]
 
@@ -1443,8 +1453,9 @@ theorem kuFreeLabels_of_labels {dt dt' : GDetailedTrace Sig}
 
 /-- **The second pass keeps a trace a trace**: the `KD t` the new `coerce` reads is in the state,
 since a step before concluded it. -/
-theorem coerceKnown_traces (hr : Requirements registry) {transparent : Sig.GTerm → Bool}
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
+theorem coerceKnown_traces (hco : AttackerRules.coerce Sig ∈ registry.rules)
+    {transparent : Sig.GTerm → Bool} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) :
     registry.DetailedTraces (coerceKnown transparent dt) := by
   refine GRuleRegistry.DetailedTraces.rewrite (fun pre st s s' t _ hpre hst hle => ?_) htr
   have keepIt : ∃ t', GSteps registry t [st] t' ∧ s'.Le t' := by
@@ -1463,7 +1474,7 @@ theorem coerceKnown_traces (hr : Requirements registry) {transparent : Sig.GTerm
       have hkd : GFact.KD (st.theory.normTerm (p.eval st.valuation)) ∈ t.persistent :=
         hle.2 ((kd_mem_iff hpre).mpr hkdc)
       obtain ⟨t', g, -⟩ := GTransition.of_available (registry := registry)
-        (st := coerceAt st.theory (st.theory.normTerm (p.eval st.valuation))) hr.coerce_mem hth
+        (st := coerceAt st.theory (st.theory.normTerm (p.eval st.valuation))) hco hth
         (fun c hc => by simp [coerceAt, AttackerRules.coerce] at hc)
         (by simp [coerceAt, AttackerRules.coerce, GStep.premise, filterLinear, evalT_KD'])
         (fun f hf => by
@@ -1488,7 +1499,7 @@ theorem coerceKnown_traces (hr : Requirements registry) {transparent : Sig.GTerm
 
 /-- **After the second pass, a step concluding `KU t` after a step concluding `KD t` is a
 `coerce`, or `t` is transparent.** -/
-theorem coerceKnown_kuAfterKD (hr : Requirements registry) {transparent : Sig.GTerm → Bool}
+theorem coerceKnown_kuAfterKD (hshape : KUShape registry) {transparent : Sig.GTerm → Bool}
     {dt : GDetailedTrace Sig} (hdt : ∀ st ∈ dt, st.lawfulRule ∈ registry.rules) :
     PairwiseOrdered (fun a b : GStep Sig => ∀ t, GFact.KD t ∈ a.conclusion →
       GFact.KU t ∈ b.conclusion → b.lawfulRule = AttackerRules.coerce Sig ∨ transparent t = true)
@@ -1507,11 +1518,11 @@ theorem coerceKnown_kuAfterKD (hr : Requirements registry) {transparent : Sig.GT
       rw [List.mem_singleton] at hm'
       subst hm'
       have hst' : st' ∈ dt := hp'.subset (by simp)
-      rw [(coerceKnownStep_spec hr (hdt st' (by simp [hst']))).1] at hka
+      rw [(coerceKnownStep_spec hshape (hdt st' (by simp [hst']))).1] at hka
       have hkdc : kdConcludedIn dt t = true := kdConcludedIn_iff.mpr ⟨st', hst', hka⟩
       have hstmem := hdt st (by simp)
-      rw [(coerceKnownStep_spec hr (transparent := transparent) (pre := dt) hstmem).1] at hkb
-      obtain ⟨p, hcs, -⟩ := ku_shape (hr.ruleOk hstmem) (concludesKU_of_mem hkb)
+      rw [(coerceKnownStep_spec hshape (transparent := transparent) (pre := dt) hstmem).1] at hkb
+      obtain ⟨p, hcs, -⟩ := hshape _ hstmem (concludesKU_of_mem hkb)
       have hku : kuConclusion? st = some t := by
         rw [mem_conclusion_of_eq hcs, evalT_KU', GFact.KU.injEq] at hkb
         simp [kuConclusion?, hcs, hkb]
@@ -1559,14 +1570,15 @@ theorem kuFreeLabels_eliminate (hr : Requirements registry) {transparent : Sig.G
     (eliminate registry transparent dt).kuFreeLabels = dt.kuFreeLabels := by
   have htr₁ := dropKDAfterKU_traces hr htr hku hkd
   rw [eliminate, kuFreeLabels_of_labels (dt := dropKDAfterKU registry dt), kuFreeLabels_dropKDAfterKU hr htr]
-  have := congrArg (List.map Prod.snd) (coerceKnown_map hr (transparent := transparent) (steps_mem htr₁))
+  have := congrArg (List.map Prod.snd)
+    (coerceKnown_map hr.kuShape (transparent := transparent) (steps_mem htr₁))
   simpa [List.map_map, Function.comp_def] using this
 
 /-- **The elimination keeps a trace valid**, on a trace meeting the merges. -/
 theorem eliminate_valid (hr : Requirements registry) {transparent : Sig.GTerm → Bool}
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hku : MergedBy GFact.isKU dt)
     (hkd : MergedBy GFact.isKD dt) : registry.ValidTrace (eliminate registry transparent dt) :=
-  hv.of_kuFreeLabels (coerceKnown_traces hr (dropKDAfterKU_traces hr hv.1 hku hkd))
+  hv.of_kuFreeLabels (coerceKnown_traces hr.coerce_mem (dropKDAfterKU_traces hr hv.1 hku hkd))
     (kuFreeLabels_eliminate hr hv.1 hku hkd)
 
 /-- **The elimination establishes the criterion**, on a trace meeting the merges. -/
@@ -1576,12 +1588,12 @@ theorem eliminate_criterion (hr : Requirements registry) {transparent : Sig.GTer
     DeconstructionFirst transparent (eliminate registry transparent dt) := by
   have htr₁ := dropKDAfterKU_traces hr htr hku hkd
   have hmap := congrArg (List.map Prod.fst)
-    (coerceKnown_map hr (transparent := transparent) (steps_mem htr₁))
+    (coerceKnown_map hr.kuShape (transparent := transparent) (steps_mem htr₁))
   simp only [List.map_map, Function.comp_def] at hmap
   have ha := PairwiseOrdered.of_map_conclusion
     (R := fun A B => ∀ t, GFact.KU t ∈ A → GFact.KD t ∉ B) hmap
     (dropKDAfterKU_kdFirst registry dt)
-  have hb := coerceKnown_kuAfterKD hr (transparent := transparent) (steps_mem htr₁)
+  have hb := coerceKnown_kuAfterKD hr.kuShape (transparent := transparent) (steps_mem htr₁)
   exact List.Pairwise.and ha hb
 
 /-- **A step of the elimination's result** has the conclusion and label of a step of the trace;
@@ -1598,7 +1610,7 @@ theorem mem_eliminate (hr : Requirements registry) {transparent : Sig.GTerm → 
   subst hm
   have hst₁ : st₁ ∈ dropKDAfterKU registry dt := hp.subset (by simp)
   obtain ⟨st, hst, hc, hl, hor⟩ := mem_dropKDAfterKU registry hst₁
-  obtain ⟨hc', hl'⟩ := coerceKnownStep_spec hr (transparent := transparent) (pre := pre)
+  obtain ⟨hc', hl'⟩ := coerceKnownStep_spec hr.kuShape (transparent := transparent) (pre := pre)
     (steps_mem htr₁ _ hst₁)
   refine ⟨st, hst, hc'.trans hc, hl'.trans hl, ?_⟩
   unfold coerceKnownStep
@@ -1628,12 +1640,36 @@ theorem eliminate_map_sublist (hr : Requirements registry) {transparent : Sig.GT
     (hkd : MergedBy GFact.isKD dt) :
     List.Sublist ((eliminate registry transparent dt).map fun st => (st.conclusion, st.label))
       (dt.map fun st => (st.conclusion, st.label)) := by
-  rw [eliminate, coerceKnown_map hr (steps_mem (dropKDAfterKU_traces hr htr hku hkd))]
+  rw [eliminate, coerceKnown_map hr.kuShape (steps_mem (dropKDAfterKU_traces hr htr hku hkd))]
   exact dropKDAfterKU_map_sublist registry dt
 
 end Eliminate
 
 /-! ## What the criterion gives the checker -/
+
+/-- **Deconstruction before construction on a trace**, for a registry whose rules derive the
+`KU` they log (`kuLogDerivesB`) and log nothing where they conclude `KD`: on a trace that meets
+the criterion, a step concluding `KD u` comes before a step logging `KU u`, which is a `coerce`
+unless `u` is transparent. -/
+theorem kdBeforeKu_of_criterion {registry : GRuleRegistry Sig}
+    (hlog : registry.kuLogDerivesB = true)
+    (hsilent : ∀ lr ∈ registry.rules, concludesKD lr.rule = true → lr.rule.actions = [])
+    {transparent : Sig.GTerm → Bool} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (hn : DeconstructionFirst transparent dt) {i j : Nat}
+    (hi : i < dt.length) (hj : j < dt.length) {u : Sig.GTerm}
+    (hkd : GFact.KD u ∈ (dt[i]'hi).conclusion) (hku : GAction.KU u ∈ (dt[j]'hj).label) :
+    i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ transparent u = true) := by
+  have hkuc : GFact.KU u ∈ (dt[j]'hj).conclusion :=
+    (GStep.derives_of_kuLogged hlog (registry.rule_mem_of_traces htr hj) hku).1
+  have hpw := List.pairwise_iff_getElem.mp hn
+  rcases Nat.lt_trichotomy i j with hlt | heq | hgt
+  · exact ⟨hlt, (hpw i j hi hj hlt).2 u hkd hkuc⟩
+  · exfalso
+    subst heq
+    have hact := hsilent _ (registry.rule_mem_of_traces htr hi) (concludesKD_of_mem hkd)
+    rw [GStep.label, hact] at hku
+    simp at hku
+  · exact absurd hkd ((hpw j i hj hi hgt).1 u hkuc)
 
 /-- **Deconstruction before construction on a trace**: on a trace of a registry passing the
 requirements that meets the criterion, a step concluding `KD u` comes before a step logging
@@ -1643,19 +1679,9 @@ theorem kdBeforeKu_of_deconstructionFirst {registry : GRuleRegistry Sig}
     (htr : registry.DetailedTraces dt) (hn : DeconstructionFirst transparent dt) {i j : Nat}
     (hi : i < dt.length) (hj : j < dt.length) {u : Sig.GTerm}
     (hkd : GFact.KD u ∈ (dt[i]'hi).conclusion) (hku : GAction.KU u ∈ (dt[j]'hj).label) :
-    i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ transparent u = true) := by
-  have hkuc : GFact.KU u ∈ (dt[j]'hj).conclusion :=
-    (GStep.derives_of_kuLogged hr.kuLogDerives (registry.rule_mem_of_traces htr hj) hku).1
-  have hpw := List.pairwise_iff_getElem.mp hn
-  rcases Nat.lt_trichotomy i j with hlt | heq | hgt
-  · exact ⟨hlt, (hpw i j hi hj hlt).2 u hkd hkuc⟩
-  · exfalso
-    subst heq
-    obtain ⟨hact, -⟩ := kd_silent (hr.ruleOk (registry.rule_mem_of_traces htr hi))
-      (concludesKD_of_mem hkd)
-    rw [GStep.label, hact] at hku
-    simp at hku
-  · exact absurd hkd ((hpw j i hj hi hgt).1 u hkuc)
+    i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ transparent u = true) :=
+  kdBeforeKu_of_criterion hr.kuLogDerives (fun _ hmem hkd => (kd_silent (hr.ruleOk hmem) hkd).1)
+    htr hn hi hj hkd hku
 
 end DeconstructionFirst
 
