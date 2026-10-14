@@ -142,7 +142,8 @@ theorem Certificate.withNodes_readCtx (cert : Certificate Sig) (ctx : Ctx Sig) :
 instances its nodes give: it reads the context through its expansion, and its nodes, itself. -/
 theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) :
-    constructFrom registry D (readCtx ctx) (cert.withNodes ctx) = constructFrom registry D ctx cert := by
+    constructFrom registry D (readCtx ctx) (cert.withNodes ctx) =
+      constructFrom registry D ctx cert := by
   simp only [constructFrom, Certificate.withNodes_readCtx, readCtx_readCtx]
 
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
@@ -153,7 +154,8 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (h : leafFailure registry refs D lemmas l = none) :
-    ∃ w rz, build registry refs D l = .ok w ∧ buildRealized registry refs D l = .ok (w, rz) := by
+    ∃ w rz, build registry refs D l = .ok w ∧
+      buildRealized registry refs D l = .ok (w, rz) := by
   unfold leafFailure at h
   split at h
   · cases h
@@ -174,14 +176,15 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
           · simp only [buildRealized, hc]
             have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
                 s.realization registry l.ctx (valuation registry
-                  (instanceEquations (readCtx l.ctx) (cert.withNodes l.ctx) ++ readCtx l.ctx))) := by
+                  (instanceEquations (readCtx l.ctx) (cert.withNodes l.ctx) ++
+                    readCtx l.ctx))) := by
               simp [buildRealizedFrom, hs, Except.map]
             exact this
     · cases hb
 
-
 /-! ## Which condition a failure is of -/
 
+/-- The first of the tests that fails is one of them. -/
 theorem firstOf_eq_some {α : Type} {ts : List (Unit → Option α)} {a : α}
     (h : firstOf ts = some a) : ∃ t ∈ ts, t () = some a := by
   induction ts with
@@ -195,6 +198,7 @@ theorem firstOf_eq_some {α : Type} {ts : List (Unit → Option α)} {a : α}
       · obtain ⟨u, hu, hua⟩ := ih h
         exact ⟨u, List.mem_cons_of_mem _ hu, hua⟩
 
+/-- The condition on equations and sorts fails with failures of its own. -/
 theorem equationFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
     {f : Failure Sig} (h : equationFailure registry v ctx = some f) :
     f.condition = "equations and sorts" := by
@@ -203,6 +207,7 @@ theorem equationFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} 
   dsimp only at hc
   split at hc <;> (try split at hc) <;> cases hc <;> rfl
 
+/-- The condition on classes and instances fails with failures of its own. -/
 theorem classFailure_condition {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
     (h : classFailure v ctx = some f) : f.condition = "classes and instances" := by
   unfold classFailure at h
@@ -215,6 +220,7 @@ theorem classFailure_condition {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
     split at hc <;> (try split at hc) <;> (try split at hc) <;> (try split at hc) <;>
       cases hc <;> rfl
 
+/-- The condition on the layout fails with failures of its own. -/
 theorem layoutFailure_condition {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
     (h : layoutFailure v ctx = some f) : f.condition = "the layout" := by
   unfold layoutFailure at h
@@ -224,6 +230,8 @@ theorem layoutFailure_condition {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
     split at hc <;> (try split at hc) <;> cases hc
     rfl
 
+/-- The condition on the steps' instances fails with failures of its own, or with a side
+condition of a step's instance that is not met, a failure of the condition on sorts. -/
 theorem instanceFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
     {f : Failure Sig} (h : instanceFailure registry v ctx = some f) :
     f.condition = "the steps' instances" ∨ f.condition = "equations and sorts" := by
@@ -242,6 +250,7 @@ theorem instanceFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} 
       (repeat' split at hc) <;> cases hc
       simp [Failure.condition]
 
+/-- The condition on supplies fails with failures of its own. -/
 theorem supplyFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} {ctx raw : Ctx Sig}
     {f : Failure Sig} (h : supplyFailure registry v ctx raw = some f) :
     f.condition = "supplies" := by
@@ -253,12 +262,14 @@ theorem supplyFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} {c
     split at hc <;> cases hc
     rfl
 
+/-- The condition on observed actions fails with failures of its own. -/
 theorem actionFailure_condition {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
     (h : actionFailure v ctx = some f) : f.condition = "observed actions" := by
   unfold actionFailure at h
   obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
   split at hc <;> (repeat' split at hc) <;> cases hc <;> rfl
 
+/-- The condition on attacker facts fails with failures of its own. -/
 theorem explainedFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
     (h : explainedFailure registry D v ctx cert = some f) : f.condition = "attacker facts" := by
@@ -271,6 +282,7 @@ theorem explainedFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaD
     obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some hc
     split at hc <;> (repeat' split at hc) <;> cases hc <;> rfl
 
+/-- The condition on formulas fails with failures of its own. -/
 theorem formulaFailure_condition {registry : GRuleRegistry Sig} {lemmas : List (NNFFormula Sig)}
     {ctx : Ctx Sig} {next : Supply} {f : Failure Sig}
     (h : formulaFailure registry lemmas ctx next = some f) : f.condition = "formulas" := by
@@ -284,6 +296,7 @@ theorem formulaFailure_condition {registry : GRuleRegistry Sig} {lemmas : List (
     split at hc <;> (repeat' split at hc) <;> cases hc <;> rfl
   · rfl
 
+/-- The condition of pairing fails with failures of its own. -/
 theorem pairingFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : pairingFailure registry D v ctx r = some f) : f.condition = "pairing" := by
@@ -298,6 +311,7 @@ theorem pairingFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaDat
       split at hc <;> (repeat' split at hc) <;> cases hc <;> rfl
     · rfl
 
+/-- The condition of fresh names fails with failures of its own. -/
 theorem freshNamesFailure_condition {D : CriteriaData Sig} {v : View Sig} {ctx : Ctx Sig}
     {f : Failure Sig} (h : freshNamesFailure D v ctx = some f) : f.condition = "fresh names" := by
   unfold freshNamesFailure at h
@@ -307,6 +321,7 @@ theorem freshNamesFailure_condition {D : CriteriaData Sig} {v : View Sig} {ctx :
     split at hc <;> (repeat' split at hc) <;> cases hc
     rfl
 
+/-- The condition of the merges fails with failures of its own. -/
 theorem mergeFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : mergeFailure registry D v ctx r = some f) : f.condition = "merges" := by
@@ -318,6 +333,7 @@ theorem mergeFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData 
     split at hc <;> cases hc
     rfl
 
+/-- The condition of deconstruction before construction fails with failures of its own. -/
 theorem orderFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : orderFailure registry D v ctx r = some f) :
@@ -444,7 +460,8 @@ between the instances of one step. -/
 theorem foldl_instanceEquations {β : Type} {ctx : Ctx Sig} {cert : Certificate Sig}
     {g : β → Constraint Sig → β} (hg : ∀ b p q, g b (Constraint.eqTerm p q) = b) (b : β) :
     (instanceEquations ctx cert).foldl g b = b := by
-  have h : ∀ (es : Ctx Sig) b, (∀ e ∈ es, ∃ p q, e = Constraint.eqTerm p q) → es.foldl g b = b := by
+  have h : ∀ (es : Ctx Sig) b, (∀ e ∈ es, ∃ p q, e = Constraint.eqTerm p q) →
+      es.foldl g b = b := by
     intro es
     induction es with
     | nil => intro _ _; rfl
@@ -818,7 +835,8 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
         (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
         CtxRealized registry dt l.ctx := by
   obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
-  have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz := ⟨⟨hl, hopen⟩, hsolved, hbr⟩
+  have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
+    ⟨⟨hl, hopen⟩, hsolved, hbr⟩
   have hreplay := gaps.replays l w rz hB
   have hfresh := gaps.freshUnique l w rz hB
   have hn := gaps.nonRedundant l w rz hB
@@ -861,6 +879,7 @@ def HasMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regist
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Prop :=
   acceptedMoves registry refs D l.ctx l.memo l.next ≠ []
 
+/-- A leaf the search does not close at once is not closed by its leaf test. -/
 theorem leafCloses_eq_false {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} (h : searchCloses registry refs D next ctx = false) :
@@ -868,6 +887,7 @@ theorem leafCloses_eq_false {registry : GRuleRegistry Sig}
   simp only [searchCloses, Bool.or_eq_false_iff] at h
   exact h.1.1
 
+/-- A leaf the search does not close at once is not closed by a forbidden pattern. -/
 theorem patternCloses_eq_false {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} (h : searchCloses registry refs D next ctx = false) :
