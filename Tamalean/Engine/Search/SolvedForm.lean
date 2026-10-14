@@ -50,6 +50,16 @@ A step is added only if it fires in the state built so far, so a failure names t
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
 case explains, a case that records no derivation, a fresh name two steps consume.
 
+**The criteria, by design.**  A step is added only where the built-in criteria keep it after the
+trace so far (`admitsB`, read off the attacker facts the trace concludes), and where they would
+not, the assembly does what a trace they keep does (`admission`, in `emit`): a step that derives
+an attacker fact the trace has is not added again, the step that concluded it stands for it (the
+merges); one that builds `KU t` after the trace concluded `KD t` becomes a `coerce` (deconstruction
+before construction); one that derives a `KD` of a term without a fresh name, or of a term whose
+`KU` the trace has, is left out (fresh names, deconstruction before construction).  Any other step
+the criteria do not keep fails the construction.  Where the criteria keep every step, each of
+these is the step itself: a trace the criteria keep is built as it would be without them.
+
 **Nodes.**  The construction reads a context through its expansion (`readCtx`, `Ctx.expand`), as
 the search does: a step a node records is read as one recorded loosely, with the node's instance
 as its instance.
@@ -61,7 +71,8 @@ recorded when the class is assembled:
 
 * *a class with a step*: the position of the step in the trace.  Where the assembly does not
   add the step, because the trace has what it concludes or the name it generates, the position
-  of the step that concluded it, or generated the name;
+  of the step that concluded it, or generated the name; where a `coerce` takes its place, the
+  `coerce`'s; none where it is left out;
 * *a class without a step that observes an action*: the position of the step that logs the
   action: the `isend` added for a `K t`; the one step that derives `KU t`, or generates `t`;
 * *a class without a step that records a conclusion*, a step of a source case's derivation: the
@@ -724,6 +735,99 @@ abbrev BuildM (Sig : GProtocolSignature) := StateT (Built Sig) (Except String)
 def Built.holds (s : Built Sig) (f : GFact Sig) : Bool :=
   s.state.persistent.contains f || s.state.linear.contains f
 
+/-! ## The criteria, step by step
+
+The assembly keeps the built-in criteria by design: it adds a step only where the criteria keep
+it after the trace so far (`admitsB`), and where they would not, it does what a trace they keep
+does in its place (`admission`).  The criteria between two steps read what the earlier one
+concludes, and the knowledge the assembly threads (`Built.known`) lists every attacker fact the
+trace concludes, so a step is decided against it, and not against each earlier step. -/
+
+/-- The step `st` of the rule `r` as the criteria read it (`views`): its rule, its conclusions
+and its label. -/
+def stepView (T : GTheory Sig) (r : GLawfulProtocolRule Sig) (st : StepD Sig) : StepView Sig :=
+  ⟨r, conclusionsOf T r st.valuation, r.rule.actions.map (·.evalT T st.valuation)⟩
+
+/-- **The criteria keep the step `v` after a trace whose attacker facts are `K`**: on the step
+alone, it is no `coerce` of a transparent application, and it concludes no `KD` of a term without
+a fresh name; between it and every earlier step, read off `K`, it derives no `KU` and no `KD` the
+trace has, it concludes no `KD t` whose `KU` the trace has, and it concludes `KU t` whose `KD`
+the trace has only as a `coerce` or for a transparent `t`.  Each where `D` says the criteria
+include it, as `nonRedundantB` reads them. -/
+def admitsB (D : CriteriaData Sig) (K : Knowledge Sig) (v : StepView Sig) : Bool :=
+  noTransparentCoerceB D.transparent v && (!D.freshNames || kdHasFreshNameB v) &&
+    v.conclusions.all fun f => match f with
+      | .KU t => (!D.kuUnique || !derivesB v f || !K.ku.contains t) &&
+          (!D.kdBeforeKu || !K.kd.contains t || decide (v.rule = AttackerRules.coerce Sig) ||
+            transparentB D.transparent t)
+      | .KD t => (!D.kdUnique || !derivesB v f || !K.kd.contains t) &&
+          (!D.kdBeforeKu || !K.ku.contains t)
+      | _ => true
+
+/-- Why the criteria do not keep the step `v` after a trace whose attacker facts are `K`
+(`admitsB`), in words.  Untrusted. -/
+def unadmitted (D : CriteriaData Sig) (K : Knowledge Sig) (v : StepView Sig) : String :=
+  let facts := String.intercalate ", " (v.conclusions.map toString)
+  if !noTransparentCoerceB D.transparent v then s!"it coerces a transparent application: {facts}"
+  else if D.freshNames && !kdHasFreshNameB v then
+    s!"it concludes {facts}, a KD of a term without a fresh name"
+  else
+    let why := v.conclusions.findSome? fun f => match f with
+      | .KU t =>
+          if D.kuUnique && derivesB v f && K.ku.contains t then
+            some s!"it derives {f}, which the trace has"
+          else if D.kdBeforeKu && K.kd.contains t then
+            some s!"it builds {f} after the trace concluded KD({t}): deconstruction comes \
+              before construction"
+          else none
+      | .KD t =>
+          if D.kdUnique && derivesB v f && K.kd.contains t then
+            some s!"it derives {f}, which the trace has"
+          else if D.kdBeforeKu && K.ku.contains t then
+            some s!"it concludes {f} after the trace concluded KU({t}): deconstruction comes \
+              before construction"
+          else none
+      | _ => none
+    why.getD s!"it concludes {facts}"
+
+/-- **What the assembly does with a step that derives one attacker fact** (`derivesB`) where the
+criteria do not keep it after the trace so far, as a trace they keep does.  Every other step is
+kept, and added if the criteria keep it (`admitsB`). -/
+inductive Admission (Sig : GProtocolSignature) where
+  /-- Add the step. -/
+  | keep
+  /-- The trace has the fact the step derives: the step that concluded it stands for it. -/
+  | reuse (f : GFact Sig)
+  /-- The step builds `KU t`, whose `KD` the trace has: a `coerce` of `t` in its place. -/
+  | coerce (t : Sig.GTerm)
+  /-- The step derives a `KD` that no trace the criteria keep concludes here: of a term without
+  a fresh name, or of one whose `KU` the trace has.  It is left out; a step that needs the `KD`
+  then cannot fire. -/
+  | drop
+
+/-- **The admission of the step `v`** after a trace whose attacker facts are `K`: a step that
+derives `KU t` or `KD t` the trace has is reused (the merges), one that builds `KU t` whose `KD`
+the trace has, other than a `coerce` and for a `t` that is not transparent, becomes a `coerce`,
+and one that derives a `KD` of a term without a fresh name, or whose `KU` the trace has, is left
+out; each where `D` says the criteria include it.  Any other step is kept. -/
+def admission (D : CriteriaData Sig) (K : Knowledge Sig) (v : StepView Sig) : Admission Sig :=
+  match v.conclusions with
+  | [] => .keep
+  | f :: _ =>
+      if !derivesB v f then .keep
+      else match f with
+        | .KU t =>
+            if D.kuUnique && K.ku.contains t then .reuse f
+            else if D.kdBeforeKu && K.kd.contains t &&
+                !decide (v.rule = AttackerRules.coerce Sig) && !transparentB D.transparent t then
+              .coerce t
+            else .keep
+        | .KD t =>
+            if D.kdUnique && K.kd.contains t then .reuse f
+            else if D.freshNames && t.freshFree || D.kdBeforeKu && K.ku.contains t then .drop
+            else .keep
+        | _ => .keep
+
 /-- The position of the first step that concluded the fact `f`. -/
 def Built.concludedAt (s : Built Sig) (f : GFact Sig) : Option Nat :=
   (s.concluded.find? (·.1 == f)).map (·.2)
@@ -732,9 +836,32 @@ def Built.concludedAt (s : Built Sig) (f : GFact Sig) : Option Nat :=
 def Built.loggedAt (s : Built Sig) (a : GAction Sig) : Option Nat :=
   (s.logged.find? (·.1 == a)).map (·.2)
 
-/-- **Add a step**, if it fires in the state built so far; `at_` says what it is for.  Its
-position is recorded with what it concludes and logs. -/
-def emit (env : Env Sig) (at_ : String) (st : StepD Sig) : BuildM Sig Unit := do
+/-- The trace under construction after the step `st` of the rule `r`, which fires in its state and
+leads to `state`: the step is added, with its position recorded with what it concludes and logs,
+and the attacker facts it concludes become known. -/
+def Built.push (T : GTheory Sig) (s : Built Sig) (st : StepD Sig) (r : GLawfulProtocolRule Sig)
+    (state : StateD Sig) : Built Sig :=
+  let k := s.steps.length
+  let concl := conclusionsOf T r st.valuation
+  let label := r.rule.actions.map (·.evalT T st.valuation)
+  let known := concl.foldl (fun K f => match f with
+    | .KU t => K.addKU t
+    | .KD t => K.addKD t
+    | _ => K) s.known
+  let generated := label.filterMap fun a =>
+    match a with
+    | .Fresh t => some t
+    | _ => none
+  let concluded := concl.foldl (fun acc f =>
+    if acc.any (·.1 == f) then acc else (f, k) :: acc) s.concluded
+  { s with
+    steps := st :: s.steps, state, known, generated := generated ++ s.generated
+    concluded, logged := label.map (·, k) ++ s.logged }
+
+/-- **Add a step the criteria keep**: if it fires in the state built so far, and the criteria
+keep it after the trace so far (`admitsB`); else the construction fails, saying why.  `at_` says
+what the step is for.  Its position is returned. -/
+def emitKept (env : Env Sig) (at_ : String) (st : StepD Sig) : BuildM Sig (Option Nat) := do
   let s ← get
   match env.registry.rules[st.rule]? with
   | none => throw s!"{at_}: the registry has no rule {st.rule}"
@@ -743,34 +870,47 @@ def emit (env : Env Sig) (at_ : String) (st : StepD Sig) : BuildM Sig Unit := do
       match fireD T s.state r st.valuation with
       | none => throw s!"{at_}: {r.name} cannot fire: {whyNot T s.state r st.valuation}"
       | some state =>
-          let k := s.steps.length
-          let concl := conclusionsOf T r st.valuation
-          let label := r.rule.actions.map (·.evalT T st.valuation)
-          let known := concl.foldl (fun K f => match f with
-            | .KU t => K.addKU t
-            | .KD t => K.addKD t
-            | _ => K) s.known
-          let generated := label.filterMap fun a =>
-            match a with
-            | .Fresh t => some t
-            | _ => none
-          let concluded := concl.foldl (fun acc f =>
-            if acc.any (·.1 == f) then acc else (f, k) :: acc) s.concluded
-          set { s with
-            steps := st :: s.steps, state, known, generated := generated ++ s.generated
-            concluded, logged := label.map (·, k) ++ s.logged }
+          if admitsB env.D s.known (stepView T r st) then
+            set (s.push T st r state)
+            return some s.steps.length
+          else
+            throw s!"{at_}: the criteria keep no trace with {r.name} here: \
+              {unadmitted env.D s.known (stepView T r st)}"
+
+/-- **Add a step**, if it fires in the state built so far, as the criteria have it
+(`admission`): the step itself, or, where the criteria do not keep it after the trace so far, the
+step that concluded the fact it derives, a `coerce` in place of a construction, or nothing.
+`at_` says what the step is for.  The position of the step that stands for it is returned (none
+for a step left out). -/
+def emit (env : Env Sig) (at_ : String) (st : StepD Sig) : BuildM Sig (Option Nat) := do
+  let s ← get
+  match env.registry.rules[st.rule]? with
+  | none => throw s!"{at_}: the registry has no rule {st.rule}"
+  | some r =>
+      let T := env.registry.theory
+      match fireD T s.state r st.valuation with
+      | none => throw s!"{at_}: {r.name} cannot fire: {whyNot T s.state r st.valuation}"
+      | some _ =>
+          match admission env.D s.known (stepView T r st) with
+          | .keep => emitKept env at_ st
+          | .reuse f => return s.concludedAt f
+          | .drop => return none
+          | .coerce t =>
+              match coerceD? env.registry t with
+              | some c => emitKept env at_ c
+              | none => throw s!"{at_}: the registry lacks `coerce` for KU({t})"
 
 /-- Add the step of the attacker's rule `r` with the parameter values `vals`. -/
 def emitRule (env : Env Sig) (at_ : String) (r : GLawfulProtocolRule Sig)
     (vals : List Sig.GTerm) : BuildM Sig Unit :=
   match env.registry.rules.findIdx? (decide <| · = r) with
-  | some i => emit env at_ ⟨i, vals⟩
+  | some i => discard (emit env at_ ⟨i, vals⟩)
   | none => throw s!"{at_}: the registry has no rule {r.name}"
 
 /-- Add the steps of a piece of a derivation. -/
 def emitPiece (env : Env Sig) (at_ : String) (none_ : String) :
     Option (Piece Sig) → BuildM Sig Unit
-  | some (steps, _) => steps.forM (emit env at_)
+  | some (steps, _) => steps.forM fun st => discard (emit env at_ st)
   | none => throw s!"{at_}: {none_}"
 
 /-- **Derive a fact the attacker or the network supplies**, unless the trace has it, with at
@@ -931,8 +1071,9 @@ attacker facts, the conclusions it records, and the step each observed action st
 **The time point of the class** is recorded with them (`Built.points`):
 
 * a class with a step: the position of the step; where the step is not added, the position of
-  the step the trace has in its place: the first that concluded its first conclusion, or the one
-  that generated its name;
+  the step the trace has in its place: the first that concluded its first conclusion, the one
+  that generated its name, or the `coerce` the criteria put there (`emit`); none where they
+  leave it out;
 * a class without a step that observes an action: the position of the latest step that logs its
   first action (the `isend` just added, for `K t`; the one step that derives `KU t` or generates
   `t`, for the other two);
@@ -981,9 +1122,7 @@ def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Build
         setPoint g.rep <| label.findSome? fun a => match a with
           | .Fresh _ => s.loggedAt a
           | _ => none
-      else
-        setPoint g.rep (some s.steps.length)
-        emit env at_ st
+      else setPoint g.rep (← emit env at_ st)
   | (s₁, r₁, _) :: (s₂, r₂, _) :: _ =>
       throw s!"the leaf identifies the steps at #{s₁} ({r₁.name}) and #{s₂} ({r₂.name}), and \
         gives them two instances"
