@@ -2227,13 +2227,51 @@ def tableKuLog? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       then some (some r) else none
   | _ => none
 
+/-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
+the context's definitions, an application of a symbol with a table of variants in the carrier
+(`GTheory.variants`) that no irreducible pattern of the context denotes (`sameValue`) and that
+the table does not leave one case by the sorts of its arguments (`oneCase`), and that the path
+has not split yet (`Memo.variantSplit`).
+
+The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
+of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
+An application at a symbol the carrier does not normalize argument-wise stands for every normal
+form of its instances: `Y^~x`, with `Y` a message the attacker sends, is `DH-neutral` where `Y`
+is, and an exponentiation of the base of `Y` where that is one.  So every rule may conclude it,
+and a chase of it by the rules has a case for each, most of them for terms that are no instance
+of `t`.  Tamarin's `KU` goal is a term in normal form: the rule instance that brought it is a
+variant of its rule, one per shape (N1).  The split gives `t` its shapes first, each as a case:
+the cases where it rewrites say to what (`DH-neutral`, a part of an argument), and those where
+it keeps its symbol mark it irreducible (`Constraint.irreducible`), against which the leaf test
+closes at once the cases of the rules whose conclusion never has its head
+(`irreducibleClash`). -/
+def kuSplit? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (t : Sig.GTermPattern) : Option (Reduction Sig) :=
+  let T := registry.theory
+  if T.variants.isEmpty || memo.variantSplit.any (·.1 == t) then none else
+  let rc := readCtx ctx
+  let defs := ctxDefs T rc
+  let n := defs.length + 1
+  let res := resolveN defs n
+  match res t with
+  | .func f args =>
+      if (variantsOf T f args.length).isNone
+          || (irreducibles rc).any (fun p => match p with
+              | .func _ _ => sameValue T (res t) (res p)
+              | _ => false)
+          || oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
+      then none
+      else some (.variants t t)
+  | _ => none
+
 /-- **The moves for the attacker facts no source abstracts** (`rawAttackerMove?`), at the open
 premises whose gate says so (`premiseGate`: no refinement engages, and the chase is not
 deferred, or `bounded` is false); and at those whose last-resort schema the search leaves as
 trivial, a `KU` of an application, which is a goal to Tamarin as to the solved check.  A `KU` is
 chased so at most `rawChaseBound` times on a path; a `KD` premise, which a chase of a `KU` leads
-to, always.  A `KU` an entry of the source table applies to is logged instead, and solved by the
-entry (`tableKuLog?`).  `next` is the supply of `ctx`, which the gates read. -/
+to, always.  A `KU` of an application with a table of variants is split on them first
+(`kuSplit?`).  A `KU` an entry of the source table applies to is logged instead, and solved by
+the entry (`tableKuLog?`).  `next` is the supply of `ctx`, which the gates read. -/
 def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (bounded : Bool := true) : List (Reduction Sig) :=
@@ -2248,7 +2286,10 @@ def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
       | _ => false
     if !goal then none else
     match rawAttackerMove? registry refs D ctx F s, F with
-    | some r, .KU t => (tableKuLog? registry D next ctx t s).getD (some r)
+    | some r, .KU t =>
+        match kuSplit? registry ctx memo t with
+        | some split => some split
+        | none => (tableKuLog? registry D next ctx t s).getD (some r)
     | r?, _ => r?
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the

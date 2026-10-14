@@ -3286,8 +3286,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | KU t =>
                   by_cases hw : AttackerMoves.KUWithheld registry refs D l t s
                   · exact goal.unexplained l t s ho hf hw
-                  · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplained hl.bounds
-                      (leafCloses_eq_false hopen) hw
+                  · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplained S.model.theory.2.1
+                      hl.bounds (leafCloses_eq_false hopen) hw
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h
