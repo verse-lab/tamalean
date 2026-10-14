@@ -67,6 +67,7 @@ import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 import Tamalean.Core.Proof.Checker.RedundancyDeduction
 import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 import Tamalean.Core.Proof.Checker.RedundancyNormal

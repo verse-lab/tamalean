@@ -1,0 +1,1289 @@
+import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+
+/-!
+# Deconstruction before construction with normal deduction: the elimination
+
+Deconstruction before construction (`DeconstructionFirst`, Tamarin's N6) is proved in
+`DeconstructionFirst.lean` for a structural normalizer, by an elimination that only removes and
+rebases steps.  Under an equational theory with normal deduction (`normalDeduction`) that is not
+enough: a step `d_exp_0(q^w, x)` whose premise `KD(q^w)` the elimination drops, since the
+attacker built `q^w` first, concludes `KD(q^((w*x)↓))`, and normal deduction admits no other
+step that concludes it (`q` is no exponentiation).  Its counterpart has `KU(q^((w*x)↓))`
+instead, by `ku_exp(q, (w*x)↓)` after a construction of the merged exponent.  As in the papers
+(CSF'12, extended version, Lemma 1), the counterpart is built step by step alongside the trace,
+with the relation
+
+    every fact that is no `KD` stays, and every `KD` stays as `KD` or as `KU`
+
+(`AnswersKU`).  This file has the elimination for every theory whose normal deduction a registry
+has, generic in what the theory supplies (`OrderClosure`):
+
+* **the run built so far keeps** (`Kept`) normal deduction, pairing, the commutative criterion
+  and the half of the criterion that the second pass does not establish: no step concludes
+  `KD t` after a step concluding `KU t` (`NoKDAfterKU`); and derives nothing twice
+  (`DerivedOnce`, by `appendNew`);
+* **the derivation of `KU t` from `KD t` without coercing a transparent application**
+  (`kuFromKD`), which, unlike pairing's (`deriveKU`), projects only the components the run does
+  not know yet: a projection concludes `KD` of a component, which must come before its `KU`;
+* **the answer of a step** (`answerWith`), appended without what would be derived twice:
+  - nothing for a step that logs only `KU` and whose `KU` conclusions the run has as `KU`, its
+    `KD` conclusions as `KU` or `KD` (`skippableKU`): this drops `KD t` after `KU t`, and the
+    `coerce` and the equality check that read it;
+  - the theory's block (`OrderClosure`) for a deconstruction at a theory symbol whose `KD`
+    premise the run has only as `KU`;
+  - the walk down the carrier (normal deduction's `rebaseOnto`) for a destruction whose carrier
+    the run has only as `KU`;
+  - the step itself otherwise;
+* **the second pass** is `DeconstructionFirst.coerceKnown`: a construction of a term the run
+  deconstructed before becomes a `coerce`.
+
+The theorems (`eliminate_valid`, `eliminate_criterion`, `kuFreeLabels_eliminate`,
+`eliminate_kept`) hold on the traces that meet normal deduction, pairing and the commutative
+criterion; the elimination's result meets them too, and the merges.
+-/
+
+namespace Tamalean.Core
+
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.DerivedSources
+open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
+  kuConcludedIn_iff kdConcludedIn_iff destruction? destruction?_spec readsKD readsKD_of_mem
+  concludesKU concludesKD walkFuel KUShape kuArg? kdArg? kuArg?_eq_some kdArg?_eq_some)
+
+variable {Sig : GProtocolSignature}
+
+namespace DeductionOrder
+
+/-! ## What the run built so far keeps -/
+
+/-- **No step concludes `KD t` after a step concluding `KU t`**: the half of deconstruction
+before construction that the first pass establishes. -/
+def NoKDAfterKU (dt : GDetailedTrace Sig) : Prop :=
+  PairwiseOrdered (fun a b : GStep Sig => ∀ t, GFact.KU t ∈ a.conclusion → GFact.KD t ∉ b.conclusion)
+    dt
+
+/-- The step is a deconstruction at a symbol of `single`, at its first argument. -/
+def IsSingle (D : TheoryDeduction Sig) (st : GStep Sig) : Prop :=
+  ∃ g ∈ D.single, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0
+
+variable (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+  (heads : List (TransparentHead registry))
+
+/-- **What the run built so far keeps**: normal deduction, pairing, deconstruction at the first
+argument of a commutative symbol only, and no `KD` of a term after its `KU`. -/
+structure Kept (dt : GDetailedTrace Sig) : Prop where
+  deduction : normalDeduction D dt
+  pairing : pairingCriterion registry heads dt
+  commutative : CommutativeDeconstruction.criterion registry dt
+  first : NoKDAfterKU dt
+
+/-- **The block `blk` extends the run `cur`**, which ends in `t`, to `t'`: it runs from `t`, only
+adds facts, logs only `KU`, has no deconstruction at a symbol of `single`, and the run with it
+keeps what it keeps. -/
+structure Grows (cur : GDetailedTrace Sig) (t : GState Sig) (blk : GDetailedTrace Sig)
+    (t' : GState Sig) : Prop where
+  run : GSteps registry t blk t'
+  le : t.Le t'
+  kept : Kept registry D heads (cur ++ blk)
+  silent : ∀ st ∈ blk, ∀ a ∈ st.label, a.isKU = true
+  noSingle : ∀ st ∈ blk, ¬ IsSingle D st
+
+variable {registry D heads}
+
+theorem Kept.nil : Kept registry D heads [] :=
+  ⟨normalDeduction_nil, fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil,
+    List.Pairwise.nil⟩
+
+theorem Kept.sublist {dt dt' : GDetailedTrace Sig} (h : Kept registry D heads dt)
+    (hs : List.Sublist dt' dt) : Kept registry D heads dt' :=
+  ⟨h.deduction.sublist hs, StepLocal.sublist h.pairing hs, StepLocal.sublist h.commutative hs,
+    PairwiseOrdered.sublist h.first hs⟩
+
+theorem Kept.left {acc blk : GDetailedTrace Sig} (h : Kept registry D heads (acc ++ blk)) :
+    Kept registry D heads acc :=
+  h.sublist (List.sublist_append_left _ _)
+
+/-- `NoKDAfterKU` with one more step: it concludes `KD` only of terms whose `KU` no step of the
+run concluded. -/
+theorem noKDAfterKU_snoc {acc : GDetailedTrace Sig} {st : GStep Sig} (h : NoKDAfterKU acc)
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn acc u = false) :
+    NoKDAfterKU (acc ++ [st]) := by
+  unfold NoKDAfterKU PairwiseOrdered
+  rw [List.pairwise_append]
+  refine ⟨h, List.pairwise_singleton _ _, fun a ha b hb t hka hkb => ?_⟩
+  rw [List.mem_singleton.mp hb] at hkb
+  have := hkd t hkb
+  rw [kuConcludedIn_iff.mpr ⟨a, ha, hka⟩] at this
+  cases this
+
+/-- **`Kept` with one more step**: a step that is good for normal deduction and reads no `KD`
+that an earlier deconstruction at its symbol concluded, coerces no transparent application, is
+no deconstruction at the second argument of a commutative symbol, and concludes `KD` only of
+terms whose `KU` the run has not. -/
+theorem Kept.snoc {acc : GDetailedTrace Sig} {st : GStep Sig} (h : Kept registry D heads acc)
+    (hnd : NormalApplication D st ∧ AdmittedDeconstruction D st)
+    (hsingle : ∀ a ∈ acc, SingleDeconstruction D a st)
+    (hp : NoTransparentCoerce registry heads st)
+    (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn acc u = false) :
+    Kept registry D heads (acc ++ [st]) := by
+  refine ⟨normalDeduction_snoc h.deduction hnd hsingle, fun x hx => ?_, fun x hx => ?_,
+    noKDAfterKU_snoc h.first hkd⟩
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact h.pairing x hx
+    · rw [List.mem_singleton.mp hx]; exact hp
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact h.commutative x hx
+    · rw [List.mem_singleton.mp hx]; exact hc
+
+/-- `Kept` with one more step outside the theory. -/
+theorem Kept.snoc_outside (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    {acc : GDetailedTrace Sig} {st : GStep Sig} (h : Kept registry D heads acc)
+    (hout : OutsideTheory D st) (hp : NoTransparentCoerce registry heads st)
+    (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn acc u = false) :
+    Kept registry D heads (acc ++ [st]) :=
+  h.snoc hout.normal (fun a _ => (hout.single hs a).2) hp hc hkd
+
+/-- A step outside the theory is no deconstruction at a symbol of `single`. -/
+theorem _root_.Tamalean.Core.OutsideTheory.not_single (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    {st : GStep Sig} (hout : OutsideTheory D st) : ¬ IsSingle D st := by
+  rintro ⟨g, hg, hr⟩
+  exact hout.2 g 0 (hs g hg).1 (hs g hg).2 hr
+
+namespace Grows
+
+theorem refl {cur : GDetailedTrace Sig} (h : Kept registry D heads cur) (t : GState Sig) :
+    Grows registry D heads cur t [] t :=
+  ⟨.refl t, .refl t, by simpa using h, fun _ h => absurd h List.not_mem_nil,
+    fun _ h => absurd h List.not_mem_nil⟩
+
+theorem trans {cur b₁ b₂ : GDetailedTrace Sig} {t t₁ t₂ : GState Sig}
+    (h₁ : Grows registry D heads cur t b₁ t₁) (h₂ : Grows registry D heads (cur ++ b₁) t₁ b₂ t₂) :
+    Grows registry D heads cur t (b₁ ++ b₂) t₂ :=
+  ⟨h₁.run.append h₂.run, h₁.le.trans h₂.le, by simpa [List.append_assoc] using h₂.kept,
+    fun st hst => (List.mem_append.mp hst).elim (h₁.silent st) (h₂.silent st),
+    fun st hst => (List.mem_append.mp hst).elim (h₁.noSingle st) (h₂.noSingle st)⟩
+
+theorem steps {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
+    (h : Grows registry D heads cur t blk t') (hcur : GSteps registry initialState cur t) :
+    GSteps registry initialState (cur ++ blk) t' :=
+  hcur.append h.run
+
+/-- One step outside the theory, which coerces no transparent application, is no deconstruction
+at the second argument of a commutative symbol, logs only `KU` and concludes `KD` only of terms
+whose `KU` the run has not. -/
+theorem single (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    {cur : GDetailedTrace Sig} {t t' : GState Sig} {st : GStep Sig}
+    (h : Kept registry D heads cur) (htr : GTransition registry t st t') (hle : t.Le t')
+    (hout : OutsideTheory D st) (hp : NoTransparentCoerce registry heads st)
+    (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn cur u = false)
+    (hsilent : ∀ a ∈ st.label, a.isKU = true) : Grows registry D heads cur t [st] t' :=
+  ⟨GSteps.single htr, hle, h.snoc_outside hs hout hp hc hkd, fun x hx => by
+    rw [List.mem_singleton.mp hx]; exact hsilent, fun x hx => by
+    rw [List.mem_singleton.mp hx]; exact hout.not_single hs⟩
+
+
+/-- **A block of steps that conclude no `KD`**, such as constructions, which coerce no
+transparent application and are no deconstruction at all, extends a run that keeps what it keeps,
+given normal deduction on the run with it. -/
+theorem of_extends {cur blk : GDetailedTrace Sig} {t t' : GState Sig}
+    (hk : Kept registry D heads cur) (he : Extends registry D cur t blk t')
+    (hblk : ∀ st ∈ blk, NoTransparentCoerce registry heads st ∧
+      CommutativeDeconstruction.FirstArgument registry.theory.commutative st ∧
+      (∀ u, GFact.KD u ∉ st.conclusion) ∧ ¬ IsSingle D st) :
+    Grows registry D heads cur t blk t' := by
+  refine ⟨he.run, he.le, ⟨he.criterion, fun x hx => ?_, fun x hx => ?_, ?_⟩, he.silent,
+    fun st hst => (hblk st hst).2.2.2⟩
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hk.pairing x hx
+    · exact (hblk x hx).1
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hk.commutative x hx
+    · exact (hblk x hx).2.1
+  · unfold NoKDAfterKU PairwiseOrdered
+    rw [List.pairwise_append]
+    exact ⟨hk.first, List.pairwise_of_forall_mem_list fun a _ b hb t _ h => (hblk b hb).2.2.1 t h,
+      fun a _ b hb t _ h => (hblk b hb).2.2.1 t h⟩
+
+/-- **One step that concludes `KD` only of terms whose `KU` the run has not**, which coerces no
+transparent application and is no deconstruction at the second argument of a commutative symbol
+or at a symbol of `single`, extends a run that keeps what it keeps, given normal deduction on the
+run with it. -/
+theorem of_extends_single {cur : GDetailedTrace Sig} {st : GStep Sig} {t t' : GState Sig}
+    (hk : Kept registry D heads cur) (he : Extends registry D cur t [st] t')
+    (hp : NoTransparentCoerce registry heads st)
+    (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn cur u = false)
+    (hns : ¬ IsSingle D st) : Grows registry D heads cur t [st] t' := by
+  refine ⟨he.run, he.le, ⟨he.criterion, fun x hx => ?_, fun x hx => ?_,
+    noKDAfterKU_snoc hk.first hkd⟩, he.silent, fun x hx => by rw [List.mem_singleton.mp hx]; exact hns⟩
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hk.pairing x hx
+    · rw [List.mem_singleton.mp hx]; exact hp
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact hk.commutative x hx
+    · rw [List.mem_singleton.mp hx]; exact hc
+
+end Grows
+
+/-- **A construction** coerces no transparent application, concludes no `KD`, and is no
+deconstruction. -/
+theorem construction_plain {st : GStep Sig} {g : Sig.FunSym}
+    (hr : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g) :
+    NoTransparentCoerce registry heads st ∧
+      CommutativeDeconstruction.FirstArgument registry.theory.commutative st ∧
+      (∀ u, GFact.KD u ∉ st.conclusion) ∧ ¬ IsSingle D st := by
+  refine ⟨fun hco => ?_, fun f _ hf => ?_, fun u hu => ?_, fun ⟨g', _, hg'⟩ => ?_⟩
+  · rw [hco] at hr
+    exact absurd hr coerce_not_construction
+  · exact kdTheoryRule_ne_kuApplyRule (hf.symm.trans hr)
+  · rw [construction_mem_conclusion hr] at hu
+    cases hu
+  · exact kdTheoryRule_ne_kuApplyRule (hg'.symm.trans hr)
+
+/-! ## The derivation of `KU` from `KD`, projecting only what is not known -/
+
+section Derive
+
+variable (registry heads)
+
+mutual
+/-- **The derivation of `KU t` from `KD t` after the run `cur`**, without coercing a transparent
+application: a transparent application is rebuilt from its components (`kuComponents`); any
+other term is coerced.  Unlike pairing's derivation (`deriveKU`), a component is projected only
+when the run knows it neither as `KU` nor as `KD`, so that no `KD` of a term comes after its
+`KU`. -/
+def kuFromKD (cur : GDetailedTrace Sig) : Sig.GTerm → GDetailedTrace Sig
+  | .func f args =>
+      match headFor registry heads f args.length with
+      | some h => kuComponents h args cur 0 args ++ [constructStep registry h args]
+      | none => [coerceStep registry (.func f args)]
+  | t => [coerceStep registry t]
+
+/-- For the components `as` of `f(whole)`, the first of them the `i`-th: nothing where the run
+has its `KU`, its derivation where the run has its `KD`, and its projection and derivation
+otherwise. -/
+def kuComponents (h : TransparentHead registry) (whole : List Sig.GTerm)
+    (cur : GDetailedTrace Sig) : Nat → List Sig.GTerm → GDetailedTrace Sig
+  | _, [] => []
+  | i, a :: as =>
+      (if kuConcludedIn cur a then []
+        else if kdConcludedIn cur a then kuFromKD cur a
+        else projStep registry h i whole :: kuFromKD (cur ++ [projStep registry h i whole]) a) ++
+      kuComponents h whole
+        (cur ++ if kuConcludedIn cur a then []
+          else if kdConcludedIn cur a then kuFromKD cur a
+          else projStep registry h i whole :: kuFromKD (cur ++ [projStep registry h i whole]) a)
+        (i + 1) as
+end
+
+end Derive
+
+/-- A step of pairing's derivation is no deconstruction at the second argument of a symbol. -/
+theorem _root_.Tamalean.Core.DerivedStep.firstArgument {st : GStep Sig}
+    (hd : DerivedStep registry heads st) (syms : List Sig.FunSym) :
+    CommutativeDeconstruction.FirstArgument syms st := by
+  intro f _ hr
+  cases hd with
+  | coerce v _ _ => exact coerce_ne_kdTheoryRule hr
+  | proj h _ i hi whole =>
+      have hc : (projStep registry h i whole).lawfulRule.rule.conclusions =
+          [.KD (.metaVar ⟨i⟩)] := by
+        simp only [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+          Option.getD_some, (h.ok'.2.2.2.2.2 i hi).2.2.1]
+      have := congrArg GProtocolRule.conclusions hr
+      rw [hc] at this
+      simp [AttackerRules.kdTheoryRule] at this
+  | construct h _ whole =>
+      exact kdTheoryRule_ne_kuApplyRule (hr.symm.trans h.ok'.2.2.2.2.1)
+
+section DeriveSpec
+
+variable (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+  (hna : ∀ g, D.inT g = true → registry.theory.argwise g = false)
+  (hco : AttackerRules.coerce Sig ∈ registry.rules)
+include hs hna
+
+/-- A step of pairing's derivation that fires extends the run, when it concludes `KD` only of
+terms whose `KU` the run has not. -/
+theorem grows_of_derived {cur : GDetailedTrace Sig} {t t' : GState Sig} {st : GStep Sig}
+    (hk : Kept registry D heads cur) (hd : DerivedStep registry heads st)
+    (htr : GTransition registry t st t') (hle : t.Le t')
+    (hkd : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn cur u = false) :
+    Grows registry D heads cur t [st] t' :=
+  Grows.single hs hk htr hle (hd.outsideTheory hna) hd.good (hd.firstArgument _) hkd hd.label_isKU
+
+include hco in
+/-- **The derivation of `KU` from `KD` extends the run**: after a run that keeps what it keeps
+and has `KD` of a normal form, the derivation ends with its `KU`. -/
+theorem kuFromKD_spec : ∀ (u : Sig.GTerm) (cur : GDetailedTrace Sig) (t : GState Sig),
+    GSteps registry initialState cur t → Kept registry D heads cur →
+    registry.theory.normTerm u = u → GFact.KD u ∈ t.persistent →
+    ∃ t', Grows registry D heads cur t (kuFromKD registry heads cur u) t' ∧
+      GFact.KU u ∈ t'.persistent := by
+  -- `coerce v`, for a term that is no transparent application
+  have coerceGrows : ∀ (v : Sig.GTerm) (cur : GDetailedTrace Sig) (t : GState Sig),
+      Kept registry D heads cur → registry.theory.normTerm v = v →
+      transparentTerm registry heads v = false → GFact.KD v ∈ t.persistent →
+      ∃ t', Grows registry D heads cur t [coerceStep registry v] t' ∧
+        GFact.KU v ∈ t'.persistent := by
+    intro v cur t hk hv hnt hKD
+    obtain ⟨t', htr, hle, hKU⟩ := coerceStep_fires hco hv hKD
+    refine ⟨t', grows_of_derived hs hna hk (.coerce v hv hnt) htr hle fun u hu => ?_, hKU⟩
+    rw [coerce_mem_conclusion rfl] at hu
+    cases hu
+  intro u
+  induction u using GTerm.inductionOn with
+  | fresh n =>
+      intro cur t _ hk hn hKD
+      exact coerceGrows _ cur t hk hn rfl hKD
+  | const c =>
+      intro cur t _ hk hn hKD
+      exact coerceGrows _ cur t hk hn rfl hKD
+  | func f args ih =>
+      intro cur t hcur hk hn hKD
+      simp only [kuFromKD]
+      split
+      · rename_i h hh
+        obtain ⟨hmem, hf, hlen⟩ := headFor_spec registry heads hh
+        subst hf
+        obtain ⟨harity, harg, -, hcm, hcr, hps⟩ := h.ok'
+        have hargs := args_normalized registry harg hn
+        -- the components, one by one
+        have key : ∀ (as : List Sig.GTerm) (i : Nat) (cur : GDetailedTrace Sig) (t : GState Sig),
+            as = args.drop i → GSteps registry initialState cur t → Kept registry D heads cur →
+            GFact.KD (.func h.f args) ∈ t.persistent →
+            ∃ t', Grows registry D heads cur t (kuComponents registry heads h args cur i as) t' ∧
+              ∀ a ∈ as, GFact.KU a ∈ t'.persistent := by
+          intro as
+          induction as with
+          | nil =>
+              intro i cur t _ _ hk _
+              exact ⟨t, by simpa [kuComponents] using Grows.refl hk t, by simp⟩
+          | cons a as iha =>
+              intro i cur t hdrop hcur hk hKDw
+              have hi : i < args.length := by
+                by_contra hge
+                rw [List.drop_eq_nil_of_le (by omega)] at hdrop
+                cases hdrop
+              rw [List.drop_eq_getElem_cons hi, List.cons.injEq] at hdrop
+              obtain ⟨rfl, hrest⟩ := hdrop
+              have hi' : i < h.arity := hlen ▸ hi
+              have hai := hargs _ (List.getElem_mem hi)
+              -- the component's block
+              have hblk : ∃ t₁, Grows registry D heads cur t
+                  (if kuConcludedIn cur args[i] then []
+                    else if kdConcludedIn cur args[i] then kuFromKD registry heads cur args[i]
+                    else projStep registry h i args ::
+                      kuFromKD registry heads (cur ++ [projStep registry h i args]) args[i]) t₁ ∧
+                  GFact.KU args[i] ∈ t₁.persistent := by
+                by_cases hku : kuConcludedIn cur args[i] = true
+                · rw [ite_eq_left hku]
+                  exact ⟨t, Grows.refl hk t, (ku_mem_iff hcur).mpr hku⟩
+                rw [ite_eq_right hku]
+                by_cases hkd : kdConcludedIn cur args[i] = true
+                · rw [ite_eq_left hkd]
+                  exact ih _ (List.getElem_mem hi) cur t hcur hk hai ((kd_mem_iff hcur).mpr hkd)
+                rw [ite_eq_right hkd]
+                -- project the component, then derive its `KU`
+                obtain ⟨hpm, hpp, hpc, _, hpsc⟩ := hps i hi'
+                have hpr : (projStep registry h i args).lawfulRule = h.projs[i] := by
+                  simp [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
+                obtain ⟨t₁, htr₁, hle₁, hc₁⟩ := fire_available registry
+                  (st := projStep registry h i args) (hpr ▸ hpm) rfl (by rw [hpr]; exact hpsc)
+                  (DerivedStep.proj h hmem i hi' args).noLinearPremise
+                  (by
+                    intro F hF
+                    rw [GStep.premise, hpr, hpp] at hF
+                    simp only [List.map_cons, List.map_nil, Multiset.mem_coe,
+                      List.mem_singleton] at hF
+                    subst hF
+                    simp only [projStep]
+                    rw [evalT_KD, GTermPattern.eval_func, hlen, argPats_eval args, hn]
+                    exact hKDw)
+                have hconc : ∀ F ∈ (projStep registry h i args).conclusion,
+                    F = GFact.KD args[i] := by
+                  intro F hF
+                  rw [GStep.conclusion, hpr, hpc] at hF
+                  simpa [evalT_KD, projStep, argVal, GTermPattern.eval_metaVar,
+                    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, hai] using hF
+                have hKDa : GFact.KD args[i] ∈ t₁.persistent := by
+                  refine hc₁ _ ?_ (by simp)
+                  rw [GStep.conclusion, hpr, hpc]
+                  simp [evalT_KD, projStep, argVal, GTermPattern.eval_metaVar,
+                    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, hai]
+                have g₁ := grows_of_derived hs hna hk (.proj h hmem i hi' args) htr₁ hle₁
+                  fun u hu => by
+                    have := hconc _ hu
+                    rw [GFact.KD.injEq] at this
+                    rw [this]
+                    simpa using hku
+                obtain ⟨t₂, g₂, hKU⟩ := ih _ (List.getElem_mem hi) _ t₁ (g₁.steps hcur) g₁.kept
+                  hai hKDa
+                exact ⟨t₂, g₁.trans g₂, hKU⟩
+              obtain ⟨t₁, g₁, hKU₁⟩ := hblk
+              obtain ⟨t₂, g₂, hKUs⟩ := iha (i + 1) _ t₁ hrest (g₁.steps hcur) g₁.kept
+                (g₁.le.2 hKDw)
+              refine ⟨t₂, ?_, fun b hb => ?_⟩
+              · simp only [kuComponents]
+                exact g₁.trans g₂
+              · rcases List.mem_cons.mp hb with rfl | hb
+                · exact g₂.le.2 hKU₁
+                · exact hKUs b hb
+        obtain ⟨t₃, g₃, hKUs⟩ := key args 0 cur t (by simp) hcur hk hKD
+        -- rebuild the application
+        have hcr' : (constructStep registry h args).lawfulRule.rule =
+            AttackerRules.kuApplyRule Sig h.f := hcr
+        obtain ⟨t₄, htr₄, hle₄, hc₄⟩ := fire_available registry
+          (st := constructStep registry h args) hcm rfl
+          (by rw [hcr']; rfl)
+          (DerivedStep.construct h hmem args).noLinearPremise
+          (by
+            intro F hF
+            rw [GStep.premise, hcr'] at hF
+            simp only [AttackerRules.kuApplyRule, Multiset.mem_coe, List.map_map,
+              List.mem_map, List.mem_range] at hF
+            obtain ⟨k, hk, rfl⟩ := hF
+            have hk' : k < args.length := by omega
+            simp only [Function.comp_def, evalT_KU, GTermPattern.eval_metaVar, constructStep,
+              argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk', Option.getD_some]
+            rw [hargs _ (List.getElem_mem hk')]
+            exact hKUs _ (List.getElem_mem hk'))
+        have g₄ := grows_of_derived hs hna g₃.kept (.construct h hmem args) htr₄ hle₄
+          fun u hu => by
+            rw [GStep.conclusion, hcr'] at hu
+            simp [AttackerRules.kuApplyRule] at hu
+        refine ⟨t₄, g₃.trans g₄, hc₄ _ ?_ (by simp)⟩
+        rw [GStep.conclusion, hcr']
+        simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+          List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
+        have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
+            (GTermPattern.eval · (argVal args)) = args := by
+          rw [harity, hlen]
+          exact argPats_eval args
+        simp only [constructStep] at this ⊢
+        rw [this, hn]
+      · rename_i hh
+        exact coerceGrows _ cur t hk hn (by simp [transparentTerm, hh]) hKD
+
+end DeriveSpec
+
+/-! ## The knowledge steps of a split registry -/
+
+section Split
+
+variable {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+  {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
+  (hs : ProtocolSplit registry axioms ps thys unions)
+include hs
+
+/-- **A step that concludes `KD` concludes it alone, and logs nothing**: `irecv`, a destruction,
+a deconstruction at a theory or a union symbol. -/
+theorem kd_step_shape {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.rules) {u : Sig.GTerm}
+    (hC : GFact.KD u ∈ st.conclusion) :
+    st.lawfulRule.rule.actions = [] ∧ ∃ p, st.lawfulRule.rule.conclusions = [.KD p] := by
+  rcases kd_producer hs hmem hC with h | ⟨ax, -, h⟩ | ⟨ax, -, d, -, h⟩ | ⟨f, -, -, i, -, h⟩ |
+    ⟨v, -, -, -, h⟩
+  · rw [h]; exact ⟨rfl, _, rfl⟩
+  · rw [h]; exact ⟨rfl, _, rfl⟩
+  · rw [h]; exact ⟨rfl, _, rfl⟩
+  · rw [h]; exact ⟨rfl, _, rfl⟩
+  · rw [h]; exact ⟨rfl, _, rfl⟩
+
+/-- **A step that concludes `KU` concludes it alone, and logs it**: `coerce`, `pub`,
+`gen_fresh`, a construction. -/
+theorem ku_step_shape {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.rules) {u : Sig.GTerm}
+    (hC : GFact.KU u ∈ st.conclusion) :
+    ∃ p, st.lawfulRule.rule.conclusions = [.KU p] ∧ st.lawfulRule.rule.actions = [.KU p] := by
+  rcases ku_producer hs hmem hC with h | h | h | ⟨f, -, h⟩
+  · rw [h]; exact ⟨_, rfl, rfl⟩
+  · rw [h]; exact ⟨_, rfl, rfl⟩
+  · rw [h]; exact ⟨_, rfl, rfl⟩
+  · rw [h]; exact ⟨_, rfl, rfl⟩
+
+/-- The rules of a split registry that conclude `KU` conclude it alone, and log it. -/
+theorem kuShape_of_split : KUShape registry := by
+  intro lr hmem hku
+  obtain ⟨C, hC, hk⟩ := List.any_eq_true.mp hku
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hk
+  rw [kuArg?_eq_some] at hp
+  subst hp
+  exact ku_step_shape hs (st := ⟨lr, fun _ => .fresh 0, registry.theory⟩) hmem
+    (GStep.mem_conclusion.mpr ⟨_, hC, DeconstructionFirst.evalT_KU' p⟩)
+
+/-- The rules of a split registry that conclude `KD` log nothing. -/
+theorem kdSilent_of_split :
+    ∀ lr ∈ registry.rules, concludesKD lr.rule = true → lr.rule.actions = [] := by
+  intro lr hmem hkd
+  obtain ⟨C, hC, hk⟩ := List.any_eq_true.mp hkd
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hk
+  rw [kdArg?_eq_some] at hp
+  subst hp
+  exact (kd_step_shape hs (st := ⟨lr, fun _ => .fresh 0, registry.theory⟩) hmem
+    (GStep.mem_conclusion.mpr ⟨_, hC, DeconstructionFirst.evalT_KD' p⟩)).1
+
+end Split
+
+/-- What a deconstruction at a theory symbol reads: `KD` of its argument at its position, `KU`
+of the others. -/
+theorem deconstruction_premise_cases {st : GStep Sig} {g : Sig.FunSym} {i : Nat}
+    (hr : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i) {f : GFact Sig}
+    (hf : f ∈ st.premise) :
+    ∃ k < Sig.funArity g, f = if k = i then GFact.KD (st.theory.normTerm (st.valuation ⟨k⟩))
+      else GFact.KU (st.theory.normTerm (st.valuation ⟨k⟩)) := by
+  rw [GStep.premise, hr] at hf
+  simp only [AttackerRules.kdTheoryRule, List.map_map, Multiset.mem_coe, List.mem_map,
+    List.mem_range, Function.comp_def] at hf
+  obtain ⟨k, hk, rfl⟩ := hf
+  refine ⟨k, hk, ?_⟩
+  split <;> simp [evalT_KD, evalT_KU]
+
+/-! ## The relation between the two runs -/
+
+/-- **The state `t` of the new run answers the state `s` of the original one, keeping `KU`**: it
+has at least the linear facts, every persistent fact that is no `KD`, and each `KD` fact as `KD`
+or as `KU`. -/
+def AnswersKU (s t : GState Sig) : Prop :=
+  s.linear ≤ t.linear ∧ (∀ f ∈ s.persistent, f.isKD = false → f ∈ t.persistent) ∧
+    ∀ u, GFact.KD u ∈ s.persistent → GFact.KD u ∈ t.persistent ∨ GFact.KU u ∈ t.persistent
+
+namespace AnswersKU
+
+theorem refl (s : GState Sig) : AnswersKU s s :=
+  ⟨le_rfl, fun _ h _ => h, fun _ h => .inl h⟩
+
+/-- A state that offers more answers what the smaller one answers. -/
+theorem mono {s t t' : GState Sig} (h : AnswersKU s t) (hle : t.Le t') : AnswersKU s t' :=
+  ⟨le_trans h.1 hle.1, fun f hf hk => hle.2 (h.2.1 f hf hk),
+    fun u hu => (h.2.2 u hu).imp (fun h => hle.2 h) (fun h => hle.2 h)⟩
+
+/-- **A step that concludes only knowledge is answered by any run** after which its `KU`
+conclusions are there as `KU`, and its `KD` conclusions as `KD` or `KU`. -/
+theorem of_conclusions {s s' t t' : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') (ha : AnswersKU s t) (hle : t.Le t')
+    (hc : ∀ f ∈ st.conclusion, (∃ u, f = GFact.KU u ∧ GFact.KU u ∈ t'.persistent) ∨
+      ∃ u, f = GFact.KD u ∧ (GFact.KD u ∈ t'.persistent ∨ GFact.KU u ∈ t'.persistent)) :
+    AnswersKU s' t' := by
+  have ha' := ha.mono hle
+  cases hst with
+  | mk _ frame _ _ _ _ =>
+    have hlin : filterLinear st.conclusion = 0 :=
+      Multiset.filter_eq_nil.mpr fun f hf => by
+        rcases hc f hf with ⟨u, rfl, -⟩ | ⟨u, rfl, -⟩ <;> simp
+    refine ⟨?_, fun f hf hk => ?_, fun u hu => ?_⟩
+    · simp only [hlin, Multiset.add_zero]
+      exact le_trans (Multiset.le_add_right _ _) ha'.1
+    · rcases Finset.mem_union.mp hf with hf | hf
+      · exact ha'.2.1 f hf hk
+      · simp only [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hf
+        rcases hc f hf.1 with ⟨u, rfl, h⟩ | ⟨u, rfl, -⟩
+        · exact h
+        · cases hk
+    · rcases Finset.mem_union.mp hu with hu | hu
+      · exact ha'.2.2 u hu
+      · simp only [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hu
+        rcases hc _ hu.1 with ⟨u', h, -⟩ | ⟨u', h, h'⟩
+        · cases h
+        · rw [GFact.KD.injEq] at h
+          subst h
+          exact h'
+
+/-- **The same step answers a step** in a state that has its persistent premises. -/
+theorem same_step {s s' t : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') (ha : AnswersKU s t)
+    (hpers : ∀ f ∈ st.premise, f.isPersistent = true → f ∈ t.persistent) :
+    ∃ t', GTransition registry t st t' ∧ AnswersKU s' t' := by
+  cases hst with
+  | mk _ frame hmem htheory hside _ =>
+    obtain ⟨hl, hp, hk⟩ := ha
+    obtain ⟨u, hu⟩ := Multiset.le_iff_exists_add.1 hl
+    refine ⟨⟨frame.linear + u + filterLinear st.conclusion,
+      t.persistent ∪ filterPersistent st.conclusion⟩, ?_, ?_, fun f hf h₁ => ?_,
+      fun v hv => ?_⟩
+    · refine GTransition.mk' st ⟨frame.linear + u, t.persistent⟩ hmem htheory hside ?_ ?_ rfl
+      · intro f hf
+        simp only [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hf
+        exact hpers f hf.1 hf.2
+      · cases t
+        simp only at hu ⊢
+        rw [hu, Multiset.add_assoc, Multiset.add_comm (filterLinear _) u, ← Multiset.add_assoc]
+    · refine Multiset.le_iff_exists_add.2 ⟨u, ?_⟩
+      simp only
+      rw [Multiset.add_assoc, Multiset.add_comm u, ← Multiset.add_assoc]
+    · rcases Finset.mem_union.mp hf with hf | hf
+      · exact Finset.mem_union_left _ (hp f hf h₁)
+      · exact Finset.mem_union_right _ hf
+    · rcases Finset.mem_union.mp hv with hv | hv
+      · exact (hk v hv).imp (fun h => Finset.mem_union_left _ h) (fun h => Finset.mem_union_left _ h)
+      · exact .inl (Finset.mem_union_right _ hv)
+
+/-- The same step answers a step whose `KD` premises the new run has. -/
+theorem same_step_kd {s s' t : GState Sig} {st : GStep Sig}
+    (hst : GTransition registry s st s') (ha : AnswersKU s t)
+    (hkd : ∀ u, GFact.KD u ∈ st.premise → GFact.KD u ∈ t.persistent) :
+    ∃ t', GTransition registry t st t' ∧ AnswersKU s' t' :=
+  ha.same_step hst fun f hf hp => by
+    cases f with
+    | KD u => exact hkd u hf
+    | KU u => exact ha.2.1 _ (hst.persistent_premise hf hp) rfl
+    | ProtoFact _ _ => exact ha.2.1 _ (hst.persistent_premise hf hp) rfl
+    | In _ | Out _ | Fr _ => simp at hp
+
+end AnswersKU
+
+/-! ## What a theory supplies -/
+
+/-- **What a theory supplies for deconstruction before construction**: for a deconstruction at
+a theory symbol whose `KD` premise the new run has only as `KU`, a block of steps after which the
+run has `KU` of what the step concludes `KD` of.  On the traces the earlier criteria keep the
+step is admitted; its other premises the run has as `KU`; and what it concludes the run does not
+know yet. -/
+structure OrderClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+    (heads : List (TransparentHead registry)) where
+  /-- The block, from the run so far and the step. -/
+  block : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig
+  spec : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig} {g : Sig.FunSym}
+    {i : Nat}, GSteps registry initialState acc t → Kept registry D heads acc →
+    st.theory = registry.theory → D.inT g = true → i < Sig.funArity g →
+    st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i → AdmittedDeconstruction D st →
+    (∀ k < Sig.funArity g, k ≠ i →
+      GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
+    GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent →
+    GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent →
+    ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
+    ∃ t', Grows registry D heads acc t (block acc st) t' ∧
+      GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
+        t'.persistent
+
+/-! ## The first pass: the answer of a step -/
+
+section Answer
+
+variable (registry)
+
+/-- **The step may be left out**: it logs only `KU`, the run has `KU` of every term it concludes
+`KU` of, and knows every term it concludes `KD` of. -/
+def skippableKU (acc : GDetailedTrace Sig) (st : GStep Sig) : Bool :=
+  st.lawfulRule.rule.actions.all (·.isKU) &&
+    st.lawfulRule.rule.conclusions.all fun C =>
+      match C with
+      | .KU p => kuConcludedIn acc (registry.theory.normTerm (p.eval st.valuation))
+      | .KD p => knownIn acc (registry.theory.normTerm (p.eval st.valuation))
+      | _ => false
+
+/-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
+theory symbols `inT` and the theory's block: nothing for a step that may be left out; for a
+deconstruction at a theory symbol, the step where the run has its `KD` premise and the theory's
+block otherwise; for a destruction, the step where the run has its carrier as `KD` and the walk
+down the carrier otherwise; the step itself for any other. -/
+def answerWith (inT : Sig.FunSym → Bool)
+    (block : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) (acc : GDetailedTrace Sig)
+    (st : GStep Sig) : GDetailedTrace Sig :=
+  if skippableKU registry acc st then []
+  else
+    match theoryDeconstruction? inT st.lawfulRule.rule with
+    | some (_, i) =>
+        if kdConcludedIn acc (registry.theory.normTerm (st.valuation ⟨i⟩)) then [st]
+        else block acc st
+    | none =>
+        match destruction? st.lawfulRule.rule with
+        | some (c, keys, ρ) =>
+            if kdConcludedIn acc (registry.theory.normTerm (c.eval st.valuation)) then [st]
+            else
+              match rebaseOnto registry acc st.valuation ρ walkFuel c keys with
+              | some lr => [{ st with lawfulRule := lr }]
+              | none => []
+        | none => [st]
+
+/-- **The first pass, as a function**: a fold over the trace that keeps the new run built so
+far; each step's answer is appended without the steps that would derive known knowledge again
+(`appendNew`). -/
+def simulateWith (inT : Sig.FunSym → Bool)
+    (block : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) (dt : GDetailedTrace Sig) :
+    GDetailedTrace Sig :=
+  dt.foldl (fun acc st => appendNew acc (answerWith registry inT block acc st)) []
+
+variable {registry}
+
+theorem simulateWith_snoc {inT : Sig.FunSym → Bool}
+    {block : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig} (dt : GDetailedTrace Sig)
+    (st : GStep Sig) :
+    simulateWith registry inT block (dt ++ [st]) =
+      appendNew (simulateWith registry inT block dt)
+        (answerWith registry inT block (simulateWith registry inT block dt) st) := by
+  simp [simulateWith, List.foldl_append]
+
+/-- What `skippableKU` says of a step of the registry's theory. -/
+theorem skippableKU_iff {acc : GDetailedTrace Sig} {st : GStep Sig}
+    (hth : st.theory = registry.theory) :
+    skippableKU registry acc st = true ↔ (∀ a ∈ st.label, a.isKU = true) ∧
+      ∀ f ∈ st.conclusion, (∃ u, f = GFact.KU u ∧ kuConcludedIn acc u = true) ∨
+        ∃ u, f = GFact.KD u ∧ knownIn acc u = true := by
+  have hC : ∀ C : GFactPattern Sig,
+      (match C with
+        | .KU p => kuConcludedIn acc (registry.theory.normTerm (p.eval st.valuation))
+        | .KD p => knownIn acc (registry.theory.normTerm (p.eval st.valuation))
+        | _ => false) = true ↔
+      (∃ u, C.evalT st.theory st.valuation = GFact.KU u ∧ kuConcludedIn acc u = true) ∨
+        ∃ u, C.evalT st.theory st.valuation = GFact.KD u ∧ knownIn acc u = true := by
+    intro C
+    rw [hth]
+    cases C <;> simp [evalT_KU, evalT_KD, evalT_In, evalT_Out, evalT_Fr, evalT_ProtoFact]
+  simp only [skippableKU, Bool.and_eq_true, List.all_eq_true, GStep.label, GStep.conclusion,
+    Multiset.mem_coe, List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂,
+    GActionPattern.evalT_isKU, hC]
+
+variable (hr : NormalDeduction.Requirements registry)
+  (hcd : CommutativeDeconstruction.Requirements registry)
+  (hcomm : ∀ f ∈ registry.theory.commutative, hr.deduction.inT f = true)
+  (cl : OrderClosure registry hr.deduction heads)
+
+include hr hcd hcomm in
+/-- **The answer of a step simulates it**: it runs from the new run's state to one that answers
+the state the step leads to, the new run with it keeps what it keeps, it has the step's labels
+apart from `KU` actions, and its deconstructions at a symbol of `single` are the step.  The
+input trace, of which the step and the steps `pre` before it are a prefix, meets normal
+deduction, and the step coerces no transparent application and is no deconstruction at the
+second argument of a commutative symbol. -/
+theorem answer_spec {pre acc : GDetailedTrace Sig} {s s' t : GState Sig} {st : GStep Sig}
+    (hacc : GSteps registry initialState acc t) (hk : Kept registry hr.deduction heads acc)
+    (hfrom : ∀ a ∈ acc, IsSingle hr.deduction a → a ∈ pre)
+    (hnd : normalDeduction hr.deduction (pre ++ [st]))
+    (hp : NoTransparentCoerce registry heads st)
+    (hc : CommutativeDeconstruction.FirstArgument registry.theory.commutative st)
+    (hst : GTransition registry s st s') (ha : AnswersKU s t) :
+    ∃ t', GSteps registry t (answerWith registry hr.deduction.inT cl.block acc st) t' ∧
+      AnswersKU s' t' ∧
+      Kept registry hr.deduction heads
+        (acc ++ answerWith registry hr.deduction.inT cl.block acc st) ∧
+      (answerWith registry hr.deduction.inT cl.block acc st).kuFreeLabels =
+        GDetailedTrace.kuFreeLabels [st] ∧
+      ∀ a ∈ answerWith registry hr.deduction.inT cl.block acc st, IsSingle hr.deduction a →
+        a = st := by
+  have hth : st.theory = registry.theory := hst.theory_eq
+  have hmem := hst.rule_mem
+  obtain ⟨axioms, ps, thys, hsplit⟩ := hr.split
+  have hsg : ∀ g ∈ hr.deduction.single, hr.deduction.inT g = true ∧ 0 < Sig.funArity g :=
+    fun g hg => hr.single_spec hg
+  obtain ⟨-, hstnd, hpreSingle⟩ := normalDeduction_append.mp hnd
+  have hstgood := normalDeduction_singleton.mp hstnd
+  -- no deconstruction at a symbol of `single` of the run concluded what the step reads
+  have hsingleAcc : ∀ a ∈ acc, SingleDeconstruction hr.deduction a st := by
+    intro a ha g hg hra hrb
+    exact hpreSingle a (hfrom a ha ⟨g, hg, hra⟩) st (List.mem_singleton_self _) g hg hra hrb
+  -- the step itself, where the new run has its `KD` premises
+  have keepSt : (∀ u, GFact.KD u ∈ st.premise → GFact.KD u ∈ t.persistent) →
+      (∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn acc u = false) →
+      ∃ t', GSteps registry t [st] t' ∧ AnswersKU s' t' ∧
+        Kept registry hr.deduction heads (acc ++ [st]) ∧
+        GDetailedTrace.kuFreeLabels [st] = GDetailedTrace.kuFreeLabels [st] ∧
+        ∀ a ∈ [st], IsSingle hr.deduction a → a = st := by
+    intro hkdp hkdc
+    obtain ⟨t', htr, ha'⟩ := ha.same_step_kd hst hkdp
+    exact ⟨t', GSteps.single htr, ha', hk.snoc hstgood hsingleAcc hp hc hkdc, rfl,
+      fun a ha _ => List.mem_singleton.mp ha⟩
+  unfold answerWith
+  by_cases hskip : skippableKU registry acc st = true
+  · -- left out: what it concludes is there
+    rw [ite_eq_left hskip]
+    obtain ⟨hlab, hconc⟩ := (skippableKU_iff hth).mp hskip
+    refine ⟨t, .refl t, ha.of_conclusions hst (.refl t) fun f hf => ?_, by simpa using hk,
+      (GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab).symm,
+      fun a ha => absurd ha List.not_mem_nil⟩
+    rcases hconc f hf with ⟨u, rfl, hu⟩ | ⟨u, rfl, hu⟩
+    · exact .inl ⟨u, rfl, (ku_mem_iff hacc).mpr hu⟩
+    · refine .inr ⟨u, rfl, ?_⟩
+      rcases (known_iff hacc).mpr hu with h | h
+      · exact .inr h
+      · exact .inl h
+  rw [ite_eq_right hskip]
+  -- the new run knows nothing the step concludes
+  have hkdNew : ∀ u, GFact.KD u ∈ st.conclusion → ¬ Known t u := by
+    intro u hu hkn
+    obtain ⟨hact, p, hcs⟩ := kd_step_shape hsplit hmem hu
+    refine hskip ((skippableKU_iff hth).mpr ⟨fun a ha' => ?_, fun f hf =>
+      .inr ⟨u, ?_, (known_iff hacc).mp hkn⟩⟩)
+    · rw [GStep.label, hact] at ha'; simp at ha'
+    · rw [DeconstructionFirst.mem_conclusion_of_eq hcs] at hf hu
+      rw [hf, hu]
+  have hkdFirst : ∀ u, GFact.KD u ∈ st.conclusion → kuConcludedIn acc u = false := by
+    intro u hu
+    cases h : kuConcludedIn acc u with
+    | false => rfl
+    | true => exact absurd (.inl ((ku_mem_iff hacc).mpr h)) (hkdNew u hu)
+  have hkuNew : ∀ u, GFact.KU u ∈ st.conclusion → GFact.KU u ∉ t.persistent := by
+    intro u hu hkn
+    obtain ⟨p, hcs, hact⟩ := ku_step_shape hsplit hmem hu
+    refine hskip ((skippableKU_iff hth).mpr ⟨fun a ha' => ?_, fun f hf =>
+      .inl ⟨u, ?_, (ku_mem_iff hacc).mp hkn⟩⟩)
+    · obtain ⟨A, hA, rfl⟩ := GStep.mem_label.mp ha'
+      rw [hact, List.mem_singleton] at hA
+      subst hA
+      rw [GActionPattern.evalT_isKU]
+      rfl
+    · rw [DeconstructionFirst.mem_conclusion_of_eq hcs] at hf hu
+      rw [hf, hu]
+  cases htd : theoryDeconstruction? hr.deduction.inT st.lawfulRule.rule with
+  | some gi =>
+      -- a deconstruction at a theory symbol
+      obtain ⟨g, i⟩ := gi
+      obtain ⟨hg, hi, hrule⟩ := theoryDeconstruction?_eq_some htd
+      simp only []
+      have hkeys : ∀ k < Sig.funArity g, k ≠ i →
+          GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent := by
+        intro k hk hki
+        have := deconstruction_mem_premise hrule hk
+        rw [ite_eq_right hki, hth] at this
+        exact ha.2.1 _ (hst.persistent_premise this rfl) rfl
+      have hKDs : GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ s.persistent := by
+        have := deconstruction_mem_premise hrule hi
+        rw [ite_eq_left rfl, hth] at this
+        exact hst.persistent_premise this rfl
+      by_cases hkdc : kdConcludedIn acc (registry.theory.normTerm (st.valuation ⟨i⟩)) = true
+      · -- the run has its `KD` premise: the step itself
+        rw [ite_eq_left hkdc]
+        refine keepSt (fun u hu => ?_) hkdFirst
+        obtain ⟨k, -, hf⟩ := deconstruction_premise_cases hrule hu
+        split at hf
+        · rename_i hki
+          subst hki
+          rw [GFact.KD.injEq] at hf
+          rw [hf, hth]
+          exact (kd_mem_iff hacc).mpr hkdc
+        · cases hf
+      · -- the run has it only as `KU`: the theory's block
+        rw [ite_eq_right hkdc]
+        have hKDn : GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent :=
+          fun h => hkdc ((kd_mem_iff hacc).mp h)
+        have hKU := (ha.2.2 _ hKDs).resolve_left hKDn
+        have hconc : ∀ f ∈ st.conclusion, f = GFact.KD (registry.theory.normTerm
+            (.func g (constructionArgs st.valuation g))) := by
+          intro f hf
+          rwa [deconstruction_mem_conclusion hrule, hth] at hf
+        have hnk := hkdNew _ (by rw [deconstruction_mem_conclusion hrule, hth])
+        obtain ⟨t', gr, hKU'⟩ := cl.spec hacc hk hth hg hi hrule hstgood.2 hkeys hKU hKDn hnk
+        refine ⟨t', gr.run, ha.of_conclusions hst gr.le fun f hf =>
+          .inr ⟨_, hconc f hf, .inr hKU'⟩, gr.kept, ?_, fun a ha' hs =>
+          absurd hs (gr.noSingle a ha')⟩
+        rw [kuFreeLabels_eq_nil_of_silent gr.silent,
+          GDetailedTrace.kuFreeLabels_singleton_eq_nil (by simp [deconstruction_label hrule])]
+  | none =>
+      simp only []
+      cases hd : destruction? st.lawfulRule.rule with
+      | some cρ =>
+          -- a destruction
+          obtain ⟨c, keys, ρ⟩ := cρ
+          obtain ⟨hact, -, hconcl, hcmem, -, hkeysP⟩ := destruction?_spec hd
+          have hcprem : GFact.KD (registry.theory.normTerm (c.eval st.valuation)) ∈ st.premise :=
+            GStep.mem_premise.mpr ⟨_, hcmem, by rw [hth, evalT_KD]⟩
+          simp only []
+          by_cases hk' : kdConcludedIn acc (registry.theory.normTerm (c.eval st.valuation)) = true
+          · -- the run has its carrier as `KD`: the step itself
+            rw [ite_eq_left hk']
+            refine keepSt (fun u hu => ?_) hkdFirst
+            rw [← hth, (GStep.kd_of_destruction hd u).1.mp hu] at hk'
+            exact (kd_mem_iff hacc).mpr hk'
+          · -- the run has its carrier only as `KU`: the walk down it
+            rw [ite_eq_right hk']
+            have hKDn : GFact.KD (registry.theory.normTerm (c.eval st.valuation)) ∉
+                t.persistent := fun h => hk' ((kd_mem_iff hacc).mp h)
+            have hKU := (ha.2.2 _ (hst.persistent_premise hcprem rfl)).resolve_left hKDn
+            have hkeysKU : ∀ k ∈ keys,
+                GFact.KU (registry.theory.normTerm (k.eval st.valuation)) ∈ t.persistent := by
+              intro k hk''
+              refine ha.2.1 _ (hst.persistent_premise ?_ rfl) rfl
+              exact GStep.mem_premise.mpr ⟨_, hkeysP k hk'', by rw [hth, evalT_KU]⟩
+            have hconc : ∀ f ∈ st.conclusion,
+                f = GFact.KD (registry.theory.normTerm (ρ.eval st.valuation)) := by
+              intro f hf
+              rwa [DeconstructionFirst.mem_conclusion_of_eq hconcl, hth, evalT_KD] at hf
+            have hconcMem : GFact.KD (registry.theory.normTerm (ρ.eval st.valuation)) ∈
+                st.conclusion := by
+              rw [DeconstructionFirst.mem_conclusion_of_eq hconcl, hth, evalT_KD]
+            have hlab : ∀ a ∈ st.label, a.isKU = true := by
+              intro a ha'; rw [GStep.label, hact] at ha'; simp at ha'
+            rcases hr.reader hmem (readsKD_of_mem hcprem) with
+              hco | hie | ⟨c', keys', ρ', hd', hwalk⟩
+            · rw [hco] at hd; simp [destruction?, AttackerRules.coerce] at hd
+            · rw [hie] at hd; simp [destruction?, AttackerRules.iequality] at hd
+            · rw [hd] at hd'
+              obtain ⟨rfl, rfl, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
+              rcases hwalk with hdec | hwalk
+              · rw [htd] at hdec; cases hdec
+              · obtain ⟨hnone, hsome⟩ := NormalDeduction.rebaseOnto_spec_with hr hacc hk.deduction
+                  (fun u => GFact.KU u ∈ t.persistent) (fun _ h => h) walkFuel c keys hwalk hKU
+                  hKDn hkeysKU
+                cases hw : rebaseOnto registry acc st.valuation ρ walkFuel c keys with
+                | none =>
+                    -- the conclusion's term would be known
+                    exact absurd (.inl (hnone hw)) (hkdNew _ hconcMem)
+                | some lr =>
+                    -- a destruction rule further down concludes it
+                    obtain ⟨hlm, hla, hlsc, hlc, hlnone, hlprem⟩ := hsome lr hw
+                    simp only []
+                    have hprem' : ∀ f ∈ ({ st with lawfulRule := lr } : GStep Sig).premise,
+                        (∃ u, f = GFact.KD u ∧ GFact.KD u ∈ t.persistent) ∨
+                          ∃ u, f = GFact.KU u ∧ GFact.KU u ∈ t.persistent := by
+                      intro f hf
+                      obtain ⟨P, hP, rfl⟩ := GStep.mem_premise.mp hf
+                      rcases hlprem P hP with ⟨q, rfl, hq⟩ | ⟨k, rfl, hk''⟩
+                      · refine .inl ⟨_, ?_, hq⟩
+                        show (GFactPattern.KD q).evalT st.theory st.valuation = _
+                        rw [hth, evalT_KD]
+                      · refine .inr ⟨_, ?_, hk''⟩
+                        show (GFactPattern.KU k).evalT st.theory st.valuation = _
+                        rw [hth, evalT_KU]
+                    obtain ⟨t₂, htr₂, hle₂, hc₂⟩ := fire_available registry
+                      (st := { st with lawfulRule := lr }) hlm hth hlsc
+                      (by
+                        apply Multiset.filter_eq_nil.mpr
+                        intro f hf
+                        rcases hprem' f hf with ⟨u, rfl, -⟩ | ⟨u, rfl, -⟩ <;> simp)
+                      (by
+                        intro f hf
+                        rcases hprem' f hf with ⟨u, rfl, h⟩ | ⟨u, rfl, h⟩ <;> exact h)
+                    have hconc' : ({ st with lawfulRule := lr } : GStep Sig).conclusion =
+                        st.conclusion := by
+                      simp only [GStep.conclusion, hlc, hconcl]
+                    have hout' : OutsideTheory hr.deduction
+                        ({ st with lawfulRule := lr } : GStep Sig) := by
+                      refine ⟨fun g _ hrule => ?_, fun g i hg hi hrule => ?_⟩
+                      · have := congrArg GProtocolRule.conclusions hrule
+                        change lr.rule.conclusions = _ at this
+                        simp [hlc, AttackerRules.kuApplyRule] at this
+                      · have := theoryDeconstruction?_isSome hg hi hrule
+                        change (theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true
+                          at this
+                        rw [Option.isNone_iff_eq_none.mp hlnone] at this
+                        cases this
+                    have hnc : NoTransparentCoerce registry heads
+                        ({ st with lawfulRule := lr } : GStep Sig) := by
+                      intro hco
+                      have := congrArg (·.rule.conclusions) hco
+                      change lr.rule.conclusions = _ at this
+                      simp [hlc, AttackerRules.coerce] at this
+                    have hfa : CommutativeDeconstruction.FirstArgument
+                        registry.theory.commutative ({ st with lawfulRule := lr } : GStep Sig) := by
+                      intro f hf hrule
+                      exact hout'.2 f 1 (hcomm f hf) (by rw [hcd.arity hf]; omega) hrule
+                    have hlab' : ∀ a ∈ ({ st with lawfulRule := lr } : GStep Sig).label,
+                        a.isKU = true := by
+                      intro a ha'
+                      obtain ⟨A, hA, -⟩ := GStep.mem_label.mp ha'
+                      have hA' : A ∈ lr.rule.actions := hA
+                      rw [hla] at hA'
+                      cases hA'
+                    have hKDρ : GFact.KD (registry.theory.normTerm (ρ.eval st.valuation)) ∈
+                        t₂.persistent :=
+                      hc₂ _ (hconc' ▸ hconcMem) rfl
+                    refine ⟨t₂, GSteps.single htr₂, ha.of_conclusions hst hle₂ fun f hf =>
+                      .inr ⟨_, hconc f hf, .inl hKDρ⟩,
+                      hk.snoc_outside hsg hout' hnc hfa fun u hu => hkdFirst u (hconc' ▸ hu), ?_,
+                      fun a ha' hs => ?_⟩
+                    · rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab',
+                        GDetailedTrace.kuFreeLabels_singleton_eq_nil hlab]
+                    · rw [List.mem_singleton.mp ha'] at hs
+                      exact absurd hs (hout'.not_single hsg)
+      | none =>
+          -- any other step: the step itself; a `KD` it reads is a `coerce`'s, which the run has
+          refine keepSt (fun u hu => ?_) hkdFirst
+          rcases hr.reader hmem (readsKD_of_mem hu) with hco | hie | ⟨c, keys, ρ, hd', -⟩
+          · rw [coerce_mem_premise_iff hco, GFact.KD.injEq] at hu
+            subst hu
+            rcases ha.2.2 _ (hst.persistent_premise (coerce_mem_premise hco) rfl) with h | h
+            · exact h
+            · exact absurd h (hkuNew _ (by rw [coerce_mem_conclusion hco]))
+          · exfalso
+            refine hskip ((skippableKU_iff hth).mpr ⟨fun a ha' => ?_, fun f hf => ?_⟩)
+            · rw [GStep.label, hie] at ha'; simp [AttackerRules.iequality] at ha'
+            · rw [GStep.conclusion, hie] at hf; simp [AttackerRules.iequality] at hf
+          · rw [hd] at hd'; cases hd'
+
+end Answer
+
+/-! ## The elimination -/
+
+/-- **What deconstruction before construction with normal deduction needs of a registry**, for
+the transparent heads `heads`:
+
+* normal deduction's requirements (`deduction`), whose registry is split, so that a rule
+  concluding `KU` concludes it alone and logs it, and one concluding `KD` logs nothing;
+* those of deconstruction at the first argument of a commutative symbol (`commutative`), whose
+  symbols are the theory's (`commutativeTheory`, decided by the kernel);
+* the theory's block for a deconstruction whose `KD` premise the run has only as `KU`
+  (`closure`). -/
+structure Requirements (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) :
+    Type where
+  deduction : NormalDeduction.Requirements registry
+  commutative : CommutativeDeconstruction.Requirements registry
+  commutativeTheory : registry.theory.commutative.all deduction.deduction.inT = true
+  closure : OrderClosure registry deduction.deduction heads
+
+namespace Requirements
+
+variable (R : Requirements registry heads)
+
+/-- **The first pass**: no step concludes `KD t` after a step concluding `KU t`. -/
+def simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  simulateWith registry R.deduction.deduction.inT R.closure.block dt
+
+/-- **The redundancy elimination of deconstruction before construction with normal
+deduction**: the first pass, then the second (`DeconstructionFirst.coerceKnown`), which turns a
+construction of a term deconstructed before into a `coerce`, unless the term is an application
+of a transparent head. -/
+def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  DeconstructionFirst.coerceKnown (transparentTerm registry heads) (R.simulate dt)
+
+theorem commutative_inT : ∀ f ∈ registry.theory.commutative, R.deduction.deduction.inT f = true :=
+  fun f hf => List.all_eq_true.mp R.commutativeTheory f hf
+
+include R in
+theorem kuShape : KUShape registry :=
+  let ⟨_, _, _, hs⟩ := R.deduction.split
+  kuShape_of_split hs
+
+include R in
+theorem kdSilent : ∀ lr ∈ registry.rules, concludesKD lr.rule = true → lr.rule.actions = [] :=
+  let ⟨_, _, _, hs⟩ := R.deduction.split
+  kdSilent_of_split hs
+
+/-- **The simulation.**  On a trace that meets normal deduction, pairing and the commutative
+criterion, the first pass is a run from the initial state, to a state that answers the
+original's; it keeps what the run keeps, derives no knowledge twice, has the original's labels
+apart from `KU` actions, and its deconstructions at a symbol of `single` are the trace's. -/
+theorem simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
+    (h : GSteps registry initialState dt s) (hnd : normalDeduction R.deduction.deduction dt)
+    (hp : pairingCriterion registry heads dt) (hc : CommutativeDeconstruction.criterion registry dt) :
+    ∃ t, GSteps registry initialState (R.simulate dt) t ∧ AnswersKU s t ∧
+      Kept registry R.deduction.deduction heads (R.simulate dt) ∧ DerivedOnce (R.simulate dt) ∧
+      (R.simulate dt).kuFreeLabels = dt.kuFreeLabels ∧
+      ∀ a ∈ R.simulate dt, IsSingle R.deduction.deduction a → a ∈ dt := by
+  induction h with
+  | refl =>
+      exact ⟨initialState, .refl _, AnswersKU.refl _, Kept.nil, derivedOnce_nil, rfl,
+        fun a ha => absurd ha List.not_mem_nil⟩
+  | @ext _ _ dt st _ hlast ih =>
+      have hsub := List.sublist_append_left dt [st]
+      obtain ⟨t, hacc, ha, hk, honce, hlab, hfrom⟩ :=
+        ih (hnd.sublist hsub) (StepLocal.sublist hp hsub) (StepLocal.sublist hc hsub)
+      obtain ⟨t', hrun, ha', hk', hlab', hsingle'⟩ := answer_spec R.deduction R.commutative
+        R.commutative_inT R.closure hacc hk hfrom hnd (hp st (by simp)) (hc st (by simp)) hlast ha
+      obtain ⟨u, hu, hle⟩ := appendNew_runs hacc hrun
+      unfold simulate at *
+      rw [simulateWith_snoc]
+      refine ⟨u, hu, ha'.mono hle, hk'.sublist (appendNew_sublist _ _), honce.appendNew _, ?_,
+        fun a ha'' hs => ?_⟩
+      · rw [kuFreeLabels_appendNew, hlab, hlab', GDetailedTrace.kuFreeLabels_append]
+      · rcases List.mem_append.mp ((appendNew_sublist _ _).subset ha'') with h | h
+        · exact List.mem_append_left _ (hfrom a h hs)
+        · rw [hsingle' a h hs]
+          exact List.mem_append_right _ (List.mem_singleton_self _)
+
+variable {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+  (hnd : normalDeduction R.deduction.deduction dt) (hp : pairingCriterion registry heads dt)
+  (hc : CommutativeDeconstruction.criterion registry dt)
+include htr hnd hp hc
+
+theorem simulate_traces : registry.DetailedTraces (R.simulate dt) :=
+  let ⟨_, hs⟩ := htr
+  let ⟨t, ht, _⟩ := R.simulate_spec hs hnd hp hc
+  ⟨t, ht⟩
+
+theorem simulate_kept : Kept registry R.deduction.deduction heads (R.simulate dt) ∧
+    DerivedOnce (R.simulate dt) :=
+  let ⟨_, hs⟩ := htr
+  let ⟨_, _, _, hk, ho, _⟩ := R.simulate_spec hs hnd hp hc
+  ⟨hk, ho⟩
+
+private theorem steps_mem : ∀ st ∈ R.simulate dt, st.lawfulRule ∈ registry.rules :=
+  fun _ hst => registry.rule_mem_of_mem (R.simulate_traces htr hnd hp hc) hst
+
+/-- The second pass keeps the conclusions and labels of the first pass, in order. -/
+theorem eliminate_map : (R.eliminate dt).map (fun st => (st.conclusion, st.label)) =
+    (R.simulate dt).map fun st => (st.conclusion, st.label) :=
+  DeconstructionFirst.coerceKnown_map R.kuShape (R.steps_mem htr hnd hp hc)
+
+/-- **The elimination keeps the labels** that are no `KU` actions, in order. -/
+theorem kuFreeLabels_eliminate : (R.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by
+  have := congrArg (List.map Prod.snd) (R.eliminate_map htr hnd hp hc)
+  simp only [List.map_map, Function.comp_def] at this
+  rw [DeconstructionFirst.kuFreeLabels_of_labels this]
+  let ⟨_, hs⟩ := htr
+  exact (R.simulate_spec hs hnd hp hc).choose_spec.2.2.2.2.1
+
+/-- The elimination keeps a trace a trace of the registry. -/
+theorem eliminate_traces : registry.DetailedTraces (R.eliminate dt) :=
+  DeconstructionFirst.coerceKnown_traces R.deduction.normal.coerce_mem
+    (R.simulate_traces htr hnd hp hc)
+
+/-- **The elimination's result meets the criterion** of deconstruction before construction. -/
+theorem eliminate_criterion :
+    DeconstructionFirst (transparentTerm registry heads) (R.eliminate dt) := by
+  have hmap := congrArg (List.map Prod.fst) (R.eliminate_map htr hnd hp hc)
+  simp only [List.map_map, Function.comp_def] at hmap
+  have ha := DeconstructionFirst.PairwiseOrdered.of_map_conclusion
+    (R := fun A B => ∀ t, GFact.KU t ∈ A → GFact.KD t ∉ B) hmap
+    (R.simulate_kept htr hnd hp hc).1.first
+  have hb := DeconstructionFirst.coerceKnown_kuAfterKD R.kuShape
+    (transparent := transparentTerm registry heads) (R.steps_mem htr hnd hp hc)
+  exact List.Pairwise.and ha hb
+
+omit htr hnd hp hc in
+/-- A step of the second pass's result is a step of the first pass's, or a `coerce` of a term
+that is no application of a transparent head. -/
+theorem mem_eliminate {b : GStep Sig} (hb : b ∈ R.eliminate dt) :
+    b ∈ R.simulate dt ∨ (b.lawfulRule = AttackerRules.coerce Sig ∧
+      ∀ t, GFact.KU t ∈ b.conclusion → transparentTerm registry heads t = false) := by
+  obtain ⟨pre, st₁, hpf, hm⟩ := GDetailedTrace.mem_rewrite hb
+  rw [List.mem_singleton] at hm
+  subst hm
+  have hst₁ : st₁ ∈ R.simulate dt := hpf.subset (by simp)
+  unfold DeconstructionFirst.coerceKnownStep
+  split
+  · rename_i u hu
+    split
+    · rename_i hcnd
+      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hcnd
+      refine .inr ⟨rfl, fun t ht => ?_⟩
+      have : GFact.KU t = GFact.KU (st₁.theory.normTerm u) := by
+        simpa [DeconstructionFirst.coerceAt, AttackerRules.coerce, GStep.conclusion,
+          DeconstructionFirst.evalT_KU'] using ht
+      rw [GFact.KU.injEq] at this
+      obtain ⟨p, -, rfl⟩ := DeconstructionFirst.kuConclusion?_spec hu
+      rw [this, st₁.theory.normTerm_idempotent]
+      exact hcnd.1.2
+    · exact .inl hst₁
+  · exact .inl hst₁
+
+/-- **The elimination's result meets the criteria before it**: normal deduction, pairing,
+deconstruction at the first argument of a commutative symbol, and the merges. -/
+theorem eliminate_kept :
+    normalDeduction R.deduction.deduction (R.eliminate dt) ∧
+      pairingCriterion registry heads (R.eliminate dt) ∧
+      CommutativeDeconstruction.criterion registry (R.eliminate dt) ∧
+      MergedBy GFact.isKU (R.eliminate dt) ∧ MergedBy GFact.isKD (R.eliminate dt) := by
+  obtain ⟨hk, ho⟩ := R.simulate_kept htr hnd hp hc
+  have hsg : ∀ g ∈ R.deduction.deduction.single,
+      R.deduction.deduction.inT g = true ∧ 0 < Sig.funArity g :=
+    fun g hg => R.deduction.single_spec hg
+  have hout : ∀ b, b.lawfulRule = AttackerRules.coerce Sig → OutsideTheory R.deduction.deduction b :=
+    fun b hb => outsideTheory_of_coerce hb
+  have hsub : List.Sublist ((R.eliminate dt).map fun st => (st.conclusion, st.label))
+      ((R.simulate dt).map fun st => (st.conclusion, st.label)) := by
+    rw [R.eliminate_map htr hnd hp hc]
+  refine ⟨⟨fun b hb => ?_, ?_⟩, fun b hb => ?_, fun b hb => ?_,
+    MergedBy.of_map_sublist hsub ho.1, MergedBy.of_map_sublist hsub ho.2⟩
+  · rcases R.mem_eliminate hb with h | ⟨h, -⟩
+    · exact hk.deduction.1 b h
+    · exact (hout b h).normal
+  · unfold Requirements.eliminate DeconstructionFirst.coerceKnown
+    refine PairwiseOrdered.rewrite hk.deduction.2 fun pre st _ => ?_
+    unfold DeconstructionFirst.coerceKnownStep
+    split
+    · split
+      · exact .inr fun x hx y => by
+          rw [List.mem_singleton.mp hx]
+          exact (outsideTheory_of_coerce rfl).single hsg y
+      · exact .inl rfl
+    · exact .inl rfl
+  · rcases R.mem_eliminate hb with h | ⟨-, hnt⟩
+    · exact hk.pairing b h
+    · intro _ h hh args hlen hku
+      have := hnt _ hku
+      rw [transparentTerm, headFor_isSome registry heads hh hlen] at this
+      cases this
+  · rcases R.mem_eliminate hb with h | ⟨h, -⟩
+    · exact hk.commutative b h
+    · intro f _ hr'
+      rw [h] at hr'
+      exact coerce_ne_kdTheoryRule hr'
+
+end Requirements
+
+/-! ## The criterion among a model's criteria -/
+
+/-- **Deconstruction before construction with normal deduction, as a redundancy criterion** on
+top of the built-in criteria with normal deduction (`Builtin.deductionCriteria`): its
+elimination's result meets them, and the criterion. -/
+def step {heads : List (TransparentHead registry)} (R : Requirements registry heads) :
+    RedundancyStep registry
+      (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
+  criterion := DeconstructionFirst (transparentTerm registry heads)
+  eliminate := R.eliminate
+  valid dt hv h :=
+    have h' := Builtin.nonRedundant_iff_deduction.mp h
+    hv.of_kuFreeLabels (R.eliminate_traces hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2)
+      (R.kuFreeLabels_eliminate hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2)
+  establishes dt hv h :=
+    have h' := Builtin.nonRedundant_iff_deduction.mp h
+    R.eliminate_criterion hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+  preserves dt hv h := by
+    have h' := Builtin.nonRedundant_iff_deduction.mp h
+    obtain ⟨hnd, hpair, hcomm, hku, hkd⟩ := R.eliminate_kept hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+    exact Builtin.nonRedundant_iff_deduction.mpr ⟨R.deduction.normalConstruction_of_normalDeduction
+      (R.eliminate_traces hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2) hnd, hnd, hpair, hku, hkd, hcomm⟩
+  labels dt hv h :=
+    have h' := Builtin.nonRedundant_iff_deduction.mp h
+    R.kuFreeLabels_eliminate hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+
+end DeductionOrder
+
+/-- **The built-in redundancy criteria of a model whose theory has normal deduction, with
+deconstruction before construction**: those with normal deduction (`Builtin.deductionCriteria`:
+normal construction, normal deduction, pairing, the merges, deconstruction at the first argument
+of a commutative symbol), then deconstruction before construction (Tamarin's N6), for a registry
+that passes their requirements (`DeductionOrder.Requirements`). -/
+def Builtin.deductionOrderCriteria (registry : GRuleRegistry Sig)
+    (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads) :
+    RedundancyCriteria registry :=
+  (Builtin.deductionCriteria registry heads R.deduction R.commutative).extend (DeductionOrder.step R)
+
+/-- **The checker's evidence for the built-in criteria with normal deduction and deconstruction
+before construction**, with `MergeFacts`: eager splitting of every transparent head
+(`Reduction.kuImplicit`), the merges (`Reduction.kuUnique`, `Reduction.kdUnique`) and the
+ordering of a deconstruction before a construction of one term (`Reduction.kdBeforeKu`), as
+Tamarin's simplifier orders them (`exploitUniqueMsgOrder`).  It is data; its certificate is
+`Builtin.deductionOrderEvidence_sound`. -/
+@[instance_reducible]
+def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
+    (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
+    (R : DeductionOrder.Requirements registry heads) :
+    Refutation.Checker.ReductionEvidence (Builtin.deductionOrderCriteria registry heads R) where
+  transparent := heads.map fun h => (h.f, h.arity)
+  kuUnique := true
+  kdUnique := true
+  kdBeforeKu := true
+
+/-- **The certificate of `Builtin.deductionOrderEvidence`**: on the traces the criteria keep, a
+construction at a symbol of the theory concludes no pair, so eager splitting is sound
+(`transparentSplit_normal`); the merges hold; and a step concluding `KD u` comes before a step
+logging `KU u`, which is a `coerce` unless `u` is an application of a transparent head
+(`DeconstructionFirst.kdBeforeKu_of_criterion`). -/
+theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
+    (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
+    (R : DeductionOrder.Requirements registry heads) :
+    @Refutation.Checker.ReductionEvidenceSound Sig registry
+      (Builtin.deductionOrderCriteria registry heads R)
+      (Builtin.deductionOrderEvidence registry heads hm R) := by
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+    (Builtin.deductionOrderEvidence registry heads hm R) (fun p hp => ?_)
+    (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.1.2 hi hj hli hlj)
+    (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.1.2 hi hj hci hcj)
+    (fun _ dt hv hn i j hi hj u hkd hku => ?_) (fun _ hu => nomatch hu)
+  · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
+    exact transparentSplit_normal R.deduction.normal (fun _ h => h.1.1.1.1.2)
+      (fun _ h => h.1.1.1.1.1.1.2) hh
+  · obtain ⟨hlt, hor⟩ := DeconstructionFirst.kdBeforeKu_of_criterion hm.ku R.kdSilent hv.1 hn.2
+      hi hj hkd hku
+    refine ⟨hlt, hor.imp_right fun ht => ?_⟩
+    cases u with
+    | func f args =>
+        simp only [transparentTerm, Option.isSome_iff_exists] at ht
+        obtain ⟨h, hh⟩ := ht
+        obtain ⟨hmem, hf, hlen⟩ := headFor_spec registry heads hh
+        exact ⟨(h.f, h.arity), List.mem_map_of_mem hmem, args, hlen.symm, by rw [hf]⟩
+    | fresh _ => simp [transparentTerm] at ht
+    | const _ => simp [transparentTerm] at ht
+
+end Tamalean.Core
