@@ -2353,10 +2353,10 @@ The trace built from a solved leaf (`SolvedGaps`):
 | `freshUnique` | it generates each fresh name once | no model known |
 | `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i & #j = #i ==> Other(a) @ #j`, false: `∃#j` is not decided |
+| `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, false: the leaf keeps a universal whose `∀y` is not decided, as `b` is bound after `y` (a time point an equality guards is decided: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
 | `steps` | the leaf's other constraints hold on it | no model known |
-| `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas` |
+| `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas`, and `All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i`, false: `∃x` is not decided, as `y` is bound after `x` |
 
 An open leaf that fails the solved check (`ProgressGaps`), by the way it fails:
 a move answers it, a closer of the search closes it, or no open leaf fails so

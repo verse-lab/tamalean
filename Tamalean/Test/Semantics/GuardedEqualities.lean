@@ -379,7 +379,10 @@ end Tamalean.Test.Semantics.GuardedEqualities
 A false lemma whose negation has `∃ #j` guarded by `#j = #i` alone: the search ends at a solved
 leaf, and the trace built from it is an attack only if the evaluator that checks it decides
 `∃ #j`.  It does, from the equality: with `#i` bound further out, the position of `#i`; with `#i`
-bound after `#j`, through `#i`'s action (`TraceEval.posTimeGuards`). -/
+bound after `#j`, through `#i`'s action (`TraceEval.posTimeGuards`).  So does a universal that
+only an equality guards, which the solved leaf keeps and the trace must satisfy
+(`TraceEval.negTimeGuards`).  On this class of formulas the gaps `SolvedGaps.formulas` and
+`SolvedGaps.violates` (`Tamalean/Core/Search/Completeness.lean`) no longer fail. -/
 
 namespace Tamalean.Test.Semantics.GuardedEqualities
 
@@ -427,6 +430,12 @@ theorem act_other_chain :
     ¬ (tamarinProperty All a #i #j #k. Act(a) @ #i & #j = #i & #k = #j ==> Other(a) @ #k) := by
   certify
 
+/-- A universal that the solved leaf keeps, and that only an equality guards: the negation has
+`∀ #j. ¬(#j = #i) ∨ Act(a) @ #j`, which the trace built from the leaf must satisfy. -/
+theorem act_not_act :
+    ¬ (tamarinProperty All a #i. Act(a) @ #i ==> (Ex #j. #j = #i & not (Act(a) @ #j))) := by
+  certify
+
 /--
 info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
@@ -448,5 +457,45 @@ info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other_chain' depends
 -/
 #guard_msgs in
 #print axioms act_other_chain
+
+/--
+info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_not_act' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms act_not_act
+
+/-! Not yet: a message variable guarded only through an equality with one bound after it.  The
+lemma below is false, and its solved leaf gives a trace that realizes it, but the evaluator does
+not decide `∃x`, guarded by `x = y` where `y` is bound after `x`, so the trace is no attack.  The
+order `All y x #i` decides it (`SolvedGaps.violates`). -/
+
+/--
+error: certify: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+attack extraction: the trace built from this leaf is no attack: the formula is outside the fragment the evaluator decides: the quantifier ∃?0 of (∃?0. (∃?1. (∃#0. ((Act(?1) @ #0 ∧ ?0 = ?1) ∧ ¬Other(?0) @ #0)))) is not decided: ?0 has no guard, an action of its body in which it occurs where normalization keeps it (not under a theory symbol), or an equation with a fixed side
+path from the goal (4 steps):
+  1. rewrite Act(~?1) along ~?1 = ~?0 → Act(~?0) @ #0
+  2. Act(~?0) consumes Fr(~?0) from the state
+  3. Act(~?0) consumes Fr(~?0) from the state
+  4. `origin Act 1` — the step that emitted Act(~?0) → RA at #0
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #1  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0)]
+■ #0  RA
+    consumes: Fr(~?0)
+    actions:  Act(~?0)
+constraints: ¬Other(~?0) @ #0
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i := by
+  certify
+
+theorem act_other_msg :
+    ¬ (tamarinProperty All y x #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
+  certify
 
 end Tamalean.Test.Semantics.GuardedEqualities.TimeEq

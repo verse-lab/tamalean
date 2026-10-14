@@ -775,12 +775,16 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     providersB (traceOfD registry w) rz.π = true
   /-- TODO (completeness gap): **the built trace realizes the leaf's formulas** under the
   realization: the witness evaluator decides each and finds it true (`Constraint.holdsB`,
-  `TraceEval.evalG`).  The evaluator decides `∃#j` only where an action at `#j` bounds it.
-  Fails today: `rule RA: [Fr(~a)] --[Act(~a)]-> []`, `rule RB: [Fr(~b)] --[Other(~b)]-> []`,
-  `lemma: All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j`, a false lemma whose one leaf
-  is solved: the evaluator leaves `∃#j` undecided.  Discharged by an evaluator that decides a
-  time point an equality guards, and a proof that every formula of a solved leaf is in the
-  fragment it decides. -/
+  `TraceEval.evalG`).  The evaluator decides a time point that an action or an equality guards,
+  through time points bound after it too (`TraceEval.posTimeGuards`, `negTimeGuards`; the
+  attacks of `TimeEq` in `Tamalean/Test/Semantics/GuardedEqualities.lean`), but a message
+  variable only from an action or an equation whose other side is fixed further out.  Fails
+  today: `rule RA: [Fr(~a)] --[Act(~a)]-> []`, `rule RB: [Fr(~b)] --[Other(~b)]-> []`,
+  `lemma: All a #i. Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)`, a false lemma whose
+  one leaf is solved and keeps `∀ y b #j. ¬ Other(b) @ #j ∨ y ≠ b`: the evaluator leaves `∀y`
+  undecided, since `b` is bound after it.  Discharged by an evaluator that guards a message
+  variable through one bound after it, as it guards time points, and a proof that every formula
+  of a solved leaf is in the fragment it decides. -/
   formulas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ l.ctx →
       (Constraint.formula ψ).holdsB registry w rz.tv rz.iv rz.π = true
@@ -805,9 +809,12 @@ structure SolvedGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   built trace** (`Witness.satisfiesB`), the last part of the witness check `certify` has the
   kernel run.  That the trace realizes the seed, the lemma's negation as constraints, does not
   give it: the evaluator decides a fragment of the formulas.  Fails today on the model and lemma
-  of `formulas`, where the trace built is no attack: `∃#j` is not decided.  Discharged by the
-  evaluator of `formulas`, and a proof that a trace that realizes the seed satisfies the
-  negation, where the evaluator decides it. -/
+  of `formulas`, and, on that model, on `All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i`,
+  whose trace realizes its solved leaf and is no attack: `∃x` is not decided, since `y` is bound
+  after it (the order `All y x #i` gives an attack; both in
+  `Tamalean/Test/Semantics/GuardedEqualities.lean`).  Discharged by the evaluator of `formulas`,
+  and a proof that a trace that realizes the seed satisfies the negation, where the evaluator
+  decides it. -/
   violates : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     satisfiesB registry.theory (labelsD registry w) φ.neg = true
 
