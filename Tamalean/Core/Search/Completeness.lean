@@ -233,7 +233,7 @@ theorem layoutFailure_condition {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
 /-- The condition on the steps' instances fails with failures of its own, or with a side
 condition of a step's instance that is not met, a failure of the condition on sorts. -/
 theorem instanceFailure_condition {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
-    {f : Failure Sig} (h : instanceFailure registry v ctx = some f) :
+    {cert : Certificate Sig} {f : Failure Sig} (h : instanceFailure registry v ctx cert = some f) :
     f.condition = "the steps' instances" ∨ f.condition = "equations and sorts" := by
   unfold instanceFailure at h
   simp only [Option.orElse_eq_or, Option.or_eq_some_iff] at h
@@ -318,8 +318,7 @@ theorem freshNamesFailure_condition {D : CriteriaData Sig} {v : View Sig} {ctx :
   split at h
   · cases h
   · obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
-    split at hc <;> (repeat' split at hc) <;> cases hc
-    rfl
+    split at hc <;> (repeat' split at hc) <;> cases hc <;> rfl
 
 /-- The condition of the merges fails with failures of its own. -/
 theorem mergeFailure_condition {registry : GRuleRegistry Sig} {D : CriteriaData Sig}

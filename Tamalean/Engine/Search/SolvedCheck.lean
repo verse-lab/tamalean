@@ -440,6 +440,29 @@ def layoutFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
   (adjEdges ctx).findSome? fun (a, b) =>
     if before ctx a a || before ctx b b then some (.between a b) else none
 
+/-! ## What the source cases record -/
+
+/-- The context records what the explanation says: the fact at its slot, and the case's
+ingredient facts, recorded conclusions and equations (`FactSourceCase.materialize`). -/
+def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.contains (.factInState e.fact e.slot) &&
+    (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
+      ctx.contains (.factInState G ⟨e.first + i⟩) &&
+        ctx.contains (Constraint.ltIdx ⟨e.first + i⟩ e.slot)) &&
+    (e.case.concluded.zipIdx.all fun (G, i) =>
+      ctx.contains (.conclusionAt G (e.concludedSlot i)) &&
+        ctx.contains (Constraint.ltIdx (e.concludedSlot i) e.slot)) &&
+    e.case.equations.all fun (a, b) => ctx.contains (Constraint.eqTerm a b)
+
+/-- **A source case of the certificate that the context records concludes `F` on its way**, `F`
+given after the definitions: one of its recorded conclusions (`FactSourceCase.concluded`), which
+the part of its derivation that makes it derives (`Explanation.steps`).  At the slot `s`, if
+given: the recorded conclusion's slot is of the class of `s`. -/
+def concludedOnTheWay (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
+    (F : GFactPattern Sig) (s : Option TimeMetaId := none) : Bool :=
+  cert.explanations.any fun e => e.recordedIn ctx &&
+    e.steps.any fun (G, _, t) => v.resFact G == F && s.all fun s => v.rep t == v.rep s
+
 /-! ## The steps' instances -/
 
 /-- A fact that a step of the leaf must conclude and a step records as its premise: a protocol
@@ -450,8 +473,8 @@ def protocolFact : GFactPattern Sig → Bool
 
 /-- **The steps' instances.**  Tamarin: a node is a rule instance, whose premises and actions
 are goals. -/
-def instanceFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
-    Option (Failure Sig) :=
+def instanceFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Option (Failure Sig) :=
   (v.steps.findSome? fun (_, R, s, n) =>
     if n.isNone || !registry.rules.contains R then some (Failure.noInstance R s)
     else none).orElse fun _ =>
@@ -465,7 +488,10 @@ def instanceFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
     match c with
     | .premiseAt F s => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
     | .frPremise t s => ofStep s fun R n => (v.premises R n).contains (v.resFact (.Fr t))
-    | .conclusionAt F s => ofStep s fun R n => (v.conclusions R n).contains (v.resFact F)
+    | .conclusionAt F s =>
+        -- at a slot without a step, a conclusion a source case's derivation makes there
+        if (v.stepAt s).isNone && concludedOnTheWay v ctx cert (v.resFact F) (some s) then none
+        else ofStep s fun R n => (v.conclusions R n).contains (v.resFact F)
     | .factInState F s =>
         match v.stepAt s with
         | some (R, n) =>
@@ -535,15 +561,6 @@ def actionFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
 
 /-! ## Attacker facts -/
 
-/-- The context records what the explanation says: the fact at its slot, and the case's
-ingredient facts and equations (`FactSourceCase.materialize`). -/
-def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
-  ctx.contains (.factInState e.fact e.slot) &&
-    (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
-      ctx.contains (.factInState G ⟨e.first + i⟩) &&
-        ctx.contains (Constraint.ltIdx ⟨e.first + i⟩ e.slot)) &&
-    e.case.equations.all fun (a, b) => ctx.contains (Constraint.eqTerm a b)
-
 /-- How an attacker fact stands at a leaf. -/
 inductive Standing where
   /-- A step concludes it, a source case with a derivation solved it, or it is trivial. -/
@@ -554,10 +571,11 @@ inductive Standing where
   | inexact (case : String)
 
 /-- **How the fact `F` stands**, `F` given after the definitions: a step of the leaf concludes
-it, or a source case of the certificate that the context records solved it. -/
+it, or a source case of the certificate that the context records solved it or concludes it on
+its way (`concludedOnTheWay`). -/
 def recordedStanding (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
     (F : GFactPattern Sig) : Standing :=
-  if v.concluded F then .settled
+  if v.concluded F || concludedOnTheWay v ctx cert F then .settled
   else
     let es := cert.explanations.filter fun e => v.resFact e.fact == F && e.recordedIn ctx
     match es.find? (·.case.derivation.isSome), es with
@@ -730,7 +748,7 @@ def freshNamesFailure (D : CriteriaData Sig) (v : View Sig) (ctx : Ctx Sig) :
   if !D.freshNames then none else
   let pub := closeUnderDefs v.defs (v.defs.length + 1) (ForbiddenPattern.constMetas ctx)
   ctx.findSome? fun c => match c with
-    | .factInState (.KD t) s =>
+    | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
         if kdFreshShape v.res (fun m => pub.contains m) (.KD t) then
           some (.kdWithoutFreshName t s)
         else none
@@ -792,7 +810,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     [fun _ => equationFailure registry v ctx,
      fun _ => classFailure v read,
      fun _ => layoutFailure v read,
-     fun _ => instanceFailure registry v read,
+     fun _ => instanceFailure registry v read cert,
      fun _ => supplyFailure registry v read raw,
      fun _ => actionFailure v read,
      fun _ => explainedFailure registry D v read cert,
