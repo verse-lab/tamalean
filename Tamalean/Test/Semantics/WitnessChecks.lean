@@ -6,9 +6,9 @@ import Tamalean.Examples.Minimal.ExampleTraces
 Unit tests of the formula evaluator (`TraceEval.evalG`) and of the witness check, on the labels
 of MinimalPSK's 17-step happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
 quantifiers decided through action guards and equality guards, through variables and time points
-bound after them too, a formula the trace does not
-satisfy (`some false`), formulas outside the decided fragment (`none`), and witnesses that fail
-the check.  Then `witness` on the happy path, and its messages on witnesses that fail.
+bound after them too, formulas the trace does not satisfy (`some false`), formulas outside the
+decided fragment (`none`), and witnesses that fail the check.  Then `witness` on the happy path,
+and its messages on witnesses that fail.
 `certify` on the goals a witness proves is tested in
 `Tamalean/Test/Search/AttackExtraction.lean`.  The Diffie–Hellman
 tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.

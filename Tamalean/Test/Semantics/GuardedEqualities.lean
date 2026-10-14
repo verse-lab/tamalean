@@ -491,6 +491,20 @@ theorem act_other_msg :
     ¬ (tamarinProperty All y x #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
   certify
 
+/-- A chain of equalities, bound in reverse, and the other orientation. -/
+theorem act_other_msg_chain :
+    ¬ (tamarinProperty All x z y #i. Act(y) @ #i & z = y & x = z ==> Other(x) @ #i) := by
+  certify
+
+theorem act_other_msg_reversed :
+    ¬ (tamarinProperty All x y #i. Act(y) @ #i & y = x ==> Other(x) @ #i) := by
+  certify
+
+/-- Through a pair: `x`'s candidates are `⟨y, y⟩` at each value `Act` admits for `y`. -/
+theorem act_other_msg_pair :
+    ¬ (tamarinProperty All x y #i. Act(y) @ #i & x = ⟨y, y⟩ ==> Other(x) @ #i) := by
+  certify
+
 /-- A universal that the solved leaf keeps, and that only an equality with a variable bound after
 it guards: the negation has `∀ y b #j. ¬ Other(b) @ #j ∨ y ≠ b`, which the trace built from the
 leaf must satisfy (`TraceEval.negGuards`). -/
