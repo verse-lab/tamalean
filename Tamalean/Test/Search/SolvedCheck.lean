@@ -46,7 +46,8 @@ This file has
   chases an occurrence once on a path, does not propose it again;
 * **two instances of one rule at one step** that no reduction of the search equates, and the
   construction does: the check reads the leaf as the construction does, the leaf is solved, and
-  `certify` prints the attack.
+  `certify` prints the attack; and two instances one only modulo the theory, which the search,
+  the check and the construction all read as one.
 -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
@@ -137,6 +138,22 @@ private def oneInstance : Certificate S :=
 
 #guard !(failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
   some (.twoInstances ..))
+
+/-- Two instances one only modulo the theory: `fst(<?1, ?4>)` and `?1` as the first agent.  The
+search reads them as one (`equated`, which `nodeEq` tests: the carrier compares open terms), and
+so do the check and the construction, which takes two steps whose values have one normal form
+for one step (`sameStep`). -/
+private def moduloTheory : Certificate S :=
+  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, .func .fst [pairP (mv 1) (mv 4)], mv 2]⟩,
+      ⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩] }
+
+#guard registry.theory.openSubst
+#guard equated registry [] 1 (.func .fst [pairP (mv 1) (mv 4)]) (mv 1)
+#guard !(failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] moduloTheory matches
+  some (.twoInstances ..))
+#guard sameStep registry.theory registerPsk
+  ⟨0, [.fresh 0, .func .fst [.func .pair [.const "A", .const "B"]], .const "C"]⟩
+  ⟨0, [.fresh 0, .const "A", .const "C"]⟩
 
 /-! ### The layout -/
 
