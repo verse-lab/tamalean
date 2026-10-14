@@ -3,6 +3,7 @@ import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.LayoutSound
+import Tamalean.Core.Search.EquationMoves
 
 /-!
 # Where the search ends: two statements, with their gaps as hypotheses
@@ -93,7 +94,10 @@ proposed under a pattern the checker reads as the move means it).  And two insta
 at one class of slots, both nodes, have a move (`hasMove_of_twoInstances`): where the search has
 no move, `nodeEq` has left their parameters equated, and the check compares them as `nodeEq` does,
 modulo the theory where the carrier compares open terms (so does the construction, which takes
-two steps whose values have one normal form for one step).  And a sort condition the leaf records, whose term the definitions make one of another
+two steps whose values have one normal form for one step).  And an equation whose sides differ
+after the definitions has a move, the decomposition of the smallest one that fails, or a closer
+(`hasMove_of_equation`, from `EquationMoves.lean`), unless one of the leaf's is of a shape neither
+reads (`EquationUnanswered`).  And a sort condition the leaf records, whose term the definitions make one of another
 sort, is closed by `sortConflict` or `sortedClash` (`leafCloses_of_sort`), unless its term has a
 head the carrier does not normalize argument-wise, or normalizes to a name of the sort; and a
 step that is a node and takes one fresh name at two of its premises by `freshTwiceClash`
@@ -716,24 +720,6 @@ theorem cyclicOrder_of_cycle {registry : GRuleRegistry Sig} {D : CriteriaData Si
   · obtain ⟨e, -, hcf⟩ := List.exists_of_findSome?_eq_some h
     split at hcf <;> cases hcf
 
-/-- A formula of a context's expansion that no node, edge or chain records is the context's:
-the expansion adds rules, facts and positive orderings only. -/
-theorem formula_mem_of_mem_readCtx {ctx : Ctx Sig} {φ : NNFFormula Sig}
-    (h : Constraint.formula φ ∈ readCtx ctx) (hφ : ∀ s t, φ ≠ .atom true (.tLt s t)) :
-    Constraint.formula φ ∈ ctx := by
-  rcases Ctx.mem_expand h with h | ⟨u, n, -, hr⟩ | ⟨_, _, _, _, _, hr⟩
-  · exact h
-  · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
-      List.mem_flatMap] at hr
-    rcases hr with hr | ⟨F, -, hF⟩ | ⟨_, -, hr⟩
-    · cases hr
-    · unfold Node.recordPremise at hF
-      split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-        rcases hF with hF | hF <;> cases hF
-    · cases hr
-  · cases hr
-    exact absurd rfl (hφ _ _)
-
 /-- **A negated ordering the check finds undecided, as the leaf records it**: the leaf has
 `¬(#i < #j)`, keeps the two slots in two classes, and does not order `#j` before `#i`; the
 equations between the instances of one step change neither. -/
@@ -1131,6 +1117,41 @@ theorem instanceFailure_cases {registry : GRuleRegistry Sig} {v : View Sig} {ctx
       (repeat' split at hc) <;> cases hc
       first | exact .inr ⟨_, rfl⟩ | exact .inl rfl
 
+/-- **A failure of the condition on equations and sorts, other than a side condition of an
+instance, is that condition's on the leaf's expansion**. -/
+theorem equationFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
+    (hc : f.condition = "equations and sorts") (hs : ∀ c, f ≠ .sort c) :
+    equationFailure registry (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) = some f := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact htf
+  · exact absurd ((classFailure_condition htf).symm.trans hc) (by decide)
+  · exact absurd ((layoutFailure_condition htf).symm.trans hc) (by decide)
+  · rcases instanceFailure_cases htf with h' | ⟨c, h'⟩
+    · exact absurd (h'.symm.trans hc) (by decide)
+    · exact absurd h' (hs c)
+  · exact absurd ((supplyFailure_condition htf).symm.trans hc) (by decide)
+  · exact absurd ((actionFailure_condition htf).symm.trans hc) (by decide)
+  · exact absurd ((explainedFailure_condition htf).symm.trans hc) (by decide)
+  · exact absurd ((formulaFailure_condition htf).symm.trans hc) (by decide)
+  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl | rfl
+    · exact absurd ((pairingFailure_condition huf).symm.trans hc) (by decide)
+    · exact absurd ((freshNamesFailure_condition huf).symm.trans hc) (by decide)
+    · exact absurd ((mergeFailure_condition huf).symm.trans hc) (by decide)
+    · exact absurd ((orderFailure_condition huf).symm.trans hc) (by decide)
+  · simp only at htf
+    split at htf
+    · cases htf
+    · cases htf
+      simp [Failure.condition] at hc
+
 /-- **A negated equation the check finds equal is the condition on equations'**. -/
 theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
@@ -1138,30 +1159,37 @@ theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : Crite
     (h : firstFailure registry D lemmas ctx cert next = some (.disequation a b)) :
     equationFailure registry (View.of registry (instanceEquations registry (readCtx ctx)
       (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
-        some (.disequation a b) := by
-  unfold firstFailure at h
-  obtain ⟨t, ht, htf⟩ := firstOf_eq_some h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact htf
-  · exact absurd (classFailure_condition htf) (by simp [Failure.condition])
-  · exact absurd (layoutFailure_condition htf) (by simp [Failure.condition])
-  · rcases instanceFailure_cases htf with h' | ⟨_, h'⟩
-    · exact absurd h' (by simp [Failure.condition])
-    · cases h'
-  · exact absurd (supplyFailure_condition htf) (by simp [Failure.condition])
-  · exact absurd (actionFailure_condition htf) (by simp [Failure.condition])
-  · exact absurd (explainedFailure_condition htf) (by simp [Failure.condition])
-  · exact absurd (formulaFailure_condition htf) (by simp [Failure.condition])
-  · obtain ⟨u, hu, huf⟩ := firstOf_eq_some htf
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
-    rcases hu with rfl | rfl | rfl | rfl
-    · exact absurd (pairingFailure_condition huf) (by simp [Failure.condition])
-    · exact absurd (freshNamesFailure_condition huf) (by simp [Failure.condition])
-    · exact absurd (mergeFailure_condition huf) (by simp [Failure.condition])
-    · exact absurd (orderFailure_condition huf) (by simp [Failure.condition])
-  · simp only at htf
-    split at htf <;> cases htf
+        some (.disequation a b) :=
+  equationFailure_of_firstFailure h rfl nofun
+
+/-- **An equation the check finds unequal is the condition on equations'**. -/
+theorem equationFailure_of_equation {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {a b : Sig.GTermPattern}
+    (h : firstFailure registry D lemmas ctx cert next = some (.equation a b)) :
+    equationFailure registry (View.of registry (instanceEquations registry (readCtx ctx)
+      (cert.withNodes ctx) ++ readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some (.equation a b) :=
+  equationFailure_of_firstFailure h rfl nofun
+
+/-- **An equation the condition on equations and sorts finds unequal** is one of the context's,
+whose sides the view's definitions leave apart, as the search reads them (`equated`). -/
+theorem mem_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    {a b : Sig.GTermPattern} (h : equationFailure registry v ctx = some (.equation a b)) :
+    Constraint.eqTerm a b ∈ ctx ∧ equated registry v.defs (v.defs.length + 1) a b = false := by
+  unfold equationFailure at h
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some h
+  split at hcf
+  · split at hcf
+    · cases hcf
+    · rename_i hne
+      cases hcf
+      exact ⟨hc, by simpa using hne⟩
+  · split at hcf <;> cases hcf
+  · split at hcf <;> cases hcf
+  · dsimp only at hcf
+    split at hcf <;> cases hcf
+  · cases hcf
 
 /-- `openEq` holds of the sides of an equation `equated` reads as one. -/
 theorem openEq_of_equated {registry : GRuleRegistry Sig}
@@ -2763,6 +2791,31 @@ theorem hasMove_of_twoInstances {registry : GRuleRegistry Sig}
   · exact hne (key h₁ h₂ hcls.symm hra' hrb')
   · exact hne (by rw [equated_comm]; exact key h₁ h₂ hcls hrb' hra')
 
+/-! ## An equation the leaf does not satisfy, the leaf read as it is
+
+The check fails a leaf with an equation whose sides differ after the definitions, as the search
+reads them (`Failure.equation`).  Where the search has no move, the check reads the leaf as it
+is, and every equation of the leaf holds so, unless one is of a shape the checker does not
+decompose, or a metavariable's whose resolved equation the leaf has (`EquationUnanswered`,
+`not_equation_of_noMove`, from `EquationMoves.lean`). -/
+
+/-- **An equation of the leaf whose sides differ after the definitions has a move**: the
+decomposition of an equation that fails, which the search proposes and the checker accepts,
+adding what the leaf lacks, unless some equation of the leaf is unanswered
+(`EquationUnanswered`). -/
+theorem hasMove_of_equation {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {a b : Sig.GTermPattern} (hcert : cert.nodes = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equation a b))
+    (hlc : leafCloses registry l.ctx = false) (hu : ¬EquationUnanswered registry l.ctx l.next) :
+    HasMove registry refs D l := by
+  intro hm
+  have h := equationFailure_of_equation hff
+  rw [instanceEquations_eq_nil hm hcert (cert := cert), List.nil_append] at h
+  obtain ⟨hab, hne⟩ := mem_of_equationFailure h
+  exact not_equation_of_noMove hm hlc hu _ a b hab hne le_rfl
+
 /-! ## A sort condition the leaf does not meet, the leaf read as it is
 
 The check fails a leaf whose sort condition's term, after the definitions, is not of the sort
@@ -3042,102 +3095,6 @@ of a step whose slot has a node of its rule is a node's: then `freshTwiceClash` 
 two premises of the node after the same definitions (`ctxDefs_expand`, `resolveN_eq_subst`), and
 closes the leaf.  Two steps that generate one fresh name at one slot are none: the check keeps
 one step for each class of slots, and `fr` generates one name. -/
-
-/-- Substituting `σ` and then `τ` substitutes, for each metavariable, `τ` in its image. -/
-theorem subst_subst (σ τ : TermMetaId → Sig.GTermPattern) :
-    ∀ p : Sig.GTermPattern, (p.subst σ).subst τ = p.subst fun m => (σ m).subst τ := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id => rfl
-  | concrete t => rfl
-  | func f args ih =>
-      simp only [GTermPattern.subst_func, List.map_map, GTermPattern.func.injEq, true_and]
-      exact List.map_congr_left fun a ha => ih a ha
-
-/-- Two substitutions that agree on the metavariables of a pattern agree on it. -/
-theorem subst_congr_metas {σ τ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, (∀ m ∈ p.metas, σ m = τ m) → p.subst σ = p.subst τ := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id => intro h; exact h id (by simp)
-  | concrete t => intro _; rfl
-  | func f args ih =>
-      intro h
-      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and]
-      exact List.map_congr_left fun a ha => ih a ha fun m hm =>
-        h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
-
-/-- Substituting `σ` `k` times substitutes each metavariable's `k`-fold substitution. -/
-theorem substIter_eq_subst (σ : TermMetaId → Sig.GTermPattern) :
-    ∀ (k : Nat) (p : Sig.GTermPattern),
-      substIter σ k p = p.subst fun m => substIter σ k (.metaVar m)
-  | 0, p => (subst_eq_self p fun _ _ => rfl).symm
-  | k + 1, p => by
-      rw [substIter_succ', substIter_eq_subst σ k p, subst_subst]
-      congr 1
-      funext m
-      rw [substIter_succ']
-
-/-- Resolution is the substitution applied as often as there are definitions, where they have no
-cycle. -/
-theorem resolveN_eq_substIter_length {defs : List (TermMetaId × Sig.GTermPattern)}
-    (hac : DefsAcyclic defs) (q : Sig.GTermPattern) :
-    resolveN defs (defs.length + 1) q = substIter (defsSubst defs) defs.length q := by
-  obtain ⟨j, he, hk⟩ := resolveN_eq_substIter_fixed hac q
-  have hL := substIter_of_fixed (substIter_fixed hac q)
-  rw [he, ← hk (max j defs.length) (Nat.le_max_left _ _),
-    hL (max j defs.length) (Nat.le_max_right _ _)]
-
-/-- **Resolving a metavariable resolves its definition**, where the definitions have no
-cycle. -/
-theorem resolveN_metaVar_step {defs : List (TermMetaId × Sig.GTermPattern)}
-    (hac : DefsAcyclic defs) (a : TermMetaId) :
-    resolveN defs (defs.length + 1) (.metaVar a) =
-      resolveN defs (defs.length + 1) (defsSubst defs a) := by
-  rw [resolveN_eq_substIter_length hac, resolveN_eq_substIter_length hac,
-    ← substIter_of_fixed (substIter_fixed hac (.metaVar a)) (defs.length + 1) (Nat.le_succ _)]
-  rfl
-
-/-- **Resolving a pattern resolves each of its metavariables**, where the definitions have no
-cycle: both are the substitution applied as often as there are definitions. -/
-theorem resolveN_eq_subst {defs : List (TermMetaId × Sig.GTermPattern)} (hac : DefsAcyclic defs)
-    (p : Sig.GTermPattern) :
-    resolveN defs (defs.length + 1) p =
-      p.subst fun m => resolveN defs (defs.length + 1) (.metaVar m) := by
-  have key := resolveN_eq_substIter_length hac (defs := defs)
-  rw [key p, substIter_eq_subst]
-  congr 1
-  funext m
-  rw [key]
-
-/-- The expansion of a context has its equations, in its order. -/
-theorem ctxEqPairs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
-    ctxEqPairs T ctx.expand = ctxEqPairs T ctx := by
-  rcases Ctx.expand_eq_flatMap_or ctx with he | he
-  swap
-  · rw [he]
-  rw [he]
-  unfold ctxEqPairs
-  rw [List.flatMap_assoc]
-  congr 1
-  funext c
-  cases c
-  case node s n =>
-    refine List.flatMap_eq_nil_iff.mpr fun d hd => ?_
-    simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append, List.mem_map,
-      List.mem_flatMap] at hd
-    rcases hd with rfl | ⟨F, -, hF⟩ | ⟨_, -, rfl⟩
-    · rfl
-    · unfold Node.recordPremise at hF
-      split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-        rcases hF with rfl | rfl <;> rfl
-    · rfl
-  all_goals simp [Constraint.expandOne, Constraint.ltIdx]
-
-/-- The definitions of a context are its expansion's. -/
-theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
-    ctxDefs T ctx.expand = ctxDefs T ctx := by
-  simp only [ctxDefs, ctxEqPairs_expand]
 
 /-- An element paired with itself is twice in the list. -/
 theorem two_le_count_of_unorderedPairs {α : Type} [BEq α] [LawfulBEq α] {a : α} :
@@ -3916,15 +3873,27 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order) : Prop where
   /-- TODO (completeness gap): **an equation whose sides differ after the definitions has a
-  move**: its decomposition on the substituted sides (`decomposeTermEq`, from
-  `resolvedEquationMoves`, tried where nothing else is accepted), which the checker accepts at
-  two applications of one argument-wise head, or at a metavariable; two heads that clash are
-  closed (`sortedClash`).  A side that is a concrete compound term matches neither shape, and no
-  search leaf is known to have one.  No model is known where it fails.  Discharged by the
-  decomposition's acceptance with progress, and an invariant of `SearchReachable`: no concrete
-  compound term. -/
+  move, where some equation of the leaf is unanswered** (`EquationUnanswered`).  Otherwise the
+  decomposition of the smallest equation that fails (`decomposeTermEq`, from
+  `resolvedEquationMoves`) is accepted and adds what the leaf lacks, or the leaf is closed
+  (`hasMove_of_equation`): at two applications of one head at which the carrier normalizes
+  argument-wise, a leaf that had the equations of all the arguments would have one of them fail
+  (`equated_func`, as `openEq` does not depend on the offset of its encoding,
+  `openEq_iff_offset`); two heads that clash are closed by `sortedClash`, and a metavariable
+  equated with a term that has it below argument-wise heads only by `occursClash`.  Unanswered:
+  two different heads, or a closed compound term, that `sortedClash` does not judge apart; a
+  head at which the carrier does not normalize argument-wise, a destructor's, after the
+  definitions; a metavariable whose resolved equation the leaf has, which it does not have below
+  argument-wise heads only.  Fails on a lemma that applies a destructor, which the bridge to the
+  full attacker refuses and `certify` takes against the registry's attacker:
+  `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` over
+  `rule R: [In(z)] --[A(z), B(z)]-> []`, where a leaf keeps `pair(?3, ?4) = fst(pair(?1, ?2))`.
+  No model is known where it fails otherwise.  Discharged by a move or a closer for each of
+  those, or an invariant of `SearchReachable`, from a seed without destructors, that excludes
+  them. -/
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = some (.equation a b) → HasMove registry refs D l
+    leafFailure registry refs D lemmas l = some (.equation a b) →
+    EquationUnanswered registry l.ctx l.next → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated equation whose sides are equal after the definitions
   is closed, under a carrier without the open-comparison gate** (`GTheory.openSubst`).  With the
   gate, `openContra` closes it, which reads the definitions the check reads where the search has
@@ -4179,7 +4148,9 @@ sides the definitions make one is closed by `openContra` under the open-comparis
 criteria's forbidden patterns, and a pending merge, eager split or ordering has a move
 (`hasMove_of_unmerged`, `hasMove_of_unsplit`, `hasMove_of_unordered`; the last where only
 `isend` concludes `In`, `hin`), and so have two instances of one rule at one class, both nodes,
-that the check does not find equated as `nodeEq` would (`hasMove_of_twoInstances`);
+that the check does not find equated as `nodeEq` would (`hasMove_of_twoInstances`), and an
+equation whose sides differ after the definitions, unless an equation of the leaf is unanswered
+(`hasMove_of_equation`);
 and a sort condition the leaf records and does not meet is closed, where a closer judges its
 term (`leafCloses_of_sort`), and so is a node that takes one fresh name at two of its premises
 (`freshTwiceClash_of_freshTwice`); and nodes of two classes that take one fresh name have a move,
@@ -4219,7 +4190,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     instanceEquations_eq_nil hm (certificateOf_nodes hcert)
   cases f with
   | noCertificate why => exact absurd rfl ((firstFailure_condition hff).1)
-  | equation a b => exact gaps.equation l a b ho hf
+  | equation a b =>
+      by_cases hu : EquationUnanswered registry l.ctx l.next
+      · exact gaps.equation l a b ho hf hu
+      · exact hasMove_of_equation (certificateOf_nodes hcert) hff hlc hu
   | disequation a b =>
       cases hgate : registry.theory.openSubst
       · exact closed (gaps.disequation l a b ho hf hgate)

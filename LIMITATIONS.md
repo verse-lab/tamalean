@@ -2404,7 +2404,12 @@ means it); and two instances of one rule at one class of slots, both nodes,
 that differ after the leaf's definitions have a move (the check compares them
 as `nodeEq` does, modulo the theory where the carrier compares open terms, and
 the construction takes two steps whose values have one normal form for one
-step); and a sort
+step); and an equation whose sides differ after the definitions has a move,
+the decomposition of the smallest one that fails (comparing open terms does
+not depend on the offset of their encoding, so `equated` is a congruence at
+a head the carrier normalizes argument-wise), or is closed by `sortedClash`
+or `occursClash`, unless an equation of the leaf has a shape none of them
+reads; and a sort
 condition the leaf records and does not meet is closed by `sortConflict` or
 `sortedClash`, unless its term has a head the carrier does not normalize
 argument-wise, or normalizes to a name of the sort; and a step that is a
@@ -2433,7 +2438,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `equation` | a move: the decomposition on the substituted sides | no model known |
+| `equation` | a move where some equation of the leaf is unanswered: two heads or a closed compound term `sortedClash` does not judge apart, a head the carrier does not normalize argument-wise, a metavariable whose resolved equation the leaf has, not below argument-wise heads only (otherwise the decomposition of the smallest that fails, or `sortedClash`, `occursClash`, proved) | a lemma that applies a destructor, which the bridge refuses (`A(fst(x)) @ #i & B(a) @ #i & x = <a, b>`) |
 | `disequation` | closed, under a carrier without the open-comparison gate (with it: `openContra`, proved) | no model of the frontend lacks the gate |
 | `sort` | closed, where the leaf does not record the condition (a side condition of an instance), or its term has a head the carrier does not normalize argument-wise, or normalizes to a name of the sort (recorded otherwise: `sortedClash` or `sortConflict`, proved) | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
