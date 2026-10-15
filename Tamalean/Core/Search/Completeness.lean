@@ -451,21 +451,27 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   rule, which log no action (`GProtocolRule.isDeconstruction`).  But `kdBeforeKu`, where the
   context logs `KU t'` at `#j` with `t'` equal to `t` only after the context's definitions,
   adds a node of `coerce` for `t` at `#j` (`kdBeforeKuAfter`), whose action `KU t` is observed
-  only up to those definitions; so the invariant is not syntactic, and its preservation needs
-  the equality after the definitions (`termsEquated`) to survive the definitions a later case
-  adds and a substitution, which is not proved.  No model is known where it fails.  Discharged
-  by that stability of `equated`, and one lemma per checker. -/
+  only up to those definitions; the search takes that branch (`kdBeforeKuMoves` proposes the term
+  after the definitions), so no condition on `Reached` avoids it.  Its preservation needs the
+  equality after the definitions (`termsEquated`) to survive the definitions a later case adds
+  and a substitution: that the resolution (`resolveN`) reaches its fixed point within its fuel on
+  the acyclic definitions `addDef` keeps, that added definitions refine it, and how
+  `substitute` acts on it; the library has none of these.  No model is known where it fails.
+  Discharged by that theory of `resolveN`, and one lemma per checker. -/
   actionsObserved : ∀ ctx, Reached registry refs D ctx₀ ctx → ActionsObserved registry ctx
   /-- TODO (completeness gap): **every edge joins two facts equal modulo the theory**
   (`EdgesJoin`).  `solvePremise` adds an edge with the equations its unification of the two
-  facts keeps.  As stated it fails for `Reached`, which follows a case whether or not the
-  context is consistent: at a node whose premise is `F(?x)`, in a context that defines `?x` as
-  a constant `'c'`, `solvePremise` with a rule concluding `F(g(z))` adds the edge and the
-  equation `g(?z') = ?x`, which the context's definitions do not take (`addDef` keeps the first
-  definition of `?x`), so the two facts are not equal after the definitions (`factsEquated`).
-  Such a context is contradictory, and the search's pruning closes it.  Discharged by stating
-  the conjunct only for a context no closer closes (or modulo the equations the edge comes
-  with), and one lemma per checker. -/
+  facts keeps, which make the facts equal only once those equations are equal after the
+  definitions.  So the conjunct fails as stated, also on a context no closer closes: where the
+  context defines `?x` as `f(?w)` and a node's premise is `F(?x)`, `solvePremise` by a rule
+  concluding `F(f(z))` adds the edge and the equation `f(?z') = ?x`, which the definitions do not
+  take (`addDef` keeps the first definition of `?x`); the facts are `F(f(?z'))` and `F(f(?w))`
+  after the definitions, and no closer closes the context (no clash; `?z' = ?w` is consistent),
+  while the search's next move decomposes the equation.  What a solved leaf needs holds where
+  every equation is equal after the definitions, which the solved check asks first (the
+  `equation` failure).  Discharged by stating the conjunct so: an invariant that every edge's
+  facts are equal up to the equations recorded with it, and a proof that the resolution after the
+  definitions (`resolveN`) is a congruence that reaches its fixed point within its fuel. -/
   edgesJoin : ∀ ctx, Reached registry refs D ctx₀ ctx → EdgesJoin registry ctx
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the

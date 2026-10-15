@@ -2405,8 +2405,8 @@ hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
-| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known; not syntactic: `kdBeforeKu` adds a `coerce` node whose `KU` action equals the logged one only after the context's definitions, and preservation needs that equality to survive later definitions and substitution |
-| `edgesJoin` | every edge joins two facts equal modulo the theory | false as stated for `Reached`, on a contradictory context: `solvePremise` at a premise `F(?x)` where `?x` is defined as `'c'`, by a rule concluding `F(g(z))`, records `g(?z') = ?x`, which the definitions do not take; the search prunes such a case. To restate over contexts no closer closes |
+| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known; not syntactic: `kdBeforeKu` adds a `coerce` node whose `KU` action equals the logged one only after the context's definitions (a branch the search takes), and preservation needs a theory of the resolution after definitions (`resolveN`: its fixed point within its fuel, refinement by added definitions, substitution), which the library lacks |
+| `edgesJoin` | every edge joins two facts equal modulo the theory | false as stated, also on contexts no closer closes: where the context defines `?x` as `f(?w)`, `solvePremise` at a premise `F(?x)` by a rule concluding `F(f(z))` records `f(?z') = ?x`, which the definitions do not take, and joins `F(f(?z'))` with `F(f(?w))`; the context is consistent and the search's next move decomposes the equation. To restate for leaves whose equations are equal after the definitions, with the theory of `resolveN` above |
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
