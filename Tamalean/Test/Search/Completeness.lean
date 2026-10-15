@@ -12,7 +12,7 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 structures of hypotheses, one for each known gap.  This file checks
 
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
-  it, and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_fuel_le`), use the
+  it, and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
   standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
@@ -72,6 +72,12 @@ info: 'Tamalean.Core.Refutation.Search.synthPlanE_fuel_le' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms synthPlanE_fuel_le
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_more_fuel' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_more_fuel
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
