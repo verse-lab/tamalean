@@ -33,8 +33,10 @@ destructor, the attacker's rules the checker builds nodes of, the four built-in 
 their forbidden patterns (`CriteriaScope`), sources that record derivations and keep a context
 without destructors, and a source table whose leaves record every step as a node and apply no
 destructor (`ModelScope`).  The seed, the context the search starts from: it records every step
-as a node, applies no destructor, and its universals are guarded by actions other than `KU` and
-`Fresh` (`SeedScope`).  A later theory relaxes a field of the carrier, and adds its own.
+as a node, applies no destructor, its universals are guarded by actions other than `KU` and
+`Fresh`, and its existentials are guarded as the witness evaluator reads them (`SeedScope`):
+with the universals, Tamarin's guardedness, read on the seed.  A later theory relaxes a field of
+the carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not), and
@@ -414,9 +416,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   table : TableNoRule D.table ∧ TableNoDestructor D.table
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
-with the lemmas seeded into it, as the tactic builds it (`enterSeed`).  Each field is decided on
-the seed. -/
-structure SeedScope (ctx₀ : Ctx Sig) : Prop where
+with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
+`registry`, whose theory the witness evaluator reads.  Each field is decided on the seed. -/
+structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
   /-- It records every step as a node (`Ctx.noRuleB`). -/
   noRule : ctx₀.noRuleB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
@@ -425,6 +427,12 @@ structure SeedScope (ctx₀ : Ctx Sig) : Prop where
   /-- Its universals are guarded by actions other than `KU` and `Fresh`
   (`Ctx.guardedUniversalsB`): a lemma that mentions `KU` is outside. -/
   guarded : ctx₀.guardedUniversalsB = true
+  /-- Its existentials are guarded as the witness evaluator decides them
+  (`Ctx.guardedExistentialsB`): by an action in which the variable occurs, an equation whose
+  other side is fixed further out, or one through a variable bound inside it.
+  `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, whose seed has
+  `∃y. ¬ Other(y) @ #i`, is outside. -/
+  guardedExistentials : ctx₀.guardedExistentialsB registry.theory = true
 
 /-- **The scope of the completeness statements**: a model (`ModelScope`) and a seed
 (`SeedScope`). -/
@@ -433,7 +441,7 @@ structure Scope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (fresh : Option (FreshNames.Requirements registry))
     (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
   model : ModelScope registry refs D heads fresh order
-  seed : SeedScope ctx₀
+  seed : SeedScope registry ctx₀
 
 /-! ## The invariant's open conjuncts -/
 
@@ -583,13 +591,14 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   realization: the witness evaluator decides each and finds it true (`Constraint.holdsB`,
   `TraceEval.evalG`).  The evaluator decides a quantifier from its guards, actions and
   equalities, also through a variable bound inside it, but not one without a guard, which the
-  scope excludes for universals only (`SeedScope.guarded`).  Fails today: `rule RA: [Fr(~a)]
-  --[Act(~a)]-> []`, `rule RB: [Fr(~b)] --[Other(~b)]-> []`, `lemma: All a #i. Act(a) @ #i ==>
-  not (Ex y. not (Other(y) @ #i))`, a false lemma that Tamarin's wellformedness check rejects as
-  unguarded, whose one leaf is solved and keeps `∃y. ¬ Other(y) @ #i`, which the evaluator
-  leaves undecided (`TimeEq` in `Tamalean/Test/Semantics/GuardedEqualities.lean`).  Discharged
-  by a scope that asks the seed's existentials to be guarded too, as Tamarin does, and a proof
-  that every formula of a solved leaf is then in the fragment the evaluator decides. -/
+  scope excludes on the seed, for universals (`SeedScope.guarded`) and existentials
+  (`SeedScope.guardedExistentials`).  Outside the scope it fails: `All a #i. Act(a) @ #i ==>
+  not (Ex y. not (Other(y) @ #i))`, whose one leaf is solved and keeps `∃y. ¬ Other(y) @ #i`
+  (`TimeEq` in `Tamalean/Test/Semantics/GuardedEqualities.lean`).  What is left is a proof
+  that every formula of a solved leaf is in the fragment the evaluator decides, from the guards
+  the scope asks of the seed's.  No model in the scope is known where it fails.  Discharged by
+  a proof that the reductions keep the guards of the seed's formulas, and that the evaluator
+  decides a formula so guarded. -/
   formulas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ l.ctx →
       (Constraint.formula ψ).holdsB registry w rz.tv rz.iv rz.π = true
@@ -623,10 +632,12 @@ structure EvaluatorGap (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   /-- TODO (completeness gap): **the witness evaluator finds the lemma's negation true on the
   built trace** (`Witness.satisfiesB`), the last part of the witness check `certify` has the
   kernel run.  That the trace realizes the seed, the lemma's negation as constraints, does not
-  give it: the evaluator decides a fragment of the formulas, the guarded one.  Fails today on the
-  model and lemma of `ConstructionGaps.formulas`, where the trace built is no attack: `∃y` is not
-  decided.  Discharged by the scope of that gap, and a proof that a trace that realizes the seed
-  satisfies the negation, where the evaluator decides it. -/
+  give it: the evaluator decides a fragment of the formulas, the guarded one.  The lemma of
+  `ConstructionGaps.formulas` whose trace built is no attack (`∃y` is not decided) is outside the
+  scope (`SeedScope.guardedExistentials`).  What is left is that the lemma's negation, guarded as
+  the scope asks of its seed, is in the fragment the evaluator decides, and that a trace that
+  realizes the seed then satisfies it.  No model in the scope is known where it fails.
+  Discharged by those two proofs. -/
   violates : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     satisfiesB registry.theory (labelsD registry w) φ.neg = true
 

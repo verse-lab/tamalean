@@ -17,8 +17,9 @@ from structures of hypotheses, one for each known gap.  This file checks
   the requirement that its sources keep a context without destructors
   (`DestructorFreeSources`), whose instance for the derived sources is not proved yet; and the
   seed of one of its lemmas meets the seed's part (`SeedScope`);
-* that a lemma that applies a destructor, or mentions `KU`, is outside the scope: its seed fails
-  the check the scope asks of it, while a lemma without either, over the same model, passes;
+* that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
+  the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
+  it, while a lemma without any of these, over the same model, passes;
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -102,18 +103,22 @@ open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
   Tamalean.Core.Refutation.Checker in
 /-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
 current refutation goal (`SeedScope`): it records every step as a node (`Ctx.noRuleB`), applies
-no destructor (`Ctx.constructorOnlyB`), and its universals are guarded by actions other than
-`KU` and `Fresh` (`Ctx.guardedUniversalsB`). -/
+no destructor (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
+and `Fresh` (`Ctx.guardedUniversalsB`), and its existentials are guarded as the witness
+evaluator decides them, with the registry's theory (`Ctx.guardedExistentialsB`). -/
 elab "seed_in_scope" : tactic => do
   let g ← getMainGoal
   g.withContext do
-    let (_, _, _, ctx) ← parseInteractiveGoal g
+    let (_, registry, _, ctx) ← parseInteractiveGoal g
     let noRule ← kernelWhnf (← mkAppM ``Ctx.noRuleB #[ctx])
     let noDestructor ← kernelWhnf (← mkAppM ``Ctx.constructorOnlyB #[ctx])
     let guarded ← kernelWhnf (← mkAppM ``Ctx.guardedUniversalsB #[ctx])
-    throwError m!"noRule: {noRule}, noDestructor: {noDestructor}, guarded: {guarded}"
+    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
+    throwError m!"noRule: {noRule}, noDestructor: {noDestructor}, guarded: {guarded}, \
+      existentials: {existentials}"
 
-/-- error: noRule: true, noDestructor: true, guarded: true -/
+/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
   refute_enter
@@ -140,7 +145,7 @@ example : FstLemma.registry.constructorOnlyB = true ∧
 observation, which a later definition makes `fst(⟨?1, ?2⟩)`, a term that is no normal form, and on
 which `certify` gets stuck. -/
 
-/-- error: noRule: true, noDestructor: false, guarded: true -/
+/-- error: noRule: true, noDestructor: false, guarded: true, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
@@ -149,7 +154,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: true -/
+/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
@@ -159,10 +164,53 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: false -/
+/-- error: noRule: true, noDestructor: true, guarded: false, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
+  refute_enter
+  seed_in_scope
+
+/-! Two rules, each with a fresh name and an action of its own (the model `TimeEq` of
+`Tamalean/Test/Semantics/GuardedEqualities.lean`). -/
+tamarin_theory TimeEq
+rule RA:
+  [ Fr(~a) ]
+  --[ Act(~a) ]->
+  [ ]
+rule RB:
+  [ Fr(~b) ]
+  --[ Other(~b) ]->
+  [ ]
+end
+
+/-! **A lemma whose negation has an existential without a guard is outside the scope**: the seed
+has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
+not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
+
+/-- error: noRule: true, noDestructor: true, guarded: true, existentials: false -/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant TimeEq.registry
+    (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
+  refute_enter
+  seed_in_scope
+
+/-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
+by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma with an attack. -/
+
+/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant TimeEq.registry
+    (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
+  refute_enter
+  seed_in_scope
+
+/-! So is a time point that only an equality with one bound further out guards. -/
+
+/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant TimeEq.registry
+    (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
   refute_enter
   seed_in_scope
 

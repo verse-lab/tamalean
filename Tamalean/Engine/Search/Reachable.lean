@@ -27,7 +27,8 @@ asked of.
 The second half of the module has the checks of the scope the statements are for, as a report
 reads them (`Search.scopeNotes`): a seed and a leaf record every step as a node (`Ctx.noRuleB`),
 their universals are guarded by actions other than `KU` and `Fresh`
-(`Ctx.guardedUniversalsB`), and a model's registry has the attacker's rules the checker builds
+(`Ctx.guardedUniversalsB`), their existentials are guarded as the witness evaluator reads them
+(`Ctx.guardedExistentialsB`), and a model's registry has the attacker's rules the checker builds
 nodes of (`GRuleRegistry.attackerRulesB`).
 -/
 
@@ -127,6 +128,26 @@ two slots (`universalDecided`). -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedUniversalsB (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => universalsDecided false φ
+    | _ => true
+
+/-- Every existential of the formula is one the witness evaluator decides, in every part of it:
+its variable has the positive guards the evaluator reads its candidates from
+(`TraceEval.posGuards`, `TraceEval.posTimeGuards`), an action in which it occurs, an equation
+whose other side is fixed further out, or one through a variable bound inside it.  These guards
+read the formula alone, not a valuation, so the test is the evaluator's own. -/
+def existentialsDecided (T : GTheory Sig) : NNFFormula Sig → Bool
+  | .tt | .ff | .atom _ _ => true
+  | .and a b | .or a b => existentialsDecided T a && existentialsDecided T b
+  | .allM _ _ b | .allT _ b => existentialsDecided T b
+  | .exM _ x b => (TraceEval.posGuards T x [] b).isSome && existentialsDecided T b
+  | .exT i b => (TraceEval.posTimeGuards i [] b).isSome && existentialsDecided T b
+
+/-- **Every existential of the context is one the witness evaluator decides**, with the theory
+`T`, in every formula and every part of it (`existentialsDecided`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheory Sig)
+    (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => match c with
+    | .formula φ => existentialsDecided T φ
     | _ => true
 
 /-- **The registry has the attacker's rules the checker builds nodes of**: `fr` and `isend` (for
