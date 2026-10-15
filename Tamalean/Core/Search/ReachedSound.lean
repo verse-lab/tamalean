@@ -12,7 +12,9 @@ leaves (`mem_acceptedMoves_pruned`).  The tiers that ask the checker over every 
 (`checkReductionFrom`) propose no `solveAction`, the one reduction whose cases a source table
 changes, so the two checkers agree there.  And the leaves of a plan the checker accepts are
 reached (`checkLeafPlanFrom_reached`), as are the cases of a step tactic's reduction
-(`Reached.of_checkReductionR`).
+(`Reached.of_checkReductionR`), where their data apply no destructor
+(`Reduction.dataConstructorOnly`), which the search's moves do
+(`dataConstructorOnly_of_mem_acceptedMoves`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -307,6 +309,8 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     (h : m ∈ acceptedMoves registry refs D ctx memo next) :
     prunedCasesR registry refs D next ctx m.1 = some m.2 := by
   unfold acceptedMoves at h
+  replace h := (List.mem_filter.mp h).1
+  unfold rankedMoves at h
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
@@ -384,6 +388,14 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
 
 /-! ## The leaves of the search, of a plan, of a step tactic are reached -/
 
+/-- **The data of every move the search takes apply no destructor**: `acceptedMoves` keeps no
+other (`Reduction.dataConstructorOnly`). -/
+theorem dataConstructorOnly_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ acceptedMoves registry refs D ctx memo next) : m.1.dataConstructorOnly = true :=
+  (List.mem_filter.mp h).2
+
 /-- **The leaves the search reaches are reached by the checker**: every move the search takes is
 one the checker accepts, with the cases the pruning keeps (`mem_acceptedMoves_pruned`). -/
 theorem SearchReachable.reached {registry : GRuleRegistry Sig}
@@ -395,80 +407,86 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
   | step _ _ hhead hk ih =>
       have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-      exact .step ih hcs (List.mem_filter.mp (List.mem_of_getElem? hk)).1
+      exact .step ih (dataConstructorOnly_of_mem_acceptedMoves (List.mem_of_head? hhead)) hcs
+        (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
-/-- **The cases of a step tactic's reduction are reached**: it checks `checkReductionR`, the
-checker from the context's ceilings. -/
+/-- **The cases of a step tactic's reduction are reached**, where its data apply no destructor:
+it checks `checkReductionR`, the checker from the context's ceilings. -/
 theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hctx : Reached registry refs D ctx₀ ctx)
-    (h : checkReductionR registry refs D ctx r = some ctxs) :
+    (hr : r.dataConstructorOnly = true) (h : checkReductionR registry refs D ctx r = some ctxs) :
     ∀ c ∈ ctxs, Reached registry refs D ctx₀ c := by
   intro c hc
   obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
-  exact .step hctx hcs hc'
+  exact .step hctx hr hcs hc'
 
 mutual
-/-- **The leaves of a plan the checker accepts are reached**, from a context reached: each is a
-case of a reduction it accepts, case after case down the plan. -/
+/-- **The leaves of a plan the checker accepts are reached**, from a context reached, where the
+data of its reductions apply no destructor (`LeafPlan.dataConstructorOnly`): each is a case of a
+reduction it accepts, case after case down the plan. -/
 theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
+      p.dataConstructorOnly = true →
       checkLeafPlanFrom registry refs D next ctx p = some leaves →
       Reached registry refs D ctx₀ ctx → ∀ c ∈ leaves, Reached registry refs D ctx₀ c
-  | .leaf .lean, _, _, _, h, hctx => by
+  | .leaf .lean, _, _, _, _, h, hctx => by
       simp only [checkLeafPlanFrom, Option.some.injEq] at h
       subst h
       intro c hc
       rw [List.mem_singleton.mp hc]
       exact hctx
-  | .leaf (.closer _), _, _, _, h, _ => by
+  | .leaf (.closer _), _, _, _, _, h, _ => by
       simp only [checkLeafPlanFrom] at h
       split at h
       · cases h
         intro _ hc
         cases hc
       · cases h
-  | .reduce r ps, next, ctx, _, h, hctx => by
+  | .reduce r ps, next, ctx, _, hd, h, hctx => by
+      simp only [LeafPlan.dataConstructorOnly, Bool.and_eq_true] at hd
       simp only [checkLeafPlanFrom] at h
       split at h
       · cases h
       · rename_i cs hcs
-        exact checkLeafPlanListFrom_reached cs ps _ h fun c hc => .step hctx hcs hc
+        exact checkLeafPlanListFrom_reached cs ps _ hd.2 h fun c hc => .step hctx hd.1 hcs hc
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
 theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
+      LeafPlan.dataConstructorOnlyList ps = true →
       checkLeafPlanListFrom registry refs D cs ps = some leaves →
       (∀ c ∈ cs, Reached registry refs D ctx₀ c.2) → ∀ c ∈ leaves, Reached registry refs D ctx₀ c
-  | [], [], _, h, _ => by
+  | [], [], _, _, h, _ => by
       simp only [checkLeafPlanListFrom, Option.some.injEq] at h
       subst h
       intro _ hc
       cases hc
-  | [], _ :: _, _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | _ :: _, [], _, h, _ => by simp [checkLeafPlanListFrom] at h
-  | c :: cs, p :: ps, _, h, hcs => by
+  | [], _ :: _, _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | _ :: _, [], _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | c :: cs, p :: ps, _, hd, h, hcs => by
+      simp only [LeafPlan.dataConstructorOnlyList, Bool.and_eq_true] at hd
       simp only [checkLeafPlanListFrom] at h
       split at h
       · rename_i l₁ l₂ h₁ h₂
         cases h
-        intro d hd
-        rcases List.mem_append.mp hd with hd | hd
-        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ h₁ (hcs c List.mem_cons_self) d hd
-        · exact checkLeafPlanListFrom_reached cs ps l₂ h₂
-            (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) d hd
+        intro d hd'
+        rcases List.mem_append.mp hd' with hd' | hd'
+        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ hd.1 h₁ (hcs c List.mem_cons_self) d hd'
+        · exact checkLeafPlanListFrom_reached cs ps l₂ hd.2 h₂
+            (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) d hd'
       · cases h
 end
 
 /-- **The leaves of a plan the checker accepts at the seed are reached** (`checkLeafPlan`, from
-the seed's ceilings). -/
+the seed's ceilings), where the data of its reductions apply no destructor. -/
 theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
+    {p : LeafPlan Sig} {leaves : List (Ctx Sig)} (hd : p.dataConstructorOnly = true)
     (h : checkLeafPlan registry refs D ctx₀ p = some leaves) :
     ∀ c ∈ leaves, Reached registry refs D ctx₀ c :=
-  checkLeafPlanFrom_reached p _ ctx₀ leaves h .seed
+  checkLeafPlanFrom_reached p _ ctx₀ leaves hd h .seed
 
 end Tamalean.Core.Refutation.Search

@@ -2361,23 +2361,27 @@ and its existentials are guarded as the witness evaluator decides them
 (`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
 which the variable occurs, an equation whose other side is fixed further out,
 or one through a variable bound inside it); with the universals, Tamarin's
-guardedness, read on the seed. MinimalPSK's model is in it but for
-`DestructorFreeSources`, whose instance for the derived default sources is not
-proved yet; the seed of its nonce secrecy is in it.
+guardedness, read on the seed. MinimalPSK's model is in it, with the
+instances the frontend registers for its derived default sources; the seed of
+its nonce secrecy is in it.
 
 **The invariant** (`Invariant`), over every context the checker reaches from
-the seed by reductions it accepts, in any plan, written by hand or not
-(`Reached`; the search's leaves are such contexts, `SearchReachable.reached`,
-proved, and so are a plan's leaves). It is what the solved check rests on:
-the check does not test what it gives. Each conjunct is proved by induction
-over `Reached`, one lemma per checker, from the scope. Proved: no step is
-recorded loosely, outside a node (`Reached.noRule`,
-`Core/Search/Invariant/NoRule.lean`). The others are hypotheses
-(`OpenConjuncts`):
+the seed by reductions it accepts, in any plan, written by hand or not, whose
+data apply no destructor (`Reached`; the search's leaves are such contexts,
+`SearchReachable.reached`, proved, and so are a plan's leaves). The data are
+what a plan supplies of its own and a case then contains: the bindings of an
+instance and the target of a rewriting (`Reduction.dataConstructorOnly`). The
+checker does not refuse other data, and a plan with them is sound; its leaves
+are just outside the statements. The search skips such moves (`acceptedMoves`),
+which no lemma of the tests and examples proposes. The invariant is what the
+solved check rests on: the check does not test what it gives. Each conjunct is
+proved by induction over `Reached`, one lemma per checker, from the scope.
+Proved: no step is recorded loosely, outside a node (`Reached.noRule`), and no
+pattern applies a destructor (`Reached.noDestructor`), both in
+`Core/Search/Invariant/`. The others are hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
-| `noDestructor` | no pattern applies a destructor | a plan written by hand whose instance, rewriting or consumed fact applies one: the checker does not refuse it yet |
 | `nodesOfRegistry` | every node is of a rule of the registry | no model known |
 | `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |
 | `sidesRecorded` | every node's side conditions are recorded as sort conditions | no model known |

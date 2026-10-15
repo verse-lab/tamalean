@@ -830,6 +830,7 @@ theorem Reached.noRule {registry : GRuleRegistry Sig} [RegistryEvidence registry
     NoRule ctx := by
   induction h with
   | seed => exact hseed
-  | step _ hcs hc ih => exact ih.of_rulesKept (checkReductionFromR_rulesKept registry refs D ht hcs) hc
+  | step _ _ hcs hc ih =>
+      exact ih.of_rulesKept (checkReductionFromR_rulesKept registry refs D ht hcs) hc
 
 end Tamalean.Core.Refutation.Search

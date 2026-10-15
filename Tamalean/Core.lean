@@ -57,6 +57,7 @@ import Tamalean.Core.Normalized.Providers
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Invariant.NoRule
+import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Search.Completeness
 import Tamalean.Core.ModuloE.QuotientSemantics
 import Tamalean.Core.Normalized.QuotientTransfer
@@ -84,6 +85,7 @@ import Tamalean.Core.Proof.Leaves.Lemmas
 import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
+import Tamalean.Core.Proof.Derivations.RegistrySourcesDestructorFree
 import Tamalean.Core.FullAttacker.RenamingInvarianceSound
 import Tamalean.Core.FullAttacker.Swap
 import Tamalean.Core.FullAttacker.Requirements

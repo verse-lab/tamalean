@@ -14,10 +14,9 @@ from structures of hypotheses, one for each known gap.  This file checks
   over it, use the standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
-  sources are exact and record their attacker steps (`ExactSources`, `StepRecordingSources`, the
-  instances the frontend registers), but for the requirement that they keep a context without
-  destructors (`DestructorFreeSources`), whose instance for the derived sources is not proved
-  yet; and the seed of one of its lemmas meets the seed's part (`SeedScope`);
+  sources are exact, record their attacker steps and keep a context without destructors
+  (`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`, the instances the frontend
+  registers); and the seed of one of its lemmas meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
   the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
   it, while a lemma without any of these, over the same model, passes;
@@ -72,6 +71,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [prope
 #guard_msgs in
 #print axioms Reached.noRule
 
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.noDestructor' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.noDestructor
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -86,12 +91,12 @@ private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry 
 /-- The data of MinimalPSK's criteria: the four built-in ones. -/
 private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
-/-- **MinimalPSK's model is in the scope**, given that its default sources keep a context
-without destructors: a structural carrier without tables of variants or groups, rules without
-destructors, the attacker's rules and the construction rule of every constructor, the four
-built-in criteria with their forbidden patterns, exact sources that record the attacker steps of
-their derivations (the instances the frontend registers), and no source table. -/
-example (h : DestructorFreeSources refs) :
+/-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
+groups, rules without destructors, the attacker's rules and the construction rule of every
+constructor, the four built-in criteria with their forbidden patterns, exact sources that record
+the attacker steps of their derivations and keep a context without destructors (the instances
+the frontend registers), and no source table. -/
+example :
     ModelScope registry refs D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) where
   theory := by decide +kernel
@@ -100,7 +105,7 @@ example (h : DestructorFreeSources refs) :
   inFromSend := by decide +kernel
   frFromFresh := by decide +kernel
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-  sources := ⟨inferInstance, inferInstance, h⟩
+  sources := ⟨inferInstance, inferInstance, inferInstance⟩
   table := ⟨(fun _ h => nomatch h), fun _ h => nomatch h⟩
 
 end MinimalPSK
@@ -233,7 +238,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (7, 7) -/
+/-- info: (6, 6) -/
 #guard_msgs in
 #eval markedFields ``OpenConjuncts
 

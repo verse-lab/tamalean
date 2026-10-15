@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.Invariant.NoRule
+import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -43,7 +43,9 @@ the carrier, and adds its own.
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not), and
 what the solved check rests on.  Each of its conjuncts is a definition of its own, proved by
 induction over `Reached`, one lemma per checker, from the scope: no step outside a node
-(`Reached.noRule`, `Invariant/NoRule.lean`).  Each conjunct not proved yet is a hypothesis here
+(`Reached.noRule`, `Invariant/NoRule.lean`) and no destructor (`Reached.noDestructor`,
+`Invariant/NoDestructor.lean`).  `Reached` follows the reductions whose data, what a plan
+supplies of its own, apply no destructor (`Reduction.dataConstructorOnly`), as the search's do.  Each conjunct not proved yet is a hypothesis here
 (`OpenConjuncts`), to be proved so and removed.
 
 **The gaps.**  Neither statement is proved outright.  Each is proved from hypotheses, one for
@@ -240,11 +242,6 @@ def factsEquated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F G : GFactPatt
   | some eqs => eqs.all fun (a, b) => termsEquated registry ctx a b
   | none => false
 
-/-- **No destructor**: no constraint of the context applies a destructor symbol
-(`Constraint.constructorOnly`).  Over a structural carrier its patterns are then normal forms
-whatever their metavariables stand for. -/
-def NoDestructor (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.constructorOnly = true
-
 /-- **Every node is of a rule of the registry.** -/
 def NodesOfRegistry (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → n.rule ∈ registry.rules
@@ -374,11 +371,6 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
       (mem_patterns_extend_right ?_)))
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
 
-/-- **The leaves of a source table apply no destructor** (`NoDestructor`).  The empty table is
-so. -/
-def TableNoDestructor (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, NoDestructor leaf
-
 /-- **The model's part of the scope**: the registry `registry`, with its sources `refs` and the
 data `D` its search runs with.  Each field is decided once per model. -/
 structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -446,14 +438,6 @@ the criteria's data `D`.  Each is to be proved by induction over `Reached`, from
 structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
-  /-- TODO (completeness gap): **no destructor** (`NoDestructor`).  A reduction builds its
-  patterns from the context's, the rules' and new metavariables, but for what a plan supplies:
-  the bindings of an instance (`instantiate`) and the target of a rewriting (`normalize`),
-  which the checker does not refuse when they apply a destructor:
-  a plan written by hand can reach a leaf with one.  Discharged by the checker refusing those
-  where what they stand for applies none, and one lemma per checker, from the scope's rules,
-  carrier, sources and table. -/
-  noDestructor : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx
   /-- TODO (completeness gap): **every node is of a rule of the registry**
   (`NodesOfRegistry`).  A node is built from a rule of the registry (`matchedRuleBody`,
   `nodeBody`), or from an attacker's rule the checker names: `fr`, `isend`, `irecv`, `coerce`;
@@ -495,7 +479,7 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
     registry.theory.variants = [] → NoNormalFormCondition ctx
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
-scope: the conjuncts proved (`Reached.noRule`), and the open ones. -/
+scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`), and the open ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -503,7 +487,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : Invariant registry ctx where
   noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.1
-  noDestructor := inv.noDestructor ctx h
+  noDestructor := h.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
+    S.model.sources.2.2 S.model.table.2 S.seed.noDestructor
   nodesOfRegistry := inv.nodesOfRegistry ctx h
   actionsObserved := inv.actionsObserved ctx h
   sidesRecorded := inv.sidesRecorded ctx h
