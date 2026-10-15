@@ -149,7 +149,11 @@ terms) across `consumes`/`freshUnique`/`contra`, and passes `π` on unchanged.
 `observed A slot`, check the generic action-to-premise bridge, and add
 `factInState L slot`.  The offset is at least the context's supply, and bounds `A` and
 `L`, so the soundness proof may extend the term valuation with the emitting
-step's hidden parameters while preserving every old constraint. -/
+step's hidden parameters while preserving every old constraint.  `L` applies no destructor
+where `A` applies none, as the premise of a rule without destructors that can log `A` does: the
+completeness statements read it of a context without destructors
+(`Search.SearchReachable.noDestructor`), and only where no rule can log `A` does the bridge leave
+`L` open. -/
 def checkConsumesStateReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) :
     Option (List (Supply × Ctx Sig)) :=
@@ -162,7 +166,8 @@ def checkConsumesStateReduction (registry : GRuleRegistry Sig) (next : Supply) (
     if decide (metaCeil A.metas ≤ off)
         && decide (metaCeil L.metas ≤ off)
         && decide (next.term ≤ off)
-        && actionConsumesFactCheckCS registry A L off then
+        && actionConsumesFactCheckCS registry A L off
+        && (!A.constructorOnly || L.constructorOnly) then
       some [next.case [Constraint.factInState L slot] ctx]
     else none
 
@@ -186,7 +191,8 @@ def checkConsumesReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
         if decide (metaCeil A.metas ≤ off)
             && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
             && (GFactPattern.Fr nPat).isLinear
-            && actionConsumesFactCheckCS registry A (.Fr nPat) off then
+            && actionConsumesFactCheckCS registry A (.Fr nPat) off
+            && (!A.constructorOnly || nPat.constructorOnly) then
           some [next.case [Constraint.frPremise nPat slot] ctx]
         else none
   | _ => checkConsumesStateReduction registry next ctx A L off
@@ -763,7 +769,10 @@ instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are add
 (`instantiateE`), closing the branch when none remain.  No observation is required: a guard
 the context does not refute stays in the residual.  `φ`'s binders were moved above the
 context's variables when it was seeded (`ReusableLemma.seed`), so the substitution is
-normally capture-free; it is checked. -/
+normally capture-free; it is checked.  The residual applies no destructor where `φ` applies
+none: an instance brings no destructor into a context without one, which the completeness
+statements read (`Search.SearchReachable.noDestructor`).  The search's bindings are the
+context's patterns, which have none then. -/
 def checkInstantiateReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
     Option (List (Supply × Ctx Sig)) :=
@@ -771,7 +780,9 @@ def checkInstantiateReduction (registry : GRuleRegistry Sig) (next : Supply) (ct
     let defs := ctxDefs registry.theory ctx
     match instantiateE registry defs (defs.length + 1) ctx.expand φ σ ρ with
     | some .ff => some []
-    | some ψ => some [next.case [.formula ψ] ctx]
+    | some ψ =>
+        if φ.constructorOnly && !ψ.constructorOnly then none
+        else some [next.case [.formula ψ] ctx]
     | none => none
   else none
 

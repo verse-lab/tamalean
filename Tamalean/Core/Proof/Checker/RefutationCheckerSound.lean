@@ -827,6 +827,8 @@ theorem instantiate_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
     exact absurd (instantiateE_sound registry dt hres tv iv hdefs hπ hview hφ)
       (by simp [NNFFormula.evalT])
   · rename_i ψ _ hres
+    split at hred
+    · cases hred
     simp only [Option.some.injEq] at hred
     subst hred
     exact ⟨_, List.mem_singleton_self _,
@@ -905,11 +907,12 @@ theorem consumes_extends (registry : GRuleRegistry Sig)
       by_cases hcond : (decide (metaCeil A.metas ≤ off)
           && decide (metaCeil L.metas ≤ off)
           && decide (next.term ≤ off)
-          && actionConsumesFactCheckCS registry A L off) = true
+          && actionConsumesFactCheckCS registry A L off
+          && (!A.constructorOnly || L.constructorOnly)) = true
       · simp only [ite_eq_left hcond, Option.some.injEq] at hred
         subst hred
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
-        obtain ⟨⟨⟨hoff, _hLoff⟩, hctxoff⟩, hchk⟩ := hcond
+        obtain ⟨⟨⟨⟨hoff, _hLoff⟩, hctxoff⟩, hchk⟩, -⟩ := hcond
         have hobsT : dt.actionAtIdx (A.evalT registry.theory tv) (iv slot) :=
           hview _ (observed_slot_mem hhd)
         -- the theory-aware bridge: the consumed fact lands in the state before the step,
@@ -950,12 +953,13 @@ theorem consumes_extends (registry : GRuleRegistry Sig)
         by_cases hcond : (decide (metaCeil A.metas ≤ off)
             && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
             && (GFactPattern.Fr nPat).isLinear
-            && actionConsumesFactCheckCS registry A (.Fr nPat) off) = true
+            && actionConsumesFactCheckCS registry A (.Fr nPat) off
+            && (!A.constructorOnly || nPat.constructorOnly)) = true
         · simp only [ite_eq_left hcond, Option.some.injEq] at hred
           subst hred
           -- extract the conditions
           simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
-          obtain ⟨⟨⟨hoff, hfrm⟩, hlin⟩, hchk⟩ := hcond
+          obtain ⟨⟨⟨⟨hoff, hfrm⟩, hlin⟩, hchk⟩, -⟩ := hcond
           -- the realised observation at slot
           have hobsT : dt.actionAtIdx (A.evalT registry.theory tv) (iv slot) :=
             hview _ (observed_slot_mem hhd)

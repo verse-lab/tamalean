@@ -300,7 +300,7 @@ theorem checkNormalizeReduction_cases {registry : GRuleRegistry Sig} {next : Sup
   split_ifs at hred with hc
   simp only [Option.some.injEq] at hred
   simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
-  obtain ⟨⟨hs, hq⟩, heq⟩ := hc
+  obtain ⟨⟨⟨hs, hq⟩, heq⟩, -⟩ := hc
   exact ⟨hred.symm, hq, fun tv => openEq_sound registry.theory hs heq tv⟩
 
 /-- **The case of `normalize p q` says what the context says**: a valuation realizes it exactly

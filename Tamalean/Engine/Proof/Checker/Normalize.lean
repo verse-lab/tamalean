@@ -106,11 +106,16 @@ def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint
 /-- **The `normalize p q` reduction**: under a carrier that compares open terms, every
 metavariable of `q` is one of `p`, and `p` and `q` are equal modulo the theory (`openEq`).  One
 case: the context with every occurrence of `p` replaced by `q` (`Constraint.replaceP`).  The
-case has no name the context lacks, so its supply is the context's. -/
+case has no name the context lacks, so its supply is the context's.
+
+`q` applies no destructor where `p` applies none: the rewriting brings no destructor into a
+context without one, which the completeness statements read (`Search.SearchReachable.noDestructor`).
+The search's `q` is the normal form of `p`, which has none then. -/
 def checkNormalizeReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
-  if T.openSubst && q.metas.all (p.metas.contains ·) && openEq T p q then
+  if T.openSubst && q.metas.all (p.metas.contains ·) && openEq T p q
+      && (!p.constructorOnly || q.constructorOnly) then
     some [(next, ctx.map (Constraint.replaceP p q))]
   else none
 
