@@ -1863,7 +1863,12 @@ Additional DSL restrictions:
 - as in Tamarin, every variable and timepoint of the `All` prefix must be
   guarded (`checkGuarded`): it occurs in an antecedent action, or an antecedent
   equality whose other side is guarded fixes it. Unguarded formulas are
-  rejected.
+  rejected;
+- the DSL accepts a term that applies a destructor (`fst(x)`), which Tamarin's
+  well-formedness check and the `.spthy` reader reject; `certify` takes such a
+  lemma against the registry's attacker, but it is outside the scope of the
+  completeness statements (§6.1), and its search can stop at a leaf it has no
+  move for.
 
 Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
 Tamarin's own formula grammar. What the core cannot represent is an error
@@ -2341,8 +2346,11 @@ and the proof trusts the Lean compiler.)
 `Tamalean/Core/Search/Completeness.lean` states the two theorems by which
 `certify` ends in a checked proof, a checked attack, or out of fuel, over the
 leaves the search reaches (`SearchReachable`), on a model without an
-equational builtin with the four built-in criteria, their forbidden patterns
-included (`SolvedCheckFragment`):
+equational builtin (a structural carrier, with no table of variants and no
+group) whose rules apply no destructor, in their patterns and their side
+conditions (`GRuleRegistry.constructorOnlyB`, `sidesConstructorOnlyB`), with
+the four built-in criteria, their forbidden patterns included
+(`SolvedCheckFragment`), for a lemma that applies no destructor either:
 a solved leaf yields an attack (`SearchReachable.attack_of_solved`), and
 every other leaf the search leaves open has a move
 (`SearchReachable.move_of_unsolved`). Each is proved from hypotheses, one for
@@ -2435,6 +2443,30 @@ on those `KU`). Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
+**Lemmas that apply a destructor are outside the statements.** The context
+a search starts from, the lemma's seed, has to apply no destructor
+(`Ctx.constructorOnlyB`, decided on the seed). A lemma such as
+`All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)`,
+over `rule R: [In(z)] --[A(z), B(z)]-> []`, puts `fst(x)` into an
+observation, which the definition of `x` makes `fst(<?1, ?2>)`: a term that
+is no normal form, which no reduction rewrites and no closer reads, and
+`certify` is stuck on such a leaf (the check says so:
+`Tamalean/Test/Search/Completeness.lean`). Without destructors the leaves'
+patterns are normal forms over a structural carrier, so that equality modulo
+the theory between them is their equality after the definitions. The bridge
+to the full attacker and the `.spthy` reader refuse such a lemma already; a
+lemma stated against the registry's attacker reaches `certify` as it is.
+*Not done: how to lift it.* Each destructor equation of the model is
+subterm-convergent, so it gives a table of two variants for its destructor
+symbol: the argument matches the equation's left-hand side and the
+application reduces, or it does not and the application is irreducible (a
+normal-form condition on it). With that table the existing variant splits
+(`Reduction.variants`, `defVariants`, `sortVariants`) would split a
+destructor application of a leaf into the two, and the rewriting into the
+normal form (`Reduction.normalize`) would take the first; the search would
+then resolve such terms as it resolves those of the theories with tables.
+The scope's conditions on the carrier and the seed would be dropped then.
+
 The trace built from a solved leaf (`SolvedGaps`):
 
 | Hypothesis | The gap | Where it fails today |
@@ -2452,7 +2484,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `equation` | a move where some equation of the leaf is unanswered: two heads or a closed compound term `sortedClash` does not judge apart, a head the carrier does not normalize argument-wise, a metavariable whose resolved equation the leaf has, not below argument-wise heads only (otherwise the decomposition of the smallest that fails, or `sortedClash`, `occursClash`, proved) | a lemma that applies a destructor, which the bridge refuses (`A(fst(x)) @ #i & B(a) @ #i & x = <a, b>`) |
+| `equation` | a move where some equation of the leaf is unanswered: two heads or a closed compound term `sortedClash` does not judge apart, a head the carrier does not normalize argument-wise, a metavariable whose resolved equation the leaf has, not below argument-wise heads only (otherwise the decomposition of the smallest that fails, or `sortedClash`, `occursClash`, proved) | outside the fragment only: a lemma that applies a destructor, which the bridge refuses (`A(fst(x)) @ #i & B(a) @ #i & x = <a, b>`) |
 | `disequation` | closed, under a carrier without the open-comparison gate (with it: `openContra`, proved) | no model of the frontend lacks the gate |
 | `sort` | closed, where the leaf does not record the condition (a side condition of an instance), or its term has a head the carrier does not normalize argument-wise, or normalizes to a name of the sort (recorded otherwise: `sortedClash` or `sortConflict`, proved) | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |

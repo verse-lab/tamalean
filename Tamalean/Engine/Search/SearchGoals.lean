@@ -825,14 +825,19 @@ def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPatt
     0 < producers && producers < consumers
 
 /-- **Where a leaf is outside the fragment the solved check is designed for**: a model with an
-equational builtin, criteria other than the four built-in ones (pairing, fresh names, the
-merges, deconstruction before construction), a universal guarded by `KU`, a source case without
-a derivation.  Inside the fragment a solved leaf is meant to have a non-redundant trace, and a
-leaf that is neither solved nor closed a move; outside it the check runs as it is. -/
-def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+equational builtin, or a rule that applies a destructor, criteria other than the four built-in
+ones (pairing, fresh names, the merges, deconstruction before construction), a pattern of the
+leaf that applies a destructor (a lemma's `fst(x)`, say), a universal guarded by `KU`, a source
+case without a derivation.  Inside the fragment a solved leaf is meant to have a non-redundant
+trace, and a leaf that is neither solved nor closed a move; outside it the check runs as it is. -/
+def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (unsolved : Option (SolvedForm.Failure Sig)) : List String :=
   let builtin := if registry.theory.constructorStructural then []
     else ["the model has an equational builtin"]
+  let rules := if registry.constructorOnlyB && registry.sidesConstructorOnlyB then []
+    else ["a rule of the model applies a destructor"]
+  let terms := if ctx.constructorOnlyB then []
+    else ["a pattern of the leaf applies a destructor"]
   let criteria :=
     if D.kuUnique && D.kdUnique && D.kdBeforeKu && D.freshNames && !D.transparent.isEmpty then []
     else if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && !D.freshNames
@@ -843,12 +848,12 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
         ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`)"]
     | some (.inexact ..) => ["a source case records no derivation"]
     | _ => []
-  leaf ++ builtin ++ criteria
+  terms ++ leaf ++ builtin ++ rules ++ criteria
 
 /-- The line of a report on the fragment, when the leaf is outside it. -/
-def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (unsolved : Option (SolvedForm.Failure Sig)) : List String :=
-  match scopeNotes registry D unsolved with
+  match scopeNotes registry D ctx unsolved with
   | [] => []
   | notes => [s!"outside the fragment the solved check is designed for: \
       {String.intercalate "; " notes}"]
@@ -884,7 +889,7 @@ for a fact it records loosely"]
   match d with
   | .solved =>
       ("this leaf is solved: it passes the solved check, so the lemma is probably false (a \
-candidate attack)", trivialLine ++ scopeLine registry D none)
+candidate attack)", trivialLine ++ scopeLine registry D ctx none)
   | .unchecked =>
       let pending := pendingCollisions registry pr ctx
       ("nothing left to do on this branch: no goal the search tracks is open or blocked, so the \
@@ -902,7 +907,7 @@ read; `certify` checks the leaves of its own search"])
         | none => "the leaf is not solved"
       (s!"stuck: the leaf is not solved, and the search has no move for the condition it fails \
 ({what})",
-        ((unsolved.bind (stuckReason D ctx)).toList) ++ scopeLine registry D unsolved)
+        ((unsolved.bind (stuckReason D ctx)).toList) ++ scopeLine registry D ctx unsolved)
   | .notProposed r =>
       -- the producer of an occurrence the path chased: the search chases one once
       let once := match r with

@@ -140,8 +140,9 @@ it.
 
 **What the check does not test.**  That no closer of the checker fires: a solved leaf has a
 trace, so none does.  And the fragment the theorems are stated for (`Search.SolvedCheckFragment`:
-a model without an equational builtin, the four built-in criteria, sources that record
-derivations, a lemma without a `KU` guard): outside it the conditions are tested as they are,
+a model without an equational builtin whose rules apply no destructor, the four built-in
+criteria, sources that record derivations, a lemma without a `KU` guard and without a
+destructor): outside it the conditions are tested as they are,
 and a report says which of these a leaf is outside of (`Search.scopeNotes`).
 -/
 

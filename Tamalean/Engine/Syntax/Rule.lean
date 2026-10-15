@@ -76,6 +76,10 @@ def subst (σ : TermMetaId → GTermPattern TSig) : GTermCondition TSig → GTer
 def wellFormed : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.wellFormed
 
+/-- The condition's pattern applies no destructor symbol (`GTermPattern.constructorOnly`). -/
+def constructorOnly : GTermCondition TSig → Bool
+  | .isFresh t | .isConst t => t.constructorOnly
+
 /-- The condition only depends on the valuation's values at its metas. -/
 theorem eval_congr {tv₁ tv₂ : TermValuation TSig} (c : GTermCondition TSig)
     (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.eval tv₁ ↔ c.eval tv₂ := by

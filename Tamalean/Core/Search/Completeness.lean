@@ -122,14 +122,19 @@ class of slots, both recorded loosely, that the check does not find equated: `in
 `KU` they log, unless the two differ only modulo the theory (`hasMove_of_twoLooseInstances`).
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
-constructors are structural), with the four built-in criteria, pairing, fresh names, the merges,
+constructors are structural, with no table of variants and no group) whose rules apply no
+destructor, with the four built-in criteria, pairing, fresh names, the merges,
 and deconstruction before construction, which its search runs with, forbidden patterns
 included.  Its sources are the derived
-default sources, or the raw sources with a source table; the lemma is bridgeable and does not
-mention `KU`.  Those two are not stated in Lean: the seed `ctx₀`, the context the search starts
-from, is built by the tactic in `MetaM` (`enterSeed`), and the statements take it as it is, with
-the lemmas seeded into it (`lemmas`) and the lemma `φ` whose negation it is.  The gaps that depend
-on the sources or on the lemma say so.
+default sources, or the raw sources with a source table; the lemma is bridgeable, does not
+mention `KU` and applies no destructor.  Those two are not stated in Lean: the seed `ctx₀`, the
+context the search starts from, is built by the tactic in `MetaM` (`enterSeed`), and the
+statements take it as it is, with the lemmas seeded into it (`lemmas`) and the lemma `φ` whose
+negation it is.  The gaps that depend on the sources or on the lemma say so.  That the lemma
+applies no destructor is decided on the seed (`Ctx.constructorOnlyB`).  A lemma that does, such
+as `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)`, is outside the
+fragment: its leaves keep `fst(⟨?1, ?2⟩)`, a term that is no normal form, which neither the
+search nor the check resolves (`LIMITATIONS.md` §6.1, with the way to lift that).
 
 **The sources record their attacker steps** (`StepRecordingSources`): every case of a source
 records the steps of the derivation it stands for in the context it adds, the `KD` an
@@ -1491,7 +1496,9 @@ variable {Sig : GProtocolSignature}
 /-- **The fragment the solved check is designed for**, of a model `registry` whose search runs
 with the data `D`: the carrier's constructors are structural (no equational builtin: the free
 symbols, pairing, and destructor equations only, such as those of `hashing`,
-`symmetric-encryption`, `asymmetric-encryption`, and the model's own), and the criteria are the
+`symmetric-encryption`, `asymmetric-encryption`, and the model's own), with no table of
+variants and no group, no rule of the registry applies a destructor (as rule validity asks of
+protocol rules, and the frontend's attacker meets), and the criteria are the
 four built-in ones: pairing on the transparent heads `heads`, fresh names (`fresh`), both
 merges, and deconstruction before construction (`order`), without union elements and without
 normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their data, as
@@ -1502,15 +1509,26 @@ the equational builtins switch on.  Its forbidden patterns include those of pair
 names (`illegalCoerce`, `kdFresh`), with which the search closes a leaf.
 
 The model's sources and the lemma are not stated here.  The sources are the derived default
-sources, or the raw sources with a source table in `D`.  The lemma is bridgeable and does not
-mention `KU`, nor do the lemmas seeded with it; its seed, the context the search starts from,
-is the tactic's, built in `MetaM` (`enterSeed`), so the statements take the seed as it is, and
-the gaps that depend on the lemma or the sources say so. -/
+sources, or the raw sources with a source table in `D`.  The lemma is bridgeable, does not
+mention `KU` and applies no destructor, nor do the lemmas seeded with it; its seed, the context
+the search starts from, is the tactic's, built in `MetaM` (`enterSeed`), so the statements take
+the seed as it is, and the gaps that depend on the lemma or the sources say so.  That the seed
+applies no destructor is decided on it (`Ctx.constructorOnlyB`): a lemma such as
+`All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` puts `fst(⟨?1, ?2⟩)`,
+which is no normal form, into the leaves of its search, and is outside the fragment
+(`LIMITATIONS.md` §6.1, with the way to lift that). -/
 structure SolvedCheckFragment (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (heads : List (TransparentHead registry)) (fresh : Option (FreshNames.Requirements registry))
     (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
   /-- No equational builtin: the carrier's constructors are structural. -/
   structural : registry.theory.constructorStructural = true
+  /-- No table of variants: the checker splits no application on its variants. -/
+  noVariants : registry.theory.variants = []
+  /-- No group: the checker solves no equation in a group. -/
+  noGroups : registry.theory.groups = []
+  /-- No rule applies a destructor, in its facts and actions (`GRuleRegistry.constructorOnlyB`)
+  and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`). -/
+  constructorOnly : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
   /-- The data's transparent heads are those of the criteria's pairing. -/
   transparent : D.transparent = heads.map fun h => (h.f, h.arity)
   /-- Pairing splits at least one head. -/
@@ -1557,13 +1575,19 @@ before construction. -/
 theorem SolvedCheckFragment.of_builtin {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     (fresh : FreshNames.Requirements registry) (order : DeconstructionFirst.Requirements registry)
-    (hs : registry.theory.constructorStructural = true) (hh : heads ≠ []) :
+    (hs : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = [])
+    (hco : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
+    (hh : heads ≠ []) :
     SolvedCheckFragment registry
       (@RedundancyCriteria.checkerData Sig registry
         (Builtin.criteria registry heads (some fresh) (some order))
         (Builtin.evidence registry heads hm (some fresh) (some order)))
       heads (some fresh) (some order) where
   structural := hs
+  noVariants := hv
+  noGroups := hg
+  constructorOnly := hco
   transparent := rfl
   pairing := hh
   kuUnique := rfl
@@ -5092,9 +5116,9 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   two different heads, or a closed compound term, that `sortedClash` does not judge apart; a
   head at which the carrier does not normalize argument-wise, a destructor's, after the
   definitions; a metavariable whose resolved equation the leaf has, which it does not have below
-  argument-wise heads only.  Fails on a lemma that applies a destructor, which the bridge to the
-  full attacker refuses and `certify` takes against the registry's attacker:
-  `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` over
+  argument-wise heads only.  Fails outside the fragment, on a lemma that applies a destructor,
+  which the bridge to the full attacker refuses and `certify` takes against the registry's
+  attacker: `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` over
   `rule R: [In(z)] --[A(z), B(z)]-> []`, where a leaf keeps `pair(?3, ?4) = fst(pair(?1, ?2))`.
   No model is known where it fails otherwise.  Discharged by a move or a closer for each of
   those, or an invariant of `SearchReachable`, from a seed without destructors, that excludes

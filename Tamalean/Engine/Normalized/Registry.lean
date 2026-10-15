@@ -56,6 +56,14 @@ through `GRuleRegistry.Grounded`, which includes it.  A registry the frontend ge
 def constructorOnlyB (registry : GRuleRegistry Sig) : Bool :=
   registry.rules.all (·.rule.constructorOnly)
 
+/-- **The side conditions of every rule of the registry are constructor-only**
+(`GTermCondition.constructorOnly`), which `constructorOnlyB` does not ask.  A side condition is
+the sort of a parameter (`~x`, `$x`), so every rule the frontend generates passes.  With
+`constructorOnlyB`, no pattern of a rule applies a destructor: what the completeness statements
+ask of a model (`Refutation.Search.SolvedCheckFragment`). -/
+def sidesConstructorOnlyB (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.constructorOnly
+
 end GRuleRegistry
 
 end Tamalean.Core
