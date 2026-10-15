@@ -2335,7 +2335,15 @@ and the proof trusts the Lean compiler.)
 `certify` ends in a checked proof, a checked attack, or out of fuel, over the
 leaves the search reaches (`SearchReachable`) and does not close at once: a
 solved leaf yields an attack (`SearchReachable.attack_of_solved`), and every
-other open leaf has a move (`SearchReachable.move_of_unsolved`). Each is
+other open leaf has a move (`SearchReachable.move_of_unsolved`). From them it
+states that the search `certify` runs is never stuck
+(`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
+leaf at least, and at each it has a move that costs fuel, or the leaf gives
+an attack. The search is a total function, structural on its fuel and on its
+run of steps that cost none (at most `freeRunBound` in a row), and the leaves
+it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in
+`Tamalean/Core/Search/Driver.lean`, proved); a plan it finds with some fuel,
+it finds with more (`synthPlanE_fuel_le`, proved). Each statement is
 proved from hypotheses, one for each gap, every one a field marked
 `TODO (completeness gap)` with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
@@ -2458,12 +2466,20 @@ fails.
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
 | `blocked` | a move where the construction is blocked |
 
-Two more gaps are outside the statements, in the module's documentation:
-that the driver `goGreedyMin` follows `SearchReachable` until its fuel ends,
-and that the steps that cost no fuel come in finite runs; and that the path
-of every leaf the search reaches replays into its certificate, so that its
-check runs (both statements take a leaf whose check ran). Under a ground
-equation, multiset union, xor or Diffie-Hellman the gaps differ (the
+The never-stuck statement takes one more (`PathGap`):
+
+| Hypothesis | The gap |
+|---|---|
+| `replays` | the path of every leaf the search reaches replays into its certificate, so that its check runs: no model known where it does not |
+
+Outside the statements: that the kernel accepts the plan the search finds
+(its leaves closed in Lean's context, or by their closers), and that the
+compiled check that picks a trace from a leaf agrees with the kernel's.
+Below an attacker move by the rules or a chain, the search explores a
+step's cases while their open leaves stay within `rawLeafBound`; so with
+more fuel a failing search may explore fewer of them, and the leaves it
+fails with do not grow monotonically with the fuel (a plan does). Under a
+ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
 **Lemmas that apply a destructor are outside the statements.** The context

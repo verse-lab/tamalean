@@ -465,6 +465,9 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Rewritings of a term into its normal form taken on this path.  One costs no fuel while
   the path has taken fewer than its context has constraints (`Memo.freeStep`). -/
   normalizations : Nat := 0
+  /-- Steps that cost no fuel taken on this path since the last that cost some: one costs none
+  only while they are fewer than `freeRunBound` (`Memo.freeStep`, `Memo.step`). -/
+  freeRun : Nat := 0
 
 /-- The times one fact-**skeleton** (metavariables erased) is chased on a path before the
 search defers its further chases.  The corpus never chases a skeleton more than twice per path
@@ -3698,15 +3701,24 @@ def combineBranches (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat
 
 /-! ## Fuel -/
 
+/-- **The longest run of steps that cost no fuel**: a path takes at most this many in a row, and
+the next step costs fuel, whatever it is (`Memo.freeStep`).  Each kind of step that costs none
+ends by itself, as `Memo.freeStep` argues kind by kind; the bound makes every run end by
+construction, so that a path that goes on spends fuel, and the search is a total function,
+structural on its fuel and on this run (`goGreedyBudget`). -/
+def freeRunBound : Nat := 1024
+
 /-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
 `freeSaturation` on the path.  Instantiating a universal and solving an equation are
 simplification, as in Tamarin's simplifier, not proof steps.  (A search takes `decomposeTermEq`
 and `rewriteObserved` only from `equationMoves`; the closing suffix builds its own.)  The eager
 splits, merges and orderings cost none either, nor do the collisions of fresh values, at the
-context `ctx` where the step is taken. -/
-def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Reduction Sig → Bool
+context `ctx` where the step is taken.  None costs none once the path has taken `freeRunBound`
+such steps in a row (`Memo.freeRun`). -/
+def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (r : Reduction Sig) : Bool :=
+  decide (memo.freeRun < freeRunBound) && match r with
   | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
   -- eager splitting, merging and ordering are simplification too, and end: every split logs the
@@ -3741,6 +3753,52 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- (`splitEqMoves`, on metavariables the context does not equate)
   | .splitEq a b => restates registry ctx a b
   | _ => false
+
+/-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
+records (`Memo.update`), and the run of steps that cost no fuel, which the move extends where it
+costs none and ends where it costs some (`Memo.freeStep`).  The search takes it, and so does
+`SearchReachable`. -/
+def Memo.step (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) : Memo Sig :=
+  { Memo.update registry refs ctx memo r next with
+    freeRun := if memo.freeStep registry ctx r then memo.freeRun + 1 else 0 }
+
+/-- **The fuel left after a step**: all of it after one that costs none (`free`), one less after
+one that costs some, and `none` where such a step finds none left: the search stops there, out
+of fuel. -/
+def fuelAfter (free : Bool) (fuel : Nat) : Option Nat :=
+  if free then some fuel else
+  match fuel with
+  | 0 => none
+  | f + 1 => some f
+
+/-- **Each step of the search goes down**, in its fuel, and else in what is left of its run of
+steps that cost no fuel (`freeRunBound`): the measure the search is a total function by, the
+first two of four (the drivers order a step's cases by the last two). -/
+theorem Memo.step_lt {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+    {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
+    (h : fuelAfter (memo.freeStep registry ctx r) fuel = some fuel') (c c' d d' : Nat) :
+    Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
+      (fuel', freeRunBound - (Memo.step registry refs ctx memo r next).freeRun, c', d')
+      (fuel, freeRunBound - memo.freeRun, c, d) := by
+  unfold fuelAfter at h
+  cases hf : memo.freeStep registry ctx r with
+  | true =>
+      rw [hf] at h
+      cases h
+      have hlt : memo.freeRun < freeRunBound := by
+        simp only [Memo.freeStep, Bool.and_eq_true, decide_eq_true_eq] at hf
+        exact hf.1
+      refine Prod.Lex.right _ (Prod.Lex.left _ _ ?_)
+      simp only [Memo.step, hf, ite_true]
+      omega
+  | false =>
+      rw [hf] at h
+      cases fuel with
+      | zero => cases h
+      | succ f =>
+          cases h
+          exact Prod.Lex.left _ _ (Nat.lt_succ_self _)
 
 /-! ## Debug aids (test-file only) -/
 
@@ -4044,87 +4102,113 @@ def rawMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regist
   | .chainStep _ _ _ _ => true
   | _ => false
 
+/-- **What the search does at a leaf**, the context `ctx` with its supply `next` and its path's
+bookkeeping `memo`: it closes it at once, by a plan; it has no move there; or it takes a move,
+and goes to each of its cases. -/
+inductive SearchStep (Sig : GProtocolSignature) where
+  /-- It closes the leaf at once, by this plan. -/
+  | closes (plan : Plan Sig)
+  /-- No move is accepted there. -/
+  | stuck
+  /-- It takes the move `r`, whose cases, each with its supply, are `cases`. -/
+  | move (r : Reduction Sig) (cases : List (Supply × Ctx Sig))
+
+/-- **The search's step at a leaf**: it closes the leaf at once, by its leaf test or a forbidden
+pattern of the criteria (`patternCloses`), and else by the closing suffix (`tryCloseSuffixMin`);
+or it takes the first move `acceptedMoves` offers; or it has none.  One function for the search
+(`goGreedyBudget`) and for its model (`SearchReachable`, `searchStep_eq_move`): the model takes
+the same steps. -/
+def searchStep (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) : SearchStep Sig :=
+  -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
+  -- the context, with its nodes
+  if leafCloses registry ctx || patternCloses D ctx then .closes (.close .contra)
+  else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
+    | some suffix => .closes suffix
+    | none =>
+      match acceptedMoves registry refs D ctx memo next with
+      | [] => .stuck
+      | (r, cases) :: _ => .move r cases
+
+/-- **What a step's cases give it**: the plan of the move `r` at `ctx`, whose supply is `next`,
+with the `n` plans of its cases, minimal (`dropStep`); or the open leaves of the cases that fail,
+each with the step on its path (`combineBranches`); or none, where a case was not explored. -/
+def stepResult (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat)
+    (results : List (Except (List (OpenLeaf Sig)) (Plan Sig))) :
+    Except (List (OpenLeaf Sig)) (Plan Sig) :=
+  match combineBranches next ctx r n 0 results with
+  | .error ls => .error ls
+  | .ok subs =>
+      if subs.length == n then .ok (dropStep registry refs D next ctx (.reduce r subs))
+      else .error []
+
 mutual
-/-- `goGreedyMin` with a budget of open leaves: the search below an attacker move by the rules or
-a chain.  The cases of a step are explored in turn, each with what the earlier ones left of the
-budget; once it is spent, the later cases are not explored, and the subtree fails with the open
-leaves it found.  Returns what is left of the budget.  The search is at a context with its
-supply, as in `goGreedyMin`. -/
-partial def goGreedyBudget (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    Nat → Nat → Supply → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig) × Nat
-  | budget, fuel, next, ctx, memo =>
-    if leafCloses registry ctx || patternCloses D ctx then (.ok (.close .contra), budget)
-    else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
-      | some suffix => (.ok suffix, budget)
-      | none =>
-        match acceptedMoves registry refs D ctx memo next with
-        | [] => (.error [{ next, ctx, memo, fuelOut := fuel == 0 }], budget - 1)
-        | (r, cases) :: _ =>
-          let free := memo.freeStep registry ctx r
-          if fuel == 0 && !free then
-            (.error [{ next, ctx, memo, fuelOut := true }], budget - 1) else
-          let memo' := Memo.update registry refs ctx memo r next
-          let fuel' := if free then fuel else fuel - 1
-          let (results, left) := goGreedyCases registry refs D budget fuel' memo' cases
-          match combineBranches next ctx r cases.length 0 results with
-          | .error ls => (.error ls, left)
-          | .ok subs =>
-              if subs.length == cases.length then
-                (.ok (dropStep registry refs D next ctx (.reduce r subs)), left)
-              else (.error [], left)
+/-- **The greedy search**, emitting a minimal plan: steps its own continuation does not need are
+dropped as the node returns.  At a context with its supply and its path's bookkeeping it takes
+the search's step (`searchStep`): a leaf it closes at once is closed; at one where it has no move
+it fails with the leaf; else it takes the move, with the fuel the move leaves (`fuelAfter`: a
+step that costs none, `Memo.freeStep`, is taken with none left too, and one that costs some,
+without any, is not: the search fails with the leaf, out of fuel), records it (`Memo.step`), and
+goes to each case of the move with the case's supply, as the plan checker will.
+
+**A budget of open leaves.**  Below an attacker move by the rules or a chain (`rawMove`) the
+cases share a budget of `rawLeafBound` open leaves, which `budget` is (`none` outside such a
+subtree): they are explored in turn, each with what the earlier ones left of it; once it is
+spent, the later cases are not explored, and the subtree fails with the open leaves it found.
+Returns what is left of the budget.
+
+The search is a total function: each step goes down in its fuel, and else in what is left of its
+run of steps that cost none (`Memo.step_lt`). -/
+def goGreedyBudget (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
+    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat :=
+  match searchStep registry refs D next ctx memo with
+  | .closes plan => (.ok plan, budget)
+  | .stuck => (.error [{ next, ctx, memo, fuelOut := fuel == 0 }], budget.map (· - 1))
+  | .move r cases =>
+      -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
+      -- taken without any left too
+      match h : fuelAfter (memo.freeStep registry ctx r) fuel with
+      | none => (.error [{ next, ctx, memo, fuelOut := true }], budget.map (· - 1))
+      | some fuel' =>
+          -- below an attacker move by the rules or a chain, the cases share a budget of open
+          -- leaves, unless they share one already
+          let inner := if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
+            else budget
+          let res := goGreedyCases registry refs D inner fuel'
+            (Memo.step registry refs ctx memo r next) cases
+          (stepResult registry refs D next ctx r cases.length res.1,
+            -- a budget this step opened is its cases' alone
+            if budget.isNone then none else res.2)
+termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
+decreasing_by exact Memo.step_lt h _ _ _ _
 
 /-- The cases of a step, each with its supply, in turn, under the budget of `goGreedyBudget`:
 none once it is spent. -/
-partial def goGreedyCases (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    Nat → Nat → Memo Sig → List (Supply × Ctx Sig) →
-      List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Nat
-  | budget, _, _, [] => ([], budget)
-  | 0, _, _, _ :: _ => ([], 0)
-  | budget, fuel, memo, c :: cs =>
-      let (res, left) := goGreedyBudget registry refs D budget fuel c.1 c.2 memo
-      let (rest, left') := goGreedyCases registry refs D left fuel memo cs
-      (res :: rest, left')
+def goGreedyCases (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
+    (fuel : Nat) (memo : Memo Sig) :
+    List (Supply × Ctx Sig) → List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat
+  | [] => ([], budget)
+  | c :: cs =>
+      if budget == some 0 then ([], budget) else
+      let res := goGreedyBudget registry refs D budget fuel c.1 c.2 memo
+      let rest := goGreedyCases registry refs D res.2 fuel memo cs
+      (res.1 :: rest.1, rest.2)
+termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
+decreasing_by
+  · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ Nat.zero_lt_one))
+  · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
 end
 
-/-- The greedy search, emitting a minimal plan: steps its own continuation does not need are
-dropped as the node returns.  `fuel` bounds the proof steps on a path; the first
-`freeSaturation` saturation steps on it cost none (`Memo.freeStep`), and a step that costs none
-is taken with none left, so a path that runs out of fuel stops at a step that costs some.  A
-leaf closes by the checker's closer or by a forbidden pattern of the criteria
-(`patternCloses`), before the closing suffix is tried.  The search is at a context with its
-supply, and goes to each case of a move with the case's, as the plan checker will. -/
-partial def goGreedyMin (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    Nat → Supply → Ctx Sig → Memo Sig → Except (List (OpenLeaf Sig)) (Plan Sig)
-  | fuel, next, ctx, memo =>
-    -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
-    -- the context, with its nodes
-    if leafCloses registry ctx || patternCloses D ctx then .ok (.close .contra)
-    else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
-      | some suffix => .ok suffix
-      | none =>
-        match acceptedMoves registry refs D ctx memo next with
-        | [] => .error [{ next, ctx, memo, fuelOut := fuel == 0 }]
-        | (r, cases) :: _ =>
-          -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
-          -- taken without any left too
-          let free := memo.freeStep registry ctx r
-          if fuel == 0 && !free then .error [{ next, ctx, memo, fuelOut := true }] else
-          let memo' := Memo.update registry refs ctx memo r next
-          let fuel' := if free then fuel else fuel - 1
-          -- below an attacker move by the rules or a chain, the cases share a budget of open
-          -- leaves (`goGreedyBudget`)
-          let results := if rawMove registry refs ctx next r then
-              (goGreedyCases registry refs D rawLeafBound fuel' memo' cases).1
-            else cases.map fun c => goGreedyMin registry refs D fuel' c.1 c.2 memo'
-          match combineBranches next ctx r cases.length 0 results with
-          | .error ls => .error ls
-          | .ok subs =>
-              if subs.length == cases.length then
-                .ok (dropStep registry refs D next ctx (.reduce r subs))
-              else .error []
+/-- **The greedy search `certify` runs** (`synthPlanE`): `goGreedyBudget` with no budget, which
+it opens below an attacker move by the rules or a chain. -/
+def goGreedyMin (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat) (next : Supply)
+    (ctx : Ctx Sig) (memo : Memo Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
+  (goGreedyBudget registry refs D none fuel next ctx memo).1
 
 /-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo and the context's ceilings, the supply the plan checker starts from (`checkLeafPlan`),
@@ -4193,10 +4277,9 @@ def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
 move by the rules or a chain: once it is spent, a later case is left stuck, unexplored, for the
 step tactics to continue from by hand.  Returns what is left of the budget.  Every node, the
 unexplored ones too, starts from its context's ceilings, as in `outline`. -/
-partial def outlineB (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
-    Option Nat → Nat → Ctx Sig → Memo Sig → Outline Sig × Option Nat
-  | outer, fuel, ctx, memo =>
+def outlineB (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (outer : Option Nat)
+    (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) : Outline Sig × Option Nat :=
     let spend := outer.map (· - 1)
     let next := Supply.ofCtx ctx
     match closingPlan? registry refs next ctx D.eagerSubstitution with
@@ -4205,10 +4288,10 @@ partial def outlineB (registry : GRuleRegistry Sig)
       match acceptedMoves registry refs D ctx memo next with
       | [] => (.stuck { next, ctx, memo, fuelOut := fuel == 0 }, spend)
       | (r, cases) :: _ =>
-        let free := memo.freeStep registry ctx r
-        if fuel == 0 && !free then (.stuck { next, ctx, memo, fuelOut := true }, spend) else
-        let memo' := Memo.update registry refs ctx memo r next
-        let fuel' := if free then fuel else fuel - 1
+        match _h : fuelAfter (memo.freeStep registry ctx r) fuel with
+        | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
+        | some fuel' =>
+        let memo' := Memo.step registry refs ctx memo r next
         let budget := if outer.isNone && rawMove registry refs ctx next r then some rawLeafBound
           else outer
         let (subs, left) := cases.foldl (fun (acc : List (Outline Sig) × Option Nat) c =>
@@ -4228,6 +4311,8 @@ partial def outlineB (registry : GRuleRegistry Sig)
         | some ps =>
             (.closed ctx (dropStep registry refs D.withoutPatterns next ctx (.reduce r ps)), left)
         | none => (.step r subs, left)
+termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
+decreasing_by exact Memo.step_lt _h _ _ _ _
 
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
 move is accepted, or where the fuel runs out, is `stuck` (the path of an outline's leaf is the
@@ -4245,7 +4330,7 @@ every node of an outline starts from its context's ceilings, and a node whose ca
 becomes one plan only where each case's supply, as the plan checker will carry it, is the case's
 ceilings, from which the case's plan was found: that is so unless the step dropped the last
 occurrence of a name.  Otherwise the node stays a step, and its cases are checked one by one. -/
-partial def outline (registry : GRuleRegistry Sig)
+def outline (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Outline Sig
   | fuel, ctx, memo => (outlineB registry refs D none fuel ctx memo).1
