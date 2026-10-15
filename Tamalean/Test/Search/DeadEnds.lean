@@ -40,7 +40,7 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   follows the pair back to an initiator's first message and has no move left.  The leaf is not
   solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
   since the steps the trace's construction adds log `KU` too.  The search has no move for that,
-  and the report says that it is stuck, and that the leaf is outside the fragment the check is
+  and the report says that it is stuck, and that the leaf is outside the scope the check is
   designed for.  The lemma mentions `KU`, so the bridge to non-redundant traces does not
   apply and `certify` refuses it: the report is that of `certify_all_traces`, which searches
   over every trace and builds no trace.  Over non-redundant traces, Tamarin's reading, `certify`
@@ -237,7 +237,7 @@ example : XorPairGap.secret_s := by
 
 /--
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  outside the fragment the solved check is designed for: the search runs without redundancy criteria
+  outside the scope the solved check is designed for: the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (21 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
@@ -349,7 +349,7 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 
 /--
 error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
-  outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`); the search runs without redundancy criteria
+  outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (11 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2

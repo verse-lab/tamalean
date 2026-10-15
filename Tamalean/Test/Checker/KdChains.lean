@@ -603,7 +603,8 @@ example : checkCloserR registry D
 /-! ## The solved check -/
 
 /-- A context with a chain is not solved: no condition says yet when a chain is. -/
-example : (SolvedForm.firstFailure registry D [] chainCtx {} matches some (.openChain ..)) =
+example : (SolvedForm.firstFailure registry D [] chainCtx {} matches
+    some (.goal (.attacker (.openChain ..)))) =
     true := by decide +kernel
 
 end ChainWrapped

@@ -115,8 +115,9 @@ def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
       let seeded := ReusableLemma.seededFormulas lemmas ctx
       some <| leaves.map fun l =>
         let (pr, raw) := leafPrinters registry l.ctx
-        let failure := (SolvedForm.leafFailure registry refs D seeded l).map
-          (failureText pr raw l.ctx)
+        let failure := match SolvedForm.leafFailure registry refs D seeded l with
+          | .ok f => f.map (failureText pr raw l.ctx)
+          | .error why => some s!"the leaf's path does not replay: {why}"
         match SolvedForm.buildRealized registry refs D l with
         | .error e => { fuelOut := l.fuelOut, failure, unbuilt := some e }
         | .ok (w, r) =>

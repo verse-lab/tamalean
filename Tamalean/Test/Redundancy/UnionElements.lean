@@ -515,7 +515,7 @@ no move for it.
 
 /--
 error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
-  outside the fragment the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`); the model has an equational builtin; the criteria are not the four built-in ones
+  outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the model has an equational builtin; the criteria are not the four built-in ones
 -/
 #guard_msgs (substring := true) in
 example :

@@ -9,13 +9,24 @@ A search that fails ends in leaves it could not close, and a trace is built from
 non-redundant trace that the construction builds.  `firstFailure` tests the conditions below on
 a leaf's context and its certificate, in order, and returns the first that fails, as data
 (`Failure`); `solvedB` says that none does.  Both are total and structural, and decide nothing
-about the search: the dead-end reports are built on them (`SearchGoals.lean`), and the theorems
-planned on them are that a solved leaf has a valid non-redundant trace that realizes it, and that
-a leaf that is neither solved nor closed has a move the checker accepts.  Nothing is proved
-here.  Of the first, the last step is proved (`Builtin.realized_of_realizesB`,
-`SolvedFormSound.lean`): the trace the construction builds, if it replays, generates each fresh
-name once, passes the criteria and realizes the context under the valuations the construction
-records, is such a trace.  That it does so on every solved leaf is what remains.
+about the search: the dead-end reports are built on them (`SearchGoals.lean`), and so are two
+theorems, that a solved leaf yields an attack, and that a leaf that is neither solved nor closed
+has a move the search takes, stated in `Tamalean/Core/Search/Completeness.lean`, each proved
+from hypotheses, one for each gap that remains.  Nothing is proved here.
+
+**The leaves the check is for.**  The check is asked of a leaf reached from a seed by
+reductions the checker accepts (`Search.Reached`: the search's, a plan's, a step tactic's), that
+no closer of the checker closes (`leafCloses`, `patternCloses`, which every caller tests first:
+the search and the step tactics), on a model and a seed of the scope the theorems are stated for
+(`Search.Scope`), with the certificate its path replays into (`leafFailure`; a step tactic's leaf
+has the empty path, and its steps' instances are its nodes').  It does not test what those
+give: a negated equality of two slots of one class, orderings with a cycle, a refuted negated
+ordering, a slot between two that no step lies between, a step that takes one fresh name twice,
+a `coerce` of a transparent application, a `KD` of a term without a fresh name (each a closer,
+or a forbidden pattern of the criteria); that every step has an instance of a rule of the
+registry, logs no action the leaf does not observe, and that every universal is guarded (the
+invariant of reached leaves, `Search.Invariant`).  Outside the scope a report names what the leaf is outside of
+(`Search.scopeNotes`).
 
 Tamarin calls a constraint system solved when no constraint-reduction rule applies to it and it
 has no open goal (`openGoals`, `Theory/Constraint/Solver/Goals.hs`; the contradictions of
@@ -32,13 +43,13 @@ search does: a step a node records (`Constraint.node`) is read as a step recorde
 rule, side conditions, actions, premises and conclusions, and its instance is the node's
 (`Certificate.withNodes`).
 
-**The instances of one step.**  Two steps a leaf identifies are one step of a trace, and Tamarin
-equates their rule instances, fact by fact in the rule's order (`solveRuleEqs`).  The search
-equates two nodes of one step parameter by parameter (`Reduction.nodeEq`), and two steps recorded
-loosely where the rule has a single pattern for a fact (`Reduction.instanceEq`); the
-construction equates the rest, parameter by parameter (`instanceEquations`).  The conditions read
-the context as the construction does, with these equations: two instances they make one are one,
-and a condition that fails only once they are one fails.
+**The leaf as it is.**  Two steps a leaf identifies are one step of a trace, and Tamarin equates
+their rule instances (`solveRuleEqs`); the search equates two nodes of one step parameter by
+parameter (`Reduction.nodeEq`).  The conditions read the leaf as it is: two instances of one
+class are one where their parameters are `equated` (`Search.equated`: one term after the
+definitions, or, where the carrier compares open terms, equal modulo the theory), and a leaf
+whose instances are not is not solved.  The construction still adds the equations between the
+instances of one step to what it reads (`instanceEquations`).
 
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
@@ -46,36 +57,30 @@ Tamarin's counterpart:
 1. **Equations and sorts.**  An equation of the context has equal sides after its definitions,
    and a negated one different sides (`Search.equated`); a sort condition is met by what its
    term resolves to; and the instance of an irreducible pattern (`Constraint.irreducible`),
-   under the values its variables resolve to, is a normal form.  Tamarin: the equation store is solved (`S_≈`), no negated equation is
-   false (`S_{¬,≈}`), and unification is sorted.
-2. **Classes and instances.**  No negated equality of two slots of one class; the steps of a
-   class have one rule, and one instance of it, once their instances are equated parameter by
-   parameter.  Tamarin: time-point equalities are substituted (`S_≐`, `S_{¬,≐}`), and a node
-   has one rule instance (`U_lbl`: `solveRuleEqs`).
-3. **The layout.**  The order the construction lays the classes out in (`layoutOrder`) follows
-   every ordering of the context; every negated ordering is decided, by its slots being one
-   class or by the context's orderings (`before`); and no slot lies between two the context says
-   no step lies between.  Tamarin: no cycle (the contradiction `Cyclic`), and `S_{¬,⋖}`.
-   The last has no counterpart: Tamarin solves a `KU` action at its own node.
-4. **The steps' instances.**  Every step has an instance (the certificate's, or the one its
-   actions give) of a rule of the registry; every premise, conclusion and state fact the context
-   records at a step is one of its instance's, after the definitions; and the instance meets its
-   rule's side conditions, and its actions, and those of its premises that a step must conclude,
-   are recorded at the step.  Tamarin: a node is a rule instance, and its premises and actions
-   are goals.
+   under the values its variables resolve to, is a normal form.  Tamarin: the equation store is
+   solved (`S_≈`), no negated equation is false (`S_{¬,≈}`), and unification is sorted.
+2. **Classes and instances.**  The steps of a class have one rule, and one instance of it,
+   parameter by parameter `equated`.  Tamarin: time-point equalities are substituted (`S_≐`),
+   and a node has one rule instance (`U_lbl`: `solveRuleEqs`).
+3. **The layout.**  Every negated ordering is decided, by its slots being one class or by the
+   context's orderings (`before`).  Tamarin: `S_{¬,⋖}`.
+4. **The steps' instances.**  Every premise, conclusion and state fact the context records at a
+   step is one of an instance's of its class, after the definitions; and the instance meets its
+   rule's side conditions.  Tamarin: a node is a rule instance.
 5. **Supplies.**  Every premise of a linear protocol fact of a node has an edge into it, and
    every other occurrence of a protocol fact or an output has a step that concludes it
    (`Search.unsuppliedOccurrences`: by counting, a linear fact needs as many steps that conclude
-   it as steps that consume it); and a fresh name is generated by one step and taken by one
-   step, once.  Tamarin: a premise goal is solved by an edge (`DG2_2`), a linear conclusion has
-   one outgoing edge (`DG2` and `DG3`, `enforceEdgeUniqueness`), and a fresh name one `Fresh`
-   node (`DG4`, `enforceNodeUniqueness`).  Where the leaf has no edge, this is weaker than
-   Tamarin's: the construction's layout finds the matching, and is blocked where there is
-   none.
-6. **Observed actions.**  An action observed at a step is one of its instance's; at a slot
-   without a step it is a `KU`, which a step of the attacker's derivation logs, or the `K` of
-   the sending step an `In` premise stands for, and the only action there.  A negated action is
-   not one its slot's step logs.  Tamarin: `S_@`, `S_{¬,@}`.
+   it as steps that consume it); and a fresh name is taken by the steps of one class only, and
+   generated by one.  Tamarin: a premise goal is solved by an edge (`DG2_2`), a linear
+   conclusion has one outgoing edge (`DG2` and `DG3`, `enforceEdgeUniqueness`), and a fresh name
+   one `Fresh` node (`DG4`, `enforceNodeUniqueness`).  Where the leaf has no edge, this is
+   weaker than Tamarin's: the construction's layout finds the matching, and is blocked where
+   there is none.
+6. **Observed actions.**  An action observed at a step is one an instance of its class logs,
+   its arguments equal as the search reads a step's own actions (`Search.sameActionIn`); at a
+   slot without a step it is a `KU`, which a step of the attacker's derivation logs, or the `K`
+   of the sending step an `In` premise stands for, and the only action there.  A negated action
+   is not one its slot's step logs.  Tamarin: `S_@`, `S_{¬,@}`.
 7. **Attacker facts.**  Every `KU` and `KD` the leaf needs (in a state, as a premise of a step,
    logged at a slot without a step, or for an `In` premise no step concludes) is concluded by a
    step of the leaf, or solved by a source case of the certificate that records a derivation,
@@ -100,41 +105,40 @@ Tamarin's counterpart:
    too, which a model does not need.  A universal guarded by `KU`, or by the built-in `Fresh`,
    is not decided: the steps the construction adds log these actions, and the leaf does not
    record them.  Such a leaf fails here.
-9. **Pairing.**  No recorded `coerce` of an application of a transparent constructor, and every
-   `KU` of one is logged and split (`Search.eagerSplitMoves`).  Tamarin: `N2` (`illegalCoerce`,
-   `insertAction`).  For criteria with union elements, the same moves split every logged `KU` of
-   a union on its elements, as Tamarin's `insertAction` does; the criterion itself, that the
-   elements of a union are known before it, is not tested here.
-10. **Fresh names.**  No `KD` in a state of a term no instance of which has a fresh name
-    (`kdFreshShape`).  Tamarin: `hasForbiddenKD`.
-11. **Merges.**  No two slots log one `KU`, or conclude one `KD`, that the context does not
+9. **Pairing.**  Every `KU` of an application of a transparent constructor is logged and split
+   (`Search.eagerSplitMoves`).  Tamarin: `N2` (`insertAction`).  For criteria with union
+   elements, the same moves split every logged `KU` of a union on its elements, as Tamarin's
+   `insertAction` does; the criterion itself, that the elements of a union are known before it,
+   is not tested here.
+10. **Merges.**  No two slots log one `KU`, or conclude one `KD`, that the context does not
     identify (`Search.mergeMoves`, `Search.mergeLogMoves`).  Tamarin: `N5`.  Two slots without a
     step that log one `KU` fail it whatever the criteria: the construction derives a message
     once.
-12. **Deconstruction before construction.**  Every `KD` of a term is ordered before every
+11. **Deconstruction before construction.**  Every `KD` of a term is ordered before every
     logging of its `KU`, which is a `coerce` (`Search.kdBeforeKuMoves`), and the `KU` of a
     message whose `KD` a step concludes is logged for that (`Search.orderLogMoves`); and no `KD`
     of a message variable that nothing constrains: such a variable is a name of the attacker's
     own, whose `KU` comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
     (`hasForbiddenChain`).
-13. **The assembly.**  The construction runs (`SolvedForm.buildFrom`): the layout ends, every
+12. **The assembly.**  The construction runs (`SolvedForm.buildFrom`): the layout ends, every
     step fires, and every derivation the source cases record exists at the leaf's instance.
     Tamarin has no counterpart: its solved systems contain every node.
 
-The four conditions of the criteria are tested for the criteria the data `D` names; with the
+The three conditions of the criteria are tested for the criteria the data `D` names; with the
 data of no criteria (`certify_all_traces`) only the last sentence of the one on merges is left
-of them.
+of them.  The criterion of fresh names has no condition left: its forbidden pattern closes the
+leaf.
+
+**The failures, grouped** (`Failure`): by what answers them, not by the condition that finds
+them.  Equations and sorts (`EquationFailure`), where the theories with equations add their
+kinds; the constraint graph, the classes of slots, the steps' instances and the layout
+(`GraphFailure`); the goals, premises, actions, attacker facts and formulas (`GoalFailure`); the
+normal forms the redundancy criteria ask for (`NormalFormFailure`); and the assembly.
 
 **Where the check is stricter than the construction.**  The construction also builds a trace
 from a leaf the check rejects: it inserts a step for a `Fresh` action at a slot without one, and
 it derives a `KU` of a term without a fresh name from public names whatever the leaf records for
 it.
-
-**What the check does not test.**  That no closer of the checker fires: a solved leaf has a
-trace, so none does.  And the fragment the planned theorems are for (a model without an
-equational builtin, the four built-in criteria, sources that record derivations, a lemma
-without a `KU` guard): outside it the conditions are tested as they are, and a report says
-which of these a leaf is outside of (`Search.scopeNotes`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -146,116 +150,129 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Failures -/
 
-/-- **Why a leaf is not solved**: one constructor for each way a condition of the solved check
-fails, with what a report names. -/
-inductive Failure (Sig : GProtocolSignature) where
-  /-- The leaf's path does not replay (`why`): there is no certificate to check it with. -/
-  | noCertificate (why : String)
-  /-- Equations and sorts: the equation `l = r` has different sides after the definitions. -/
+/-- **Equations and sorts**: what the store of equations and sort conditions does not meet.  The
+theories with equations add their kinds here. -/
+inductive EquationFailure (Sig : GProtocolSignature) where
+  /-- The equation `l = r` has different sides after the definitions. -/
   | equation (l r : Sig.GTermPattern)
-  /-- Equations and sorts: the negated equation `l ≠ r` has equal sides after the definitions. -/
+  /-- The negated equation `l ≠ r` has equal sides after the definitions. -/
   | disequation (l r : Sig.GTermPattern)
-  /-- Equations and sorts: what the term of the sort condition `c` resolves to is not of its
-  sort. -/
+  /-- What the term of the sort condition `c` resolves to is not of its sort: a condition of
+  the context, or a side condition of a step's instance. -/
   | sort (c : GTermCondition Sig.toGTermSignature)
-  /-- Equations and sorts: the instance of the irreducible pattern `p` is not a normal form,
-  under the values its variables resolve to, normalized, with a name of its own for each
-  variable the definitions leave open. -/
+  /-- The instance of the irreducible pattern `p` is not a normal form, under the values its
+  variables resolve to, normalized, with a name of its own for each variable the definitions
+  leave open. -/
   | reducible (p : Sig.GTermPattern)
-  /-- Classes and instances: the context negates the equality of `#a` and `#b`, two slots of
-  one class. -/
-  | sameSlot (a b : TimeMetaId)
-  /-- Classes and instances: `#s` and `#t` are one step, with the rules `R` and `R'`. -/
-  | twoRules (R R' : GLawfulProtocolRule Sig) (s t : TimeMetaId)
-  /-- Classes and instances: `#s` and `#t` are one step, with two instances of `R`, which the
-  equations between the instances of one step (`instanceEquations`) do not make one. -/
-  | twoInstances (R : GLawfulProtocolRule Sig) (s t : TimeMetaId)
-  /-- The layout: the context orders the class of slot `a` before that of slot `b`, and the
-  layout does not: its orderings have a cycle. -/
-  | cycle (a b : Nat)
-  /-- The layout: the negated ordering `¬(#i < #j)` is undecided, or refuted by the context. -/
-  | notBefore (i j : TimeMetaId)
-  /-- The layout: a slot lies between `#a` and `#b`, between which no step lies. -/
-  | between (a b : TimeMetaId)
-  /-- The steps' instances: the step of `R` at `#s` has no instance, or `R` is no rule of the
-  registry. -/
-  | noInstance (R : GLawfulProtocolRule Sig) (s : TimeMetaId)
-  /-- The steps' instances: the constraint `c` is at a step whose instance does not have it (a
-  premise, a conclusion or a state fact), or at a slot without a step (a premise or a
-  conclusion). -/
-  | notOfStep (c : Constraint Sig)
-  /-- The steps' instances: the instance of the step at `#s` has the action `A`, or the premise
-  `F`, which the context does not record there. -/
-  | unrecorded (s : TimeMetaId) (A : Option (GActionPattern Sig)) (F : Option (GFactPattern Sig))
-  /-- Supplies: no step supplies the occurrence of `F` at `#s`. -/
-  | unsupplied (F : GFactPattern Sig) (s : TimeMetaId)
-  /-- Supplies: the fresh name `n` is taken at `#s` and at `#t`, two steps or two premises of
-  one, or generated at both. -/
-  | freshTwice (n : Sig.GTermPattern) (s t : TimeMetaId)
-  /-- Observed actions: `A` is observed at `#s`, whose step does not log it. -/
-  | foreignAction (A : GActionPattern Sig) (s : TimeMetaId)
-  /-- Observed actions: `A` is observed at `#s`, a slot without a step, and is neither a `KU`
-  nor the `K` of a sending step. -/
-  | actionWithoutStep (A : GActionPattern Sig) (s : TimeMetaId)
-  /-- Observed actions: the context negates `A` at `#s`, whose step logs it, or which has no
-  step whose label the leaf fixes. -/
-  | negatedLogged (A : GActionPattern Sig) (s : TimeMetaId)
-  /-- Attacker facts: nothing explains `F`, needed at `#s`. -/
-  | unexplained (F : GFactPattern Sig) (s : TimeMetaId)
-  /-- Attacker facts: `F`, needed at `#s`, is solved only by the source case `case`, which
-  records no derivation. -/
-  | inexact (F : GFactPattern Sig) (s : TimeMetaId) (case : String)
-  /-- Attacker facts: the context has the chain from `KD t` at `#c` to `KD u` before `#s`.  No
-  condition says yet when a chain is solved, so a leaf with one is not. -/
-  | openChain (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
-  /-- Attacker facts: the context has the chain from conclusion `k` of `#s` to premise `l` of
-  `#t`.  No condition says yet when a chain is solved, so a leaf with one is not. -/
-  | openChainAt (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
-  /-- Formulas: `φ` is a conjunction, a disjunction or an existential that is not opened, or
-  `⊥`. -/
-  | unopened (φ : NNFFormula Sig)
-  /-- Formulas: a guarded universal has a new instance: the saturation move `r` is pending. -/
-  | uninstantiated (r : Reduction Sig)
-  /-- Formulas: the universal `φ` is guarded by `KU` or by the built-in `Fresh`, which steps
-  the leaf does not record log. -/
-  | unrecordedGuard (φ : NNFFormula Sig)
-  /-- Formulas: the universal `φ` has no guard. -/
-  | unguarded (φ : NNFFormula Sig)
-  /-- Pairing: the `coerce` at `#s` is of `t`, an application of a transparent constructor. -/
-  | coerceOfTransparent (t : Sig.GTermPattern) (s : TimeMetaId)
-  /-- Pairing: a `KU` of an application of a transparent constructor, or of a union the criteria
-  split, is not logged, or not split: the move `r` is pending. -/
-  | unsplit (r : Reduction Sig)
-  /-- Fresh names: `KD t` is in the state at `#s`, and no instance of `t` has a fresh name. -/
-  | kdWithoutFreshName (t : Sig.GTermPattern) (s : TimeMetaId)
-  /-- Merges: two slots log one `KU`, or conclude one `KD`: the move `r` is pending. -/
-  | unmerged (r : Reduction Sig)
-  /-- Deconstruction before construction: a `KD` and a logged `KU` of one term are not
-  ordered, or the `KU` of a term whose `KD` a step concludes is not logged: the move `r` is
-  pending. -/
-  | unordered (r : Reduction Sig)
-  /-- Deconstruction before construction: `KD t` is at `#s`, for a message variable `t` that
-  nothing constrains: a name of the attacker's own. -/
-  | kdOfVariable (t : Sig.GTermPattern) (s : TimeMetaId)
-  /-- The assembly: the construction does not run (`why`). -/
-  | blocked (why : String)
 
-/-- The condition a failure is of, by name. -/
+/-- **The constraint graph**: the classes of slots, the steps' instances, the layout. -/
+inductive GraphFailure (Sig : GProtocolSignature) where
+  /-- `#s` and `#t` are one step, with the rules `R` and `R'`. -/
+  | twoRules (R R' : GLawfulProtocolRule Sig) (s t : TimeMetaId)
+  /-- `#s` and `#t` are one step, with two instances of `R` whose parameters are not all
+  `equated`. -/
+  | twoInstances (R : GLawfulProtocolRule Sig) (s t : TimeMetaId)
+  /-- The constraint `c` is at a step none of whose class's instances has it (a premise, a
+  conclusion or a state fact), or at a slot without a step (a premise or a conclusion). -/
+  | notOfStep (c : Constraint Sig)
+  /-- The negated ordering `¬(#i < #j)` is undecided: the slots are two classes, and the
+  context orders neither before the other. -/
+  | notBefore (i j : TimeMetaId)
+
+/-- **A premise** without its supplier. -/
+inductive PremiseFailure (Sig : GProtocolSignature) where
+  /-- No step supplies the occurrence of `F` at `#s`. -/
+  | unsupplied (F : GFactPattern Sig) (s : TimeMetaId)
+  /-- The fresh name `n` is taken, or generated, at `#s` and at `#t`, steps of two classes. -/
+  | freshTwice (n : Sig.GTermPattern) (s t : TimeMetaId)
+
+/-- **An observed action** that the steps do not account for. -/
+inductive ActionFailure (Sig : GProtocolSignature) where
+  /-- `A` is observed at `#s`, whose step does not log it. -/
+  | foreignAction (A : GActionPattern Sig) (s : TimeMetaId)
+  /-- `A` is observed at `#s`, a slot without a step, and is neither a `KU` nor the `K` of a
+  sending step. -/
+  | actionWithoutStep (A : GActionPattern Sig) (s : TimeMetaId)
+  /-- The context negates `A` at `#s`, whose step logs it, or which has no step whose label the
+  leaf fixes. -/
+  | negatedLogged (A : GActionPattern Sig) (s : TimeMetaId)
+
+/-- **An attacker fact** that nothing explains, or a chain that is open. -/
+inductive AttackerFailure (Sig : GProtocolSignature) where
+  /-- Nothing explains `F`, needed at `#s`. -/
+  | unexplained (F : GFactPattern Sig) (s : TimeMetaId)
+  /-- `F`, needed at `#s`, is solved only by the source case `case`, which records no
+  derivation. -/
+  | inexact (F : GFactPattern Sig) (s : TimeMetaId) (case : String)
+  /-- The context has the chain from `KD t` at `#c` to `KD u` before `#s`.  No condition says
+  yet when a chain is solved, so a leaf with one is not. -/
+  | openChain (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
+  /-- The context has the chain from conclusion `k` of `#s` to premise `l` of `#t`, which has
+  not ended, was not unfolded, and starts at no message variable. -/
+  | openChainAt (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+
+/-- **A formula** not opened or not saturated. -/
+inductive FormulaFailure (Sig : GProtocolSignature) where
+  /-- `φ` is a conjunction, a disjunction or an existential that is not opened, or `⊥`. -/
+  | unopened (φ : NNFFormula Sig)
+  /-- A guarded universal has a new instance: the saturation move `r` is pending. -/
+  | uninstantiated (r : Reduction Sig)
+  /-- The universal `φ` is guarded by `KU` or by the built-in `Fresh`, which steps the leaf does
+  not record log. -/
+  | unrecordedGuard (φ : NNFFormula Sig)
+
+/-- **A goal** of the leaf that is open: a premise, an action, an attacker fact, a formula. -/
+inductive GoalFailure (Sig : GProtocolSignature) where
+  | premise (f : PremiseFailure Sig)
+  | action (f : ActionFailure Sig)
+  | attacker (f : AttackerFailure Sig)
+  | formula (f : FormulaFailure Sig)
+
+/-- **A normal form the redundancy criteria ask for**, by criterion: pairing (`unsplit`), the
+merges (`unmerged`), deconstruction before construction (`unordered`, `kdOfVariable`).  A later
+criterion adds its own; fresh names has none left, its forbidden pattern closes the leaf. -/
+inductive NormalFormFailure (Sig : GProtocolSignature) where
+  /-- A `KU` of an application of a transparent constructor, or of a union the criteria split,
+  is not logged, or not split: the move `r` is pending. -/
+  | unsplit (r : Reduction Sig)
+  /-- Two slots log one `KU`, or conclude one `KD`: the move `r` is pending. -/
+  | unmerged (r : Reduction Sig)
+  /-- A `KD` and a logged `KU` of one term are not ordered, or the `KU` of a term whose `KD` a
+  step concludes is not logged: the move `r` is pending. -/
+  | unordered (r : Reduction Sig)
+  /-- `KD t` is at `#s`, for a message variable `t` that nothing constrains: a name of the
+  attacker's own. -/
+  | kdOfVariable (t : Sig.GTermPattern) (s : TimeMetaId)
+
+/-- **Why a leaf is not solved**, grouped by what answers it: one constructor for each way a
+condition of the solved check fails, with what a report names. -/
+inductive Failure (Sig : GProtocolSignature) where
+  /-- Equations and sorts. -/
+  | equations (f : EquationFailure Sig)
+  /-- The constraint graph. -/
+  | graph (f : GraphFailure Sig)
+  /-- An open goal. -/
+  | goal (f : GoalFailure Sig)
+  /-- A normal form of the redundancy criteria. -/
+  | normalForm (f : NormalFormFailure Sig)
+  /-- The construction does not run (`why`). -/
+  | assembly (why : String)
+
+/-- The condition of the solved check a failure is of, by name, as a report prints it. -/
 def Failure.condition : Failure Sig → String
-  | .noCertificate _ => "the certificate"
-  | .equation .. | .disequation .. | .sort _ | .reducible _ => "equations and sorts"
-  | .sameSlot .. | .twoRules .. | .twoInstances .. => "classes and instances"
-  | .cycle .. | .notBefore .. | .between .. => "the layout"
-  | .noInstance .. | .notOfStep _ | .unrecorded .. => "the steps' instances"
-  | .unsupplied .. | .freshTwice .. => "supplies"
-  | .foreignAction .. | .actionWithoutStep .. | .negatedLogged .. => "observed actions"
-  | .unexplained .. | .inexact .. | .openChain .. | .openChainAt .. => "attacker facts"
-  | .unopened _ | .uninstantiated _ | .unrecordedGuard _ | .unguarded _ => "formulas"
-  | .coerceOfTransparent .. | .unsplit _ => "pairing"
-  | .kdWithoutFreshName .. => "fresh names"
-  | .unmerged _ => "merges"
-  | .unordered _ | .kdOfVariable .. => "deconstruction before construction"
-  | .blocked _ => "the assembly"
+  | .equations _ => "equations and sorts"
+  | .graph (.twoRules ..) | .graph (.twoInstances ..) => "classes and instances"
+  | .graph (.notBefore ..) => "the layout"
+  | .graph (.notOfStep _) => "the steps' instances"
+  | .goal (.premise _) => "supplies"
+  | .goal (.action _) => "observed actions"
+  | .goal (.attacker _) => "attacker facts"
+  | .goal (.formula _) => "formulas"
+  | .normalForm (.unsplit _) => "pairing"
+  | .normalForm (.unmerged _) => "merges"
+  | .normalForm (.unordered _) | .normalForm (.kdOfVariable ..) =>
+      "deconstruction before construction"
+  | .assembly _ => "the assembly"
 
 /-! ## What the conditions read -/
 
@@ -316,6 +333,11 @@ def rep (s : TimeMetaId) : Nat := classRep v.cls s.val
 /-- The step of the class of `#s`: its first, with its instance. -/
 def stepAt (s : TimeMetaId) : Option (GLawfulProtocolRule Sig × Node Sig) :=
   (v.steps.find? fun x => x.1 == v.rep s).bind fun (_, R, _, n) => n.map (R, ·)
+
+/-- The steps of the class of `#s` that have an instance, each with it: one rule instance up to
+the theory, where the condition on classes and instances holds (`sameInstance`). -/
+def stepsAt (s : TimeMetaId) : List (GLawfulProtocolRule Sig × Node Sig) :=
+  v.steps.filterMap fun (r, R, _, n) => if r == v.rep s then n.map (R, ·) else none
 
 /-- One step for each class that has one: its first, with its slot and its instance. -/
 def distinctSteps : List (TimeMetaId × GLawfulProtocolRule Sig × Node Sig) :=
@@ -384,9 +406,9 @@ sorted unification. -/
 def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
     Option (Failure Sig) :=
   let n := v.defs.length + 1
-  ctx.findSome? fun c => match c with
+  (ctx.findSome? fun c => match c with
     | .formula (.atom true (.mEq l r)) =>
-        if equated registry v.defs n l r then none else some (.equation l r)
+        if equated registry v.defs n l r then none else some (EquationFailure.equation l r)
     | .formula (.atom false (.mEq l r)) =>
         if equated registry v.defs n l r then some (.disequation l r) else none
     | .termCondition cond => if sortMet v cond then none else some (.sort cond)
@@ -398,44 +420,37 @@ def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
         let nv : Sig.TermValuation := fun m =>
           registry.theory.normTerm ((v.res (.metaVar m)).encodeMetas off)
         if registry.theory.normTerm (p.eval nv) == p.eval nv then none else some (.reducible p)
-    | _ => none
+    | _ => none).map .equations
 
 /-! ## Classes and instances -/
 
-/-- Two instances of the rule `R` are one, after the definitions: parameter by parameter. -/
-def sameInstance (v : View Sig) (R : GLawfulProtocolRule Sig) (a b : Node Sig) : Bool :=
-  R.rule.params.all fun m => v.res (a.inst m) == v.res (b.inst m)
+/-- Two instances of the rule `R` are one, after the definitions: parameter by parameter, as the
+search equates two nodes (`Search.equated`, which `nodeEq` tests): one term after the
+definitions, or, where the carrier compares open terms, equal modulo the theory. -/
+def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
+    (a b : Node Sig) : Bool :=
+  R.rule.params.all fun m => equated registry v.defs (v.defs.length + 1) (a.inst m) (b.inst m)
 
-/-- **Classes and instances.**  Tamarin: time-point equalities are substituted, and a node has
-one rule instance. -/
-def classFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
-  (ctx.findSome? fun c => match c with
-    | .formula (.atom false (.tEq a b)) =>
-        if v.rep a == v.rep b then some (Failure.sameSlot a b) else none
-    | _ => none).orElse fun _ =>
-  (unorderedPairs v.steps).findSome? fun ((r₁, R₁, s₁, n₁), (r₂, R₂, s₂, n₂)) =>
+/-- **Classes and instances.**  Tamarin: a node has one rule instance. -/
+def classFailure (registry : GRuleRegistry Sig) (v : View Sig) : Option (Failure Sig) :=
+  ((unorderedPairs v.steps).findSome? fun ((r₁, R₁, s₁, n₁), (r₂, R₂, s₂, n₂)) =>
     if r₁ != r₂ then none
-    else if R₁ ≠ R₂ then some (.twoRules R₁ R₂ s₁ s₂)
+    else if R₁ ≠ R₂ then some (GraphFailure.twoRules R₁ R₂ s₁ s₂)
     else match n₁, n₂ with
-      | some a, some b => if sameInstance v R₁ a b then none else some (.twoInstances R₁ s₁ s₂)
-      | _, _ => none
+      | some a, some b =>
+          if sameInstance registry v R₁ a b then none else some (.twoInstances R₁ s₁ s₂)
+      | _, _ => none).map .graph
 
 /-! ## The layout -/
 
-/-- **The layout.**  The order the construction lays the classes out in is computed
-(`layoutOrder`), and checked against the context's orderings; the negated orderings and the
-adjacencies are read off the context.  Tamarin: no cycle, and `S_{¬,⋖}`. -/
+/-- **The layout**: every negated ordering is decided, by its slots being one class or by the
+context's orderings.  One the context refutes is closed (`orderClash`).  Tamarin: `S_{¬,⋖}`. -/
 def layoutFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
-  let edges := classEdges ctx
-  let order := layoutOrder (classReps ctx v.cls) edges
-  (edges.findSome? fun (a, b) =>
-    if order.idxOf a < order.idxOf b then none else some (Failure.cycle a b)).orElse fun _ =>
-  (ctx.findSome? fun c => match c with
+  ctx.findSome? fun c => match c with
     | .formula (.atom false (.tLt i j)) =>
-        if v.rep i == v.rep j || before ctx j i then none else some (Failure.notBefore i j)
-    | _ => none).orElse fun _ =>
-  (adjEdges ctx).findSome? fun (a, b) =>
-    if before ctx a a || before ctx b b then some (.between a b) else none
+        if v.rep i == v.rep j || before ctx j i || before ctx i j then none
+        else some (.graph (.notBefore i j))
+    | _ => none
 
 /-! ## The steps' instances -/
 
@@ -445,55 +460,40 @@ def protocolFact : GFactPattern Sig → Bool
   | .ProtoFact _ _ => true
   | _ => false
 
-/-- **The steps' instances.**  Tamarin: a node is a rule instance, whose premises and actions
-are goals. -/
-def instanceFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
-    Option (Failure Sig) :=
-  (v.steps.findSome? fun (_, R, s, n) =>
-    if n.isNone || !registry.rules.contains R then some (Failure.noInstance R s)
-    else none).orElse fun _ =>
+/-- **The steps' instances.**  Tamarin: a node is a rule instance. -/
+def instanceFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
   (ctx.findSome? fun c =>
-    -- a premise or a conclusion is its step's instance's
+    -- a premise or a conclusion is one of an instance's of the slot's class: the instances of a
+    -- class are one up to the theory, and each node records its own
     let ofStep := fun (s : TimeMetaId)
         (has : GLawfulProtocolRule Sig → Node Sig → Bool) =>
-      match v.stepAt s with
-      | some (R, n) => if has R n then none else some (Failure.notOfStep c)
-      | none => some (Failure.notOfStep c)
+      if (v.stepsAt s).any fun (R, n) => has R n then none
+      else some (Failure.graph (.notOfStep c))
     match c with
     | .premiseAt F s => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
     | .frPremise t s => ofStep s fun R n => (v.premises R n).contains (v.resFact (.Fr t))
     | .conclusionAt F s => ofStep s fun R n => (v.conclusions R n).contains (v.resFact F)
     | .factInState F s =>
         match v.stepAt s with
-        | some (R, n) =>
-            if (v.premises R n).contains (v.resFact F) then none else some (.notOfStep c)
+        | some _ => ofStep s fun R n => (v.premises R n).contains (v.resFact F)
         | none => none
     | _ => none).orElse fun _ =>
-  v.distinctSteps.findSome? fun (s, R, n) =>
-    -- the instance meets its rule's side conditions, whatever the context records of them
-    (R.rule.sideConditions.findSome? fun c =>
+  -- the instance meets its rule's side conditions, whatever the context records of them
+  v.distinctSteps.findSome? fun (_, R, n) =>
+    R.rule.sideConditions.findSome? fun c =>
       let c' := c.subst n.inst
-      if sortMet v c' then none else some (Failure.sort c')).orElse fun _ =>
-    let logged := (loggedAt v ctx s).map v.resAct
-    let inState := ctx.filterMap fun c => match c with
-      | .factInState F t => if v.rep t == v.rep s then some (v.resFact F) else none
-      | _ => none
-    ((R.rule.actions.zip (v.actions R n)).findSome? fun (A, A') =>
-      if logged.contains A' then none
-      else some (Failure.unrecorded s (some (A.subst n.inst)) none)).orElse fun _ =>
-    (R.rule.premises.zip (v.premises R n)).findSome? fun (F, F') =>
-      if !protocolFact F' || inState.contains F' then none
-      else some (.unrecorded s none (some (F.subst n.inst)))
+      if sortMet v c' then none else some (.equations (.sort c'))
 
 /-! ## Supplies -/
 
 /-- **Supplies.**  Tamarin: every premise has an incoming edge, a linear conclusion one
 outgoing edge, and a fresh name one `Fresh` node.  The premise positions of the nodes of `raw`
-(the context, of which `ctx` is read through its expansion) are read off it with its edges. -/
+(the context, of which `ctx` is read through its expansion) are read off it with its edges.  A
+step that takes one fresh name at two of its premises is closed (`freshTwiceClash`). -/
 def supplyFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
     Option (Failure Sig) :=
-  ((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s) =>
-    Failure.unsupplied F s).orElse fun _ =>
+  (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s) =>
+    PremiseFailure.unsupplied F s).orElse fun _ =>
   -- the fresh names the steps generate: the `Fr` an `fr` step concludes
   let generated := v.distinctSteps.flatMap fun (s, R, n) =>
     if R ≠ AttackerRules.fr Sig then [] else
@@ -501,17 +501,31 @@ def supplyFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx S
       | .Fr t => some (t, s)
       | _ => none
   (unorderedPairs v.taken ++ unorderedPairs generated).findSome? fun ((t, s), (u, s')) =>
-    if t == u then some (.freshTwice t s s') else none
+    if t == u && s != s' then some (.freshTwice t s s') else none).map
+    fun f => .goal (.premise f)
 
 /-! ## Observed actions -/
 
-/-- **Observed actions.**  Tamarin: `S_@`, `S_{¬,@}`. -/
-def actionFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
-  ctx.findSome? fun c => match c with
+/-- **The instance `n` of `R` logs the action `A`**, as the search reads the actions its steps
+bring (`Search.sameActionIn`): one of the rule's actions, under the instance, has `A`'s head,
+and its arguments are `A`'s, each `equated` after the definitions. -/
+def logsAction (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
+    (n : Node Sig) (A : GActionPattern Sig) : Bool :=
+  R.rule.actions.any fun P => match actionArgEquations (P.subst n.inst) A with
+    | some eqs => eqs.all fun (a, b) => equated registry v.defs (v.defs.length + 1) a b
+    | none => false
+
+/-- **Observed actions.**  Tamarin: `S_@`, `S_{¬,@}`.  An action observed at a step is one that
+an instance of its class logs (`logsAction`): the instances of a class are one up to the theory,
+and the search reads an action as its step's modulo the theory too. -/
+def actionFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
+    Option (Failure Sig) :=
+  (ctx.findSome? fun c => match c with
     | .formula (.atom true (.action A s)) =>
         match v.stepAt s with
-        | some (R, n) =>
-            if (v.actions R n).contains (v.resAct A) then none else some (.foreignAction A s)
+        | some _ =>
+            if (v.stepsAt s).any fun (R, n) => logsAction registry v R n A then none
+            else some (ActionFailure.foreignAction A s)
         | none =>
             match A with
             | .KU _ | .K _ =>
@@ -528,7 +542,7 @@ def actionFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
             | Bs =>
                 if Bs.any fun B => v.resAct B == v.resAct A then some (.negatedLogged A s)
                 else none
-    | _ => none
+    | _ => none).map fun f => .goal (.action f)
 
 /-! ## Attacker facts -/
 
@@ -614,8 +628,8 @@ def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : 
     (ctx : Ctx Sig) (cert : Certificate Sig) : Option (Failure Sig) :=
   let fail := fun (F : GFactPattern Sig) (s : TimeMetaId) (st : Standing) => match st with
     | .settled => none
-    | .unexplained => some (Failure.unexplained F s)
-    | .inexact case => some (Failure.inexact F s case)
+    | .unexplained => some (AttackerFailure.unexplained F s)
+    | .inexact case => some (.inexact F s case)
   let split := fun (f : Sig.FunSym) (n : Nat) => D.transparent.contains (f, n) || D.unions.contains f
   let ku := fun (t : Sig.GTermPattern) =>
     kuStanding registry split v ctx cert ensureFuel (v.res t)
@@ -624,7 +638,7 @@ def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : 
     | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
     | _ => false
   -- what the context places in a state, or logs at a slot without a step
-  (ctx.findSome? fun c => match c with
+  ((ctx.findSome? fun c => match c with
     | .factInState (.KU t) s => fail (.KU t) s (ku t)
     | .factInState (.KD t) s => fail (.KD t) s (recordedStanding v ctx cert (v.resFact (.KD t)))
     | .factInState (.In t) s =>
@@ -642,7 +656,7 @@ def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : 
       | .KD _ =>
           if linked s l then none else fail F s (recordedStanding v ctx cert (v.resFact F))
       | .In t => if v.concluded (v.resFact F) then none else fail (.KU t) s (ku t)
-      | _ => none
+      | _ => none).map fun f => .goal (.attacker f)
 
 /-! ## Formulas -/
 
@@ -686,8 +700,8 @@ def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig
   let own := ctx.filter fun c => match c with
     | .formula φ => !lemmas.contains φ
     | _ => true
-  (own.findSome? fun c => match c with
-    | .formula φ => if openedIn ctx slots φ then none else some (Failure.unopened φ)
+  ((own.findSome? fun c => match c with
+    | .formula φ => if openedIn ctx slots φ then none else some (FormulaFailure.unopened φ)
     | _ => none).orElse fun _ =>
   (own.findSome? fun c => match c with
     | .formula φ =>
@@ -697,41 +711,20 @@ def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig
             if g.guards.any fun (G, _) => match G with
               | .KU _ | .Fresh _ => true
               | _ => false
-            then some (Failure.unrecordedGuard φ) else none
-        | none => if isAdjacency φ then none else some (.unguarded φ)
+            then some (.unrecordedGuard φ) else none
+        | none => none
     | _ => none).orElse fun _ =>
-  (saturationMove? registry own {} (chainBound := false) (next := next)).map .uninstantiated
+  (saturationMove? registry own {} (chainBound := false) (next := next)).map .uninstantiated).map
+    fun f => .goal (.formula f)
 
 /-! ## The redundancy criteria -/
 
 /-- **Pairing.**  Tamarin: `N2`.  And the split of a union, for criteria with union elements
 (`insertAction`). -/
-def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
-    (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
+def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (r : Resolved Sig) : Option (Failure Sig) :=
   if D.transparent.isEmpty && D.unions.isEmpty then none else
-  (ctx.findSome? fun c => match c with
-    | .ruleAt R j =>
-        if R ≠ AttackerRules.coerce Sig then none else
-        (ForbiddenPattern.premisesAt ctx j ++ ForbiddenPattern.conclusionsAt ctx j).findSome?
-          fun F => match F with
-            | .KD p | .KU p =>
-                if transparentApp registry D (v.res p) then some (Failure.coerceOfTransparent p j)
-                else none
-            | _ => none
-    | _ => none).orElse fun _ =>
-  (eagerSplitMoves registry D ctx r).head?.map .unsplit
-
-/-- **Fresh names.**  Tamarin: `hasForbiddenKD`. -/
-def freshNamesFailure (D : CriteriaData Sig) (v : View Sig) (ctx : Ctx Sig) :
-    Option (Failure Sig) :=
-  if !D.freshNames then none else
-  let pub := closeUnderDefs v.defs (v.defs.length + 1) (ForbiddenPattern.constMetas ctx)
-  ctx.findSome? fun c => match c with
-    | .factInState (.KD t) s =>
-        if kdFreshShape v.res (fun m => pub.contains m) (.KD t) then
-          some (.kdWithoutFreshName t s)
-        else none
-    | _ => none
+  (eagerSplitMoves registry D ctx r).head?.map fun m => .normalForm (.unsplit m)
 
 /-- **Merges.**  Tamarin: `N5`.  The moves the criteria's merges leave pending
 (`mergeMoves`, `mergeLogMoves`); and, whatever the criteria, two classes of slots without a step
@@ -739,12 +732,12 @@ that log one `KU`: the construction derives a message once, so it has one step f
 def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (((mergeMoves registry D ctx r).head?.orElse fun _ =>
-    (mergeLogMoves registry D ctx r).head?).map Failure.unmerged).orElse fun _ =>
+    (mergeLogMoves registry D ctx r).head?).orElse fun _ =>
   let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
   (unorderedPairs logged).findSome? fun ((t, _, s), (t', p', s')) =>
     if t == t' && v.rep s != v.rep s' then
-      some (.unmerged (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s))
-    else none
+      some (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s)
+    else none).map fun m => .normalForm (.unmerged m)
 
 /-- **Deconstruction before construction.**  Tamarin: `N6`, and the forbidden chain from a
 message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`, `orderLogMoves`);
@@ -752,8 +745,8 @@ and a `KD` of a message variable that nothing sorts. -/
 def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   if !D.kdBeforeKu then none else
-  (((kdBeforeKuMoves registry D ctx r).head?.orElse fun _ =>
-    (orderLogMoves registry D ctx r).head?).map Failure.unordered).orElse fun _ =>
+  ((((kdBeforeKuMoves registry D ctx r).head?.orElse fun _ =>
+    (orderLogMoves registry D ctx r).head?).map NormalFormFailure.unordered).orElse fun _ =>
   ctx.findSome? fun c => match c with
     | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
         match v.res t with
@@ -761,19 +754,16 @@ def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
             if v.fresh.contains m || v.pub.contains m.val then none
             else some (.kdOfVariable t s)
         | _ => none
-    | _ => none
+    | _ => none).map .normalForm
 
 /-! ## The check -/
 
 /-- **The first condition of the solved check that the context `ctx` fails**, with its
 certificate `cert`, the criteria's data `D` and the seeded lemmas `lemmas` (as the context has
 them); `none` when it is solved.  The conditions are tested in the order of the module's
-description, on the context as the construction reads it: its expansion (`readCtx`), with the
-instances its nodes give (`Certificate.withNodes`), and with the equations that make the
-instances of one step agree (`instanceEquations`).  Those equations are not the leaf's, and
-the first condition does not test them: two instances they leave two fail the second.  `next` is
-the supply of `ctx`: a leaf's as the search carried it (`leafFailure`), the ceilings of a context
-by itself. -/
+description, on the context as it is, read through its expansion (`readCtx`), with the instances
+its nodes give (`Certificate.withNodes`).  `next` is the supply of `ctx`: a leaf's as the search
+carried it (`leafFailure`), the ceilings of a context by itself. -/
 def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Failure Sig) :=
@@ -782,28 +772,25 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   let cert := cert.withNodes ctx
   let raw := ctx
   let ctx := readCtx ctx
-  -- the context as the construction reads it: the instances of one step are one
-  let read := instanceEquations ctx cert ++ ctx
-  let v := View.of registry read cert
+  let v := View.of registry ctx cert
   firstOf
     [fun _ => equationFailure registry v ctx,
-     fun _ => classFailure v read,
-     fun _ => layoutFailure v read,
-     fun _ => instanceFailure registry v read,
-     fun _ => supplyFailure registry v read raw,
-     fun _ => actionFailure v read,
-     fun _ => explainedFailure registry D v read cert,
-     fun _ => formulaFailure registry lemmas read next,
+     fun _ => classFailure registry v,
+     fun _ => layoutFailure v ctx,
+     fun _ => instanceFailure v ctx,
+     fun _ => supplyFailure registry v ctx raw,
+     fun _ => actionFailure registry v ctx,
+     fun _ => explainedFailure registry D v ctx cert,
+     fun _ => formulaFailure registry lemmas ctx next,
      fun _ =>
-       let r := Resolved.of registry read
+       let r := Resolved.of registry ctx
        firstOf
-         [fun _ => pairingFailure registry D v read r,
-          fun _ => freshNamesFailure D v read,
-          fun _ => mergeFailure registry D v read r,
-          fun _ => orderFailure registry D v read r],
+         [fun _ => pairingFailure registry D ctx r,
+          fun _ => mergeFailure registry D v ctx r,
+          fun _ => orderFailure registry D v ctx r],
      fun _ => match buildFrom registry D ctx cert with
        | .ok _ => none
-       | .error why => some (.blocked why)]
+       | .error why => some (.assembly why)]
 
 /-- **The context is solved**: it fails no condition of the solved check. -/
 def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
@@ -812,12 +799,12 @@ def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   (firstFailure registry D lemmas ctx cert next).isNone
 
 /-- **The first condition an open leaf fails**, with the certificate recovered from its path
-(`certificate`). -/
+(`certificate`); an error when its path does not replay, so that there is no certificate to
+check it with.  A step tactic's leaf has the empty path, whose certificate is empty: the
+instances of its steps are its nodes'. -/
 def leafFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig) :
-    Option (Failure Sig) :=
-  match certificate registry refs l with
-  | .error why => some (.noCertificate why)
-  | .ok cert => firstFailure registry D lemmas l.ctx cert l.next
+    Except String (Option (Failure Sig)) :=
+  (certificate registry refs l).map fun cert => firstFailure registry D lemmas l.ctx cert l.next
 
 end Tamalean.Core.Refutation.SolvedForm

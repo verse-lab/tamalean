@@ -96,14 +96,13 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
 
 -- the lone `Use` consumes a fact no step supplies
 #guard match SolvedForm.firstFailure registry {} [] lone {} with
-  | some (.unsupplied F s) => F == st 0 && s == ⟨0⟩
+  | some (.goal (.premise (.unsupplied F s))) => F == st 0 && s == ⟨0⟩
   | _ => false
 -- a `Start` feeds it: solved, with the nodes' instances
 #guard SolvedForm.solvedB registry {} [] fed {}
--- the nodes' loose records alone give `Start` no instance: its action names `~n`, not `$A`
-#guard match SolvedForm.firstFailure registry {} [] fed.expand {} with
-  | some (.noInstance R s) => R.name == "Start" && s == ⟨1⟩
-  | _ => false
+-- the nodes' loose records alone record the steps loosely, outside the scope of the check, which
+-- asks every step to be a node, with the node's instance
+#guard !fed.expand.noRuleB
 
 /-! ## The construction -/
 
