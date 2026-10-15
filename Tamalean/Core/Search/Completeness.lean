@@ -131,17 +131,17 @@ from, is built by the tactic in `MetaM` (`enterSeed`), and the statements take i
 the lemmas seeded into it (`lemmas`) and the lemma `φ` whose negation it is.  The gaps that depend
 on the sources or on the lemma say so.
 
-**The sources record their attacker steps** (`StepRecordingSources`): every case of a source
-records the steps of the derivation it stands for in the context it adds, the `KD` an
-extraction's steps conclude and the node of a construction, and no building step otherwise
+**The sources record their attacker steps** (`StepRecordingSources`): every case of a source records
+the steps of the derivation it stands for in the context it adds, the `KD` an extraction's steps
+conclude and the node of a construction, and no building step otherwise
 (`FactSourceCase.RecordsSteps`).  `SearchReachable.attack_of_solved` takes it of the model's
-sources, as a requirement and not as a gap: it is decided per model, as the sources' certificates are (the frontend registers it for
-the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`).  Without it a leaf
-that records a derivation as state facts only can hide from the solved check a message the
-attacker deconstructs and builds again.  The construction keeps the criteria all the same (it
-puts a `coerce` in place of the construction, `SolvedForm.admission`), but its trace then need
-not be the leaf's: the gaps on the built trace are claimed only for sources that record their
-steps (`BuiltFromSolved`).
+sources, as a requirement and not as a gap: it is decided per model, as the sources' certificates
+are (the frontend registers it for the derived default sources,
+`derivedDefaultSourcesStructural_recordsSteps`).  Without it a leaf that records a derivation as
+state facts only can hide from the solved check a message the attacker deconstructs and builds
+again.  The construction keeps the criteria all the same (it puts a `coerce` in place of the
+construction, `SolvedForm.admission`), but its trace then need not be the leaf's: the gaps on the
+built trace are claimed only for sources that record their steps (`BuiltFromSolved`).
 
 **The sources are exact** (`ExactSources`): every case of a refinement of the model's sources
 records a derivation.  `SearchReachable.move_of_unsolved` takes it, as a requirement in the same
