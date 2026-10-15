@@ -2346,19 +2346,22 @@ count of each structure.
 (`ModelScope`): a carrier without an equational builtin (structural, no table
 of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
-`sidesConstructorOnlyB`), the attacker's rules the checker builds steps of
+`sidesConstructorOnlyB`), whose side conditions are sort conditions on
+variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
 (`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
 constructor, whose node a source case records, only `isend` concluding `In`
 and only `fr` concluding `Fr`, the four built-in criteria with their forbidden
 patterns (`CriteriaScope`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`), and a source table whose leaves record every step as
-a node, apply no destructor, have no normal-form condition and have their nodes
-of rules of the registry. The seed
+`DestructorFreeSources`), and a source table whose leaves keep the invariant:
+they record every step as a node, apply no destructor, have no normal-form
+condition, have their nodes of rules of the registry and their side conditions
+recorded, and its goals have no sort condition (`TableScope`). The seed
 (`SeedScope`): it records every step as a node, has no constraint but formulas
-(`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor (`Ctx.constructorOnlyB`), its universals are
-guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
+(`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor
+(`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
+and `Fresh` (`Ctx.guardedUniversalsB`),
 and its existentials are guarded as the witness evaluator decides them
 (`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
 which the variable occurs, an equation whose other side is fixed further out,
@@ -2384,13 +2387,15 @@ no normal-form condition, where the carrier has no table of variants
 (`Reached.noNormalForm`); every node is of a rule of the registry
 (`Reached.nodesOfRegistry`, from the attacker's rules the scope asks of the
 registry, the sources' rules being the registry's, and a source case recording
-its construction as a node of `ku_f` for a constructor `f`). The others are
-hypotheses (`OpenConjuncts`):
+its construction as a node of `ku_f` for a constructor `f`); every node's side
+conditions are recorded as sort conditions (`Reached.sidesRecorded`, where every
+side condition of a rule is a sort condition on a variable, so that a
+substitution or a rewriting of a node's instance rewrites the recorded condition
+alike). The others are hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
 | `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |
-| `sidesRecorded` | every node's side conditions are recorded as sort conditions | no model known |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | no model known |
 | `edgesJoin` | every edge joins two facts equal modulo the theory | no model known |
 

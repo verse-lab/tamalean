@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -29,13 +29,14 @@ construction (`SolvedForm.build`, `buildRealized`) and the checks on a witness. 
 **The scope** (`Scope`): conditions on a model and on a seed, each decided once per model or on
 the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
 without an equational builtin (structural, no table of variants, no group), rules that apply no
-destructor, the attacker's rules the checker and the source cases build nodes of, the four
-built-in criteria with their forbidden patterns (`CriteriaScope`), sources that record
-derivations and the attacker steps of them (a construction's step as a node) and keep a context
-without destructors, and a source table whose leaves record every step as a node and apply no
-destructor (`ModelScope`).  The seed, the context the search starts from: it records every step
-as a node, applies no destructor, its universals are guarded by actions other than `KU` and
-`Fresh`, and its existentials are guarded as the witness evaluator reads them (`SeedScope`):
+destructor and whose side conditions are sort conditions on variables, the attacker's rules the
+checker and the source cases build nodes of, the four built-in criteria with their forbidden
+patterns (`CriteriaScope`), sources that record derivations and the attacker steps of them (a
+construction's step as a node) and keep a context without destructors, and a source table whose
+leaves keep the invariant (`TableScope`, `ModelScope`).  The seed, the context the search
+starts from: it records every step as a node, has no constraint but formulas, applies no
+destructor, its universals are guarded by actions other than `KU` and `Fresh`, and its
+existentials are guarded as the witness evaluator reads them (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  A later theory relaxes a field of
 the carrier, and adds its own.
 
@@ -46,7 +47,8 @@ the search's do), and what the solved check rests on.  Each of its conjuncts is 
 its own, proved by induction over `Reached`, one lemma per checker, from the scope
 (`Invariant/`): no step outside a node (`Reached.noRule`), no destructor
 (`Reached.noDestructor`), no normal-form condition without a table of variants
-(`Reached.noNormalForm`), every node of a rule of the registry (`Reached.nodesOfRegistry`).
+(`Reached.noNormalForm`), every node of a rule of the registry (`Reached.nodesOfRegistry`),
+every node's side conditions recorded (`Reached.sidesRecorded`).
 Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`), to be proved so and
 removed.
 
@@ -251,10 +253,6 @@ def ActionsObserved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
     ∃ B t, Constraint.observed B t ∈ ctx ∧ sameClass ctx s t = true ∧
       actionsEquated registry ctx A B = true
 
-/-- **Every node's side conditions are recorded** as sort conditions of the context. -/
-def SidesRecorded (ctx : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ ctx → ∀ c ∈ n.sides, Constraint.termCondition c ∈ ctx
-
 /-- **Every universal is one the check decides**: guarded by actions other than `KU` and the
 built-in `Fresh`, or a statement that no step lies between two slots, in every formula and every
 part of it (`Ctx.guardedUniversalsB`). -/
@@ -365,6 +363,17 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
       (mem_patterns_extend_right ?_)))
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
 
+/-- **The source table's part of the scope**: its leaves, which a case renames into the using
+context, record every step as a node, apply no destructor, have no normal-form condition, have
+their nodes of rules of the registry and their side conditions recorded, and its goals have no
+sort condition.  The empty table is in it. -/
+structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
+  noRule : TableNoRule table
+  noDestructor : TableNoDestructor table
+  noNormalForm : TableNoNormalForm table
+  nodesOfRegistry : TableNodesOfRegistry registry table
+  sidesRecorded : TableSidesRecorded table
+
 /-- **The model's part of the scope**: the registry `registry`, with its sources `refs` and the
 data `D` its search runs with.  Each field is decided once per model. -/
 structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -379,6 +388,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`), which a node records as
   sort conditions. -/
   rules : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
+  /-- Every side condition of a rule is a sort condition on a variable
+  (`GRuleRegistry.sidesOnVariablesB`), as the frontend writes them. -/
+  sides : registry.sidesOnVariablesB = true
   /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
   of every constructor, whose node a source case records (`GRuleRegistry.attackerRulesB`). -/
   attacker : registry.attackerRulesB = true
@@ -392,10 +404,8 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
-  /-- The source table's leaves record every step as a node, apply no destructor, have no
-  normal-form condition, and have their nodes of rules of the registry. -/
-  table : TableNoRule D.table ∧ TableNoDestructor D.table ∧ TableNoNormalForm D.table ∧
-    TableNodesOfRegistry registry D.table
+  /-- The source table's leaves keep the invariant (`TableScope`). -/
+  table : TableScope registry D.table
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
@@ -444,11 +454,6 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   frontend).  A rewriting (`normalize`, `substitute`) keeps the two equal modulo the theory, not
   syntactically.  No model is known where it fails.  Discharged by one lemma per checker. -/
   actionsObserved : ∀ ctx, Reached registry refs D ctx₀ ctx → ActionsObserved registry ctx
-  /-- TODO (completeness gap): **every node's side conditions are recorded** (`SidesRecorded`).
-  `matchedRuleBody` and `nodeBody` record them; the rules of the nodes `stepRecord` and
-  `coerceAtSlot` add have none (believed).  No model is known where it fails.  Discharged by one
-  lemma per checker. -/
-  sidesRecorded : ∀ ctx, Reached registry refs D ctx₀ ctx → SidesRecorded ctx
   /-- TODO (completeness gap): **every universal is one the check decides**
   (`GuardedUniversals`).  Decompositions, openings and instances add parts and instances of the
   context's formulas, which keep their guards; the one universal a reduction makes up is the
@@ -464,26 +469,28 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`,
-`Reached.nodesOfRegistry`), and the open ones. -/
+`Reached.nodesOfRegistry`, `Reached.sidesRecorded`), and the open ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : Invariant registry ctx where
-  noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.1
+  noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.noRule
   noDestructor := h.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
-    S.model.sources.2.2 S.model.table.2.1 S.seed.noDestructor
+    S.model.sources.2.2 S.model.table.noDestructor S.seed.noDestructor
   nodesOfRegistry := h.nodesOfRegistry S.model.attacker S.model.theory.2.1 S.model.sources.2.2
-    S.model.sources.2.1 (nodesIn_of_formulasOnlyB S.seed.formulas) S.model.table.2.2.2
+    S.model.sources.2.1 (nodesIn_of_formulasOnlyB S.seed.formulas) S.model.table.nodesOfRegistry
     fun _ hc => hc.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
-      S.model.sources.2.2 S.model.table.2.1 S.seed.noDestructor
+      S.model.sources.2.2 S.model.table.noDestructor S.seed.noDestructor
+  sidesRecorded := h.sidesRecorded S.model.sides S.model.theory.2.1 S.model.theory.2.2
+    S.model.sources.2.2 S.model.sources.2.1 (selfSided_of_formulasOnlyB S.seed.formulas)
+    S.model.table.sidesRecorded
   actionsObserved := inv.actionsObserved ctx h
-  sidesRecorded := inv.sidesRecorded ctx h
   guardedUniversals := inv.guardedUniversals ctx h
   edgesJoin := inv.edgesJoin ctx h
   noNormalForm := h.noNormalForm (noIrreducible_of_formulasOnlyB S.seed.formulas)
-    S.model.table.2.2.1
+    S.model.table.noNormalForm
 
 /-! ## The leaves the statements are about -/
 

@@ -89,6 +89,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.nodesOfRegistry' depends on axiom
 #guard_msgs in
 #print axioms Reached.nodesOfRegistry
 
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.sidesRecorded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.sidesRecorded
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -104,7 +110,7 @@ private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry 
 private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
-groups, rules without destructors, the attacker's rules and the construction rule of every
+groups, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
 constructor, the four built-in criteria with their forbidden patterns, exact sources that record
 the attacker steps of their derivations and keep a context without destructors (the instances
 the frontend registers), and no source table. -/
@@ -118,8 +124,9 @@ example :
   frFromFresh := by decide +kernel
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
+  sides := by decide +kernel
   table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
-    fun _ h => nomatch h⟩
+    (fun _ h => nomatch h), fun _ h => nomatch h⟩
 
 end MinimalPSK
 
@@ -253,7 +260,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (4, 4) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval markedFields ``OpenConjuncts
 

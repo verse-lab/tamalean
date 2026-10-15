@@ -24,13 +24,15 @@ reductions, and so are a plan's, written by hand or not, and a step tactic's.  T
 solved check rests on is stated over these contexts, so that it covers every leaf the check is
 asked of.
 
-The second half of the module has the checks of the scope the statements are for, as a report
-reads them (`Search.scopeNotes`): a seed and a leaf record every step as a node (`Ctx.noRuleB`),
-a seed has no constraint but formulas (`Ctx.formulasOnlyB`),
-their universals are guarded by actions other than `KU` and `Fresh`
-(`Ctx.guardedUniversalsB`), their existentials are guarded as the witness evaluator reads them
-(`Ctx.guardedExistentialsB`), and a model's registry has the attacker's rules the checker and
-the source cases build nodes of (`GRuleRegistry.attackerRulesB`).
+The second half of the module has the checks of the scope the statements are for, most of
+which a report reads (`Search.scopeNotes`): a seed and a leaf record every step as a node
+(`Ctx.noRuleB`),
+a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
+actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials are guarded
+as the witness evaluator reads them (`Ctx.guardedExistentialsB`), and a model's registry has the
+attacker's rules the checker and the source cases build nodes of
+(`GRuleRegistry.attackerRulesB`) and side conditions on variables only
+(`GRuleRegistry.sidesOnVariablesB`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -178,6 +180,19 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheor
   ctx.all fun c => match c with
     | .formula φ => existentialsDecided T φ
     | _ => true
+
+/-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/
+def _root_.Tamalean.Core.GTermCondition.onVariable :
+    GTermCondition Sig.toGTermSignature → Bool
+  | .isFresh (.metaVar _) | .isConst (.metaVar _) => true
+  | _ => false
+
+/-- **Every side condition of a rule of the registry is a sort condition on a variable**
+(`GTermCondition.onVariable`), as the frontend writes the sorts of a rule's variables.  A
+rewriting of a node's instance then rewrites its side conditions as the sort conditions the
+context records of them. -/
+def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.onVariable
 
 /-- **The registry has the attacker's rules the checker and the source cases build nodes of**:
 `fr` and `isend` (for an `Fr` and an `In` premise, `exploitPremises`), `irecv` (the first step of
