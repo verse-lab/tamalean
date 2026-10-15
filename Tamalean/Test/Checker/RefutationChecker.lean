@@ -183,8 +183,8 @@ example (t : Sig.GTerm) :
 
 example :
     checkCloser
-      [.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
-       .ruleAt (AttackerRules.genFresh Sig) ⟨0⟩]
+      (Ctx.expand [.node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
+        .node ⟨0⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
   rfl
 
@@ -198,9 +198,9 @@ example (f : Sig.FunSym) :
 
 example :
     checkCloser
-      [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
-       .ruleAt (AttackerRules.pub Sig) ⟨0⟩,
-       .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩]
+      (Ctx.expand [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
+        .node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
+        .node ⟨1⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
   rfl
 

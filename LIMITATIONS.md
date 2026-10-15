@@ -1534,13 +1534,7 @@ Currently supported:
   others through their facts (`producer`);
 - merging two instances of a rule the context identifies as one step: two
   recorded conclusions (`conclusionEq`), and the two nodes parameter by
-  parameter (`nodeEq`), as Tamarin unifies two instances position by position.
-  For steps recorded loosely, as in a context written by hand, `instanceEq`
-  equates, fact by fact, the premises, the actions and the conclusions recorded
-  at two slots of one step; a context records that a fact is a premise, an
-  action or a conclusion of a step, not which one, so `instanceEq` equates two
-  of them only when the rule has a single pattern that either can be an
-  instance of;
+  parameter (`nodeEq`), as Tamarin unifies two instances position by position;
 - the case split of a negated ordering `¬(#a < #b)` into `#a = #b` and
   `#b < #a` (`splitNotBefore`, Tamarin's `S_{¬,⋖}`);
 - case splits on whether two metavariables are equal modulo the equational
@@ -2156,10 +2150,9 @@ Limitations:
     `s = h(h(x))` on MinimalPSK is not proved within the default fuel, and the
     same lemma on a one-rule model is;
   - an action observed at a step that is none of the actions its rule instance
-    brought: it is equated with the one action of the instance it can be
-    (`instanceEq`), or it is solved at the step (`solveAction`): at a node, a
-    case per action of the node, with the equations of the arguments, as Tamarin
-    unifies such an action with an action of the node's instance;
+    brought: it is solved at the step (`solveAction`), a case per action of the
+    node, with the equations of the arguments, as Tamarin unifies such an action
+    with an action of the node's instance;
   - a negated ordering `¬(#i < #j)` the context leaves open is split
     (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
     is inserted;
@@ -2265,16 +2258,6 @@ Limitations:
   sides, and the occurs check closes the result); and an action a step cannot
   have logged. What still has neither a closer nor a move that ends (the
   solved check's failing condition in brackets):
-  - two instances of one rule at one step that differ in a parameter which
-    occurs only in premises, actions or conclusions the rule has two patterns
-    for that no clash tells apart, recorded loosely: a merge fact by fact
-    keeps them two. The search merges two nodes parameter by parameter
-    (`nodeEq`), and the reductions add every step as a node
-    (`Tamalean/Test/Search/SolvedCheck.lean`: a rule with two `In` premises,
-    whose attack `certify` prints). The solved check reads the leaf as it is:
-    where two instances are not equated parameter by parameter, the leaf is
-    not solved (classes and instances); a leaf of the scope records no step
-    loosely;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);
@@ -2436,7 +2419,7 @@ fails.
 | `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path |
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
-| `foreignAction` | a move: `instanceEq` or `solveAction` |
+| `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
 | `negatedLogged` | a move or a closer, at a slot without a step |
 | `unexplainedKD` | a move for a `KD` in a state: the search proposes no chase of it |

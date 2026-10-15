@@ -70,13 +70,9 @@ closer does (`leafCloses`), so no report shows a leaf with a contradiction the c
 recognizes.  Among those: a cycle among its orderings through its slot equalities
 (`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
 two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
-that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf can
-still be contradictory in a way no closer recognizes and no move leads away from: two instances
-of one rule at one step that cannot agree in a parameter of two premises no clash tells apart
-(`instanceEq` equates neither).  The check rejects such a leaf, and the report says that the
-search is stuck there.  Two nodes of one step the search equates parameter by parameter
-(`nodeEq`), and the check reads the leaf as it is: two instances whose parameters are equal, or
-equal modulo the theory, are one.
+that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  Two nodes
+of one step the search equates parameter by parameter (`nodeEq`), and the check reads the leaf
+as it is: two instances whose parameters are equal, or equal modulo the theory, are one.
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a source case without a derivation, a chain that
@@ -367,16 +363,15 @@ display only: nothing is proved about it, and it decides no move. -/
 search would try them; none for a failure a closer answers, or nothing does. -/
 def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .equations (.equation l r) => [.decomposeTermEq l r, .variants l r, .variants r l]
-  | .graph (.twoInstances _ s t) =>
-      if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
+  | .graph (.twoInstances _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.notBefore i j) => [.splitNotBefore i j]
   | .goal (.premise (.unsupplied F s)) =>
       (match openPosition? ctx F s with
         | some l => [Reduction.solvePremise s l]
         | none => []) ++ [.producerAt F s, .producer F]
   | .goal (.premise (.freshTwice n s t)) =>
-      [.freshUnique n] ++ (if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s])
-  | .goal (.action (.foreignAction A s)) => [.instanceEq s s, .solveAction s A]
+      [.freshUnique n] ++ (if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s])
+  | .goal (.action (.foreignAction A s)) => [.solveAction s A]
   | .goal (.action (.actionWithoutStep A s)) => [.solveAction s A]
   | .goal (.attacker (.unexplained F s)) =>
       let logged := match F with
@@ -565,7 +560,7 @@ it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
     | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
-    | .conclusionEq .. | .instanceEq .. | .nodeEq .. =>
+    | .conclusionEq .. | .nodeEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"

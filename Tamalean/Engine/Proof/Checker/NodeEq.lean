@@ -16,9 +16,9 @@ and compares every node at `s` with every node at `t` (every two nodes at `s`, w
 * otherwise there is one case, which adds, for every pair, the equation of their patterns at each
   parameter where the two differ (`Node.paramEquations`).
 
-Unlike the merge of loose records (`instanceEq`), which equates two facts only when the rule has
-a single pattern either can be an instance of, this is complete: a node names its parameters, so
-there is nothing to match.  It is sound on every trace (`nodeEq_sound`, in `NodeEqSound.lean`).
+It is complete: a node names its parameters, so there is nothing to match; the facts of the two
+steps' loose records would be one only where the rule has a single pattern either can be an
+instance of.  It is sound on every trace (`nodeEq_sound`, in `NodeEqSound.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker

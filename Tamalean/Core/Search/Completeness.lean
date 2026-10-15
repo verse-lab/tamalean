@@ -838,7 +838,7 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     leafFailure registry refs D lemmas l = .ok (some (.graph (.twoRules R R' s t))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **two instances of one rule at one step whose parameters are not
-  all `equated` have a move**: the eager `nodeEq` (`instanceEqMoves`, before any other move),
+  all `equated` have a move**: the eager `nodeEq` (`nodeEqMoves`, before any other move),
   parameter by parameter, which `equated` reads as the check does.  No model is known where it
   fails.  Discharged by a proof that the collision tier proposes `nodeEq` wherever the
   instances differ, with progress. -/
@@ -888,8 +888,8 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.freshTwice n s t)))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
-  has a move**: `instanceEq s s` or `solveAction` (`stepActionMoves`, tried where nothing else
-  is accepted).  No model is known in the scope where it fails.  Discharged by the moves'
+  has a move**: `solveAction` at its slot (`stepActionMoves`, tried where nothing else is
+  accepted).  No model is known in the scope where it fails.  Discharged by the moves'
   acceptance with progress. -/
   foreignAction : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →

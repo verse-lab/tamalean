@@ -7,7 +7,7 @@ import Tamalean.Test.Reuse.Lemmas
 
 A leaf of a failed search is a candidate attack, and `certify` builds a trace from it.  A leaf
 can lack what a trace needs: then it is neither closed nor a trace.  The search equates two
-rule instances of one step eagerly (`Search.instanceEqMoves`), and has four moves that it
+rule instances of one step eagerly (`Search.nodeEqMoves`), and has four moves that it
 tries only where no other move is accepted (`Search.completionMoves`).  This file has, for
 each, a lemma on a small model whose search needs it, and the move on a small context:
 
@@ -179,26 +179,29 @@ example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j
   rstep (.solveAction ⟨1⟩ (.ProtoAction .Used [.metaVar ⟨0⟩]))
   chase St 2
 
-/-! On a small context: two `Use` steps consume `St(?0)`, and one `Start`, ordered before
-`#1`, concludes it.  More steps consume the fact than conclude it, so its occurrences have no
-supplier, the one without a producer before it first.  `producerAt` is proposed for a pattern
-the path has chased (the frontmost occurrence of one it has not is `producer`'s), and a second
-`Start` supplies both. -/
+/-! On a small context: two steps consume `St(?0)`, at `#0` and at `#1`, and one `Start`,
+ordered before `#1`, concludes it.  More steps consume the fact than conclude it, so its
+occurrences have no supplier, the one without a producer before it first.  `producerAt` is
+proposed for a pattern the path has chased (the frontmost occurrence of one it has not is
+`producer`'s), and a second `Start` supplies both. -/
 
 private abbrev S := protocolSig
 private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
+/-- A `Start` step at `#2`, a node, which concludes `St(?0)`, and `St(?0)` consumed at `#1` and
+at `#0`: in the state there, and a premise of the step there. -/
 private def twoUses : Ctx S :=
-  [Constraint.ltIdx ⟨2⟩ ⟨1⟩, .ruleAt Start ⟨2⟩, .conclusionAt (st 0) ⟨2⟩,
-   .ruleAt Use ⟨1⟩, .factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
-   .ruleAt Use ⟨0⟩, .factInState (st 0) ⟨0⟩, .premiseAt (st 0) ⟨0⟩]
+  [Constraint.ltIdx ⟨2⟩ ⟨1⟩, .node ⟨2⟩ ⟨Start, [mv 1, mv 0]⟩,
+   .factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
+   .factInState (st 0) ⟨0⟩, .premiseAt (st 0) ⟨0⟩]
 
 #guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨0⟩), (st 0, ⟨1⟩)]
 #guard (producerAtMoves registry [] twoUses { chased := [st 0] }).map reductionTag ==
   ["producerAt", "producerAt"]
 #guard (producerAtMoves registry [] twoUses {}).isEmpty
 #guard (unsuppliedOccurrences registry
-  (.conclusionAt (st 0) ⟨3⟩ :: .ruleAt Start ⟨3⟩ :: twoUses)).isEmpty
+  (.node ⟨3⟩ ⟨Start, [mv 2, mv 0]⟩ :: twoUses)).isEmpty
 
 /-! An occurrence is chased once per path.  The path's bookkeeping records the occurrence each
 chase takes (`Memo.chasedAt`): `producer` the frontmost, `#1` here, and `producerAt` the one it
@@ -270,19 +273,23 @@ attack trace (4 steps; ~n is a fresh name, $c a public name):
 example : tamarinProperty All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j := by
   certify
 
-/-! On a small context: `¬(#0 < #1)` between an `RA` step and an `RB` step is undecided, and the
-split is the one move; its case `#0 = #1` closes at once (two rules at one step), so one case
-is left.  With `#1 < #0` the negated ordering is decided, and there is no move.  The split is
-a proof step: it costs fuel. -/
+/-! On a small context: `¬(#0 < #1)` between an `RA` step and an `RB` step, nodes whose `Fr`
+premises their `fr` steps supply, is undecided, and the split is the one move; its case
+`#0 = #1` closes at once (two rules at one step), so one case is left.  With `#1 < #0` the
+negated ordering is decided, and there is no move.  The split is a proof step: it costs
+fuel. -/
 
 private abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The tags of the moves the search accepts at `ctx`, with the number of cases each leaves. -/
 private def accepted (ctx : Ctx S) : List (String × Nat) :=
   (acceptedMoves registry [] {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
 
 private def unordered : Ctx S :=
-  [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .ruleAt RB ⟨1⟩, .ruleAt RA ⟨0⟩]
+  [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .node ⟨1⟩ ⟨RB, [mv 1]⟩, .node ⟨0⟩ ⟨RA, [mv 0]⟩,
+   .node ⟨3⟩ ⟨AttackerRules.fr S, [mv 1]⟩, .edge ⟨3⟩ 0 ⟨1⟩ 0,
+   .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
 
 #guard accepted unordered == [("splitNotBefore", 1)]
 #guard accepted (Constraint.ltIdx ⟨1⟩ ⟨0⟩ :: unordered) == []
@@ -345,7 +352,7 @@ private def twoInstances : Ctx S :=
 #guard identifiedInstances (step twoInstances) == [(⟨0⟩, ⟨1⟩)]
 #guard accepted (step twoInstances) == [("nodeEq", 1)]
 #guard (step (step twoInstances)).contains (Constraint.eqTerm (mv 1) (mv 2))
-#guard (instanceEqMoves registry (step (step twoInstances))).isEmpty
+#guard (nodeEqMoves registry (step (step twoInstances))).isEmpty
 #guard ({} : Memo S).freeStep registry (step twoInstances) (.nodeEq ⟨0⟩ ⟨1⟩)
 
 end Tamalean.Test.Search.LeafMoves.Quiet
@@ -380,20 +387,21 @@ private def responder : Ctx S := matchedRuleBody b2Send [] 100 ⟨0⟩
 #guard ownActions responder ==
   b2Send.rule.actions.map fun ap => (ap.subst (Bindings.toSubstOffset [] 100), ⟨0⟩)
 
-/-- The tags of the two lists of `stepActionMoves`: the equations, and the origins. -/
-private def stepTags (ctx : Ctx S) : List String × List String :=
-  let (equations, origins) := stepActionMoves registry ctx
-  (equations.map reductionTag, origins.map reductionTag)
+/-- The tags of `stepActionMoves`. -/
+private def stepTags (ctx : Ctx S) : List String :=
+  (stepActionMoves registry ctx).map reductionTag
 
-/-! An action of the instance has no move.  `Honest(?9)`, observed at the step, is none of its
-actions: the rule logs `Honest` twice, so it is solved at the step (`solveAction`, a case per
-action of the node).  `Secret(?7, ?8, ?9)` can only be the one `Secret` the instance logs, and is
-equated with it. -/
-#guard stepTags responder == ([], [])
-#guard stepTags (.observed (.ProtoAction .Honest [mv 9]) ⟨0⟩ :: responder) ==
-  ([], ["solveAction"])
+/-! An action of the instance has no move.  `Honest(?9)` and `Secret(?7, ?8, ?9)`, observed at
+the step, are none of its actions, and are solved at the step (`solveAction`): a case per action
+of the node that each can be, two for `Honest`, which the rule logs twice, one for `Secret`,
+with the equations of the arguments. -/
+#guard stepTags responder == []
+#guard stepTags (.observed (.ProtoAction .Honest [mv 9]) ⟨0⟩ :: responder) == ["solveAction"]
 #guard stepTags (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ :: responder) ==
-  (["instanceEq"], ["solveAction"])
+  ["solveAction"]
+#guard (checkReduction registry [] (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ ::
+  responder) (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 7, mv 8, mv 9]))).map List.length ==
+  some 1
 
 end Tamalean.Test.Search.LeafMoves.Minimal
 

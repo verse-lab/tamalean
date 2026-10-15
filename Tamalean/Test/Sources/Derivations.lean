@@ -96,14 +96,15 @@ private def runsTo (pre : List (StepD S)) (steps : Option (List (StepD S)))
       | none => false
   | none => false
 
-/-- A context in which `?2` is the nonce `i1Send` generates, with the queried fact. -/
+/-- A context in which `?2` is the nonce of a node of `i1Send`, with the queried fact, as a source
+reads it (`Ctx.sourceView`). -/
 private def nonceCtx (F : GFactPattern S) : Ctx S :=
-  [.frPremise (mv 2) ⟨3⟩, .ruleAt i1Send ⟨3⟩,
-   .premiseAt (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]) ⟨3⟩, .factInState F ⟨4⟩]
+  Ctx.sourceView [.node ⟨3⟩ ⟨i1Send, [mv 0, mv 5, mv 1, mv 7, mv 2]⟩, .factInState F ⟨4⟩]
 
-/-- A context in which `?7` is the key `registerPsk` generates, with the queried fact. -/
+/-- A context in which `?7` is the key of a node of `registerPsk`, with the queried fact, as a
+source reads it. -/
 private def pskCtx (F : GFactPattern S) : Ctx S :=
-  [.frPremise (mv 7) ⟨5⟩, .ruleAt registerPsk ⟨5⟩, .factInState F ⟨6⟩]
+  Ctx.sourceView [.node ⟨5⟩ ⟨registerPsk, [mv 7, mv 20, mv 21]⟩, .factInState F ⟨6⟩]
 
 /-! ## The atomic `KU` and `KD` of an honest fresh name
 

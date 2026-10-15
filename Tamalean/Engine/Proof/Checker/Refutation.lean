@@ -264,15 +264,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   say.  Tamarin solves every premise of every node as a goal of its own (`PremiseG`,
   `solvePremise` in `Theory/Constraint/Solver/Goals.hs`). -/
   | producerAt (F : GFactPattern Sig) (slot : TimeMetaId)
-  /-- **Two instances of one rule at one step**: the slots `s` and `t` are one time point of the
-  context (`s = t`, or its `#a = #b` atoms identify them), and the step there fires the rule the
-  context records at one of them.  A step fires one instance of its rule, so a premise recorded
-  at `s` and one recorded at `t` that can only be instances of one and the same premise pattern
-  of the rule are one fact, and likewise two actions and two conclusions: adds the equations of
-  their arguments.  Tamarin unifies the rule instances of two nodes it merges (`setNodes`,
-  `solveRuleEqs` in `Theory/Constraint/Solver/Reduction.hs`): their premises, their actions and
-  their conclusions, position by position. -/
-  | instanceEq (s t : TimeMetaId)
   /-- **Case split on a negated ordering** `¬(#i < #j)` of the context: `#i = #j`, or `#j < #i`.
   Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
   negated atom by the disjunction of the two. -/

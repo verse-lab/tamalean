@@ -553,7 +553,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kdBeforeKu) #[sc.sig, ← patE sc t, timeE i, timeE j]
   | .producerAt F slot => do
       return mkAppN (mkConst ``Reduction.producerAt) #[sc.sig, ← factE sc F, timeE slot]
-  | .instanceEq s t => return mkAppN (mkConst ``Reduction.instanceEq) #[sc.sig, timeE s, timeE t]
   | .splitNotBefore i j =>
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
   | .chainStep s k t l =>

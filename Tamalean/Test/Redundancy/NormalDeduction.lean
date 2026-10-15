@@ -309,8 +309,7 @@ private def kuAt (f : Fun) (inst : List S.GTermPattern) (s : TimeMetaId)
 closes `d_mult_1` too. -/
 example : closing (dAt .exp 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
     closing (dAt .mult 0 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule"] ∧
-    closing (dAt .mult 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] ∧
-    closing [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨1⟩] = ["kdUnadmittedRule"] := by
+    closing (dAt .mult 1 [mv 0, mv 1] ⟨1⟩) = ["kdUnadmittedRule", "kdSecondArgument"] := by
   decide +kernel
 
 /-- **Not the rules that have admitted instances**: `d_exp_0` and `d_inv_0` on arguments of

@@ -220,9 +220,8 @@ edge from the step that supplies it; two edges into one premise, or out of one
 linear conclusion, made one), `solveAction` (an action solved at its slot: by the
 rules that can log it, or by a source table's entry where one applies, or, at a node, by the node's actions; Tamarin's `solveAction`),
 `splitEq`/`splitAtoms` (case splits on equality
-modulo the theory), `conclusionEq`/`nodeEq`/`instanceEq` (two rule instances
-that are one step: their conclusions; two nodes, parameter by parameter; and, for
-steps recorded loosely, fact by fact their premises, actions and conclusions), `splitNotBefore` (the case split of a negated ordering),
+modulo the theory), `conclusionEq`/`nodeEq` (two rule instances
+that are one step: their conclusions; two nodes, parameter by parameter), `splitNotBefore` (the case split of a negated ordering),
 `instantiate` (a seeded lemma's, or any context universal's, leading
 universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
 knowledge between facts and actions), `stepActionEq`,

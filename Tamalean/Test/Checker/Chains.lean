@@ -813,7 +813,7 @@ def secretPlan : Plan S :=
       .reduce (.chainStep ⟨10⟩ 0 ⟨6⟩ 0) [
       .reduce (.splitEq ⟨7⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) [
-      .reduce (.instanceEq ⟨0⟩ ⟨8⟩) [
+      .reduce (.nodeEq ⟨0⟩ ⟨8⟩) [
       .reduce (.decomposeTermEq (mv 4) (mv 9)) [
       .reduce (.rewriteFact (.KU (mv 11)) (mv 11) (mv 5)) [
       .reduce (.producer (.KU (mv 5))) [
@@ -827,7 +827,7 @@ def secretPlan : Plan S :=
           .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [
           .reduce (.splitEq ⟨12⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) [
-          .reduce (.instanceEq ⟨4⟩ ⟨17⟩) [
+          .reduce (.nodeEq ⟨4⟩ ⟨17⟩) [
           .close .contra]]]]],
           -- `Send`
           .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [

@@ -117,30 +117,30 @@ A negated equality of two slots of one class is not a condition: the leaf closer
 
 /-- Two rules at two slots that a third identifies: the closer for two rules at one step reads
 one equality, and does not close this. -/
-private def twoRules : Ctx S := [.ruleAt registerPsk ⟨0⟩, .ruleAt revealPsk ⟨1⟩, eqI 0 2, eqI 1 2]
+private def twoRules : Ctx S :=
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, .node ⟨1⟩ ⟨revealPsk, [mv 3, mv 4]⟩, eqI 0 2,
+   eqI 1 2]
 
 #guard failure twoRules matches some (.graph (.twoRules ..))
 #guard !leafCloses registry twoRules
 
 /-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
 and `b`: the two instances cannot agree in their second parameter. -/
-private def twoInstances : Certificate S :=
-  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, constP "a", mv 2]⟩,
-      ⟨⟨0⟩, registerPsk, [mv 0, constP "b", mv 2]⟩] }
+private def twoInstances : Ctx S :=
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, constP "a", mv 2]⟩,
+   .node ⟨0⟩ ⟨registerPsk, [mv 0, constP "b", mv 2]⟩]
 
-#guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] twoInstances matches
-  some (.graph (.twoInstances ..))
+#guard failure twoInstances matches some (.graph (.twoInstances ..))
 
 /-- The same for two agents the leaf leaves open: the check reads the leaf as it is, and two
 instances whose parameters are not `equated` are two, which `nodeEq` would make one. -/
-private def oneInstance : Certificate S :=
-  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨0⟩, registerPsk, [mv 0, mv 3, mv 2]⟩] }
+private def oneInstance : Ctx S :=
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, .node ⟨0⟩ ⟨registerPsk, [mv 0, mv 3, mv 2]⟩]
 
-#guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
-  some (.graph (.twoInstances ..))
+#guard failure oneInstance matches some (.graph (.twoInstances ..))
 -- with the leaf's equation between the two agents, they are one
-#guard !(failure [Constraint.eqTerm (mv 1) (mv 3), .ruleAt registerPsk ⟨0⟩,
-  .ruleAt registerPsk ⟨0⟩] oneInstance matches some (.graph (.twoInstances ..)))
+#guard !(failure (Constraint.eqTerm (mv 1) (mv 3) :: oneInstance) matches
+  some (.graph (.twoInstances ..)))
 
 /-! ### The layout
 
@@ -1022,11 +1022,9 @@ end Tamalean.Test.Search.SolvedCheck.Vault
 /-! ## Two instances of one rule at one step
 
 A rule with two premises of one shape.  The negated lemma has `Act(n)` at two time points and
-their equality: two instances of `R` at one step.  A context records that a fact is a premise of
-a step, not which one, so a merge fact by fact (`instanceEq`) would equate neither `In` of one
-instance with an `In` of the other (the rule has two patterns either can be an instance of).
-The steps are nodes, which the search merges parameter by parameter (`nodeEq`), as Tamarin
-unifies them position by position.  The leaf is solved, and `certify` prints the attack. -/
+their equality: two instances of `R` at one step.  Either `In` premise of one instance could be
+an instance of either `In` pattern of the other; the steps are nodes, which the search merges
+parameter by parameter (`nodeEq`), as Tamarin unifies them position by position.  The leaf is solved, and `certify` prints the attack. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 

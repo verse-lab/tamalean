@@ -277,12 +277,12 @@ def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
   n.params.getD m.val (.metaVar m)
 
 /-- **A leaf as the conditions read it**, computed once: its definitions, the classes of its
-slots, its steps (the class, the rule, the slot and the instance of each `ruleAt`), and the
+slots, its steps (the class, the rule, the slot and the instance of each node), and the
 variables it sorts. -/
 structure View (Sig : GProtocolSignature) where
   defs : List (TermMetaId × Sig.GTermPattern)
   cls : List (Nat × Nat)
-  steps : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × Option (Node Sig))
+  steps : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig)
   /-- The metavariables the context sorts fresh, after its definitions. -/
   fresh : List TermMetaId
   /-- The metavariables the context sorts public, after its definitions. -/
@@ -290,16 +290,10 @@ structure View (Sig : GProtocolSignature) where
 
 namespace View
 
-/-- The instances of the steps a context names.  A context that names a rule twice at one
-slot has two instances of it there: the `k`-th oldest `ruleAt` of a rule at a slot has the
-`k`-th instance the certificate records for them (it has the context's nodes oldest first), and
-where the certificate has none, the instance of `nodeAt`. -/
-def instances (ctx : Ctx Sig) (cert : Certificate Sig) :
-    List (GLawfulProtocolRule Sig × TimeMetaId × Option (Node Sig)) :=
-  ((ruledSlots ctx).reverse.foldl (fun acc (lr, s) =>
-    let k := acc.countP fun (lr', s', _) => s' == s && decide (lr' = lr)
-    let recorded := cert.nodes.filter fun n => n.slot == s && decide (n.rule = lr)
-    acc ++ [(lr, s, recorded[k]?.orElse fun _ => nodeAt ctx cert lr s)]) []).reverse
+/-- The steps of a context with their instances: its nodes', in the order the context records
+them (the certificate has them oldest first, `Certificate.withNodes`). -/
+def instances (cert : Certificate Sig) : List (GLawfulProtocolRule Sig × TimeMetaId × Node Sig) :=
+  cert.nodes.reverse.map fun n => (n.rule, n.slot, n)
 
 /-- The view of a context with its certificate. -/
 def of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) : View Sig :=
@@ -307,7 +301,7 @@ def of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
   let n := defs.length + 1
   let cls := slotClasses ctx
   { defs, cls
-    steps := (instances ctx cert).map fun (lr, s, n) => (classRep cls s.val, lr, s, n)
+    steps := (instances cert).map fun (lr, s, n) => (classRep cls s.val, lr, s, n)
     fresh := freshMetasR defs n ctx
     pub := publicVars defs n ctx }
 
@@ -328,19 +322,18 @@ def rep (s : TimeMetaId) : Nat := classRep v.cls s.val
 
 /-- The step of the class of `#s`: its first, with its instance. -/
 def stepAt (s : TimeMetaId) : Option (GLawfulProtocolRule Sig × Node Sig) :=
-  (v.steps.find? fun x => x.1 == v.rep s).bind fun (_, R, _, n) => n.map (R, ·)
+  (v.steps.find? fun x => x.1 == v.rep s).map fun (_, R, _, n) => (R, n)
 
-/-- The steps of the class of `#s` that have an instance, each with it: one rule instance up to
-the theory, where the condition on classes and instances holds (`sameInstance`). -/
+/-- The steps of the class of `#s`, each with its instance: one rule instance up to the theory,
+where the condition on classes and instances holds (`sameInstance`). -/
 def stepsAt (s : TimeMetaId) : List (GLawfulProtocolRule Sig × Node Sig) :=
-  v.steps.filterMap fun (r, R, _, n) => if r == v.rep s then n.map (R, ·) else none
+  v.steps.filterMap fun (r, R, _, n) => if r == v.rep s then some (R, n) else none
 
 /-- One step for each class that has one: its first, with its slot and its instance. -/
 def distinctSteps : List (TimeMetaId × GLawfulProtocolRule Sig × Node Sig) :=
   (v.steps.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × Node Sig)) x =>
     match x with
-    | (r, R, s, some n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]
-    | _ => acc) []).map (·.2)
+    | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) []).map (·.2)
 
 /-- The premises of an instance, after the definitions. -/
 def premises (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GFactPattern Sig) :=
@@ -432,10 +425,8 @@ def classFailure (registry : GRuleRegistry Sig) (v : View Sig) : Option (Failure
   ((unorderedPairs v.steps).findSome? fun ((r₁, R₁, s₁, n₁), (r₂, R₂, s₂, n₂)) =>
     if r₁ != r₂ then none
     else if R₁ ≠ R₂ then some (GraphFailure.twoRules R₁ R₂ s₁ s₂)
-    else match n₁, n₂ with
-      | some a, some b =>
-          if sameInstance registry v R₁ a b then none else some (.twoInstances R₁ s₁ s₂)
-      | _, _ => none).map .graph
+    else if sameInstance registry v R₁ n₁ n₂ then none
+    else some (.twoInstances R₁ s₁ s₂)).map .graph
 
 /-! ## The layout -/
 

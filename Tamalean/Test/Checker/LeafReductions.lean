@@ -12,8 +12,6 @@ where it must refuse.
 
 * `producerAt`: the producer of a fact at a named slot, where `producer` takes the frontmost
   occurrence of the fact;
-* `instanceEq`: two instances of one rule at one step, equated fact by fact, where the rule has
-  one pattern for the two facts, and not where it has two;
 * `splitNotBefore`: the case split of a negated ordering;
 * `decomposeTermEq` on an equation one side of which is no application as recorded: it is read
   after the context's definitions are substituted.
@@ -193,79 +191,6 @@ example : (checkReduction freeReg []
 
 end Resolved
 
-/-! ## Two instances of one rule at one step -/
-
-section InstanceEq
-
-open Tamalean.Examples.Minimal.MinimalPSK
-
-private abbrev S := protocolSig
-private def m (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-
-private def register (a b k : Nat) : GActionPattern S := .ProtoAction .Register [m a, m b, m k]
-private def psk (a b k : Nat) : GFactPattern S := .ProtoFact .Psk [m a, m b, m k]
-private def honest (a : Nat) : GActionPattern S := .ProtoAction .Honest [m a]
-private def stR1 (r sid i k n : Nat) : GFactPattern S :=
-  .ProtoFact .St_R_1 [m r, m sid, m i, m k, m n]
-
-/-- Two `registerPsk` steps that take one fresh name, identified (`#4 = #10`): what an instance
-gives at each slot.  The rule has one premise, one action and one conclusion. -/
-def twoRegistrations : Ctx S :=
-  [Constraint.eqIdx ⟨4⟩ ⟨10⟩,
-   .ruleAt registerPsk ⟨10⟩, .observed (register 7 5 3) ⟨10⟩, .frPremise (m 3) ⟨10⟩,
-   .conclusionAt (psk 7 5 3) ⟨10⟩,
-   .ruleAt registerPsk ⟨4⟩, .observed (register 0 2 3) ⟨4⟩, .frPremise (m 3) ⟨4⟩,
-   .conclusionAt (psk 0 2 3) ⟨4⟩]
-
-/-- The two actions are one, and the two conclusions: the agents of the two instances are
-equated, each equation once. -/
-example : checkReduction registry [] twoRegistrations (.instanceEq ⟨4⟩ ⟨10⟩) =
-    some [[Constraint.eqTerm (m 0) (m 7), Constraint.eqTerm (m 2) (m 5)] ++ twoRegistrations] := by
-  decide +kernel
-
-/-- It is refused for two slots the context does not identify, and at a step without a rule. -/
-example : checkReduction registry [] twoRegistrations.tail (.instanceEq ⟨4⟩ ⟨10⟩) = none := by
-  decide +kernel
-
-example : checkReduction registry []
-    [Constraint.eqIdx ⟨4⟩ ⟨10⟩, .observed (register 7 5 3) ⟨10⟩, .observed (register 0 2 3) ⟨4⟩]
-    (.instanceEq ⟨4⟩ ⟨10⟩) = none := by decide +kernel
-
-/-- The slots may be identified through several equations, and a rule at one of them is
-enough: the action observed at `#12` is the step's. -/
-example : checkReduction registry []
-      [Constraint.eqIdx ⟨10⟩ ⟨12⟩, Constraint.eqIdx ⟨4⟩ ⟨10⟩,
-       .observed (register 7 5 3) ⟨12⟩, .ruleAt registerPsk ⟨4⟩, .observed (register 0 2 3) ⟨4⟩]
-      (.instanceEq ⟨4⟩ ⟨12⟩) =
-    some [[Constraint.eqTerm (m 0) (m 7), Constraint.eqTerm (m 2) (m 5),
-      Constraint.eqIdx ⟨10⟩ ⟨12⟩, Constraint.eqIdx ⟨4⟩ ⟨10⟩,
-      .observed (register 7 5 3) ⟨12⟩, .ruleAt registerPsk ⟨4⟩,
-      .observed (register 0 2 3) ⟨4⟩]] := by decide +kernel
-
-/-- **A rule with two patterns for one fact.**  `b2Send` logs `Honest(R)` and `Honest(I)`.  Of
-two instances at one slot, `Honest(?1)` of the first may be the `Honest(R)` or the `Honest(I)` of
-the step, and so may `Honest(?11)` of the second: the context records that each is an action of
-the step, not which.  No equation is added between them. -/
-def twoResponders : Ctx S :=
-  [.ruleAt b2Send ⟨0⟩, .observed (honest 11) ⟨0⟩, .observed (honest 12) ⟨0⟩,
-   .ruleAt b2Send ⟨0⟩, .observed (honest 1) ⟨0⟩, .observed (honest 2) ⟨0⟩]
-
-example : checkReduction registry [] twoResponders (.instanceEq ⟨0⟩ ⟨0⟩) =
-    some [twoResponders] := by decide +kernel
-
-/-- The premise `St_R_1` is the rule's one premise, and it has every parameter: with it
-recorded, the two instances are equated through it. -/
-example : checkReduction registry []
-      (.premiseAt (stR1 11 13 12 14 15) ⟨0⟩ :: .premiseAt (stR1 1 3 2 4 5) ⟨0⟩ :: twoResponders)
-      (.instanceEq ⟨0⟩ ⟨0⟩) =
-    some [[Constraint.eqTerm (m 11) (m 1), Constraint.eqTerm (m 13) (m 3),
-      Constraint.eqTerm (m 12) (m 2), Constraint.eqTerm (m 14) (m 4),
-      Constraint.eqTerm (m 15) (m 5)] ++
-      (.premiseAt (stR1 11 13 12 14 15) ⟨0⟩ :: .premiseAt (stR1 1 3 2 4 5) ⟨0⟩ ::
-        twoResponders)] := by decide +kernel
-
-end InstanceEq
-
 /-! ## Axioms
 
 The soundness of the reductions above, and of the two checkers that dispatch to them. -/
@@ -275,12 +200,6 @@ info: 'Tamalean.Core.Refutation.Checker.producerAt_sound' depends on axioms: [pr
 -/
 #guard_msgs in
 #print axioms producerAt_sound
-
-/--
-info: 'Tamalean.Core.Refutation.Checker.instanceEq_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms instanceEq_sound
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.splitNotBefore_sound' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -188,8 +188,7 @@ example : sortedClash registry pubCase.expand = true ∧
 
 /-- The `coerce` branch, `KD(h('c'))` in the state before it. -/
 private def coerceCtx : Ctx S :=
-  [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .observed (.KU hcPat) ⟨0⟩,
-    .factInState (.KD hcPat) ⟨0⟩, .premiseAt (.KD hcPat) ⟨0⟩] ++ goalCtx
+  [.node ⟨0⟩ ⟨AttackerRules.coerce S, [hcPat]⟩, .observed (.KU hcPat) ⟨0⟩] ++ goalCtx
 
 /-- Over every trace no closer of the search closes it… -/
 example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide

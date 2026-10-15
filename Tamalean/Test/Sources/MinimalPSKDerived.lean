@@ -99,17 +99,15 @@ In the contexts a refutation reaches, the nonce query gets the received case and
 cipher-extraction case; the registered psk collapses to the received case alone (the freshness
 gate at work). -/
 
-/-- A context at a nonce-`KD` node: `Fr(?2)` consumed at slot 3 by `i1Send`,
-whose `setupI` premise view is recorded. -/
+/-- A context at a nonce-`KD` node: `Fr(?2)` consumed at slot 3 by a node of `i1Send`, with its
+`setupI` premise, as a source reads it (`Ctx.sourceView`). -/
 private def nonceKDCtx : Ctx protocolSig :=
-  [.frPremise (mv 2) ⟨3⟩, .ruleAt i1Send ⟨3⟩,
-   .premiseAt (.ProtoFact .Setup_I [mv 0, mv 5, mv 1, mv 7]) ⟨3⟩,
-   .factInState (.KD (mv 2)) ⟨4⟩]
+  Ctx.sourceView [.node ⟨3⟩ ⟨i1Send, [mv 0, mv 5, mv 1, mv 7, mv 2]⟩,
+    .factInState (.KD (mv 2)) ⟨4⟩]
 
-/-- A psk-`KD` node: `Fr(?7)` consumed at slot 5 by `registerPsk`. -/
+/-- A psk-`KD` node: `Fr(?7)` consumed at slot 5 by a node of `registerPsk`. -/
 private def pskKDCtx : Ctx protocolSig :=
-  [.frPremise (mv 7) ⟨5⟩, .ruleAt registerPsk ⟨5⟩,
-   .factInState (.KD (mv 7)) ⟨6⟩]
+  Ctx.sourceView [.node ⟨5⟩ ⟨registerPsk, [mv 7, mv 20, mv 21]⟩, .factInState (.KD (mv 7)) ⟨6⟩]
 
 example : (freshKDCases registry axioms (mv 2) i1Send ⟨3⟩ (Supply.ofCtx nonceKDCtx)
     nonceKDCtx).map

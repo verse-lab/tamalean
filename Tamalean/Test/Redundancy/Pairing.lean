@@ -219,9 +219,8 @@ example : (.kuImplicit pairPat ⟨0⟩ : Reduction S).needsNonRedundant = true :
 
 /-! ## The forbidden pattern -/
 
-/-- A leaf naming a `coerce` step that concludes `KU(<'1', ?0>)`. -/
-private def coerceCtx : Ctx S :=
-  [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .conclusionAt (.KU pairPat) ⟨0⟩]
+/-- A leaf with a `coerce` step of `<'1', ?0>`. -/
+private def coerceCtx : Ctx S := [.node ⟨0⟩ ⟨AttackerRules.coerce S, [pairPat]⟩]
 
 /-- The search over every trace cannot close it… -/
 example : checkPlan registry [] coerceCtx (.close .contra) = false := by decide
@@ -247,11 +246,10 @@ substitution. -/
 
 private def v : S.GTermPattern := .metaVar ⟨1⟩
 
-/-- A `coerce` at `#0` with the premise `KD(?1)`, as the search records the step a logged
-`KU(?1)` came from: the rule, its action and its premise, and no conclusion. -/
+/-- A `coerce` of `?1` at `#0`, as the search records the step a logged `KU(?1)` came from: its
+node, with its action next to it. -/
 private def coerceVarCtx : Ctx S :=
-  [.ruleAt (AttackerRules.coerce S) ⟨0⟩, Constraint.observed (.KU v) ⟨0⟩,
-    .factInState (.KD v) ⟨0⟩, .premiseAt (.KD v) ⟨0⟩]
+  [.node ⟨0⟩ ⟨AttackerRules.coerce S, [v]⟩, Constraint.observed (.KU v) ⟨0⟩]
 
 /-- Nothing closes it: `?1` may be any message… -/
 example : checkPlanR registry [] criteria.checkerData coerceVarCtx (.close .contra) = false := by
@@ -272,14 +270,10 @@ example : checkPlanR registry [] criteria.checkerData
     (Constraint.eqTerm v (.func .h [.metaVar ⟨0⟩]) :: coerceVarCtx) (.close .contra) = false := by
   decide
 
-/-- The premise is read as it is recorded too, `KD(<'1', ?0>)`, and so is a conclusion `KU(?1)`
-after the definitions; without the `coerce` neither is a pattern. -/
+/-- A recorded conclusion `KU(?1)` of a `coerce` is read after the definitions too; without the
+`coerce` its premise is no pattern. -/
 example : checkPlanR registry [] criteria.checkerData
-    [.ruleAt (AttackerRules.coerce S) ⟨0⟩, .premiseAt (.KD pairPat) ⟨0⟩] (.close .contra) =
-      true := by
-  decide
-example : checkPlanR registry [] criteria.checkerData
-    [Constraint.eqTerm v pairPat, .ruleAt (AttackerRules.coerce S) ⟨0⟩,
+    [Constraint.eqTerm v pairPat, .node ⟨0⟩ ⟨AttackerRules.coerce S, [.metaVar ⟨2⟩]⟩,
       .conclusionAt (.KU v) ⟨0⟩] (.close .contra) = true := by
   decide
 example : checkPlanR registry [] criteria.checkerData

@@ -19,13 +19,12 @@ by hand.  What is checked, each by the kernel:
   no case, for two rules; refused, for slots the context does not identify and for a slot
   without a node; the same answers from the checker over non-redundant traces; and a plan of one
   `nodeEq` that refutes a context, with the theorem that it gives;
-* **what `instanceEq` cannot do**: a rule `[In(x), In(y)] --> [Got(x)]` and two of its steps at one
-  time point.  Recorded loosely, `instanceEq` equates the actions and not the second parameter,
-  since either `In` premise can be an instance of either pattern.  As nodes, `nodeEq` equates
-  both parameters;
-* **the expansion**: the loose record of a node (`Node.record`) is what the reductions recorded
-  of the same instance before nodes, but for its side conditions and actions, which stand next
-  to a node; a context of nodes the happy path realizes has its expansion
+* **two steps of one rule at one time point**: a rule `[In(x), In(y)] --> [Got(x)]` and two of
+  its steps as nodes; `nodeEq` equates both parameters, although either `In` premise of the one
+  step could be an instance of either pattern of the other;
+* **the expansion**: the loose record of a node (`Node.record`) is its rule, its premises and its
+  recorded conclusions, and its side conditions and actions stand next to a node; a context of
+  nodes the happy path realizes has its expansion
   realized, decided by the evaluator and by the theorem (`CtxRealized.expand`); a context
   without nodes is its own expansion;
 * **a leaf with nodes, in Lean's context**: `realize` states a node as `Leaf.NodeAt`, its rule and
@@ -151,14 +150,11 @@ example : checkPlan registry []
 
 end Tamalean.Test.Checker.Nodes
 
-/-! ## What `instanceEq` cannot do
+/-! ## Two steps of one rule at one time point
 
-A step of `Both` receives two messages and logs the first.  Two steps of it at one time point,
-recorded loosely (its rule, its action, each premise in the state and as a premise of the
-step), are merged by `instanceEq` only where the rule has a
-single pattern a recorded fact can be an instance of: the action, so `?0 = ?2`.  Either `In`
-premise can be an instance of either `In` pattern, so `?1` and `?3` are not equated, and no other
-reduction equates them.  The same two steps as nodes are merged parameter by parameter. -/
+A step of `Both` receives two messages and logs the first.  Two steps of it at one time point are
+merged parameter by parameter: their nodes name the parameters, although either `In` premise of
+the one could be an instance of either `In` pattern of the other. -/
 
 namespace Tamalean.Test.Checker.Nodes
 
@@ -181,23 +177,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 /-- The rule. -/
 private def both : GLawfulProtocolRule S := Both
 
-private def got (t : S.GTermPattern) : GActionPattern S := .ProtoAction .Got [t]
-
-/-- The two steps, at `#0` and `#1`, recorded loosely. -/
-private def loose : Ctx S :=
-  [.ruleAt both ⟨0⟩, Constraint.observed (got (mv 0)) ⟨0⟩,
-   .factInState (.In (mv 0)) ⟨0⟩, .premiseAt (.In (mv 0)) ⟨0⟩,
-   .factInState (.In (mv 1)) ⟨0⟩, .premiseAt (.In (mv 1)) ⟨0⟩,
-   .ruleAt both ⟨1⟩, Constraint.observed (got (mv 2)) ⟨1⟩,
-   .factInState (.In (mv 2)) ⟨1⟩, .premiseAt (.In (mv 2)) ⟨1⟩,
-   .factInState (.In (mv 3)) ⟨1⟩, .premiseAt (.In (mv 3)) ⟨1⟩,
-   Constraint.eqIdx ⟨0⟩ ⟨1⟩]
-
-/-- `instanceEq` equates the actions' arguments, and nothing about the second message. -/
-example : checkReduction registry [] loose (.instanceEq ⟨0⟩ ⟨1⟩) =
-    some [[Constraint.eqTerm (mv 0) (mv 2)] ++ loose] := by decide +kernel
-
-/-- The two steps as nodes. -/
+/-- The two steps, at `#0` and `#1`, as nodes. -/
 private def nodes : Ctx S :=
   [.node ⟨0⟩ ⟨both, [mv 0, mv 1]⟩, .node ⟨1⟩ ⟨both, [mv 2, mv 3]⟩, Constraint.eqIdx ⟨0⟩ ⟨1⟩]
 
@@ -206,8 +186,8 @@ example : checkReduction registry [] nodes (.nodeEq ⟨0⟩ ⟨1⟩) =
     some [[Constraint.eqTerm (mv 0) (mv 2), Constraint.eqTerm (mv 1) (mv 3)] ++ nodes] := by
   decide +kernel
 
-/-- The loose record of the nodes is the loose context, but for the actions, which stand next
-to a node. -/
+/-- The loose record of the nodes: their rules and their premises.  Their actions would stand
+next to them. -/
 example : Ctx.expand nodes =
     [.ruleAt both ⟨0⟩,
      .factInState (.In (mv 0)) ⟨0⟩, .premiseAt (.In (mv 0)) ⟨0⟩,
@@ -247,8 +227,8 @@ example : CtxRealized registry happyPath (Ctx.expand steps) :=
       (by decide +kernel))
 
 /-- A context without nodes is its own expansion. -/
-example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .ruleAt i1Send ⟨1⟩] : Ctx S) =
-    [Constraint.ltIdx ⟨0⟩ ⟨1⟩, .ruleAt i1Send ⟨1⟩] :=
+example : Ctx.expand ([Constraint.ltIdx ⟨0⟩ ⟨1⟩, .factInState (.Fr (mv 1)) ⟨1⟩] : Ctx S) =
+    [Constraint.ltIdx ⟨0⟩ ⟨1⟩, .factInState (.Fr (mv 1)) ⟨1⟩] :=
   Ctx.expand_eq_self (by decide)
 
 /-! ## A leaf with nodes, in Lean's context
