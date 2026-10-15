@@ -26,7 +26,9 @@ within one case are conjunctive ingredient facts, which a case may relate by ter
 The checker, rather than the refinement, turns those facts and equations into constraints.
 Consequently a refinement can expose only source facts and equations between terms -- it
 cannot inject an arbitrary property-specific consequence into a plan context.  A case may also
-name the derivation it stands for (`DerivationShape`), which no checker reads.
+name the derivation it stands for (`DerivationShape`), which no checker reads, and record the
+attacker steps of that derivation (`FactSourceCase.concluded`, `built`), which its certificate
+covers as it covers the ingredient facts.
 
 **Data and certificates.**  The search and the checker read only the data: `Sources`,
 `RefinedSources` and `SourceRefinement` are plain data, and every bundle that builds them is a
@@ -93,6 +95,25 @@ def DerivationShape.modulo : DerivationShape → Bool
   | .extractModulo _ | .extractLiftModulo _ => true
   | _ => false
 
+/-- **The terms an extraction path passes through**, from the output `o` to the position it
+reaches, both included: each element of the path selects an argument (its second component) of
+the term before.  A path that selects no argument there ends early. -/
+def pathTerms {TSig : GTermSignature} : GTermPattern TSig → List (Nat × Nat) →
+    List (GTermPattern TSig)
+  | p, [] => [p]
+  | p, (_, i) :: rest => p :: match p with
+      | .func _ args => match args[i]? with
+        | some a => pathTerms a rest
+        | none => []
+      | _ => []
+
+/-- **The attacker facts the steps of an extraction conclude**: the `KD` of every term its path
+passes through (`pathTerms`), from the output it receives (`irecv`) to the position it reaches,
+each deconstruction step's conclusion in between. -/
+def pathSteps {Sig : GProtocolSignature} (o : Sig.GTermPattern) (path : List (Nat × Nat)) :
+    List (GFactPattern Sig) :=
+  (pathTerms o path).map .KD
+
 /-- One named conjunctive fact-source case.  A list of `FactSourceCase`s is
 interpreted as an OR, while `ingredientFacts` is interpreted as an AND.  Facts
 in the same case may share term metavariables (for example
@@ -102,7 +123,19 @@ does not affect materialization or soundness.
 `equations` and `derivation` make a case say exactly when and how it yields the queried fact.
 The equations are part of the case: the checker materializes them with the facts.  The
 derivation is data no checker reads; a case without one (`none`) covers its fact without saying
-how the fact comes about, which is no error. -/
+how the fact comes about, which is no error.
+
+`concluded` and `built` record the attacker's steps of the derivation in the context.
+`concluded`: the attacker facts a step concludes before the query, each a recorded conclusion
+(`conclusionAt`) at a slot of its own; an extraction records the `KD` of every term its path
+passes through.  `built`: the step that builds the queried `KU` where the derivation names its
+rule, a construction's `ku_f`: a node at a slot of its own, the rule with its instance (the
+arguments), with its actions there (it logs `KU` of the term), before the query, as a reduction
+adds a step (`nodeBody`).  So the merges and the ordering of deconstruction before
+construction, which read recorded conclusions, logged `KU` and the rules at the slots, see them
+(`FactSourceCase.RecordsSteps`, `DerivationSound.lean`), and the step's premises are the node's.
+The search does not chase a recorded conclusion: it is no fact the case needs, but one its
+derivation makes. -/
 structure FactSourceCase (Sig : GProtocolSignature) where
   description : String
   ingredientFacts : List (GFactPattern Sig)
@@ -110,6 +143,12 @@ structure FactSourceCase (Sig : GProtocolSignature) where
   equations : List (Sig.GTermPattern × Sig.GTermPattern) := []
   /-- How the queried fact comes about from the ingredients; `none`: the case records none. -/
   derivation : Option DerivationShape := none
+  /-- Attacker facts a step concludes before the query: those the derivation concludes on its
+  way to the queried fact. -/
+  concluded : List (GFactPattern Sig) := []
+  /-- The step that builds the queried `KU`, where the derivation names its rule: the node of
+  its instance, which logs the `KU` before the query. -/
+  built : Option (Node Sig) := none
   deriving DecidableEq
 
 namespace FactSourceCase
@@ -138,12 +177,34 @@ def materializeFrom (querySlot : TimeMetaId) (nextSlot : Nat) :
       Constraint.factInState F ⟨nextSlot⟩ :: Constraint.ltIdx ⟨nextSlot⟩ querySlot ::
         materializeFrom querySlot (nextSlot + 1) rest
 
-/-- **The constraints of a case**: its equations, as term equations, and its ingredient facts at
-the slots from `nextSlot` on (`materializeFrom`). -/
+/-- The recorded conclusions of a case: each fact concluded by the step at a slot of its own
+(`conclusionAt`), from `nextSlot` on, with an `ltIdx` edge placing it before the query slot. -/
+def materializeConcluded (querySlot : TimeMetaId) (nextSlot : Nat) :
+    List (GFactPattern Sig) → Ctx Sig
+  | [] => []
+  | F :: rest =>
+      Constraint.conclusionAt F ⟨nextSlot⟩ :: Constraint.ltIdx ⟨nextSlot⟩ querySlot ::
+        materializeConcluded querySlot (nextSlot + 1) rest
+
+/-- The step a case records that builds the queried `KU`: its node at the slot `slot`, with its
+side conditions and actions (`nodeBody`), before the query slot. -/
+def materializeBuilt (querySlot : TimeMetaId) (slot : Nat) : Option (Node Sig) → Ctx Sig
+  | none => []
+  | some n => nodeBody n ⟨slot⟩ ++ [Constraint.ltIdx ⟨slot⟩ querySlot]
+
+/-- **The constraints of a case**: its equations, as term equations, its ingredient facts at
+the slots from `nextSlot` on (`materializeFrom`), its recorded conclusions at the slots after
+those (`materializeConcluded`), and its building step at the slot after those
+(`materializeBuilt`). -/
 def added (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId) (nextSlot : Nat) :
     Ctx Sig :=
   sourceCase.equations.map (fun e => Constraint.eqTerm e.1 e.2)
     ++ materializeFrom querySlot nextSlot sourceCase.ingredientFacts
+    ++ materializeConcluded querySlot (nextSlot + sourceCase.ingredientFacts.length)
+      sourceCase.concluded
+    ++ materializeBuilt querySlot
+      (nextSlot + sourceCase.ingredientFacts.length + sourceCase.concluded.length)
+      sourceCase.built
 
 /-- The case on the context `ctx`: its constraints (`added`), with the slots of its ingredient
 facts from `nextSlot` on, in front of the old context.  The checker gives the next slot of the
