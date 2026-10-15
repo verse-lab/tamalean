@@ -26,6 +26,7 @@ asked of.
 
 The second half of the module has the checks of the scope the statements are for, as a report
 reads them (`Search.scopeNotes`): a seed and a leaf record every step as a node (`Ctx.noRuleB`),
+a seed has no constraint but formulas (`Ctx.formulasOnlyB`),
 their universals are guarded by actions other than `KU` and `Fresh`
 (`Ctx.guardedUniversalsB`), their existentials are guarded as the witness evaluator reads them
 (`Ctx.guardedExistentialsB`), and a model's registry has the attacker's rules the checker and
@@ -117,6 +118,17 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.isRuleAt : Constraint Sig
 loosely (`ruleAt`).  Every `ruleAt` of its expansion is then a node's (`Ctx.expand`). -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.noRuleB (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => !c.isRuleAt
+
+/-- The constraint is a formula. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormula : Constraint Sig → Bool
+  | .formula _ => true
+  | _ => false
+
+/-- **The context has no constraint but formulas**: the lemma's negation and the seeded lemmas,
+as `enterSeed` builds a seed.  So it has no node, no edge, no step recorded loosely and no
+normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.isFormula
 
 /-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
 built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step

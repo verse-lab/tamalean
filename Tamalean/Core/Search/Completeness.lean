@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.Invariant.NoDestructor
+import Tamalean.Core.Search.Invariant.NoNormalForm
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -40,13 +40,14 @@ with the universals, Tamarin's guardedness, read on the seed.  A later theory re
 the carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
-seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not), and
-what the solved check rests on.  Each of its conjuncts is a definition of its own, proved by
-induction over `Reached`, one lemma per checker, from the scope: no step outside a node
-(`Reached.noRule`, `Invariant/NoRule.lean`) and no destructor (`Reached.noDestructor`,
-`Invariant/NoDestructor.lean`).  `Reached` follows the reductions whose data, what a plan
-supplies of its own, apply no destructor (`Reduction.dataConstructorOnly`), as the search's do.  Each conjunct not proved yet is a hypothesis here
-(`OpenConjuncts`), to be proved so and removed.
+seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
+data, what a plan supplies of its own, apply no destructor: `Reduction.dataConstructorOnly`, as
+the search's do), and what the solved check rests on.  Each of its conjuncts is a definition of
+its own, proved by induction over `Reached`, one lemma per checker, from the scope
+(`Invariant/`): no step outside a node (`Reached.noRule`), no destructor
+(`Reached.noDestructor`), no normal-form condition without a table of variants
+(`Reached.noNormalForm`).  Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`),
+to be proved so and removed.
 
 **The gaps.**  Neither statement is proved outright.  Each is proved from hypotheses, one for
 each gap between what the code does and what the statement needs, collected in structures by
@@ -269,10 +270,6 @@ def EdgesJoin (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
     ∃ n n' F G, Constraint.node s n ∈ ctx ∧ Constraint.node t n' ∈ ctx ∧
       n.conclusion? k = some F ∧ n'.premise? l = some G ∧ factsEquated registry ctx F G = true
 
-/-- **No normal-form condition** (`Constraint.irreducible`): only the variants of a symbol with a
-table of variants add one. -/
-def NoNormalFormCondition (ctx : Ctx Sig) : Prop := ∀ p, Constraint.irreducible p ∉ ctx
-
 /-- **The invariant of the contexts the checker reaches**, conjunct by conjunct: what the solved
 check rests on.  With it, a leaf records every step as a node of a rule of the registry, with
 the node's instance, observes every action a step logs, and records every side condition, so the
@@ -398,8 +395,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
-  /-- The source table's leaves record every step as a node and apply no destructor. -/
-  table : TableNoRule D.table ∧ TableNoDestructor D.table
+  /-- The source table's leaves record every step as a node, apply no destructor and have no
+  normal-form condition. -/
+  table : TableNoRule D.table ∧ TableNoDestructor D.table ∧ TableNoNormalForm D.table
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
@@ -407,6 +405,9 @@ with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the 
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
   /-- It records every step as a node (`Ctx.noRuleB`). -/
   noRule : ctx₀.noRuleB = true
+  /-- It has no constraint but formulas (`Ctx.formulasOnlyB`), as `enterSeed` builds it: no
+  node and no normal-form condition. -/
+  formulas : ctx₀.formulasOnlyB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
   noDestructor : ctx₀.constructorOnlyB = true
@@ -471,15 +472,10 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   `edgeUnique` merges two; a rewriting keeps them equal modulo the theory.  No model is known
   where it fails.  Discharged by one lemma per checker. -/
   edgesJoin : ∀ ctx, Reached registry refs D ctx₀ ctx → EdgesJoin registry ctx
-  /-- TODO (completeness gap): **no normal-form condition without a table of variants**
-  (`NoNormalFormCondition`).  Only the variant splits add one (`variants`, `defVariants`,
-  `sortVariants`), and only for a symbol with a table.  No model is known where it fails.
-  Discharged by one lemma per checker, from a seed without one. -/
-  noNormalForm : ∀ ctx, Reached registry refs D ctx₀ ctx →
-    registry.theory.variants = [] → NoNormalFormCondition ctx
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
-scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`), and the open ones. -/
+scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`),
+and the open ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -488,13 +484,14 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (h : Reached registry refs D ctx₀ ctx) : Invariant registry ctx where
   noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.1
   noDestructor := h.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
-    S.model.sources.2.2 S.model.table.2 S.seed.noDestructor
+    S.model.sources.2.2 S.model.table.2.1 S.seed.noDestructor
   nodesOfRegistry := inv.nodesOfRegistry ctx h
   actionsObserved := inv.actionsObserved ctx h
   sidesRecorded := inv.sidesRecorded ctx h
   guardedUniversals := inv.guardedUniversals ctx h
   edgesJoin := inv.edgesJoin ctx h
-  noNormalForm := inv.noNormalForm ctx h
+  noNormalForm := h.noNormalForm (noIrreducible_of_formulasOnlyB S.seed.formulas)
+    S.model.table.2.2
 
 /-! ## The leaves the statements are about -/
 
@@ -747,8 +744,10 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
     leafCloses registry l.ctx = true
   /-- TODO (completeness gap): **no open leaf has a reducible instance of an irreducible
   pattern**: without a table of variants it has no irreducible pattern
-  (`NoNormalFormCondition`).  No model is known where it fails.  Discharged by that conjunct,
-  and, for the theories with tables, by the evaluation of the term (`evaluationMove?`). -/
+  (`NoNormalFormCondition`, a conjunct of the invariant: `Reached.noNormalForm`).  No model is
+  known where it fails.  Discharged from that conjunct, by the check reporting the failure only
+  at a normal-form condition, and, for the theories with tables, by the evaluation of the term
+  (`evaluationMove?`). -/
   reducible : ∀ l p, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.reducible p)))
 

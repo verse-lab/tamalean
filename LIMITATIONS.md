@@ -2354,8 +2354,9 @@ patterns (`CriteriaScope`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`), and a source table whose leaves record every step as
-a node and apply no destructor. The seed (`SeedScope`): it records every step
-as a node, applies no destructor (`Ctx.constructorOnlyB`), its universals are
+a node, apply no destructor and have no normal-form condition. The seed
+(`SeedScope`): it records every step as a node, has no constraint but formulas
+(`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor (`Ctx.constructorOnlyB`), its universals are
 guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
 and its existentials are guarded as the witness evaluator decides them
 (`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
@@ -2376,9 +2377,10 @@ are just outside the statements. The search skips such moves (`acceptedMoves`),
 which no lemma of the tests and examples proposes. The invariant is what the
 solved check rests on: the check does not test what it gives. Each conjunct is
 proved by induction over `Reached`, one lemma per checker, from the scope.
-Proved: no step is recorded loosely, outside a node (`Reached.noRule`), and no
-pattern applies a destructor (`Reached.noDestructor`), both in
-`Core/Search/Invariant/`. The others are hypotheses (`OpenConjuncts`):
+Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
+(`Reached.noRule`); no pattern applies a destructor (`Reached.noDestructor`);
+no normal-form condition, where the carrier has no table of variants
+(`Reached.noNormalForm`). The others are hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
@@ -2387,7 +2389,6 @@ pattern applies a destructor (`Reached.noDestructor`), both in
 | `sidesRecorded` | every node's side conditions are recorded as sort conditions | no model known |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | no model known |
 | `edgesJoin` | every edge joins two facts equal modulo the theory | no model known |
-| `noNormalForm` | no normal-form condition, where the carrier has no table of variants | no model known |
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
@@ -2414,7 +2415,7 @@ fails.
 | `equation` | a move: the decomposition on the substituted sides |
 | `disequation` | closed by `openContra` |
 | `sort` | closed by `sortedClash` or `sortConflict` |
-| `reducible` | never: no normal-form condition without a table of variants |
+| `reducible` | never: no normal-form condition without a table of variants (`Reached.noNormalForm`) |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `twoInstances` | a move: the eager `nodeEq` |
 | `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
