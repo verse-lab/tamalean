@@ -20,6 +20,10 @@ known gap (`SolvedGaps`, `ProgressGaps`).  This file checks
   `isend` concludes `In` and only `fr` concludes `Fr` in its registry, two others
   (`inOnlyFromSendB`, `frFromFreshB`), and the data of its criteria has no source table, whose
   leaves would have to record no step loosely but a construction (`TableLooseSteps`);
+* that the leaves of a search that starts without a destructor apply none
+  (`SearchReachable.noDestructor`), with the standard axioms, for MinimalPSK's default sources,
+  which keep a context without destructors (`DestructorFreeSources`), and its empty source table
+  (`TableNoDestructor`);
 * that a lemma that applies a destructor is outside the fragment: the context its search starts
   from fails the check the statements ask of it (`Ctx.constructorOnlyB`), while the model's
   registry passes its own (`constructorOnlyB`, `sidesConstructorOnlyB`), and so does the seed of
@@ -57,6 +61,14 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.move_of_unsolved' depends
 #guard_msgs in
 #print axioms SearchReachable.move_of_unsolved
 
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.noDestructor' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.noDestructor
+
 /-- **MinimalPSK is in the fragment**: a model without an equational builtin, with the four
 built-in criteria. -/
 example : SolvedCheckFragment Tamalean.Examples.Minimal.MinimalPSK.registry
@@ -91,6 +103,22 @@ example : Tamalean.Core.ExactSources
       [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
       ([Fun.senc] : List Fun) rfl registry_sourcesCheck) :=
   inferInstance
+
+open Tamalean.Examples.Minimal.MinimalPSK in
+/-- **MinimalPSK's default sources keep a context without destructors**: the instance the
+frontend registers for the sources it derives, which the invariant that the leaves of a search
+apply no destructor takes (`SearchReachable.noDestructor`). -/
+example : Tamalean.Core.DestructorFreeSources
+    (Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural registry axioms
+      [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
+      ([Fun.senc] : List Fun) rfl registry_sourcesCheck) :=
+  inferInstance
+
+/-- An empty source table has no leaf, so none that applies a destructor
+(`TableNoDestructor`). -/
+example : TableNoDestructor (Tamalean.Core.HasRedundancyCriteria.criteria
+    (registry := Tamalean.Examples.Minimal.MinimalPSK.registry)).checkerData.table :=
+  fun _ h => nomatch h
 
 /-- **MinimalPSK's criteria data has no source table**: its leaves record no step loosely but a
 construction (`TableLooseSteps`), the requirement `SearchReachable.move_of_unsolved` takes of a

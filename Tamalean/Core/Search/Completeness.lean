@@ -5,6 +5,7 @@ import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.LooseSteps
+import Tamalean.Core.Search.DestructorFreeLeaves
 
 /-!
 # Where the search ends: two statements, with their gaps as hypotheses
@@ -120,6 +121,12 @@ of them recorded loosely, have a move where the criteria's data has no source ta
 (`looseRuleMove?`, `hasMove_of_twoRules_lt`); and so have two instances of a construction at one
 class of slots, both recorded loosely, that the check does not find equated: `instanceEq` on the
 `KU` they log, unless the two differ only modulo the theory (`hasMove_of_twoLooseInstances`).
+And that no leaf of a search from a seed without destructors applies one
+(`SearchReachable.noDestructor`, from `DestructorFreeLeaves.lean`), on a model of the fragment
+whose sources keep a context without destructors (`DestructorFreeSources`) and whose source
+table's leaves apply none (`TableNoDestructor`): every reduction builds its cases from the
+context's patterns, the registry's rules and new metavariables.  Over a structural carrier such
+patterns are normal forms; the statements below do not read that yet.
 
 **The fragment** (`SolvedCheckFragment`): a model without an equational builtin (its carrier's
 constructors are structural, with no table of variants and no group) whose rules apply no

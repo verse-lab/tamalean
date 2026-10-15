@@ -2453,7 +2453,15 @@ is no normal form, which no reduction rewrites and no closer reads, and
 `certify` is stuck on such a leaf (the check says so:
 `Tamalean/Test/Search/Completeness.lean`). Without destructors the leaves'
 patterns are normal forms over a structural carrier, so that equality modulo
-the theory between them is their equality after the definitions. The bridge
+the theory between them is their equality after the definitions. Every leaf
+of a search from a seed without destructors applies none
+(`SearchReachable.noDestructor`, `Core/Search/DestructorFreeLeaves.lean`), on
+a model in the fragment whose sources keep a context without destructors
+(`DestructorFreeSources`, which the frontend registers for the sources it
+derives) and whose source table's leaves apply none (`TableNoDestructor`);
+the checker asks of what a plan supplies and the context does not, an
+instance's residual, a rewriting's target and a consumed fact, that it
+applies no destructor where what it stands for applies none. The bridge
 to the full attacker and the `.spthy` reader refuse such a lemma already; a
 lemma stated against the registry's attacker reaches `certify` as it is.
 *Not done: how to lift it.* Each destructor equation of the model is
