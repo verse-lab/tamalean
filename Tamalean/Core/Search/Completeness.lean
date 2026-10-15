@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -48,7 +49,8 @@ its own, proved by induction over `Reached`, one lemma per checker, from the sco
 (`Invariant/`): no step outside a node (`Reached.noRule`), no destructor
 (`Reached.noDestructor`), no normal-form condition without a table of variants
 (`Reached.noNormalForm`), every node of a rule of the registry (`Reached.nodesOfRegistry`),
-every node's side conditions recorded (`Reached.sidesRecorded`).
+every node's side conditions recorded (`Reached.sidesRecorded`), every universal one the check
+decides (`Reached.guardedUniversals`).
 Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`), to be proved so and
 removed.
 
@@ -253,11 +255,6 @@ def ActionsObserved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
     ∃ B t, Constraint.observed B t ∈ ctx ∧ sameClass ctx s t = true ∧
       actionsEquated registry ctx A B = true
 
-/-- **Every universal is one the check decides**: guarded by actions other than `KU` and the
-built-in `Fresh`, or a statement that no step lies between two slots, in every formula and every
-part of it (`Ctx.guardedUniversalsB`). -/
-def GuardedUniversals (ctx : Ctx Sig) : Prop := ctx.guardedUniversalsB = true
-
 /-- **Every edge joins two facts equal modulo the theory**: the conclusion and the premise of the
 nodes at its two slots, after the definitions (`factsEquated`). -/
 def EdgesJoin (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
@@ -365,14 +362,15 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
 
 /-- **The source table's part of the scope**: its leaves, which a case renames into the using
 context, record every step as a node, apply no destructor, have no normal-form condition, have
-their nodes of rules of the registry and their side conditions recorded, and its goals have no
-sort condition.  The empty table is in it. -/
+their nodes of rules of the registry and their side conditions recorded, and their universals
+decided, and its goals have no sort condition.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
   noRule : TableNoRule table
   noDestructor : TableNoDestructor table
   noNormalForm : TableNoNormalForm table
   nodesOfRegistry : TableNodesOfRegistry registry table
   sidesRecorded : TableSidesRecorded table
+  guarded : TableGuarded table
 
 /-- **The model's part of the scope**: the registry `registry`, with its sources `refs` and the
 data `D` its search runs with.  Each field is decided once per model. -/
@@ -458,20 +456,6 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   adds and a substitution, which is not proved.  No model is known where it fails.  Discharged
   by that stability of `equated`, and one lemma per checker. -/
   actionsObserved : ∀ ctx, Reached registry refs D ctx₀ ctx → ActionsObserved registry ctx
-  /-- TODO (completeness gap): **every universal is one the check decides**
-  (`GuardedUniversals`).  Decompositions, openings and instances add parts and instances of the
-  context's formulas, every one capture-checked, which keep their guards; a rewriting keeps the
-  metavariables of a pattern; the one universal a reduction makes up is the statement that no
-  step lies between two slots (`kuFact`).  As stated it fails for `Reached`, which takes a
-  reduction from any supply: `kuFact t j` from a supply whose next slot is `#j - 1` adds
-  `∀#j. ¬(#j < #j) ∨ ¬(#j < #p)`, its bound slot the context's `#j`, which is no adjacency
-  (`SolvedForm.isAdjacency` asks the two slots to differ from the bound one) and has no guard.
-  A plan and the search take every reduction from a supply above the context's ceilings, where
-  the bound slot is new.  A lemma that mentions `KU` is outside the scope
-  (`SeedScope.guarded`).  Discharged by `Reached` asking for such a supply, and one lemma per
-  checker, from the seed: an instance under a capture-free substitution, and a rewriting that
-  keeps the metavariables of the pattern, keep what the guards read of the bound variables. -/
-  guardedUniversals : ∀ ctx, Reached registry refs D ctx₀ ctx → GuardedUniversals ctx
   /-- TODO (completeness gap): **every edge joins two facts equal modulo the theory**
   (`EdgesJoin`).  `solvePremise` adds an edge with the equations its unification of the two
   facts keeps.  As stated it fails for `Reached`, which follows a case whether or not the
@@ -486,7 +470,8 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`,
-`Reached.nodesOfRegistry`, `Reached.sidesRecorded`), and the open ones. -/
+`Reached.nodesOfRegistry`, `Reached.sidesRecorded`, `Reached.guardedUniversals`), and the open
+ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -504,7 +489,9 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     S.model.sources.2.2 S.model.sources.2.1 (selfSided_of_formulasOnlyB S.seed.formulas)
     S.model.table.sidesRecorded
   actionsObserved := inv.actionsObserved ctx h
-  guardedUniversals := inv.guardedUniversals ctx h
+  guardedUniversals := h.guardedUniversals S.model.theory.1 S.model.theory.2.1 S.seed.guarded
+    S.model.table.guarded fun _ hc => hc.noDestructor S.model.rules S.model.theory.2.1
+      S.model.theory.2.2 S.model.sources.2.2 S.model.table.noDestructor S.seed.noDestructor
   edgesJoin := inv.edgesJoin ctx h
   noNormalForm := h.noNormalForm (noIrreducible_of_formulasOnlyB S.seed.formulas)
     S.model.table.noNormalForm
@@ -919,9 +906,10 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     HasMove registry refs D l
   /-- TODO (completeness gap): **no universal of an open leaf is guarded by `KU` or by the
   built-in `Fresh`**: the invariant says every universal is guarded by other actions
-  (`GuardedUniversals`), from a seed of the scope.  No model is known in the scope where it
-  fails; a lemma that mentions `KU`, outside the scope, reaches it.  Discharged by that
-  conjunct. -/
+  (`GuardedUniversals`, proved: `Reached.guardedUniversals`), from a seed of the scope.  No
+  model is known in the scope where it fails; a lemma that mentions `KU`, outside the scope,
+  reaches it.  Discharged from that conjunct, by the check reporting the failure only at a
+  universal it does not decide. -/
   unrecordedGuard : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unrecordedGuard φ))))
 

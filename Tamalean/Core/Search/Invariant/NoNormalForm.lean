@@ -822,6 +822,7 @@ theorem Reached.noNormalForm {registry : GRuleRegistry Sig} [RegistryEvidence re
   suffices NoIrreducible ctx from this.noNormalFormCondition
   induction h with
   | seed => exact hseed
-  | step _ _ _ hcs hc ih => exact checkReductionFromR_noIrreducible registry hv refs D ht ih hcs _ hc
+  | step _ _ _ hcs hc ih =>
+      exact checkReductionFromR_noIrreducible registry hv refs D ht ih hcs _ hc
 
 end Tamalean.Core.Refutation.Search

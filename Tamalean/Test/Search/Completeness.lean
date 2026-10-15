@@ -95,6 +95,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.sidesRecorded' depends on axioms:
 #guard_msgs in
 #print axioms Reached.sidesRecorded
 
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.guardedUniversals' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.guardedUniversals
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -126,7 +132,7 @@ example :
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
   table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
-    (fun _ h => nomatch h), fun _ h => nomatch h⟩
+    (fun _ h => nomatch h), (fun _ h => nomatch h), fun _ h => nomatch h⟩
 
 end MinimalPSK
 
@@ -260,7 +266,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (3, 3) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``OpenConjuncts
 

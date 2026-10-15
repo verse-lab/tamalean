@@ -2357,7 +2357,8 @@ context without destructors (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`), and a source table whose leaves keep the invariant:
 they record every step as a node, apply no destructor, have no normal-form
 condition, have their nodes of rules of the registry and their side conditions
-recorded, and its goals have no sort condition (`TableScope`). The seed
+recorded and their universals decided, and its goals have no sort condition
+(`TableScope`). The seed
 (`SeedScope`): it records every step as a node, has no constraint but formulas
 (`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
@@ -2395,12 +2396,16 @@ its construction as a node of `ku_f` for a constructor `f`); every node's side
 conditions are recorded as sort conditions (`Reached.sidesRecorded`, where every
 side condition of a rule is a sort condition on a variable, so that a
 substitution or a rewriting of a node's instance rewrites the recorded condition
-alike). The others are hypotheses (`OpenConjuncts`):
+alike); every universal is guarded by actions other than `KU` and `Fresh`, or
+states an adjacency (`Reached.guardedUniversals`: the instances, openings and
+substitutions of formulas are all capture-checked and keep what the check reads
+of a universal, a rewriting keeps the metavariables of a pattern in a context
+without destructors, and the slot `kuFact` binds is new). The others are
+hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
 | `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known; not syntactic: `kdBeforeKu` adds a `coerce` node whose `KU` action equals the logged one only after the context's definitions, and preservation needs that equality to survive later definitions and substitution |
-| `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | false as stated for `Reached`, which takes a reduction from any supply: `kuFact t j` from a supply whose next slot is `#j - 1` binds the context's own `#j` in its adjacency statement, which is then neither an adjacency nor guarded; plans and the search use supplies above the context's ceilings. To restate with such supplies |
 | `edgesJoin` | every edge joins two facts equal modulo the theory | false as stated for `Reached`, on a contradictory context: `solvePremise` at a premise `F(?x)` where `?x` is defined as `'c'`, by a rule concluding `F(g(z))`, records `g(?z') = ?x`, which the definitions do not take; the search prunes such a case. To restate over contexts no closer closes |
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
@@ -2445,7 +2450,7 @@ fails.
 | `falsum` | never: `⊥` has no move and no closer |
 | `unopened` | a move: the formula's opening |
 | `uninstantiated` | a move: the instance, which `reuseChainBound` withholds |
-| `unrecordedGuard` | never: from the conjunct `guardedUniversals` |
+| `unrecordedGuard` | never: from the conjunct `guardedUniversals` (`Reached.guardedUniversals`) |
 | `unsplit` | a move: the eager split |
 | `unmerged` | a move: the eager merge |
 | `unordered` | a move: the eager ordering |
