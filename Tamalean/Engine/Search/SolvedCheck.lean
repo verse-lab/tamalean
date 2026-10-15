@@ -454,12 +454,6 @@ def layoutFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
 
 /-! ## The steps' instances -/
 
-/-- A fact that a step of the leaf must conclude and a step records as its premise: a protocol
-fact (an output is no premise of a rule). -/
-def protocolFact : GFactPattern Sig → Bool
-  | .ProtoFact _ _ => true
-  | _ => false
-
 /-- **The steps' instances.**  Tamarin: a node is a rule instance. -/
 def instanceFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
   (ctx.findSome? fun c =>

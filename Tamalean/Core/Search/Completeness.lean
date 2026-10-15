@@ -12,11 +12,11 @@ solved leaf that gives no attack.  Two statements say so, over the leaves the se
 (`SearchReachable`) and does not close at once (`searchCloses`):
 
 * **A solved leaf yields an attack** (`SearchReachable.attack_of_solved`).  At an open leaf that
-  passes the solved check (`SolvedForm.leafFailure` is `none`), the construction builds a trace,
-  the trace passes the witness check against the lemma's negation and the built-in criteria
-  (`Witness.check`, `Witness.nonRedundantB`), the conjunction the kernel evaluates before
-  `certify` reports an attack, and it is a valid trace the criteria keep that realizes the leaf
-  (`Builtin.realized_of_realizesB`).  So the lemma is false over those traces
+  passes the solved check (`SolvedForm.leafFailure` is `.ok none`), the construction builds a
+  trace, the trace passes the witness check against the lemma's negation and the built-in
+  criteria (`Witness.check`, `Witness.nonRedundantB`), the conjunction the kernel evaluates
+  before `certify` reports an attack, and it is a valid trace the criteria keep that realizes the
+  leaf (`Builtin.realized_of_realizesB`).  So the lemma is false over those traces
   (`SearchReachable.not_holds_of_solved`).
 * **Progress** (`SearchReachable.move_of_unsolved`).  At an open leaf that fails the solved
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
@@ -26,7 +26,8 @@ the closing tests), the solved check (`SolvedForm.leafFailure`, `firstFailure`),
 construction (`SolvedForm.build`, `buildRealized`) and the checks on a witness.  The driver,
 `goGreedyMin`, is a `partial def` that a proof cannot unfold.
 
-**The scope** (`Scope`): a model and a seed the frontend can decide.  The model: a carrier
+**The scope** (`Scope`): conditions on a model and on a seed, each decided once per model or on
+the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
 without an equational builtin (structural, no table of variants, no group), rules that apply no
 destructor, the attacker's rules the checker builds nodes of, the four built-in criteria with
 their forbidden patterns (`CriteriaScope`), sources that record derivations and keep a context
@@ -521,7 +522,9 @@ structure OpenReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   isOpen : searchCloses registry refs D l.next l.ctx = false
   invariant : Invariant registry l.ctx
 
-/-- An open leaf of the search is open: from its open conjuncts, the invariant holds there. -/
+/-- **A leaf the search reaches and leaves open is one the statements are about**: the invariant
+holds at it, from the open conjuncts, since the search's leaves are contexts the checker reaches
+(`SearchReachable.reached`). -/
 theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (inv : OpenConjuncts registry refs D ctx₀) {l : OpenLeaf Sig}
@@ -729,8 +732,7 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
     HasMove registry refs D l
   /-- TODO (completeness gap): **a negated equation whose sides are equal after the definitions
   is closed** by `openContra`, which compares them as the check does (`equated`), where the
-  carrier has the open comparison (`GTheory.openSubst`), as every carrier of the frontend has.
-  No model is known where it fails.  Discharged by a proof that the two read the same
+  carrier has the open comparison (`GTheory.openSubst`).  No model is known where it fails.  Discharged by a proof that the two read the same
   definitions. -/
   disequation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.disequation a b))) →
