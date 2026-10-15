@@ -1592,11 +1592,23 @@ instance.  The renaming sends each such metavariable to the oldest of its names,
 those it moves. -/
 def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (TermMetaId × TermMetaId) :=
+  let raw := ctx
   let ctx := readCtx ctx
-  let pairs := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
-    ((sourceFactEquations F G).getD []).flatMap fun (a, b) =>
-      if !ctx.contains (Constraint.eqTerm a b) && !ctx.contains (Constraint.eqTerm b a) then []
-      else
+  let equated := fun (a b : Sig.GTermPattern) =>
+    ctx.contains (Constraint.eqTerm a b) || ctx.contains (Constraint.eqTerm b a)
+  let concluded := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
+    ((sourceFactEquations F G).getD []).filter fun (a, b) => equated a b
+  -- the parameters of two nodes of one step, which `nodeEq` equated
+  let nodes := raw.filterMap fun c => match c with
+    | .node s n => some (s, n)
+    | _ => none
+  let params := if nodes.length < 2 then [] else
+    let cls := slotClasses ctx
+    (unorderedPairs nodes).flatMap fun ((s, n₁), (t, n₂)) =>
+      if classRep cls s.val == classRep cls t.val && decide (n₁.rule = n₂.rule) then
+        (n₁.paramEquations n₂).filter fun (a, b) => equated a b
+      else []
+  let pairs := (concluded ++ params).flatMap fun (a, b) =>
       (alignArgwise registry.theory.argwise alignDepth a b).filterMap fun (p, q) =>
         match p, q with
         | .metaVar x, .metaVar y => if x != y then some (x, y) else none
@@ -1675,10 +1687,11 @@ origin of its own (`kuMergedAway`). -/
 def openPremises (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (GFactPattern Sig × TimeMetaId) :=
   let solved := solvedOccurrences ctx
+  let raw := ctx
   let ctx := readCtx ctx
   let occs := factInStateList ctx
   let facts := dedupFirst (if solved.isEmpty then occs else occs.filter (!solved.contains ·))
-  match mergeRenaming registry ctx with
+  match mergeRenaming registry raw with
   | [] => facts
   | ρ => facts.filter fun (F, _) =>
       let F' := renameFact ρ F
