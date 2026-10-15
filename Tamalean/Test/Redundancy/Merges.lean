@@ -358,7 +358,7 @@ condition it fails (merges: one message is derived at two slots (KU(?0) logged a
 step, #0 = #1))
   the criteria do not merge two loggings of one `KU`, and the trace's construction derives a
 message once: it builds no trace with two
-  outside the fragment the solved check is designed for: the search runs without redundancy
+  outside the scope the solved check is designed for: the search runs without redundancy
 criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search
 over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬

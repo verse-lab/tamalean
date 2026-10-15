@@ -1,0 +1,141 @@
+import Tamalean.Engine.Search.SolvedCheck
+
+/-!
+# The leaves the search reaches, and those the checker reaches
+
+`certify` runs one greedy search (`goGreedyMin`).  At a context it does not close at once (its
+leaf test, a forbidden pattern of the criteria, the closing suffix: `searchCloses`), it takes the
+first move `acceptedMoves` offers, records it in its path's bookkeeping (`Memo.update`), and goes
+to every case of the move, each with the case's supply.  The driver is a `partial def`, so a
+proof cannot unfold it, and its fuel and its budget of open leaves cut it short; the steps it
+takes are total functions.
+
+`SearchReachable` states those steps as an inductive predicate: the leaves the search reaches
+from a context, on any path and whatever its fuel, each as an open leaf records it (`OpenLeaf`:
+its supply, its path's bookkeeping, and its path, from which the solved check recovers its
+certificate).  The statements on where the search ends, that a solved leaf yields an attack and
+that every other leaf it leaves open has a move, are over these leaves
+(`Tamalean/Core/Search/Completeness.lean`).  That the driver visits exactly these leaves, up to
+its fuel, is not proved: it is a gap listed there.
+
+`Reached` is wider: the contexts that reductions the checker accepts reach from a seed, in any
+order, with any supply and any case (`checkReductionFromR`).  The search's moves are such
+reductions, and so are a plan's, written by hand or not, and a step tactic's.  The invariant the
+solved check rests on is stated over these contexts, so that it covers every leaf the check is
+asked of.
+
+The second half of the module has the checks of the scope the statements are for, as a report
+reads them (`Search.scopeNotes`): a seed and a leaf record every step as a node (`Ctx.noRuleB`),
+their universals are guarded by actions other than `KU` and `Fresh`
+(`Ctx.guardedUniversalsB`), and a model's registry has the attacker's rules the checker builds
+nodes of (`GRuleRegistry.attackerRulesB`).
+-/
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-- **The search closes the leaf at once**: by its leaf test (`leafCloses`), by a forbidden
+pattern of the criteria (`patternCloses`), or by the closing suffix (`tryCloseSuffixMin`), the
+three tests `goGreedyMin` makes, in this order, before it asks for a move.  `next` is the
+supply of `ctx`. -/
+def searchCloses (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Bool :=
+  leafCloses registry ctx || patternCloses D ctx ||
+    (tryCloseSuffixMin registry refs next ctx D.eagerSubstitution).isSome
+
+/-- **The leaves the search reaches from the context `ctx₀`**, with the sources `refs` and the
+criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
+bookkeeping and no path, as `synthPlanE` starts; and every case of the move the search takes at
+a leaf it reaches and does not close at once (`searchCloses`), the head of `acceptedMoves`, with
+the case's supply, the bookkeeping updated by the move (`Memo.update`), and the path extended by
+the step, the index of the case and the number of cases, as `combineBranches` records them.  The
+fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
+`unexplored` say why the driver stopped there, and nothing below reads them. -/
+inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : OpenLeaf Sig → Prop where
+  /-- The root: the context, its ceilings for its supply, the empty bookkeeping, no path. -/
+  | root : SearchReachable registry refs D ctx₀
+      { next := Supply.ofCtx ctx₀, ctx := ctx₀, memo := {}, fuelOut := false }
+  /-- The case `c`, the `k`-th, of the move `r` the search takes at the leaf `l`. -/
+  | step {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
+      {c : Supply × Ctx Sig} :
+      SearchReachable registry refs D ctx₀ l →
+      searchCloses registry refs D l.next l.ctx = false →
+      (acceptedMoves registry refs D l.ctx l.memo l.next).head? = some (r, cases) →
+      cases[k]? = some c →
+      SearchReachable registry refs D ctx₀
+        { next := c.1, ctx := c.2, memo := Memo.update registry refs l.ctx l.memo r l.next,
+          fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
+
+/-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence, the
+sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
+trace): the seed, and every case of a reduction the checker accepts at a context it reaches
+(`checkReductionFromR`), from any supply, in any order.  What the search reaches
+(`SearchReachable.reached`), a plan's leaves (`checkLeafPlanFrom_reached`) and a step tactic's
+cases (`checkReductionR`) are such contexts. -/
+inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
+    Ctx Sig → Prop where
+  /-- The seed. -/
+  | seed : Reached registry refs D ctx₀ ctx₀
+  /-- A case of a reduction the checker accepts at a context reached. -/
+  | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+      {c : Supply × Ctx Sig} :
+      Reached registry refs D ctx₀ ctx →
+      checkReductionFromR registry refs D next ctx r = some cases → c ∈ cases →
+      Reached registry refs D ctx₀ c.2
+
+/-! ## The scope's checks on a context and a registry -/
+
+/-- The constraint is a step's rule, as a context records it loosely (`ruleAt`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isRuleAt : Constraint Sig → Bool
+  | .ruleAt _ _ => true
+  | _ => false
+
+/-- **The context records every step as a node**: no constraint is a step's rule recorded
+loosely (`ruleAt`).  Every `ruleAt` of its expansion is then a node's (`Ctx.expand`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.noRuleB (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => !c.isRuleAt
+
+/-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
+built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step
+lies between two slots (`isAdjacency`), which the layout reads. -/
+def universalDecided (φ : NNFFormula Sig) : Bool :=
+  match guardedOf φ with
+  | some g => g.guards.all fun (G, _) => match G with
+      | .KU _ | .Fresh _ => false
+      | _ => true
+  | none => SolvedForm.isAdjacency φ
+
+/-- Every universal of the formula is one the check decides (`universalDecided`), tested at the
+head of each prefix of universals (`inPrefix` says the formula continues one), in every part a
+reduction can open. -/
+def universalsDecided : Bool → NNFFormula Sig → Bool
+  | _, .tt | _, .ff | _, .atom _ _ => true
+  | _, .and a b | _, .or a b => universalsDecided false a && universalsDecided false b
+  | _, .exM _ _ b | _, .exT _ b => universalsDecided false b
+  | inPrefix, .allM s x b =>
+      (inPrefix || universalDecided (.allM s x b)) && universalsDecided true b
+  | inPrefix, .allT i b => (inPrefix || universalDecided (.allT i b)) && universalsDecided true b
+
+/-- **Every universal of the context is one the check decides**, in every formula and every part
+of it: guarded by actions other than `KU` and `Fresh`, or a statement that no step lies between
+two slots (`universalDecided`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedUniversalsB (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => match c with
+    | .formula φ => universalsDecided false φ
+    | _ => true
+
+/-- **The registry has the attacker's rules the checker builds nodes of**: `fr` and `isend` (for
+an `Fr` and an `In` premise, `exploitPremises`), `irecv` (the first step of a chain,
+`stepRecord`) and `coerce` (`coerceAtSlot`).  Every registry the frontend builds has them. -/
+def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig) : Bool :=
+  decide (AttackerRules.fr Sig ∈ registry.rules)
+    && decide (AttackerRules.isend Sig ∈ registry.rules)
+    && decide (AttackerRules.irecv Sig ∈ registry.rules)
+    && decide (AttackerRules.coerce Sig ∈ registry.rules)
+
+end Tamalean.Core.Refutation.Search

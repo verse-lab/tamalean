@@ -299,7 +299,7 @@ private def wrapBranch : Ctx S :=
 /-- A context with a chain between two positions is not solved: no condition says yet when a
 chain is. -/
 example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
-    matches some (.openChainAt ..)) = true := by decide +kernel
+    matches some (.goal (.attacker (.openChainAt ..)))) = true := by decide +kernel
 
 /-! ## `certify` -/
 

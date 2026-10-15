@@ -18,7 +18,8 @@ an open leaf of a failed search describes a non-redundant trace that the constru
 This file has
 
 * **the conditions**, each on a small context built by hand: the context that passes, and one
-  context for each way a condition fails, with the failure the check returns;
+  context for each way a condition fails, with the failure the check returns, grouped by what
+  answers it (`SolvedForm.Failure`);
 * **the check in the kernel**: `solvedB` is total and structural, and the kernel evaluates it;
 * **the realization the construction records**, on that leaf: the time point of its slot, and
   the theorem that the leaf has a valid non-redundant trace that realizes it, from four kernel
@@ -46,9 +47,13 @@ This file has
   `certify`: two consumers of one linear fact that a single step concludes, where the search's
   move adds a producer that the leaf identifies with the one it has, and the search, which
   chases an occurrence once on a path, does not propose it again;
-* **two instances of one rule at one step** that no reduction of the search equates, and the
-  construction does: the check reads the leaf as the construction does, the leaf is solved, and
+* **two instances of one rule at one step** that a merge fact by fact would not equate: the
+  search merges the two nodes parameter by parameter (`nodeEq`), the leaf is solved, and
   `certify` prints the attack.
+
+The conditions are tested on contexts built by hand; the check itself is for the leaves the
+checker reaches from a seed of the scope, open (`Search.Scope`, `Search.Reached`), so a context
+that a closer or a forbidden pattern closes, or that is outside the scope, is shown so instead.
 -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
@@ -95,22 +100,26 @@ private def knownUnsent : Ctx S :=
 
 -- `?0 = h(?1)` defines `?0`, so `?0 = h(h(?1))` does not hold after the definitions
 #guard failure [Constraint.eqTerm (mv 0) (hashP (hashP (mv 1))),
-  Constraint.eqTerm (mv 0) (hashP (mv 1))] matches some (.equation ..)
-#guard failure [.formula (.atom false (.mEq (mv 0) (mv 0)))] matches some (.disequation ..)
-#guard failure [isFreshC (constP "c")] matches some (.sort _)
+  Constraint.eqTerm (mv 0) (hashP (mv 1))] matches some (.equations (.equation ..))
+#guard failure [.formula (.atom false (.mEq (mv 0) (mv 0)))] matches
+  some (.equations (.disequation ..))
+#guard failure [isFreshC (constP "c")] matches some (.equations (.sort _))
 -- a variable sorted fresh and public gets a public name
-#guard failure [isFreshC (mv 0), .termCondition (.isConst (mv 0))] matches some (.sort _)
+#guard failure [isFreshC (mv 0), .termCondition (.isConst (mv 0))] matches
+  some (.equations (.sort _))
 
-/-! ### Classes and instances -/
+/-! ### Classes and instances
 
-#guard failure [.formula (.atom false (.tEq ⟨0⟩ ⟨1⟩)), eqI 1 2, eqI 0 2] matches
-  some (.sameSlot ..)
+A negated equality of two slots of one class is not a condition: the leaf closer closes it
+(`slotEqClash`), and the check is asked of open leaves only. -/
+
+#guard leafCloses registry [.formula (.atom false (.tEq ⟨0⟩ ⟨1⟩)), eqI 1 2, eqI 0 2]
 
 /-- Two rules at two slots that a third identifies: the closer for two rules at one step reads
 one equality, and does not close this. -/
 private def twoRules : Ctx S := [.ruleAt registerPsk ⟨0⟩, .ruleAt revealPsk ⟨1⟩, eqI 0 2, eqI 1 2]
 
-#guard failure twoRules matches some (.twoRules ..)
+#guard failure twoRules matches some (.graph (.twoRules ..))
 #guard !leafCloses registry twoRules
 
 /-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
@@ -120,29 +129,41 @@ private def twoInstances : Certificate S :=
       ⟨⟨0⟩, registerPsk, [mv 0, constP "b", mv 2]⟩] }
 
 #guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] twoInstances matches
-  some (.twoInstances ..)
+  some (.graph (.twoInstances ..))
 
-/-- The same for two agents the leaf leaves open: the construction equates them, parameter by
-parameter (`instanceEquations`), and the check reads the context as the construction does. -/
+/-- The same for two agents the leaf leaves open: the check reads the leaf as it is, and two
+instances whose parameters are not `equated` are two, which `nodeEq` would make one. -/
 private def oneInstance : Certificate S :=
   { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨0⟩, registerPsk, [mv 0, mv 3, mv 2]⟩] }
 
-#guard !(failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
-  some (.twoInstances ..))
+#guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
+  some (.graph (.twoInstances ..))
+-- with the leaf's equation between the two agents, they are one
+#guard !(failure [Constraint.eqTerm (mv 1) (mv 3), .ruleAt registerPsk ⟨0⟩,
+  .ruleAt registerPsk ⟨0⟩] oneInstance matches some (.graph (.twoInstances ..)))
 
-/-! ### The layout -/
+/-! ### The layout
 
-#guard failure [ltI 0 1, ltI 1 0] matches some (.cycle ..)
-#guard failure [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩))] matches some (.notBefore ..)
+Orderings with a cycle, a refuted negated ordering and a slot between two that no step lies
+between are not conditions: the leaf closer closes each (`cyclicOrder`, `orderClash`,
+`adjacentClash`). -/
+
+#guard leafCloses registry [ltI 0 1, ltI 1 0]
+#guard failure [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩))] matches some (.graph (.notBefore ..))
 -- decided: the context orders `#1` before `#0`
-#guard !(failure [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), ltI 1 0] matches some (.notBefore ..))
+#guard !(failure [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), ltI 1 0] matches
+  some (.graph (.notBefore ..)))
+-- refuted: the context orders `#0` before `#1`, and the leaf closes
+#guard leafCloses registry [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), ltI 0 1]
 -- `#2` between `#0` and `#1`, between which no step lies
-#guard failure [Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩, ltI 0 2, ltI 2 1] matches some (.between ..)
+#guard leafCloses registry [Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩, ltI 0 2, ltI 2 1]
 
 /-! ### The steps' instances -/
 
-#guard failure [.ruleAt registerPsk ⟨0⟩] matches some (.noInstance ..)
-#guard failure [.premiseAt (.KU (mv 0)) ⟨0⟩] matches some (.notOfStep _)
+#guard failure [.premiseAt (.KU (mv 0)) ⟨0⟩] matches some (.graph (.notOfStep _))
+-- a step recorded loosely is outside the scope the check is for: its leaves record every step
+-- as a node
+#guard !Ctx.noRuleB [Constraint.ruleAt registerPsk ⟨0⟩]
 
 /-- `registerPsk` at `#0`, as the reduction that introduces the step records it: a node, with its
 side conditions and its actions. -/
@@ -156,65 +177,71 @@ private def registeredCert : Certificate S :=
 -- the step alone is solved: its `Fr` premise is supplied by an inserted `fr`
 #guard (failure registered {}).isNone
 -- a premise that is none of its instance's
-#guard failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) {} matches some (.notOfStep _)
--- an instance with an action the context does not record: the step recorded loosely, its rule
--- and its facts without its actions, and its instance in the certificate
-#guard failure (registered.expand.filter fun c => !(c matches .formula _)) registeredCert
-  matches some (.unrecorded ..)
+#guard failure (.premiseAt (.KU (mv 5)) ⟨0⟩ :: registered) {} matches
+  some (.graph (.notOfStep _))
 
 /-! ### Supplies -/
 
-#guard failure [.factInState (.Out (mv 0)) ⟨0⟩] matches some (.unsupplied ..)
+#guard failure [.factInState (.Out (mv 0)) ⟨0⟩] matches some (.goal (.premise (.unsupplied ..)))
 
 /-- Two `registerPsk` steps that take one fresh name. -/
 private def twice : Ctx S := matchedRuleBody registerPsk [(⟨0⟩, mv 0)] 3 ⟨1⟩ ++ registered
 
-#guard failure twice {} matches some (.freshTwice ..)
+#guard failure twice {} matches some (.goal (.premise (.freshTwice ..)))
 
 /-! ### Observed actions -/
 
 #guard failure (.observed (.ProtoAction .Finish []) ⟨0⟩ :: registered) {} matches
-  some (.foreignAction ..)
-#guard failure [.observed (.ProtoAction .Finish []) ⟨0⟩] matches some (.actionWithoutStep ..)
+  some (.goal (.action (.foreignAction ..)))
+#guard failure [.observed (.ProtoAction .Finish []) ⟨0⟩] matches
+  some (.goal (.action (.actionWithoutStep ..)))
 #guard failure [.formula (.atom false (.action (.KU (mv 0)) ⟨0⟩)), .observed (.KU (mv 0)) ⟨0⟩]
-  matches some (.negatedLogged ..)
+  matches some (.goal (.action (.negatedLogged ..)))
 
 /-! ### Attacker facts -/
 
 -- a fresh name is no name of the attacker's own
-#guard failure [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] matches some (.unexplained ..)
+#guard failure [.observed (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] matches
+  some (.goal (.attacker (.unexplained ..)))
 #guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)] (explained (.KU (mv 0)) none)
-  matches some (.inexact ..)
+  matches some (.goal (.attacker (.inexact ..)))
 -- an application of a constructor is a goal, as in Tamarin: a step of its construction rule, or a
 -- `coerce` with a chain, solves it, whether or not its arguments are derived
-#guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩] matches some (.unexplained ..)
+#guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩] matches
+  some (.goal (.attacker (.unexplained ..)))
 #guard failure [.observed (.KU (hashP (mv 0))) ⟨0⟩, isFreshC (mv 0)] matches
-  some (.unexplained ..)
+  some (.goal (.attacker (.unexplained ..)))
 
 /-! ### Formulas -/
 
-#guard failure [.formula (.and .tt .tt)] matches some (.unopened _)
+#guard failure [.formula (.and .tt .tt)] matches some (.goal (.formula (.unopened _)))
 -- a universal with a match
-#guard failure (.observed (.K (mv 0)) ⟨2⟩ :: knownUnsent) matches some (.uninstantiated _)
+#guard failure (.observed (.K (mv 0)) ⟨2⟩ :: knownUnsent) matches
+  some (.goal (.formula (.uninstantiated _)))
 #guard failure [.formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))] matches
-  some (.unrecordedGuard _)
-#guard failure [.formula (.allT ⟨1⟩ (.atom false (.tLt ⟨1⟩ ⟨0⟩)))] matches some (.unguarded _)
+  some (.goal (.formula (.unrecordedGuard _)))
+-- a universal without a guard is outside the scope the check is for
+#guard !Ctx.guardedUniversalsB
+  [Constraint.formula (Sig := S) (.allT ⟨1⟩ (.atom false (.tLt ⟨1⟩ ⟨0⟩)))]
 -- a seeded lemma is exempt
 #guard (firstFailure registry D [.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩))]
   [.formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))] {}).isNone
 
-/-! ### The criteria -/
+/-! ### The criteria
 
-#guard failure [.observed (.KU (pairP (mv 0) (mv 1))) ⟨0⟩] matches some (.unsplit _)
-#guard failure [.factInState (.KD (constP "c")) ⟨0⟩]
-  (explained (.KD (constP "c")) (some (.extract []))) matches some (.kdWithoutFreshName ..)
+A `coerce` of a transparent application and a `KD` of a term without a fresh name are not
+conditions: the criteria's forbidden patterns close them (`illegalCoerce`, `kdFresh`). -/
+
+#guard failure [.observed (.KU (pairP (mv 0) (mv 1))) ⟨0⟩] matches
+  some (.normalForm (.unsplit _))
+#guard patternCloses D [.factInState (.KD (constP "c")) ⟨0⟩]
 #guard failure [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] matches
-  some (.unmerged _)
+  some (.normalForm (.unmerged _))
 #guard failure [.factInState (.KD (mv 0)) ⟨0⟩] (explained (.KD (mv 0)) (some (.extract [])))
-  matches some (.kdOfVariable ..)
+  matches some (.normalForm (.kdOfVariable ..))
 -- without criteria, two loggings of one `KU` still fail: the construction derives it once
 #guard firstFailure registry {} [] [.observed (.KU (mv 0)) ⟨0⟩, .observed (.KU (mv 0)) ⟨1⟩] {}
-  matches some (.unmerged _)
+  matches some (.normalForm (.unmerged _))
 
 /-! ### A `KD` of a message variable that a step concludes
 
@@ -245,14 +272,14 @@ private def orderOf (ctx : Ctx S) : Option (SolvedForm.Failure S) :=
   let ctx := readCtx ctx
   orderFailure registry D (View.of registry ctx cert) ctx (.of registry ctx)
 
-#guard failure decrypted {} matches some (.unexplained ..)
+#guard failure decrypted {} matches some (.goal (.attacker (.unexplained ..)))
 -- the step alone: a `KD` of a variable that nothing constrains; the search's one move is the chain
 -- to the step's `KD` premise, which no source abstracts
-#guard orderOf decrypted matches some (.kdOfVariable ..)
+#guard orderOf decrypted matches some (.normalForm (.kdOfVariable ..))
 #guard (acceptedMoves registry DefaultSources.sources D decrypted {}).map
   (Search.reductionTag ·.1) == ["solvePremise"]
 -- with the variable's `KU` before the step: a move is pending, the logging of that `KU`
-#guard orderOf knownBefore matches some (.unordered (.kuLog ..))
+#guard orderOf knownBefore matches some (.normalForm (.unordered (.kuLog ..)))
 
 /-- The kinds of the moves the search takes from `ctx`, each the first it accepts and of one
 case, until the leaf closes or it has none (at most `n`); and whether the leaf closes. -/
@@ -279,7 +306,7 @@ example : checkPlanR registry DefaultSources.sources D knownBefore
 
 -- a derivation that does not exist at the instance: a lift with nothing to lift
 #guard failure [.factInState (.KU (mv 0)) ⟨0⟩, isFreshC (mv 0)]
-  (explained (.KU (mv 0)) (some .lift)) matches some (.blocked _)
+  (explained (.KU (mv 0)) (some .lift)) matches some (.assembly _)
 
 /-! ### Where the construction is laxer
 
@@ -290,7 +317,7 @@ kind. -/
 
 private def freshObserved : Ctx S := [.observed (.Fresh (mv 0)) ⟨0⟩]
 
-#guard failure freshObserved matches some (.actionWithoutStep ..)
+#guard failure freshObserved matches some (.goal (.action (.actionWithoutStep ..)))
 #guard (buildFrom registry D freshObserved {}).toOption.map (·.length) == some 1
 
 /-! ### In the kernel

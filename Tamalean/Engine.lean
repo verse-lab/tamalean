@@ -72,6 +72,7 @@ import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.MatchModulo
 import Tamalean.Engine.Search.PlanEncoding
+import Tamalean.Engine.Search.Reachable
 import Tamalean.Engine.Search.RefutationGraph
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.SearchGoals

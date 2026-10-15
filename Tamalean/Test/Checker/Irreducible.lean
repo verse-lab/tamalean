@@ -386,7 +386,7 @@ open Tamalean.Core.Refutation.SolvedForm
 
 -- with its exponent defined as `one` it is not
 #guard firstFailure registry {} [] [.irreducible (expP (mv 0) (mv 1)), eq (mv 1) oneP] {}
-  matches some (.reducible _)
+  matches some (.equations (.reducible _))
 
 -- an exponent defined as a product has the product's normal form as its value, whatever the
 -- order the definition writes it in

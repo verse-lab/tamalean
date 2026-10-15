@@ -30,6 +30,7 @@ import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 import Tamalean.Core.Theory.DestructorAlienHead
 import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Proof.Sources.DerivedSourcesSound
+import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Proof.Matching.Determinacy
 import Tamalean.Core.Proof.Sources.FreshChase
 import Tamalean.Core.Normalized.FreshnessSound
@@ -54,6 +55,8 @@ import Tamalean.Core.ModuloE.EquationsSound
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Normalized.Providers
 import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.Completeness
 import Tamalean.Core.ModuloE.QuotientSemantics
 import Tamalean.Core.Normalized.QuotientTransfer
 import Tamalean.Core.NonRedundant.Redundancy
