@@ -50,6 +50,12 @@ example : ExactSources (derivedDefaultSourcesStructural registry axioms
     [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
     ([Fun.senc] : List Fun) rfl registry_sourcesCheck ++ []) := inferInstance
 
+/-- They record the attacker steps of their derivations, the requirement the statement that a
+solved leaf yields an attack takes (`StepRecordingSources`); the frontend registers it too. -/
+example : StepRecordingSources (derivedDefaultSourcesStructural registry axioms
+    [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
+    ([Fun.senc] : List Fun) rfl registry_sourcesCheck) := inferInstance
+
 end MinimalPSK
 
 section MinimalSpthy
@@ -243,10 +249,11 @@ private theorem case_runs {F : GFactPattern S} {ctx : Ctx S} {i : Nat} {c : Fact
 
 /-! ### A received ciphertext is coerced -/
 
-/-- The first case of `KU(senc(?0, ?1))`: received in an output, and lifted. -/
+/-- The first case of `KU(senc(?0, ?1))`: received in an output, and lifted; the receipt's
+step, which concludes `KD` of the message, is recorded. -/
 private def received : FactSourceCase S :=
   { description := "received (anchored, flat)", ingredientFacts := [.Out (sencP (mv 0) (mv 1))],
-    derivation := some (.extractLift []) }
+    derivation := some (.extractLift []), concluded := [.KD (sencP (mv 0) (mv 1))] }
 
 private theorem received_case : (casesOf (.KU (sencP (mv 0) (mv 1))) [])[0]? = some received := by
   decide +kernel
@@ -508,6 +515,13 @@ info: 'Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_exact' depe
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms derivedDefaultSourcesStructural_exact
+
+/--
+info: 'Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_recordsSteps' depends on
+axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms derivedDefaultSourcesStructural_recordsSteps
 
 /--
 info: 'Tamalean.Test.Sources.DerivationCertificates.payload_extracted' depends on axioms:

@@ -1901,16 +1901,31 @@ def hasProducerAt (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : B
           | _ => false
     | _ => false
 
+/-- **The context records a step that concludes `KD t`**, after its definitions: a recorded
+conclusion (`conclusionAt`), of a node a chain added or of a source case's derivation
+(`FactSourceCase.concluded`).  `ctx` is read as it is given. -/
+def kdConcludedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
+  let concluded := ctx.filterMap fun c => match c with
+    | .conclusionAt (.KD u) _ => some u
+    | _ => none
+  if concluded.isEmpty then false else
+  let defs := ctxDefs registry.theory ctx
+  let res := resolveN defs (defs.length + 1)
+  concluded.any fun u => res u == res t
+
 /-- Whether `producerMoves` chases the reachable fact `F`: a fact-skeleton chased `chaseBound`
 times on the path is deferred (`Memo.chaseGate`, which `bounded` is passed to), an attacker fact
 is chased only when a refinement abstracts it, and a fact whose schema is a last resort is left
 to `lastResortMoves`.  A `KU` the criteria's data `D` splits is never chased: its components'
-`KU` are logged instead. -/
+`KU` are logged instead.  A `KD` that a step of the context concludes (`kdConcludedIn`) is no
+goal either, as for the attacker facts no source abstracts (`rawAttackerMove?`): the step, or the
+source case's derivation that records it, supplies it. -/
 def premiseGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (F : GFactPattern Sig)
     (next : Supply) (bounded : Bool := true) : PremiseGate :=
   let ctx := readCtx ctx
   if (match F with | .KU t => splitsKU registry D ctx t | _ => false) then .split else
+  if (match F with | .KD t => kdConcludedIn registry ctx t | _ => false) then .chased else
   match memo.chaseGate F (wide := !registry.theory.constructorStructural) bounded with
   | .chase =>
       if isAttackerFact F && !hasRefinement registry refs ctx F next then .noSource

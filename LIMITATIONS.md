@@ -1098,9 +1098,12 @@ and what it does not say:
   caller: a construction (`construct`) does not look at whether `KD` of the
   term it builds is known, and the lift builds a term without a fresh name from
   public names even when its `KD` is known, which the ordering allows only
-  because the fresh-names criterion keeps such a `KD` out of a trace;
-- **nothing reads the certificate yet.** No tactic and no theorem takes
-  `ExactSources`: that a trace built from an open leaf is a valid non-redundant
+  because the fresh-names criterion keeps such a `KD` out of a trace. Between
+  derivations, and between a derivation and the leaf's own steps, the solved
+  check reads the steps the cases record (below);
+- **nothing reads the certificate yet.** No tactic takes `ExactSources`, and
+  the completeness statements take it only as a requirement of their scope
+  (§6.1): that a trace built from an open leaf is a valid non-redundant
   trace is still decided by the kernel on each trace (§6), not proved once. The
   solved check (§6) reads whether the case that solved a fact records a
   derivation, not the certificate;
@@ -1113,6 +1116,31 @@ and what it does not say:
   the one it deconstructs, which the proof for an extraction uses, and a model
   with such rules has no structural normalizer. `run` still checks each such
   step at the instance, and the kernel checks the trace built from them.
+
+A case also records the attacker steps of its derivation in the context it
+adds (`FactSourceCase.concluded`, `built`), as the derived sources' cases do:
+an extraction the `KD` that the receipt and each deconstruction step conclude,
+each a recorded conclusion at a slot of its own before the query
+(`pathSteps`), and a construction of `KU(f(t₁, …, tₙ))` the node of `ku_f` at
+`t₁, …, tₙ` before the query, with the `KU` it logs, as a reduction adds a
+step (`nodeBody`); a lift records nothing, since which projections it takes
+depends on the instance. The case's certificate covers them as it covers its
+ingredient facts (`ConcludedBefore`, `BuiltBefore`), and hand-written sources,
+which record none, keep theirs. A list of sources whose every case records the
+steps of its derivation, and no building step but a construction's, records
+its steps (`FactSourceCase.RecordsSteps`, the class `StepRecordingSources`);
+the frontend registers the instance for the sources it derives
+(`derivedDefaultSourcesStructural_recordsSteps`), a requirement of the scope of
+the completeness statements (§6.1). So the merges and the ordering of
+deconstruction before construction, which the search and the solved check
+read off the leaf, see the derivation's steps: where the attacker decrypts a
+ciphertext he received and a construction case builds it again, the ordering
+puts a `coerce` at the construction's step, and two rules at one step close
+the leaf, as in Tamarin. The search does not chase a `KD` such a recorded
+conclusion settles. Plans grow where the ordering then logs a key's `KU`, and
+by the logging of a construction node's `KU` premises, which the search logs
+and merges as it does a node's: MinimalPSK's nonce secrecy takes 103 plan
+nodes, against 92 before, and its agreement lemmas three more each.
 
 Producer and action-origin reductions also use exact syntactic constraint
 lookup. The rule's conclusion, or its action, is unified with the fact or the
@@ -1936,10 +1964,11 @@ Limitations:
   check accepts. `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
   open leaf of the corpus: every leaf the check accepts builds a trace on
   which the kernel evaluates them to true, and the witness check against the
-  lemma's negation too, but leaves of two searches over MinimalPSK, in whose
-  traces the attacker builds a ciphertext he received before: the
-  criteria do not keep them (deconstruction before construction), and the
-  check does not see it. A report's "solved" therefore still means "probably
+  lemma's negation too. (Two searches over MinimalPSK had leaves whose traces
+  the criteria did not keep, the attacker building a ciphertext he had
+  received, while a source case recorded its derivation as state facts only;
+  the cases record the attacker steps of their derivations now, §3, which the
+  check reads.) A report's "solved" therefore still means "probably
   false, a candidate attack": what makes an attack is the kernel's check of
   the trace `certify` builds.
   `Witness.realizesB` decides every constraint of a context on a witness,
@@ -1978,7 +2007,8 @@ Limitations:
   protocol fact or an output has a step that concludes it, a linear fact as
   many as consume it, and a fresh name is taken by the steps of one class);
   observed actions; attacker facts (no open `KU` goal: each is concluded by a
-  step, solved by a source case that records a derivation, or trivial);
+  step, solved by a source case that records a derivation or concluded by a
+  step such a case records, or trivial);
   formulas (connectives and existentials opened, no guarded universal with a
   new instance, the seeded lemmas exempt); pairing (with the split of a
   logged `KU` of a union on its elements, for a model over multiset union, as
@@ -2360,19 +2390,21 @@ count of each structure.
 of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), the attacker's rules the checker builds steps of
-(`fr`, `isend`, `irecv`, `coerce`), only `isend` concluding `In` and only `fr`
-concluding `Fr`, the four built-in criteria with their forbidden patterns
-(`CriteriaScope`), sources that record a derivation in every case and keep a
-context without destructors (`ExactSources`, `DestructorFreeSources`), and a
-source table whose leaves record every step as a node and apply no
-destructor. The seed (`SeedScope`): it records every step as a node, applies
-no destructor (`Ctx.constructorOnlyB`), its universals are guarded by actions
-other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), and its existentials
-are guarded as the witness evaluator decides them (`Ctx.guardedExistentialsB`:
-the evaluator's own positive guards, an action in which the variable occurs,
-an equation whose other side is fixed further out, or one through a variable
-bound inside it); with the universals, Tamarin's guardedness, read on the
-seed. MinimalPSK's model is in it but for
+(`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
+constructor, whose node a source case records, only `isend` concluding `In`
+and only `fr` concluding `Fr`, the four built-in criteria with their forbidden
+patterns (`CriteriaScope`), sources that record a derivation in every case,
+record its attacker steps, a construction's step as a node (§3), and keep a
+context without destructors (`ExactSources`, `StepRecordingSources`,
+`DestructorFreeSources`), and a source table whose leaves record every step as
+a node and apply no destructor. The seed (`SeedScope`): it records every step
+as a node, applies no destructor (`Ctx.constructorOnlyB`), its universals are
+guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
+and its existentials are guarded as the witness evaluator decides them
+(`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
+which the variable occurs, an equation whose other side is fixed further out,
+or one through a variable bound inside it); with the universals, Tamarin's
+guardedness, read on the seed. MinimalPSK's model is in it but for
 `DestructorFreeSources`, whose instance for the derived default sources is not
 proved yet; the seed of its nonce secrecy is in it.
 
@@ -2401,7 +2433,7 @@ for the last row):
 |---|---|---|
 | `replays` | the trace replays | no model known |
 | `freshUnique` | it generates each fresh name once | no model known |
-| `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
+| `nonRedundant` | the built-in criteria keep it | no model known (MinimalPSK's nonce secrecy without its escape and `executable` negated did, while a source case recorded its derivation as state facts only: `Test/Search/SolvedCheck.lean`) |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
 | `formulas` | the witness evaluator finds the leaf's formulas true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |

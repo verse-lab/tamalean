@@ -39,10 +39,12 @@ the case's ingredients under the new spelling, and so does the explanation
    derivation starts from.
 4. *The assembly.*  Every attacker fact of the leaf, in layout order, by the derivation its
    source case records (`DerivationShape.run`), through one knowledge state (`Knowledge`).  So
-   each message is derived once, and deconstruction comes before construction.  A fact no case
-   solved gets the generic step: `pub` for a public name, `fr` and `gen_fresh` for a name of the
-   attacker's own, the construction rule for an application whose arguments are derived.  A
-   missing `Fr` or `In` premise gets an inserted `fr` or `isend`.
+   each message is derived once, and deconstruction comes before construction.  A step a case
+   records (`FactSourceCase.concluded`) is derived by the part of its derivation that makes it,
+   the extraction along a prefix of its path (`Explanation.steps`).  A fact no case solved gets
+   the generic step: `pub` for a public name, `fr` and `gen_fresh` for a name of the attacker's
+   own, the construction rule for an application whose arguments are derived.  A missing `Fr`
+   or `In` premise gets an inserted `fr` or `isend`.
 
 A step is added only if it fires in the state built so far, so a failure names the first
 constraint of the leaf the trace cannot meet: a premise no step supplies, an attacker fact no
@@ -62,6 +64,8 @@ recorded when the class is assembled:
   of the step that concluded it, or generated the name;
 * *a class without a step that observes an action*: the position of the step that logs the
   action: the `isend` added for a `K t`; the one step that derives `KU t`, or generates `t`;
+* *a class without a step that records a conclusion*, a step of a source case's derivation: the
+  position of the step that concluded it;
 * *a class that only places facts in a state*: a cut, the earliest one after the time point of
   every class the context orders before it at which the trace has concluded each of its facts
   (`Built.cut`): the greatest of the positions after those time points and after the first
@@ -360,8 +364,8 @@ def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
       | none => .error "the leaf's path does not replay: a step has no such case"
 
 /-- **The explanation with `?x` replaced by `t`**, as the checker replaces it in what the
-explanation's step recorded (`Constraint.substitute`): the fact, the case's ingredient facts, and
-its equations, the defining equation staying. -/
+explanation's step recorded (`Constraint.substitute`): the fact, the case's ingredient facts, its
+equations, the defining equation staying, and its recorded steps. -/
 def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanation Sig) :
     Explanation Sig :=
   let θ := substAt x t
@@ -370,17 +374,39 @@ def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanat
     case := { e.case with
       ingredientFacts := e.case.ingredientFacts.map (·.subst θ)
       equations := e.case.equations.map fun (a, b) =>
-        if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ) } }
+        if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ)
+      concluded := e.case.concluded.map (·.subst θ)
+      built := e.case.built.map (·.subst θ) } }
 
 /-- **The explanation with every occurrence of `p` replaced by `q`**, as the checker replaces it
 in what the explanation's step recorded (`Constraint.replaceP`): the fact, the case's ingredient
-facts, and its equations. -/
+facts, its equations, and its recorded steps. -/
 def Explanation.replaceP (p q : Sig.GTermPattern) (e : Explanation Sig) : Explanation Sig :=
   { e with
     fact := e.fact.replaceP p q
     case := { e.case with
       ingredientFacts := e.case.ingredientFacts.map (·.replaceP p q)
-      equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q) } }
+      equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q)
+      concluded := e.case.concluded.map (·.replaceP p q)
+      built := e.case.built.map (·.replaceP p q) } }
+
+/-- The slot of the `i`-th recorded conclusion of an explanation's case: after its ingredient
+facts' (`FactSourceCase.added`). -/
+def Explanation.concludedSlot (e : Explanation Sig) (i : Nat) : TimeMetaId :=
+  ⟨e.first + e.case.ingredientFacts.length + i⟩
+
+/-- **The explanations of an explanation's recorded conclusions**, each with its slot: the
+`i`-th, the `KD` of the `i`-th term of an extraction's path (`pathSteps`), is the extraction
+along the path's first `i` steps, from the same ingredient facts. -/
+def Explanation.steps (e : Explanation Sig) :
+    List (GFactPattern Sig × DerivationShape × TimeMetaId) :=
+  let prefixShape : Nat → Option DerivationShape := fun i => match e.case.derivation with
+    | some (.extract path) | some (.extractLift path) => some (.extract (path.take i))
+    | some (.extractModulo path) | some (.extractLiftModulo path) =>
+        some (.extractModulo (path.take i))
+    | _ => none
+  e.case.concluded.zipIdx.filterMap fun (G, i) =>
+    (prefixShape i).map fun d => (G, d, e.concludedSlot i)
 
 /-- The explanation as the steps `later` of the path leave it: with each definition they
 substitute (`Reduction.substitute`) substituted in it, and each term they rewrite
@@ -551,6 +577,9 @@ structure Group (Sig : GProtocolSignature) where
   nodes : List (Nat × GLawfulProtocolRule Sig × StepD Sig) := []
   facts : List (Nat × GFact Sig) := []
   actions : List (Nat × GAction Sig) := []
+  /-- The conclusions the context records at the class: at a class without a step, those a
+  source case's derivation concludes (`FactSourceCase.concluded`). -/
+  concluded : List (Nat × GFact Sig) := []
 
 /-- The instance of a `ruleAt` the certificate has no instance for (one recorded loosely, as in a
 context written by hand, where the reductions record a node): its parameters, matched against
@@ -625,6 +654,10 @@ def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Si
         actions := ctx.reverse.filterMap fun c => match c with
           | .formula (.atom true (.action A s)) =>
               if classRep cls s.val == r then some (s.val, A.evalT T tv) else none
+          | _ => none
+        concluded := ctx.reverse.filterMap fun c => match c with
+          | .conclusionAt F s =>
+              if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
           | _ => none }
 
 /-- The orderings of a context, between classes, each once. -/
@@ -859,7 +892,8 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
   match g.nodes with
   | [] =>
       (g.facts.findSome? fun (slot, f) => (needs env s ensureFuel f).map (slot, ·)).orElse fun _ =>
-        g.actions.findSome? fun (slot, a) => match a with
+      (g.concluded.findSome? fun (slot, f) => (needs env s ensureFuel f).map (slot, ·)).orElse
+        fun _ => g.actions.findSome? fun (slot, a) => match a with
           | .KU t | .K t => (needs env s ensureFuel (.KU t)).map (slot, ·)
           | _ => none
   | nodes => nodes.findSome? fun (slot, r, st) =>
@@ -891,8 +925,8 @@ def Built.cut (s : Built Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Nat 
 /-- **The steps of the class `g`**, whose facts the state holds.  A class with a step: its
 attacker premises, then the step, unless it is an attacker step whose knowledge the trace has
 (each message is derived once) or an `fr` of a name generated already.  A class without one: its
-attacker facts, and the step each observed action stands for (`KU t`: its derivation; `K t`:
-`isend`; the built-in `Fresh t`: `fr`).
+attacker facts, the conclusions it records, and the step each observed action stands for
+(`KU t`: its derivation; `K t`: `isend`; the built-in `Fresh t`: `fr`).
 
 **The time point of the class** is recorded with them (`Built.points`):
 
@@ -902,13 +936,17 @@ attacker facts, and the step each observed action stands for (`KU t`: its deriva
 * a class without a step that observes an action: the position of the latest step that logs its
   first action (the `isend` just added, for `K t`; the one step that derives `KU t` or generates
   `t`, for the other two);
-* a class with neither, whose slots stand for a state: its cut (`Built.cut`). -/
+* a class without a step that records a conclusion, a step of a source case's derivation: the
+  position of the step that concluded its first;
+* a class with none of these, whose slots stand for a state: its cut (`Built.cut`). -/
 def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) : BuildM Sig Unit := do
   let T := env.registry.theory
   match g.nodes with
   | [] =>
       g.facts.forM fun (slot, f) =>
         unless supplied f do ensure env ensureFuel s!"{f} in the state at #{slot}" f
+      g.concluded.forM fun (slot, f) =>
+        unless supplied f do ensure env ensureFuel s!"{f} concluded at #{slot}" f
       g.actions.forM fun (slot, a) =>
         let at_ := s!"{a} at #{slot}"
         match a with
@@ -920,9 +958,10 @@ def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Build
             unless (← get).generated.contains t do emitRule env at_ (AttackerRules.fr Sig) [t]
         | _ => throw s!"{at_}: the action has no step (its origin is not solved)"
       let s ← get
-      setPoint g.rep <| match g.actions with
-        | (_, a) :: _ => s.loggedAt a
-        | [] => some (s.cut edges g)
+      setPoint g.rep <| match g.actions, g.concluded with
+        | (_, a) :: _, _ => s.loggedAt a
+        | [], (_, f) :: _ => s.concludedAt f
+        | [], [] => some (s.cut edges g)
   | [(slot, r, st)] =>
       let at_ := s!"the step at #{slot} ({r.name})"
       (premisesOf T r st.valuation).forM fun f =>
@@ -1040,10 +1079,15 @@ def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
   let sorted := order.filterMap fun r => gs.find? (·.rep == r)
   let env : Env Sig :=
     { registry, D
-      explained := cert.explanations.map fun e =>
-        { fact := e.fact.evalT T tv, slot := e.slot.val, source := e.case.description
-          shape := e.case.derivation
-          ingredients := e.case.ingredientFacts.map (·.evalT T tv) }
+      explained := cert.explanations.map (fun e =>
+          { fact := e.fact.evalT T tv, slot := e.slot.val, source := e.case.description
+            shape := e.case.derivation
+            ingredients := e.case.ingredientFacts.map (·.evalT T tv) })
+        -- the recorded conclusions of a case, each by the part of its derivation that makes it
+        ++ cert.explanations.flatMap fun e => e.steps.map fun (G, shape, slot) =>
+          { fact := G.evalT T tv, slot := slot.val
+            source := e.case.description, shape := some shape
+            ingredients := e.case.ingredientFacts.map (·.evalT T tv) }
       taken := gs.flatMap fun g => g.nodes.flatMap fun (_, r, st) =>
         (premisesOf T r st.valuation).filterMap fun f => match f with
           | .Fr t => some t

@@ -124,14 +124,22 @@ soundness is `chainCollisionCS_sound`) — and matching `factChainToFr`'s links,
 `certActionGate` outright (`certActionGate_free`), so such a model's search result is
 what it always was; a carrier that folds a model's `equations:` in gets candidates where
 an identity-normalizing check would have returned none at all.  The search itself
-carries no soundness obligation — every proposal is re-checked by `decide` downstream. -/
+carries no soundness obligation — every proposal is re-checked by `decide` downstream.
+
+`actionConsumesFactCheckCS` is the carrier gate of the action and a scan of the rules
+(`actionConsumesScan`); the gate reads the action alone, so the search tests it once for each of
+the two actions, and scans for each candidate fact: the same answer, without the gate's walk over
+the registry's rules at every candidate. -/
 def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
+  -- `actionConsumesFactCheckCS registry A L off`, for both actions, the gates tested once
+  if !(certActionGate registry A && certActionGate registry B) then none else
+  let consumedByBoth := fun (L : GFactPattern Sig) =>
+    actionConsumesScan registry A L off && actionConsumesScan registry B L off
   -- depth 0: direct consumption of `Fr nPat`
   match A.metas.findSome? fun m =>
-      if actionConsumesFactCheckCS registry A (.Fr (.metaVar m)) off
-          && actionConsumesFactCheckCS registry B (.Fr (.metaVar m)) off
-          && decide (m.val < off) then some m.val else none with
+      if consumedByBoth (.Fr (.metaVar m)) && decide (m.val < off) then some m.val
+      else none with
   | some mval => some (mval, [])
   | none =>
     -- depth ≥ 1: a top fact `L_k` consumed by both, then chase to `Fr`
@@ -141,8 +149,7 @@ def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
       | some lr =>
         (List.range lr.rule.premises.length).findSome? fun pi =>
           let Lk := chaseLevelA registry A ri pi off
-          if actionConsumesFactCheckCS registry A Lk off
-              && actionConsumesFactCheckCS registry B Lk off && Lk.isLinear then
+          if consumedByBoth Lk && Lk.isLinear then
             (factChainToFr registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 

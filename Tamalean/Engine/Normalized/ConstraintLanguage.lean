@@ -187,6 +187,12 @@ def record (n : Node Sig) (slot : TimeMetaId) : Ctx Sig :=
 
 end Node
 
+/-- **A node with its side conditions and actions**, the constraints of a step a reduction adds:
+the node at `p`, its side conditions as sort conditions, its actions as observations at `p`.  A
+source case that records the step building its fact (`FactSourceCase.built`) adds the same. -/
+def nodeBody (n : Node Sig) (p : TimeMetaId) : Ctx Sig :=
+  .node p n :: (n.sides.map .termCondition ++ n.actions.map (Constraint.observed · p))
+
 /-- The constraint is a node. -/
 def Constraint.isNode : Constraint Sig → Bool
   | .node _ _ => true

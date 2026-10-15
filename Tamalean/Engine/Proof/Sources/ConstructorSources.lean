@@ -17,12 +17,13 @@ logs the action `KU(<a, b>)` and no `KU(a)`.  (A lemma such as
 `KU(<a, b>) @ #i ==> Ex #j. KU(a) @ #j`, true in Tamarin, is false here.)  A sound split of
 `KU(<a, b>)` therefore keeps the coercion case, for pairs too.  It is made finite the way
 Tamarin makes it finite for the other constructors: the `KD` is traced back to the protocol
-output it was extracted from, with the keys the extraction needed (`kd_keyed_of_out_law`), and
+output it was extracted from, with the keys the extraction needed (`kd_keyed_above_of_out_law`), and
 the extraction path to a position of the output's pattern (`chain_collectSub`).
 
 `compoundKUCases` for `KU(f(t₁, …, tₙ))`, `f` a constructor, lists
 
-* **construct**: `KU(t₁), …, KU(tₙ)` before — Tamarin's `c_f`, and for a pair its split;
+* **construct**: `KU(t₁), …, KU(tₙ)` before, and the step of `c_f` that builds the term —
+  Tamarin's `c_f`, and for a pair its split;
 * **extracted**: for every protocol output `Out(o)` and every position `p` of `o` that the
   attacker's deconstructions reach (through a destructor's carrier, collecting the keys it
   demands), unless `p` clashes with the query: `Out(o')` and `KU` of every key before, where
@@ -33,7 +34,8 @@ the extraction path to a position of the output's pattern (`chain_collectSub`).
   the output does not contain the queried term.
 
 Each case records its derivation (`FactSourceCase.derivation`): the construction, or the
-extraction along the position's path and the lift of the position.
+extraction along the position's path and the lift of the position; an extracted case records the
+extraction's steps too (`FactSourceCase.concluded`).
 
 Positions at a variable of the output are skipped: the protocol's atomicity oracle says they
 hold atoms (`subAtomicOK`), and an atom is not a constructor application.  When no output
@@ -137,9 +139,9 @@ def positionEq (p t : Sig.GTermPattern) : List (Sig.GTermPattern × Sig.GTermPat
 
 /-- The case one reached position `q` of an output `op` contributes for the query `t`: none at a
 variable (an atom) or at a position that clashes with `t`; otherwise the output and the keys,
-linked to `t` through `positionBind`, the equation of the position and `t` (`positionEq`), and
-the derivation: the extraction along the position's path, with the registry's rules (`rules`,
-`moveRules`), and the lift. -/
+linked to `t` through `positionBind`, the equation of the position and `t` (`positionEq`), the
+derivation: the extraction along the position's path, with the registry's rules (`rules`,
+`moveRules`), and the lift; and the extraction's steps (`pathSteps`). -/
 def positionCase (rules : List Nat) (op t : Sig.GTermPattern) (ceil : Nat)
     (q : Reached Sig Sig.GTermPattern) : Option (FactSourceCase Sig) :=
   if isVarPos q.1 || q.1.clash t then none
@@ -149,7 +151,9 @@ def positionCase (rules : List Nat) (op t : Sig.GTermPattern) (ceil : Nat)
              .Out (op.subst (linkSubst (positionBind q.1 t) ceil))
                :: q.2.map (fun k => .KU (k.subst (linkSubst (positionBind q.1 t) ceil)))
            equations := positionEq (q.1.subst (linkSubst (positionBind q.1 t) ceil)) t
-           derivation := some (.extractLift (rulePath rules q.path)) }
+           derivation := some (.extractLift (rulePath rules q.path))
+           concluded := pathSteps (op.subst (linkSubst (positionBind q.1 t) ceil))
+             (rulePath rules q.path) }
 
 /-- **The extracted cases** of a compound query `t`: one per output position that could be
 `t`. -/
@@ -165,13 +169,14 @@ def compoundKDCases (registry : GRuleRegistry Sig)
             (positionCase rules op t next.term)
       | _ => []
 
-/-- **The cases of `KU(f(args))`**: constructed from the arguments, or extracted. -/
+/-- **The cases of `KU(f(args))`**: constructed from the arguments, by the step of `ku_f`
+(`AttackerRules.kuApplyLawful`), or extracted. -/
 def compoundKUCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (f : Sig.FunSym) (args : List Sig.GTermPattern) (next : Supply) :
     List (FactSourceCase Sig) :=
   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
-    derivation := some .construct }
+    derivation := some .construct, built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }
     :: compoundKDCases registry axioms (.func f args) next
 
 /-- A variable position carries the atomicity flag; other positions pass. -/

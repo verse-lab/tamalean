@@ -12,10 +12,10 @@ deliberately drops the `KU` premises of each destruction step — sound for self
 
 This file is the keyed refinement.  `ExtractStepKeys` carries the destruction rule's
 construction obligations (Tamarin's `d_0_sdec: [!KD(senc(x₁,x₂)), !KU(x₂)] → [!KD(x₁)]`
-carries `!KU(x₂)` the same way); `ExtractableKeys` accumulates them along the chain; and the
-strengthened anchoring lemma `kd_keyed_of_out` shows every reachable `KD(c)` is keyed-extractable
-from an earlier output **with every accumulated key `KU`-reachable** — the whole message-
-deduction provenance of a `KD` fact, in one statement.
+carries `!KU(x₂)` the same way); `ExtractableAbove` accumulates them along the chain; and the
+strengthened anchoring lemma `kd_keyed_above_of_out_law` shows every reachable `KD(c)` is
+keyed-extractable from an earlier output **with every accumulated key `KU`-reachable** — the
+whole message-deduction provenance of a `KD` fact, in one statement.
 
 `out_producer_protocol` closes the classification triangle: `KU` producers and `KD` producers
 were classified in `DerivedSources`; here `Out` producers are shown to be protocol rules only
@@ -254,8 +254,9 @@ per reachable metavariable position of a registry output, gated and pinned as de
 
 Each case records its derivation: the extraction along the position's path (`shape`:
 `DerivationShape.extract` for the `KD` query, `DerivationShape.extractLift` for the `KU` query
-that the same cases answer, `derivedFreshKUFlat_along`).  The position is the query itself
-(`caseSubst`), so the case needs no equation. -/
+that the same cases answer, `derivedFreshKUFlat_along`), and its steps: the `KD` of every term
+the path passes through (`pathSteps`).  The position is the query itself (`caseSubst`), so the
+case needs no equation. -/
 def freshKDCases (registry : GRuleRegistry Sig)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (t : Sig.GTermPattern) (R : GLawfulProtocolRule Sig) (slot : TimeMetaId)
@@ -276,7 +277,9 @@ def freshKDCases (registry : GRuleRegistry Sig)
                            :: q.2.map (fun k => .KU (k.subst
                              (caseSubst q.1 ((ctxPin? R slot ctx).map (·.2))
                                next.term t)))
-                       derivation := some (shape (rulePath rules q.path)) }
+                       derivation := some (shape (rulePath rules q.path))
+                       concluded := pathSteps (op.subst (caseSubst q.1
+                         ((ctxPin? R slot ctx).map (·.2)) next.term t)) (rulePath rules q.path) }
               else none
             else
               some { description := "derived: received in an output"
@@ -284,7 +287,9 @@ def freshKDCases (registry : GRuleRegistry Sig)
                        .Out (op.subst (caseSubst q.1 none next.term t))
                          :: q.2.map (fun k => .KU (k.subst
                            (caseSubst q.1 none next.term t)))
-                     derivation := some (shape (rulePath rules q.path)) }
+                     derivation := some (shape (rulePath rules q.path))
+                     concluded := pathSteps (op.subst (caseSubst q.1 none next.term t))
+                       (rulePath rules q.path) }
       | _ => []
 
 /-! ### The registry check, split into its protocol half and its carrier-side gate -/

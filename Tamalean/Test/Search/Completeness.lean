@@ -13,10 +13,11 @@ from structures of hypotheses, one for each known gap.  This file checks
 * that the statements, and the reachability they rest on, use the standard axioms only: the gaps
   are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
-  data of its criteria and its default sources, meets the model's part (`ModelScope`), but for
-  the requirement that its sources keep a context without destructors
-  (`DestructorFreeSources`), whose instance for the derived sources is not proved yet; and the
-  seed of one of its lemmas meets the seed's part (`SeedScope`);
+  data of its criteria and its default sources, meets the model's part (`ModelScope`): its
+  sources are exact and record their attacker steps (`ExactSources`, `StepRecordingSources`, the
+  instances the frontend registers), but for the requirement that they keep a context without
+  destructors (`DestructorFreeSources`), whose instance for the derived sources is not proved
+  yet; and the seed of one of its lemmas meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
   the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
   it, while a lemma without any of these, over the same model, passes;
@@ -81,8 +82,9 @@ private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).chec
 
 /-- **MinimalPSK's model is in the scope**, given that its default sources keep a context
 without destructors: a structural carrier without tables of variants or groups, rules without
-destructors, the attacker's rules, the four built-in criteria with their forbidden patterns,
-exact sources, and no source table. -/
+destructors, the attacker's rules and the construction rule of every constructor, the four
+built-in criteria with their forbidden patterns, exact sources that record the attacker steps of
+their derivations (the instances the frontend registers), and no source table. -/
 example (h : DestructorFreeSources refs) :
     ModelScope registry refs D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) where
@@ -92,7 +94,7 @@ example (h : DestructorFreeSources refs) :
   inFromSend := by decide +kernel
   frFromFresh := by decide +kernel
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-  sources := ⟨inferInstance, h⟩
+  sources := ⟨inferInstance, inferInstance, h⟩
   table := ⟨(fun _ h => nomatch h), fun _ h => nomatch h⟩
 
 end MinimalPSK

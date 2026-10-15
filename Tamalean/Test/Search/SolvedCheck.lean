@@ -381,8 +381,11 @@ open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPS
 
 /-! `Tamalean/Test/Search/AttackExtraction.lean`: the attacker knows a name he never sends; an
 initiator starts a run no responder commits to; nonce secrecy without its escape, every leaf of
-whose search is solved, two of them with a trace the criteria do not keep; `executable`, two
-leaves of which are such too; and a nonce some initiator generates. -/
+whose search is solved; `executable`, whose leaves are solved too; and a nonce some initiator
+generates.  Every trace built is one the criteria keep: the source cases record the attacker's
+steps of their derivations (`FactSourceCase.concluded`, `built`), so that a leaf in which the
+attacker decrypts the initiator's message, and builds the same message again for the responder,
+is closed by the ordering of deconstruction before construction. -/
 
 /--
 error: 1 open leaf
@@ -407,28 +410,24 @@ example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @
   solved_table
 
 /--
-error: 7 open leaves
+error: 5 open leaves
   1. solved: builds yes, checks yes, non-redundant yes, realizes yes
   2. solved: builds yes, checks yes, non-redundant yes, realizes yes
   3. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  4. solved: builds yes, checks yes, non-redundant no, realizes yes  ← NOT AS THE CHECK SAYS
+  4. solved: builds yes, checks yes, non-redundant yes, realizes yes
   5. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  6. solved: builds yes, checks yes, non-redundant no, realizes yes  ← NOT AS THE CHECK SAYS
-  7. solved: builds yes, checks yes, non-redundant yes, realizes yes
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   solved_table
 
 /--
-error: 5 open leaves
+error: 3 open leaves
   1. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  2. solved: builds yes, checks yes, non-redundant no, realizes yes  ← NOT AS THE CHECK SAYS
+  2. solved: builds yes, checks yes, non-redundant yes, realizes yes
   3. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  4. solved: builds yes, checks yes, non-redundant no, realizes yes  ← NOT AS THE CHECK SAYS
-  5. solved: builds yes, checks yes, non-redundant yes, realizes yes
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry
@@ -850,14 +849,15 @@ error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 11: 4 open, 1 solved, 1 with a trace, 0 of them rejected
   fuel 12: 6 open, 1 solved, 2 with a trace, 1 of them rejected
   fuel 13 to 14: 5 open, 1 solved, 2 with a trace, 1 of them rejected
-  fuel 15 to 16: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 17: 6 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 18: 6 open, 5 solved, 4 with a trace, 0 of them rejected
-  fuel 19 to 20: 7 open, 5 solved, 4 with a trace, 0 of them rejected
-  fuel 21 to 22: 7 open, 6 solved, 4 with a trace, 0 of them rejected
-  fuel 23 to 26: 7 open, 7 solved, 5 with a trace, 0 of them rejected
-in all: 126 open leaves, 68 solved, 56 with a trace, 3 of them rejected by the check
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no
+  fuel 15: 7 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 16: 6 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 17: 5 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 18: 5 open, 4 solved, 4 with a trace, 0 of them rejected
+  fuel 19: 6 open, 4 solved, 4 with a trace, 0 of them rejected
+  fuel 20 to 22: 5 open, 4 solved, 4 with a trace, 0 of them rejected
+  fuel 23 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
+in all: 108 open leaves, 53 solved, 56 with a trace, 3 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
@@ -867,14 +867,16 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 6 to 10: 2 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 11: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 12 to 13: 5 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 14: 4 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 15 to 16: 5 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 17: 6 open, 4 solved, 2 with a trace, 0 of them rejected
-  fuel 18 to 21: 5 open, 4 solved, 2 with a trace, 0 of them rejected
-  fuel 22 to 26: 5 open, 5 solved, 3 with a trace, 0 of them rejected
-in all: 95 open leaves, 56 solved, 36 with a trace, 0 of them rejected by the check
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no
+  fuel 12: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 13: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 14: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 15: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 16: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 17: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 18 to 21: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 22 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
+in all: 70 open leaves, 36 solved, 36 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry

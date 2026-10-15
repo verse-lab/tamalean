@@ -379,6 +379,26 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
       exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdUnionRule])
   · exact absurd hfpmem (hnoKU _ hPs p)
 
+/-- **The rule of a construction step in a standard registry is the attacker's `ku_f`**
+(`AttackerRules.kuApplyLawful`): a protocol rule concludes no `KU`, and every rule of the default
+attacker is the attacker's. -/
+theorem kuApply_lawful {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions) {lr : GLawfulProtocolRule Sig}
+    (hmem : lr ∈ registry.rules) {f : Sig.FunSym}
+    (hku : lr.rule = AttackerRules.kuApplyRule Sig f) : lr = AttackerRules.kuApplyLawful Sig f := by
+  obtain ⟨_, axioms, ps, hrules, hnoKUKD, _⟩ := hstd
+  rw [hrules, List.mem_append] at hmem
+  rcases hmem with hmem | hmem
+  · have hrole := AttackerRules.defaultAttackerRules_role Sig axioms thys unions lr hmem
+    cases lr
+    simp only at hku hrole
+    subst hku hrole
+    rfl
+  · have h := List.all_eq_true.mp hnoKUKD lr hmem
+    simp only [protoConcludesNoAttacker, Bool.and_eq_true, List.all_eq_true, hku,
+      AttackerRules.kuApplyRule] at h
+    exact absurd (h.2 _ List.mem_cons_self) (by simp)
+
 /-- Over a registry that is standard for the theory symbols `thys` and the union symbols
 `unions`, any step concluding a `KD` fact fired `irecv` (network receipt), a destruction rule of
 one of the axioms — of the shape `[KD carrier, KU keys…] --> [KD ?rid]` with the rhs in the
@@ -1211,7 +1231,7 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1230,14 +1250,19 @@ theorem anchoredReceived_sound_law (registry : GRuleRegistry Sig) (hstd : regist
     hmax _ (iv querySlot) hOut hchain
   subst ho
   refine ⟨{ description := "received (anchored)", ingredientFacts := [.Out t],
-            derivation := some (.extract []) }, by simp, ?_⟩
+            derivation := some (.extract []), concluded := pathSteps t [] }, by simp, ?_⟩
   refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext
-    (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl
-  intro G hG
-  simp only [List.mem_singleton] at hG
-  subst G
-  rw [GFactPattern.evalT, registry.theory.normFact_eq]
-  simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hOut
+    (slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])) ?_ rfl ?_
+  · intro G hG
+    simp only [List.mem_singleton] at hG
+    subst G
+    rw [GFactPattern.evalT, registry.theory.normFact_eq]
+    simpa [GFactPattern.eval, GFact.mapTerms, hnorm] using hOut
+  · -- the receipt's step: `KD t`, in the state at the query, was concluded before it
+    intro G hG
+    simp only [pathSteps, pathTerms, List.map_cons, List.map_nil, List.mem_singleton] at hG
+    subst G
+    exact concludedBefore_of_mem hpre hKD
 
 /-- The anchored refinement under the carrier-wide gate — the signature existing callers use. -/
 theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)
@@ -1245,7 +1270,7 @@ theorem anchoredReceived_sound (registry : GRuleRegistry Sig) (hstd : registry.S
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1338,7 +1363,7 @@ theorem anchoredReceived_sound_along (registry : GRuleRegistry Sig) (hstd : regi
     ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique → SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →
@@ -1756,7 +1781,7 @@ theorem DerivedSources.anchoredReceived_sound_ofRTheory {registry : GRuleRegistr
       DerivedSources.SelfAnchored registry dt t →
     ∀ {next : Supply} {ctx : Ctx Sig} {cases : List (FactSourceCase Sig)}, next.Bounds ctx →
       (some [{ description := "received (anchored)", ingredientFacts := [.Out t],
-               derivation := some (.extract []) }] :
+               derivation := some (.extract []), concluded := pathSteps t [] }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId}, Constraint.factInState (.KD t) querySlot ∈ ctx →
       CtxRealized registry dt ctx →

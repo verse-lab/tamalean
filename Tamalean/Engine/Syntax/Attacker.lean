@@ -206,6 +206,11 @@ theorem kuApplyRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = 
     (kuApplyRule Sig f).constructorOnly = true := by
   simp [kuApplyRule, GProtocolRule.constructorOnly, List.all_map, Function.comp_def, hf]
 
+/-- The construction rule of `f`, as a rule of the attacker: its rule, the attacker's role.
+`kuApplyRules` lists it for every constructor. -/
+def kuApplyLawful (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
+  { rule := kuApplyRule Sig f, role := .attacker, valid := kuApplyRule_valid Sig f }
+
 /-- The construction rules for every declared constructor symbol.  The destructor symbols get
 none: these rules are the attacker of a registry whose every rule is constructor-only. -/
 def kuApplyRules : List (GLawfulProtocolRule Sig) :=
@@ -1083,6 +1088,29 @@ theorem defaultAttackerRules_constructorOnly
     rw [hr]; exact kdTheoryRule_constructorOnly Sig f i hf
   · obtain ⟨f, -, hf, -, hr, -⟩ := mem_kdUnionRules Sig hlr
     rw [hr]; exact kdUnionRule_constructorOnly Sig f hf
+
+/-- **Every rule of the default attacker is the attacker's**, whatever its axioms, theory symbols
+and union symbols. -/
+theorem defaultAttackerRules_role
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (thys unions : List Sig.FunSym) :
+    ∀ lr ∈ defaultAttackerRules Sig axioms thys unions, lr.role = .attacker := by
+  intro lr hlr
+  simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hlr
+  rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
+  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
+  · rw [kuApplyRules, List.mem_map] at hlr
+    obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
+    rfl
+  · obtain ⟨ax, -, h⟩ := mem_kdApplyRules Sig hlr
+    rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, -, hr⟩
+    · rfl
+    · exact hr
+  · obtain ⟨f, -, -, i, -, -, hr⟩ := mem_kdTheoryRules Sig hlr
+    exact hr
+  · obtain ⟨f, -, -, -, -, hr⟩ := mem_kdUnionRules Sig hlr
+    exact hr
 
 end AttackerRules
 
