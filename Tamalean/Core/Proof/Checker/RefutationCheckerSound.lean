@@ -595,14 +595,6 @@ theorem sameNonce_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
   · have hdefs := ctxDefs_sound registry henv
     rw [← resolveN_sound registry.theory tv hdefs _ n', h, resolveN_sound registry.theory tv hdefs]
 
-/-- Two elements of a list of length `≤ 1` are equal. -/
-private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)
-    {a b : α} (ha : a ∈ l) (hb : b ∈ l) : a = b := by
-  rcases l with _ | ⟨x, _ | ⟨y, rest⟩⟩
-  · simp at ha
-  · rw [List.mem_singleton] at ha hb; rw [ha, hb]
-  · simp only [List.length_cons] at h; omega
-
 /-- Argument equations are a sound decomposition of equality between two ground
 action instances (both sides under one shared valuation). -/
 private theorem actionArgEquations_sound {A₁ A₂ : GActionPattern Sig}
@@ -704,24 +696,6 @@ private theorem actionArgEquations_complete_of_evalT_eq (T : GTheory Sig)
       simpa [List.map_map] using congrArg List.length hargs
     exact ⟨as.zip bs, by simp [actionArgEquations, hlen]⟩
 
-theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocolRule Sig}
-    (h : ruleAtSlot? ctx slot = some R) : Constraint.ruleAt R slot ∈ ctx := by
-  have hmem := List.mem_of_mem_head? h
-  rw [List.mem_filterMap] at hmem
-  obtain ⟨c, hc, hcR⟩ := hmem
-  cases c with
-  | ruleAt R' s =>
-      simp only at hcR
-      split at hcR
-      · rename_i hs
-        cases hcR
-        rw [hs] at hc
-        exact hc
-      · simp at hcR
-  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | conclusionAt _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hcR
-
 /-- **A reduction checked on a context by itself is the reduction checked from the context's
 ceilings**, the cases without their supplies.  So a theorem about `checkReduction` is the theorem
 about `checkReductionFrom` at the supply `Supply.ofCtx ctx`, which bounds the context
@@ -771,12 +745,6 @@ theorem checkInstantiateReduction_sound (registry : GRuleRegistry Sig) {dt : GDe
     (hreal : CtxRealized registry dt ctx) : ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
   realized_of_caseExtends hπ (instantiate_extends registry htr hπ hnext hred henv)
-
-private theorem step_eq_of_idx_eq (dt : GDetailedTrace Sig)
-    {i j : Nat} (hi : i < dt.length) (hj : j < dt.length) (hij : i = j) :
-    (dt[i]'hi) = (dt[j]'hj) := by
-  subst j
-  rfl
 
 /-- Decode the slot chosen by the `producer` scan: it comes from a
 `factInState F slot ∈ ctx`. -/
@@ -1126,96 +1094,6 @@ theorem splitAtoms_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
   let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
   realized_caseCtxs hctxs (realized_of_caseExtends hπ
     (splitAtoms_extends registry (Supply.ofCtx_bounds ctx) hred henv hview))
-
-/-- Two facts of `G`'s shape (fact symbol and arity) have each other's shape. -/
-theorem sourceFactEquations_isSome_of_shared {F G fp : GFactPattern Sig}
-    (hFG : (sourceFactEquations F G).isSome = true)
-    (hfpG : (sourceFactEquations fp G).isSome = true) :
-    (sourceFactEquations fp F).isSome = true := by
-  cases fp <;> cases F <;> cases G <;> simp_all [sourceFactEquations]
-
-/-- **`conclusionEq`, extending the valuation**: the step at `#s = #t` fired one rule instance;
-its only conclusion of `F`'s shape is both `F` and `G`, so their arguments agree modulo the
-theory, under the context's valuations. -/
-theorem conclusionEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt)
-    {next : Supply} {ctx : Ctx Sig} {F G : GFactPattern Sig} {s t : TimeMetaId}
-    {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx)
-    (hred : checkConclusionEqReduction next ctx F G s t = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkConclusionEqReduction] at hred
-  split_ifs at hred with hc
-  simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem,
-    decide_eq_true_eq] at hc
-  obtain ⟨⟨hF, hG⟩, hst⟩ := hc
-  split at hred
-  · rename_i R eqs hR heqs
-    split_ifs at hred with hlen
-    simp only [Option.some.injEq] at hred
-    subst hred
-    have hivst : iv s = iv t := by
-      rcases hst with rfl | hst
-      · rfl
-      · have h := henv _ hst
-        unfold Constraint.eqIdx at h
-        split_ifs at h <;>
-          simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at h
-        · exact h
-        · exact h.symm
-    obtain ⟨hs, hFmem⟩ := hview _ hF
-    obtain ⟨ht, hGmem⟩ := hview _ hG
-    obtain ⟨hs', hRule⟩ := hview _ (ruleAtSlot?_mem hR)
-    have hstep : dt[iv t]'ht = dt[iv s]'hs := by simp only [hivst]
-    rw [hstep] at hGmem
-    have htheory := registry.step_theory htr hs
-    rw [GStep.mem_conclusion] at hFmem hGmem
-    obtain ⟨fp, hfp, hfpeq⟩ := hFmem
-    obtain ⟨gp, hgp, hgpeq⟩ := hGmem
-    rw [htheory] at hfpeq hgpeq
-    have hR' : (dt[iv s]'hs).lawfulRule = R := hRule
-    rw [hR'] at hfp hgp
-    have hfpF : (sourceFactEquations fp F).isSome = true := by
-      obtain ⟨e, he⟩ := sourceFactEquations_complete_of_evalT_eq registry.theory hfpeq
-      simp [he]
-    have hgpG : (sourceFactEquations gp G).isSome = true := by
-      obtain ⟨e, he⟩ := sourceFactEquations_complete_of_evalT_eq registry.theory hgpeq
-      simp [he]
-    have hgpF := sourceFactEquations_isSome_of_shared (F := F) (G := G) (fp := gp)
-      (by rw [heqs]; rfl) hgpG
-    obtain ⟨x, hx⟩ := List.length_eq_one_iff.mp hlen
-    have hfpx : fp ∈ R.rule.conclusions.filter
-        (fun fp => (sourceFactEquations fp F).isSome) := List.mem_filter.mpr ⟨hfp, hfpF⟩
-    have hgpx : gp ∈ R.rule.conclusions.filter
-        (fun fp => (sourceFactEquations fp F).isSome) := List.mem_filter.mpr ⟨hgp, hgpF⟩
-    rw [hx, List.mem_singleton] at hfpx hgpx
-    have hFG : F.evalT registry.theory tv = G.evalT registry.theory tv := by
-      rw [← hfpeq, ← hgpeq, hfpx, hgpx]
-    refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
-    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
-    have := sourceFactEquations_soundT registry.theory heqs hFG e he
-    simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-      GTheory.TermEq] using this
-  · simp at hred
-
-/-- **`conclusionEq` soundness**: a realized context has a realized case
-(`conclusionEq_extends`). -/
-theorem conclusionEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt)
-    (ctx : Ctx Sig) (F G : GFactPattern Sig) (s t : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.conclusionEq F G s t) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs (realized_of_caseExtends hπ
-    (conclusionEq_extends registry htr (Supply.ofCtx_bounds ctx) hred henv hview))
 
 /-- **`splitNotBefore`, extending the valuation**: two time points one of which is not before the
 other are one, or in the other order. -/
@@ -2290,126 +2168,6 @@ theorem openExistsMsg_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrac
   | tt | ff | atom _ _ | and _ _ | or _ _ | allM _ _ _ | allT _ _ | exT _ _ =>
       simp at hred
 
-/-- **`stepActionEq`, extending the valuation**: two observed actions at one step of a rule with
-one action pattern for both are one action, whose argument equations hold. -/
-theorem stepActionEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) {next : Supply} {ctx : Ctx Sig} {A₁ A₂ : GActionPattern Sig}
-    {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx)
-    (hred : checkStepActionEqReduction registry next ctx A₁ A₂ = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkStepActionEqReduction] at hred
-  cases hhd₁ : (ctx.expand.filterMap fun c => match c with
-      | .formula (.atom true (.action A' slot)) => if A' = A₁ then some slot else none
-      | _ => none).head? with
-  | none => erw [hhd₁] at hred; simp at hred
-  | some s =>
-    erw [hhd₁] at hred
-    cases hhd₂ : (ctx.expand.filterMap fun c => match c with
-        | .formula (.atom true (.action A' slot)) => if A' = A₂ then some slot else none
-        | _ => none).head? with
-    | none => erw [hhd₂] at hred; simp at hred
-    | some t =>
-      erw [hhd₂] at hred
-      by_cases heqc : (decide (s = t)
-          || ctx.contains (.formula (.atom true (.tEq s t)))
-          || ctx.contains (.formula (.atom true (.tEq t s)))) = true
-      · simp only [ite_eq_left heqc] at hred
-        cases hhdr : (ctx.expand.filterMap fun c => match c with
-            | .ruleAt r u => if u = s ∨ u = t then some (r, u) else none
-            | _ => none).head? with
-        | none => erw [hhdr] at hred; simp at hred
-        | some ru =>
-          obtain ⟨r, u⟩ := ru
-          erw [hhdr] at hred
-          by_cases huniq : uniqueEmitterPair registry r A₁ A₂ = true
-          · simp only [ite_eq_left huniq] at hred
-            cases heqs : actionArgEquations A₁ A₂ with
-            | none => rw [heqs] at hred; simp at hred
-            | some equations =>
-              rw [heqs] at hred
-              simp only [Option.some.injEq] at hred
-              subst hred
-              have hobs₁ : dt.actionAtIdx (A₁.evalT registry.theory tv) (iv s) :=
-                hview _ (observed_slot_mem hhd₁)
-              have hobs₂ : dt.actionAtIdx (A₂.evalT registry.theory tv) (iv t) :=
-                hview _ (observed_slot_mem hhd₂)
-              have hst : iv s = iv t := by
-                simp only [Bool.or_eq_true] at heqc
-                rcases heqc with (h | h) | h
-                · rw [of_decide_eq_true h]
-                · have hmem := henv _ (by
-                    simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
-                  simpa [Constraint.holds, NNFFormula.evalT,
-                    FormulaAtom.evalT] using hmem
-                · have hmem := henv _ (by
-                    simpa only [List.contains_eq_mem, decide_eq_true_eq] using h)
-                  exact (by simpa [Constraint.holds, NNFFormula.evalT,
-                    FormulaAtom.evalT] using hmem : iv t = iv s).symm
-              obtain ⟨hrmem, hu⟩ := ruleAt_pair_mem hhdr
-              obtain ⟨hulen, hurule⟩ := hview _ hrmem
-              obtain ⟨hlen₁, hmemL₁raw⟩ := hobs₁
-              have htheory₁ := registry.step_theory htr hlen₁
-              have hmemL₁ : A₁.evalT registry.theory tv ∈ (dt[iv s]'hlen₁).label := by
-                simpa [GActionPattern.evalT, htheory₁,
-                  registry.theory.normAction_idempotent] using hmemL₁raw
-              have hidx : iv s = iv u := by
-                rcases hu with rfl | rfl
-                · rfl
-                · exact hst
-              have hrules : (dt[iv s]'hlen₁).lawfulRule = r := by
-                rw [step_eq_of_idx_eq dt hlen₁ hulen hidx]
-                exact hurule
-              have hmemL₂ : A₂.evalT registry.theory tv ∈ (dt[iv s]'hlen₁).label := by
-                obtain ⟨hlen₂, hm₂raw⟩ := hobs₂
-                have htheory₂ := registry.step_theory htr hlen₂
-                have hm₂ : A₂.evalT registry.theory tv ∈ (dt[iv t]'hlen₂).label := by
-                  simpa [GActionPattern.evalT, htheory₂,
-                    registry.theory.normAction_idempotent] using hm₂raw
-                rw [step_eq_of_idx_eq dt hlen₁ hlen₂ hst]
-                exact hm₂
-              rw [GStep.mem_label] at hmemL₁ hmemL₂
-              obtain ⟨ap₁, hap₁, he₁⟩ := hmemL₁
-              obtain ⟨ap₂, hap₂, he₂⟩ := hmemL₂
-              have he₁' : ap₁.evalT registry.theory (dt[iv s]'hlen₁).valuation =
-                  A₁.evalT registry.theory tv := by
-                simpa [htheory₁] using he₁
-              have he₂' : ap₂.evalT registry.theory (dt[iv s]'hlen₁).valuation =
-                  A₂.evalT registry.theory tv := by
-                simpa [htheory₁] using he₂
-              have hcl₁ : registry.theory.clashAction ap₁ A₁ = false := by
-                by_contra hcl
-                simp only [Bool.not_eq_false] at hcl
-                exact registry.theory.clashAction_sound hcl _ tv he₁'
-              have hcl₂ : registry.theory.clashAction ap₂ A₂ = false := by
-                by_contra hcl
-                simp only [Bool.not_eq_false] at hcl
-                exact registry.theory.clashAction_sound hcl _ tv he₂'
-              simp only [uniqueEmitterPair, Bool.and_eq_true, decide_eq_true_eq] at huniq
-              obtain ⟨hle, hfeq⟩ := huniq
-              have hm₁ : ap₁ ∈ r.rule.actions.filter
-                  (fun ap => !registry.theory.clashAction ap A₁) :=
-                List.mem_filter.mpr ⟨hrules ▸ hap₁, by simp [hcl₁]⟩
-              have hm₂ : ap₂ ∈ r.rule.actions.filter
-                  (fun ap => !registry.theory.clashAction ap A₁) := by
-                rw [hfeq]
-                exact List.mem_filter.mpr ⟨hrules ▸ hap₂, by simp [hcl₂]⟩
-              have hap : ap₁ = ap₂ := eq_of_mem_length_le_one hle hm₁ hm₂
-              have hAeq : A₁.evalT registry.theory tv = A₂.evalT registry.theory tv := by
-                rw [← he₁', ← he₂', hap]
-              refine ⟨_, List.mem_singleton.mpr rfl, .append hnext henv fun c hc => ?_⟩
-              obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
-              simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT,
-                FormulaAtom.evalT]
-              exact actionArgEquations_soundT registry.theory heqs hAeq e hemem
-          · simp only [ite_eq_right huniq] at hred
-            exact absurd hred (by simp)
-      · simp only [ite_eq_right heqc] at hred
-        exact absurd hred (by simp)
-
 /-- **`rewriteObserved`, extending the valuation**: an observed action with `src` replaced by
 `dst`, for a context equation between them, is the same action. -/
 theorem rewriteObserved_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -2642,7 +2400,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | freshUnique nPat => exact freshUnique_extends registry htr hfu hnext hred henv hview
   | openExistsAction phi => exact openExistsAction_extends registry hnext hred henv
   | decomposeFormula phi => exact decomposeFormula_extends registry hnext hred henv
-  | stepActionEq A₁ A₂ => exact stepActionEq_extends registry htr hnext hred henv hview
   | rewriteObserved A src dst => exact rewriteObserved_extends registry hnext hred henv hview
   | rewriteFact F src dst => exact rewriteFact_extends registry hnext hred henv hview
   | decomposeTermEq lhs rhs => exact decomposeTermEq_extends registry hnext hred henv
@@ -2653,7 +2410,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | consumerCollide nPat chain off =>
       exact consumerCollide_extends registry htr hfu hnext hred henv hview
   | splitAtoms l r => exact splitAtoms_extends registry hnext hred henv hview
-  | conclusionEq F G s t => exact conclusionEq_extends registry htr hnext hred henv hview
   | instantiate φ σ ρ => exact instantiate_extends registry htr hπ hnext hred henv
   | openExistsMsg φ => exact openExistsMsg_extends registry hnext hred henv
   | kuLog t s => exact kuLog_extends registry htr hnext hred henv

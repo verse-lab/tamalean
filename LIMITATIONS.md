@@ -1468,8 +1468,7 @@ Currently supported:
 - equality introduced by the fresh-uniqueness reduction;
 - contradiction between an observed `P`/`Q` pair and the or-shaped escape
   `∀ X : msg. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i` at a shared syntactic witness;
-- equating the arguments of two observed actions of one step
-  (`stepActionEq`), rewriting an observation or a reachable fact along a context
+- rewriting an observation or a reachable fact along a context
   equation (`rewriteObserved`, `rewriteFact`), and decomposing a function-headed
   equation into per-argument equations (`decomposeTermEq`). An equation one
   side of which the context records as no application is read after the
@@ -1529,9 +1528,9 @@ Currently supported:
   two out of one linear conclusion go to one premise. The search solves so the
   premises of protocol facts that no source refinement resolves, and the
   others through their facts (`producer`);
-- merging two instances of a rule the context identifies as one step: two
-  recorded conclusions (`conclusionEq`), and the two nodes parameter by
-  parameter (`nodeEq`), as Tamarin unifies two instances position by position;
+- merging two instances of a rule the context identifies as one step: the two
+  nodes parameter by parameter (`nodeEq`), as Tamarin unifies two instances
+  position by position;
 - the case split of a negated ordering `¬(#a < #b)` into `#a = #b` and
   `#b < #a` (`splitNotBefore`, Tamarin's `S_{¬,⋖}`);
 - case splits on whether two metavariables are equal modulo the equational
@@ -2031,14 +2030,14 @@ Limitations:
 - **collisions of fresh values** are taken eagerly: two steps that consume one
   fresh name are identified as soon as both are there, at every node and before
   any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
-  `consumerCollide`, then `conclusionEq` for the equations between the two rule
+  `consumerCollide`, then `nodeEq` for the equations between the two rule
   instances), the names compared after the context's definitions are
   substituted. This is what Tamarin's simplifier does for `Fr` facts
   (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules DG4
   and DG3). Two steps so identified each came with a rule instance, and the
-  step has one: after `conclusionEq`, the search equates what is left apart of
-  the two nodes, parameter by parameter (`nodeEq`), as part of the same eager
-  moves, as Tamarin unifies two merged rule instances. The moves cost no fuel.
+  step has one: the search equates the two nodes, parameter by parameter
+  (`nodeEq`), as part of the same eager moves, as Tamarin unifies two merged rule
+  instances. The moves cost no fuel.
   What differs from Tamarin: the equations are kept, not substituted (except over Diffie–Hellman, below), so the younger step's facts stay in the context under
   their own names, where a fact that is another fact under such a name gets no
   chase of its own. A branch in which one `Fr` fact is consumed at two

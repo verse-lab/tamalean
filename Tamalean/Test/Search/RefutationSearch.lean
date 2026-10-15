@@ -102,17 +102,17 @@ private def renamedBack : Ctx S :=
 #guard !({} : Memo S).freeStep registry twoConsumers (.splitEq ⟨1⟩ ⟨0⟩)
 
 /-- Two `registerPsk` steps identified (`#4 = #10`), nodes whose key the `fr` step at `#2`
-generates, with their conclusions: the conclusions are equated (`conclusionEq`), and from then
-on the search reads the younger step's agents `?7`, `?5` as the older step's `?0`, `?2`. -/
+generates: the two nodes are equated parameter by parameter (`nodeEq`), and from then on the
+search reads the younger step's agents `?7`, `?5` as the older step's `?0`, `?2`. -/
 private def merged : Ctx S :=
   [Constraint.eqIdx ⟨4⟩ ⟨10⟩, .node ⟨10⟩ ⟨registerPsk, [mv 3, mv 7, mv 5]⟩,
    .node ⟨4⟩ ⟨registerPsk, [mv 3, mv 0, mv 2]⟩, .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 3]⟩,
    .edge ⟨2⟩ 0 ⟨10⟩ 0, .edge ⟨2⟩ 0 ⟨4⟩ 0]
 
-#guard accepted merged == [("conclusionEq", 1)]
+#guard accepted merged == [("nodeEq", 1)]
 #guard mergeRenaming registry merged == []
 #guard mergeRenaming registry (step merged) == [(⟨5⟩, ⟨2⟩), (⟨7⟩, ⟨0⟩)]
--- once the equations are there, the conclusions are equated, and no move is left
+-- once the equations are there, the nodes are one instance, and no move is left
 #guard accepted (step merged) == []
 
 /-! A fact that is another fact of the context under a younger name is no premise to chase:

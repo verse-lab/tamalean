@@ -375,7 +375,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
        s!"the two consumers of Fr({pr.pat n}) coincide")
   | .openExistsAction phi => ("", s!"open the witness of {pr.formula phi}")
   | .decomposeFormula phi => ("", s!"decompose {pr.formula phi}")
-  | .stepActionEq A B => ("", s!"equate the step actions {pr.act A} and {pr.act B}")
   | .rewriteObserved A src dst =>
       ("", s!"rewrite {pr.act A} along {pr.pat src} = {pr.pat dst}")
   | .rewriteFact F src dst => ("", s!"rewrite {pr.fact F} along {pr.pat src} = {pr.pat dst}")
@@ -401,8 +400,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
   | .splitAtoms l r =>
       ("", s!"split {pr.pat l} = {pr.pat r} on the ways to identify its nonces")
-  | .conclusionEq F G s t =>
-      ("", s!"#{s.val} and #{t.val} are one step: {pr.fact F} = {pr.fact G}")
   | .instantiate φ σ ρ =>
       let bs := σ.map (fun (m, p) => s!"?{m.val} ↦ {pr.pat p}")
         ++ ρ.map (fun (i, s) => s!"#{i.val} ↦ #{s.val}")

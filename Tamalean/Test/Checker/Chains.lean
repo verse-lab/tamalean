@@ -875,7 +875,7 @@ local instance (priority := high) : DefaultSourceTableUnderCriteria registry := 
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 77 nodes, 35 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 72 nodes, 34 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **Without the table**, by the rules and by chains, with a second chain for the attacker's

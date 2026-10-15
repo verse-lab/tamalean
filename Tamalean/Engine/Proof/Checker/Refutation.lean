@@ -148,10 +148,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
   | decomposeFormula (formula : NNFFormula Sig)
-  /-- Two observed actions at the same (or provably equal) slot whose common rule
-  has exactly one non-clashing action pattern for both: their evaluations
-  coincide, *adding* per-argument `eqTerm` equations to the context. -/
-  | stepActionEq (A₁ A₂ : GActionPattern Sig)
   /-- Rewrite an observed action along a context equation `eqTerm src dst`
   (either orientation): adds the observation with `src` replaced by `dst`. -/
   | rewriteObserved (A : GActionPattern Sig) (src dst : Sig.GTermPattern)
@@ -188,11 +184,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   identifying equations with the restated consumption constraints, and the distinctness of
   the classes (`fittingAssignments_sound`). -/
   | splitAtoms (l r : Sig.GTermPattern)
-  /-- Two recorded conclusions `F` (of the step at `s`) and `G` (at `t`) of steps the context
-  identifies (`s = t`, or `#s = #t`), with one fact symbol, of a rule with a single conclusion
-  of that symbol: they are one fact — adds the equations of their arguments.  This merges two
-  instances of a rule found to be one step (Tamarin unifies such rule instances). -/
-  | conclusionEq (F G : GFactPattern Sig) (s t : TimeMetaId)
   /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
   universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,
   and add the rest; close the branch if none remain (`instantiateE`).  A guard `¬G@#i` of a

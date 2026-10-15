@@ -45,9 +45,10 @@ inductive Constraint (Sig : GProtocolSignature) where
   reduction adds a `ruleAt` to a context (a source case neither, `FactSourceCase.noRule_added`),
   and the scope asks a seed to have none (`Ctx.noRuleB`). -/
   | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
-  /-- `F` is a conclusion of the step at `slot`.  Recorded for every conclusion of a rule
-  instance the producer and action-origin reductions introduce, so that two instances
-  later identified as the same step (`conclusionEq`) can be merged. -/
+  /-- `F` is a conclusion of the step at `slot`: how the expansion reads a protocol rule's node
+  (`Node.record`); a chain's step and a source case record an attacker step's next to its node
+  (`stepRecord`, `FactSourceCase.concluded`), for the merges and the ordering of a deconstruction
+  before a construction to read. -/
   | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
   pattern at every parameter of the rule, up to the normalizer.  Its premises, conclusions,

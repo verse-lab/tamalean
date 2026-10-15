@@ -249,14 +249,14 @@ path from the goal (20 steps):
   9. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #19
   10. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #21
   11. `collide 6` — the two consumers of Fr(~?6) coincide → #11 = #21
-  12. #21 and #11 are one step: Psk($?7, $?9, ~?6) = Psk($?1, $?0, ~?6)
+  12. #11 and #21 are one step: its nodes have one rule, and equal parameters
   13. the edges #22.0 → #21.0 and #12.0 → #11.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #12 = #22
   14. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
   15. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
   16. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
   17. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
   18. `collide 6` — the two consumers of Fr(~?6) coincide
-  19. #31 and #21 are one step: Psk($?10, $?11, ~?6) = Psk($?7, $?9, ~?6)
+  19. #21 and #31 are one step: its nodes have one rule, and equal parameters
   20. the edges #32.0 → #31.0 and #22.0 → #21.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #22 = #32
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
@@ -373,7 +373,7 @@ path from the goal (11 steps):
   7. `chase Out 1` — case-split the sources of Out(~?4) → revealPsk at #18
   8. `chase Psk 1` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #19
   9. `collide 4` — the two consumers of Fr(~?4) coincide → #14 = #19
-  10. #19 and #14 are one step: Psk($?8, $?9, ~?4) = Psk($?5, $?7, ~?4)
+  10. #14 and #19 are one step: its nodes have one rule, and equal parameters
   11. the edges #20.0 → #19.0 and #15.0 → #14.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #15 = #20
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
