@@ -537,10 +537,9 @@ the report says the leaf is outside the scope. -/
 error: certify: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the leaf has an existential without a guard the witness evaluator reads
 attack extraction: the trace built from this leaf is no attack: the formula is outside the fragment the evaluator decides: the quantifier ∃?1 of (∃?1. ¬Other(?1) @ #0) is not decided: ?1 has no guard, an action of its body in which it occurs where normalization keeps it (not under a theory symbol), or an equation whose other side is fixed further out or guarded in turn
-path from the goal (3 steps):
+path from the goal (2 steps):
   1. open (∃?1. ¬Other(?1) @ #0) → ¬Other(?2) @ #0
-  2. Act(~?0) consumes Fr(~?0) from the state
-  3. `origin Act` — the step that emitted Act(~?0) → RA at #0
+  2. `origin Act` — the step that emitted Act(~?0) → RA at #0
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #1  fr

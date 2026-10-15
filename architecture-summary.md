@@ -213,7 +213,7 @@ same object the kernel will check.
 
 `Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
 `producer`/`producerAt` (source case-split, of the frontmost occurrence of a
-fact or of the one at a named slot), `consumes`,
+fact or of the one at a named slot),
 `freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
 (linear-lineage collision), `solvePremise`/`edgeUnique` (a premise solved by an
 edge from the step that supplies it; two edges into one premise, or out of one

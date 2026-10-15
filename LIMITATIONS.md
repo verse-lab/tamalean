@@ -888,9 +888,6 @@ secret. The recursive `Covered` abstraction exists separately.
 
 The structural refutation checker's attacker-deduction chase has these pieces:
 
-- `consumes` now supports ordinary persistent facts through `factInState`
-  (`K(s) -> KU(s)`), while retaining the specialised `frPremise` result for
-  linear `Fr` facts;
 - matched `producer` branches now expose their actions and substituted premises;
   `Fr` premises additionally receive a `frPremise` view, so ordinary producer
   recursion and freshness collisions are expressible;
@@ -2026,7 +2023,7 @@ Limitations:
 
   The goal table (`openGoals`), which says which gate withholds a move, has
   one entry per fact pattern, not per occurrence, and leaves out what no goal
-  of the search stands for: the moves `consumes` and `rewriteFact`, collisions
+  of the search stands for: the move `rewriteFact`, collisions
   of fresh values, and the moves for a leaf that is not yet a trace (below).
   It still orders the leaves `certify` builds a trace from (a leaf with no
   goal open or blocked first): the check is not asked there, and every leaf
@@ -2415,7 +2412,7 @@ fails.
 | `reducible` | never: no normal-form condition without a table of variants |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `twoInstances` | a move: the eager `nodeEq` |
-| `notOfStep` | a move: the origin of the action at a slot without a step |
+| `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
 | `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path |
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |

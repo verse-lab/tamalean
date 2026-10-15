@@ -101,7 +101,6 @@ inductive FmlD where
 
 inductive RedD where
   | producer (F : FactD)
-  | consumes (A : ActD) (L : FactD) (off : Nat)
   | freshUnique (n : PatD)
   | openExistsAction (f : FmlD)
   | decomposeFormula (f : FmlD)
@@ -232,8 +231,6 @@ def encFml (registry : GRuleRegistry Sig) : NNFFormula Sig → Option FmlD
 
 def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .producer F => (encFact registry F).map .producer
-  | .consumes A L off => do
-      let a ← encAction registry A; let l ← encFact registry L; some (.consumes a l off)
   | .splitEq a b => some (.splitEq a.val b.val)
   | .consumerCollide n chain off => do
       let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)

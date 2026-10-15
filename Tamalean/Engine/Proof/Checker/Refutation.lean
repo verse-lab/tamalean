@@ -37,10 +37,6 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   The rule's conclusion is unified with `F` (`unifyFact`, `NodeBinding.lean`): its
   parameters that face a part of `F` are bound to it, and the equations the unification
   keeps are constraints of the case.  The producer is ordered before the consumer.
-* `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
-  prior state. The structural checker records ordinary facts there as
-  `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
-  linear `frPremise` representation for freshness uniqueness.
 * `solveAction s A` — Tamarin's `solveAction`, from `actionAtIdx_origin`: `A@i` was emitted by
   step `i`.  At a slot without a node, the step is one of a rule that can log `A`; at a node, the
   action is one of the node's.
@@ -109,14 +105,14 @@ entirely Phase B's.
 ## How the supported properties map
 
 * **Reachability** `A@i ⟹ Ex #j. C@j`: negate to `A@i ∧ ∀j ¬C@j`; reduce `A`
-  backward (origination/`producer`/`consumes`) until a step emits `C`, then a leaf
+  backward (origination/`producer`) until a step emits `C`, then a leaf
   contradicts `∀j ¬C@j`.
-* **Collision** `A@i & B@j ⟹ #i = #j`: negate to `… ∧ #i ≠ #j`; `consumes` on `A`
-  and `B` (shared `Fr n`), `freshUnique n` adds `#i = #j`, then `contra` closes it
+* **Collision** `A@i & B@j ⟹ #i = #j`: negate to `… ∧ #i ≠ #j`; `solveAction` on `A`
+  and `B` (two steps taking `Fr n`), `freshUnique n` adds `#i = #j`, then `contra` closes it
   against `#i ≠ #j`.  The depth-`k` lineage is iterated `producer` reductions
   before the `freshUnique`.
 * **Secrecy** `Secret(s)@i ⟹ ¬K(s) | Reveal`: negate, open the positive
-  knowledge witness, and use `consumes` to obtain reachable `KU(s)`. A checked
+  knowledge witness, and solve `K(s)`: its sending step takes `KU(s)`. A checked
   refined source can collapse the transitive KU/KD chase into finite fact cases;
   the remaining ordinary plan reductions then establish and contradict the
   negated escape.
@@ -141,9 +137,6 @@ list of cases (each a refined hypothesis-set).  Extensible. -/
 inductive Reduction (Sig : GProtocolSignature) where
   /-- `Sources.producer` on a reachable fact `F`: case-split over its source rules. -/
   | producer (F : GFactPattern Sig)
-  /-- `actionConsumes_state` (`ConsumeBridge`): `A` consumes `L`, placed in the prior
-  state; `off` is the fresh-renaming offset. -/
-  | consumes (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat)
   /-- `fresh_consumed_unique` on `Fr nPat`: the two steps consuming `Fr nPat`
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
   closer then refutes it against `#i ≠ #j`. -/

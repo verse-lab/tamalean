@@ -67,12 +67,12 @@ it, against the negated consequent.  So `certify` proves the lemma with the deri
 theorem sent_hc_derived : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify
 
-/-- Its plan: the `KU(h('c'))` the sending step consumes (`consumes`), the derived sources' cases
-of it (`producer`), one closed by the forbidden pattern, the other by `KU('c')` logged before the
-step of `ku_h`, whose premise it is (`kuLog`). -/
+/-- Its plan: the sending step, whose premise is `KU(h('c'))` (`solveAction`), the derived
+sources' cases of it (`producer`), one closed by the forbidden pattern, the other by `KU('c')`
+logged before the step of `ku_h`, whose premise it is (`kuLog`). -/
 example : ModuloTheory.HoldsNonRedundant registry sentHc := by
   refute_enter
-  guard_plan_exactly "consumes" "producer" "kuLog"
+  guard_plan_exactly "solveAction" "producer" "kuLog"
   certify_leaf
 
 /-! ## The source -/
