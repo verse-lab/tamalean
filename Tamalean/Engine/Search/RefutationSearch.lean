@@ -4166,7 +4166,7 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
     Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat :=
   match searchStep registry refs D next ctx memo with
   | .closes plan => (.ok plan, budget)
-  | .stuck => (.error [{ next, ctx, memo, fuelOut := fuel == 0 }], budget.map (· - 1))
+  | .stuck => (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1))
   | .move r cases =>
       -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
       -- taken without any left too
@@ -4286,7 +4286,7 @@ def outlineB (registry : GRuleRegistry Sig)
     | some p => (.closed ctx p, outer)
     | none =>
       match acceptedMoves registry refs D ctx memo next with
-      | [] => (.stuck { next, ctx, memo, fuelOut := fuel == 0 }, spend)
+      | [] => (.stuck { next, ctx, memo, fuelOut := false }, spend)
       | (r, cases) :: _ =>
         match _h : fuelAfter (memo.freeStep registry ctx r) fuel with
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)

@@ -9,10 +9,15 @@ context it takes the search's step (`searchStep`), which is the step `SearchReac
 (`searchStep_eq_move`), and records it as the model does (`Memo.step`).  So:
 
 * **the leaves it fails with are leaves of `SearchReachable`**, and it stopped at each because it
-  has no move there, or because its move costs fuel and none was left (`synthPlanE_leaves`); and
-  a failure has a leaf.  With the two statements of `Completeness.lean` this says where `certify`'s
-  search ends (`synthPlanE_never_stuck`, there);
-* **a plan it finds, it finds with more fuel**, the same plan (`synthPlanE_fuel_le`).
+  has no move there, or because its move costs fuel and none was left, which the leaf's flag
+  `fuelOut` says (`synthPlanE_leaves`); and a failure has a leaf.  With the two statements of
+  `Completeness.lean` this says where `certify`'s search ends (`synthPlanE_never_stuck`, there);
+* **with more fuel it gives the same answer, unless it ran out of fuel** (`synthPlanE_more_fuel`):
+  a plan it finds it finds with more (`synthPlanE_fuel_le`), and so does a failure at leaves
+  where it has no move.  Where it did run out, more fuel can change the leaves it fails with
+  in either direction: below an attacker move by the rules or a chain its cases share a budget of
+  open leaves (`rawLeafBound`), so that an earlier case that leaves more of them with more fuel
+  leaves a later case unexplored.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -96,11 +101,13 @@ def OutOfFuel (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     l.memo.freeStep registry l.ctx r = false
 
 /-- **A leaf the search fails with, as its model sees it**: a leaf `SearchReachable` reaches from
-`ctx₀` (without the flags), at which the search has no move, or a move that costs fuel. -/
+`ctx₀` (without the flags), at which the search has no move, or a move that costs fuel; the flag
+`fuelOut` says which. -/
 def DriverLeaf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig) : Prop :=
   SearchReachable registry refs D ctx₀ l.reset ∧
-    (searchStep registry refs D l.next l.ctx l.memo = .stuck ∨ OutOfFuel registry refs D l)
+    (searchStep registry refs D l.next l.ctx l.memo = .stuck ∧ l.fuelOut = false ∨
+      OutOfFuel registry refs D l ∧ l.fuelOut = true)
 
 /-- The leaves of a step's failure: each is a leaf of the `i`-th result, below the step and the
 `k + i`-th case. -/
@@ -230,7 +237,7 @@ theorem goGreedyBudget_closes {p : Plan Sig}
 /-- **A leaf where the search has no move** is the failure's one leaf. -/
 theorem goGreedyBudget_stuck (hs : searchStep registry refs D next ctx memo = .stuck) :
     goGreedyBudget registry refs D budget fuel next ctx memo =
-      (.error [{ next, ctx, memo, fuelOut := fuel == 0 }], budget.map (· - 1)) := by
+      (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1)) := by
   rw [goGreedyBudget]
   split <;> simp_all
 
@@ -409,7 +416,7 @@ theorem goGreedyBudget_leaves (registry : GRuleRegistry Sig)
       refine ⟨by simp, fun l hl => ?_⟩
       rw [List.mem_singleton] at hl
       subst hl
-      exact ⟨by simpa [OpenLeaf.reset] using hreach, .inl hs⟩
+      exact ⟨by simpa [OpenLeaf.reset] using hreach, .inl ⟨hs, rfl⟩⟩
   | move r cases =>
       cases hf : fuelAfter (memo.freeStep registry ctx r) fuel with
       | none =>
@@ -419,7 +426,7 @@ theorem goGreedyBudget_leaves (registry : GRuleRegistry Sig)
           rw [List.mem_singleton] at hl
           subst hl
           exact ⟨by simpa [OpenLeaf.reset] using hreach,
-            .inr ⟨r, cases, hs, (fuelAfter_eq_none hf).1⟩⟩
+            .inr ⟨⟨r, cases, hs, (fuelAfter_eq_none hf).1⟩, rfl⟩⟩
       | some fuel' =>
           rw [goGreedyBudget_move hs hf] at h
           obtain ⟨hopen, hhead⟩ := searchStep_eq_move hs
@@ -499,39 +506,116 @@ theorem synthPlanE_leaves {registry : GRuleRegistry Sig}
     (by simp) [] SearchReachable.root h
   simpa using this
 
-/-! ## More fuel: the same plan -/
+/-! ## More fuel: the same answer, unless the fuel ran out -/
+
+/-- **The search did not run out of fuel**: it found a plan, or at every leaf it fails with it has
+no move. -/
+def NoFuelStop (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) → Prop
+  | .ok _ => True
+  | .error ls => ∀ l ∈ ls, searchStep registry refs D l.next l.ctx l.memo = .stuck
+
+/-- A leaf of a result's failure is, with a step on its path, a leaf of the step's failure. -/
+theorem combineBranches_error_mem {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat} :
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Plan Sig))}
+      {ls : List (OpenLeaf Sig)},
+      combineBranches next ctx r n k results = .error ls →
+      ∀ res ∈ results, ∀ ls' l', res = .error ls' → l' ∈ ls' →
+        ∃ st, ({ l' with path := st :: l'.path } : OpenLeaf Sig) ∈ ls
+  | _, [], _, _, _, hres, _, _, _, _ => by simp at hres
+  | k, res₀ :: rest, ls, h, res, hres, ls', l', hr, hl' => by
+      have ih := @combineBranches_error_mem next ctx r n (k + 1) rest
+      rcases List.mem_cons.mp hres with rfl | hres
+      · subst hr
+        cases hc : combineBranches next ctx r n (k + 1) rest with
+        | ok ps =>
+            simp only [combineBranches, hc, Except.error.injEq] at h
+            subst h
+            exact ⟨_, List.mem_map.mpr ⟨l', hl', rfl⟩⟩
+        | error ls'' =>
+            simp only [combineBranches, hc, Except.error.injEq] at h
+            subst h
+            exact ⟨_, List.mem_append_left _ (List.mem_map.mpr ⟨l', hl', rfl⟩)⟩
+      · cases hc : combineBranches next ctx r n (k + 1) rest with
+        | ok ps =>
+            -- no result of `rest` fails
+            exact absurd (combineBranches_ok hc).1 fun hall => by
+              obtain ⟨p, hp⟩ := hall res hres
+              rw [hp] at hr
+              cases hr
+        | error ls'' =>
+            obtain ⟨st, hst⟩ := ih hc res hres ls' l' hr hl'
+            cases res₀ with
+            | ok p =>
+                simp only [combineBranches, hc, Except.error.injEq] at h
+                subst h
+                exact ⟨st, hst⟩
+            | error ls0 =>
+                simp only [combineBranches, hc, Except.error.injEq] at h
+                subst h
+                exact ⟨st, List.mem_append_right _ hst⟩
+
+/-- The results of a step that did not run out of fuel did not either. -/
+theorem NoFuelStop.of_stepResult {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat}
+    {results : List (Except (List (OpenLeaf Sig)) (Plan Sig))}
+    (h : NoFuelStop registry refs D (stepResult registry refs D next ctx r n results)) :
+    ∀ res ∈ results, NoFuelStop registry refs D res := by
+  intro res hres
+  cases hs : stepResult registry refs D next ctx r n results with
+  | ok p =>
+      obtain ⟨p', hp'⟩ := (stepResult_ok hs).1 res hres
+      subst hp'
+      trivial
+  | error ls =>
+      rw [hs] at h
+      cases res with
+      | ok p => trivial
+      | error ls' =>
+          intro l' hl'
+          rcases stepResult_error hs with hc | ⟨hall, -⟩
+          · obtain ⟨st, hst⟩ := combineBranches_error_mem hc _ hres ls' l' rfl hl'
+            exact h { l' with path := st :: l'.path } hst
+          · obtain ⟨p, hp⟩ := hall _ hres
+            cases hp
 
 mutual
-/-- **A plan the search finds, it finds with more fuel**, the same, with the same budget left:
-its steps are the same, and a step it took with some fuel it takes with more. -/
+/-- **A search that did not run out of fuel gives the same with more**: the same plan, or the same
+failure, and the same budget left: its steps are the same, and it took every step it was asked
+for. -/
 theorem goGreedyBudget_fuel_le (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) {fuel' : Nat}
-    (hle : fuel ≤ fuel') {p : Plan Sig}
-    (h : (goGreedyBudget registry refs D budget fuel next ctx memo).1 = .ok p) :
+    (hle : fuel ≤ fuel')
+    (h : NoFuelStop registry refs D (goGreedyBudget registry refs D budget fuel next ctx memo).1) :
     goGreedyBudget registry refs D budget fuel' next ctx memo =
       goGreedyBudget registry refs D budget fuel next ctx memo := by
   cases hs : searchStep registry refs D next ctx memo with
   | closes q => rw [goGreedyBudget_closes hs, goGreedyBudget_closes hs]
-  | stuck => rw [goGreedyBudget_stuck hs] at h; cases h
+  | stuck => rw [goGreedyBudget_stuck hs, goGreedyBudget_stuck hs]
   | move r cases =>
       cases hf : fuelAfter (memo.freeStep registry ctx r) fuel with
-      | none => rw [goGreedyBudget_outOfFuel hs hf] at h; cases h
+      | none =>
+          rw [goGreedyBudget_outOfFuel hs hf] at h
+          have := h _ List.mem_cons_self
+          simp only [hs] at this
+          cases this
       | some f =>
           obtain ⟨f', hf', hff⟩ := fuelAfter_mono hf hle
           rw [goGreedyBudget_move hs hf] at h ⊢
           rw [goGreedyBudget_move hs hf']
-          obtain ⟨hall, -⟩ := stepResult_ok h
-          rw [goGreedyCases_fuel_le registry refs D _ f _ cases hff hall]
+          rw [goGreedyCases_fuel_le registry refs D _ f _ cases hff (NoFuelStop.of_stepResult h)]
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt hf _ _ _ _
 
-/-- **Cases that all give a plan give the same with more fuel.** -/
+/-- **Cases that did not run out of fuel give the same with more.** -/
 theorem goGreedyCases_fuel_le (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (memo : Memo Sig) (cs : List (Supply × Ctx Sig)) {fuel' : Nat}
     (hle : fuel ≤ fuel')
-    (h : ∀ res ∈ (goGreedyCases registry refs D budget fuel memo cs).1, ∃ p, res = .ok p) :
+    (h : ∀ res ∈ (goGreedyCases registry refs D budget fuel memo cs).1,
+      NoFuelStop registry refs D res) :
     goGreedyCases registry refs D budget fuel' memo cs =
       goGreedyCases registry refs D budget fuel memo cs := by
   match cs with
@@ -544,8 +628,8 @@ theorem goGreedyCases_fuel_le (registry : GRuleRegistry Sig)
         simp
       · have hb' : (budget == some 0) = false := by simpa using hb
         simp only [hb', Bool.false_eq_true, ite_false] at h ⊢
-        obtain ⟨p, hp⟩ := h _ List.mem_cons_self
-        rw [goGreedyBudget_fuel_le registry refs D budget fuel c.1 c.2 memo hle hp]
+        rw [goGreedyBudget_fuel_le registry refs D budget fuel c.1 c.2 memo hle
+          (h _ List.mem_cons_self)]
         rw [goGreedyCases_fuel_le registry refs D _ fuel memo cs hle
           (fun res hres => h res (List.mem_cons_of_mem _ hres))]
 termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
@@ -555,13 +639,23 @@ decreasing_by
     | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
 end
 
+/-- **With more fuel, `certify`'s search gives the same answer, unless it ran out of fuel**: the
+same plan, or the same failure where it has no move at every leaf it fails with (on a model and a
+seed of the scope, each such leaf gives an attack: `synthPlanE_never_stuck`).  More fuel changes
+only a search that stopped somewhere for want of it. -/
+theorem synthPlanE_more_fuel {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel fuel' : Nat}
+    {ctx₀ : Ctx Sig} (h : NoFuelStop registry refs D (synthPlanE registry refs D fuel ctx₀))
+    (hle : fuel ≤ fuel') :
+    synthPlanE registry refs D fuel' ctx₀ = synthPlanE registry refs D fuel ctx₀ := by
+  simp only [synthPlanE, goGreedyMin] at h ⊢
+  rw [goGreedyBudget_fuel_le registry refs D none fuel (Supply.ofCtx ctx₀) ctx₀ {} hle h]
+
 /-- **A plan `certify`'s search finds with some fuel, it finds with more**: the same plan. -/
 theorem synthPlanE_fuel_le {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel fuel' : Nat}
     {ctx₀ : Ctx Sig} {p : Plan Sig} (h : synthPlanE registry refs D fuel ctx₀ = .ok p)
     (hle : fuel ≤ fuel') : synthPlanE registry refs D fuel' ctx₀ = .ok p := by
-  have := goGreedyBudget_fuel_le registry refs D none fuel (Supply.ofCtx ctx₀) ctx₀ {} hle h
-  simp only [synthPlanE, goGreedyMin] at h ⊢
-  rw [this, h]
+  rw [synthPlanE_more_fuel (by rw [h]; trivial) hle, h]
 
 end Tamalean.Core.Refutation.Search

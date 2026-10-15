@@ -82,8 +82,8 @@ expansion, which is the construction on the leaf.  That every leaf the search re
 context the checker reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the
 invariant covers it.  And, in `Driver.lean`, that the leaves the search fails with are leaves of
 `SearchReachable`, at which it has no move or a move that costs fuel, and that a failure has one
-(`synthPlanE_leaves`); and that a plan it finds with some fuel, it finds with more
-(`synthPlanE_fuel_le`).
+(`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
+(`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
 
 **Outside the statements.**  They are about the search, and stop where `certify` takes its
 result: that the plan the search finds is one the kernel accepts, its leaves closed in Lean's
@@ -1211,7 +1211,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
   | error ls =>
       obtain ⟨hne, hleaves⟩ := synthPlanE_leaves h
       refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
-      obtain ⟨hreach, hstuck | hfuel⟩ := hleaves l hl
+      obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
       · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
         have ho := OpenReachable.of_search inv hreach hopen
         refine .inr ?_

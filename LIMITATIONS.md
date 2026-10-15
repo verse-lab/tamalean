@@ -2342,8 +2342,9 @@ leaf at least, and at each it has a move that costs fuel, or the leaf gives
 an attack. The search is a total function, structural on its fuel and on its
 run of steps that cost none (at most `freeRunBound` in a row), and the leaves
 it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in
-`Tamalean/Core/Search/Driver.lean`, proved); a plan it finds with some fuel,
-it finds with more (`synthPlanE_fuel_le`, proved). Each statement is
+`Tamalean/Core/Search/Driver.lean`, proved); with more fuel it gives the
+same answer unless it ran out of fuel, the same plan or the same failure at
+leaves without a move (`synthPlanE_more_fuel`, proved). Each statement is
 proved from hypotheses, one for each gap, every one a field marked
 `TODO (completeness gap)` with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
@@ -2477,8 +2478,8 @@ Outside the statements: that the kernel accepts the plan the search finds
 compiled check that picks a trace from a leaf agrees with the kernel's.
 Below an attacker move by the rules or a chain, the search explores a
 step's cases while their open leaves stay within `rawLeafBound`; so with
-more fuel a failing search may explore fewer of them, and the leaves it
-fails with do not grow monotonically with the fuel (a plan does). Under a
+more fuel a search that ran out of fuel may explore fewer of them, and the
+leaves it fails with do not grow monotonically with the fuel. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
