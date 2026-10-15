@@ -448,11 +448,15 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
   /-- TODO (completeness gap): **every node's actions are observed at its class**
-  (`ActionsObserved`).  `matchedRuleBody` and `nodeBody` observe a node's actions next to it;
-  `coerceAtSlot` adds a node only where its `KU` is logged; `stepRecord` adds a node of
-  `irecv` or a deconstruction rule, which log no action (believed for every registry of the
-  frontend).  A rewriting (`normalize`, `substitute`) keeps the two equal modulo the theory, not
-  syntactically.  No model is known where it fails.  Discharged by one lemma per checker. -/
+  (`ActionsObserved`).  `matchedRuleBody` and `nodeBody` observe a node's actions next to it, as
+  the same patterns at the same slot; `stepRecord` adds a node of `irecv` or of a deconstruction
+  rule, which log no action (`GProtocolRule.isDeconstruction`).  But `kdBeforeKu`, where the
+  context logs `KU t'` at `#j` with `t'` equal to `t` only after the context's definitions,
+  adds a node of `coerce` for `t` at `#j` (`kdBeforeKuAfter`), whose action `KU t` is observed
+  only up to those definitions; so the invariant is not syntactic, and its preservation needs
+  the equality after the definitions (`termsEquated`) to survive the definitions a later case
+  adds and a substitution, which is not proved.  No model is known where it fails.  Discharged
+  by that stability of `equated`, and one lemma per checker. -/
   actionsObserved : ∀ ctx, Reached registry refs D ctx₀ ctx → ActionsObserved registry ctx
   /-- TODO (completeness gap): **every universal is one the check decides**
   (`GuardedUniversals`).  Decompositions, openings and instances add parts and instances of the
@@ -462,9 +466,15 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   one lemma per checker, from the seed. -/
   guardedUniversals : ∀ ctx, Reached registry refs D ctx₀ ctx → GuardedUniversals ctx
   /-- TODO (completeness gap): **every edge joins two facts equal modulo the theory**
-  (`EdgesJoin`).  `solvePremise` adds an edge with the unification of the two facts, and
-  `edgeUnique` merges two; a rewriting keeps them equal modulo the theory.  No model is known
-  where it fails.  Discharged by one lemma per checker. -/
+  (`EdgesJoin`).  `solvePremise` adds an edge with the equations its unification of the two
+  facts keeps.  As stated it fails for `Reached`, which follows a case whether or not the
+  context is consistent: at a node whose premise is `F(?x)`, in a context that defines `?x` as
+  a constant `'c'`, `solvePremise` with a rule concluding `F(g(z))` adds the edge and the
+  equation `g(?z') = ?x`, which the context's definitions do not take (`addDef` keeps the first
+  definition of `?x`), so the two facts are not equal after the definitions (`factsEquated`).
+  Such a context is contradictory, and the search's pruning closes it.  Discharged by stating
+  the conjunct only for a context no closer closes (or modulo the equations the edge comes
+  with), and one lemma per checker. -/
   edgesJoin : ∀ ctx, Reached registry refs D ctx₀ ctx → EdgesJoin registry ctx
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the

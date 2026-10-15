@@ -2395,9 +2395,9 @@ alike). The others are hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
-| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |
+| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known; not syntactic: `kdBeforeKu` adds a `coerce` node whose `KU` action equals the logged one only after the context's definitions, and preservation needs that equality to survive later definitions and substitution |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | no model known |
-| `edgesJoin` | every edge joins two facts equal modulo the theory | no model known |
+| `edgesJoin` | every edge joins two facts equal modulo the theory | false as stated for `Reached`, on a contradictory context: `solvePremise` at a premise `F(?x)` where `?x` is defined as `'c'`, by a rule concluding `F(g(z))`, records `g(?z') = ?x`, which the definitions do not take; the search prunes such a case. To restate over contexts no closer closes |
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
