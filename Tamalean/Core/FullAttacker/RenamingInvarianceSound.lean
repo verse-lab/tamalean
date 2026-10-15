@@ -106,13 +106,6 @@ def TraceFormula.concretes : TraceFormula Sig → List Sig.GTerm
 
 namespace NNFFormula
 
-/-- Every term pattern of the formula is constructor-only. -/
-def constructorOnly : NNFFormula Sig → Bool
-  | .tt | .ff => true
-  | .atom _ a => a.toTrace.constructorOnly
-  | .and a b | .or a b => a.constructorOnly && b.constructorOnly
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.constructorOnly
-
 /-- The formula has a message quantifier over public names. -/
 def quantifiesPub : NNFFormula Sig → Bool
   | .tt | .ff | .atom _ _ => false

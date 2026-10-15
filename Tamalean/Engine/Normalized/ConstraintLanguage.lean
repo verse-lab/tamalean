@@ -220,4 +220,40 @@ nodes is given as it is. -/
 def Ctx.sourceView (ctx : Ctx Sig) : Ctx Sig :=
   if ctx.any Constraint.isNode then ctx.expand ++ ctx.filter Constraint.isNode else ctx
 
+/-! ## Contexts without destructors
+
+A context applies no destructor symbol when no pattern of it does: a fact's, a sort condition's,
+a chain's, a formula's, a node's instance, and the rule of a node or of a step recorded loosely.
+Over a structural carrier such a pattern is a normal form whatever its metavariables stand for,
+so two of them are equal modulo the theory exactly when they are equal.  The completeness
+statements are for searches that start from such a context (`Search.SolvedCheckFragment`); a
+lemma that applies a destructor, `fst(x)` say, is not in their scope. -/
+
+/-- The rule applies no destructor symbol: in its facts and actions
+(`GProtocolRule.constructorOnly`), and in its side conditions. -/
+def ruleConstructorOnly (lr : GLawfulProtocolRule Sig) : Bool :=
+  lr.rule.constructorOnly && lr.rule.sideConditions.all GTermCondition.constructorOnly
+
+/-- The node applies no destructor symbol: its rule (`ruleConstructorOnly`), and the pattern of
+each of its parameters. -/
+def Node.constructorOnly (n : Node Sig) : Bool :=
+  ruleConstructorOnly n.rule && n.inst.all GTermPattern.constructorOnly
+
+/-- **The constraint applies no destructor symbol**, in any pattern it has. -/
+def Constraint.constructorOnly : Constraint Sig → Bool
+  | .formula φ => φ.constructorOnly
+  | .frPremise n _ => n.constructorOnly
+  | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.constructorOnly
+  | .termCondition c => c.constructorOnly
+  | .ruleAt R _ => ruleConstructorOnly R
+  | .kdChain a _ b _ => a.constructorOnly && b.constructorOnly
+  | .node _ n => n.constructorOnly
+  | .edge .. | .chain .. => true
+  | .irreducible p => p.constructorOnly
+
+/-- **The context applies no destructor symbol** (`Constraint.constructorOnly`).  The check the
+completeness statements ask of the context a search starts from, the lemma's seed. -/
+def Ctx.constructorOnlyB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.constructorOnly
+
 end Tamalean.Core.Refutation.Checker

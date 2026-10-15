@@ -42,15 +42,6 @@ def VarSort.isPub : VarSort → Bool
   | .pub => true
   | .msg | .fresh => false
 
-/-- Every term pattern of the formula is constructor-only (`GTermPattern.constructorOnly`): no
-destructor symbol in a pattern, nor in a concrete term it holds. -/
-def TraceFormula.constructorOnly : TraceFormula Sig → Bool
-  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
-  | .action A _ => A.constructorOnly
-  | .mEq a b => a.constructorOnly && b.constructorOnly
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.constructorOnly
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.constructorOnly && ψ.constructorOnly
-
 /-- The formula has a message quantifier over public names, `∀ $x` or `∃ $x`. -/
 def TraceFormula.quantifiesPub : TraceFormula Sig → Bool
   | .tt | .ff | .action _ _ | .tLt _ _ | .tEq _ _ | .mEq _ _ => false
