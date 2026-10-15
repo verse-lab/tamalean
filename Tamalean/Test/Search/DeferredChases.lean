@@ -61,7 +61,7 @@ end
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 16 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 17 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 open KeyChain in
