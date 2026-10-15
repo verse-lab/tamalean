@@ -43,7 +43,7 @@ inductive Constraint (Sig : GProtocolSignature) where
   | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
   /-- `F` is a conclusion of the step at `slot`.  Recorded for every conclusion of a rule
   instance the producer and action-origin reductions introduce, so that two instances
-  later identified as the same step (`conclusionEq`) can be merged. -/
+  later identified as the same step can be merged (`instanceEq`). -/
   | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
   /-- **A chain of deconstruction steps**: the step at `src` concludes `KD start`, and `KD goal`
   is obtained from it by deconstruction steps, each of which reads the `KD` that the step before

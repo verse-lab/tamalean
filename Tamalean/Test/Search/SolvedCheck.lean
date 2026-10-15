@@ -514,7 +514,7 @@ error: certify: out of fuel: this path used up the fuel bound of 7 proof steps; 
   raise it (`certify 14`) or continue by hand
   the leaf is not solved: supplies: no step supplies St($?0) at #0
 attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the state: no step of the leaf supplies it
-path from the goal (11 steps):
+path from the goal (10 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. Used($?0) consumes St($?0) from the state → St($?0) at #0
   3. Started(~?1) consumes Fr(~?1) from the state
@@ -523,9 +523,8 @@ path from the goal (11 steps):
   6. `origin Used 3` — the step that emitted Used($?0) → Use at #1
   7. `chase St 1` — case-split the sources of St($?0) → Start at #5
   8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
-  9. #5 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
-  10. #2 and #5 are one step: its nodes have one rule, and equal parameters
-  11. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
+  9. #2 and #5 are one step: its nodes have one rule, and equal parameters
+  10. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  Use

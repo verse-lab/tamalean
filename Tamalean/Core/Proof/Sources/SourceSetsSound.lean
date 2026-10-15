@@ -308,8 +308,8 @@ theorem GRuleRegistry.rawSources_dite_sound (registry : GRuleRegistry Sig) (F : 
 /-! ## The argument equations of two facts
 
 Two fact patterns that denote one ground fact have equal arguments, position by position.
-The reductions that identify two facts a context records add these equations (`conclusionEq`,
-`instanceEq`).  A producer's conclusion against the fact it produces is another matter: there
+The reductions that identify two facts a context records add these equations (`instanceEq`,
+`nodeEq`).  A producer's conclusion against the fact it produces is another matter: there
 the rule's pattern is unified with the fact (`unifyFact`, `NodeBinding.lean`), which binds the
 rule's parameters where it can and keeps an equation only where it cannot, as for an open
 query `Out ?m` facing a structured conclusion `Out (senc psk body)`.

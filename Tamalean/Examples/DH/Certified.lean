@@ -40,7 +40,7 @@ that `decide` checks.
 
 This file is also the regression test for the sources, the checker's theory-aware closers
 (`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge
-(`conclusionEq`): if the search or the sources change so that a plan is no longer found, it
+(`nodeEq`): if the search or the sources change so that a plan is no longer found, it
 stops building.
 -/
 

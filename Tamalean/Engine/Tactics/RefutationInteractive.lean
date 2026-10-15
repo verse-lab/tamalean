@@ -497,8 +497,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.openExistsAction) #[sc.sig, ← fmlE sc f]
   | .decomposeFormula f => do
       return mkAppN (mkConst ``Reduction.decomposeFormula) #[sc.sig, ← fmlE sc f]
-  | .stepActionEq a b => do
-      return mkAppN (mkConst ``Reduction.stepActionEq) #[sc.sig, ← actE sc a, ← actE sc b]
   | .rewriteObserved A s d => do
       return mkAppN (mkConst ``Reduction.rewriteObserved)
         #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
@@ -524,9 +522,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
         #[sc.sig, ← patE sc n, listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
   | .splitAtoms l r => do
       return mkAppN (mkConst ``Reduction.splitAtoms) #[sc.sig, ← patE sc l, ← patE sc r]
-  | .conclusionEq F G s t => do
-      return mkAppN (mkConst ``Reduction.conclusionEq)
-        #[sc.sig, ← factE sc F, ← factE sc G, timeE s, timeE t]
   | .instantiate φ σ ρ => do
       let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sc.sig
       let bindTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) patTy

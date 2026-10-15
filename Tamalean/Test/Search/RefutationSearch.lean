@@ -101,15 +101,15 @@ private def renamedBack : Ctx S :=
 #guard ({} : Memo S).freeStep registry renamed (.splitEq ⟨1⟩ ⟨0⟩)
 #guard !({} : Memo S).freeStep registry twoConsumers (.splitEq ⟨1⟩ ⟨0⟩)
 
-/-- Two `registerPsk` steps identified (`#4 = #10`), with their recorded conclusions: the
-conclusions are equated (`conclusionEq`), and from then on the search reads the younger step's
-agents `?7`, `?5` as the older step's `?0`, `?2`. -/
+/-- Two `registerPsk` steps identified (`#4 = #10`), recorded loosely, with their conclusions:
+the two instances are equated fact by fact (`instanceEq`), and from then on the search reads the
+younger step's agents `?7`, `?5` as the older step's `?0`, `?2`. -/
 private def merged : Ctx S :=
   [Constraint.eqIdx ⟨4⟩ ⟨10⟩,
    .conclusionAt (.ProtoFact .Psk [mv 7, mv 5, mv 3]) ⟨10⟩, .ruleAt registerPsk ⟨10⟩,
    .conclusionAt (.ProtoFact .Psk [mv 0, mv 2, mv 3]) ⟨4⟩, .ruleAt registerPsk ⟨4⟩]
 
-#guard accepted merged == [("conclusionEq", 1)]
+#guard accepted merged == [("instanceEq", 1)]
 #guard mergeRenaming registry merged == []
 #guard mergeRenaming registry (step merged) == [(⟨5⟩, ⟨2⟩), (⟨7⟩, ⟨0⟩)]
 -- once the equations are there, the conclusions are equated, and no move is left

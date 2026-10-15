@@ -220,12 +220,12 @@ edge from the step that supplies it; two edges into one premise, or out of one
 linear conclusion, made one), `solveAction` (an action solved at its slot: by the
 rules that can log it, or by a source table's entry where one applies, or, at a node, by the node's actions; Tamarin's `solveAction`),
 `splitEq`/`splitAtoms` (case splits on equality
-modulo the theory), `conclusionEq`/`nodeEq`/`instanceEq` (two rule instances
-that are one step: their conclusions; two nodes, parameter by parameter; and, for
+modulo the theory), `nodeEq`/`instanceEq` (two rule instances
+that are one step: two nodes, parameter by parameter; and, for
 steps recorded loosely, fact by fact their premises, actions and conclusions), `splitNotBefore` (the case split of a negated ordering),
 `instantiate` (a seeded lemma's, or any context universal's, leading
 universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
-knowledge between facts and actions), `stepActionEq`,
+knowledge between facts and actions),
 `rewriteObserved`/`rewriteFact`, `decomposeTermEq` (also on the sides of an
 equation after the context's definitions are substituted),
 `variants`/`irreducibleEq` (an equation solved by the variants of a symbol in
@@ -344,7 +344,7 @@ Three distinct shallow roles, none of which is the "real" proof search:
    the context as it was, spelled as before it (`respell`), so a plan keeps
    only the substitutions its steps need. Before every other move
    it identifies two steps that consume one fresh name (`freshUnique`, then
-   `conclusionEq` and `nodeEq` for the equations between the two rule
+   `nodeEq` for the equations between the two rule
    instances), as Tamarin's simplifier enforces the uniqueness of `Fr` facts
    (DG4, DG3) and unifies the instances of the nodes it merges, and a step
    that takes one fresh name twice is a closed leaf (`freshTwiceClash`);

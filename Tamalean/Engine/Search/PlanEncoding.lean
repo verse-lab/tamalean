@@ -106,7 +106,6 @@ inductive RedD where
   | freshUnique (n : PatD)
   | openExistsAction (f : FmlD)
   | decomposeFormula (f : FmlD)
-  | stepActionEq (a b : ActD)
   | rewriteObserved (A : ActD) (src dst : PatD)
   | rewriteFact (F : FactD) (src dst : PatD)
   | decomposeTermEq (a b : PatD)
@@ -116,7 +115,6 @@ inductive RedD where
   | splitEq (a b : Nat)
   | consumerCollide (n : PatD) (chain : List FactD) (off : Nat)
   | splitAtoms (l r : PatD)
-  | conclusionEq (F G : FactD) (s t : Nat)
   | instantiate (φ : FmlD) (σ : List (Nat × PatD)) (ρ : List (Nat × Nat))
   | openExistsMsg (φ : FmlD)
   | kuLog (t : PatD) (s : Nat)
@@ -247,8 +245,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
       some (.consumerCollide x cs off)
   | .splitAtoms l r => do
       let x ← encPat Sig l; let y ← encPat Sig r; some (.splitAtoms x y)
-  | .conclusionEq F G s t => do
-      let x ← encFact registry F; let y ← encFact registry G; some (.conclusionEq x y s.val t.val)
   | .instantiate φ σ ρ => do
       let f ← encFml registry φ
       let σ' ← σ.mapM fun (m, p) => (encPat Sig p).map (m.val, ·)
@@ -290,8 +286,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
-  | .stepActionEq a b => do
-      let x ← encAction registry a; let y ← encAction registry b; some (.stepActionEq x y)
   | .rewriteObserved A s d => do
       let a ← encAction registry A; let x ← encPat Sig s; let y ← encPat Sig d
       some (.rewriteObserved a x y)

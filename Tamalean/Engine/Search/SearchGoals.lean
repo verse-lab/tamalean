@@ -568,7 +568,7 @@ it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
     | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
-    | .conclusionEq .. | .instanceEq .. | .nodeEq .. =>
+    | .instanceEq .. | .nodeEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"
