@@ -1595,7 +1595,8 @@ def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   let ctx := readCtx ctx
   let pairs := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
     ((sourceFactEquations F G).getD []).flatMap fun (a, b) =>
-      if !ctx.contains (Constraint.eqTerm a b) then [] else
+      if !ctx.contains (Constraint.eqTerm a b) && !ctx.contains (Constraint.eqTerm b a) then []
+      else
       (alignArgwise registry.theory.argwise alignDepth a b).filterMap fun (p, q) =>
         match p, q with
         | .metaVar x, .metaVar y => if x != y then some (x, y) else none
@@ -2927,19 +2928,9 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
     else match members with
       | (n, _) :: _ => [.freshUnique n]
       | [] => []
-  -- the conclusions of two identified steps that the context's definitions do not equate yet
-  let merged := match identifiedConclusions rc with
-    | [] => []
-    | pairs =>
-        let defs := ctxDefs registry.theory rc
-        let k := defs.length + 1
-        pairs.filterMap fun ((F, s), (G, t)) =>
-          if ((sourceFactEquations F G).getD []).any fun (a, b) =>
-              resolveN defs k a != resolveN defs k b
-          then some (Reduction.conclusionEq F G s t) else none
   fresh ++ chainUniqueMoves registry ctx next
     ++ consumerCollideMoves registry ctx next substituted
-    ++ merged ++ instanceEqMoves registry ctx ++ edgeUniqueMoves ctx
+    ++ instanceEqMoves registry ctx ++ edgeUniqueMoves ctx
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
 case `?a ≠ ?b` is contradictory. -/
@@ -3925,11 +3916,10 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
   let (n1a, ms1a) := applyPhase registry refs n0
     (freshUniqueMovesE registry n0.2 ++ chainUniqueMoves registry n0.2 n0.1
       ++ consumerCollideMoves registry n0.2 n0.1 substituted)
-  -- steps the collisions identified are merged: their recorded conclusions are one fact
-  let (n1, ms1b) := applyPhase registry refs n1a (conclusionEqMoves n1a.2)
+  -- steps the collisions identified are merged: their nodes are one instance
+  let (n1, ms1b) := applyPhase registry refs n1a (instanceEqMoves registry n1a.2)
   let ms1 := ms1a ++ ms1b
-  let (n2, ms2) := applyPhaseIter registry refs
-    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 n1
+  let (n2, ms2) := applyPhaseIter registry refs decomposeTermEqMoves 4 n1
   -- under a carrier with equations the leaf closers compare actions after substituting the
   -- definitions, so renaming observations along equations adds nothing
   let (n3, ms3) := if registry.theory.constructorStructural
