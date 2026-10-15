@@ -2892,31 +2892,11 @@ def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
             !equated registry defs (defs.length + 1) a b
       then some (.nodeEq s t) else none
 
-/-- `solveAction u A` at the slot `u` of a step recorded loosely, for the first action `A` the
-context observes there, when the slots `s` and `t` of one class record two rules: `u` is the
-first of the two with no node.  A step a search leaf records loosely is a construction of a
-source table's leaf (`Search.LooseSteps`).  Each case of the move puts a node at `u`, of a rule that can
-log `A`: of another rule than the one recorded there, which the closer reads at one slot, or of
-the same, which `nodeEq` then compares with the step at the other slot, as Tamarin finds two rules
-at one node a contradiction.  The closers read two rules at one slot, or at two slots of one
-equality, and not at two slots a third identifies. -/
-def looseRuleMove? (ctx : Ctx Sig) (s t : TimeMetaId) : Option (Reduction Sig) :=
-  let rc := readCtx ctx
-  match ruleAtSlot? rc s, ruleAtSlot? rc t with
-  | some R, some R' =>
-      if R = R' then none else
-      [s, t].findSome? fun u =>
-        if (nodesAt ctx u).isEmpty then
-          (observedList rc).findSome? fun (A, v) => if v = u then some (.solveAction u A) else none
-        else none
-  | _, _ => none
-
 /-- **The instance moves**: for the rule instances of one step (`identifiedInstances`) that the
 context does not equate yet, `nodeEq s t` where it records them as nodes (`nodeEqMove?`), which
 equates them parameter by parameter, or closes the branch where their rules differ, and
 `instanceEq s t` where it records one of them loosely, which equates their premises, actions and
-conclusions; else, where the two have two rules, the origin of the step recorded loosely
-(`looseRuleMove?`). -/
+conclusions. -/
 def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let rc := readCtx ctx
   match identifiedInstances rc with
@@ -2924,8 +2904,7 @@ def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
   | pairs =>
       let defs := ctxDefs registry.theory rc
       pairs.filterMap fun (s, t) =>
-        if (nodePairs ctx s t).isEmpty then
-          (instanceEqMove? registry rc defs s t).orElse fun _ => looseRuleMove? ctx s t
+        if (nodePairs ctx s t).isEmpty then instanceEqMove? registry rc defs s t
         else nodeEqMove? registry ctx defs s t
 
 /-- **Edge uniqueness, where it says something new** (`edgeUnique`): two edges of the context into
@@ -2962,8 +2941,7 @@ split adds is one the context has).  Then the collisions through a linear lineag
 steps the context identifies (`identifiedConclusions`), unless its definitions already equate
 their arguments.  Then `nodeEq` on two nodes of one step, which closes the branch where their
 rules differ, or `instanceEq` on two rule instances of one step recorded loosely, for what the
-recorded conclusions leave apart, else, for a step recorded loosely that shares its class with a
-step of another rule, its origin (`instanceEqMoves`, `looseRuleMove?`).
+recorded conclusions leave apart (`instanceEqMoves`).
 Last, edge uniqueness (`edgeUniqueMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
