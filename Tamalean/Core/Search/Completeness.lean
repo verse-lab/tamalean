@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -41,8 +41,10 @@ the carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not), and
-what the solved check rests on.  Each of its conjuncts is a definition of its own, and each is
-a hypothesis here (`OpenConjuncts`), to be proved by induction over `Reached` and removed.
+what the solved check rests on.  Each of its conjuncts is a definition of its own, proved by
+induction over `Reached`, one lemma per checker, from the scope: no step outside a node
+(`Reached.noRule`, `Invariant/NoRule.lean`).  Each conjunct not proved yet is a hypothesis here
+(`OpenConjuncts`), to be proved so and removed.
 
 **The gaps.**  Neither statement is proved outright.  Each is proved from hypotheses, one for
 each gap between what the code does and what the statement needs, collected in structures by
@@ -238,58 +240,6 @@ def factsEquated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F G : GFactPatt
   | some eqs => eqs.all fun (a, b) => termsEquated registry ctx a b
   | none => false
 
-/-- **No step outside a node**: the context records no step's rule loosely (`ruleAt`), so that
-every `ruleAt` of its expansion is a node's, with the node's instance. -/
-def NoRule (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.isRuleAt = false
-
-/-- The ingredient facts of a source case are no steps recorded loosely. -/
-theorem noRule_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoRule (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => nofun
-  | k, _ :: Fs => by
-      intro c hc
-      simp only [FactSourceCase.materializeFrom, List.mem_cons] at hc
-      rcases hc with rfl | rfl | hc
-      · rfl
-      · rfl
-      · exact noRule_materializeFrom q (k + 1) Fs c hc
-
-/-- The conclusions a source case records are no steps recorded loosely. -/
-theorem noRule_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoRule (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => nofun
-  | k, _ :: Fs => by
-      intro c hc
-      simp only [FactSourceCase.materializeConcluded, List.mem_cons] at hc
-      rcases hc with rfl | rfl | hc
-      · rfl
-      · rfl
-      · exact noRule_materializeConcluded q (k + 1) Fs c hc
-
-/-- **A source case records no step loosely**: the step that builds its fact is a node, with its
-side conditions and actions (`FactSourceCase.materializeBuilt`, `nodeBody`), as a reduction adds
-a step; the rest of what it adds are facts in a state, recorded conclusions and formulas. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noRule_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : NoRule (sc.added q k) := by
-  intro c hc
-  simp only [FactSourceCase.added, List.mem_append, List.mem_map] at hc
-  rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
-  · rfl
-  · exact noRule_materializeFrom q _ _ c hc
-  · exact noRule_materializeConcluded q _ _ c hc
-  · cases hb : sc.built with
-    | none => simp [hb, FactSourceCase.materializeBuilt] at hc
-    | some n =>
-        simp only [hb, FactSourceCase.materializeBuilt, nodeBody, List.cons_append,
-          List.mem_cons, List.mem_append, List.mem_map] at hc
-        rcases hc with rfl | (⟨_, -, rfl⟩ | ⟨_, -, rfl⟩) | rfl | hc
-        · rfl
-        · rfl
-        · rfl
-        · rfl
-        · simp at hc
-
 /-- **No destructor**: no constraint of the context applies a destructor symbol
 (`Constraint.constructorOnly`).  Over a structural carrier its patterns are then normal forms
 whatever their metavariables stand for. -/
@@ -424,12 +374,6 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
       (mem_patterns_extend_right ?_)))
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
 
-/-- **The leaves of a source table record every step as a node**: no leaf of the plan of any
-entry, which a case renames into the using context, records one loosely (`NoRule`).  The empty
-table is so. -/
-def TableNoRule (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, NoRule leaf
-
 /-- **The leaves of a source table apply no destructor** (`NoDestructor`).  The empty table is
 so. -/
 def TableNoDestructor (table : List (SourceEntry Sig)) : Prop :=
@@ -502,13 +446,6 @@ the criteria's data `D`.  Each is to be proved by induction over `Reached`, from
 structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
-  /-- TODO (completeness gap): **no step outside a node** (`NoRule`).  Every reduction that adds a
-  step adds a node (`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`), and so does a
-  source case for the step that builds its fact (`FactSourceCase.noRule_added`); no checker
-  adds a `ruleAt` of its own; a case of the source table is a leaf of its entry, renamed.  No
-  model is known where it fails.  Discharged by one lemma per checker, from a seed without
-  `ruleAt` (`SeedScope.noRule`) and a table whose leaves have none (`TableNoRule`). -/
-  noRule : ∀ ctx, Reached registry refs D ctx₀ ctx → NoRule ctx
   /-- TODO (completeness gap): **no destructor** (`NoDestructor`).  A reduction builds its
   patterns from the context's, the rules' and new metavariables, but for what a plan supplies:
   the bindings of an instance (`instantiate`) and the target of a rewriting (`normalize`),
@@ -557,12 +494,15 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   noNormalForm : ∀ ctx, Reached registry refs D ctx₀ ctx →
     registry.theory.variants = [] → NoNormalFormCondition ctx
 
-/-- **The invariant holds at every context the checker reaches**, from its open conjuncts. -/
+/-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
+scope: the conjuncts proved (`Reached.noRule`), and the open ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    (inv : OpenConjuncts registry refs D ctx₀) (h : Reached registry refs D ctx₀ ctx) :
-    Invariant registry ctx where
-  noRule := inv.noRule ctx h
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    (h : Reached registry refs D ctx₀ ctx) : Invariant registry ctx where
+  noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.1
   noDestructor := inv.noDestructor ctx h
   nodesOfRegistry := inv.nodesOfRegistry ctx h
   actionsObserved := inv.actionsObserved ctx h
@@ -585,15 +525,17 @@ structure OpenReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   invariant : Invariant registry l.ctx
 
 /-- **A leaf the search reaches and leaves open is one the statements are about**: the invariant
-holds at it, from the open conjuncts, since the search's leaves are contexts the checker reaches
-(`SearchReachable.reached`). -/
+holds at it, from the scope and the open conjuncts, since the search's leaves are contexts the
+checker reaches (`SearchReachable.reached`). -/
 theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (inv : OpenConjuncts registry refs D ctx₀) {l : OpenLeaf Sig}
-    (hl : SearchReachable registry refs D ctx₀ l)
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) :
     OpenReachable registry refs D ctx₀ l :=
-  ⟨hl, hopen, hl.reached.invariant inv⟩
+  ⟨hl, hopen, hl.reached.invariant S inv⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -726,7 +668,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
         CtxRealized registry dt l.ctx := by
   obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
   have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
-    ⟨OpenReachable.of_search inv hl hopen, hsolved, hbr⟩
+    ⟨OpenReachable.of_search S inv hl hopen, hsolved, hbr⟩
   have hc := S.model.criteria
   have hreplay := cons.replays l w rz hB
   have hfresh := cons.freshUnique l w rz hB
@@ -1036,15 +978,16 @@ or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of
 
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
-(`OpenReachable`, from `OpenConjuncts`).  A failure a closer answers contradicts the leaf being
-open.  The scope (`_S`) is not read here: it is what the gaps are claimed in, and what the
-proofs that discharge them will read. -/
+(`OpenReachable`, from the scope and `OpenConjuncts`).  A failure a closer answers contradicts
+the leaf being open.  The scope (`S`) is read for the conjuncts of the invariant that are
+proved; it is also what the gaps are claimed in, and what the proofs that discharge them will
+read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
-    (_S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
@@ -1052,7 +995,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
-  have ho := OpenReachable.of_search inv hl hopen
+  have ho := OpenReachable.of_search S inv hl hopen
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h

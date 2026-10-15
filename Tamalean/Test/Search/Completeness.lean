@@ -10,8 +10,8 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 (`SearchReachable.move_of_unsolved`), on a model and a seed of the scope (`Scope`), each proved
 from structures of hypotheses, one for each known gap.  This file checks
 
-* that the statements, and the reachability they rest on, use the standard axioms only: the gaps
-  are hypotheses, and nothing else is assumed;
+* that the statements, the reachability they rest on and the conjuncts of the invariant proved
+  over it, use the standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
   sources are exact and record their attacker steps (`ExactSources`, `StepRecordingSources`, the
@@ -65,6 +65,12 @@ info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_reached' depends on axioms:
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_reached
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.noRule
 
 /-! ## MinimalPSK is in the scope -/
 
@@ -227,7 +233,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (8, 8) -/
+/-- info: (7, 7) -/
 #guard_msgs in
 #eval markedFields ``OpenConjuncts
 

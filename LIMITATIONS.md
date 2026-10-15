@@ -2369,12 +2369,14 @@ proved yet; the seed of its nonce secrecy is in it.
 the seed by reductions it accepts, in any plan, written by hand or not
 (`Reached`; the search's leaves are such contexts, `SearchReachable.reached`,
 proved, and so are a plan's leaves). It is what the solved check rests on:
-the check does not test what it gives. Its conjuncts are hypotheses
-(`OpenConjuncts`), each to be proved by induction over `Reached`:
+the check does not test what it gives. Each conjunct is proved by induction
+over `Reached`, one lemma per checker, from the scope. Proved: no step is
+recorded loosely, outside a node (`Reached.noRule`,
+`Core/Search/Invariant/NoRule.lean`). The others are hypotheses
+(`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
-| `noRule` | no step recorded loosely, outside a node | no model known |
 | `noDestructor` | no pattern applies a destructor | a plan written by hand whose instance, rewriting or consumed fact applies one: the checker does not refuse it yet |
 | `nodesOfRegistry` | every node is of a rule of the registry | no model known |
 | `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |

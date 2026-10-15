@@ -56,6 +56,7 @@ import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Normalized.Providers
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Completeness
 import Tamalean.Core.ModuloE.QuotientSemantics
 import Tamalean.Core.Normalized.QuotientTransfer
