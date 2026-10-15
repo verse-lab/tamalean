@@ -29,8 +29,9 @@ construction (`SolvedForm.build`, `buildRealized`) and the checks on a witness. 
 **The scope** (`Scope`): conditions on a model and on a seed, each decided once per model or on
 the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
 without an equational builtin (structural, no table of variants, no group), rules that apply no
-destructor, the attacker's rules the checker builds nodes of, the four built-in criteria with
-their forbidden patterns (`CriteriaScope`), sources that record derivations and keep a context
+destructor, the attacker's rules the checker and the source cases build nodes of, the four
+built-in criteria with their forbidden patterns (`CriteriaScope`), sources that record
+derivations and the attacker steps of them (a construction's step as a node) and keep a context
 without destructors, and a source table whose leaves record every step as a node and apply no
 destructor (`ModelScope`).  The seed, the context the search starts from: it records every step
 as a node, applies no destructor, its universals are guarded by actions other than `KU` and
@@ -241,6 +242,54 @@ def factsEquated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F G : GFactPatt
 every `ruleAt` of its expansion is a node's, with the node's instance. -/
 def NoRule (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.isRuleAt = false
 
+/-- The ingredient facts of a source case are no steps recorded loosely. -/
+theorem noRule_materializeFrom (q : TimeMetaId) :
+    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoRule (FactSourceCase.materializeFrom q k Fs)
+  | _, [] => nofun
+  | k, _ :: Fs => by
+      intro c hc
+      simp only [FactSourceCase.materializeFrom, List.mem_cons] at hc
+      rcases hc with rfl | rfl | hc
+      · rfl
+      · rfl
+      · exact noRule_materializeFrom q (k + 1) Fs c hc
+
+/-- The conclusions a source case records are no steps recorded loosely. -/
+theorem noRule_materializeConcluded (q : TimeMetaId) :
+    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
+      NoRule (FactSourceCase.materializeConcluded q k Fs)
+  | _, [] => nofun
+  | k, _ :: Fs => by
+      intro c hc
+      simp only [FactSourceCase.materializeConcluded, List.mem_cons] at hc
+      rcases hc with rfl | rfl | hc
+      · rfl
+      · rfl
+      · exact noRule_materializeConcluded q (k + 1) Fs c hc
+
+/-- **A source case records no step loosely**: the step that builds its fact is a node, with its
+side conditions and actions (`FactSourceCase.materializeBuilt`, `nodeBody`), as a reduction adds
+a step; the rest of what it adds are facts in a state, recorded conclusions and formulas. -/
+theorem _root_.Tamalean.Core.FactSourceCase.noRule_added (sc : FactSourceCase Sig)
+    (q : TimeMetaId) (k : Nat) : NoRule (sc.added q k) := by
+  intro c hc
+  simp only [FactSourceCase.added, List.mem_append, List.mem_map] at hc
+  rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
+  · rfl
+  · exact noRule_materializeFrom q _ _ c hc
+  · exact noRule_materializeConcluded q _ _ c hc
+  · cases hb : sc.built with
+    | none => simp [hb, FactSourceCase.materializeBuilt] at hc
+    | some n =>
+        simp only [hb, FactSourceCase.materializeBuilt, nodeBody, List.cons_append,
+          List.mem_cons, List.mem_append, List.mem_map] at hc
+        rcases hc with rfl | (⟨_, -, rfl⟩ | ⟨_, -, rfl⟩) | rfl | hc
+        · rfl
+        · rfl
+        · rfl
+        · rfl
+        · simp at hc
+
 /-- **No destructor**: no constraint of the context applies a destructor symbol
 (`Constraint.constructorOnly`).  Over a structural carrier its patterns are then normal forms
 whatever their metavariables stand for. -/
@@ -400,8 +449,8 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`), which a node records as
   sort conditions. -/
   rules : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
-  /-- The registry has the attacker's rules the checker builds nodes of
-  (`GRuleRegistry.attackerRulesB`). -/
+  /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
+  of every constructor, whose node a source case records (`GRuleRegistry.attackerRulesB`). -/
   attacker : registry.attackerRulesB = true
   /-- Only `isend` concludes `In`. -/
   inFromSend : registry.inOnlyFromSendB = true
@@ -409,9 +458,10 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   frFromFresh : registry.frFromFreshB = true
   /-- The four built-in criteria, with their forbidden patterns. -/
   criteria : CriteriaScope registry D heads fresh order
-  /-- The sources record a derivation in every case (`ExactSources`), and keep a context
-  without destructors (`DestructorFreeSources`). -/
-  sources : ExactSources refs ∧ DestructorFreeSources refs
+  /-- The sources record a derivation in every case (`ExactSources`), record the attacker steps
+  of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
+  keep a context without destructors (`DestructorFreeSources`). -/
+  sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
   /-- The source table's leaves record every step as a node and apply no destructor. -/
   table : TableNoRule D.table ∧ TableNoDestructor D.table
 
@@ -453,7 +503,8 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
   /-- TODO (completeness gap): **no step outside a node** (`NoRule`).  Every reduction that adds a
-  step adds a node (`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`); no checker
+  step adds a node (`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`), and so does a
+  source case for the step that builds its fact (`FactSourceCase.noRule_added`); no checker
   adds a `ruleAt` of its own; a case of the source table is a leaf of its entry, renamed.  No
   model is known where it fails.  Discharged by one lemma per checker, from a seed without
   `ruleAt` (`SeedScope.noRule`) and a table whose leaves have none (`TableNoRule`). -/
@@ -468,9 +519,12 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   noDestructor : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx
   /-- TODO (completeness gap): **every node is of a rule of the registry**
   (`NodesOfRegistry`).  A node is built from a rule of the registry (`matchedRuleBody`,
-  `nodeBody`), or from an attacker's rule the checker names: `fr`, `isend`, `irecv`, `coerce`,
-  which the scope asks of the registry (`ModelScope.attacker`).  No model is known where it
-  fails.  Discharged by one lemma per checker. -/
+  `nodeBody`), or from an attacker's rule the checker names: `fr`, `isend`, `irecv`, `coerce`;
+  a source case's node is of the construction rule `ku_f` of the queried `KU(f(…))`
+  (`FactSourceCase.RecordsSteps`, which `StepRecordingSources` asks of every case), of a
+  constructor where the query applies no destructor.  The scope asks all these of the registry
+  (`ModelScope.attacker`).  No model is known where it fails.  Discharged by one lemma per
+  checker. -/
   nodesOfRegistry : ∀ ctx, Reached registry refs D ctx₀ ctx → NodesOfRegistry registry ctx
   /-- TODO (completeness gap): **every node's actions are observed at its class**
   (`ActionsObserved`).  `matchedRuleBody` and `nodeBody` observe a node's actions next to it;
@@ -573,12 +627,15 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     freshUniqueB (labelsD registry w) = true
   /-- TODO (completeness gap): **the built-in criteria keep the built trace**
   (`Witness.nonRedundantB`).  The solved check's conditions on pairing, the merges and
-  deconstruction before construction are about the leaf's constraints; the steps a source
-  case's derivation adds are not among them.  Fails today: MinimalPSK's nonce secrecy without
-  its escape and the negation of `executable` (`Tamalean/Test/Search/SolvedCheck.lean`), where
-  the derivation builds a ciphertext the attacker received before.  Discharged by a construction
-  that keeps the criteria by design: it reuses, coerces, leaves out or refuses a step they do not
-  keep. -/
+  deconstruction before construction are about the leaf's constraints, among them the steps
+  the source cases record of their derivations (`StepRecordingSources`, in the scope): the `KD`
+  an extraction's steps conclude and the node of a construction.  A lift's steps (a pair's
+  projections) are not recorded: which it takes depends on the instance.  No model is known
+  where it fails (MinimalPSK's nonce secrecy without its escape and the negation of
+  `executable` did while a case recorded its derivation as state facts only, so that the
+  attacker decrypted the initiator's message and built it again for the responder:
+  `Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a construction that keeps the
+  criteria by design: it reuses, coerces, leaves out or refuses a step they do not keep. -/
   nonRedundant : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     nonRedundantB registry D w = true
   /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
@@ -791,7 +848,9 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   /-- TODO (completeness gap): **a fact recorded at a step none of whose class's instances has
   it, or at a slot without a step, has a move**.  `consumes` records an `Fr` at a slot without a
   step, which an origin of the action at the slot answers; a premise it records may carry
-  parameters the action does not bind, which no move answers.  No model is known where it fails.
+  parameters the action does not bind, which no move answers.  (A conclusion a source case
+  records at a slot of its own is read through the case, `concludedOnTheWay`, and does not fail
+  so where the certificate has the case.)  No model is known where it fails.
   Discharged by the origin's acceptance with progress, and a proof that no node's premise
   carries such a parameter after the definitions. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l →
@@ -854,9 +913,10 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains has a move**.  The
   checker would accept `kdSource`, a chain between two terms, which the search does not unfold;
-  the search solves a `KD` only at a node's premise (`rawAttackerMoves`).  Believed unreachable
-  with the derived sources, no case of which has a `KD` ingredient.  Discharged by a chase of a
-  `KD` in a state by a chain between positions, or an invariant of the derived sources. -/
+  the search solves a `KD` only at a node's premise (`rawAttackerMoves`), and does not chase one
+  a recorded conclusion settles (`kdConcludedIn`).  Believed unreachable with the derived
+  sources, no case of which has a `KD` ingredient.  Discharged by a chase of a `KD` in a state by
+  a chain between positions, or an invariant of the derived sources. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →

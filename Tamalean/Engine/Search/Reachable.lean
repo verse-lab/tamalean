@@ -28,8 +28,8 @@ The second half of the module has the checks of the scope the statements are for
 reads them (`Search.scopeNotes`): a seed and a leaf record every step as a node (`Ctx.noRuleB`),
 their universals are guarded by actions other than `KU` and `Fresh`
 (`Ctx.guardedUniversalsB`), their existentials are guarded as the witness evaluator reads them
-(`Ctx.guardedExistentialsB`), and a model's registry has the attacker's rules the checker builds
-nodes of (`GRuleRegistry.attackerRulesB`).
+(`Ctx.guardedExistentialsB`), and a model's registry has the attacker's rules the checker and
+the source cases build nodes of (`GRuleRegistry.attackerRulesB`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -150,13 +150,17 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheor
     | .formula φ => existentialsDecided T φ
     | _ => true
 
-/-- **The registry has the attacker's rules the checker builds nodes of**: `fr` and `isend` (for
-an `Fr` and an `In` premise, `exploitPremises`), `irecv` (the first step of a chain,
-`stepRecord`) and `coerce` (`coerceAtSlot`).  Every registry the frontend builds has them. -/
+/-- **The registry has the attacker's rules the checker and the source cases build nodes of**:
+`fr` and `isend` (for an `Fr` and an `In` premise, `exploitPremises`), `irecv` (the first step of
+a chain, `stepRecord`) and `coerce` (`coerceAtSlot`); and also the construction rule `ku_f` of
+every constructor `f` (`AttackerRules.kuApplyRules`), whose node a source case records for the
+step that builds its fact (`FactSourceCase.built`).  Every registry the frontend builds has
+them. -/
 def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig) : Bool :=
   decide (AttackerRules.fr Sig ∈ registry.rules)
     && decide (AttackerRules.isend Sig ∈ registry.rules)
     && decide (AttackerRules.irecv Sig ∈ registry.rules)
     && decide (AttackerRules.coerce Sig ∈ registry.rules)
+    && (AttackerRules.kuApplyRules Sig).all fun lr => decide (lr ∈ registry.rules)
 
 end Tamalean.Core.Refutation.Search
