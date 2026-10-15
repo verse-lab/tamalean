@@ -73,10 +73,10 @@ two that no step lies between (`adjacentClash`), and an equation of a metavariab
 that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf can
 still be contradictory in a way no closer recognizes and no move leads away from: two instances
 of one rule at one step that cannot agree in a parameter of two premises no clash tells apart
-(`instanceEq` equates neither), or one step that takes one fresh name at two premises.  The
-check rejects such a leaf, and the report says that the search is stuck there.  Two such
-instances that can agree are one to the check, as they are to the trace's construction
-(`SolvedForm.instanceEquations`).
+(`instanceEq` equates neither).  The check rejects such a leaf, and the report says that the
+search is stuck there.  Two nodes of one step the search equates parameter by parameter
+(`nodeEq`), and the check reads the leaf as it is: two instances whose parameters are equal, or
+equal modulo the theory, are one.
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a source case without a derivation, a chain that

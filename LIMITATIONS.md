@@ -1857,7 +1857,12 @@ Additional DSL restrictions:
 - as in Tamarin, every variable and timepoint of the `All` prefix must be
   guarded (`checkGuarded`): it occurs in an antecedent action, or an antecedent
   equality whose other side is guarded fixes it. Unguarded formulas are
-  rejected.
+  rejected;
+- the DSL accepts a term that applies a destructor (`fst(x)`), which Tamarin's
+  well-formedness check and the `.spthy` reader reject; `certify` takes such a
+  lemma against the registry's attacker, but it is outside the scope of the
+  completeness statements (§6.1), and its search can stop at a leaf it has no
+  move for.
 
 Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
 Tamarin's own formula grammar. What the core cannot represent is an error
@@ -1900,7 +1905,7 @@ Limitations:
   unverifiable; the checker accepts a move that the search does not propose
   there; or the checker accepts no move, and the search is *stuck*, which the
   report says in that word, with the reason where it is a gap listed below or
-  the leaf is outside the fragment the check is designed for. The report also
+  the leaf is outside the scope the check is designed for. The report also
   lists the headlines of the other leaves that fail. Which reductions answer
   a failing condition is a table for the reports alone: nothing is proved about
   it;
@@ -1909,14 +1914,16 @@ Limitations:
   total and structural test of its context and of its certificate (the instance
   of each step and the source case that solved each attacker fact, recovered
   from the leaf's path and validated against the context). The context is read
-  as the construction reads it: with the equations that make two instances of
-  one rule at one step agree (attack extraction, below). It is meant to say
-  that the leaf describes a non-redundant trace that the trace's construction
-  builds. **That is not proved**: the check is the definition on which a
-  solved-form theorem (a solved leaf has a valid non-redundant trace that
-  realizes it) and progress (a leaf that is neither solved nor closed has a
-  move the checker accepts) are to be stated. Of the first, the last step is
-  proved. The construction records, with its trace, how the trace realizes
+  as it is: two instances of one rule at one step are one where their
+  parameters are equal after the definitions, modulo the theory where the
+  carrier compares open terms, as the search equates two nodes (`nodeEq`).
+  It is meant to say that the leaf describes a non-redundant trace that the
+  trace's construction builds. **That is not proved outright**: the check is
+  the definition on which a solved-form theorem (a solved leaf has a valid
+  non-redundant trace that realizes it, and gives an attack) and progress (a
+  leaf that is neither solved nor closed has a move the search takes) are
+  stated, each with the gaps that remain as hypotheses (§6.1). Of the first,
+  the last step is proved. The construction records, with its trace, how the trace realizes
   the leaf (`SolvedForm.buildRealized`, a `Witness.Realization`: the value of
   each metavariable of the context, and the time point of each of its slots,
   below), and a trace that replays, generates each fresh name once, passes
@@ -1954,23 +1961,33 @@ Limitations:
   and the cut need not be one at which the facts hold: a linear fact may have
   been consumed before it. Where it is not, `realizesB` is false, and the
   harness reports the constraint. No solved leaf of the corpus is such a leaf.
-  The conditions, in the order they are tested, with Tamarin's counterpart:
-  equations and sorts (a solved equation store, sorted unification, and the
-  instance of every irreducible pattern a normal form); classes
-  and instances (one rule instance per node); the layout (no cycle, every
-  negated ordering decided, no slot between two adjacent ones); the steps'
-  instances (a node is a rule instance, whose premises and actions are goals);
-  supplies (every premise has an edge: here, every premise of a linear protocol
-  fact of a node has one, every other occurrence of a protocol fact or an
-  output has a step that concludes it, a linear fact as many as consume it,
-  and a fresh name is taken once); observed actions; attacker facts
-  (no open `KU` goal: each is concluded by a step, solved by a source case that
-  records a derivation, or trivial); formulas (connectives and existentials
-  opened, no guarded universal with a new instance, the seeded lemmas exempt);
-  pairing (with the split of a logged `KU` of a union on its elements, for a
-  model over multiset union, as Tamarin's `insertAction` splits it); fresh
-  names; the merges; deconstruction before construction; and that the
-  construction of the trace runs. Where it differs from Tamarin's
+  The check is asked of open leaves that the checker reaches from a seed of
+  the scope (§6.1), and does not test what a closer or a forbidden pattern
+  closes (a negated equality of two slots of one class, a cycle, a refuted
+  negated ordering, a slot between two adjacent ones, a step that takes one
+  fresh name twice, a `coerce` of a transparent application, a `KD` of a term
+  without a fresh name), nor what the invariant of reached contexts gives
+  (every step a node of a rule of the registry, its actions observed, every
+  universal guarded). The conditions, in the order they are tested, with
+  Tamarin's counterpart: equations and sorts (a solved equation store, sorted
+  unification, and the instance of every irreducible pattern a normal form);
+  classes and instances (one rule instance per node); the layout (every
+  negated ordering decided); the steps' instances (a node is a rule
+  instance); supplies (every premise has an edge: here, every premise of a
+  linear protocol fact of a node has one, every other occurrence of a
+  protocol fact or an output has a step that concludes it, a linear fact as
+  many as consume it, and a fresh name is taken by the steps of one class);
+  observed actions; attacker facts (no open `KU` goal: each is concluded by a
+  step, solved by a source case that records a derivation, or trivial);
+  formulas (connectives and existentials opened, no guarded universal with a
+  new instance, the seeded lemmas exempt); pairing (with the split of a
+  logged `KU` of a union on its elements, for a model over multiset union, as
+  Tamarin's `insertAction` splits it); the merges; deconstruction before
+  construction; and that the construction of the trace runs. A failure is one
+  of 25 kinds in five groups, by what answers it (`SolvedForm.Failure`):
+  equations and sorts, the constraint graph, the goals (premises, actions,
+  attacker facts, formulas), the normal forms of the criteria, and the
+  assembly. Where it differs from Tamarin's
   notion of a solved constraint system:
   - it is laxer on `KU` of a constructor application other than a pair, which
     is an open goal in Tamarin until a rule solves it: here it is trivial when
@@ -1989,10 +2006,14 @@ Limitations:
     and where it fails, the report is the goal table's, as before the check
     (its most telling blocked goal, or "nothing left to do", with a note that
     the leaf is not checked);
-  - the fragment it is designed for is a model without an equational builtin,
-    with the four built-in criteria, sources that record derivations, and a
-    lemma without a `KU` guard. Outside it the check runs as it is, and a
-    report says which of these the leaf is outside of. A model over multiset
+  - the scope it is designed for (§6.1) is a model without an equational
+    builtin whose rules apply no destructor, with the four built-in criteria
+    and sources that record derivations, and a seed that records every step
+    as a node, applies no destructor and has no universal guarded by `KU`.
+    Outside it the check runs as it is, a condition it does not test may be
+    what the leaf fails, and a report says which of these the leaf is
+    outside of. A leaf whose path does not replay has no certificate, and the
+    report says so. A model over multiset
     union is outside it: union elements, its criterion that the elements of a
     union are known before it, is no condition of the check.
     `certify_all_traces` runs its search without criteria, so its leaves are
@@ -2237,13 +2258,14 @@ Limitations:
   solved check's failing condition in brackets):
   - two instances of one rule at one step that differ in a parameter which
     occurs only in premises, actions or conclusions the rule has two patterns
-    for that no clash tells apart: the leaf keeps them two. The trace's
-    construction equates them position by position (attack extraction, above),
-    and the solved check reads the leaf with those equations: where the two
-    agree so, they are one instance, and the leaf can be solved
+    for that no clash tells apart, recorded loosely: a merge fact by fact
+    keeps them two. The search merges two nodes parameter by parameter
+    (`nodeEq`), and the reductions add every step as a node
     (`Tamalean/Test/Search/SolvedCheck.lean`: a rule with two `In` premises,
-    whose attack `certify` prints, and the xor pair-gap model); where they do
-    not, the leaf is not solved (classes and instances; stuck);
+    whose attack `certify` prints). The solved check reads the leaf as it is:
+    where two instances are not equated parameter by parameter, the leaf is
+    not solved (classes and instances); a leaf of the scope records no step
+    loosely;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);
@@ -2301,8 +2323,8 @@ Limitations:
   `witness` names the quantifier it does not decide. Sources lemmas and
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;
-- there is no completeness theorem saying every valid property in a fragment
-  has an accepted plan;
+- there is no completeness theorem without hypotheses: the two statements of
+  §6.1 take every known gap as one;
 - plans refer to exact syntactic formulas and patterns, so changes in reflection
   order, binder numbering, or normalization can require plan updates;
 - source branch ordering follows registry/source-list ordering and therefore
@@ -2314,6 +2336,135 @@ These are automation and ergonomics limitations, not soundness gaps: an accepted
 plan is still lifted to a kernel-checked contradiction proof. (Under the opt-in
 development mode `tamalean.nativeCheck`, compiled code checks the plan instead,
 and the proof trusts the Lean compiler.)
+
+### 6.1 The completeness statements and their gaps
+
+`Tamalean/Core/Search/Completeness.lean` states the two theorems by which
+`certify` ends in a checked proof, a checked attack, or out of fuel, over the
+leaves the search reaches (`SearchReachable`) and does not close at once: a
+solved leaf yields an attack (`SearchReachable.attack_of_solved`), and every
+other open leaf has a move (`SearchReachable.move_of_unsolved`). Each is
+proved from hypotheses, one for each gap, every one a field marked
+`TODO (completeness gap)` with the smallest model where it fails today and
+what would discharge it. A gap is closed by proving its field and removing
+it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
+count of each structure.
+
+**The scope** (`Scope`), decided per model and per seed. The model
+(`ModelScope`): a carrier without an equational builtin (structural, no table
+of variants, no group), rules that apply no destructor, in their patterns and
+their side conditions (`GRuleRegistry.constructorOnlyB`,
+`sidesConstructorOnlyB`), the attacker's rules the checker builds steps of
+(`fr`, `isend`, `irecv`, `coerce`), only `isend` concluding `In` and only `fr`
+concluding `Fr`, the four built-in criteria with their forbidden patterns
+(`CriteriaScope`), sources that record a derivation in every case and keep a
+context without destructors (`ExactSources`, `DestructorFreeSources`), and a
+source table whose leaves record every step as a node and apply no
+destructor. The seed (`SeedScope`): it records every step as a node, applies
+no destructor (`Ctx.constructorOnlyB`), and its universals are guarded by
+actions other than `KU` and `Fresh`. MinimalPSK's model is in it but for
+`DestructorFreeSources`, whose instance for the derived default sources is not
+proved yet; the seed of its nonce secrecy is in it.
+
+**The invariant** (`Invariant`), over every context the checker reaches from
+the seed by reductions it accepts, in any plan, written by hand or not
+(`Reached`; the search's leaves are such contexts, `SearchReachable.reached`,
+proved, and so are a plan's leaves). It is what the solved check rests on:
+the check does not test what it gives. Its conjuncts are hypotheses
+(`OpenConjuncts`), each to be proved by induction over `Reached`:
+
+| Hypothesis | The conjunct | Where it fails today |
+|---|---|---|
+| `noRule` | no step recorded loosely, outside a node | no model known |
+| `noDestructor` | no pattern applies a destructor | a plan written by hand whose instance, rewriting or consumed fact applies one: the checker does not refuse it yet |
+| `nodesOfRegistry` | every node is of a rule of the registry | no model known |
+| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |
+| `sidesRecorded` | every node's side conditions are recorded as sort conditions | no model known |
+| `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | no model known |
+| `edgesJoin` | every edge joins two facts equal modulo the theory | no model known |
+| `noNormalForm` | no normal-form condition, where the carrier has no table of variants | no model known |
+
+The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
+for the last row):
+
+| Hypothesis | The gap | Where it fails today |
+|---|---|---|
+| `replays` | the trace replays | no model known |
+| `freshUnique` | it generates each fresh name once | no model known |
+| `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
+| `providers` | the greedy providers are a provider assignment of it | no model known |
+| `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i & #j = #i ==> Other(a) @ #j`, false: `∃#j` is not decided |
+| `states` | the leaf's facts in a state hold at its slots' time points | no model known |
+| `steps` | the leaf's other constraints hold on it | no model known |
+| `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas` |
+
+An open leaf that fails the solved check, by the group of its failure
+(`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
+`AssemblyMoves`): a move answers it, a closer of the search closes it, or no
+open leaf fails so ("never"). No model in the scope is known where any of them
+fails.
+
+| Hypothesis | The gap |
+|---|---|
+| `equation` | a move: the decomposition on the substituted sides |
+| `disequation` | closed by `openContra` |
+| `sort` | closed by `sortedClash` or `sortConflict` |
+| `reducible` | never: no normal-form condition without a table of variants |
+| `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
+| `twoInstances` | a move: the eager `nodeEq` |
+| `notOfStep` | a move: the origin of the action at a slot without a step |
+| `notBefore` | a move for an undecided negated ordering: its split |
+| `unsupplied` | a move: a chase of the occurrence, chased once on a path |
+| `freshTwice` | a move: the eager `freshUnique`, for two classes |
+| `foreignAction` | a move: `instanceEq` or `solveAction` |
+| `actionWithoutStep` | a move: the action's origin |
+| `negatedLogged` | a move or a closer, at a slot without a step |
+| `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded |
+| `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
+| `inexact` | never: every case the certificate records is an exact source's |
+| `openChain` | never: no chain between two terms on a search leaf |
+| `openChainAt` | a move: the chain's next step |
+| `falsum` | never: `⊥` has no move and no closer |
+| `unopened` | a move: the formula's opening |
+| `uninstantiated` | a move: the instance, which `reuseChainBound` withholds |
+| `unrecordedGuard` | never: from the conjunct `guardedUniversals` |
+| `unsplit` | a move: the eager split |
+| `unmerged` | a move: the eager merge |
+| `unordered` | a move: the eager ordering |
+| `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
+| `blocked` | a move where the construction is blocked |
+
+Two more gaps are outside the statements, in the module's documentation:
+that the driver `goGreedyMin` follows `SearchReachable` until its fuel ends,
+and that the steps that cost no fuel come in finite runs; and that the path
+of every leaf the search reaches replays into its certificate, so that its
+check runs (both statements take a leaf whose check ran). Under a ground
+equation, multiset union, xor or Diffie-Hellman the gaps differ (the
+module's documentation), and nothing is stated yet.
+
+**Lemmas that apply a destructor are outside the statements.** The context
+a search starts from, the lemma's seed, has to apply no destructor
+(`Ctx.constructorOnlyB`, decided on the seed). A lemma such as
+`All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)`,
+over `rule R: [In(z)] --[A(z), B(z)]-> []`, puts `fst(x)` into an
+observation, which the definition of `x` makes `fst(<?1, ?2>)`: a term that
+is no normal form, which no reduction rewrites and no closer reads, and
+`certify` is stuck on such a leaf (the check says so:
+`Tamalean/Test/Search/Completeness.lean`). Without destructors the leaves'
+patterns are normal forms over a structural carrier, so that equality modulo
+the theory between them is their equality after the definitions. The bridge
+to the full attacker and the `.spthy` reader refuse such a lemma already; a
+lemma stated against the registry's attacker reaches `certify` as it is.
+*Not done: how to lift it.* Each destructor equation of the model is
+subterm-convergent, so it gives a table of two variants for its destructor
+symbol: the argument matches the equation's left-hand side and the
+application reduces, or it does not and the application is irreducible (a
+normal-form condition on it). With that table the existing variant splits
+(`Reduction.variants`, `defVariants`, `sortVariants`) would split a
+destructor application of a leaf into the two, and the rewriting into the
+normal form (`Reduction.normalize`) would take the first; the search would
+then resolve such terms as it resolves those of the theories with tables.
+The scope's conditions on the carrier and the seed would be dropped then.
 
 ## 7. Term theory and rewrite semantics
 

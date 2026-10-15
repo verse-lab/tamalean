@@ -30,7 +30,9 @@ assignment (`providersB`) and realizes the context under those valuations and pr
 (`Witness.realizesB`) gives a valid trace the criteria keep that realizes the context:
 `Builtin.realized_of_realizesB`, the statement that a solved leaf has such a trace, with the
 five checks as hypotheses.  That the construction's result passes them on a leaf the solved
-check accepts is not proved here.
+check accepts is not proved here: `SearchReachable.attack_of_solved`
+(`Tamalean/Core/Search/Completeness.lean`) composes this with each check of the trace built from
+a solved leaf as a hypothesis of its own (`ConstructionGaps`).
 -/
 
 namespace Tamalean.Core.Witness
