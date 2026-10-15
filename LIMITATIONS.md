@@ -2009,7 +2009,8 @@ Limitations:
   - the scope it is designed for (§6.1) is a model without an equational
     builtin whose rules apply no destructor, with the four built-in criteria
     and sources that record derivations, and a seed that records every step
-    as a node, applies no destructor and has no universal guarded by `KU`.
+    as a node, applies no destructor, has no universal guarded by `KU`, and
+    no existential without a guard the witness evaluator reads.
     Outside it the check runs as it is, a condition it does not test may be
     what the leaf fails, and a report says which of these the leaf is
     outside of. A leaf whose path does not replay has no certificate, and the
@@ -2365,8 +2366,13 @@ concluding `Fr`, the four built-in criteria with their forbidden patterns
 context without destructors (`ExactSources`, `DestructorFreeSources`), and a
 source table whose leaves record every step as a node and apply no
 destructor. The seed (`SeedScope`): it records every step as a node, applies
-no destructor (`Ctx.constructorOnlyB`), and its universals are guarded by
-actions other than `KU` and `Fresh`. MinimalPSK's model is in it but for
+no destructor (`Ctx.constructorOnlyB`), its universals are guarded by actions
+other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), and its existentials
+are guarded as the witness evaluator decides them (`Ctx.guardedExistentialsB`:
+the evaluator's own positive guards, an action in which the variable occurs,
+an equation whose other side is fixed further out, or one through a variable
+bound inside it); with the universals, Tamarin's guardedness, read on the
+seed. MinimalPSK's model is in it but for
 `DestructorFreeSources`, whose instance for the derived default sources is not
 proved yet; the seed of its nonce secrecy is in it.
 
@@ -2397,10 +2403,10 @@ for the last row):
 | `freshUnique` | it generates each fresh name once | no model known |
 | `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas true on it | `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded: the leaf keeps `∃y. ¬ Other(y) @ #i`, which has no guard, and the scope asks guards of universals only (a variable an equality guards is decided: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
+| `formulas` | the witness evaluator finds the leaf's formulas true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
 | `steps` | the leaf's other constraints hold on it | no model known |
-| `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas` |
+| `violates` | the witness evaluator finds the lemma's negation true on it | no model in the scope known; outside it, as `formulas` |
 
 An open leaf that fails the solved check, by the group of its failure
 (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,

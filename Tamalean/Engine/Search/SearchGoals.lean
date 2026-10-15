@@ -834,12 +834,12 @@ def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPatt
 (`Search.Scope`): a model with an equational builtin, or a rule that applies a destructor, or
 without the attacker's rules the checker builds nodes of; criteria other than the four built-in
 ones (pairing, fresh names, the merges, deconstruction before construction); a leaf that records
-a step loosely, applies a destructor (a lemma's `fst(x)`, say), or has a universal guarded by
-`KU` or without a guard; a source case without a derivation.  Each is a condition the scope asks
-of the model or of the seed that the leaf shows to fail.  Inside the scope a solved leaf is meant
-to have a non-redundant trace, and a leaf that is neither solved nor closed a move; outside it
-the check runs as it is, and a condition it does not test, which the scope ensures, may be what
-the leaf fails. -/
+a step loosely, applies a destructor (a lemma's `fst(x)`, say), has a universal guarded by
+`KU` or without a guard, or an existential without a guard the witness evaluator reads; a source
+case without a derivation.  Each is a condition the scope asks of the model or of the seed that
+the leaf shows to fail.  Inside the scope a solved leaf is meant to have a non-redundant trace,
+and a leaf that is neither solved nor closed a move; outside it the check runs as it is, and a
+condition it does not test, which the scope ensures, may be what the leaf fails. -/
 def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (unsolved : Option (SolvedForm.Failure Sig)) : List String :=
   let T := registry.theory
@@ -859,10 +859,12 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let terms := if ctx.constructorOnlyB then [] else ["a pattern of the leaf applies a destructor"]
   let guards := if ctx.guardedUniversalsB then []
     else ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard"]
+  let exGuards := if ctx.guardedExistentialsB T then []
+    else ["the leaf has an existential without a guard the witness evaluator reads"]
   let leaf := match unsolved with
     | some (.goal (.attacker (.inexact ..))) => ["a source case records no derivation"]
     | _ => []
-  steps ++ terms ++ guards ++ leaf ++ builtin ++ rules ++ attacker ++ criteria
+  steps ++ terms ++ guards ++ exGuards ++ leaf ++ builtin ++ rules ++ attacker ++ criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/
 def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)

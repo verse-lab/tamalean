@@ -526,15 +526,16 @@ info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other_exists' depend
 #guard_msgs in
 #print axioms act_other_exists
 
-/-! What the evaluator leaves undecided: a quantifier with no guard.  The scope of the
-completeness statements asks guards of the seed's universals only (`SeedScope.guarded`), and this
-lemma, which Tamarin's wellformedness check rejects as unguarded, has none for `y`: its one leaf
-is solved and keeps `∃y. ¬ Other(y) @ #i`, so the trace built from it is no attack (the gaps
-`ConstructionGaps.formulas` and `EvaluatorGap.violates`, in
-`Tamalean/Core/Search/Completeness.lean`). -/
+/-! What the evaluator leaves undecided: a quantifier with no guard, a lemma outside the scope
+of the completeness statements, which asks the seed's existentials to be guarded as the evaluator
+decides them (`SeedScope.guardedExistentials`, in `Tamalean/Core/Search/Completeness.lean`).
+This lemma, which Tamarin's wellformedness check rejects as unguarded, has no guard for `y`: its
+one leaf is solved and keeps `∃y. ¬ Other(y) @ #i`, so the trace built from it is no attack, and
+the report says the leaf is outside the scope. -/
 
 /--
 error: certify: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  outside the scope the solved check is designed for: the leaf has an existential without a guard the witness evaluator reads
 attack extraction: the trace built from this leaf is no attack: the formula is outside the fragment the evaluator decides: the quantifier ∃?1 of (∃?1. ¬Other(?1) @ #0) is not decided: ?1 has no guard, an action of its body in which it occurs where normalization keeps it (not under a theory symbol), or an equation whose other side is fixed further out or guarded in turn
 path from the goal (3 steps):
   1. open (∃?1. ¬Other(?1) @ #0) → ¬Other(?2) @ #0
