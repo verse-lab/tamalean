@@ -83,6 +83,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.noNormalForm' depends on axioms: 
 #guard_msgs in
 #print axioms Reached.noNormalForm
 
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.nodesOfRegistry' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.nodesOfRegistry
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -112,7 +118,8 @@ example :
   frFromFresh := by decide +kernel
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
-  table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), fun _ h => nomatch h⟩
+  table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
+    fun _ h => nomatch h⟩
 
 end MinimalPSK
 
@@ -246,7 +253,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (5, 5) -/
+/-- info: (4, 4) -/
 #guard_msgs in
 #eval markedFields ``OpenConjuncts
 

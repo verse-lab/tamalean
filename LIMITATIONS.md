@@ -2354,7 +2354,8 @@ patterns (`CriteriaScope`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`), and a source table whose leaves record every step as
-a node, apply no destructor and have no normal-form condition. The seed
+a node, apply no destructor, have no normal-form condition and have their nodes
+of rules of the registry. The seed
 (`SeedScope`): it records every step as a node, has no constraint but formulas
 (`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor (`Ctx.constructorOnlyB`), its universals are
 guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
@@ -2380,11 +2381,14 @@ proved by induction over `Reached`, one lemma per checker, from the scope.
 Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
 (`Reached.noRule`); no pattern applies a destructor (`Reached.noDestructor`);
 no normal-form condition, where the carrier has no table of variants
-(`Reached.noNormalForm`). The others are hypotheses (`OpenConjuncts`):
+(`Reached.noNormalForm`); every node is of a rule of the registry
+(`Reached.nodesOfRegistry`, from the attacker's rules the scope asks of the
+registry, the sources' rules being the registry's, and a source case recording
+its construction as a node of `ku_f` for a constructor `f`). The others are
+hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
-| `nodesOfRegistry` | every node is of a rule of the registry | no model known |
 | `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |
 | `sidesRecorded` | every node's side conditions are recorded as sort conditions | no model known |
 | `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | no model known |

@@ -359,8 +359,8 @@ theorem producerCases_noIrreducible [RegistryEvidence registry]
   · exact producerBranches_noIrreducible registry refs F slot
 
 theorem freshUnique_noIrreducible [RegistryEvidence registry] {n : Sig.GTermPattern}
-    (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsNoIrreducible ctx cases
-        := by
+    (h : checkFreshUniqueReduction registry next ctx n = some cases) :
+    AddsNoIrreducible ctx cases := by
   unfold checkFreshUniqueReduction at h
   repeat' split at h
   all_goals (try cases h)
@@ -389,8 +389,8 @@ theorem consumerCollide_noIrreducible [RegistryEvidence registry] {n : Sig.GTerm
   all_goals exact AddsNoIrreducible.case (by simp)
 
 theorem splitAtoms_noIrreducible {l r : Sig.GTermPattern}
-    (h : checkSplitAtomsReduction registry next ctx l r = some cases) : AddsNoIrreducible ctx cases
-        := by
+    (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
+    AddsNoIrreducible ctx cases := by
   unfold checkSplitAtomsReduction at h
   split at h
   · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -489,8 +489,8 @@ theorem rewriteObserved_noIrreducible {A : GActionPattern Sig} {src dst : Sig.GT
   all_goals exact AddsNoIrreducible.case (by simp)
 
 theorem rewriteFact_noIrreducible {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
-    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsNoIrreducible ctx cases
-        := by
+    (h : checkRewriteFactReduction next ctx F src dst = some cases) :
+    AddsNoIrreducible ctx cases := by
   unfold checkRewriteFactReduction at h
   repeat' split at h
   all_goals (try cases h)

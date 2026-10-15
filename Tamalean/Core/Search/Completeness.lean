@@ -1,5 +1,5 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.Invariant.NoNormalForm
+import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -46,8 +46,9 @@ the search's do), and what the solved check rests on.  Each of its conjuncts is 
 its own, proved by induction over `Reached`, one lemma per checker, from the scope
 (`Invariant/`): no step outside a node (`Reached.noRule`), no destructor
 (`Reached.noDestructor`), no normal-form condition without a table of variants
-(`Reached.noNormalForm`).  Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`),
-to be proved so and removed.
+(`Reached.noNormalForm`), every node of a rule of the registry (`Reached.nodesOfRegistry`).
+Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`), to be proved so and
+removed.
 
 **The gaps.**  Neither statement is proved outright.  Each is proved from hypotheses, one for
 each gap between what the code does and what the statement needs, collected in structures by
@@ -243,10 +244,6 @@ def factsEquated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F G : GFactPatt
   | some eqs => eqs.all fun (a, b) => termsEquated registry ctx a b
   | none => false
 
-/-- **Every node is of a rule of the registry.** -/
-def NodesOfRegistry (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ ctx → n.rule ∈ registry.rules
-
 /-- **Every node's actions are observed at its class**, equal modulo the theory after the
 definitions (`actionsEquated`). -/
 def ActionsObserved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
@@ -395,9 +392,10 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
-  /-- The source table's leaves record every step as a node, apply no destructor and have no
-  normal-form condition. -/
-  table : TableNoRule D.table ∧ TableNoDestructor D.table ∧ TableNoNormalForm D.table
+  /-- The source table's leaves record every step as a node, apply no destructor, have no
+  normal-form condition, and have their nodes of rules of the registry. -/
+  table : TableNoRule D.table ∧ TableNoDestructor D.table ∧ TableNoNormalForm D.table ∧
+    TableNodesOfRegistry registry D.table
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
@@ -439,15 +437,6 @@ the criteria's data `D`.  Each is to be proved by induction over `Reached`, from
 structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
-  /-- TODO (completeness gap): **every node is of a rule of the registry**
-  (`NodesOfRegistry`).  A node is built from a rule of the registry (`matchedRuleBody`,
-  `nodeBody`), or from an attacker's rule the checker names: `fr`, `isend`, `irecv`, `coerce`;
-  a source case's node is of the construction rule `ku_f` of the queried `KU(f(…))`
-  (`FactSourceCase.RecordsSteps`, which `StepRecordingSources` asks of every case), of a
-  constructor where the query applies no destructor.  The scope asks all these of the registry
-  (`ModelScope.attacker`).  No model is known where it fails.  Discharged by one lemma per
-  checker. -/
-  nodesOfRegistry : ∀ ctx, Reached registry refs D ctx₀ ctx → NodesOfRegistry registry ctx
   /-- TODO (completeness gap): **every node's actions are observed at its class**
   (`ActionsObserved`).  `matchedRuleBody` and `nodeBody` observe a node's actions next to it;
   `coerceAtSlot` adds a node only where its `KU` is logged; `stepRecord` adds a node of
@@ -474,8 +463,8 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   edgesJoin : ∀ ctx, Reached registry refs D ctx₀ ctx → EdgesJoin registry ctx
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
-scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`),
-and the open ones. -/
+scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`,
+`Reached.nodesOfRegistry`), and the open ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
@@ -485,13 +474,16 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
   noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.1
   noDestructor := h.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
     S.model.sources.2.2 S.model.table.2.1 S.seed.noDestructor
-  nodesOfRegistry := inv.nodesOfRegistry ctx h
+  nodesOfRegistry := h.nodesOfRegistry S.model.attacker S.model.theory.2.1 S.model.sources.2.2
+    S.model.sources.2.1 (nodesIn_of_formulasOnlyB S.seed.formulas) S.model.table.2.2.2
+    fun _ hc => hc.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
+      S.model.sources.2.2 S.model.table.2.1 S.seed.noDestructor
   actionsObserved := inv.actionsObserved ctx h
   sidesRecorded := inv.sidesRecorded ctx h
   guardedUniversals := inv.guardedUniversals ctx h
   edgesJoin := inv.edgesJoin ctx h
   noNormalForm := h.noNormalForm (noIrreducible_of_formulasOnlyB S.seed.formulas)
-    S.model.table.2.2
+    S.model.table.2.2.1
 
 /-! ## The leaves the statements are about -/
 
