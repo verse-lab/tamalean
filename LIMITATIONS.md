@@ -2354,9 +2354,9 @@ counts (6 and 25). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
-passes through, a construction its rule, and no building step otherwise),
-which the frontend registers for the sources it derives, and the gaps on the
-built trace are claimed for such sources only; the second takes it too, and
+passes through, a construction the node of its step, and no building step
+otherwise), which the frontend registers for the sources it derives, and the
+gaps on the built trace are claimed for such sources only; the second takes
 that every source case records a derivation (`ExactSources`), which the
 frontend registers too, that only `isend` concludes `In` and only `fr`
 concludes `Fr` (`inOnlyFromSendB`, `frFromFreshB`), which the frontend decides
@@ -2422,10 +2422,10 @@ node and takes one fresh name at two of its premises is closed by
 `freshTwiceClash`; and nodes of two classes that take one fresh name have a
 move, `freshUnique`, under the open-comparison gate, the search having
 restated every consumption recorded under a renamed metavariable
-(`splitEq`); and the steps a leaf records loosely, without a node, are source
-cases' constructions (`SearchReachable.looseSteps`, `LooseSteps.lean`: every
-reduction adds a step as a node but a source case's building step, which logs
-its `KU`), which take no fresh name, so the two cases above cover every step
+(`splitEq`); and the steps a leaf records loosely, without a node, are those
+of the source table's leaves, constructions (`SearchReachable.looseSteps`,
+`LooseSteps.lean`: every reduction adds a step as a node, and so does a source
+case for the step that builds its fact), which take no fresh name, so the two cases above cover every step
 that takes one; and two rules at one class of slots, one recorded loosely, have
 a move without a source table (`instanceEq`, or the origin of the step recorded
 loosely, which puts a node at its slot), and so have two instances of a
@@ -2458,7 +2458,7 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
 | `twoRulesLoose` | a move where one of the two steps is a construction recorded loosely and the criteria's data has a source table (two nodes: `nodeEq`; without a table: `instanceEq` or the loose step's origin, proved) | no model known |
 | `twoInstances` | a move where one of the two steps is a construction recorded loosely and the other a node, or both are and the `KU` they log differ only modulo the theory (two nodes: `nodeEq`; two constructions recorded loosely otherwise: `instanceEq`, proved) | no model known |
-| `noInstance` | never: every step is a node of a rule of the registry, or a source case's construction step | no model known |
+| `noInstance` | never: every step is a node of a rule of the registry | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |

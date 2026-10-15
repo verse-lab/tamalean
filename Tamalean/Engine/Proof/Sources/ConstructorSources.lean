@@ -176,7 +176,7 @@ def compoundKUCases (registry : GRuleRegistry Sig)
     (f : Sig.FunSym) (args : List Sig.GTermPattern) (next : Supply) :
     List (FactSourceCase Sig) :=
   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
-    derivation := some .construct, built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }
+    derivation := some .construct, built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }
     :: compoundKDCases registry axioms (.func f args) next
 
 /-- A variable position carries the atomicity flag; other positions pass. -/

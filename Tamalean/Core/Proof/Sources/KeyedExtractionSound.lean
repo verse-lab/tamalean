@@ -1591,7 +1591,7 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
                concluded := pathSteps (.func f args) [] },
              { description := "construct", ingredientFacts := args.map GFactPattern.KU,
                derivation := some .construct,
-               built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }] :
+               built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }] :
         Option (List (FactSourceCase Sig))) = some cases →
     ∀ {querySlot : TimeMetaId},
       Constraint.factInState (GFactPattern.KU (.func f args)) querySlot ∈ ctx →
@@ -1687,31 +1687,27 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     have hokKU : okFact ok (GFactPattern.KU (.func g ((List.range (Sig.funArity g)).map
         fun i => GTermPattern.metaVar ⟨i⟩)) : GFactPattern Sig) = true := by
       simpa using hkuOK _ hrule _ (Or.inr hkuConcl)
-    -- the step of `ku_f` logs the query's `KU`
-    have hbuilt : ∀ b ∈ some (AttackerRules.kuApplyLawful Sig f,
-        (GTermPattern.func f args : Sig.GTermPattern)),
-        BuiltBefore dt (iv querySlot) b.1
-          ((GActionPattern.KU b.2).evalT registry.theory tv) := by
-      intro b hb
-      cases hb
-      have hlog := kuApply_logs hku hconcl
-      have hconcl' := hconcl
-      rw [GStep.conclusion, hku] at hconcl'
-      simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-        List.mem_singleton, hevalT _ hokKU, GFactPattern.eval, GTermPattern.eval_func] at hconcl'
-      injection hconcl' with hfunc
-      injection hfunc with hfg
-      subst hfg
-      refine ⟨p, hp, hpi, kuApply_lawful hstd hrule hku, ?_⟩
-      have hn := hlaw.normTerm_eval tv _ hokq
-      rw [GActionPattern.evalT, registry.theory.normAction_eq]
-      simp only [GActionPattern.eval, GAction.mapTerms]
-      rw [hn, GTermPattern.eval_func]
-      exact hlog
+    -- the step concludes the query's `KU`: its parameters are the arguments
+    have hconcl' := hconcl
+    rw [GStep.conclusion, hku] at hconcl'
+    simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+      List.mem_singleton, hevalT _ hokKU, GFactPattern.eval, GTermPattern.eval_func,
+      GTermPattern.eval_metaVar, List.map_map, Function.comp_def] at hconcl'
+    injection hconcl' with hfunc
+    injection hfunc with hfg hargsEq
+    subst hfg
+    -- the step of `ku_f` is the node the case records
+    have hbuilt : ∀ n ∈ some (⟨AttackerRules.kuApplyLawful Sig f, args⟩ : Node Sig),
+        BuiltBefore registry dt (iv querySlot) tv n := by
+      intro n hn
+      cases hn
+      refine builtBefore_kuApply hp hpi hstepTheory hside (kuApply_lawful hstd hrule hku)
+        (hargsEq.symm.trans (List.map_congr_left fun a ha => ?_))
+      exact (hlaw.normTerm_eval tv a (hokargs a ha)).symm
     refine ⟨{ description := "construct",
               ingredientFacts := args.map GFactPattern.KU,
               derivation := some .construct,
-              built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }, by simp, ?_⟩
+              built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }, by simp, ?_⟩
     refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
       (hbuilt := hbuilt)
     intro G hG
@@ -1719,13 +1715,6 @@ private theorem anchoredKUFlat_sound_law (registry : GRuleRegistry Sig)
     obtain ⟨a, ha, rfl⟩ := hG
     obtain ⟨_final, hsteps⟩ := htr
     obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-    rw [GStep.conclusion, hku] at hconcl
-    simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
-      List.mem_singleton, hevalT _ hokKU, GFactPattern.eval, GTermPattern.eval_func,
-      GTermPattern.eval_metaVar, List.map_map, Function.comp_def] at hconcl
-    injection hconcl with hfunc
-    injection hfunc with hfg hargsEq
-    subst hfg
     have hmem_v : (a.eval fun m => registry.theory.normTerm (tv m)) ∈
         (List.range (Sig.funArity f)).map
           (fun i => registry.theory.normTerm ((dt[p]'hp).valuation ⟨i⟩)) := by
@@ -1762,7 +1751,7 @@ def anchoredKUFlat_along (registry : GRuleRegistry Sig) (_hstd : registry.Standa
           { description := "construct",
             ingredientFacts := args.map GFactPattern.KU,
             derivation := some .construct,
-            built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }]
+            built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }]
 
 /-- The certificate of `anchoredKUFlat_along`. -/
 theorem anchoredKUFlat_along_sound (registry : GRuleRegistry Sig) (hstd : registry.Standard)

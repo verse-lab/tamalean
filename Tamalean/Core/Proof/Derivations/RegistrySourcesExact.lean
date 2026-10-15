@@ -181,7 +181,7 @@ theorem anchoredKUFlat_along_exact (registry : GRuleRegistry Sig) (hstd : regist
                      concluded := pathSteps (.func f args) [] } : FactSourceCase Sig),
                   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
                     derivation := some .construct,
-                    built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }] =
+                    built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }] =
                 some cases := h
   cases h'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
@@ -339,7 +339,7 @@ theorem anchoredKUFlat_along_recordsSteps (registry : GRuleRegistry Sig)
                      concluded := pathSteps (.func f args) [] } : FactSourceCase Sig),
                   { description := "construct", ingredientFacts := args.map GFactPattern.KU,
                     derivation := some .construct,
-                    built := some (AttackerRules.kuApplyLawful Sig f, .func f args) }] =
+                    built := some ⟨AttackerRules.kuApplyLawful Sig f, args⟩ }] =
                 some cases := h
   cases h'
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hc

@@ -1893,16 +1893,15 @@ context it adds (`FactSourceCase.added`):
   of every term its path passes through as a conclusion of a step before the query
   (`pathSteps o path ⊆ concluded`): the receipt and each deconstruction step.  The lift's steps,
   a pair's projections, are not recorded: which it takes depends on the instance;
-* a construction of `KU(f(args))` records its step (`built`): the rule `ku_f`, which logs the
-  query's `KU`;
+* a construction of `KU(f(args))` records its step (`built`): the node of `ku_f` at the
+  arguments, which logs the query's `KU`;
 * a lift records nothing: its steps depend on the instance;
 * an extraction modulo the equations records nothing it could: the terms its path passes through
   are no arguments of one another;
 * a case without a derivation has no steps to record.
 
-A case records no building step but a construction's (`built` is `none` otherwise): the steps a
-leaf records loosely, without a node, are then the attacker's constructions
-(`Search.LooseSteps`).  So the merges and the ordering of deconstruction before construction,
+A case records no building step but a construction's (`built` is `none` otherwise).  So the
+merges and the ordering of deconstruction before construction,
 which read recorded conclusions, logged `KU` and the rules at the slots, see the steps of the
 derivation as the steps of the leaf. -/
 def FactSourceCase.RecordsSteps (F : GFactPattern Sig) (c : FactSourceCase Sig) : Prop :=
@@ -1912,16 +1911,16 @@ def FactSourceCase.RecordsSteps (F : GFactPattern Sig) (c : FactSourceCase Sig) 
   | some (.extractLift path), .Out o :: _, _ =>
       (∀ G ∈ pathSteps o path, G ∈ c.concluded) ∧ c.built = none
   | some .construct, _, .KU (.func f args) =>
-      c.built = some (AttackerRules.kuApplyLawful Sig f, .func f args)
+      c.built = some ⟨AttackerRules.kuApplyLawful Sig f, args⟩
   | some .lift, _, _ => c.built = none
   | none, _, _ => c.built = none
   | _, _, _ => False
 
-/-- **The building step a case that records its steps records is a construction**: the rule
-`ku_f` of a symbol `f`. -/
+/-- **The building step a case that records its steps records is a construction**: a node of
+the rule `ku_f` of a symbol `f`. -/
 theorem FactSourceCase.RecordsSteps.built_construction {F : GFactPattern Sig}
     {c : FactSourceCase Sig} (h : c.RecordsSteps F) :
-    ∀ b ∈ c.built, ∃ f, b.1 = AttackerRules.kuApplyLawful Sig f := by
+    ∀ b ∈ c.built, ∃ f, b.rule = AttackerRules.kuApplyLawful Sig f := by
   intro b hb
   unfold FactSourceCase.RecordsSteps at h
   split at h <;> first

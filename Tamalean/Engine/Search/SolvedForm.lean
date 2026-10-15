@@ -424,7 +424,7 @@ def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanat
       equations := e.case.equations.map fun (a, b) =>
         if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ)
       concluded := e.case.concluded.map (·.subst θ)
-      built := e.case.built.map fun (R, u) => (R, u.subst θ) } }
+      built := e.case.built.map (·.subst θ) } }
 
 /-- **The explanation with every occurrence of `p` replaced by `q`**, as the checker replaces it
 in what the explanation's step recorded (`Constraint.replaceP`): the fact, the case's ingredient
@@ -436,7 +436,7 @@ def Explanation.replaceP (p q : Sig.GTermPattern) (e : Explanation Sig) : Explan
       ingredientFacts := e.case.ingredientFacts.map (·.replaceP p q)
       equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q)
       concluded := e.case.concluded.map (·.replaceP p q)
-      built := e.case.built.map fun (R, u) => (R, u.replaceP p q) } }
+      built := e.case.built.map (·.replaceP p q) } }
 
 /-- The slot of the `i`-th recorded conclusion of an explanation's case: after its ingredient
 facts' (`FactSourceCase.added`). -/

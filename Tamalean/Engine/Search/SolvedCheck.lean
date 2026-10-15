@@ -455,7 +455,9 @@ def layoutFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
 /-! ## What the source cases record -/
 
 /-- The context records what the explanation says: the fact at its slot, and the case's
-ingredient facts, recorded steps and equations (`FactSourceCase.materialize`). -/
+ingredient facts, recorded steps and equations (`FactSourceCase.materialize`).  `ctx` is read as
+an expansion, where the node of the step the case builds with is its record, which has the
+node's rule at its slot. -/
 def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
   ctx.contains (.factInState e.fact e.slot) &&
     (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
@@ -464,10 +466,9 @@ def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
     (e.case.concluded.zipIdx.all fun (G, i) =>
       ctx.contains (.conclusionAt G (e.concludedSlot i)) &&
         ctx.contains (Constraint.ltIdx (e.concludedSlot i) e.slot)) &&
-    (e.case.built.all fun (R, u) =>
+    (e.case.built.all fun n =>
       let s := e.concludedSlot e.case.concluded.length
-      ctx.contains (.ruleAt R s) && ctx.contains (Constraint.observed (.KU u) s) &&
-        ctx.contains (Constraint.ltIdx s e.slot)) &&
+      ctx.contains (.ruleAt n.rule s) && ctx.contains (Constraint.ltIdx s e.slot)) &&
     e.case.equations.all fun (a, b) => ctx.contains (Constraint.eqTerm a b)
 
 /-- **A source case of the certificate that the context records concludes `F` on its way**, `F`

@@ -5,21 +5,18 @@ import Tamalean.Core.Search.ReachableSound
 
 A context records a step as a node (`Constraint.node`), or loosely: its rule at its slot
 (`Constraint.ruleAt`), with no node there.  Every reduction that adds a step adds a node
-(`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`); the one step a case records
-loosely is the one a source case builds its fact with (`FactSourceCase.built`,
-`FactSourceCase.materializeBuilt`), and a case that records the steps of its derivation
-(`FactSourceCase.RecordsSteps`) has one only for a construction: the rule `ku_f` of a symbol.
-So the steps the leaves of the search record loosely are constructions
-(`SearchReachable.looseSteps`), where the seed's are, the sources record their steps
-(`StepRecordingSources`), and the cases of the source table are leaves whose loose steps are
-constructions (`TableLooseSteps`).
+(`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`), and so does a source case for the
+step that builds its fact (`FactSourceCase.built`, `FactSourceCase.materializeBuilt`): no case
+records a step loosely (`FactSourceCase.noRule_added`).  So the steps the leaves of the search
+record loosely are the seed's and those of the source table's leaves, and they are constructions
+(`SearchReachable.looseSteps`) where the seed's are and the table's leaves record only
+constructions loosely (`TableLooseSteps`).
 
 The proof is one syntactic lemma per checker (`RulesKept`): a case is the context with
-constraints in front that record no step loosely, but a source case's building step; or the
-context with a definition substituted or a term rewritten (`substitute`, `normalize`), which
-keeps a step's rule as it is; or the context without an equation or a sort condition
-(`solveFor`, `defVariants`, `sortVariants`); or a case of the source table, whose renaming keeps
-a step's rule.
+constraints in front that record no step loosely; or the context with a definition substituted
+or a term rewritten (`substitute`, `normalize`), which keeps a step's rule as it is; or the
+context without an equation or a sort condition (`solveFor`, `defVariants`, `sortVariants`); or
+a case of the source table, whose renaming keeps a step's rule.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -419,54 +416,28 @@ theorem solvePremiseBranches_adds [RegistryEvidence registry] (P : GFactPattern 
       exact ⟨_, rfl, noRule_cons.mpr ⟨rfl, noRule_withExploit _ (noRule_unifiedRuleBody _ _ _ _)
         _⟩⟩
 
-/-- **A source case adds no step loosely but its building step**, whose rule is the one its
-`built` names. -/
-theorem FactSourceCase.ruleAt_mem_added {sc : FactSourceCase Sig} {q : TimeMetaId} {k : Nat}
-    {R : GLawfulProtocolRule Sig} {s : TimeMetaId} (h : Constraint.ruleAt R s ∈ sc.added q k) :
-    ∃ t, (R, t) ∈ sc.built ∧ Constraint.observed (.KU t) s ∈ sc.added q k := by
-  simp only [FactSourceCase.added, List.mem_append] at h
-  rcases h with ((h | h) | h) | h
-  · simp [Constraint.eqTerm] at h
-  · exact absurd h ((noRule_materializeFrom _ _ _).not_mem R s)
-  · exact absurd h ((noRule_materializeConcluded _ _ _).not_mem R s)
-  · have hobs : ∀ t, Constraint.observed (.KU t) s ∈ FactSourceCase.materializeBuilt q
-        (k + sc.ingredientFacts.length + sc.concluded.length) sc.built →
-          Constraint.observed (.KU t) s ∈ sc.added q k := fun t ht => by
-      simp only [FactSourceCase.added, List.mem_append]
-      exact .inr ht
-    revert h hobs
-    generalize sc.built = b
-    cases b with
-    | none => simp [FactSourceCase.materializeBuilt]
-    | some b =>
-        obtain ⟨R', t⟩ := b
-        simp only [FactSourceCase.materializeBuilt, List.mem_cons, Constraint.ruleAt.injEq,
-          List.not_mem_nil, or_false]
-        rintro (⟨rfl, rfl⟩ | h | h) hobs
-        · exact ⟨t, rfl, hobs t (.inr (.inl rfl))⟩
-        · simp [Constraint.observed] at h
-        · simp [Constraint.ltIdx] at h
+/-- **A source case adds no step loosely**: its building step is a node (`nodeBody`). -/
+theorem FactSourceCase.noRule_added (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoRule (sc.added q k) := by
+  simp only [FactSourceCase.added, noRule_append, noRule_map, Constraint.isRuleAt_eqTerm,
+    implies_true, true_and]
+  refine ⟨⟨noRule_materializeFrom _ _ _, noRule_materializeConcluded _ _ _⟩, ?_⟩
+  cases sc.built with
+  | none => exact noRule_nil
+  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
-theorem producerCases_kept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (hrec : StepRecordingSources refs) (F : GFactPattern Sig) (slot : TimeMetaId) :
-    Kept ctx (producerCases registry refs next ctx F slot) := by
+theorem producerCases_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    (F : GFactPattern Sig) (slot : TimeMetaId) :
+    AddsNoRule ctx (producerCases registry refs next ctx F slot) := by
   unfold producerCases
   split
-  · rename_i refined hrefined
-    split
-    · rename_i cs hcs
-      intro c hc
+  · split
+    · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
-      obtain ⟨sc, hsc, rfl⟩ := hc
-      refine ⟨fun R s hm => ?_, fun A s hm => ⟨A, List.mem_append_right _ hm⟩⟩
-      rcases List.mem_append.mp hm with hm | hm
-      · obtain ⟨t, hb, hobs⟩ := FactSourceCase.ruleAt_mem_added hm
-        have hR := (registry.resolveSources_recordsSteps hrec.recorded F refined hrefined) next
-          ctx.sourceView cs hcs sc hsc
-        exact .inr ⟨hR.built_construction _ hb, _, List.mem_append_left _ hobs⟩
-      · exact .inl hm
-    · exact Kept.of_adds (producerBranches_adds registry refs F slot)
-  · exact Kept.of_adds (producerBranches_adds registry refs F slot)
+      obtain ⟨sc, -, rfl⟩ := hc
+      exact ⟨_, rfl, FactSourceCase.noRule_added _ _ _⟩
+    · exact producerBranches_adds registry refs F slot
+  · exact producerBranches_adds registry refs F slot
 
 theorem consumes_adds {A : GActionPattern Sig} {L : GFactPattern Sig} {off : Nat}
     (h : checkConsumesReduction registry next ctx A L off = some cases) : AddsNoRule ctx cases := by
@@ -580,23 +551,23 @@ theorem inLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeM
   all_goals (try cases h)
   all_goals exact AddsNoRule.case (by simp)
 
-theorem producer_kept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (hrec : StepRecordingSources refs) {F : GFactPattern Sig}
-    (h : checkProducerReduction registry refs next ctx F = some cases) : Kept ctx cases := by
+theorem producer_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    {F : GFactPattern Sig}
+    (h : checkProducerReduction registry refs next ctx F = some cases) : AddsNoRule ctx cases := by
   unfold checkProducerReduction at h
   split at h
   · cases h
-    exact producerCases_kept registry refs hrec F _
+    exact producerCases_adds registry refs F _
   · cases h
 
-theorem producerAt_kept [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (hrec : StepRecordingSources refs) {F : GFactPattern Sig} {slot : TimeMetaId}
+theorem producerAt_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    {F : GFactPattern Sig} {slot : TimeMetaId}
     (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
-    Kept ctx cases := by
+    AddsNoRule ctx cases := by
   unfold checkProducerAtReduction at h
   split at h
   · cases h
-    exact producerCases_kept registry refs hrec F _
+    exact producerCases_adds registry refs F _
   · cases h
 
 theorem openExistsAction_adds {φ : NNFFormula Sig}
@@ -942,15 +913,14 @@ end Checkers
 /-! ## Every reduction keeps the context's rules -/
 
 /-- **Every case of a reduction keeps the steps the context records loosely and its
-observations, and records loosely no step but a construction**, where the sources record exactly
-the steps of their derivations. -/
+observations, and records no other step loosely.** -/
 theorem checkReductionFrom_kept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry)) (hrec : StepRecordingSources refs) {next : Supply}
+    (refs : List (SourceRefinement registry)) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : checkReductionFrom registry refs next ctx r = some cases) : Kept ctx cases := by
   cases r with
-  | producer F => exact producer_kept registry refs hrec h
-  | producerAt F slot => exact producerAt_kept registry refs hrec h
+  | producer F => exact Kept.of_adds (producer_adds registry refs h)
+  | producerAt F slot => exact Kept.of_adds (producerAt_adds registry refs h)
   | substitute x t => exact substitute_kept registry h
   | solveFor l r x t => exact solveFor_kept registry h
   | defVariants x t => exact defVariants_kept registry h
@@ -991,13 +961,12 @@ theorem checkReductionFrom_kept (registry : GRuleRegistry Sig) [RegistryEvidence
   | chainStep s k t l => exact Kept.of_adds (chainStep_adds registry h)
 
 /-- **Every case of a reduction over the traces the criteria keep records loosely only the
-context's steps and constructions**, where the sources record exactly the steps of their
-derivations and the source table's leaves record only constructions loosely; and **it keeps the
-context's observations, and observes an action at every step it records loosely**, where the
-criteria's data has no source table. -/
+context's steps and constructions**, where the source table's leaves record only constructions
+loosely; and **it keeps the context's steps recorded loosely and its observations, and records no
+other step loosely**, where the criteria's data has no source table. -/
 theorem checkReductionFromR_kept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
-    (hrec : StepRecordingSources refs) (ht : TableLooseSteps D.table) {next : Supply}
+    (ht : TableLooseSteps D.table) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : checkReductionFromR registry refs D next ctx r = some cases) :
     RulesKept ctx cases ∧ (D.table = [] → Kept ctx cases) := by
@@ -1037,22 +1006,21 @@ theorem checkReductionFromR_kept (registry : GRuleRegistry Sig) [RegistryEvidenc
           simp [hD, tableSolveActionCases?] at hi
   | _ =>
       simp only [checkReductionFromR] at h
-      have := checkReductionFrom_kept registry refs hrec h
+      have := checkReductionFrom_kept registry refs h
       exact ⟨this.rulesKept, fun _ => this⟩
 
 /-! ## The leaves the search reaches -/
 
 /-- **The steps the leaves of the search record loosely are constructions** (`LooseSteps`): the
-rule of every `ruleAt` of a leaf, with no node, is `ku_f` of a symbol, where the seed's are, the
-sources record exactly the steps of their derivations (`StepRecordingSources`), and the source
-table's leaves record only constructions loosely.  And **the leaf observes an action at each of
-them** (`LooseObserved`), the `KU` the construction logs, where the seed does and the criteria's
-data has no source table.  Every move the search takes is checked (`mem_acceptedMoves_pruned`),
-and every case of a checked reduction adds no step loosely but a source case's building step,
-which is a construction and comes with its `KU` (`checkReductionFromR_kept`). -/
+rule of every `ruleAt` of a leaf, with no node, is `ku_f` of a symbol, where the seed's are and
+the source table's leaves record only constructions loosely.  And **the leaf observes an action
+at each of them** (`LooseObserved`), where the seed does and the criteria's data has no source
+table.  Every move the search takes is checked (`mem_acceptedMoves_pruned`), and every case of a
+checked reduction adds no step loosely but those of a case of the source table
+(`checkReductionFromR_kept`). -/
 theorem SearchReachable.looseSteps {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hseed : LooseSteps ctx₀) (hrec : StepRecordingSources refs) (ht : TableLooseSteps D.table)
+    (hseed : LooseSteps ctx₀) (ht : TableLooseSteps D.table)
     (hobs : D.table = [] → LooseObserved ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
     LooseSteps l.ctx ∧ (D.table = [] → LooseObserved l.ctx) := by
@@ -1065,11 +1033,11 @@ theorem SearchReachable.looseSteps {registry : GRuleRegistry Sig}
       rcases hm with hm | hm
       · obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
         have hc := List.mem_of_mem_filter hc
-        have hk := checkReductionFromR_kept registry refs D hrec ht hcs
+        have hk := checkReductionFromR_kept registry refs D ht hcs
         exact ⟨ih.1.of_rulesKept hk.1 hc, fun hD => (ih.2 hD).of_kept (hk.2 hD) hc⟩
       · obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
         have hc := List.mem_of_mem_filter hc
-        have hk := checkReductionFrom_kept registry refs hrec hcs
+        have hk := checkReductionFrom_kept registry refs hcs
         exact ⟨ih.1.of_rulesKept hk.rulesKept hc, fun hD => (ih.2 hD).of_kept hk hc⟩
 
 end Tamalean.Core.Refutation.Search

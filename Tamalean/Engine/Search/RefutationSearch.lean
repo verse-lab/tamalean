@@ -2894,8 +2894,8 @@ def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 
 /-- `solveAction u A` at the slot `u` of a step recorded loosely, for the first action `A` the
 context observes there, when the slots `s` and `t` of one class record two rules: `u` is the
-first of the two with no node.  A step recorded loosely is a source case's construction, which
-logs its `KU` (`Search.LooseSteps`).  Each case of the move puts a node at `u`, of a rule that can
+first of the two with no node.  A step a search leaf records loosely is a construction of a
+source table's leaf (`Search.LooseSteps`).  Each case of the move puts a node at `u`, of a rule that can
 log `A`: of another rule than the one recorded there, which the closer reads at one slot, or of
 the same, which `nodeEq` then compares with the step at the other slot, as Tamarin finds two rules
 at one node a contradiction.  The closers read two rules at one slot, or at two slots of one

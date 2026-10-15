@@ -1,6 +1,7 @@
 import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Core.Proof.Matching.CertCheckSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # Source sets: the proofs
@@ -66,11 +67,65 @@ theorem ReachableFactBefore.concludedBefore {registry : GRuleRegistry Sig}
   obtain ⟨p, hp, hpi, hconcl⟩ := concludedBefore_of_mem hpre hmem
   exact ⟨p, hp, Nat.lt_trans hpi hi, hconcl⟩
 
-/-- A step of `dt` strictly below `bound` fires the rule `R` and logs the action `a`: the witness
-of the building step a refined source case records (`FactSourceCase.built`). -/
-def BuiltBefore (dt : GDetailedTrace Sig) (bound : Nat) (R : GLawfulProtocolRule Sig)
-    (a : GAction Sig) : Prop :=
-  ∃ p, ∃ hp : p < dt.length, p < bound ∧ (dt[p]'hp).lawfulRule = R ∧ a ∈ (dt[p]'hp).label
+/-- A step of `dt` strictly below `bound` is an instance of the node `n` under the valuation `tv`:
+it fires the node's rule, under the registry's theory, with a valuation that agrees with the
+node's instance at every parameter up to the normalizer (`Constraint.node`), and meets the rule's
+side conditions.  The witness of the building step a refined source case records
+(`FactSourceCase.built`): the node, its side conditions and its actions hold at it
+(`nodeBody_holds_of_builtBefore`). -/
+def BuiltBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (bound : Nat)
+    (tv : Sig.TermValuation) (n : Node Sig) : Prop :=
+  ∃ p, ∃ hp : p < dt.length, p < bound ∧ (dt[p]'hp).theory = registry.theory ∧
+    (dt[p]'hp).sideConditionsHold ∧ (dt[p]'hp).lawfulRule = n.rule ∧
+    ∀ x ∈ n.rule.rule.params, registry.theory.normTerm ((dt[p]'hp).valuation x) =
+      registry.theory.normTerm ((n.σ x).eval tv)
+
+/-- **The node of a building step, its side conditions and its actions hold** at the step that
+`BuiltBefore` names: the node by its rule and its instance, a side condition and an action by
+the substitution lemma (`node_side`, `node_action`). -/
+theorem nodeBody_holds_of_builtBefore {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {n : Node Sig} {s : TimeMetaId} {p : Nat}
+    (hp : p < dt.length) (hs : iv s = p) (hT : (dt[p]'hp).theory = registry.theory)
+    (hside : (dt[p]'hp).sideConditionsHold) (hrule : (dt[p]'hp).lawfulRule = n.rule)
+    (hag : ∀ x ∈ n.rule.rule.params, registry.theory.normTerm ((dt[p]'hp).valuation x) =
+      registry.theory.normTerm ((n.σ x).eval tv)) :
+    ∀ c ∈ nodeBody n s, c.holds registry dt tv iv π := by
+  subst hs
+  intro c hc
+  simp only [nodeBody, Node.sides, Node.actions, List.mem_cons, List.mem_append,
+    List.map_map, List.mem_map, Function.comp_apply] at hc
+  rcases hc with rfl | ⟨cond, hcond, rfl⟩ | ⟨A, hA, rfl⟩
+  · exact ⟨hp, hrule, hag⟩
+  · have h := hside cond (by rw [hrule]; exact hcond)
+    rw [hT] at h
+    exact (node_side registry.theory hag cond (Node.mem_params_of_side hcond)).mpr h
+  · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
+    refine GDetailedTrace.actionAtIdx_intro hp
+      (GStep.mem_label.mpr ⟨A, by rw [hrule]; exact hA, ?_⟩)
+    rw [hT, node_action registry.theory hag A (Node.mem_params_of_action hA)]
+
+/-- **A step of a construction `ku_f` builds the node of `ku_f` at the arguments** whose normal
+forms are those of its parameters, in order. -/
+theorem builtBefore_kuApply {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {bound : Nat} {tv : Sig.TermValuation} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    {p : Nat} (hp : p < dt.length) (hpb : p < bound)
+    (hT : (dt[p]'hp).theory = registry.theory) (hside : (dt[p]'hp).sideConditionsHold)
+    (hrule : (dt[p]'hp).lawfulRule = AttackerRules.kuApplyLawful Sig f)
+    (hargs : (List.range (Sig.funArity f)).map
+        (fun i => registry.theory.normTerm ((dt[p]'hp).valuation ⟨i⟩)) =
+      args.map fun a => registry.theory.normTerm (a.eval tv)) :
+    BuiltBefore registry dt bound tv ⟨AttackerRules.kuApplyLawful Sig f, args⟩ := by
+  refine ⟨p, hp, hpb, hT, hside, hrule, fun x hx => ?_⟩
+  simp only [AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule, List.mem_map,
+    List.mem_range] at hx
+  obtain ⟨i, hi, rfl⟩ := hx
+  have hlen : args.length = Sig.funArity f := by
+    simpa using (congrArg List.length hargs).symm
+  have hi' : i < args.length := hlen ▸ hi
+  have h := List.getElem_of_eq hargs (i := i) (by simpa using hi)
+  simp only [List.getElem_map, List.getElem_range] at h
+  rw [h]
+  simp [Node.σ, List.getD_eq_getElem?_getD, hi']
 
 /-- Weakening: a fact concluded before `i` is concluded before any `j ≥ i`. -/
 theorem ConcludedBefore.mono {dt : GDetailedTrace Sig} {i j : Nat} {fact : GFact Sig}
@@ -342,23 +397,21 @@ private theorem materializeConcluded_realized
         exact htail c hc
 
 /-- Realize the building step of a case on top of a realized context `base` whose slots are
-below `slot`: at the step that fires the rule and logs the `KU`, before the query step. -/
+below `slot`: at the step that is an instance of its node, before the query step. -/
 private theorem materializeBuilt_realized
     {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {base : Ctx Sig} (tv : Sig.TermValuation) (iv : TimeValuation)
     (hbase : ∀ c ∈ base, c.holds registry dt tv iv π)
     {querySlot : TimeMetaId} {slot : Nat}
     (hslots : ∀ c ∈ base, ∀ s ∈ c.timeMetas, s.val < slot) (hq : querySlot.val < slot)
-    (built : Option (GLawfulProtocolRule Sig × Sig.GTermPattern))
-    (hbuilt : ∀ b ∈ built,
-      BuiltBefore dt (iv querySlot) b.1 ((GActionPattern.KU b.2).evalT registry.theory tv)) :
+    (built : Option (Node Sig))
+    (hbuilt : ∀ n ∈ built, BuiltBefore registry dt (iv querySlot) tv n) :
     ∃ iv', ∀ c ∈ materializeBuilt querySlot slot built ++ base,
       c.holds registry dt tv iv' π := by
   cases built with
   | none => exact ⟨iv, by simpa [materializeBuilt] using hbase⟩
-  | some b =>
-      obtain ⟨R, t⟩ := b
-      obtain ⟨p, hp, hpq, hrule, hlabel⟩ := hbuilt (R, t) rfl
+  | some n =>
+      obtain ⟨p, hp, hpq, hT, hside, hrule, hag⟩ := hbuilt n rfl
       let s : TimeMetaId := ⟨slot⟩
       let iv' : TimeValuation := iv.set s p
       have hs : iv' s = p := by simp [iv', TimeValuation.set]
@@ -372,15 +425,10 @@ private theorem materializeBuilt_realized
         simp only [iv', TimeValuation.set]
         rw [ite_eq_right hne]
       refine ⟨iv', fun c hc => ?_⟩
-      simp only [materializeBuilt, List.cons_append, List.nil_append, List.mem_cons] at hc
-      rcases hc with rfl | rfl | rfl | hc
-      · show ∃ h : iv' s < dt.length, (dt[iv' s]'h).lawfulRule = R
-        rw [hs]
-        exact ⟨hp, hrule⟩
-      · simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-          GDetailedTrace.actionAtIdx]
-        rw [hs]
-        exact ⟨hp, hlabel⟩
+      simp only [materializeBuilt, List.append_assoc, List.mem_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hc
+      rcases hc with hc | rfl | hc
+      · exact nodeBody_holds_of_builtBefore hp hs hT hside hrule hag c hc
       · simp only [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
         rw [hs, hother querySlot hq]
         exact hpq
@@ -413,8 +461,7 @@ theorem realized_of_reachable_eqs (sourceCase : FactSourceCase Sig)
     (hconcluded : ∀ F ∈ sourceCase.concluded,
       ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv') := by
       intro _ h; cases h)
-    (hbuilt : ∀ b ∈ sourceCase.built,
-      BuiltBefore dt (iv querySlot) b.1 ((GActionPattern.KU b.2).evalT registry.theory tv') := by
+    (hbuilt : ∀ n ∈ sourceCase.built, BuiltBefore registry dt (iv querySlot) tv' n := by
       intro _ h; cases h) :
     CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   have hctx' : ∀ c ∈ ctx, c.holds registry dt tv' iv π := by
@@ -484,8 +531,7 @@ theorem realized_of_reachable (sourceCase : FactSourceCase Sig)
     (hconcluded : ∀ F ∈ sourceCase.concluded,
       ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv') := by
       intro _ h; cases h)
-    (hbuilt : ∀ b ∈ sourceCase.built,
-      BuiltBefore dt (iv querySlot) b.1 ((GActionPattern.KU b.2).evalT registry.theory tv') := by
+    (hbuilt : ∀ n ∈ sourceCase.built, BuiltBefore registry dt (iv querySlot) tv' n := by
       intro _ h; cases h) :
     CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) :=
   sourceCase.realized_of_reachable_eqs tv iv hπ hctx hnext hq tv' hagree hreachable
@@ -505,8 +551,7 @@ theorem realized_of_reachable_sameValuation (sourceCase : FactSourceCase Sig)
     (hconcluded : ∀ F ∈ sourceCase.concluded,
       ConcludedBefore dt (iv querySlot) (F.evalT registry.theory tv) := by
       intro _ h; cases h)
-    (hbuilt : ∀ b ∈ sourceCase.built,
-      BuiltBefore dt (iv querySlot) b.1 ((GActionPattern.KU b.2).evalT registry.theory tv) := by
+    (hbuilt : ∀ n ∈ sourceCase.built, BuiltBefore registry dt (iv querySlot) tv n := by
       intro _ h; cases h) :
     CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) :=
   sourceCase.realized_of_reachable tv iv hπ hctx hnext hq tv

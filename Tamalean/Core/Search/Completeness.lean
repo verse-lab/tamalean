@@ -109,10 +109,10 @@ step that is a node and takes one fresh name at two of its premises by `freshTwi
 `freshUnique`, under a structural carrier with the open-comparison gate
 (`hasMove_of_freshTwice`): where the search has no move, it has restated every consumption
 recorded under a metavariable the definitions rename (`splitEq`), down to the name.
-And that the steps a leaf of the search records loosely, without a node, are the constructions
-of source cases (`SearchReachable.looseSteps`, from `LooseSteps.lean`): every reduction adds a
-step as a node, but a source case's building step, which is `ku_f` where the sources record
-their steps, and at which the leaf observes the `KU` it logs.  A construction takes no fresh
+And that the steps a leaf of the search records loosely, without a node, are constructions of
+the source table's leaves (`SearchReachable.looseSteps`, from `LooseSteps.lean`): every
+reduction adds a step as a node, and so does a source case for the step that builds its fact,
+and without a source table the leaf observes an action at each.  A construction takes no fresh
 name, so no step recorded loosely takes one twice (`not_freshTwice_of_loose`), and the steps that
 take a fresh name are nodes (`takesAt_of_freshTwice`).  And two rules at one class of slots, one
 of them recorded loosely, have a move where the criteria's data has no source table:
@@ -133,10 +133,9 @@ on the sources or on the lemma say so.
 
 **The sources record their attacker steps** (`StepRecordingSources`): every case of a source
 records the steps of the derivation it stands for in the context it adds, the `KD` an
-extraction's steps conclude and the rule of a construction, and no building step otherwise
-(`FactSourceCase.RecordsSteps`).  `SearchReachable.attack_of_solved` and
-`SearchReachable.move_of_unsolved` take it of the model's sources, as a requirement and not as a
-gap: it is decided per model, as the sources' certificates are (the frontend registers it for
+extraction's steps conclude and the node of a construction, and no building step otherwise
+(`FactSourceCase.RecordsSteps`).  `SearchReachable.attack_of_solved` takes it of the model's
+sources, as a requirement and not as a gap: it is decided per model, as the sources' certificates are (the frontend registers it for
 the derived default sources, `derivedDefaultSourcesStructural_recordsSteps`).  Without it a leaf
 that records a derivation as state facts only can hide from the solved check a message the
 attacker deconstructs and builds again.  The construction keeps the criteria all the same (it
@@ -2147,8 +2146,8 @@ theorem hasMove_of_twoRuleNodes {registry : GRuleRegistry Sig}
 
 /-- **Two rules at one class of slots, both steps nodes, have a move.**  At one slot the closer
 closes the leaf (`leafCloses_of_twoRules_slot`), so it is not open; at two, `nodeEq` on the two
-nodes (`hasMove_of_twoRuleNodes`).  A rule recorded loosely, a source case's construction step,
-has a move without a source table (`hasMove_of_twoRules_lt`); with one it is the gap
+nodes (`hasMove_of_twoRuleNodes`).  A rule recorded loosely, a construction of a source table's
+leaf, has a move without a source table (`hasMove_of_twoRules_lt`); with one it is the gap
 `ProgressGaps.twoRulesLoose`. -/
 theorem OpenReachable.move_of_twoRules {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
@@ -4470,8 +4469,8 @@ theorem construction_of_step {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-! ## Two rules at one class of slots, one recorded loosely
 
-A step recorded loosely is a source case's construction, at whose slot the leaf observes the `KU`
-it logs (`SearchReachable.looseSteps`).  Where such a step and a step of another rule are one
+A step recorded loosely is a construction of a source table's leaf, at whose slot the leaf
+observes an action where there is no table (`SearchReachable.looseSteps`).  Where such a step and a step of another rule are one
 class of slots, the instance moves propose `instanceEq` on the two, where it adds an equation the
 leaf does not equate, and else the origin of the step recorded loosely (`looseRuleMove?`):
 `solveAction` there, each case of which puts a node at its slot, which the leaf lacks.  The
@@ -5138,9 +5137,9 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   /-- TODO (completeness gap): **one step with two rules, one of them a construction recorded
   loosely, has a move where the criteria's data has a source table**.  Where the leaf records
   both steps as nodes, the search closes it by `nodeEq` (`OpenReachable.move_of_twoRules`).  The
-  steps a leaf records loosely are the construction steps of source cases
-  (`FactSourceCase.built`: the rule `ku_f` at its slot, the `KU` it logs;
-  `SearchReachable.looseSteps`), which `nodeEq` does not read, and the closer for two rules at
+  steps a leaf records loosely are constructions of the source table's leaves (a source case's
+  building step is a node: `FactSourceCase.built`; `SearchReachable.looseSteps`), which `nodeEq`
+  does not read, and the closer for two rules at
   one step reads one slot, or one equality of slots, not a class: the instance moves take
   `instanceEq` on the two, or `solveAction` at the slot of the step recorded loosely
   (`looseRuleMove?`), each case of which puts a node there (`hasMove_of_twoRules_lt`).  With a
@@ -5158,9 +5157,8 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   nodes, the eager `nodeEq` leaves their parameters equated, which the check reads where the
   search has no move, and as `nodeEq` does, modulo the theory where the carrier compares open
   terms; the equations the leaf has are equated by its first condition
-  (`hasMove_of_twoInstances`).  A step recorded loosely is a source case's construction step
-  (`FactSourceCase.built`, `SearchReachable.looseSteps`), whose instance the `KU` it logs gives
-  (`nodeByActions`); where both are, `instanceEq` equates their `KU`, `ku_f` having one action
+  (`hasMove_of_twoInstances`).  A step recorded loosely is a construction of a source table's
+  leaf (`SearchReachable.looseSteps`), whose instance the `KU` it logs gives (`nodeByActions`); where both are, `instanceEq` equates their `KU`, `ku_f` having one action
   pattern (`hasMove_of_twoLooseInstances`), unless the two `KU` are equated already: then they
   differ after the definitions (one term, they would make the instances' parameters, their
   arguments, one term too) and the theory equates them (`LooseKUApart`), which needs a pattern
@@ -5182,9 +5180,9 @@ structure ProgressGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefine
     HasMove registry refs D l
   /-- TODO (completeness gap): **every step of a search leaf has an instance of a rule of the
   registry**: every step a reduction adds is a node, whose instance the certificate takes
-  (`Certificate.withNodes`), of a rule the registry has, but the construction step a source case
-  records (`FactSourceCase.built`), whose instance the `KU` it logs gives (`nodeByActions`).
-  Believed true.  Discharged by an invariant of `SearchReachable`. -/
+  (`Certificate.withNodes`), of a rule the registry has, and so is the construction step a source
+  case records (`FactSourceCase.built`), a node of `ku_f`, which the registry has for every
+  constructor `f`.  Believed true.  Discharged by an invariant of `SearchReachable`. -/
   noInstance : ∀ l R s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ some (.noInstance R s)
   /-- TODO (completeness gap): **every premise, conclusion and state fact a search leaf records
@@ -5352,9 +5350,8 @@ solved check, `acceptedMoves` offers a move, which the search takes: the search 
 there.  So a leaf the search fails with is out of fuel, or below an attacker move by the rules
 or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of_solved`).
 
-Proved from the gaps of `ProgressGaps`, the fragment, the requirements that the model's
-sources are exact (`ExactSources`) and record their steps (`StepRecordingSources`), the
-registry's evidence that only `isend` concludes `In` (`hin`) and only `fr` concludes `Fr`
+Proved from the gaps of `ProgressGaps`, the fragment, the requirement that the model's
+sources are exact (`ExactSources`), the registry's evidence that only `isend` concludes `In` (`hin`) and only `fr` concludes `Fr`
 (`hfr`), that the seed records no step loosely (`hseed`), and that the source table's leaves
 record only constructions loosely (`htable`).  The proof is the case analysis of the leaf's
 first failing condition (`SolvedForm.Failure`), with the leaf's certificate, which its path gives
@@ -5394,7 +5391,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (scope : SolvedCheckFragment registry D heads fresh order)
-    (hexact : ExactSources refs) (hrecord : StepRecordingSources refs)
+    (hexact : ExactSources refs)
     (hin : registry.inOnlyFromSendB = true) (hfr : registry.frFromFreshB = true)
     (hseed : ∀ R s, Constraint.ruleAt R s ∉ ctx₀) (htable : TableLooseSteps D.table)
     (gaps : ProgressGaps registry refs D lemmas ctx₀ scope)
@@ -5403,7 +5400,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (hf : leafFailure registry refs D lemmas l = some f) : HasMove registry refs D l := by
   have ho : OpenReachable registry refs D ctx₀ l := ⟨hl, hopen⟩
   -- the steps the leaf records loosely are constructions, at which it observes an action
-  have hls₂ := hl.looseSteps (fun R s h => absurd h (hseed R s)) hrecord htable
+  have hls₂ := hl.looseSteps (fun R s h => absurd h (hseed R s)) htable
     (fun _ R s h => absurd h (hseed R s))
   have hls := hls₂.1
   have hlc := leafCloses_eq_false hopen
