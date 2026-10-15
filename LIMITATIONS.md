@@ -2317,9 +2317,13 @@ Limitations:
   `Tamalean/Test/Redundancy/UnionElements.lean`).
   `witness w` checks a trace the user writes out. The evaluator decides guarded
   formulas: a message quantifier needs a guard (an action, or an equation whose
-  other side is fixed) in which its variable occurs at a position that
-  normalization keeps, so not under a theory symbol such as `⊕` or `^`, and a
-  time quantifier needs an action at its timepoint. Outside that fragment
+  other side is fixed further out, or has its variables guarded in turn) in
+  which its variable occurs at a position that normalization keeps, so not
+  under a theory symbol such as `⊕` or `^`, and a time quantifier needs an
+  action at its timepoint or an equality with a time point bound further out,
+  or with one guarded in turn, as Tamarin's guarded fragment allows
+  (`Act(a) @ #i & #j = #i`, in either order of `#i` and `#j`, and
+  `Act(y) @ #i & x = y`, in either order of `x` and `y`). Outside that fragment
   `witness` names the quantifier it does not decide. Sources lemmas and
   invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
   proved by hand;
@@ -2393,7 +2397,7 @@ for the last row):
 | `freshUnique` | it generates each fresh name once | no model known |
 | `nonRedundant` | the built-in criteria keep it | MinimalPSK's nonce secrecy without its escape and `executable` negated (`Test/Search/SolvedCheck.lean`): a derivation builds a ciphertext the attacker received |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas true on it | `Act(a) @ #i & #j = #i ==> Other(a) @ #j`, false: `∃#j` is not decided |
+| `formulas` | the witness evaluator finds the leaf's formulas true on it | `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded: the leaf keeps `∃y. ¬ Other(y) @ #i`, which has no guard, and the scope asks guards of universals only (a variable an equality guards is decided: `TimeEq` in `Test/Semantics/GuardedEqualities.lean`) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
 | `steps` | the leaf's other constraints hold on it | no model known |
 | `violates` | the witness evaluator finds the lemma's negation true on it | as `formulas` |

@@ -11,22 +11,26 @@ it to check a witness trace (`Witness.check`), so it is trusted only through its
 theorem, `evalG_sound` in `TraceEvalSound.lean`: `some b` means the formula's value is `b`.
 
 Connectives and atoms are evaluated directly.  A quantifier ranges over infinitely many values, so
-`evalG` decides it only from a guard, in the guarded fragment of Tamarin's trace formulas:
+`evalG` decides it only from a guard, in the guarded fragment of Tamarin's trace formulas.
+`∃ v. φ` is decided over the *candidates* for `v`: the values its guards admit, atoms one of which
+holds whenever `φ` holds (`posGuards`, `posTimeGuards`).  `∀ v. φ` is the dual, with the guards
+one of which holds whenever `φ` fails (`negGuards`, `negTimeGuards`).
 
-* **A message quantifier** `∃ x. φ` is decided over the *candidates* for `x`: the values a guard of
-  `φ` admits.  A guard is an atom that holds whenever `φ` holds (`posGuards`): an action `A @ i`
-  in which `x` occurs, or an equality `p = s` whose side `p` contains `x` and whose side `s` is
-  already fixed (by the quantifiers outside `x`; Tamarin's `remainingUnguarded`).  The candidates
-  of an action guard are the subterms, at the position of `x`, of the actions of the labels; those
-  of an equality guard are the subterm, at that position, of the normal form of `s`.  This is
-  complete only when normalization does not disturb the position of `x`: every symbol on the path
-  from the root to `x` must be one at which the theory normalizes argument-wise
+* **A message variable** `x` is guarded by an action `A @ i` in which it occurs, which admits the
+  subterms, at the position of `x`, of the actions of the labels, and by an equality `p = s` whose
+  side `p` contains `x`, which admits the subterm, at that position, of the normal form of `s`.
+  This is complete only when normalization does not disturb the position of `x`: every symbol on
+  the path from the root to `x` must be one at which the theory normalizes argument-wise
   (`GTheory.argwise`).  A variable that occurs in its guards only below a theory symbol (under
-  `⊕` or `^`, say) has no candidates, and the quantifier is not decided.  `∀ x. φ` is the dual,
-  with the guards that hold whenever `φ` fails (`negGuards`).
-* **A time quantifier** `∃ #i. φ` is decided over the positions of the trace when `φ` can only hold
-  at a position of the trace (`inTraceIfTrue`: an action `A @ i` in it); `∀ #i. φ` when `φ` holds
-  beyond the trace (`trueBeyond`: a negated action `¬ A @ i` in it).
+  `⊕` or `^`, say) has no candidates, and the quantifier is not decided.
+* **A time point** `i` is guarded by an action `A @ i`, which admits the positions of the trace,
+  and by an equality `#i = #j`, which admits the position of `j`.
+
+The other side of an equality guard must be fixed (Tamarin's `remainingUnguarded`): each of its
+variables is bound outside the quantifier, or bound inside it and guarded in turn without the
+guarded variable, and then the equality admits its values at each value that variable's own guards
+admit (`guardsUnder`).  So a chain of equalities that ends at an action, or at a variable bound
+further out, guards a variable, in either orientation and in any order of the quantifiers.
 -/
 
 namespace Tamalean.Core.TraceEval
@@ -94,27 +98,62 @@ def sameHead : GActionPattern Sig → GAction Sig → Bool
   | .ProtoAction a _, .ProtoAction b _ => decide (a = b)
   | _, _ => false
 
-/-! ## Guards and candidates -/
+/-! ## Guards, of message variables and of time points alike -/
+
+/-- Of two guard sets, either of which is complete, the cheaper one by `cost`. -/
+def preferGuards {G : Type} (cost : G → Nat) :
+    Option (List G) → Option (List G) → Option (List G)
+  | some gs, some hs => if (hs.map cost).sum < (gs.map cost).sum then some hs else some gs
+  | some gs, none => some gs
+  | none, hs => hs
+
+/-- **The guards of `x` under a quantifier that binds `y`**, from `guards v bound`, the guards of
+a variable `v` in the quantifier's body that read no variable of `bound`: the guards of `x` that do
+not read `y`, if there are, and else those that read it, with `y` at each value one of its own
+guards admits (`subst`), which do not read `x`. -/
+def guardsUnder {V G : Type} [DecidableEq V] (subst : V → List G → List G → List G)
+    (guards : V → List V → Option (List G)) (x y : V) (bound : List V) : Option (List G) :=
+  if y = x then none else
+    match guards x (y :: bound) with
+    | some gs => some gs
+    | none => do
+        let gs ← guards x bound
+        let hs ← guards y (x :: bound)
+        pure (subst y hs gs)
+
+/-! ## Message variables -/
 
 /-- An atom that determines a message variable, with the position of the variable in it. -/
 inductive Guard (Sig : GProtocolSignature) where
   /-- The action `A @ i`, with the variable at `path` of `A`. -/
   | action (A : GActionPattern Sig) (path : List Nat)
-  /-- An equality `p = s`, with the variable at `path` of `p`, and `s` fixed. -/
+  /-- An equality `p = s`, with the variable at `path` of `p`, and `s` fixed outside the
+  variable's quantifier, but for the variables a `through` around it sets. -/
   | eq (path : List Nat) (s : Sig.GTermPattern)
+  /-- The guard `g`, which reads a variable `y` bound inside the guarded one's quantifier, at each
+  value the guard `h` of `y` admits for it. -/
+  | through (y : TermMetaId) (h g : Guard Sig)
 
 /-- How many candidates a guard yields, roughly: one for an equality, many for an action. -/
 def Guard.cost : Guard Sig → Nat
   | .action .. => 16
   | .eq .. => 1
+  | .through _ h g => h.cost * g.cost
 
-/-- Of two guard sets, either of which is complete, the cheaper one. -/
-def preferGuards : Option (List (Guard Sig)) → Option (List (Guard Sig)) →
-    Option (List (Guard Sig))
-  | some gs, some hs =>
-      if (hs.map Guard.cost).sum < (gs.map Guard.cost).sum then some hs else some gs
-  | some gs, none => some gs
-  | none, hs => hs
+/-- The guard reads the value of the variable `y`. -/
+def Guard.reads (y : TermMetaId) : Guard Sig → Bool
+  | .action .. => false
+  | .eq _ s => s.metas.contains y
+  | .through z h g => h.reads y || (z != y && g.reads y)
+
+/-- The guard `g` with `y` at each value one of `y`'s guards `hs` admits: `g` itself if it does
+not read `y`. -/
+def Guard.substOne (y : TermMetaId) (hs : List (Guard Sig)) (g : Guard Sig) : List (Guard Sig) :=
+  if g.reads y then hs.map fun h => .through y h g else [g]
+
+/-- The guards `gs` with `y` at each value one of `y`'s guards `hs` admits. -/
+def Guard.subst (y : TermMetaId) (hs gs : List (Guard Sig)) : List (Guard Sig) :=
+  gs.flatMap (Guard.substOne y hs)
 
 /-- The pattern `s` is fixed outside `x`'s quantifier: it mentions neither `x` nor a variable of
 `bound`. -/
@@ -135,33 +174,35 @@ def eqGuard (T : GTheory Sig) (x : TermMetaId) (bound : List TermMetaId)
 
 /-- **The guards of `x` in `φ`**: some guard in the list holds whenever `φ` holds (at a value of
 `x`, for some values of the variables `φ` binds).  `bound` are the variables bound between `x`'s
-quantifier and `φ`, which an equality guard must not depend on. -/
+quantifier and `φ`, which a guard must not read; one that reads a variable an `∃` of `φ` binds
+admits values at each value that variable's own guards admit (`guardsUnder`). -/
 def posGuards (T : GTheory Sig) (x : TermMetaId) :
     List TermMetaId → NNFFormula Sig → Option (List (Guard Sig))
   | _, .ff => some []
   | _, .atom true (.action A _) => (actionPath? T.argwise x A).map fun p => [.action A p]
   | bound, .atom true (.mEq a b) => eqGuard T x bound a b
-  | bound, .and a b => preferGuards (posGuards T x bound a) (posGuards T x bound b)
+  | bound, .and a b => preferGuards Guard.cost (posGuards T x bound a) (posGuards T x bound b)
   | bound, .or a b => do
       let gs ← posGuards T x bound a
       let hs ← posGuards T x bound b
       pure (gs ++ hs)
-  | bound, .exM _ y body => if y = x then none else posGuards T x (y :: bound) body
+  | bound, .exM _ y body => guardsUnder Guard.subst (fun v vs => posGuards T v vs body) x y bound
   | bound, .exT _ body => posGuards T x bound body
   | _, _ => none
 
-/-- **The guards of `x` against `φ`**: some guard in the list holds whenever `φ` fails. -/
+/-- **The guards of `x` against `φ`**: some guard in the list holds whenever `φ` fails.  The dual
+of `posGuards`, through a variable bound by a `∀` of `φ`. -/
 def negGuards (T : GTheory Sig) (x : TermMetaId) :
     List TermMetaId → NNFFormula Sig → Option (List (Guard Sig))
   | _, .tt => some []
   | _, .atom false (.action A _) => (actionPath? T.argwise x A).map fun p => [.action A p]
   | bound, .atom false (.mEq a b) => eqGuard T x bound a b
-  | bound, .or a b => preferGuards (negGuards T x bound a) (negGuards T x bound b)
+  | bound, .or a b => preferGuards Guard.cost (negGuards T x bound a) (negGuards T x bound b)
   | bound, .and a b => do
       let gs ← negGuards T x bound a
       let hs ← negGuards T x bound b
       pure (gs ++ hs)
-  | bound, .allM _ y body => if y = x then none else negGuards T x (y :: bound) body
+  | bound, .allM _ y body => guardsUnder Guard.subst (fun v vs => negGuards T v vs body) x y bound
   | bound, .allT _ body => negGuards T x bound body
   | _, _ => none
 
@@ -172,35 +213,101 @@ def Guard.cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) :
   | .action A p => L.flatMap fun l => l.filterMap fun a =>
       if sameHead A a then actionTermAt? a p else none
   | .eq p s => (termAt? (T.normTerm (s.eval tv)) p).toList
+  | .through y h g => (h.cands T L tv).flatMap fun c => g.cands T L (tv.set y c)
 
 /-- **The candidates** of a variable with guards `gs`: every value one of them admits. -/
 def cands (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (gs : List (Guard Sig)) :
     List Sig.GTerm :=
   (gs.flatMap (Guard.cands T L tv)).eraseDups
 
-/-! ## Time quantifiers -/
+/-! ## Time points -/
 
-/-- `φ` holds only at valuations that put the timepoint `i` in the trace: `φ` has an action
-`A @ i` that every way of satisfying it needs. -/
-def inTraceIfTrue (i : TimeMetaId) : NNFFormula Sig → Bool
-  | .ff => true
-  | .atom true (.action _ j) => decide (j = i)
-  | .and a b => inTraceIfTrue i a || inTraceIfTrue i b
-  | .or a b => inTraceIfTrue i a && inTraceIfTrue i b
-  | .exM _ _ body | .allM .msg _ body => inTraceIfTrue i body
-  | .exT j body | .allT j body => !decide (j = i) && inTraceIfTrue i body
-  | _ => false
+/-- An atom that bounds a time point to finitely many positions. -/
+inductive TimeGuard where
+  /-- An action at the time point: a position of the trace. -/
+  | trace
+  /-- An equality with the time point `j`: `j`'s position. -/
+  | eq (j : TimeMetaId)
 
-/-- `φ` holds at every valuation that puts the timepoint `i` beyond the trace: `φ` has a negated
-action `¬ A @ i` that every way of falsifying it needs. -/
-def trueBeyond (i : TimeMetaId) : NNFFormula Sig → Bool
-  | .tt => true
-  | .atom false (.action _ j) => decide (j = i)
-  | .or a b => trueBeyond i a || trueBeyond i b
-  | .and a b => trueBeyond i a && trueBeyond i b
-  | .allM _ _ body => trueBeyond i body
-  | .exT j body | .allT j body => !decide (j = i) && trueBeyond i body
-  | _ => false
+/-- How many positions a guard admits, roughly: one for an equality, many for an action. -/
+def TimeGuard.cost : TimeGuard → Nat
+  | .trace => 16
+  | .eq _ => 1
+
+/-- The guard is an action's. -/
+def TimeGuard.isTrace : TimeGuard → Bool
+  | .trace => true
+  | .eq _ => false
+
+/-- The time point an equality guard equates with. -/
+def TimeGuard.point? : TimeGuard → Option TimeMetaId
+  | .trace => none
+  | .eq j => some j
+
+/-- The guard with `j`'s equality replaced by the guards `hs` of `j`: an equality admits the other
+time point's position itself, so through `j` it admits what `j`'s guards admit. -/
+def TimeGuard.substOne (j : TimeMetaId) (hs : List TimeGuard) : TimeGuard → List TimeGuard
+  | .trace => [.trace]
+  | .eq k => if k = j then hs else [.eq k]
+
+/-- The guards `gs` with `j`'s equality replaced by the guards `hs` of `j`. -/
+def TimeGuard.subst (j : TimeMetaId) (hs gs : List TimeGuard) : List TimeGuard :=
+  gs.flatMap (TimeGuard.substOne j hs)
+
+/-- The equality `#a = #b` as a guard of `i`: `i` on one side, and on the other a time point
+other than `i` and outside `bound`. -/
+def tEqGuard (i : TimeMetaId) (bound : List TimeMetaId) (a b : TimeMetaId) :
+    Option (List TimeGuard) :=
+  if a = i ∧ b ≠ i ∧ b ∉ bound then some [.eq b]
+  else if b = i ∧ a ≠ i ∧ a ∉ bound then some [.eq a]
+  else none
+
+/-- **The guards of the time point `i` in `φ`**: whenever `φ` holds, `i` is at a position one of
+them admits.  `bound` are the time points bound between `i`'s quantifier and `φ`, which a guard
+must not mention; an equality with a time point an `∃` of `φ` binds is replaced by that point's
+own guards (`guardsUnder`). -/
+def posTimeGuards (i : TimeMetaId) :
+    List TimeMetaId → NNFFormula Sig → Option (List TimeGuard)
+  | _, .ff => some []
+  | _, .atom true (.action _ j) => if j = i then some [.trace] else none
+  | bound, .atom true (.tEq a b) => tEqGuard i bound a b
+  | bound, .and a b =>
+      preferGuards TimeGuard.cost (posTimeGuards i bound a) (posTimeGuards i bound b)
+  | bound, .or a b => do
+      let gs ← posTimeGuards i bound a
+      let hs ← posTimeGuards i bound b
+      pure (gs ++ hs)
+  | bound, .exM _ _ body | bound, .allM .msg _ body => posTimeGuards i bound body
+  | bound, .exT j body =>
+      guardsUnder TimeGuard.subst (fun v vs => posTimeGuards v vs body) i j bound
+  | bound, .allT j body => if j = i then none else posTimeGuards i (j :: bound) body
+  | _, _ => none
+
+/-- **The guards of the time point `i` against `φ`**: whenever `φ` fails, `i` is at a position
+one of them admits.  The dual of `posTimeGuards`, through a time point bound by a `∀` of `φ`. -/
+def negTimeGuards (i : TimeMetaId) :
+    List TimeMetaId → NNFFormula Sig → Option (List TimeGuard)
+  | _, .tt => some []
+  | _, .atom false (.action _ j) => if j = i then some [.trace] else none
+  | bound, .atom false (.tEq a b) => tEqGuard i bound a b
+  | bound, .or a b =>
+      preferGuards TimeGuard.cost (negTimeGuards i bound a) (negTimeGuards i bound b)
+  | bound, .and a b => do
+      let gs ← negTimeGuards i bound a
+      let hs ← negTimeGuards i bound b
+      pure (gs ++ hs)
+  | bound, .allM _ _ body => negTimeGuards i bound body
+  | bound, .allT j body =>
+      guardsUnder TimeGuard.subst (fun v vs => negTimeGuards v vs body) i j bound
+  | bound, .exT j body => if j = i then none else negTimeGuards i (j :: bound) body
+  | _, _ => none
+
+/-- **The candidates** of a time point with guards `gs`, on a trace of length `n`, with the time
+points outside the quantifier at `iv`: the positions of the trace, if an action guards, and the
+position of each time point an equality guards with. -/
+def timeCands (n : Nat) (iv : TimeValuation) (gs : List TimeGuard) : List Nat :=
+  (if gs.any TimeGuard.isTrace then List.range n else []) ++
+    gs.filterMap fun g => g.point?.map iv
 
 /-! ## The evaluator -/
 
@@ -268,12 +375,12 @@ def evalG (T : GTheory Sig) (L : Labels Sig) :
           else some true)
       | none => none
   | .exT i body, tv, iv =>
-      if inTraceIfTrue i body then
-        anyOpt ((List.range L.length).map fun k => evalG T L body tv (iv.set i k))
-      else none
+      match posTimeGuards i [] body with
+      | some gs => anyOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
+      | none => none
   | .allT i body, tv, iv =>
-      if trueBeyond i body then
-        allOpt ((List.range L.length).map fun k => evalG T L body tv (iv.set i k))
-      else none
+      match negTimeGuards i [] body with
+      | some gs => allOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
+      | none => none
 
 end Tamalean.Core.TraceEval

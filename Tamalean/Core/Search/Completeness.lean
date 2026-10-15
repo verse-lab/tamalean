@@ -581,12 +581,15 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     providersB (traceOfD registry w) rz.π = true
   /-- TODO (completeness gap): **the built trace realizes the leaf's formulas** under the
   realization: the witness evaluator decides each and finds it true (`Constraint.holdsB`,
-  `TraceEval.evalG`).  The evaluator decides `∃#j` only where an action at `#j` bounds it.
-  Fails today: `rule RA: [Fr(~a)] --[Act(~a)]-> []`, `rule RB: [Fr(~b)] --[Other(~b)]-> []`,
-  `lemma: All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j`, a false lemma whose one leaf
-  is solved: the evaluator leaves `∃#j` undecided.  Discharged by an evaluator that decides a
-  time point an equality guards, and a proof that every formula of a solved leaf is in the
-  fragment it decides. -/
+  `TraceEval.evalG`).  The evaluator decides a quantifier from its guards, actions and
+  equalities, also through a variable bound inside it, but not one without a guard, which the
+  scope excludes for universals only (`SeedScope.guarded`).  Fails today: `rule RA: [Fr(~a)]
+  --[Act(~a)]-> []`, `rule RB: [Fr(~b)] --[Other(~b)]-> []`, `lemma: All a #i. Act(a) @ #i ==>
+  not (Ex y. not (Other(y) @ #i))`, a false lemma that Tamarin's wellformedness check rejects as
+  unguarded, whose one leaf is solved and keeps `∃y. ¬ Other(y) @ #i`, which the evaluator
+  leaves undecided (`TimeEq` in `Tamalean/Test/Semantics/GuardedEqualities.lean`).  Discharged
+  by a scope that asks the seed's existentials to be guarded too, as Tamarin does, and a proof
+  that every formula of a solved leaf is then in the fragment the evaluator decides. -/
   formulas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ l.ctx →
       (Constraint.formula ψ).holdsB registry w rz.tv rz.iv rz.π = true
@@ -620,9 +623,9 @@ structure EvaluatorGap (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   /-- TODO (completeness gap): **the witness evaluator finds the lemma's negation true on the
   built trace** (`Witness.satisfiesB`), the last part of the witness check `certify` has the
   kernel run.  That the trace realizes the seed, the lemma's negation as constraints, does not
-  give it: the evaluator decides a fragment of the formulas.  Fails today on the model and lemma
-  of `ConstructionGaps.formulas`, where the trace built is no attack: `∃#j` is not decided.
-  Discharged by the evaluator of that gap, and a proof that a trace that realizes the seed
+  give it: the evaluator decides a fragment of the formulas, the guarded one.  Fails today on the
+  model and lemma of `ConstructionGaps.formulas`, where the trace built is no attack: `∃y` is not
+  decided.  Discharged by the scope of that gap, and a proof that a trace that realizes the seed
   satisfies the negation, where the evaluator decides it. -/
   violates : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     satisfiesB registry.theory (labelsD registry w) φ.neg = true
