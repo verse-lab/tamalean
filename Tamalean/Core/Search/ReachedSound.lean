@@ -1,0 +1,474 @@
+import Tamalean.Engine.Search.Reachable
+import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+
+/-!
+# Every move the search takes is checked, and so is every plan's
+
+The contexts the checker reaches from a seed (`Reached`) are those that reductions the checker
+accepts lead to.  This module shows that the leaves the search reaches are among them
+(`SearchReachable.reached`): every move `acceptedMoves` offers is one the checker over the
+traces the criteria keep accepts (`checkReductionFromR`), with the cases the search's pruning
+leaves (`mem_acceptedMoves_pruned`).  The tiers that ask the checker over every trace
+(`checkReductionFrom`) propose no `solveAction`, the one reduction whose cases a source table
+changes, so the two checkers agree there.  And the leaves of a plan the checker accepts are
+reached (`checkLeafPlanFrom_reached`), as are the cases of a step tactic's reduction
+(`Reached.of_checkReductionR`).
+-/
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-! ## The two checkers agree but on `solveAction` -/
+
+/-- **The checker over every trace and the checker over the traces the criteria keep accept a
+reduction other than `solveAction` alike**: the second sends every other reduction to the first,
+or, for those sound only on non-redundant traces, has an arm of its own where the first accepts
+none. -/
+theorem prunedCasesR_of_prunedCases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
+    (hr : ∀ s A, r ≠ .solveAction s A) (h : prunedCases registry refs next ctx r = some cs) :
+    prunedCasesR registry refs D next ctx r = some cs := by
+  cases r <;> first
+    | exact h
+    | exact absurd rfl (hr _ _)
+    | simp [prunedCases, checkReductionFrom] at h
+
+/-- The moves on the goal's equations are no `solveAction`: decompositions and rewritings. -/
+theorem ne_solveAction_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : ∀ s A, r ≠ .solveAction s A := by
+  intro s A hr
+  subst hr
+  unfold equationMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rcases List.mem_append.mp h with h | h
+  · unfold decomposeTermEqMoves at h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
+  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
+
+/-- The moves that evaluate a term are no `solveAction`: the variants of a definition or of a
+sorted term. -/
+theorem ne_solveAction_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ evaluationMoves registry ctx) : ∀ s A, r ≠ .solveAction s A := by
+  intro s A hr
+  subst hr
+  unfold evaluationMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+      simp at h
+    · obtain ⟨_, -, h⟩ := List.mem_map.mp h
+      cases h
+
+/-- What the search for a match of the guards returns is what the continuation returned at some
+match. -/
+theorem findGuardMatch_eq_some {α : Type}
+    {obs : List (GActionPattern Sig × TimeMetaId × ObsSrc Sig ×
+      Option (Thunk (GActionPattern Sig)))}
+    {modE : GActionPattern Sig → GActionPattern Sig → Bindings Sig → List (Bindings Sig)}
+    {same : Bindings Sig → Bindings Sig → Bool}
+    {p : Bindings Sig → List (TimeMetaId × TimeMetaId) → List (ObsSrc Sig) → Option α} {a : α} :
+    ∀ (gs : List (GActionPattern Sig × TimeMetaId)) (σ : Bindings Sig)
+      (ρ : List (TimeMetaId × TimeMetaId)) (virt : List (ObsSrc Sig)),
+      findGuardMatch obs modE same p gs σ ρ virt = some a → ∃ σ' ρ' virt', p σ' ρ' virt' = some a
+  | [], σ, ρ, virt, h => ⟨σ, ρ, virt, by simpa [findGuardMatch] using h⟩
+  | (G, i) :: gs, σ, ρ, virt, h => by
+      simp only [findGuardMatch] at h
+      obtain ⟨⟨A, s, src, An⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
+      dsimp only at h
+      split at h
+      · cases h
+      · split at h
+        · rename_i b hb
+          cases h
+          obtain ⟨σ', -, hσ'⟩ := Option.bind_eq_some_iff.mp hb
+          exact findGuardMatch_eq_some gs _ _ _ hσ'
+        · obtain ⟨An', -, h⟩ := Option.bind_eq_some_iff.mp h
+          obtain ⟨σ', -, h⟩ := List.exists_of_findSome?_eq_some h
+          exact findGuardMatch_eq_some gs _ _ _ h
+
+/-- The saturation move is no `solveAction`: an instance of a universal, or the logging of a
+`KU` or the sending of an `In` a match needs. -/
+theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {r : Reduction Sig}
+    (h : saturationMove? registry ctx memo chainBound next = some r) :
+    ∀ s A, r ≠ .solveAction s A := by
+  intro s A hr
+  subst hr
+  unfold saturationMove? at h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨_, _, _, h⟩ := findGuardMatch_eq_some _ _ _ _ h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  repeat' split at h
+  all_goals cases h
+
+/-! ## The moves the search takes are checked -/
+
+/-- A single case, pruned as the search prunes: none where the syntactic closer closes it. -/
+theorem filter_singleton_pruned (registry : GRuleRegistry Sig) (c : Supply × Ctx Sig) :
+    [c].filter (fun br => !prunedCase registry br.2) =
+      if prunedCase registry c.2 then [] else [c] := by
+  cases h : prunedCase registry c.2 <;> simp [h]
+
+/-- **The substitution move is checked**, with its pruned case. -/
+theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : substitutionMove? registry D ctx next = some m) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold substitutionMove? at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  simp only at h
+  split at h
+  · cases h
+  obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hx
+  split at hx
+  · cases hx
+  split at hx
+  · rename_i c hc
+    split at hx
+    · cases hx
+    · cases hx
+      simp only [prunedCasesR, checkReductionFromR, checkReductionFrom, hc, Option.map_some,
+        filter_singleton_pruned]
+  · cases hx
+
+/-- **The rewriting move is checked**, with its pruned case. -/
+theorem normalizationMove?_pruned {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : normalizationMove? registry ctx memo next = some m) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold normalizationMove? at h
+  simp only at h
+  split at h
+  · cases h
+  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
+  split at hp
+  · cases hp
+  split at hp
+  · rename_i c hc
+    split at hp
+    · cases hp
+    · cases hp
+      simp only [prunedCasesR, checkReductionFromR, checkReductionFrom, hc, Option.map_some,
+        filter_singleton_pruned]
+  · cases hp
+
+/-- **The solution of an equation in a group is checked**, with its pruned case. -/
+theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : groupSolveMove? registry ctx next = some m) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold groupSolveMove? at h
+  obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
+  split at hr
+  · split at hr
+    · rename_i c hc
+      split at hr
+      · cases hr
+      · cases hr
+        simp only [prunedCasesR, checkReductionFromR, checkReductionFrom, hc, Option.map_some,
+          filter_singleton_pruned]
+    · cases hr
+  · cases hr
+
+/-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
+accepts, with its cases, and the moves it folds over are no `solveAction`. -/
+theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : evaluationMove? registry refs ctx next = some m) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold evaluationMove? at h
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, ∀ s A, r ≠ .solveAction s A) →
+      ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
+      (∀ b, best = some b → prunedCasesR registry refs D next ctx b.1 = some b.2) →
+      ∀ b, rs.foldl (fun best r =>
+        match prunedCases registry refs next ctx r with
+        | some cases =>
+            match best with
+            | some (_, least) => if cases.length < least.length then some (r, cases) else best
+            | none => some (r, cases)
+        | none => best) best = some b → prunedCasesR registry refs D next ctx b.1 = some b.2 := by
+    intro rs
+    induction rs with
+    | nil => exact fun _ best hb => hb
+    | cons r rs ih =>
+        intro hrs best hb
+        refine ih (fun r' hr' => hrs r' (List.mem_cons_of_mem _ hr')) _ fun b hb' => ?_
+        have hr := hrs r List.mem_cons_self
+        dsimp only at hb'
+        split at hb'
+        · rename_i cases hc
+          split at hb'
+          · split at hb'
+            · cases hb'
+              exact prunedCasesR_of_prunedCases hr hc
+            · exact hb b hb'
+          · cases hb'
+            exact prunedCasesR_of_prunedCases hr hc
+        · exact hb b hb'
+  exact key _ (fun _ hr => ne_solveAction_of_mem_evaluationMoves hr) none (fun _ h => by cases h)
+    m h
+
+/-- A move of a list that `filterMap` keeps with the search's acceptance (`prunedCasesR`, the
+cases kept where they progress or where there are none) is checked, with those cases. -/
+theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {next : Supply} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ rs.filterMap fun r =>
+      match prunedCasesR registry refs D next ctx r with
+      | some [] => some (r, [])
+      | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
+      | none => none) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  obtain ⟨r, -, hr⟩ := List.mem_filterMap.mp h
+  split at hr
+  · rename_i hc
+    cases hr
+    exact hc
+  · split at hr
+    · cases hr
+      assumption
+    · cases hr
+  · cases hr
+
+/-- The moves the bounds deferred are checked, with the cases `accept` keeps. -/
+theorem mem_deferredMoves_accept {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ deferredMoves registry refs D ctx memo next fun r =>
+      match prunedCasesR registry refs D next ctx r with
+      | some [] => some (r, [])
+      | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
+      | none => none) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold deferredMoves at h
+  repeat' split at h
+  all_goals exact mem_filterMap_accept h
+
+/-- An eager collision the search takes is checked, with the cases it keeps. -/
+theorem collisionCases_pruned {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {next : Supply} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
+    (h : collisionCases registry refs D next ctx r rc = some cs) :
+    prunedCasesR registry refs D next ctx r = some cs := by
+  have key : ∀ (b : Bool) (o : Option (List (Supply × Ctx Sig))),
+      (if !b then none else
+        match o with
+        | some [] => some []
+        | some cases => if progresses ctx cases rc then some cases else none
+        | none => none) = some cs → o = some cs := by
+    intro b o h
+    cases b
+    · simp at h
+    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+      rcases o with _ | _ | ⟨c, cs'⟩
+      · cases h
+      · exact h
+      · simp only at h
+        split at h
+        · exact h
+        · cases h
+  exact key _ _ h
+
+/-- **Every move the search takes is checked**: each move `acceptedMoves` offers comes with the
+cases the checker over the traces the criteria keep gives it, without those the syntactic closer
+closes (`prunedCasesR`).  The tiers that take a move by a test of their own (a substitution, a
+rewriting, a solution in a group) keep its one case unless the closer closes it, which is what
+the pruning leaves; those that ask the checker over every trace propose no `solveAction`, on
+which alone the two checkers differ. -/
+theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ acceptedMoves registry refs D ctx memo next) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold acceptedMoves at h
+  split at h
+  · rename_i m' hm'
+    rw [List.mem_singleton.mp h]
+    exact substitutionMove?_pruned hm'
+  split at h
+  · rename_i m' hm'
+    rw [List.mem_singleton.mp h]
+    exact normalizationMove?_pruned hm'
+  dsimp only at h
+  split at h
+  · rename_i ms hms
+    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
+    obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr
+    rw [List.mem_singleton.mp h]
+    exact collisionCases_pruned hcs
+  split at h
+  · rename_i ms hms
+    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
+    split at hr
+    · rename_i hp
+      cases hr
+      rw [List.mem_singleton.mp h]
+      exact hp
+    · split at hr
+      · cases hr
+        rwa [List.mem_singleton.mp h]
+      · cases hr
+    · cases hr
+  split at h
+  · rename_i ms hms
+    obtain ⟨r, hmem, hr⟩ := List.exists_of_findSome?_eq_some hms
+    have hne := ne_solveAction_of_mem_equationMoves hmem
+    split at hr
+    · rename_i hp
+      cases hr
+      rw [List.mem_singleton.mp h]
+      exact prunedCasesR_of_prunedCases hne hp
+    · split at hr
+      · cases hr
+        rw [List.mem_singleton.mp h]
+        exact prunedCasesR_of_prunedCases hne (by assumption)
+      · cases hr
+    · cases hr
+  split at h
+  · rename_i ms hms
+    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hms
+    obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
+    rw [List.mem_singleton.mp h]
+    exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationMove? hr) hcs
+  split at h
+  · rcases List.mem_append.mp h with h | h
+    · exact mem_filterMap_accept ((List.mem_filter.mp h).1)
+    · exact mem_filterMap_accept ((List.mem_filter.mp h).1)
+  split at h
+  · split at h
+    · rename_i m' hm'
+      rw [List.mem_singleton.mp h]
+      exact groupSolveMove?_pruned hm'
+    split at h
+    · split at h
+      · rename_i m' hm'
+        rw [List.mem_singleton.mp h]
+        exact evaluationMove?_pruned hm'
+      split at h
+      · split at h
+        · split at h
+          · exact mem_deferredMoves_accept h
+          · exact mem_filterMap_accept h
+        · exact mem_filterMap_accept h
+      · exact mem_filterMap_accept h
+    · exact mem_filterMap_accept h
+  · rcases List.mem_append.mp h with h | h
+    · split at h <;> exact mem_filterMap_accept h
+    · exact mem_filterMap_accept h
+
+/-! ## The leaves of the search, of a plan, of a step tactic are reached -/
+
+/-- **The leaves the search reaches are reached by the checker**: every move the search takes is
+one the checker accepts, with the cases the pruning keeps (`mem_acceptedMoves_pruned`). -/
+theorem SearchReachable.reached {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
+    Reached registry refs D ctx₀ l.ctx := by
+  induction hl with
+  | root => exact .seed
+  | step _ _ hhead hk ih =>
+      have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
+      exact .step ih hcs (List.mem_filter.mp (List.mem_of_getElem? hk)).1
+
+/-- **The cases of a step tactic's reduction are reached**: it checks `checkReductionR`, the
+checker from the context's ceilings. -/
+theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hctx : Reached registry refs D ctx₀ ctx)
+    (h : checkReductionR registry refs D ctx r = some ctxs) :
+    ∀ c ∈ ctxs, Reached registry refs D ctx₀ c := by
+  intro c hc
+  obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
+  exact .step hctx hcs hc'
+
+mutual
+/-- **The leaves of a plan the checker accepts are reached**, from a context reached: each is a
+case of a reduction it accepts, case after case down the plan. -/
+theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
+    ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
+      checkLeafPlanFrom registry refs D next ctx p = some leaves →
+      Reached registry refs D ctx₀ ctx → ∀ c ∈ leaves, Reached registry refs D ctx₀ c
+  | .leaf .lean, _, _, _, h, hctx => by
+      simp only [checkLeafPlanFrom, Option.some.injEq] at h
+      subst h
+      intro c hc
+      rw [List.mem_singleton.mp hc]
+      exact hctx
+  | .leaf (.closer _), _, _, _, h, _ => by
+      simp only [checkLeafPlanFrom] at h
+      split at h
+      · cases h
+        intro _ hc
+        cases hc
+      · cases h
+  | .reduce r ps, next, ctx, _, h, hctx => by
+      simp only [checkLeafPlanFrom] at h
+      split at h
+      · cases h
+      · rename_i cs hcs
+        exact checkLeafPlanListFrom_reached cs ps _ h fun c hc => .step hctx hcs hc
+/-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
+theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
+    ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
+      checkLeafPlanListFrom registry refs D cs ps = some leaves →
+      (∀ c ∈ cs, Reached registry refs D ctx₀ c.2) → ∀ c ∈ leaves, Reached registry refs D ctx₀ c
+  | [], [], _, h, _ => by
+      simp only [checkLeafPlanListFrom, Option.some.injEq] at h
+      subst h
+      intro _ hc
+      cases hc
+  | [], _ :: _, _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | _ :: _, [], _, h, _ => by simp [checkLeafPlanListFrom] at h
+  | c :: cs, p :: ps, _, h, hcs => by
+      simp only [checkLeafPlanListFrom] at h
+      split at h
+      · rename_i l₁ l₂ h₁ h₂
+        cases h
+        intro d hd
+        rcases List.mem_append.mp hd with hd | hd
+        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ h₁ (hcs c List.mem_cons_self) d hd
+        · exact checkLeafPlanListFrom_reached cs ps l₂ h₂
+            (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) d hd
+      · cases h
+end
+
+/-- **The leaves of a plan the checker accepts at the seed are reached** (`checkLeafPlan`, from
+the seed's ceilings). -/
+theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
+    (h : checkLeafPlan registry refs D ctx₀ p = some leaves) :
+    ∀ c ∈ leaves, Reached registry refs D ctx₀ c :=
+  checkLeafPlanFrom_reached p _ ctx₀ leaves h .seed
+
+end Tamalean.Core.Refutation.Search
