@@ -101,9 +101,7 @@ example : ModuloTheory.SatNonRedundant registry
 
 /-- `Ex A B s #i #j. Secret(A, B, s) @ #i & #j = #i & not (Reveal(A) @ #j)`: a secret step that
 logs no reveal of `A`, where only the equality guards `#j`.  It is bridgeable, so a witness over
-every trace is one over the non-redundant traces.  `certify` does not find its witness yet: the
-evaluator that checks a witness decides a time quantifier from an action at its variable only
-(`TraceEval.inTraceIfTrue`). -/
+every trace is one over the non-redundant traces. -/
 private def stepUnrevealed : TraceFormula S :=
   .exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
     (.and (.and (secretAt 0) (.tEq ⟨1⟩ ⟨0⟩)) (.neg (revealAt 1)))))))
@@ -355,3 +353,66 @@ info: 'Tamalean.Core.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [p
 #print axioms TraceFormula.timeGuardedIn_toNNF_not
 
 end Tamalean.Test.Semantics.GuardedEqualities
+
+/-! ## Attacks on a variable that only an equality guards
+
+A false lemma whose negation has `∃ #j` guarded by `#j = #i` alone: the search ends at a solved
+leaf, and the trace built from it is an attack only if the evaluator that checks it decides
+`∃ #j`.  It does, from the equality: with `#i` bound further out, the position of `#i`; with `#i`
+bound after `#j`, through `#i`'s action (`TraceEval.posTimeGuards`).  So does a universal that
+only an equality guards, which the solved leaf keeps and the trace must satisfy
+(`TraceEval.negTimeGuards`), and so does a message variable that only an equality with one bound
+after it guards (`TraceEval.posGuards`, `negGuards`). -/
+
+namespace Tamalean.Test.Semantics.GuardedEqualities
+
+open Tamalean.Core.Frontend
+
+/-! Two rules, each with a fresh name and an action of its own. -/
+tamarin_theory TimeEq
+rule RA:
+  [ Fr(~a) ]
+  --[ Act(~a) ]->
+  [ ]
+rule RB:
+  [ Fr(~b) ]
+  --[ Other(~b) ]->
+  [ ]
+end
+
+end Tamalean.Test.Semantics.GuardedEqualities
+
+namespace Tamalean.Test.Semantics.GuardedEqualities.TimeEq
+
+open Tamalean.Core
+
+/-! What the evaluator leaves undecided: a quantifier with no guard.  The scope of the
+completeness statements asks guards of the seed's universals only (`SeedScope.guarded`), and this
+lemma, which Tamarin's wellformedness check rejects as unguarded, has none for `y`: its one leaf
+is solved and keeps `∃y. ¬ Other(y) @ #i`, so the trace built from it is no attack (the gaps
+`ConstructionGaps.formulas` and `EvaluatorGap.violates`, in
+`Tamalean/Core/Search/Completeness.lean`). -/
+
+/--
+error: certify: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+attack extraction: the trace built from this leaf is no attack: the formula is outside the fragment the evaluator decides: the quantifier ∃?1 of (∃?1. ¬Other(?1) @ #0) is not decided: ?1 has no guard, an action of its body in which it occurs where normalization keeps it (not under a theory symbol), or an equation whose other side is fixed further out or guarded in turn
+path from the goal (3 steps):
+  1. open (∃?1. ¬Other(?1) @ #0) → ¬Other(?2) @ #0
+  2. Act(~?0) consumes Fr(~?0) from the state
+  3. `origin Act` — the step that emitted Act(~?0) → RA at #0
+leaf (~?n is fresh, $?n public; definitions substituted):
+── constraint graph (happens-before order) ──
+■ #1  fr
+    actions:  FreshBuiltin(~?0)
+    ⤷ before #0  [Fr(~?0)]
+■ #0  RA
+    consumes: Fr(~?0)
+    actions:  Act(~?0)
+constraints: ¬Other(?2) @ #0; (∃?1. ¬Other(?1) @ #0)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+-/
+#guard_msgs in
+example : tamarinProperty All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i)) := by
+  certify
+
+end Tamalean.Test.Semantics.GuardedEqualities.TimeEq
