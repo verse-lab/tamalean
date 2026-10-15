@@ -373,7 +373,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       · exact henv _ hd
       · exact chain_lt (henv _ hd)
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ | irreducible _ =>
+  | conclusionAt _ _ | irreducible _ =>
       rw [List.mem_singleton.mp hc]
       exact henv _ hd
 

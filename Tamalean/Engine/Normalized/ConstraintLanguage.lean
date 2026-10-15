@@ -45,15 +45,6 @@ inductive Constraint (Sig : GProtocolSignature) where
   instance the producer and action-origin reductions introduce, so that two instances
   later identified as the same step (`conclusionEq`) can be merged. -/
   | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
-  /-- **A chain of deconstruction steps**: the step at `src` concludes `KD start`, and `KD goal`
-  is obtained from it by deconstruction steps, each of which reads the `KD` that the step before
-  it concluded, the last of them before `stop` (`DeconChain`); with no such step, `goal` is
-  `start` and `src` is before `stop`.  Tamarin's chain goal (`ChainG`), which relates a `KD`
-  conclusion to a `KD` premise.  The reduction `Reduction.kdSource` introduces one for a `KD` in
-  a state, and `Reduction.kdChainStep` unfolds its first step.  The chain between two positions
-  of nodes is `chain`. -/
-  | kdChain (start : Sig.GTermPattern) (src : TimeMetaId) (goal : Sig.GTermPattern)
-      (stop : TimeMetaId)
   /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
   pattern at every parameter of the rule, up to the normalizer.  Its premises, conclusions,
   actions and side conditions are read off the rule's lists through the instance (`Node`).
@@ -127,7 +118,6 @@ def termMetas : Constraint Sig → List TermMetaId
   | .termCondition c => c.metas
   | .ruleAt _ _ => []
   | .conclusionAt F _ => F.metas
-  | .kdChain t _ u _ => t.metas ++ u.metas
   | .node _ n => n.metas
   | .edge _ _ _ _ => []
   | .chain _ _ _ _ => []
@@ -139,7 +129,6 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .termCondition _ => []
   | .ruleAt _ s => [s]
   | .conclusionAt _ s => [s]
-  | .kdChain _ c _ s => [c, s]
   | .node s _ => [s]
   | .edge s _ t _ => [s, t]
   | .chain s _ t _ => [s, t]
@@ -252,7 +241,6 @@ def Constraint.constructorOnly : Constraint Sig → Bool
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.constructorOnly
   | .termCondition c => c.constructorOnly
   | .ruleAt R _ => ruleConstructorOnly R
-  | .kdChain a _ b _ => a.constructorOnly && b.constructorOnly
   | .node _ n => n.constructorOnly
   | .edge .. | .chain .. => true
   | .irreducible p => p.constructorOnly

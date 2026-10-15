@@ -121,10 +121,6 @@ theorem holds_normalizeTv (registry : GRuleRegistry Sig)
   | conclusionAt F slot =>
       simp only [Constraint.holds,
         ← GFactPattern.evalT_normalize_valuation registry.theory F tv]
-  | kdChain t c u s =>
-      simp only [Constraint.holds, GTermPattern.evalT,
-        ← GTermPattern.evalT_normalize_valuation registry.theory t tv,
-        ← GTermPattern.evalT_normalize_valuation registry.theory u tv]
   | node slot n =>
       simp only [Constraint.holds]
       refine exists_congr fun _ => and_congr_right fun _ => forall₂_congr fun x _ => ?_
@@ -175,7 +171,7 @@ theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_metaSubst1 registry.theory hab F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
       simp [copyWith] at h
 
 /-- Replacing metavariables by terms of the same value modulo the theory does not change
@@ -229,7 +225,7 @@ theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_subst_congr registry.theory hσ F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
       simp [copyAssigned] at h
 
 end Tamalean.Core.Refutation.Checker
@@ -792,7 +788,7 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
         exact hc
       · simp at hcR
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hcR
 
 /-- **A reduction checked on a context by itself is the reduction checked from the context's
@@ -870,7 +866,7 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   | frPremise _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | ruleAt _ _ | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
 
 /-- **`consumes`, extending the valuation**: an `Fr` premise as the linear premise of the observed
@@ -1521,7 +1517,7 @@ theorem premisesAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
         exact ⟨h, Multiset.mem_of_mem_filter hmem⟩
       · simp at hcF
   | formula _ | factInState _ _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
       simp at hcF
 
 /-- A conclusion the context records at `slot` is a conclusion of the step there. -/
@@ -1541,7 +1537,7 @@ theorem conclusionsAtSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
         exact henv _ hc
       · simp at hcF
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
       simp at hcF
 
 /-- An action the context observes at `slot` is in the label of the step there. -/
@@ -2988,7 +2984,7 @@ theorem freshUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
             GFactPattern.eval, hval] using hm
         · simp only [hn] at hc0eq; exact absurd hc0eq (by simp)
       | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
+      | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
       | irreducible _ => simp at hc0eq
     -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
     by_cases hne : ((slotPairs (ctx.expand.filterMap fun c => match c with
@@ -3032,7 +3028,7 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
   obtain ⟨c0, hc0mem, hc0eq⟩ := hu
   cases c0 with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
+  | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
   | irreducible _ => simp at hc0eq
   | formula phi =>
     cases phi with
@@ -3151,8 +3147,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
       simp [checkReductionFrom] at hred
   | instanceEq s t => exact instanceEq_extends registry htr hnext hred henv hview
   | splitNotBefore i j => exact splitNotBefore_extends registry hnext hred henv
-  | kdSource u s => exact kdSource_caseExtends registry htr hnext hred henv
-  | kdChainStep t c u s => exact kdChainStep_caseExtends registry htr hπ hnext hred henv
   | chainStep s k t l => exact chainStep_caseExtends registry htr hπ hnext hred henv
   | nodeEq s t => exact nodeEq_extends registry hnext hred henv
   | solvePremise t l => exact solvePremise_extends registry htr hπ hnext hred henv

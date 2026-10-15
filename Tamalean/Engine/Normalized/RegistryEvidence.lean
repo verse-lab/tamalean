@@ -33,8 +33,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **Only the rule that receives an output and the deconstruction rules conclude `KD`**: every
 rule of the registry with a `KD` conclusion is `irecv`, or has the destruction shape
-(`GProtocolRule.isDeconstruction`).  Then a `KD` in a state ends a chain of deconstruction steps
-from a received output (`kdChain_of_inState`). -/
+(`GProtocolRule.isDeconstruction`).  Then a `KD` premise ends a chain of deconstruction steps
+from a received output (`deconPath_of_premise`). -/
 def GRuleRegistry.kdFromOutputs (registry : GRuleRegistry Sig) : Prop :=
   ∀ lr ∈ registry.rules, DeconstructionFirst.concludesKD lr.rule = true →
     lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true
@@ -133,8 +133,8 @@ theorem GRuleRegistry.frOnlyFromFr_of_B {registry : GRuleRegistry Sig}
 /-- **The facts about a registry's rules that the checkers read**, each a Boolean with its
 soundness: when the Boolean is `true`, the fact holds.
 
-* `kdFromOutputs`: only `irecv` and the deconstruction rules conclude `KD`.  Where a `KD` comes
-  from (`Reduction.kdSource`, and `Reduction.solvePremise` on a `KD` premise) needs it;
+* `kdFromOutputs`: only `irecv` and the deconstruction rules conclude `KD`.  Where a `KD` premise
+  comes from (`Reduction.solvePremise` on a `KD` premise) needs it;
 * `kuLogged`: every rule concluding `KU p` logs `KU p` (`Reduction.kuLog`);
 * `kuConcluded`: every rule logging `KU p` concludes it (`Reduction.kuFact`);
 * `inOnlyFromSend`: every rule concluding an `In` is `isend` (`Reduction.inLog`);

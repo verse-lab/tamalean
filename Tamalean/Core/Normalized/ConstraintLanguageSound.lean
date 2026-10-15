@@ -7,14 +7,13 @@ import Tamalean.Core.Normalized.Providers
 # What a constraint means on a trace
 
 The meaning of a refutation constraint on a trace (`Constraint.holds`) and of a context
-(`CtxRealized`, a trace realizes a context), with their congruence lemmas.  A chain constraint
-means a chain of deconstruction steps of the trace (`DeconChain`, in `DeconChain.lean`), and a
-chain between two positions a path of edges through deconstruction steps (`DeconPath`).  A node
-means that the step at its slot fires its rule with a valuation that agrees with its instance,
-up to the normalizer; what follows from that is in `NodeSound.lean`.  The normal-form condition
-on a pattern (`Constraint.irreducible`) means that its instance under the normal forms of the
-valuation's values is a normal form (`Irreducible`).  The code they are about is
-in `ConstraintLanguage.lean`.
+(`CtxRealized`, a trace realizes a context), with their congruence lemmas.  A chain between two
+positions means a path of edges through deconstruction steps (`DeconPath`, in
+`DeconChain.lean`).  A node means that the step at its slot fires its rule with a valuation that
+agrees with its instance, up to the normalizer; what follows from that is in `NodeSound.lean`.
+The normal-form condition on a pattern (`Constraint.irreducible`) means that its instance under
+the normal forms of the valuation's values is a normal form (`Irreducible`).  The code they are
+about is in `ConstraintLanguage.lean`.
 
 A constraint's meaning takes the trace's provider assignment `π` (`Providers`, in
 `Providers.lean`), which says which earlier conclusion supplies each premise.  A realization picks
@@ -71,9 +70,6 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .conclusionAt F slot =>
       ∃ h : iv slot < dt.length,
         F.evalT registry.theory tv ∈ (dt[iv slot]'h).conclusion
-  | .kdChain t c u s =>
-      ∃ k, DeconChain dt (iv c) (t.evalT registry.theory tv) k (u.evalT registry.theory tv) ∧
-        k < iv s
   | .node slot n =>
       ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧
         ∀ x ∈ n.rule.rule.params,
@@ -97,9 +93,6 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | termCondition _ => simp [holds]
   | ruleAt rule slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | conclusionAt F slot => simp only [holds]; rw [h slot (by simp [timeMetas])]
-  | kdChain t c u s =>
-      simp only [holds]
-      rw [h c (by simp [timeMetas]), h s (by simp [timeMetas])]
   | node slot n => simp only [holds]; rw [h slot (by simp [timeMetas])]
   | edge s k t l =>
       simp only [holds]
@@ -129,10 +122,6 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | conclusionAt F slot =>
       simp only [holds]
       rw [GFactPattern.evalT_congr registry.theory F h]
-  | kdChain t c u s =>
-      simp only [holds, GTermPattern.evalT]
-      rw [GTermPattern.eval_congr t fun id hid => h id (by simp [termMetas, hid]),
-        GTermPattern.eval_congr u fun id hid => h id (by simp [termMetas, hid])]
   | node slot n =>
       simp only [holds]
       refine exists_congr fun hs => and_congr_right fun _ => forall₂_congr fun x hx => ?_

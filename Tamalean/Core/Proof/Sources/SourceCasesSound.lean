@@ -89,7 +89,7 @@ theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} [E : RegistryEvi
             GFact.mapTerms] using hfr)
         simpa [Constraint.holds, GTermCondition.evalT] using hfresh
     | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
+    | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
     | irreducible _ => simp at hdeq
   · exact hxs _ (List.contains_iff_mem.mp h)
 

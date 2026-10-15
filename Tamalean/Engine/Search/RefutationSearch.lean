@@ -3044,7 +3044,6 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
       match F with
       | .In a | .Out a | .Fr a | .KD a | .KU a => patAnyMeta p a
       | .ProtoFact _ as => patAnyMetaList p as
-  | .kdChain a _ b _ => patAnyMeta p a || patAnyMeta p b
   | .node _ n => patAnyMetaList p n.inst
   | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
 
@@ -3163,7 +3162,6 @@ def constraintPatterns : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaPatterns φ
   | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a) => [a]
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factPatterns F
-  | .kdChain a _ b _ => [a, b]
   | .node _ n => n.inst
   | .irreducible _ | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => []
 
@@ -3851,8 +3849,6 @@ def reductionTag : Reduction Sig → String
   | .producerAt _ _ => "producerAt"
   | .instanceEq _ _ => "instanceEq"
   | .splitNotBefore _ _ => "splitNotBefore"
-  | .kdSource _ _ => "kdSource"
-  | .kdChainStep _ _ _ _ => "kdChainStep"
   | .chainStep _ _ _ _ => "chainStep"
   | .nodeEq _ _ => "nodeEq"
   | .solvePremise _ _ => "solvePremise"
@@ -4020,8 +4016,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .kdUnique p i j => .kdUnique (rp p) i j
   | .kdBeforeKu p i j => .kdBeforeKu (rp p) i j
   | .producerAt F s => .producerAt (rf F) s
-  | .kdSource u s => .kdSource (rp u) s
-  | .kdChainStep a c u s => .kdChainStep (rp a) c (rp u) s
   | .chainStep s k u l => .chainStep s k u l
   | .solveAction s A => .solveAction s (ra A)
   | .variants l r => .variants (rp l) (rp r)

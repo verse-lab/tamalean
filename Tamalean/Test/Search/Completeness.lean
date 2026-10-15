@@ -247,7 +247,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (14, 14) -/
+/-- info: (13, 13) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 

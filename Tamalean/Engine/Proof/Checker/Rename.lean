@@ -36,7 +36,6 @@ def Constraint.rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId �
   | .termCondition c => .termCondition (c.subst σ)
   | .ruleAt r s => .ruleAt r (ρ s)
   | .conclusionAt F s => .conclusionAt (F.subst σ) (ρ s)
-  | .kdChain a c b s => .kdChain (a.subst σ) (ρ c) (b.subst σ) (ρ s)
   | .node s n => .node (ρ s) (Node.ofSubst n.rule fun m => (n.σ m).subst σ)
   | .edge s k t l => .edge (ρ s) k (ρ t) l
   | .chain s k t l => .chain (ρ s) k (ρ t) l

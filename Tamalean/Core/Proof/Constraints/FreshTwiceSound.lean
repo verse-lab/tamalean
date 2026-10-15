@@ -117,7 +117,7 @@ theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryEvidence r
       have hone := fresh_consumed_once hwf htr hfu (registry.theory.normTerm (a.eval tv)) hlt
       exact absurd (Nat.lt_of_lt_of_le h2 (Nat.le_trans hle hone)) (Nat.lt_irrefl 1)
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+  | conclusionAt _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
       simp at hcts
 
 end Tamalean.Core.Refutation.Checker

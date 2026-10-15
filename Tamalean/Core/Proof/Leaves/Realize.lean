@@ -20,10 +20,9 @@ function the automation cannot see through, and two patterns of one message look
 * what a constraint says about a step is a named predicate (`RuleAt`, `PremAt`, `LinPremAt`,
   `ConcAt`, `InState`, and `GDetailedTrace.actionAtIdx` for a logged action), about which the
   translation lemmas of `Lemmas.lean` are stated; a node is `NodeAt`, the step's rule and the
-  realized values of its parameters, each paired with the parameter; a chain of deconstruction
-  steps (`Constraint.kdChain`) is `DeconChain` of the realized terms, ending before its bound; an
-  edge is the ordering of its two time points and `EdgeAt`, the provider assignment's word that
-  the one conclusion supplies the other's premise; a chain between two positions
+  realized values of its parameters, each paired with the parameter; an edge is the ordering of
+  its two time points and `EdgeAt`, the provider assignment's word that the one conclusion
+  supplies the other's premise; a chain between two positions
   (`Constraint.chain`) is the ordering of its two time points and `DeconPath`, the path of such
   edges through deconstruction steps;
 * an irreducible pattern (`Constraint.irreducible`) is the equation that its instance under the
@@ -301,9 +300,6 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .termCondition (.isConst p) => (realTerm registry.theory nv p).IsConst
   | .ruleAt rule slot => RuleAt dt rule (iv slot)
   | .conclusionAt F slot => ConcAt dt (realFact registry.theory nv F) (iv slot)
-  | .kdChain t c u s =>
-      ∃ k, DeconChain dt (iv c) (realTerm registry.theory nv t) k (realTerm registry.theory nv u) ∧
-        k < iv s
   | .node slot n =>
       NodeAt registry.theory dt n.rule
         (n.rule.rule.params.map fun x => (x, realTerm registry.theory nv (n.σ x))) (iv slot)
@@ -327,7 +323,6 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       cases c <;> simp only [realC, Constraint.holds, GTermCondition.evalT, realTerm_eq]
   | ruleAt rule slot => rfl
   | conclusionAt F slot => simp only [realC, Constraint.holds, ConcAt, realFact_eq]
-  | kdChain t c u s => simp only [realC, Constraint.holds, realTerm_eq]; rfl
   | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
   | edge s k t l =>
       simp only [realC, Constraint.holds, EdgeAt]

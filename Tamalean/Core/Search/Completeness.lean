@@ -127,7 +127,7 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | kdChain _ _ _ _ | irreducible _ =>
+    | conclusionAt _ _ | irreducible _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -912,11 +912,13 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains has a move**.  The
-  checker would accept `kdSource`, a chain between two terms, which the search does not unfold;
-  the search solves a `KD` only at a node's premise (`rawAttackerMoves`), and does not chase one
-  a recorded conclusion settles (`kdConcludedIn`).  Believed unreachable with the derived
-  sources, no case of which has a `KD` ingredient.  Discharged by a chase of a `KD` in a state by
-  a chain between positions, or an invariant of the derived sources. -/
+  checker accepts `producer` and `producerAt` on a `KD` in a state, whose cases by the rules are
+  a node of `irecv` or of a deconstruction rule, whose `KD` premise `solvePremise` solves by a
+  chain between positions; the search does not propose them, solves a `KD` only at a node's
+  premise (`rawAttackerMoves`), and does not chase one a recorded conclusion settles
+  (`kdConcludedIn`).  A source case with a `KD` ingredient leaves one: the derived sources' case
+  `coerce` of a `KU` has one (`DerivedSources.derivedAlternatives`).  Discharged by that chase
+  of a `KD` in a state. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
@@ -937,12 +939,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   a proof that the certificate's explanations are the sources' cases. -/
   inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c))))
-  /-- TODO (completeness gap): **no open leaf of the search has a chain between two terms**
-  (`Constraint.kdChain`): only `kdSource` and `kdChainStep` add one, which no generator of the
-  search proposes; plans written by hand do.  No model is known where it fails.  Discharged by
-  an invariant of `SearchReachable` from a seed without one. -/
-  openChain : ∀ l t c u s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.openChain t c u s))))
   /-- TODO (completeness gap): **an open chain between positions has a move**: its next step
   (`chainStep`, from `chainMoves`, first among the chases), which the checker accepts when the
   nodes carry `KD` at the positions; `chainDepthBound` counts no rule of the scope, whose
@@ -1089,7 +1085,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | KD t => exact goal.unexplainedKD l t s ho hf
               | _ => exact goal.unexplained l _ s ho hf fun _ => nofun
           | inexact F s c => exact absurd hf (goal.inexact l F s c ho)
-          | openChain t c u s => exact absurd hf (goal.openChain l t c u s ho)
           | openChainAt s k t i => exact goal.openChainAt l s k t i ho hf
       | formula f =>
           cases f with

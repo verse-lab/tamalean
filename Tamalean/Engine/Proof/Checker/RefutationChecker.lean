@@ -44,8 +44,8 @@ depth-0 **collision** shape (`consumes` + `consumes` + `freshUnique` + `contra`)
 which the recursive `checkPlan` will dispatch to and the tactic can call directly.
 
 **Nodes.**  A reduction that adds a step adds it as a node (`Constraint.node`): its rule and the
-instance the reduction found (`matchedRuleBody` here; `stepRecord` and `recvRecord` for the steps
-of a chain, `coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
+instance the reduction found (`matchedRuleBody` here; `stepRecord` for the steps of a chain,
+`coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
 actions stand next to it, as the reductions read them most.  No reduction but `nodeEq` reads a
 node as such.  Each reads the context through its expansion (`Ctx.expand`, every node replaced by
 its loose record) wherever it reads what a node records: a step's rule (`ruleAt`), its premises
@@ -834,8 +834,8 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
 (`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, `inLog`, the uniqueness of
-fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` comes from
-(`kdSource`). -/
+fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` premise comes from
+(`solvePremise`). -/
 def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
@@ -875,9 +875,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .kuUnique _ _ _ => none
   | .kdUnique _ _ _ => none
   | .kdBeforeKu _ _ _ => none
-  -- where a `KD` comes from, and one step of a chain (`KdChains.lean`)
-  | .kdSource u s => checkKdSourceReduction registry next ctx u s
-  | .kdChainStep t c u s => checkChainStepReduction registry next ctx t c u s
+  -- one link of a chain (`KdChains.lean`)
   | .chainStep s k t l => checkChainStepAtReduction registry next ctx s k t l
   -- the variants of an application, and decomposition under irreducibility (`Irreducible.lean`)
   | .variants l r => checkVariantsReduction registry next ctx l r
@@ -1253,7 +1251,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | ruleAt _ _ | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
 
 /-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
@@ -1272,7 +1270,7 @@ theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
   | ruleAt r' u' =>
     have hc0eq' : (if u' = s ∨ u' = t then

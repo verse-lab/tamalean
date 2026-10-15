@@ -97,9 +97,6 @@ Tamarin's counterpart:
    (a chain from a message variable is none).  An application of another constructor is a goal,
    which a step of its construction rule, or a `coerce` with a chain, solves, as in Tamarin.  A
    fact solved only by a case without a derivation is `inexact`: the leaf is unverifiable there.
-   A chain between two terms (`Constraint.kdChain`) fails the condition as it stands
-   (`openChain`): the search does not unfold such chains, and the condition under which one is
-   solved is not stated.
 8. **Formulas.**  A conjunction has both parts in the context, a disjunction one, an
    existential an instance; and no guarded universal has a new instance at a match of its guards
    (`Search.saturationMove?`, from an empty path).  The seeded lemmas are exempt: they hold on
@@ -206,9 +203,6 @@ inductive AttackerFailure (Sig : GProtocolSignature) where
   /-- `F`, needed at `#s`, is solved only by the source case `case`, which records no
   derivation. -/
   | inexact (F : GFactPattern Sig) (s : TimeMetaId) (case : String)
-  /-- The context has the chain from `KD t` at `#c` to `KD u` before `#s`.  No condition says
-  yet when a chain is solved, so a leaf with one is not. -/
-  | openChain (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
   /-- The context has the chain from conclusion `k` of `#s` to premise `l` of `#t`, which has
   not ended, was not unfolded, and starts at no message variable. -/
   | openChainAt (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
@@ -665,8 +659,6 @@ def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : 
         if v.concluded (v.resFact (.In t)) then none else fail (.KU t) s (ku t)
     | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
         if (v.stepAt s).isSome then none else fail (.KU t) s (ku t)
-    -- a chain between two terms is an open goal: nothing says when one is solved
-    | .kdChain t c u s => some (.openChain t c u s)
     | .chain s k t l => if chainSettled v ctx s k t l then none else some (.openChainAt s k t l)
     | _ => none).orElse fun _ =>
   -- the premises of the steps

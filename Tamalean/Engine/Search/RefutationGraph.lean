@@ -154,10 +154,6 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     -- a step's conclusions are drawn from its rule; at a slot without one, they are the steps a
     -- source case records, drawn as such
     | .conclusionAt F s => { r with concls := (s.val, pr.fact F) :: r.concls }
-    -- a chain is a path whose inner steps are not in the context: a note, as Tamarin prints it
-    | .kdChain t c u s =>
-      { r with notes :=
-          s!"KD({pr.pat t}) @ #{c.val} ~~> KD({pr.pat u}) before #{s.val}" :: r.notes }
     -- a node: none reaches here, `buildGraphWith` reads the context's expansion, in which a
     -- node is its loose record
     | .node _ _ => r
@@ -445,12 +441,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
           conclusions")
   | .splitNotBefore i j =>
       ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
-  | .kdSource u s =>
-      ("", s!"KD({pr.pat u}) at #{s.val} was extracted from a received output, through a chain \
-        of deconstruction steps")
-  | .kdChainStep t c u s =>
-      ("", s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val} ends \
-        at its start, or takes a deconstruction step")
   | .chainStep s k t l =>
       ("", s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l}) ends there, or takes a \
         deconstruction step")

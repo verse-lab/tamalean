@@ -125,8 +125,6 @@ theorem Constraint.replaceP_holds (registry : GRuleRegistry Sig) (dt : GDetailed
   | conclusionAt F s =>
       simp only [Constraint.replaceP, Constraint.holds,
         GFactPattern.evalT_replaceP registry.theory (h tv)]
-  | kdChain a c b s =>
-      simp only [Constraint.replaceP, Constraint.holds, GTermPattern.evalT, ht]
   | node s n => exact node_replaceP_holds registry dt (h tv) iv s n
   | edge s k u l => exact Iff.rfl
   | chain s k u l => exact Iff.rfl
@@ -259,9 +257,6 @@ theorem Constraint.mem_termMetas_replaceP {p q : Sig.GTermPattern}
       exact GFactPattern.mem_metas_replaceP hq F hm
   | termCondition cond => cases cond <;> exact GTermPattern.mem_metas_replaceP hq _ hm
   | ruleAt r s => exact hm
-  | kdChain a c b s =>
-      simp only [Constraint.replaceP, Constraint.termMetas, List.mem_append] at hm ⊢
-      exact hm.imp (GTermPattern.mem_metas_replaceP hq a) (GTermPattern.mem_metas_replaceP hq b)
   | node s n =>
       simp only [Constraint.replaceP, Constraint.termMetas, Node.metas, List.mem_flatMap]
         at hm ⊢
@@ -283,7 +278,7 @@ theorem Constraint.timeMetas_replaceP (p q : Sig.GTermPattern) (c : Constraint S
   | formula φ => exact formula_timeMetas_replace p q φ
   | termCondition cond => cases cond <;> rfl
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | ruleAt _ _ | conclusionAt _ _
-  | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => rfl
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => rfl
 
 /-! ## The reduction -/
 

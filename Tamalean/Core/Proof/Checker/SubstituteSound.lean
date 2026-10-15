@@ -186,9 +186,6 @@ theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetail
   | ruleAt r s => exact Iff.rfl
   | conclusionAt F s =>
       simp only [Constraint.substitute, Constraint.holds, evalT_subst_substAt registry.theory h]
-  | kdChain a c b s =>
-      simp only [Constraint.substitute, Constraint.holds, GTermPattern.evalT]
-      rw [subst_substAt_eval registry.theory h a, subst_substAt_eval registry.theory h b]
   | node s n => exact node_subst_holds registry dt h iv s n
   | edge s k u l => exact Iff.rfl
   | chain s k u l => exact Iff.rfl
@@ -440,11 +437,6 @@ theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
       simp only [Constraint.substitute, Constraint.termMetas] at hm ⊢
       exact key (GTermCondition.mem_metas_subst_of _ cond hm)
   | ruleAt r s => simp [Constraint.substitute, Constraint.termMetas] at hm
-  | kdChain a c b s =>
-      simp only [Constraint.substitute, Constraint.termMetas, List.mem_append] at hm ⊢
-      rcases hm with hm | hm
-      · exact (key (GTermPattern.mem_metas_subst_of _ a hm)).imp_left .inl
-      · exact (key (GTermPattern.mem_metas_subst_of _ b hm)).imp_left .inr
   | node s n =>
       simp only [Constraint.substitute, Constraint.termMetas, Node.metas, List.mem_flatMap]
         at hm ⊢
@@ -481,7 +473,7 @@ theorem Constraint.mem_timeMetas_substitute (T : GTheory Sig) {x : TermMetaId}
       simp only [Constraint.substitute] at hy
       split at hy <;> exact hy
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ => exact hy
+  | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ => exact hy
 
 /-- A metavariable of a pattern is below a supply raised above an equation of the pattern. -/
 theorem lt_over_eqTerm (next : Supply) (a : Sig.GTermPattern) {t : Sig.GTermPattern}

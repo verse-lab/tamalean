@@ -560,11 +560,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .instanceEq s t => return mkAppN (mkConst ``Reduction.instanceEq) #[sc.sig, timeE s, timeE t]
   | .splitNotBefore i j =>
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
-  | .kdSource u s => do
-      return mkAppN (mkConst ``Reduction.kdSource) #[sc.sig, ← patE sc u, timeE s]
-  | .kdChainStep t c u s => do
-      return mkAppN (mkConst ``Reduction.kdChainStep)
-        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .chainStep s k t l =>
       return mkAppN (mkConst ``Reduction.chainStep) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
@@ -673,9 +668,6 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
       return mkAppN (mkConst ``Constraint.ruleAt) #[sc.sig, ← symAt sc 3 rules rule, timeE s]
   | .conclusionAt F s => do
       return mkAppN (mkConst ``Constraint.conclusionAt) #[sc.sig, ← factE sc F, timeE s]
-  | .kdChain t c u s => do
-      return mkAppN (mkConst ``Constraint.kdChain)
-        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .node s rule inst => do
       let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
       let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)

@@ -12,7 +12,7 @@ Tamarin does when it inserts a node (`solvePremise`, `solveAction`, `solveChain`
 of the rule is bound to the pattern of the goal it faces, two applications of one symbol are
 decomposed where the carrier normalizes argument-wise, and every other pair is kept as an
 equation.  The reductions that use it are tested where they are (`RefutationChecker.lean`,
-`KdChains.lean`); here the unification itself is, on MinimalPSK's signature under three theories
+`Chains.lean`); here the unification itself is, on MinimalPSK's signature under three theories
 and on the Diffie-Hellman model.  What is checked, by the kernel but for the search's moves,
 which are evaluated:
 

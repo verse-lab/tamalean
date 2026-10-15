@@ -479,7 +479,6 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factArgs F
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .ruleAt _ _ => []
-  | .kdChain t _ u _ => [t, u]
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ => []
   | .irreducible p => [p]
@@ -536,7 +535,6 @@ def constraintSlots : Constraint Sig → List Nat
   | .frPremise _ s | .factInState _ s | .premiseAt _ s | .ruleAt _ s | .conclusionAt _ s =>
       [s.val]
   | .termCondition _ => []
-  | .kdChain _ c _ s => [c.val, s.val]
   | .node s _ => [s.val]
   | .edge s _ t _ | .chain s _ t _ => [s.val, t.val]
   | .irreducible _ => []

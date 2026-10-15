@@ -129,8 +129,6 @@ inductive RedD where
   | producerAt (F : FactD) (slot : Nat)
   | instanceEq (s t : Nat)
   | splitNotBefore (i j : Nat)
-  | kdSource (u : PatD) (s : Nat)
-  | kdChainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
   | nodeEq (s t : Nat)
   | solvePremise (t l : Nat)
   | edgeUnique (e₁ e₂ : Nat × Nat × Nat × Nat)
@@ -264,9 +262,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .producerAt F slot => (encFact registry F).map (.producerAt · slot.val)
   | .instanceEq s t => some (.instanceEq s.val t.val)
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
-  | .kdSource u s => (encPat Sig u).map (.kdSource · s.val)
-  | .kdChainStep t c u s => do
-      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChainStep x c.val y s.val)
   | .chainStep s k t l => some (.chainStep s.val k t.val l)
   | .nodeEq s t => some (.nodeEq s.val t.val)
   | .solvePremise t l => some (.solvePremise t.val l)
@@ -332,7 +327,6 @@ inductive ConstraintD where
   | isConst (t : PatD)
   | ruleAt (rule : Nat) (slot : Nat)
   | conclusionAt (F : FactD) (slot : Nat)
-  | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
   | edge (src k tgt l : Nat)
   | chain (src k tgt l : Nat)
@@ -348,8 +342,6 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
   | .ruleAt rule s => (registry.rules.findIdx? fun r => decide (r = rule)).map (.ruleAt · s.val)
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
-  | .kdChain t c u s => do
-      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChain x c.val y s.val)
   | .node s n => do
       let r ← registry.rules.findIdx? fun r => decide (r = n.rule)
       let ps ← encPatList Sig n.inst

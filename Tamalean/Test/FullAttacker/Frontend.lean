@@ -6,7 +6,7 @@ import Tamalean.Examples.Xor
 import Tamalean.Test.Spthy.SpthyReader
 import Tamalean.Test.Semantics.RenamingInvariance
 import Tamalean.Test.Reuse.Lemmas
-import Tamalean.Test.Checker.KdChains
+import Tamalean.Test.Checker.Chains
 
 /-!
 # The frontend states a model's lemmas against the full attacker
@@ -276,11 +276,11 @@ end Restated
 
 section RestatedChain
 
-open Tamalean.Test.Checker.KdChains.ChainOrigin
+open Tamalean.Test.Checker.Chains.ChainOrigin
 
 /-- **`chain_origin.spthy`'s `got_origin` restated over `K` is false**: the attacker hashes a name
 he knows and sends the hash alone.  The lemma on `KU` is proved against the registry's attacker
-(`Tamalean.Test.Checker.KdChains.ChainOrigin.got_origin`). -/
+(`Tamalean.Test.Checker.Chains.ChainOrigin.got_origin`). -/
 theorem got_origin_over_K_false :
     ¬ tamarinProperty
       All x #i. Got(h(x)) @ #i

@@ -393,7 +393,6 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
       | _ => []
   | .goal (.formula (.uninstantiated r)) | .normalForm (.unsplit r) | .normalForm (.unmerged r)
   | .normalForm (.unordered r) => [r]
-  | .goal (.attacker (.openChain t c u s)) => [.kdChainStep t c u s]
   | .goal (.attacker (.openChainAt s k t l)) => [.chainStep s k t l]
   | _ => []
 
@@ -705,8 +704,6 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
   | .ruleAt R s => s!"{R.name} at #{s.val}"
   | .termCondition c => toString c
-  | .kdChain t c u s =>
-      s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
   | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
   | .chain s k t l => s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
@@ -759,8 +756,6 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         #{s.val}: no step of the leaf concludes it, and no source case solved it"
     | .goal (.attacker (.inexact F s case)) => s!"{pr.fact F} at #{s.val} was solved by the \
         source case \"{case}\", which records no derivation"
-    | .goal (.attacker (.openChain t c u s)) => s!"{constraintText pr (.kdChain t c u s)} is not \
-        solved: no condition says yet when a chain is"
     | .goal (.attacker (.openChainAt s k t l)) => s!"{constraintText pr (.chain s k t l)} is \
         open: it has not ended, it was not unfolded, and it starts at no message variable"
     | .goal (.formula (.unopened φ)) => s!"{pr.formula φ} is not opened"
@@ -788,8 +783,6 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
         slots, and these two are identified through a third"
   | .normalForm (.kdOfVariable ..) => some "a known gap: no closer for a deconstruction chain \
       from a message variable (it waits for chain goals)"
-  | .goal (.attacker (.openChain ..)) => some "a known gap: the search does not unfold chains \
-      between two terms"
   | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: its depth \
       is at the bound, or the checker refuses the step"
   | .normalForm (.unmerged _) =>

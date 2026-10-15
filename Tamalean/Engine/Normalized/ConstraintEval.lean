@@ -33,17 +33,10 @@ Each constraint is decided as `Constraint.holds` states it:
   at the edge's index is the second's premise there, and the provider assignment says so;
 * **a chain by positions**, by a walk back from its end along the provider assignment
   (`pathB`): the end's provider is the chain's start, or the conclusion of a step of a
-  deconstruction rule whose `KD` premise the chain reaches in turn;
-* **a chain of deconstruction steps**, by one pass over the steps strictly between its two time
-  points (`chainReach`): the pass keeps the terms whose `KD` ends a chain from the start, and a
-  step of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
-  concludes.  The chain holds when the step at its first time point concludes the `KD` it starts
-  with, that time point is before the second, and its goal is among the terms reached.
+  deconstruction rule whose `KD` premise the chain reaches in turn.
 
 It is sound and not complete: a formula with a quantifier that `evalG` does not decide, other
-than the one above, is not found to hold.  Every other constraint is decided as it is stated; for
-a chain that is by construction (every step of a chain lies in the window the pass reads, and
-the pass follows every deconstruction step that continues one), and not proved.
+than the one above, is not found to hold.  Every other constraint is decided as it is stated.
 
 The valuations a construction returns are data (`Realization`): the values of the context's
 metavariables, the time points of its slots and the provider of each premise of the trace, as
@@ -105,32 +98,7 @@ def formulaB (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (iv : T
       | some true => true
       | _ => false
 
-/-! ## Chains -/
-
-/-- **The terms a chain reaches** over the rule instances `steps`, in order: `reach` holds the
-terms whose `KD` ends a chain of deconstruction steps from the chain's start, and an instance
-of a deconstruction rule that reads the `KD` of one of them adds the term whose `KD` it
-concludes. -/
-def chainReach (T : GTheory Sig) :
-    List (GLawfulProtocolRule Sig × Sig.TermValuation) → List Sig.GTerm → List Sig.GTerm
-  | [], reach => reach
-  | p :: steps, reach =>
-      chainReach T steps
-        (match DeconstructionFirst.destruction? p.1.rule with
-          | some (c, _, ρ) =>
-              if reach.contains (T.normTerm (c.eval p.2)) then T.normTerm (ρ.eval p.2) :: reach
-              else reach
-          | none => reach)
-
-/-- **A chain, decided on a witness**: the step at the time point `i` concludes `KD start`, `i`
-is before `j`, and `goal` is among the terms the chain reaches over the steps strictly between
-the two (`chainReach`). -/
-def chainB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (start : Sig.GTerm) (i : Nat)
-    (goal : Sig.GTerm) (j : Nat) : Bool :=
-  stepB registry w i (fun r ρ => (conclusionsOf registry.theory r ρ).contains (.KD start)) &&
-    decide (i < j) &&
-    (chainReach registry.theory (((instances registry w).take j).drop (i + 1)) [start]).contains
-      goal
+/-! ## Edges and chains -/
 
 /-- **An edge, decided on a witness** under the provider assignment `π`: the time point `i` is
 before `j`, `π` names conclusion `k` of the step at `i` as the provider of premise `l` of the step
@@ -197,8 +165,6 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .ruleAt rule s => stepB registry w (iv s) fun r _ => decide (r = rule)
   | .conclusionAt F s => stepB registry w (iv s) fun r ρ =>
       (conclusionsOf registry.theory r ρ).contains (F.evalT registry.theory tv)
-  | .kdChain t c u s =>
-      chainB registry w (t.evalT registry.theory tv) (iv c) (u.evalT registry.theory tv) (iv s)
   | .node s n => stepB registry w (iv s) fun r ρ =>
       decide (r = n.rule) && n.rule.rule.params.all fun x =>
         decide (registry.theory.normTerm (ρ x) = registry.theory.normTerm ((n.σ x).eval tv))
