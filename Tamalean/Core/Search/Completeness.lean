@@ -460,10 +460,17 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   actionsObserved : ∀ ctx, Reached registry refs D ctx₀ ctx → ActionsObserved registry ctx
   /-- TODO (completeness gap): **every universal is one the check decides**
   (`GuardedUniversals`).  Decompositions, openings and instances add parts and instances of the
-  context's formulas, which keep their guards; the one universal a reduction makes up is the
-  statement that no step lies between two slots (`kuFact`).  A lemma that mentions `KU` is
-  outside the scope (`SeedScope.guarded`).  No model is known where it fails.  Discharged by
-  one lemma per checker, from the seed. -/
+  context's formulas, every one capture-checked, which keep their guards; a rewriting keeps the
+  metavariables of a pattern; the one universal a reduction makes up is the statement that no
+  step lies between two slots (`kuFact`).  As stated it fails for `Reached`, which takes a
+  reduction from any supply: `kuFact t j` from a supply whose next slot is `#j - 1` adds
+  `∀#j. ¬(#j < #j) ∨ ¬(#j < #p)`, its bound slot the context's `#j`, which is no adjacency
+  (`SolvedForm.isAdjacency` asks the two slots to differ from the bound one) and has no guard.
+  A plan and the search take every reduction from a supply above the context's ceilings, where
+  the bound slot is new.  A lemma that mentions `KU` is outside the scope
+  (`SeedScope.guarded`).  Discharged by `Reached` asking for such a supply, and one lemma per
+  checker, from the seed: an instance under a capture-free substitution, and a rewriting that
+  keeps the metavariables of the pattern, keep what the guards read of the bound variables. -/
   guardedUniversals : ∀ ctx, Reached registry refs D ctx₀ ctx → GuardedUniversals ctx
   /-- TODO (completeness gap): **every edge joins two facts equal modulo the theory**
   (`EdgesJoin`).  `solvePremise` adds an edge with the equations its unification of the two
