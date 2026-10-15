@@ -2424,8 +2424,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
         (tableApplies := fun t s =>
           (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
   let main :=
-    consumesMoves registry ctx next
-    ++ origins
+    origins
     ++ freshKU
     -- under a carrier with equations the leaf closers substitute equations themselves, so a
     -- renaming copy of a fact would only be chased again; so would one along the two names of a
