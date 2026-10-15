@@ -486,9 +486,6 @@ private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
 
 private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
-  | .consumes A L off => do
-      return mkAppN (mkConst ``Reduction.consumes)
-        #[sc.sig, ← actE sc A, ← factE sc L, natE off]
   | .actionOrigin A => do
       return mkAppN (mkConst ``Reduction.actionOrigin) #[sc.sig, ← actE sc A]
   | .freshUnique n => do

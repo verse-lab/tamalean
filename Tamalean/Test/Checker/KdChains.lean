@@ -485,19 +485,19 @@ example : ∀ ctx ∈ [constStep, constStepDefined],
 * his own fresh name: `Sec` takes it too (`freshUnique`). -/
 def secretPlan : Plan S :=
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))) [
-  .reduce (.consumes (.K (mv 0)) (.KU (mv 0)) 1) [
+  .reduce (.solveAction ⟨2⟩ (.K (mv 0))) [
   .reduce (.actionOrigin (.ProtoAction .Secret [mv 0])) [
   .reduce (.producer (.KU (mv 0))) [
     -- `coerce`
-    .reduce (.kdSource (mv 0) ⟨4⟩) [
+    .reduce (.kdSource (mv 0) ⟨5⟩) [
     .reduce (.producer (.Out (mv 1))) [
       -- `Setup`
-      .reduce (.kdChainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩) [
+      .reduce (.kdChainStep (mv 1) ⟨6⟩ (mv 0) ⟨5⟩) [
       .reduce (.splitEq ⟨1⟩ ⟨0⟩) [
       .reduce (.freshUnique (mv 0)) []]],
       -- `Wrap`
-      .reduce (.kdChainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩) [
-      .reduce (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) [
+      .reduce (.kdChainStep (mv 1) ⟨6⟩ (mv 0) ⟨5⟩) [
+      .reduce (.kdBeforeKu (mv 2) ⟨10⟩ ⟨9⟩) [
       .close .contra]]]],
     -- `pub`
     .close .contra,
@@ -519,7 +519,7 @@ example : Lemmas.secret := by
 
 /-- The plan's shape: fourteen nodes, two of them chain steps. -/
 example : Search.planRender secretPlan =
-    "openExistsAction → consumes → actionOrigin → producer [kdSource → producer [kdChainStep → \
+    "openExistsAction → solveAction → actionOrigin → producer [kdSource → producer [kdChainStep → \
       splitEq → freshUnique [] | kdChainStep → kdBeforeKu → •] | • | freshUnique []]" := by
   decide +kernel
 
@@ -530,8 +530,9 @@ positions (`Test/Checker/Chains.lean`, where `certify` proves `secret`).  From t
 plan has there, after the chain's step, its move is the plan's: the step
 concludes `KD(?2)`, of the message variable `Wrap` received, whose sending step and `KU` action
 `Wrap`'s node has had since it was added (the exploitation of its premises, as in Tamarin), and
-the search orders the chain's step before that logging (`kdBeforeKu`): the first move it
-accepts, taken alone and without fuel, and the leaf closes.  Tamarin's simplifier orders the
+the search orders the chain's step before that logging (`kdBeforeKu`), taken alone and without
+fuel, and the leaf closes; before it, the search merges the two loggings of `KU(?0)`, the sending
+step's of the secret and the `coerce`'s (`kuUnique`), also free.  Tamarin's simplifier orders the
 node of `d_0_sdec` before that action as soon as the chain is extended:
 `by contradiction /* cyclic */`. -/
 
@@ -555,22 +556,22 @@ private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
 /-- The context of the branch of `Wrap`, after the chain's step: the plan's path to it. -/
 private def wrapBranch : Ctx S :=
   ([(.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩))), 0),
-    (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
-    (.producer (.KU (mv 0)), 0), (.kdSource (mv 0) ⟨4⟩, 0), (.producer (.Out (mv 1)), 1),
-    (.kdChainStep (mv 1) ⟨5⟩ (mv 0) ⟨4⟩, 0)] : List (Reduction S × Nat)).foldl
+    (.solveAction ⟨2⟩ (.K (mv 0)), 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
+    (.producer (.KU (mv 0)), 0), (.kdSource (mv 0) ⟨5⟩, 0), (.producer (.Out (mv 1)), 1),
+    (.kdChainStep (mv 1) ⟨6⟩ (mv 0) ⟨5⟩, 0)] : List (Reduction S × Nat)).foldl
     (fun ctx rk => caseOf ctx rk.1 rk.2) seed
 
 -- the chain's step: `Wrap` sent `senc(?2, ?3)`, which is what the message received, `?1`, is
 -- after the definitions, so the parameters of `kd_sdec` are bound to `?2` and `?3`, with no
 -- equation, and the step concludes `KD(?2)`
 #guard wrapBranch.contains (Constraint.eqTerm (sencP (mv 2) (mv 3)) (mv 1))
-#guard wrapBranch.contains (.node ⟨9⟩ ⟨kdSdec, [mv 2, mv 3]⟩)
-#guard wrapBranch.contains (.conclusionAt (.KD (mv 2)) ⟨9⟩)
-#guard wrapBranch.expand.contains (.factInState (.In (mv 2)) ⟨6⟩)
--- `Wrap`'s premise `In(?2)`: the sending step at `#7`, its edge, and the `KU(?2)` logged at `#8`
-#guard wrapBranch.contains (.node ⟨7⟩ ⟨AttackerRules.isend S, [mv 2]⟩)
-#guard wrapBranch.contains (.edge ⟨7⟩ 0 ⟨6⟩ 0)
-#guard wrapBranch.contains (Constraint.observed (.KU (mv 2)) ⟨8⟩)
+#guard wrapBranch.contains (.node ⟨10⟩ ⟨kdSdec, [mv 2, mv 3]⟩)
+#guard wrapBranch.contains (.conclusionAt (.KD (mv 2)) ⟨10⟩)
+#guard wrapBranch.expand.contains (.factInState (.In (mv 2)) ⟨7⟩)
+-- `Wrap`'s premise `In(?2)`: the sending step at `#8`, its edge, and the `KU(?2)` logged at `#9`
+#guard wrapBranch.contains (.node ⟨8⟩ ⟨AttackerRules.isend S, [mv 2]⟩)
+#guard wrapBranch.contains (.edge ⟨8⟩ 0 ⟨7⟩ 0)
+#guard wrapBranch.contains (Constraint.observed (.KU (mv 2)) ⟨9⟩)
 
 /-- **The search takes `r` at `ctx`**: the first move it accepts there is of `r`'s kind and has
 `r`'s one case, and it costs no fuel. -/
@@ -582,14 +583,19 @@ private def searchTakes (ctx : Ctx S) (r : Reduction S) : Bool :=
         ({} : Search.Memo S).freeStep registry ctx r'
   | _, _ => false
 
-private def ordered : Ctx S := caseOf wrapBranch (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) 0
+/-- The branch after the merge of the two loggings of `KU(?0)`: the one the sending step's
+premise had at `#3`, and the `coerce`'s at `#5`. -/
+private def merged : Ctx S := caseOf wrapBranch (.kuUnique (mv 0) ⟨3⟩ ⟨5⟩) 0
 
-#guard searchTakes wrapBranch (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩)
+private def ordered : Ctx S := caseOf merged (.kdBeforeKu (mv 2) ⟨10⟩ ⟨9⟩) 0
 
--- The ordering closes the leaf, for the search and for the kernel: the logging at `#8` is
--- before the sending step at `#7`, which is before `Wrap` at `#6` (the edge between them, read
--- through the expansion), before the reception at `#5`, before the chain's step at `#9`, which
--- is now before `#8`.
+#guard searchTakes wrapBranch (.kuUnique (mv 0) ⟨3⟩ ⟨5⟩)
+#guard searchTakes merged (.kdBeforeKu (mv 2) ⟨10⟩ ⟨9⟩)
+
+-- The ordering closes the leaf, for the search and for the kernel: the logging at `#9` is
+-- before the sending step at `#8`, which is before `Wrap` at `#7` (the edge between them, read
+-- through the expansion), before the reception at `#6`, before the chain's step at `#10`, which
+-- is now before `#9`.
 #guard !Search.leafCloses registry wrapBranch
 #guard Search.leafCloses registry ordered
 example : cyclicOrder ordered.expand = true := by decide +kernel
@@ -732,44 +738,44 @@ def secretPlan : Plan S :=
   .reduce (.decomposeFormula (.and (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))
     (.allT ⟨1⟩ (.atom false (.action (.ProtoAction .Reveal [mv 0]) ⟨1⟩))))) [
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))) [
-  .reduce (.consumes (.K (mv 1)) (.KU (mv 1)) 2) [
+  .reduce (.solveAction ⟨2⟩ (.K (mv 1))) [
   .reduce (.actionOrigin (.ProtoAction .Secret [mv 0, mv 1])) [
   .reduce (.producer (.ProtoFact .Pk [mv 0, mv 4])) [
   .reduce (.producer (.KU (mv 1))) [
     -- `coerce`
-    .reduce (.kdSource (mv 1) ⟨6⟩) [
+    .reduce (.kdSource (mv 1) ⟨7⟩) [
     .reduce (.producer (.Out (mv 6))) [
       -- `Register`
-      .reduce (.kdChainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [],
+      .reduce (.kdChainStep (mv 6) ⟨8⟩ (mv 1) ⟨7⟩) [],
       -- `Reveal`
       .reduce (.producer (.ProtoFact .Ltk [mv 7, mv 6])) [
-      .reduce (.kdChainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [
+      .reduce (.kdChainStep (mv 6) ⟨8⟩ (mv 1) ⟨7⟩) [
       .reduce (.splitEq ⟨6⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) []]]],
       -- `Send`
-      .reduce (.kdChainStep (mv 6) ⟨7⟩ (mv 1) ⟨6⟩) [
-      .reduce (.kdChainStep (mv 7) ⟨10⟩ (mv 1) ⟨6⟩) [
+      .reduce (.kdChainStep (mv 6) ⟨8⟩ (mv 1) ⟨7⟩) [
+      .reduce (.kdChainStep (mv 7) ⟨11⟩ (mv 1) ⟨7⟩) [
       .reduce (.splitEq ⟨7⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) [
-      .reduce (.instanceEq ⟨0⟩ ⟨8⟩) [
+      .reduce (.instanceEq ⟨0⟩ ⟨9⟩) [
       .reduce (.decomposeTermEq (mv 4) (mv 9)) [
       .reduce (.rewriteFact (.KU (mv 11)) (mv 11) (mv 5)) [
       .reduce (.producer (.KU (mv 5))) [
         -- `coerce`
-        .reduce (.kdSource (mv 5) ⟨14⟩) [
+        .reduce (.kdSource (mv 5) ⟨15⟩) [
         .reduce (.producer (.Out (mv 12))) [
           -- `Register`
-          .reduce (.kdChainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [],
+          .reduce (.kdChainStep (mv 12) ⟨16⟩ (mv 5) ⟨15⟩) [],
           -- `Reveal`
           .reduce (.producer (.ProtoFact .Ltk [mv 13, mv 12])) [
-          .reduce (.kdChainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [
+          .reduce (.kdChainStep (mv 12) ⟨16⟩ (mv 5) ⟨15⟩) [
           .reduce (.splitEq ⟨12⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) [
-          .reduce (.instanceEq ⟨4⟩ ⟨17⟩) [
+          .reduce (.instanceEq ⟨5⟩ ⟨18⟩) [
           .close .contra]]]]],
           -- `Send`
-          .reduce (.kdChainStep (mv 12) ⟨15⟩ (mv 5) ⟨14⟩) [
-          .reduce (.kdChainStep (mv 13) ⟨18⟩ (mv 5) ⟨14⟩) [
+          .reduce (.kdChainStep (mv 12) ⟨16⟩ (mv 5) ⟨15⟩) [
+          .reduce (.kdChainStep (mv 13) ⟨19⟩ (mv 5) ⟨15⟩) [
           .reduce (.splitEq ⟨13⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) []]]]]],
         -- `pub`

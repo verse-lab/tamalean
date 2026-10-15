@@ -31,14 +31,14 @@ private def obsAB : GActionPattern protocolSig := .ProtoAction .Register [mv 0, 
 private def obsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, mv 3, mv 4]
 
 -- The register-collision lemma, built interactively.  This is `registerPlan`
--- (consumes ×2 → freshUnique → contra) applied step by step.
+-- (solveAction ×2 → freshUnique → contra) applied step by step.
 theorem register_fresh_unique_interactive :
     tamarinProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
-  rstep (.consumes obsAB (.Fr (mv 4)) 5)
-  rstep (.consumes obsCD (.Fr (mv 4)) 7)
+  rstep (.solveAction ⟨0⟩ obsAB)
+  rstep (.solveAction ⟨1⟩ obsCD)
   rstep (.freshUnique (mv 4))
   -- the search judges `freshUnique`'s only case closed, so the step closes it in Lean's context
 
@@ -97,7 +97,7 @@ theorem running_implies_fresh_named :
   -- the only emitter, `i1Send`, logs the `Fresh` witness: the step closes its case in Lean's
   -- context at once
 
-/-- The collision lemma with the named collider: the two `consumes` steps still
+/-- The collision lemma with the named collider: the two `solveAction` steps still
 name their patterns (they introduce facts, so there is nothing in the context
 to select yet), then `collide 4` is `freshUnique` on the shared nonce `?4`. -/
 theorem register_fresh_unique_named :
@@ -105,8 +105,8 @@ theorem register_fresh_unique_named :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
-  rstep (.consumes obsAB (.Fr (mv 4)) 5)
-  rstep (.consumes obsCD (.Fr (mv 4)) 7)
+  rstep (.solveAction ⟨0⟩ obsAB)
+  rstep (.solveAction ⟨1⟩ obsCD)
   collide 4
 
 /-- **Regression**: a step tactic applied in a multi-goal state (no `·` focus)
@@ -120,7 +120,7 @@ theorem unfocused_step_keeps_siblings : nonceSecrecyProperty := by
   refute_enter
   chase
   chase
-  chase
+  origin K
   origin Secret     -- two goals: b2Send | a2Receive
   chase St_R_1      -- unfocused step on the first
   all_goals certify_leaf -- closes both only if the sibling is still there

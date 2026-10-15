@@ -93,39 +93,37 @@ error: certify: the raw-chase bound withholds KU(xor(xor(xor(xor(xor(xor(~?0, ~?
   consumed by d_xor_0 at #41, which feeds coerce at #33, which feeds d_xor_0 at #29, which feeds coerce at #21, which feeds d_xor_0 at #17, which feeds coerce at #9, which feeds isend at #2
   the leaf is not solved: attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #41: no step of the leaf concludes it, and no source case solved it
 attack extraction: no trace could be built from this leaf: the step at #33 (coerce): KD(xor(xor(xor(xor(~0, ~7), ~13), pair(~5, ~6)), pair(~11, ~12))) is not explained: no source case of the leaf derives it (and none of the other 7 open leaves gives one)
-path from the goal (32 steps):
+path from the goal (30 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
-  2. K(~?0) consumes KU(~?0) from the state → KU(~?0) at #2
-  3. Secret(~?0) consumes Fr(~?0) from the state
-  4. `origin K` — the step that emitted K(~?0) → isend at #2
-  5. `origin Secret` — the step that emitted Secret(~?0) → R at #0
-  6. `chase KU 1` — case-split the sources of KU(~?0) → case 1 of 6: coerce at #9
-  7. KU(~?0) logged at #3 and #9: one step, #3 = #9 → #3 = #9
-  8. `chase KD` — case-split the sources of KD(~?0) → irecv at #10
-  9. `chase Out` — case-split the sources of Out(xor(pair(~?5, ~?6), ~?7)) → case 1 of 2: R at #11
-  10. substitute xor(pair(~?5, ~?6), ~?7) for ?4, which the context defines so
-  11. the chain (#10, 0) ~~> (#9, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #17
-  12. the chain (#17, 0) ~~> (#9, 0) ends there, or takes a deconstruction step → case 1 of 5
-  13. solve xor(xor(pair(~?5, ~?6), ~?7), xor(xor(~?0, ~?7), pair(~?5, ~?6))) = ~?0 for ?9: ?9 = xor(xor(~?0, ~?7), pair(~?5, ~?6))
-  14. substitute xor(xor(~?0, ~?7), pair(~?5, ~?6)) for ?9, which the context defines so
-  15. `chase KU 1` — case-split the sources of KU(xor(xor(~?0, ~?7), pair(~?5, ~?6))) → case 1 of 6: coerce at #21
-  16. KU(xor(xor(~?0, ~?7), pair(~?5, ~?6))) logged at #20 and #21: one step, #20 = #21 → #20 = #21
-  17. `chase KD 1` — case-split the sources of KD(xor(xor(~?0, ~?7), pair(~?5, ~?6))) → irecv at #22
-  18. `chase Out 1` — case-split the sources of Out(xor(pair(~?11, ~?12), ~?13)) → case 1 of 2: R at #23
-  19. substitute xor(pair(~?11, ~?12), ~?13) for ?10, which the context defines so
-  20. the chain (#22, 0) ~~> (#21, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #29
-  21. the chain (#29, 0) ~~> (#21, 0) ends there, or takes a deconstruction step → case 1 of 5
-  22. solve xor(xor(pair(~?11, ~?12), ~?13), xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) for ?15: ?15 = xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))
-  23. substitute xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?15, which the context defines so
-  24. `chase KU 1` — case-split the sources of KU(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) → case 1 of 6: coerce at #33
-  25. KU(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) logged at #32 and #33: one step, #32 = #33 → #32 = #33
-  26. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) → irecv at #34
-  27. `chase Out 1` — case-split the sources of Out(xor(pair(~?17, ~?18), ~?19)) → case 1 of 2: R at #35
-  28. substitute xor(pair(~?17, ~?18), ~?19) for ?16, which the context defines so
-  29. the chain (#34, 0) ~~> (#33, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #41
-  30. the chain (#41, 0) ~~> (#33, 0) ends there, or takes a deconstruction step → case 1 of 5
-  31. solve xor(xor(pair(~?17, ~?18), ~?19), xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))) = xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?21: ?21 = xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))
-  32. substitute xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)) for ?21, which the context defines so
+  2. `origin K` — the step that emitted K(~?0) → isend at #2
+  3. `origin Secret` — the step that emitted Secret(~?0) → R at #0
+  4. `chase KU` — case-split the sources of KU(~?0) → case 1 of 6: coerce at #9
+  5. KU(~?0) logged at #3 and #9: one step, #3 = #9 → #3 = #9
+  6. `chase KD` — case-split the sources of KD(~?0) → irecv at #10
+  7. `chase Out` — case-split the sources of Out(xor(pair(~?5, ~?6), ~?7)) → case 1 of 2: R at #11
+  8. substitute xor(pair(~?5, ~?6), ~?7) for ?4, which the context defines so
+  9. the chain (#10, 0) ~~> (#9, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #17
+  10. the chain (#17, 0) ~~> (#9, 0) ends there, or takes a deconstruction step → case 1 of 5
+  11. solve xor(xor(pair(~?5, ~?6), ~?7), xor(xor(~?0, ~?7), pair(~?5, ~?6))) = ~?0 for ?9: ?9 = xor(xor(~?0, ~?7), pair(~?5, ~?6))
+  12. substitute xor(xor(~?0, ~?7), pair(~?5, ~?6)) for ?9, which the context defines so
+  13. `chase KU 1` — case-split the sources of KU(xor(xor(~?0, ~?7), pair(~?5, ~?6))) → case 1 of 6: coerce at #21
+  14. KU(xor(xor(~?0, ~?7), pair(~?5, ~?6))) logged at #20 and #21: one step, #20 = #21 → #20 = #21
+  15. `chase KD 1` — case-split the sources of KD(xor(xor(~?0, ~?7), pair(~?5, ~?6))) → irecv at #22
+  16. `chase Out 1` — case-split the sources of Out(xor(pair(~?11, ~?12), ~?13)) → case 1 of 2: R at #23
+  17. substitute xor(pair(~?11, ~?12), ~?13) for ?10, which the context defines so
+  18. the chain (#22, 0) ~~> (#21, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #29
+  19. the chain (#29, 0) ~~> (#21, 0) ends there, or takes a deconstruction step → case 1 of 5
+  20. solve xor(xor(pair(~?11, ~?12), ~?13), xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) for ?15: ?15 = xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))
+  21. substitute xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?15, which the context defines so
+  22. `chase KU 1` — case-split the sources of KU(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) → case 1 of 6: coerce at #33
+  23. KU(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) logged at #32 and #33: one step, #32 = #33 → #32 = #33
+  24. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))) → irecv at #34
+  25. `chase Out 1` — case-split the sources of Out(xor(pair(~?17, ~?18), ~?19)) → case 1 of 2: R at #35
+  26. substitute xor(pair(~?17, ~?18), ~?19) for ?16, which the context defines so
+  27. the chain (#34, 0) ~~> (#33, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #41
+  28. the chain (#41, 0) ~~> (#33, 0) ends there, or takes a deconstruction step → case 1 of 5
+  29. solve xor(xor(pair(~?17, ~?18), ~?19), xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))) = xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?21: ?21 = xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))
+  30. substitute xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)) for ?21, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #4  fr
@@ -225,7 +223,7 @@ constraints: (#41, 0) ~~> (#33, 0); (#34, 0) ~~> (#33, 0); (#29, 0) ~~> (#21, 0)
   - the leaf is not solved, and the search does not propose the move the checker accepts for the condition it fails: `chase KD 1` — case-split the sources of KD(pair(?24, ?25)) at #49
   - the leaf is not solved, and the search does not propose the move the checker accepts for the condition it fails: `chase KD 1` — case-split the sources of KD(pair(?24, ?25)) at #49
   - the chain-depth bound withholds the chain (#49, 0) ~~> (#33, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?3 = ~?11
+  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?2 = ~?3
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
@@ -239,28 +237,27 @@ example : XorPairGap.secret_s := by
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (21 steps):
+path from the goal (20 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
-  2. K(~?2) consumes KU(~?2) from the state → KU(~?2) at #2
-  3. `origin K` — the step that emitted K(~?2) → isend at #2
-  4. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
-  5. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → r1Receive at #4
-  6. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
-  7. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
-  8. `chase KU 1` — case-split the sources of KU(senc(pair($1, ~?2), ~?6)) → case 1 of 2: Out(senc(pair($1, ~?2), ~?6)) at #13
-  9. `chase Out` — case-split the sources of Out(senc(pair($1, ~?2), ~?6)) → case 2 of 2: i1Send at #14
-  10. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #18
-  11. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #20
-  12. `collide 6` — the two consumers of Fr(~?6) coincide → #11 = #20
-  13. #20 and #11 are one step: Psk($?7, $?9, ~?6) = Psk($?1, $?0, ~?6)
-  14. the edges #21.0 → #20.0 and #12.0 → #11.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #12 = #21
-  15. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #22, KU(~?6) at #23
-  16. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #24
-  17. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #25
-  18. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #26
-  19. `collide 6` — the two consumers of Fr(~?6) coincide
-  20. #26 and #20 are one step: Psk($?10, $?11, ~?6) = Psk($?7, $?9, ~?6)
-  21. the edges #27.0 → #26.0 and #21.0 → #20.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #21 = #27
+  2. `origin K` — the step that emitted K(~?2) → isend at #2
+  3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
+  4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → r1Receive at #4
+  5. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
+  6. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
+  7. `chase KU 1` — case-split the sources of KU(senc(pair($1, ~?2), ~?6)) → case 1 of 2: Out(senc(pair($1, ~?2), ~?6)) at #13
+  8. `chase Out` — case-split the sources of Out(senc(pair($1, ~?2), ~?6)) → case 2 of 2: i1Send at #14
+  9. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #18
+  10. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #20
+  11. `collide 6` — the two consumers of Fr(~?6) coincide → #11 = #20
+  12. #20 and #11 are one step: Psk($?7, $?9, ~?6) = Psk($?1, $?0, ~?6)
+  13. the edges #21.0 → #20.0 and #12.0 → #11.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #12 = #21
+  14. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #22, KU(~?6) at #23
+  15. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #24
+  16. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #25
+  17. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #26
+  18. `collide 6` — the two consumers of Fr(~?6) coincide
+  19. #26 and #20 are one step: Psk($?10, $?11, ~?6) = Psk($?7, $?9, ~?6)
+  20. the edges #27.0 → #26.0 and #21.0 → #20.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #21 = #27
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #3  KU(~?2)
@@ -478,21 +475,19 @@ tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 error: certify: the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
   the leaf is not solved: attacker facts: the chain from conclusion 0 at #22 to premise 0 at #7 is open: it has not ended, it was not unfolded, and it starts at no message variable
 attack extraction: no trace could be built from this leaf: the step at #7 (coerce): KD(~0) is not explained: no source case of the leaf derives it (and none of the other 7 open leaves gives one)
-path from the goal (14 steps):
+path from the goal (12 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
-  2. K(~?0) consumes KU(~?0) from the state → KU(~?0) at #2
-  3. Secret(~?0) consumes Fr(~?0) from the state
-  4. `origin K` — the step that emitted K(~?0) → isend at #2
-  5. `origin Secret` — the step that emitted Secret(~?0) → Share at #0
-  6. `chase KU 1` — case-split the sources of KU(~?0) → case 1 of 9: coerce at #7
-  7. KU(~?0) logged at #3 and #7: one step, #3 = #7 → #3 = #7
-  8. `chase KD` — case-split the sources of KD(~?0) → irecv at #8
-  9. `chase Out` — case-split the sources of Out(pair(exp($g, ~?4), mult(~?4, ~?5))) → Share at #9
-  10. substitute pair(exp($g, ~?4), mult(~?4, ~?5)) for ?3, which the context defines so
-  11. the chain (#8, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #13
-  12. the chain (#13, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #14
-  13. the chain (#14, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #18
-  14. the chain (#18, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #22
+  2. `origin K` — the step that emitted K(~?0) → isend at #2
+  3. `origin Secret` — the step that emitted Secret(~?0) → Share at #0
+  4. `chase KU` — case-split the sources of KU(~?0) → case 1 of 9: coerce at #7
+  5. KU(~?0) logged at #3 and #7: one step, #3 = #7 → #3 = #7
+  6. `chase KD` — case-split the sources of KD(~?0) → irecv at #8
+  7. `chase Out` — case-split the sources of Out(pair(exp($g, ~?4), mult(~?4, ~?5))) → Share at #9
+  8. substitute pair(exp($g, ~?4), mult(~?4, ~?5)) for ?3, which the context defines so
+  9. the chain (#8, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 2 of 8: kd_fst at #13
+  10. the chain (#13, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #14
+  11. the chain (#14, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #18
+  12. the chain (#18, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 4 of 8: d_exp_0 at #22
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #4  fr
@@ -551,7 +546,7 @@ constraints: (#22, 0) ~~> (#7, 0); (#18, 0) ~~> (#7, 0); (#14, 0) ~~> (#7, 0); (
   - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
   - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
   - the chain-depth bound withholds the chain (#22, 0) ~~> (#7, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
-  - out of fuel: this path used up its fuel; the search's next move there: split exp($g, ~?13) = exp(~?0, ~?13) on the ways to identify its nonces
+  - the chain-depth bound withholds the chain (#35, 0) ~~> (#20, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
   - the chain-depth bound withholds the chain (#35, 0) ~~> (#20, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
   - the chain-depth bound withholds the chain (#35, 0) ~~> (#20, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)
   - the chain-depth bound withholds the chain (#35, 0) ~~> (#20, 0): the chains toward its end took 3 steps of the theory's deconstruction rules (chainDepthBound = 3)

@@ -689,7 +689,7 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
 
 /-- The move, at the context `ctx`, works on what an instance led to. -/
 def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
-  | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ | .solveAction _ A =>
+  | .actionOrigin A | .actionOriginAt A _ | .solveAction _ A =>
       memo.derivedObs A
   | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
   | .solvePremise t l =>
@@ -1795,20 +1795,6 @@ def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supp
     (findChainCollision registry A A off 8).map fun (mval, idxs) =>
       .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off
 
-/-- `consumes A L off` for each action observed at a slot with no step yet and each premise of a
-registry rule whose action matches it; premises with hidden parameters are freshened past `off`,
-which is at least the supply `next` of the context, as the checker asks.  At a slot with a step,
-the step's node has its premises. -/
-def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) :
-    List (Reduction Sig) :=
-  let rc := readCtx ctx
-  ((observedList rc).filter fun (_, s) => !hasRuleAt rc s).flatMap fun (A, _) =>
-    let off := max (metaCeil A.metas) next.term
-    registry.rules.flatMap fun lr =>
-      (lr.rule.actions.filterMap fun ap => matchActionPat ap A []).flatMap fun σ =>
-        lr.rule.premises.map fun fp =>
-          .consumes A (fp.subst (σ.toSubstOffset off)) off
-
 /-- The origin move `r` (`solveAction s A`) for the observation `A` at `s`, unless the step at
 `s` is known: a rule identity at `s` (the gate doubles as the anti-loop guard), or, for `KU t`,
 the reachable `KU t` its sources are chased through.  A `KU` the criteria settle otherwise
@@ -2359,7 +2345,7 @@ The order:
 * the chain goals first (`chainMoves`), as Tamarin ranks them;
 * then formula moves: Tamarin's simplifier splits conjunctions and opens existentials at once,
   and ranks a disjunction right after the chain goals;
-* then the goal's own constraints: the action goals (`consumes`, the origins), a `KU` of a fresh
+* then the goal's own constraints: the action goals (their origins), a `KU` of a fresh
   value among them (`kuDiscipline`), then the premises (`producer`);
 * then the other origins on `KU`;
 * then the moves on what instances added;
@@ -3807,7 +3793,6 @@ end
 /-- One-word tag per reduction, for compact plan rendering. -/
 def reductionTag : Reduction Sig → String
   | .producer _ => "producer"
-  | .consumes _ _ _ => "consumes"
   | .actionOrigin _ => "actionOrigin"
   | .freshUnique _ => "freshUnique"
   | .openExistsAction _ => "openExistsAction"
@@ -3978,7 +3963,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
     | _ => m
   fun r => match r with
   | .producer F => .producer (rf F)
-  | .consumes A L off => .consumes (ra A) (rf L) off
   | .actionOrigin A => .actionOrigin (ra A)
   | .freshUnique n => .freshUnique (rp n)
   | .openExistsAction φ => .openExistsAction (rφ φ)

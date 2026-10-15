@@ -76,7 +76,7 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   refute_enter
   chase        -- decompose `K(s) ∧ no-escape`
   chase        -- open the knowledge witness `∃j. K(s)@j`
-  chase        -- the `K` observation consumed `KU(s)`
+  origin K     -- the `K` observation was sent: `isend` took `KU(s)`
   origin Secret -- who emitted `Secret`?  b2Send | a2Receive
   · -- responder (`b2Send`)
     chase St_R_1  -- its state came from `r1Receive`

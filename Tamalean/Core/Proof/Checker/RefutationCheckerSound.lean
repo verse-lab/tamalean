@@ -367,7 +367,7 @@ rules pins (`GStep.normValuation_destructorFree`; `CollapseCounterexample` shows
 valuation genuinely fails).  The carrier law `hfun` is the one hypothesis the `_along`
 forms take; the plain forms are their instances at the default `argwise`, the carrier's
 own, where the law is its `argwise_sound` field (`GTheory.argwiseFuncs_self`) — those are
-what the reduction checker's `consumes`/`freshUnique`/`chainUnique` arms consume.
+what the reduction checker's `chainUnique` arm consumes.
 
 These belong beside `actionConsumesScan` in `ConsumeBridge.lean` but cannot live
 there: `actionGate_source_along`/`_query_along` (just above) are downstream of that file. -/
@@ -486,38 +486,6 @@ theorem actionConsumesFactCS_sound (registry : GRuleRegistry Sig) {A : GActionPa
       ∈ filterLinear (dt[i]'hobs.1).premise :=
   actionConsumesFactCS_sound_along registry registry.theory.argwiseFuncs_self hoff hlin hchk
     htr qv hobs
-
-/-- **Action→premise→state bridge, modulo the theory.**  The theory-aware counterpart of
-`actionConsumes_state`: observing `A @ i` puts the consumed fact — at the extended
-*normalized* valuation — in the state reached by the first `i` steps.  No linearity
-needed, so it covers persistent facts (`KU`/`KD`) too. -/
-theorem actionConsumes_stateCS_along (registry : GRuleRegistry Sig)
-    {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
-    {A : GActionPattern Sig}
-    {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off)
-    (hchk : actionConsumesFactCheckCS registry A L off argwise = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
-    {i : Nat} (hobs : dt.actionAtIdx (A.evalT registry.theory qv) i) :
-    ∃ s₀, GSteps registry initialState (dt.take i) s₀ ∧
-      L.evalT registry.theory
-          (freshVal off (fun m => registry.theory.normTerm (qv m))
-            (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
-        ∈ s₀ := by
-  obtain ⟨_, _, _, _, s₀, hpre, hprem⟩ := actionAtIdx_origin htr hobs
-  exact ⟨s₀, hpre, hprem _ (actionConsumes_premiseCS_along registry hfun hoff hchk htr qv hobs)⟩
-
-/-- `actionConsumes_stateCS_along` at the default `argwise`. -/
-theorem actionConsumes_stateCS (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
-    {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off)
-    (hchk : actionConsumesFactCheckCS registry A L off = true)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (qv : Sig.TermValuation)
-    {i : Nat} (hobs : dt.actionAtIdx (A.evalT registry.theory qv) i) :
-    ∃ s₀, GSteps registry initialState (dt.take i) s₀ ∧
-      L.evalT registry.theory
-          (freshVal off (fun m => registry.theory.normTerm (qv m))
-            (fun m => registry.theory.normTerm ((dt[i]'hobs.1).valuation m)))
-        ∈ s₀ :=
-  actionConsumes_stateCS_along registry registry.theory.argwiseFuncs_self hoff hchk htr qv hobs
 
 /-- **Depth-`k` collision, modulo the theory.**  The theory-aware counterpart of
 `chainCollision_sound`: two actions consuming the top of a well-formed chain coincide,
@@ -872,100 +840,6 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   | termCondition _ => simp at hc0eq
   | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
-
-/-- **`consumes`, extending the valuation**: an `Fr` premise as the linear premise of the observed
-step, under the context's valuations; any other fact in the state before it.  There the generic
-bridge places `L` in the state before the observed action's step under `freshVal`, the valuation
-extended by the step's values above the offset; the checked context bound makes that extension
-agree with the context's valuation on every old constraint.  The bridge reads the valuations
-normalized, and a constraint holds as it does under the normal forms of its valuation
-(`Constraint.holds_normalizeTv`). -/
-theorem consumes_extends (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {next : Supply} {ctx : Ctx Sig} {A : GActionPattern Sig} {L : GFactPattern Sig} {off : Nat}
-    {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx)
-    (hred : checkConsumesReduction registry next ctx A L off = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  -- the state-facing branch, for every fact but `Fr`
-  have hstate : ∀ L : GFactPattern Sig,
-      checkConsumesStateReduction registry next ctx A L off = some cases →
-      ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-    intro L hred
-    simp only [checkConsumesStateReduction] at hred
-    cases hhd : (ctx.expand.filterMap fun c => match c with
-        | .formula (.atom true (.action A' slot)) => if A' = A then some slot else none
-        | _ => none).head? with
-    | none => erw [hhd] at hred; simp at hred
-    | some slot =>
-      erw [hhd] at hred
-      by_cases hcond : (decide (metaCeil A.metas ≤ off)
-          && decide (metaCeil L.metas ≤ off)
-          && decide (next.term ≤ off)
-          && actionConsumesFactCheckCS registry A L off) = true
-      · simp only [ite_eq_left hcond, Option.some.injEq] at hred
-        subst hred
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
-        obtain ⟨⟨⟨hoff, _hLoff⟩, hctxoff⟩, hchk⟩ := hcond
-        have hobsT : dt.actionAtIdx (A.evalT registry.theory tv) (iv slot) :=
-          hview _ (observed_slot_mem hhd)
-        -- the theory-aware bridge: the consumed fact lands in the state before the step,
-        -- at the *normalized* extension of `tv` — all a collapsing carrier pins
-        obtain ⟨s₀, hpre, hLmem⟩ := actionConsumes_stateCS registry hoff hchk htr tv hobsT
-        -- which is the normal forms of the extension of `tv`
-        have hnorm : (fun m => registry.theory.normTerm
-              (freshVal off tv (dt[iv slot]'hobsT.1).valuation m)) =
-            freshVal off (fun m => registry.theory.normTerm (tv m))
-              (fun m => registry.theory.normTerm ((dt[iv slot]'hobsT.1).valuation m)) := by
-          funext m
-          unfold freshVal
-          split <;> rfl
-        -- the extension agrees with `tv` below `off`, hence below the context's ceiling
-        refine ⟨_, List.mem_singleton.mpr rfl, .cons_agree
-          (tv' := freshVal off tv (dt[iv slot]'hobsT.1).valuation) hnext henv
-          (fun m hm => freshVal_lt (Nat.lt_of_lt_of_le hm hctxoff)) (fun _ _ => rfl) ?_⟩
-        rw [Constraint.holds_normalizeTv registry dt _ iv, hnorm]
-        exact ⟨s₀, hpre, hLmem⟩
-      · simp only [ite_eq_right hcond] at hred
-        exact absurd hred (by simp)
-  cases L with
-  | In t => exact hstate _ hred
-  | Out t => exact hstate _ hred
-  | KD t => exact hstate _ hred
-  | KU t => exact hstate _ hred
-  | ProtoFact f ts => exact hstate _ hred
-  | Fr nPat =>
-      -- recover the chosen slot and the side conditions
-      simp only [checkConsumesReduction] at hred
-      -- the matched slot comes from a `filterMap … |>.head?`
-      cases hhd : (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) => if A' = A then some slot else none
-          | _ => none).head? with
-      | none => erw [hhd] at hred; simp at hred
-      | some slot =>
-        erw [hhd] at hred
-        by_cases hcond : (decide (metaCeil A.metas ≤ off)
-            && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-            && (GFactPattern.Fr nPat).isLinear
-            && actionConsumesFactCheckCS registry A (.Fr nPat) off) = true
-        · simp only [ite_eq_left hcond, Option.some.injEq] at hred
-          subst hred
-          -- extract the conditions
-          simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
-          obtain ⟨⟨⟨hoff, hfrm⟩, hlin⟩, hchk⟩ := hcond
-          -- the realised observation at slot
-          have hobsT : dt.actionAtIdx (A.evalT registry.theory tv) (iv slot) :=
-            hview _ (observed_slot_mem hhd)
-          -- apply the verified consume primitive, modulo the theory
-          have hc := actionConsumesFactCS_sound registry hoff hlin hchk htr tv hobsT
-          rw [GFactPattern.evalT_freshVal registry.theory hfrm,
-            ← GFactPattern.evalT_normalize_valuation registry.theory (.Fr nPat) tv] at hc
-          -- hc : (Fr nPat).evalT registry.theory tv ∈ filterLinear dt[iv slot].premise
-          exact ⟨_, List.mem_singleton.mpr rfl, .cons hnext henv ⟨hobsT.1, hc⟩⟩
-        · simp only [ite_eq_right hcond] at hred; exact absurd hred (by simp)
 
 /-- **Realisation of a rule body.**  With the step at `iv slot` firing, under a valuation `tv`
 that gives the instance (a pattern of the rule, with each parameter replaced as the bindings say
@@ -2501,7 +2375,7 @@ theorem producerAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
 accepts a reduction in a *realised* context, then **at least one** produced
 case-context is again realised — the branch matching the step that actually fired
 (for a branching reduction only that branch is realised; for the non-branching
-`consumes`/`freshUnique` it is the single produced context).  Stated as `∃` (not
+`freshUnique` it is the single produced context).  Stated as `∃` (not
 `∀`) so it is sound for branching reductions too; the realised branch's
 realisation extends the original with what the verified primitive supplies.  This
 is the heart of the structural soundness. -/
@@ -3124,7 +2998,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   cases r with
   | producer F => exact absurd rfl (hprod F)
   | producerAt F slot => exact absurd rfl (hprodAt F slot)
-  | consumes A L off => exact consumes_extends registry htr hnext hred henv hview
   | actionOrigin A => exact actionOrigin_extends registry htr hπ hnext hred henv hview
   | freshUnique nPat => exact freshUnique_extends registry htr hfu hnext hred henv hview
   | openExistsAction phi => exact openExistsAction_extends registry hnext hred henv

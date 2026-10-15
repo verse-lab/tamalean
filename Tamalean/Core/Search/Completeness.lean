@@ -452,8 +452,8 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   noRule : ∀ ctx, Reached registry refs D ctx₀ ctx → NoRule ctx
   /-- TODO (completeness gap): **no destructor** (`NoDestructor`).  A reduction builds its
   patterns from the context's, the rules' and new metavariables, but for what a plan supplies:
-  the bindings of an instance (`instantiate`), the target of a rewriting (`normalize`), a
-  consumed fact (`consumes`), which the checker does not refuse when they apply a destructor:
+  the bindings of an instance (`instantiate`) and the target of a rewriting (`normalize`),
+  which the checker does not refuse when they apply a destructor:
   a plan written by hand can reach a leaf with one.  Discharged by the checker refusing those
   where what they stand for applies none, and one lemma per checker, from the scope's rules,
   carrier, sources and table. -/
@@ -777,15 +777,18 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.graph (.twoInstances R s t))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a fact recorded at a step none of whose class's instances has
-  it, or at a slot without a step, has a move**.  `consumes` records an `Fr` at a slot without a
-  step, which an origin of the action at the slot answers; a premise it records may carry
-  parameters the action does not bind, which no move answers.  No model is known where it fails.
-  Discharged by the origin's acceptance with progress, and a proof that no node's premise
-  carries such a parameter after the definitions. -/
+  /-- TODO (completeness gap): **no open leaf records a fact at a step none of whose class's
+  instances has it, or a premise or a conclusion at a slot without a step**.  The reductions the
+  search takes record a premise or a conclusion only in the record of a node; a fact in the
+  state at a step's slot only there too, or as a copy of one along an equation of the context
+  (`rewriteFact`, `splitEq`, `splitAtoms`), which the context's definitions resolve to the same
+  fact under a structural carrier; and the facts that `kuFact`, `inLog` and a source case place in
+  a state at fresh slots, at which the search adds no step.  (`kdBeforeKu` on a `KD` in a state,
+  of a term that is no application of a non-transparent head, records one at a step that
+  constructs it: the checker accepts that, the search does not propose it.)  No model is known
+  where it fails.  Discharged by an invariant of the contexts the search reaches. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c))) →
-    HasMove registry refs D l
+    leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
   /-- TODO (completeness gap): **a negated ordering `¬(#i < #j)` the leaf leaves undecided has a
   move**: its split (`splitNotBefore`, from `notBeforeMoves`, tried where nothing else is
   accepted), which the checker accepts when the formula is in the context.  No model is known
@@ -998,7 +1001,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf
       | twoInstances R s t => exact graph.twoInstances l R s t ho hf
-      | notOfStep c => exact graph.notOfStep l c ho hf
+      | notOfStep c => exact absurd hf (graph.notOfStep l c ho)
       | notBefore i j => exact graph.notBefore l i j ho hf
   | goal f =>
       cases f with

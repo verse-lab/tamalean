@@ -226,19 +226,19 @@ example : checkCloserR registry D (((checkReductionR registry [] D
 * `pub`, closed in Lean's context; the attacker's fresh name, taken by `Sec` too. -/
 def secretPlan : Plan S :=
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))) [
-  .reduce (.consumes (.K (mv 0)) (.KU (mv 0)) 1) [
+  .reduce (.solveAction ⟨2⟩ (.K (mv 0))) [
   .reduce (.actionOrigin (.ProtoAction .Secret [mv 0])) [
   .reduce (.producer (.KU (mv 0))) [
     -- `coerce`
-    .reduce (.solvePremise ⟨4⟩ 0) [
     .reduce (.solvePremise ⟨5⟩ 0) [
+    .reduce (.solvePremise ⟨6⟩ 0) [
       -- `Setup`
-      .reduce (.chainStep ⟨5⟩ 0 ⟨4⟩ 0) [
+      .reduce (.chainStep ⟨6⟩ 0 ⟨5⟩ 0) [
       .reduce (.splitEq ⟨1⟩ ⟨0⟩) [
       .reduce (.freshUnique (mv 0)) []]],
       -- `Wrap`
-      .reduce (.chainStep ⟨5⟩ 0 ⟨4⟩ 0) [
-      .reduce (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) [
+      .reduce (.chainStep ⟨6⟩ 0 ⟨5⟩ 0) [
+      .reduce (.kdBeforeKu (mv 2) ⟨10⟩ ⟨9⟩) [
       .close .contra]]]],
     -- `pub`
     .close .contra,
@@ -251,7 +251,7 @@ theorem secret : Lemmas.secret := by
 
 /-- The plan's shape: fourteen nodes, two of them chain steps, as the plan on terms. -/
 example : Search.planRender secretPlan =
-    "openExistsAction → consumes → actionOrigin → producer [solvePremise → solvePremise \
+    "openExistsAction → solveAction → actionOrigin → producer [solvePremise → solvePremise \
       [chainStep → splitEq → freshUnique [] | chainStep → kdBeforeKu → •] | • | \
       freshUnique []]" := by
   decide +kernel
@@ -275,24 +275,32 @@ private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
 /-- The context of the branch of `Wrap`, after the chain's step. -/
 private def wrapBranch : Ctx S :=
   ([(.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩))), 0),
-    (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
-    (.producer (.KU (mv 0)), 0), (.solvePremise ⟨4⟩ 0, 0), (.solvePremise ⟨5⟩ 0, 1),
-    (.chainStep ⟨5⟩ 0 ⟨4⟩ 0, 0)] : List (Reduction S × Nat)).foldl
+    (.solveAction ⟨2⟩ (.K (mv 0)), 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
+    (.producer (.KU (mv 0)), 0), (.solvePremise ⟨5⟩ 0, 0), (.solvePremise ⟨6⟩ 0, 1),
+    (.chainStep ⟨6⟩ 0 ⟨5⟩ 0, 0)] : List (Reduction S × Nat)).foldl
     (fun ctx rk => caseOf ctx rk.1 rk.2) seed
 
--- the step of `kd_sdec` at `#9`, fed by the receiving step at `#5`, and the chain on from it
-#guard wrapBranch.contains (.node ⟨9⟩ ⟨kdSdec, [mv 2, mv 3]⟩)
-#guard wrapBranch.contains (.edge ⟨5⟩ 0 ⟨9⟩ 0)
-#guard wrapBranch.contains (.chain ⟨9⟩ 0 ⟨4⟩ 0)
-#guard wrapBranch.contains (.conclusionAt (.KD (mv 2)) ⟨9⟩)
+-- the step of `kd_sdec` at `#10`, fed by the receiving step at `#6`, and the chain on from it
+#guard wrapBranch.contains (.node ⟨10⟩ ⟨kdSdec, [mv 2, mv 3]⟩)
+#guard wrapBranch.contains (.edge ⟨6⟩ 0 ⟨10⟩ 0)
+#guard wrapBranch.contains (.chain ⟨10⟩ 0 ⟨5⟩ 0)
+#guard wrapBranch.contains (.conclusionAt (.KD (mv 2)) ⟨10⟩)
 
--- **The search's first move there is the plan's**, free: the ordering of the step before the
--- logging of `KU(?2)` at `#8`, which closes the leaf
-#guard match Search.acceptedMoves registry refs D wrapBranch {} with
-  | (r, [_]) :: _ => Search.reductionTag r == "kdBeforeKu" &&
-      ({} : Search.Memo S).freeStep registry wrapBranch r
+/-- The branch after the merge of the two loggings of `KU(?0)`: the one the sending step's
+premise had at `#3`, and the `coerce`'s at `#5`. -/
+private def merged : Ctx S := caseOf wrapBranch (.kuUnique (mv 0) ⟨3⟩ ⟨5⟩) 0
+
+/-- The search's first move at `ctx` is of the kind `tag`, has one case, and is free. -/
+private def firstMove (ctx : Ctx S) (tag : String) : Bool :=
+  match Search.acceptedMoves registry refs D ctx {} with
+  | (r, [_]) :: _ => Search.reductionTag r == tag && ({} : Search.Memo S).freeStep registry ctx r
   | _ => false
-#guard Search.leafCloses registry (caseOf wrapBranch (.kdBeforeKu (mv 2) ⟨9⟩ ⟨8⟩) 0)
+
+-- **The search's moves there are the plan's**, free: the merge of the two loggings of `KU(?0)`,
+-- then the ordering of the step before the logging of `KU(?2)` at `#9`, which closes the leaf
+#guard firstMove wrapBranch "kuUnique"
+#guard firstMove merged "kdBeforeKu"
+#guard Search.leafCloses registry (caseOf merged (.kdBeforeKu (mv 2) ⟨10⟩ ⟨9⟩) 0)
 
 /-! ## The solved check -/
 
@@ -418,44 +426,44 @@ def secretPlan : Plan S :=
   .reduce (.decomposeFormula (.and (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))
     (.allT ⟨1⟩ (.atom false (.action (.ProtoAction .Reveal [mv 0]) ⟨1⟩))))) [
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))) [
-  .reduce (.consumes (.K (mv 1)) (.KU (mv 1)) 2) [
+  .reduce (.solveAction ⟨2⟩ (.K (mv 1))) [
   .reduce (.actionOrigin (.ProtoAction .Secret [mv 0, mv 1])) [
   .reduce (.producer (.ProtoFact .Pk [mv 0, mv 4])) [
   .reduce (.producer (.KU (mv 1))) [
     -- `coerce`
-    .reduce (.solvePremise ⟨6⟩ 0) [
     .reduce (.solvePremise ⟨7⟩ 0) [
+    .reduce (.solvePremise ⟨8⟩ 0) [
       -- `Register`
-      .reduce (.chainStep ⟨7⟩ 0 ⟨6⟩ 0) [],
+      .reduce (.chainStep ⟨8⟩ 0 ⟨7⟩ 0) [],
       -- `Reveal`
-      .reduce (.solvePremise ⟨8⟩ 0) [
-      .reduce (.chainStep ⟨7⟩ 0 ⟨6⟩ 0) [
+      .reduce (.solvePremise ⟨9⟩ 0) [
+      .reduce (.chainStep ⟨8⟩ 0 ⟨7⟩ 0) [
       .reduce (.splitEq ⟨6⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) []]]],
       -- `Send`
-      .reduce (.chainStep ⟨7⟩ 0 ⟨6⟩ 0) [
-      .reduce (.chainStep ⟨10⟩ 0 ⟨6⟩ 0) [
+      .reduce (.chainStep ⟨8⟩ 0 ⟨7⟩ 0) [
+      .reduce (.chainStep ⟨11⟩ 0 ⟨7⟩ 0) [
       .reduce (.splitEq ⟨7⟩ ⟨1⟩) [
       .reduce (.freshUnique (mv 1)) [
-      .reduce (.instanceEq ⟨0⟩ ⟨8⟩) [
+      .reduce (.instanceEq ⟨0⟩ ⟨9⟩) [
       .reduce (.decomposeTermEq (mv 4) (mv 9)) [
       .reduce (.rewriteFact (.KU (mv 11)) (mv 11) (mv 5)) [
       .reduce (.producer (.KU (mv 5))) [
         -- `coerce`
-        .reduce (.solvePremise ⟨14⟩ 0) [
         .reduce (.solvePremise ⟨15⟩ 0) [
+        .reduce (.solvePremise ⟨16⟩ 0) [
           -- `Register`
-          .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [],
+          .reduce (.chainStep ⟨16⟩ 0 ⟨15⟩ 0) [],
           -- `Reveal`
-          .reduce (.solvePremise ⟨16⟩ 0) [
-          .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [
+          .reduce (.solvePremise ⟨17⟩ 0) [
+          .reduce (.chainStep ⟨16⟩ 0 ⟨15⟩ 0) [
           .reduce (.splitEq ⟨12⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) [
-          .reduce (.instanceEq ⟨4⟩ ⟨17⟩) [
+          .reduce (.instanceEq ⟨5⟩ ⟨18⟩) [
           .close .contra]]]]],
           -- `Send`
-          .reduce (.chainStep ⟨15⟩ 0 ⟨14⟩ 0) [
-          .reduce (.chainStep ⟨18⟩ 0 ⟨14⟩ 0) [
+          .reduce (.chainStep ⟨16⟩ 0 ⟨15⟩ 0) [
+          .reduce (.chainStep ⟨19⟩ 0 ⟨15⟩ 0) [
           .reduce (.splitEq ⟨13⟩ ⟨5⟩) [
           .reduce (.freshUnique (mv 5)) []]]]]],
         -- `pub`
@@ -554,7 +562,7 @@ theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 9 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 8 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
 -/
 #guard_msgs in
 /-- **`certify_all_traces` proves it**: its search unfolds the chains too, over every trace, with
@@ -575,7 +583,7 @@ local instance : CertifiedSourceTable registry tableAll :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 6 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 5 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
 -/
 #guard_msgs in
 /-- **With the table over every trace**: the attacker's `KU(h(?0))` is solved by the entry of

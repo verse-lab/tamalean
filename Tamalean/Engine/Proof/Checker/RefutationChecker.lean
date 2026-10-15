@@ -40,7 +40,7 @@ reasoning lives *once* in the soundness lemma; per-use it is `Bool` evaluation p
 the lemma — the path to a provable acceptance contract (`checkPlan_complete`).
 
 We build it shape-by-shape, factoring out the reusable soundness.  First: the
-depth-0 **collision** shape (`consumes` + `consumes` + `freshUnique` + `contra`),
+depth-0 **collision** shape (`solveAction` + `solveAction` + `freshUnique` + `contra`),
 which the recursive `checkPlan` will dispatch to and the tactic can call directly.
 
 **Nodes.**  A reduction that adds a step adds it as a node (`Constraint.node`): its rule and the
@@ -131,7 +131,7 @@ def sharpTermGate (registry : GRuleRegistry Sig) (lhs : Sig.GTermPattern)
 The functions below
 **recurse on the `Plan` datatype**, dispatching per node/constructor.  Validity is
 tracked by a reified **constraint context** (`Ctx`): each `Reduction` consumes a
-context and yields one refined context per case (the `consumes`/`freshUnique`
+context and yields one refined context per case (the `solveAction`/`freshUnique`
 primitives, reified); each `Closer` decides inconsistency of a context.
 
 A `Constraint` is a *syntactic* token whose meaning (`Constraint.holds`) is the
@@ -142,58 +142,8 @@ trace's provider assignment `π` (which earlier conclusion supplies each premise
 context is *realised* (`CtxRealized`) when some single pair `(tv, iv)`, with a provider
 assignment of the trace, makes every constraint hold; the soundness lemma threads that one
 pair through the reductions, exactly mirroring how the hand proof reuses `i`/`j` (and the
-terms) across `consumes`/`freshUnique`/`contra`, and passes `π` on unchanged.
+terms) across `solveAction`/`freshUnique`/`contra`, and passes `π` on unchanged.
 -/
-
-/-- The state-facing branch of `consumes`: for a non-`Fr` premise `L`, find an
-`observed A slot`, check the generic action-to-premise bridge, and add
-`factInState L slot`.  The offset is at least the context's supply, and bounds `A` and
-`L`, so the soundness proof may extend the term valuation with the emitting
-step's hidden parameters while preserving every old constraint. -/
-def checkConsumesStateReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) :
-    Option (List (Supply × Ctx Sig)) :=
-  match (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A then some slot else none
-          | _ => none).head? with
-  | none => none
-  | some slot =>
-    if decide (metaCeil A.metas ≤ off)
-        && decide (metaCeil L.metas ≤ off)
-        && decide (next.term ≤ off)
-        && actionConsumesFactCheckCS registry A L off then
-      some [next.case [Constraint.factInState L slot] ctx]
-    else none
-
-/-- The `consumes A L off` reduction needs an `observed A slot` already in
-`ctx`.  The established `Fr` behavior remains linear: it adds
-`frPremise nPat slot` via `actionConsumesFactU_sound`.  Every other fact uses
-the persistent/full-state bridge `actionConsumes_state` and adds
-`factInState L slot`. -/
-def checkConsumesReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) :
-    Option (List (Supply × Ctx Sig)) :=
-  match L with
-  | .Fr nPat =>
-      -- find an `observed A slot` in `ctx`, reuse its slot
-      match (ctx.expand.filterMap fun c => match c with
-              | .formula (.atom true (.action A' slot)) =>
-                  if A' = A then some slot else none
-              | _ => none).head? with
-      | none => none
-      | some slot =>
-        if decide (metaCeil A.metas ≤ off)
-            && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-            && (GFactPattern.Fr nPat).isLinear
-            && actionConsumesFactCheckCS registry A (.Fr nPat) off then
-          some [next.case [Constraint.frPremise nPat slot] ctx]
-        else none
-  | _ => checkConsumesStateReduction registry next ctx A L off
-
-/-! A focused computation: the built-in `isend` rule consumes `KU(m)` when it
-emits `K(m)`, so non-linear `consumes` adds the corresponding reachable-state
-constraint. -/
 
 /-- All unordered pairs of a slot list. -/
 def slotPairs : List TimeMetaId → List (TimeMetaId × TimeMetaId)
@@ -829,7 +779,7 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**, with the supply
 `next` of the context.  Each arm produces one refined context per case, with its supply, or
 `none` (rejecting — sound, as rejection carries no obligation).  The per-kind soundness lemmas
-(`checkConsumes…`/`actionOrigin_sound`/`producer_sound` and the inline
+(`actionOrigin_sound`/`producer_sound` and the inline
 `freshUnique`) mirror this split.
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
@@ -839,7 +789,6 @@ fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` c
 def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
-  | .consumes A L off => checkConsumesReduction registry next ctx A L off
   | .freshUnique nPat => checkFreshUniqueReduction registry next ctx nPat
   | .actionOrigin A => checkActionOriginReduction registry next ctx A
   | .actionOriginAt A slot => checkActionOriginAtReduction registry next ctx A slot

@@ -380,7 +380,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
         | .metaVar id => s!"collide {id.val}"
         | _ => "",
        s!"the two consumers of Fr({pr.pat n}) coincide")
-  | .consumes A L _ => ("", s!"{pr.act A} consumes {pr.fact L} from the state")
   | .openExistsAction phi => ("", s!"open the witness of {pr.formula phi}")
   | .decomposeFormula phi => ("", s!"decompose {pr.formula phi}")
   | .stepActionEq A B => ("", s!"equate the step actions {pr.act A} and {pr.act B}")
