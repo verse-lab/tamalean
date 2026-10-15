@@ -713,6 +713,124 @@ theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold leafCloses
   simp [h]
 
+/-! ## No open leaf has a normal-form condition without a table of variants -/
+
+theorem orElse_eq_some {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
+    (h : o.orElse f = some a) : o = some a ∨ f () = some a := by
+  cases o with
+  | none => exact .inr h
+  | some b => exact .inl h
+
+theorem firstOf_eq_some {α : Type} :
+    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a → ∃ t ∈ ts, t () = some a
+  | [], _, h => by simp [firstOf] at h
+  | t :: ts, a, h => by
+      simp only [firstOf] at h
+      split at h
+      · rename_i b hb
+        cases h
+        exact ⟨t, List.mem_cons_self, hb⟩
+      · obtain ⟨t', ht', h'⟩ := firstOf_eq_some h
+        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
+
+/-- **The check reports a reducible instance only at a normal-form condition** of the leaf: no
+condition but the equations' reads one, and those of the equations, other than at a normal-form
+condition, are equations, negated equations and sort conditions. -/
+theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {p : Sig.GTermPattern} (h : NoNormalFormCondition ctx) :
+    firstFailure registry D lemmas ctx cert next ≠ some (.equations (.reducible p)) := by
+  intro hf
+  unfold firstFailure at hf
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some hf
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- the equations: a normal-form condition of the expansion, so of the leaf
+    simp only [equationFailure, Option.map_eq_some_iff, Failure.equations.injEq] at htv
+    obtain ⟨y, hy, rfl⟩ := htv
+    obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hy
+    cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a =>
+            cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
+        | _ => cases hcv
+    | termCondition c => simp only at hcv; split at hcv <;> cases hcv
+    | irreducible q =>
+        simp only at hcv
+        split at hcv
+        · cases hcv
+        · cases hcv
+          rcases Ctx.mem_expand hc with hc | ⟨s, n, -, hc⟩ | ⟨s, k, t, l, -, he⟩
+          · exact h _ hc
+          · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap,
+              List.mem_map, reduceCtorEq, false_or] at hc
+            rcases hc with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+            · cases F <;> simp [Node.recordPremise] at hF
+            · cases hF
+          · cases he
+    | _ => cases hcv
+  · simp only [classFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+    cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a => cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
+        | _ => cases hcv
+    | _ => cases hcv
+  · simp only [instanceFailure] at htv
+    rcases orElse_eq_some htv with h1 | h2
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4 <;> cases h4
+  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · unfold pairingFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+      obtain ⟨_, -, h'⟩ := htv'; cases h'
+    · unfold orderFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+  · simp only at htv
+    split at htv <;> cases htv
+
+/-- **No open leaf of the search has a reducible instance of a normal-form condition**, on a
+model and a seed of the scope: the carrier has no table of variants, so the leaf has no
+normal-form condition (`Reached.noNormalForm`), and the check reports the failure only at
+one. -/
+theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry refs D ctx₀ l) (p : Sig.GTermPattern) :
+    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.reducible p))) := by
+  intro hf
+  unfold leafFailure at hf
+  cases hc : certificate registry refs l with
+  | error e => rw [hc] at hf; cases hf
+  | ok cert =>
+      rw [hc] at hf
+      simp only [Except.map, Except.ok.injEq] at hf
+      exact firstFailure_ne_reducible (ho.invariant.noNormalForm S.model.theory.2.1) hf
+
 /-- **The gaps on equations and sorts** (`SolvedForm.EquationFailure`), for the search from
 `ctx₀` with the seeded lemmas `lemmas`: for each way an open leaf fails the condition, that a
 move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
@@ -745,14 +863,6 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   sort : ∀ l c, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.sort c))) →
     leafCloses registry l.ctx = true
-  /-- TODO (completeness gap): **no open leaf has a reducible instance of an irreducible
-  pattern**: without a table of variants it has no irreducible pattern
-  (`NoNormalFormCondition`, a conjunct of the invariant: `Reached.noNormalForm`).  No model is
-  known where it fails.  Discharged from that conjunct, by the check reporting the failure only
-  at a normal-form condition, and, for the theories with tables, by the evaluation of the term
-  (`evaluationMove?`). -/
-  reducible : ∀ l p, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.reducible p)))
 
 /-- **The gaps on the constraint graph** (`SolvedForm.GraphFailure`), for the search from `ctx₀`
 with the seeded lemmas `lemmas`. -/
@@ -994,7 +1104,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | equation a b => exact eqs.equation l a b ho hf
       | disequation a b => exact closed (leafCloses_of_openContra (eqs.disequation l a b ho hf))
       | sort c => exact closed (eqs.sort l c ho hf)
-      | reducible p => exact absurd hf (eqs.reducible l p ho)
+      | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>
       cases f with
       | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf

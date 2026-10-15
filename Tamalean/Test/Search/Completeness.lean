@@ -101,6 +101,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.guardedUniversals' depends on axi
 #guard_msgs in
 #print axioms Reached.guardedUniversals
 
+/--
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafFailure_ne_reducible
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -278,7 +284,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (4, 4) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval markedFields ``EquationMoves
 

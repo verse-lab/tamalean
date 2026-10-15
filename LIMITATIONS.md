@@ -2425,7 +2425,9 @@ for the last row):
 An open leaf that fails the solved check, by the group of its failure
 (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
 `AssemblyMoves`): a move answers it, a closer of the search closes it, or no
-open leaf fails so ("never"). No model in the scope is known where any of them
+open leaf fails so ("never"). A reducible instance of a normal-form condition
+is proved never to occur in the scope (`leafFailure_ne_reducible`: no
+normal-form condition without a table of variants, `Reached.noNormalForm`). No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
@@ -2433,7 +2435,6 @@ fails.
 | `equation` | a move: the decomposition on the substituted sides |
 | `disequation` | closed by `openContra` |
 | `sort` | closed by `sortedClash` or `sortConflict` |
-| `reducible` | never: no normal-form condition without a table of variants (`Reached.noNormalForm`) |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `twoInstances` | a move: the eager `nodeEq` |
 | `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
