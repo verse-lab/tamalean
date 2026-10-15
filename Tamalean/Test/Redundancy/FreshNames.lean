@@ -171,7 +171,7 @@ side conditions, its action and its premises exploited: a `coerce` of `KD(h('c')
 name that is `h('c')`, which is no constant), or `ku_h` from `KU('c')`, logged before it.
 `gen_fresh` is no case: the `fr` node of its premise `Fr(h('c'))` sorts `h('c')` fresh, and the
 pruning closes it. -/
-example : checkReductionPruned registry [] goalCtx (.actionOrigin (.KU hcPat)) =
+example : checkReductionPruned registry [] goalCtx (.solveAction ⟨0⟩ (.KU hcPat)) =
     some [
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,

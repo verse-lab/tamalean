@@ -124,10 +124,10 @@ def runningQ : GActionPattern protocolSig :=
   .ProtoAction .Running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
 /-- The existential consequent's plan: the only emitter of the `Running` antecedent,
-`i1Send`, logs the `Fresh(n)` witness in the same step, so one `actionOrigin` refutes the
+`i1Send`, logs the `Fresh(n)` witness in the same step, so one `solveAction` refutes the
 negation. -/
 def runningOriginPlan : Refutation.Plan protocolSig :=
-  .reduce (.actionOrigin runningQ) []
+  .reduce (.solveAction ⟨0⟩ runningQ) []
 
 example :
     tamarinProperty
@@ -158,8 +158,8 @@ def commitQA : GActionPattern protocolSig :=
 /-- The chase: both observations to their emitters, the commit's state fact to its producer
 `i1Send`, and the collision of the two consumers of `Fr t`. -/
 def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
-  .reduce (.actionOrigin runningQ)
-    [.reduce (.actionOrigin commitQA)
+  .reduce (.solveAction ⟨0⟩ runningQ)
+    [.reduce (.solveAction ⟨1⟩ commitQA)
       [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
         [.reduce (.freshUnique (mv 2))
           [.close .contra]]]]

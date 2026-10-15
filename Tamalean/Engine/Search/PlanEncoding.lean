@@ -102,7 +102,6 @@ inductive FmlD where
 inductive RedD where
   | producer (F : FactD)
   | consumes (A : ActD) (L : FactD) (off : Nat)
-  | actionOrigin (A : ActD)
   | freshUnique (n : PatD)
   | openExistsAction (f : FmlD)
   | decomposeFormula (f : FmlD)
@@ -112,7 +111,6 @@ inductive RedD where
   | decomposeTermEq (a b : PatD)
   | openExistsFormula (f : FmlD)
   | chainUnique (A : ActD) (n : PatD) (chain : List FactD) (off : Nat)
-  | actionOriginAt (A : ActD) (slot : Nat)
   | splitEq (a b : Nat)
   | consumerCollide (n : PatD) (chain : List FactD) (off : Nat)
   | splitAtoms (l r : PatD)
@@ -237,8 +235,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .producer F => (encFact registry F).map .producer
   | .consumes A L off => do
       let a ← encAction registry A; let l ← encFact registry L; some (.consumes a l off)
-  | .actionOrigin A => (encAction registry A).map .actionOrigin
-  | .actionOriginAt A slot => (encAction registry A).map (.actionOriginAt · slot.val)
   | .splitEq a b => some (.splitEq a.val b.val)
   | .consumerCollide n chain off => do
       let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)

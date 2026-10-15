@@ -14,7 +14,7 @@ or, for an action, next to the node:
 * `producerAt` reads a node's premise `Setup_I(…)` as a fact in the state, and has the cases of
   its producers;
 * `kuLog` reads the `KU` premise of a node of the attacker's `isend`;
-* `actionOriginAt` reads an action of a node, which stands next to it;
+* `solveAction` reads an action of a node, which stands next to it, and the node at its slot;
 * `producer` reads the `KD` premise of a node of `coerce` as a fact in the state, and has the
   cases of the rules that conclude `KD`.
 
@@ -73,9 +73,11 @@ example : checkReduction registry [] [.node ⟨2⟩ ⟨AttackerRules.isend S, [m
     some [[Constraint.observed (.KU m1) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨2⟩,
       .node ⟨2⟩ ⟨AttackerRules.isend S, [m1]⟩]] := by decide +kernel
 
-/-- `actionOriginAt` on an action of a node, next to it: accepted, with a case per emitter. -/
+/-- `solveAction` on an action of a node, next to it: one case, the node's action, which is
+the observed one. -/
 example : (checkReduction registry [] (.node ⟨1⟩ send :: send.actions.map (.observed · ⟨1⟩))
-    (.actionOriginAt (.ProtoAction .Fresh [mv 1]) ⟨1⟩)).isSome = true := by decide +kernel
+    (.solveAction ⟨1⟩ (.ProtoAction .Fresh [mv 1]))).map List.length = some 1 := by
+  decide +kernel
 
 /-- `producer` on the `KD` premise of a node of `coerce`: a case for `irecv` and for each of the
 three deconstruction rules, `kd_fst`, `kd_snd` and `kd_sdec`. -/

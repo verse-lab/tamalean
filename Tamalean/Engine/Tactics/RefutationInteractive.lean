@@ -489,8 +489,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .consumes A L off => do
       return mkAppN (mkConst ``Reduction.consumes)
         #[sc.sig, ← actE sc A, ← factE sc L, natE off]
-  | .actionOrigin A => do
-      return mkAppN (mkConst ``Reduction.actionOrigin) #[sc.sig, ← actE sc A]
   | .freshUnique n => do
       return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
   | .openExistsAction f => do
@@ -514,8 +512,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainUnique)
         #[sc.sig, ← actE sc A, ← patE sc n,
           listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
-  | .actionOriginAt A slot => do
-      return mkAppN (mkConst ``Reduction.actionOriginAt) #[sc.sig, ← actE sc A, timeE slot]
   | .splitEq a b => do
       return mkAppN (mkConst ``Reduction.splitEq) #[sc.sig, termIdE a, termIdE b]
   | .consumerCollide n chain off => do

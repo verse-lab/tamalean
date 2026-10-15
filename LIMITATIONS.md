@@ -96,7 +96,7 @@ implemented.
 
 **Unification of a new node with its goal: what every carrier allows, and no
 more.** A reduction that adds a node for a goal (`producer`, `producerAt`,
-`actionOrigin`, `actionOriginAt`, `solveAction`, `solvePremise`, `chainStep`)
+`solveAction`, `solvePremise`, `chainStep`)
 unifies the rule's pattern with the goal
 (`Engine/Proof/Checker/NodeBinding.lean`), as Tamarin does when it inserts a
 node:
@@ -1513,12 +1513,12 @@ Currently supported:
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
-- the origin of an older observation identical to a newer one
-  (`actionOriginAt`), and the producer of a fact at a slot the plan names
-  (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
+- the producer of a fact at a slot the plan names (`producerAt`), where
+  `producer` takes the frontmost occurrence of the fact;
 - an action solved at its slot (`solveAction`), Tamarin's two arms: at a slot
-  with no node, a case per action of a rule that can be it, as `actionOriginAt`;
-  at a node, a case per action of the node, with the equations of the arguments;
+  with no node, a case per action of a rule that can be it, the rule's node at
+  the slot; at a node, a case per action of the node, with the equations of the
+  arguments;
 - the premises of a step that a reduction adds, exploited at once, as Tamarin
   inserts a node: a `KU` premise is logged before the step, an `In` premise gets
   the `isend` step that sent it (its edge, and its own `KU` logged before it), and

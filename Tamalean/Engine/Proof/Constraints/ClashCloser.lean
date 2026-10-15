@@ -10,7 +10,7 @@ against a function application.  None of them reads a retained `Constraint.eqTer
 That is exactly the gap a non-trivial equational theory opens.  Argument-wise
 decomposition at a tower symbol such as DH's `exp` is unsound (equal towers need not have
 equal parts), so a theory-aware
-producer or `actionOrigin` branch cannot discharge its match obligation by unification;
+producer or `solveAction` branch cannot discharge its match obligation by unification;
 it *keeps* it, as `Constraint.eqTerm lhs rhs`.  Under the free theory those equations are
 consumed by projection matching before a leaf is ever reached, which is why nothing has
 needed them until now; under DH they survive to the leaf, and a branch whose retained

@@ -539,7 +539,7 @@ example : ∀ ctx ∈ [constStep, constStepDefined],
 def secretPlan : Plan S :=
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩)))) [
   .reduce (.consumes (.K (mv 0)) (.KU (mv 0)) 1) [
-  .reduce (.actionOrigin (.ProtoAction .Secret [mv 0])) [
+  .reduce (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 0])) [
   .reduce (.producer (.KU (mv 0))) [
     -- `coerce`
     .reduce (.solvePremise ⟨4⟩ 0) [
@@ -571,7 +571,7 @@ example : Lemmas.secret := by
   check secretPlan
 /-- The plan's shape: fourteen nodes, two of them chain steps. -/
 example : Search.planRender secretPlan =
-    "openExistsAction → consumes → actionOrigin → producer [solvePremise → solvePremise \
+    "openExistsAction → consumes → solveAction → producer [solvePremise → solvePremise \
       [chainStep → splitEq → freshUnique [] | chainStep → kdBeforeKu → •] | • | \
       freshUnique []]" := by
   decide +kernel
@@ -595,7 +595,7 @@ private def caseOf (ctx : Ctx S) (r : Reduction S) (k : Nat) : Ctx S :=
 /-- The context of the branch of `Wrap`, after the chain's step. -/
 private def wrapBranch : Ctx S :=
   ([(.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 0)) ⟨1⟩))), 0),
-    (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.actionOrigin (.ProtoAction .Secret [mv 0]), 0),
+    (.consumes (.K (mv 0)) (.KU (mv 0)) 1, 0), (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 0]), 0),
     (.producer (.KU (mv 0)), 0), (.solvePremise ⟨4⟩ 0, 0), (.solvePremise ⟨5⟩ 0, 1),
     (.chainStep ⟨5⟩ 0 ⟨4⟩ 0, 0)] : List (Reduction S × Nat)).foldl
     (fun ctx rk => caseOf ctx rk.1 rk.2) seed
@@ -795,7 +795,7 @@ def secretPlan : Plan S :=
     (.allT ⟨1⟩ (.atom false (.action (.ProtoAction .Reveal [mv 0]) ⟨1⟩))))) [
   .reduce (.openExistsAction (.exT ⟨1⟩ (.atom true (.action (.K (mv 1)) ⟨1⟩)))) [
   .reduce (.consumes (.K (mv 1)) (.KU (mv 1)) 2) [
-  .reduce (.actionOrigin (.ProtoAction .Secret [mv 0, mv 1])) [
+  .reduce (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 0, mv 1])) [
   .reduce (.producer (.ProtoFact .Pk [mv 0, mv 4])) [
   .reduce (.producer (.KU (mv 1))) [
     -- `coerce`
@@ -926,7 +926,7 @@ def gotOriginPlan : Plan S :=
         (.atom false (.tLt ⟨1⟩ ⟨0⟩))))
       (.allT ⟨1⟩ (.or (.atom false (.action (.KU (mv 0)) ⟨1⟩))
         (.atom false (.tLt ⟨1⟩ ⟨0⟩)))))) [
-  .reduce (.actionOrigin (.ProtoAction .Got [hP (mv 0)])) [
+  .reduce (.solveAction ⟨0⟩ (.ProtoAction .Got [hP (mv 0)])) [
   .reduce (.producer (.KU (hP (mv 0)))) [
     -- `coerce`
     .reduce (.solvePremise ⟨4⟩ 0) [

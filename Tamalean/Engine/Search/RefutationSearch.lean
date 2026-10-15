@@ -689,7 +689,7 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
 
 /-- The move, at the context `ctx`, works on what an instance led to. -/
 def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
-  | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ | .solveAction _ A =>
+  | .consumes A _ _ | .solveAction _ A =>
       memo.derivedObs A
   | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
   | .solvePremise t l =>
@@ -1501,7 +1501,7 @@ def deferSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
 
 /-- The pattern of an origin move on `KU`. -/
 def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
-  | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .solveAction _ (.KU p) | .kuFact p _ =>
+  | .solveAction _ (.KU p) | .kuFact p _ =>
       some p
   | _ => none
 
@@ -2354,11 +2354,9 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
 
 /-- The move is not on what a sending step that `inLog` added already solved: the chase of an
 `In t` it sent, or the origin of its `K t`. -/
-def notSent (ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Bool
+def notSent (memo : Memo Sig) : Reduction Sig → Bool
   | .producer (.In t) => !memo.inLogged.any (·.1 == t)
-  | .actionOriginAt (.K _) s | .solveAction s (.K _) => !memo.inLogSlots.contains s
-  | .actionOrigin (.K t) =>
-      !(observedList (readCtx ctx)).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
+  | .solveAction s (.K _) => !memo.inLogSlots.contains s
   | _ => true
 
 /-- The **chase** moves, in priority order.  **The ranking is this
@@ -2449,7 +2447,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
       (ρ := if registry.theory.constructorStructural then mergeRenaming registry ctx else [])
       (explained := memo.explained ctx)
     ++ producerMoves registry refs D ctx memo next
-  let main := main.filter (notSent ctx memo)
+  let main := main.filter (notSent memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition (memo.derivedTarget ctx)
   chainMoves registry ctx ++ early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
@@ -3483,7 +3481,7 @@ def deferredMoves {α : Type} (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply) (accept : Reduction Sig → Option α) : List α :=
   match ((producerMoves registry refs D ctx memo next (bounded := false)).filter
-      (notSent ctx memo)).filterMap accept with
+      (notSent memo)).filterMap accept with
   | [] =>
       match (lastResortMoves registry refs D ctx memo next (bounded := false)).filterMap
           accept with
@@ -3822,7 +3820,6 @@ end
 def reductionTag : Reduction Sig → String
   | .producer _ => "producer"
   | .consumes _ _ _ => "consumes"
-  | .actionOrigin _ => "actionOrigin"
   | .freshUnique _ => "freshUnique"
   | .openExistsAction _ => "openExistsAction"
   | .decomposeFormula _ => "decomposeFormula"
@@ -3832,7 +3829,6 @@ def reductionTag : Reduction Sig → String
   | .decomposeTermEq _ _ => "decomposeTermEq"
   | .openExistsFormula _ => "openExistsFormula"
   | .chainUnique _ _ _ _ => "chainUnique"
-  | .actionOriginAt _ _ => "actionOriginAt"
   | .splitEq _ _ => "splitEq"
   | .consumerCollide _ _ _ => "consumerCollide"
   | .splitAtoms _ _ => "splitAtoms"
@@ -3991,7 +3987,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   fun r => match r with
   | .producer F => .producer (rf F)
   | .consumes A L off => .consumes (ra A) (rf L) off
-  | .actionOrigin A => .actionOrigin (ra A)
   | .freshUnique n => .freshUnique (rp n)
   | .openExistsAction φ => .openExistsAction (rφ φ)
   | .decomposeFormula φ => .decomposeFormula (rφ φ)
@@ -4001,7 +3996,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .decomposeTermEq l r => .decomposeTermEq (rp l) (rp r)
   | .openExistsFormula φ => .openExistsFormula (rφ φ)
   | .chainUnique A n chain off => .chainUnique (ra A) (rp n) (chain.map rf) off
-  | .actionOriginAt A s => .actionOriginAt (ra A) s
   | .splitEq a b => .splitEq (rm a) (rm b)
   | .consumerCollide n chain off => .consumerCollide (rp n) (chain.map rf) off
   | .splitAtoms l r => .splitAtoms (rp l) (rp r)

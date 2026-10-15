@@ -59,7 +59,7 @@ partial def getListExprs (e : Expr) : MetaM (Array Expr) := do
   | _ => throwError "check: expected a concrete list{indentExpr e}"
 
 /-- Pre-order collect the *observation* action patterns of a plan — the `A` of
-each `consumes`, `actionOrigin`, `actionOriginAt` and `solveAction` reduction.  These are matched
+each `consumes` and `solveAction` reduction.  These are matched
 against the antecedent conjuncts to recover the valuation `qv`. -/
 partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
     MetaM (Array Expr) := do
@@ -70,10 +70,6 @@ partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
     let acc ← match r.getAppFnArgs with
       | (``Refutation.Reduction.consumes, ra) =>
         pure (acc.push (← reduce ra[ra.size - 3]!))
-      | (``Refutation.Reduction.actionOrigin, ra) =>
-        pure (acc.push (← reduce ra[ra.size - 1]!))
-      | (``Refutation.Reduction.actionOriginAt, ra) =>
-        pure (acc.push (← reduce ra[ra.size - 2]!))
       | (``Refutation.Reduction.solveAction, ra) =>
         pure (acc.push (← reduce ra[ra.size - 1]!))
       | _ => pure acc
@@ -204,7 +200,7 @@ private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e 
 
 /-- Prove `pat.eval qv = observed` (an `eval` equation) by discharging a fresh
 metavariable with `simp` — the *only* localized tactic in `check`, used as a
-sub-lemma for each observation the plan's `consumes`/`actionOrigin` reductions
+sub-lemma for each observation the plan's `consumes`/`solveAction` reductions
 name.  Returns the proof. -/
 private def proveEvalEq (lhs observed : Expr) : MetaM Expr := do
   let goalTy ← mkEq lhs observed
@@ -232,7 +228,7 @@ private def mkIv (timepoints : Array Expr) : MetaM Expr := do
 
 /-- Split an actual antecedent hypothesis into its conjunction leaves.  The
 number of leaves comes from the shallow property, not from the plan: a plan may
-legitimately contain `consumes`/`actionOrigin` reductions for observations that
+legitimately contain `consumes`/`solveAction` reductions for observations that
 were introduced by earlier reductions rather than supplied by the antecedent. -/
 private partial def splitAntecedent (g : MVarId) (h : Expr) : MetaM (Array Expr) :=
   g.withContext do

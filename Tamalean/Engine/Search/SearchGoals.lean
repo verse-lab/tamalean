@@ -251,7 +251,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
           if (kuOriginOf m).any fun p => unconstrainedMeta defs n fresh p || publicName defs n p
           then .trivial
-          else if !notSent ctx memo m then .solved
+          else if !notSent memo m then .solved
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
@@ -261,7 +261,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
       | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
       | g => g
     (GoalKey.premise F s,
-      if !notSent ctx memo (.producer F) then GoalStatus.solved else
+      if !notSent memo (.producer F) then GoalStatus.solved else
       match gate with
       -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
       -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` neither
@@ -414,9 +414,7 @@ def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
         let mine : Bool := match r, g with
           | .producer F, .premise F' _ | .producerAt F _, .premise F' _ => F == F'
           | .solvePremise t _, .premise _ s => t == s
-          | .actionOrigin A, .action A' _ => A == A'
-          | .actionOriginAt A s, .action A' s' | .solveAction s A, .action A' s' =>
-              A == A' && s == s'
+          | .solveAction s A, .action A' s' => A == A' && s == s'
           | .kuFact t s, .action A' s' => A' == .KU t && s == s'
           | .chainStep s k t l, .chain s' k' t' l' => s == s' && k == k' && t == t' && l == l'
           | .instantiate .., .inst .. | .kuLog .., .log .. | .inLog .., .log .. => true

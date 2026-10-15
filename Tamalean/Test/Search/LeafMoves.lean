@@ -176,7 +176,7 @@ example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j
     ==> Ex n #k. Started(n) @ #k := by
   refute_enter
   origin Used 1
-  rstep (.actionOriginAt (.ProtoAction .Used [.metaVar ⟨0⟩]) ⟨1⟩)
+  rstep (.solveAction ⟨1⟩ (.ProtoAction .Used [.metaVar ⟨0⟩]))
   chase St 2
 
 /-! On a small context: two `Use` steps consume `St(?0)`, and one `Start`, ordered before

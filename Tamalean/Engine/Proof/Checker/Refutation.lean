@@ -41,9 +41,9 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   prior state. The structural checker records ordinary facts there as
   `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
   linear `frPremise` representation for freshness uniqueness.
-* `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
-* `solveAction s A` — Tamarin's `solveAction`: at a slot without a node, as `actionOrigin`;
-  at a node, the action is one of the node's.
+* `solveAction s A` — Tamarin's `solveAction`, from `actionAtIdx_origin`: `A@i` was emitted by
+  step `i`.  At a slot without a node, the step is one of a rule that can log `A`; at a node, the
+  action is one of the node's.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
@@ -144,8 +144,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- `actionConsumes_state` (`ConsumeBridge`): `A` consumes `L`, placed in the prior
   state; `off` is the fresh-renaming offset. -/
   | consumes (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat)
-  /-- `actionAtIdx_origin`: the action `A` was emitted by its step. -/
-  | actionOrigin (A : GActionPattern Sig)
   /-- `fresh_consumed_unique` on `Fr nPat`: the two steps consuming `Fr nPat`
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
   closer then refutes it against `#i ≠ #j`. -/
@@ -182,10 +180,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
   | chainUnique (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
       (chain : List (GFactPattern Sig)) (off : Nat)
-  /-- `actionAtIdx_origin` at a named slot: like `actionOrigin`, for the observation of `A`
-  at `slot`.  `actionOrigin` always takes the newest observation of `A`; this reaches an
-  older, identical one (two `Commit`s with the same data, say). -/
-  | actionOriginAt (A : GActionPattern Sig) (slot : TimeMetaId)
   /-- Case split on whether two metavariables denote equal terms (modulo the theory).  The
   equal branch also restates the consumption constraints that mention `a` with `a` replaced
   by `b`, so that syntactic reductions (`freshUnique`, `consumerCollide`) see the
@@ -312,8 +306,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   | edgeUnique (e₁ e₂ : TimeMetaId × Nat × TimeMetaId × Nat)
   /-- **Solve an action** observed at `s`, Tamarin's `solveAction`
   (`Theory/Constraint/Solver/Goals.hs`), with its two arms.  At a slot with no node: the step
-  there is one of a rule that can log `A`, one case per such action of a rule, as
-  `actionOriginAt A s` (its node, with its premises exploited).  At a slot with a node: the
+  there is one of a rule that can log `A`, one case per such action of a rule (its node, with
+  its premises exploited, `actionAtIdx_origin`).  At a slot with a node: the
   action is one of the node's, one case per action of the node that can be `A`, with the
   equations of their arguments.  Sound on every trace. -/
   | solveAction (s : TimeMetaId) (A : GActionPattern Sig)

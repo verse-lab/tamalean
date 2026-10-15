@@ -51,7 +51,7 @@ theorem register_fresh_unique_auto :
   refute_enter
   refute
 
--- A reachability lemma via `refute`: exercises `actionOrigin` (branching over
+-- A reachability lemma via `refute`: exercises `solveAction` (branching over
 -- emitter rules) and the universal-negative closer — the only emitter, `i1Send`, logs
 -- the `Fresh` witness itself — with no reduction named by hand.
 theorem running_implies_fresh_auto :

@@ -1054,14 +1054,15 @@ private theorem unifiedRuleBody_holds (registry : GRuleRegistry Sig)
       (Unified.subst_term registry.theory hu) c hc
   · exact Unified.equations_holds registry hu c hc
 
-/-- **`actionOrigin`'s cases, extending the valuation.**  In a context that holds, with an
-`observed A slot`, `actionAtIdx_origin` exposes the actual emitting rule `R₀ ∈ registry` and the
-action `ap` of it that is `A`.  So `ap` does not clash with `A`, and unifies with it: the
-valuation of the case is the context's, extended by the step's values at the rule's renamed
-parameters, under which the emitter's node, with the equations the unification kept, holds
-(`unifiedRuleBody_holds`).  It agrees with the context's below the ceiling because the offset is
-fresh for the whole context; the time valuation is extended at the slots from the ceiling, where
-the emitter's premises are exploited (`withExploit_extends`). -/
+/-- **The cases of an action at a slot without a node, extending the valuation.**  In a context
+that holds, with an `observed A slot`, `actionAtIdx_origin` exposes the actual emitting rule
+`R₀ ∈ registry` and the action `ap` of it that is `A`.  So `ap` does not clash with `A`, and
+unifies with it: the valuation of the case is the context's, extended by the step's values at
+the rule's renamed parameters, under which the emitter's node, with the equations the
+unification kept, holds (`unifiedRuleBody_holds`).  It agrees with the context's below the
+ceiling because the offset is fresh for the whole context; the time valuation is extended at
+the slots from the ceiling, where the emitter's premises are exploited
+(`withExploit_extends`). -/
 theorem actionOriginBranches_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {A : GActionPattern Sig}
@@ -1124,93 +1125,8 @@ theorem actionOriginBranches_extends (registry : GRuleRegistry Sig) [RegistryEvi
     obtain ⟨iv', hagree, hex⟩ := withExploit_extends registry htr hπ hbody hbodySlots
     exact ⟨_, hbranch, .append_agree hnext henv htv hagree hex⟩
 
-/-- **`actionOrigin`'s cases are sound**: one of them is realized
-(`actionOriginBranches_extends`). -/
-theorem actionOriginBranches_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) (A : GActionPattern Sig)
-    (slot : TimeMetaId) (hobsmem : Constraint.observed A slot ∈ ctx.expand)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ actionOriginBranches registry next ctx A slot, CtxRealized registry dt c.2 :=
-  realized_of_caseExtends hπ
-    (actionOriginBranches_extends registry htr hπ hnext hobsmem henv hview)
-
-/-- **`actionOrigin`, extending the valuation**: the newest observation of `A`. -/
-theorem actionOrigin_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
-    {next : Supply} {ctx : Ctx Sig} {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx)
-    (hred : checkActionOriginReduction registry next ctx A = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkActionOriginReduction] at hred
-  cases hhd : (ctx.expand.filterMap fun c => match c with
-      | .formula (.atom true (.action A' s)) => if A' = A then some s else none
-      | _ => none).head? with
-  | none => erw [hhd] at hred; simp at hred
-  | some slot =>
-    erw [hhd] at hred
-    simp only [Option.some.injEq] at hred
-    subst hred
-    exact actionOriginBranches_extends registry htr hπ hnext (observed_slot_mem hhd) henv hview
-
-/-- **`actionOrigin` soundness**: a realized context has a realized case
-(`actionOrigin_extends`). -/
-theorem actionOrigin_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (ctx : Ctx Sig) (A : GActionPattern Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.actionOrigin A) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs (realized_of_caseExtends hπ
-    (actionOrigin_extends registry htr hπ (Supply.ofCtx_bounds ctx) hred henv hview))
-
-/-- **`actionOriginAt`, extending the valuation**: the observation of `A` at the named slot. -/
-theorem actionOriginAt_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
-    {next : Supply} {ctx : Ctx Sig} {A : GActionPattern Sig} {slot : TimeMetaId}
-    {cases : List (Supply × Ctx Sig)}
-    (hnext : next.Bounds ctx)
-    (hred : checkActionOriginAtReduction registry next ctx A slot = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkActionOriginAtReduction] at hred
-  split_ifs at hred with hmem
-  simp only [Option.some.injEq] at hred
-  subst hred
-  exact actionOriginBranches_extends registry htr hπ hnext (List.contains_iff_mem.mp hmem) henv
-    hview
-
-/-- **`actionOriginAt` soundness**: a realized context has a realized case
-(`actionOriginAt_extends`). -/
-theorem actionOriginAt_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (refs : List (SourceRefinement registry))
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-    (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) (ctxs : List (Ctx Sig))
-    (hred : checkReduction registry refs ctx (.actionOriginAt A slot) = some ctxs)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
-    ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=
-  let ⟨_, hred, hctxs⟩ := checkReduction_eq_some hred
-  realized_caseCtxs hctxs (realized_of_caseExtends hπ
-    (actionOriginAt_extends registry htr hπ (Supply.ofCtx_bounds ctx) hred henv hview))
-
 /-- **`solveAction`, extending the valuation**, on every trace.  At a slot without a node, the
-cases are `actionOriginAt`'s (`actionOriginBranches_extends`).  At a slot with a node, the step
+cases are the rules' (`actionOriginBranches_extends`).  At a slot with a node, the step
 there fires the node's rule and logs the observed action, so one action `ap` of the rule evaluates
 to it under the step's valuation; the node's `ap`, substituted by its instance, evaluates to the
 same under the context's (`node_action`), does not clash with the observed action, and their
@@ -3121,7 +3037,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | producer F => exact absurd rfl (hprod F)
   | producerAt F slot => exact absurd rfl (hprodAt F slot)
   | consumes A L off => exact consumes_extends registry htr hnext hred henv hview
-  | actionOrigin A => exact actionOrigin_extends registry htr hπ hnext hred henv hview
   | freshUnique nPat => exact freshUnique_extends registry htr hfu hnext hred henv hview
   | openExistsAction phi => exact openExistsAction_extends registry hnext hred henv
   | decomposeFormula phi => exact decomposeFormula_extends registry hnext hred henv
@@ -3132,7 +3047,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | openExistsFormula phi => exact openExistsFormula_extends registry hnext hred henv
   | chainUnique A nPat chain off =>
       exact chainUnique_extends registry htr hfu hnext hred henv hview
-  | actionOriginAt A slot => exact actionOriginAt_extends registry htr hπ hnext hred henv hview
   | splitEq a b => exact splitEq_extends registry hnext hred henv hview
   | consumerCollide nPat chain off =>
       exact consumerCollide_extends registry htr hfu hnext hred henv hview

@@ -233,7 +233,7 @@ bindings `σ` give, with the parameters they leave unbound renamed above `off`
 premises and conclusions are the node's: a reader reads them, its rule too, through the
 context's expansion (`Ctx.expand`), where they stand as the reductions recorded them before
 nodes (the premises in the state and as premises of the step, an `Fr` premise as consumed).
-Shared between the producer and action-origin reductions. -/
+Shared between the reductions that add a step for a fact or an action. -/
 def matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     (off : Nat) (p : TimeMetaId) : Ctx Sig :=
   .node p (Node.ofSubst lr (σ.toSubstOffset off)) ::
@@ -260,11 +260,11 @@ def actionArgEquations : GActionPattern Sig → GActionPattern Sig →
       if s = t && as.length = bs.length then some (as.zip bs) else none
   | _, _ => none
 
-/-- The candidate **emitter** branches for `actionOrigin A` reusing the observed
-`slot`.  Each action `ap` of a rule that does not clash with `A` contributes a branch: the
-rule's node at `slot`, from the unification of `ap` with `A` (`unifiedRuleBody`).  The actual
-emitter's action is `A`, so it does not clash with `A` and unifies with it: it is among these
-candidates. -/
+/-- The candidate **emitter** branches for the observation of `A` at `slot`, a slot without a
+node (`solveAction`).  Each action `ap` of a rule that does not clash with `A` contributes a
+branch: the rule's node at `slot`, from the unification of `ap` with `A` (`unifiedRuleBody`).
+The actual emitter's action is `A`, so it does not clash with `A` and unifies with it: it is
+among these candidates. -/
 def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) :
     List (Supply × Ctx Sig) :=
@@ -274,26 +274,6 @@ def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
       if registry.theory.clashAction ap A then none
       else (unifyAction registry.theory (sortedParams lr) ap A).map fun u =>
         next.case (withExploit registry (unifiedRuleBody lr u off slot) next.slot) ctx
-
-/-- The `actionOrigin A` reduction: needs an `observed A slot`; branches over the
-emitter rules (`actionOriginBranches`). -/
-def checkActionOriginReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
-  match (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A then some slot else none
-          | _ => none).head? with
-  | none => none
-  | some slot => some (actionOriginBranches registry next ctx A slot)
-
-/-- The `actionOriginAt A slot` reduction: needs `observed A slot` in the context. -/
-def checkActionOriginAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (slot : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
-  if ctx.expand.contains (Constraint.observed A slot) then
-    some (actionOriginBranches registry next ctx A slot)
-  else none
 
 /-- **The cases of `solveAction s A` at a slot with the node `n`**: one per action of the node
 that does not clash with `A`, with the equations of the two's arguments that are not trivial.
@@ -829,7 +809,7 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**, with the supply
 `next` of the context.  Each arm produces one refined context per case, with its supply, or
 `none` (rejecting — sound, as rejection carries no obligation).  The per-kind soundness lemmas
-(`checkConsumes…`/`actionOrigin_sound`/`producer_sound` and the inline
+(`checkConsumes…`/`solveAction_sound`/`producer_sound` and the inline
 `freshUnique`) mirror this split.
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
@@ -841,8 +821,6 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
     Reduction Sig → Option (List (Supply × Ctx Sig))
   | .consumes A L off => checkConsumesReduction registry next ctx A L off
   | .freshUnique nPat => checkFreshUniqueReduction registry next ctx nPat
-  | .actionOrigin A => checkActionOriginReduction registry next ctx A
-  | .actionOriginAt A slot => checkActionOriginAtReduction registry next ctx A slot
   | .splitEq a b => checkSplitEqReduction next ctx a b
   | .consumerCollide nPat chain off =>
       checkConsumerCollideReduction registry next ctx nPat chain off

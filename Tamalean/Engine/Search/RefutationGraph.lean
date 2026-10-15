@@ -336,13 +336,6 @@ private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     | .factInState F s => if headOfStr (toString F) == head then some (F, s) else none
     | _ => none
 
-/-- Candidate observed actions for `origin <head>`, in context order. -/
-private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
-  ctx.expand.filterMap fun
-    | .formula (.atom true (.action A _)) =>
-        if headOfStr (toString A) == head then some A else none
-    | _ => none
-
 /-- The observations whose action has the head `head`, with their slots, in the order the
 `origin` tactic numbers them. -/
 private def observationCandidates (ctx : Ctx Sig) (head : String) :
@@ -375,10 +368,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       let head := headOfStr (toString F)
       (s!"chase {identOf head}{idxSuffix (factCandidates ctx head) F}",
        s!"case-split the sources of {pr.fact F}")
-  | .actionOrigin A =>
-      let head := headOfStr (toString A)
-      (s!"origin {identOf head}{idxSuffix (actionCandidates ctx head) A}",
-       s!"the step that emitted {pr.act A}")
   | .freshUnique n =>
       (match n with
         | .metaVar id => s!"collide {id.val}"
@@ -395,7 +384,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .openExistsFormula phi => ("", s!"open {pr.formula phi}")
   | .chainUnique A n _ _ =>
       ("", s!"collide two {pr.act A} through the linear lineage down to Fr({pr.pat n})")
-  | .actionOriginAt A slot => ("", s!"the step that emitted {pr.act A} at #{slot.val}")
   | .solveAction s A =>
       if ctx.any fun c => match c with | .node p _ => p == s | _ => false then
         ("", s!"{pr.act A} at #{s.val} is an action of the step there")

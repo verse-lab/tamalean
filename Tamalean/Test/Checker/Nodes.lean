@@ -154,8 +154,8 @@ end Tamalean.Test.Checker.Nodes
 /-! ## What `instanceEq` cannot do
 
 A step of `Both` receives two messages and logs the first.  Two steps of it at one time point,
-recorded loosely as `actionOrigin` records a rule instance (its rule, its action, each premise in
-the state and as a premise of the step), are merged by `instanceEq` only where the rule has a
+recorded loosely (its rule, its action, each premise in the state and as a premise of the
+step), are merged by `instanceEq` only where the rule has a
 single pattern a recorded fact can be an instance of: the action, so `?0 = ?2`.  Either `In`
 premise can be an instance of either `In` pattern, so `?1` and `?3` are not equated, and no other
 reduction equates them.  The same two steps as nodes are merged parameter by parameter. -/
