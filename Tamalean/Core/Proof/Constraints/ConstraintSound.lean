@@ -70,11 +70,6 @@ theorem ctxTermCeil_append (new ctx : Ctx Sig) :
 
 /-! ## The supply bounds its context -/
 
-/-- **The supply bounds the context**: every metavariable and every slot of the context is below
-it, so a name taken from the supply is new to the context. -/
-def Supply.Bounds (next : Supply) (ctx : Ctx Sig) : Prop :=
-  ctxTermCeil ctx ≤ next.term ∧ ctxSlotCeil ctx ≤ next.slot
-
 /-- The ceilings of a context bound it. -/
 theorem Supply.ofCtx_bounds (ctx : Ctx Sig) : (Supply.ofCtx ctx).Bounds ctx :=
   ⟨Nat.le_refl _, Nat.le_refl _⟩

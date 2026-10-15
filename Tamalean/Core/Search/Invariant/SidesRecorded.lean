@@ -1031,7 +1031,7 @@ theorem Reached.sidesRecorded {registry : GRuleRegistry Sig} [RegistryEvidence r
   suffices SelfSided ctx from this.sidesRecorded
   induction h with
   | seed => exact hseed
-  | step _ _ hcs hc ih =>
+  | step _ _ _ hcs hc ih =>
       exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec D ht ih hcs _ hc
 
 /-- The scope's test on a seed, that it has no constraint but formulas, gives `SelfSided`. -/

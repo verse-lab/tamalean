@@ -2372,8 +2372,12 @@ its nonce secrecy is in it.
 
 **The invariant** (`Invariant`), over every context the checker reaches from
 the seed by reductions it accepts, in any plan, written by hand or not, whose
-data apply no destructor (`Reached`; the search's leaves are such contexts,
-`SearchReachable.reached`, proved, and so are a plan's leaves). The data are
+data apply no destructor, taken from a supply that bounds the context (above its
+metavariables and slots, so that the names a case takes are new) (`Reached`;
+the search's leaves are such contexts, `SearchReachable.reached`, proved, and so
+are a plan's leaves: both carry a bounding supply down from the root, every case
+of a checked reduction being bounded by its supply,
+`checkReductionFromR_bounds`). The data are
 what a plan supplies of its own and a case then contains: the bindings of an
 instance and the target of a rewriting (`Reduction.dataConstructorOnly`). The
 checker does not refuse other data, and a plan with them is sound; its leaves
