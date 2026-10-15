@@ -2258,12 +2258,6 @@ Limitations:
     (`Tamalean/Test/Search/SolvedCheck.lean`: a rule with two `In` premises,
     whose attack `certify` prints, and the xor pair-gap model); where they do
     not, the leaf is not solved (classes and instances; stuck);
-  - two rules at two slots that the context's equalities identify through a
-    third slot only, where one of the two steps is recorded loosely (a source
-    case's construction step): the rule-mismatch closer reads one equality, and
-    `nodeEq`, which closes two nodes of different rules at one class with no
-    case and which the search takes with the eager moves, reads nodes (classes
-    and instances; stuck);
   - a `KD` of a message variable that nothing constrains, a name of the
     attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
     forbids the chain from a message variable. Where a step of the leaf
@@ -2350,7 +2344,7 @@ each gap: the fields of `SolvedGaps` and `ProgressGaps`, each marked
 `TODO (completeness gap)`, with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
-counts (6 and 25). The first statement also takes a requirement of the
+counts (6 and 23). The first statement also takes a requirement of the
 model's sources, decided per model as their certificates are: that every
 source case records the attacker steps of its derivation in the context
 (`StepRecordingSources`: an extraction the `KD` of every term its path
@@ -2362,7 +2356,7 @@ frontend registers too, that only `isend` concludes `In` and only `fr`
 concludes `Fr` (`inOnlyFromSendB`, `frFromFreshB`), which the frontend decides
 for every model's registry evidence, that the seed records no step loosely
 (a seed the bridge builds does not), and that the source table's leaves record
-no step loosely but a construction (`TableLooseSteps`; the empty table does). One more gap is outside
+none (`TableNoRule`; the empty table does). One more gap is outside
 the statements, in the module's documentation: that the driver `goGreedyMin`
 follows `SearchReachable` until its fuel ends, and that the steps that cost no
 fuel come in finite runs. Proved instead of assumed: the construction runs on
@@ -2413,8 +2407,7 @@ a head the carrier normalizes argument-wise), or is closed by `sortedClash`
 or `occursClash`, unless an equation of the leaf has a shape none of them
 reads; and an action observed at a step that no instance of its class logs
 has a move, its origin, which the search reads as foreign as the check does,
-modulo the theory, unless a step of the class is recorded loosely or the
-search withholds the origin; and a sort
+modulo the theory, unless the search withholds the origin; and a sort
 condition the leaf records and does not meet is closed by `sortConflict` or
 `sortedClash`, unless its term has a head the carrier does not normalize
 argument-wise, or normalizes to a name of the sort; and a step that is a
@@ -2422,16 +2415,11 @@ node and takes one fresh name at two of its premises is closed by
 `freshTwiceClash`; and nodes of two classes that take one fresh name have a
 move, `freshUnique`, under the open-comparison gate, the search having
 restated every consumption recorded under a renamed metavariable
-(`splitEq`); and the steps a leaf records loosely, without a node, are those
-of the source table's leaves, constructions (`SearchReachable.looseSteps`,
-`LooseSteps.lean`: every reduction adds a step as a node, and so does a source
-case for the step that builds its fact), which take no fresh name, so the two cases above cover every step
-that takes one; and two rules at one class of slots, one recorded loosely, have
-a move without a source table (`instanceEq`, or the origin of the step recorded
-loosely, which puts a node at its slot), and so have two instances of a
-construction at one class, both recorded loosely, that the check does not find
-equated, unless the `KU` they log differ only modulo the theory (`instanceEq`
-on those `KU`). Under a
+(`splitEq`); and a leaf of the search records every step as a node
+(`SearchReachable.noRule`, `LooseSteps.lean`: every reduction adds a step as a
+node, and so does a source case for the step that builds its fact), so the two
+cases above cover every step that takes one, and two rules, or two instances
+of one rule, at one class of slots are two nodes, which have the moves above. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 
@@ -2456,14 +2444,12 @@ a move answers it, a closer of the search closes it, or no open leaf fails so
 | `disequation` | closed, under a carrier without the open-comparison gate (with it: `openContra`, proved) | no model of the frontend lacks the gate |
 | `sort` | closed, where the leaf does not record the condition (a side condition of an instance), or its term has a head the carrier does not normalize argument-wise, or normalizes to a name of the sort (recorded otherwise: `sortedClash` or `sortConflict`, proved) | no model known (under a ground equation it fails) |
 | `reducible` | never: no irreducible pattern without a table of variants | no model known |
-| `twoRulesLoose` | a move where one of the two steps is a construction recorded loosely and the criteria's data has a source table (two nodes: `nodeEq`; without a table: `instanceEq` or the loose step's origin, proved) | no model known |
-| `twoInstances` | a move where one of the two steps is a construction recorded loosely and the other a node, or both are and the `KU` they log differ only modulo the theory (two nodes: `nodeEq`; two constructions recorded loosely otherwise: `instanceEq`, proved) | no model known |
 | `noInstance` | never: every step is a node of a rule of the registry | no model known |
 | `notOfStep` | never: what the leaf records at a step is its instance's | no model known |
 | `unrecorded` | never: the leaf records its instances' actions and premises | no model known |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path | no model known |
 | `freshTwice` | a move where two steps of `fr` generate the name, the carrier lacks the open-comparison gate, or a consumption is recorded under a metavariable defined as a term (steps that take it otherwise, which are nodes: `freshUnique`, after the restatements `splitEq`, proved) | no model known |
-| `foreignAction` | a move where the search does not answer the action: a step recorded loosely in the class, an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step (at a node: its origin `solveAction`, proved; at a slot without a rule: its chase, proved) | no model known |
+| `foreignAction` | a move where the search does not answer the action: an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step (at a node: its origin `solveAction`, proved; at a slot without a rule: its chase, proved) | no model known |
 | `actionWithoutStep` | a move with a source table (without one: the action's origin, proved) | no model known |
 | `negatedLogged` | a move or a closer, at a slot without a step | no model known |
 | `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded | no model known |
