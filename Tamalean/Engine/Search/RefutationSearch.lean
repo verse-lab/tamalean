@@ -1114,6 +1114,24 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     kdBeforeKuMoves registry D ctx v ++ orderLogMoves registry D ctx v ++
     eagerSplitMoves registry D ctx v
 
+/-! ## The data a move supplies
+
+A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
+what then enters a case, are the bindings of an instance (`instantiate`) and the target of a
+rewriting (`normalize`).  The completeness statements follow only the reductions whose data apply
+no destructor (`Search.Reached`), so that a context without destructors keeps none
+(`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`).  A reduction
+whose data apply one is checked, and sound, all the same: only outside those statements. -/
+
+/-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
+target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
+off the context, the registry's rules, its sources and source table, and new names, and
+passes. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataConstructorOnly : Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.constructorOnly
+  | .normalize p q => !p.constructorOnly || q.constructorOnly
+  | _ => true
+
 /-! ## Move families
 
 Pure enumeration: every proposed tuple is read off the context or the
@@ -1458,6 +1476,8 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               if taken σx ρ then none
               else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
               then none
+              -- bindings that apply a destructor are skipped (`Reduction.dataConstructorOnly`)
+              else if !σx.all (·.2.constructorOnly) then none
               else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
               else none)
           g.guards (free.map fun y => (y, .metaVar y)) [] []
@@ -3161,7 +3181,10 @@ def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Me
     | _ => none
   ((ctx.flatMap constraintPatterns).eraseDups.flatMap (redexes T)).eraseDups.findSome? fun p =>
     let q := normPat T p
-    if rearranges p q || !nodes.all (commutesAt p q) then none else
+    -- a normal form that applies a destructor its source does not is skipped
+    -- (`Reduction.dataConstructorOnly`)
+    if rearranges p q || !nodes.all (commutesAt p q)
+        || !(Reduction.normalize p q).dataConstructorOnly then none else
     match checkNormalizeReduction registry next ctx p q with
     | some [c] =>
         if c.2 == ctx then none
@@ -3532,7 +3555,7 @@ structure OpenLeaf (Sig : GProtocolSignature) where
   path : List (PathStep Sig) := []
   unexplored : Bool := false
 
-/-- Accepted chase moves at `ctx`, whose supply is `next`: those `checkReductionFrom` admits
+/-- The ranked chase moves at `ctx`, whose supply is `next`: those `checkReductionFrom` admits
 with progress, paired with their successor contexts and supplies, in ranking order.  The
 substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for it) is
 returned first and alone; then the rewriting of a term that a substitution left reducible
@@ -3550,7 +3573,7 @@ the moves on attacker facts no source abstracts (`rawAttackerMoves`) only when n
 is, and the chases that `chaseBound` and `lastResortBound` deferred (`deferredMoves`) only when
 none of those is either: a search that succeeds without them takes the moves it took before
 them. -/
-def acceptedMoves (registry : GRuleRegistry Sig)
+def rankedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -3645,6 +3668,17 @@ def acceptedMoves (registry : GRuleRegistry Sig)
             | ms => ms
         | ms => ms
     | ms => ms
+
+/-- **The accepted chase moves** at `ctx`, whose supply is `next`: the ranked ones
+(`rankedMoves`) whose data apply no destructor (`Reduction.dataConstructorOnly`).  The two
+generators that supply data of their own skip such data already (`saturationMove?`,
+`normalizationMove?`), so the filter drops nothing they propose; it is what the completeness
+statements read (`Search.SearchReachable.reached`). -/
+def acceptedMoves (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
+    List (Reduction Sig × List (Supply × Ctx Sig)) :=
+  (rankedMoves registry refs D ctx memo next).filter (·.1.dataConstructorOnly)
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),

@@ -12,7 +12,8 @@ A reduction does not scan its context for them.  It takes its new slots and meta
 reduction is a context with its supply (`Supply × Ctx Sig`): the supply of the reduction's
 context, raised above the names of what the case adds (`Supply.case`), so it only grows, and a
 name stays taken when its last occurrence leaves the context.  Every slot and metavariable of a
-context is below its supply (`Supply.Bounds`, in the proof library).  The ceilings are what the
+context is below its supply (`Supply.Bounds`, which the proof library proves of the checker's
+cases).  The ceilings are what the
 supply is at the root of a plan (`Supply.ofCtx`), and what that invariant is stated with.
 
 The proofs about these definitions are in `ConstraintSound.lean` and `Extending.lean`.
@@ -55,6 +56,15 @@ def Supply.over (next : Supply) (new : Ctx Sig) : Supply :=
 the ceilings of `ctx`, the case's supply is the ceilings of the case. -/
 def Supply.case (next : Supply) (new ctx : Ctx Sig) : Supply × Ctx Sig :=
   (next.over new, new ++ ctx)
+
+/-- **The supply bounds the context**: every metavariable and every slot of the context is below
+it, so a name taken from the supply is new to the context.  The ceilings of a context bound it;
+a plan carries a bounding supply down from its root, and so does the search. -/
+def Supply.Bounds (next : Supply) (ctx : Ctx Sig) : Prop :=
+  ctxTermCeil ctx ≤ next.term ∧ ctxSlotCeil ctx ≤ next.slot
+
+instance (next : Supply) (ctx : Ctx Sig) : Decidable (next.Bounds ctx) :=
+  inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The contexts of a reduction's cases, without their supplies. -/
 def caseCtxs (cases : List (Supply × Ctx Sig)) : List (Ctx Sig) :=

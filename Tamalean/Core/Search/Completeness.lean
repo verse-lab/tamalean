@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.Invariant.SidesRecorded
+import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -29,20 +30,29 @@ construction (`SolvedForm.build`, `buildRealized`) and the checks on a witness. 
 **The scope** (`Scope`): conditions on a model and on a seed, each decided once per model or on
 the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
 without an equational builtin (structural, no table of variants, no group), rules that apply no
-destructor, the attacker's rules the checker and the source cases build nodes of, the four
-built-in criteria with their forbidden patterns (`CriteriaScope`), sources that record
-derivations and the attacker steps of them (a construction's step as a node) and keep a context
-without destructors, and a source table whose leaves record every step as a node and apply no
-destructor (`ModelScope`).  The seed, the context the search starts from: it records every step
-as a node, applies no destructor, its universals are guarded by actions other than `KU` and
-`Fresh`, and its existentials are guarded as the witness evaluator reads them (`SeedScope`):
+destructor and whose side conditions are sort conditions on variables, the attacker's rules the
+checker and the source cases build nodes of, the four built-in criteria with their forbidden
+patterns (`CriteriaScope`), sources that record derivations and the attacker steps of them (a
+construction's step as a node) and keep a context without destructors, and a source table whose
+leaves keep the invariant (`TableScope`, `ModelScope`).  The seed, the context the search
+starts from: it records every step as a node, has no constraint but formulas, applies no
+destructor, its universals are guarded by actions other than `KU` and `Fresh`, and its
+existentials are guarded as the witness evaluator reads them (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  A later theory relaxes a field of
 the carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
-seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not), and
-what the solved check rests on.  Each of its conjuncts is a definition of its own, and each is
-a hypothesis here (`OpenConjuncts`), to be proved by induction over `Reached` and removed.
+seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
+data, what a plan supplies of its own, apply no destructor: `Reduction.dataConstructorOnly`, as
+the search's do), and what the solved check rests on.  Each of its conjuncts is a definition of
+its own, proved by induction over `Reached`, one lemma per checker, from the scope
+(`Invariant/`): no step outside a node (`Reached.noRule`), no destructor
+(`Reached.noDestructor`), no normal-form condition without a table of variants
+(`Reached.noNormalForm`), every node of a rule of the registry (`Reached.nodesOfRegistry`),
+every node's side conditions recorded (`Reached.sidesRecorded`), every universal one the check
+decides (`Reached.guardedUniversals`).
+Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`), to be proved so and
+removed.
 
 **The gaps.**  Neither statement is proved outright.  Each is proved from hypotheses, one for
 each gap between what the code does and what the statement needs, collected in structures by
@@ -238,67 +248,6 @@ def factsEquated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F G : GFactPatt
   | some eqs => eqs.all fun (a, b) => termsEquated registry ctx a b
   | none => false
 
-/-- **No step outside a node**: the context records no step's rule loosely (`ruleAt`), so that
-every `ruleAt` of its expansion is a node's, with the node's instance. -/
-def NoRule (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.isRuleAt = false
-
-/-- The ingredient facts of a source case are no steps recorded loosely. -/
-theorem noRule_materializeFrom (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)), NoRule (FactSourceCase.materializeFrom q k Fs)
-  | _, [] => nofun
-  | k, _ :: Fs => by
-      intro c hc
-      simp only [FactSourceCase.materializeFrom, List.mem_cons] at hc
-      rcases hc with rfl | rfl | hc
-      · rfl
-      · rfl
-      · exact noRule_materializeFrom q (k + 1) Fs c hc
-
-/-- The conclusions a source case records are no steps recorded loosely. -/
-theorem noRule_materializeConcluded (q : TimeMetaId) :
-    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
-      NoRule (FactSourceCase.materializeConcluded q k Fs)
-  | _, [] => nofun
-  | k, _ :: Fs => by
-      intro c hc
-      simp only [FactSourceCase.materializeConcluded, List.mem_cons] at hc
-      rcases hc with rfl | rfl | hc
-      · rfl
-      · rfl
-      · exact noRule_materializeConcluded q (k + 1) Fs c hc
-
-/-- **A source case records no step loosely**: the step that builds its fact is a node, with its
-side conditions and actions (`FactSourceCase.materializeBuilt`, `nodeBody`), as a reduction adds
-a step; the rest of what it adds are facts in a state, recorded conclusions and formulas. -/
-theorem _root_.Tamalean.Core.FactSourceCase.noRule_added (sc : FactSourceCase Sig)
-    (q : TimeMetaId) (k : Nat) : NoRule (sc.added q k) := by
-  intro c hc
-  simp only [FactSourceCase.added, List.mem_append, List.mem_map] at hc
-  rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
-  · rfl
-  · exact noRule_materializeFrom q _ _ c hc
-  · exact noRule_materializeConcluded q _ _ c hc
-  · cases hb : sc.built with
-    | none => simp [hb, FactSourceCase.materializeBuilt] at hc
-    | some n =>
-        simp only [hb, FactSourceCase.materializeBuilt, nodeBody, List.cons_append,
-          List.mem_cons, List.mem_append, List.mem_map] at hc
-        rcases hc with rfl | (⟨_, -, rfl⟩ | ⟨_, -, rfl⟩) | rfl | hc
-        · rfl
-        · rfl
-        · rfl
-        · rfl
-        · simp at hc
-
-/-- **No destructor**: no constraint of the context applies a destructor symbol
-(`Constraint.constructorOnly`).  Over a structural carrier its patterns are then normal forms
-whatever their metavariables stand for. -/
-def NoDestructor (ctx : Ctx Sig) : Prop := ∀ c ∈ ctx, c.constructorOnly = true
-
-/-- **Every node is of a rule of the registry.** -/
-def NodesOfRegistry (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ ctx → n.rule ∈ registry.rules
-
 /-- **Every node's actions are observed at its class**, equal modulo the theory after the
 definitions (`actionsEquated`). -/
 def ActionsObserved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
@@ -306,25 +255,12 @@ def ActionsObserved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
     ∃ B t, Constraint.observed B t ∈ ctx ∧ sameClass ctx s t = true ∧
       actionsEquated registry ctx A B = true
 
-/-- **Every node's side conditions are recorded** as sort conditions of the context. -/
-def SidesRecorded (ctx : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ ctx → ∀ c ∈ n.sides, Constraint.termCondition c ∈ ctx
-
-/-- **Every universal is one the check decides**: guarded by actions other than `KU` and the
-built-in `Fresh`, or a statement that no step lies between two slots, in every formula and every
-part of it (`Ctx.guardedUniversalsB`). -/
-def GuardedUniversals (ctx : Ctx Sig) : Prop := ctx.guardedUniversalsB = true
-
 /-- **Every edge joins two facts equal modulo the theory**: the conclusion and the premise of the
 nodes at its two slots, after the definitions (`factsEquated`). -/
 def EdgesJoin (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   ∀ s k t l, Constraint.edge s k t l ∈ ctx →
     ∃ n n' F G, Constraint.node s n ∈ ctx ∧ Constraint.node t n' ∈ ctx ∧
       n.conclusion? k = some F ∧ n'.premise? l = some G ∧ factsEquated registry ctx F G = true
-
-/-- **No normal-form condition** (`Constraint.irreducible`): only the variants of a symbol with a
-table of variants add one. -/
-def NoNormalFormCondition (ctx : Ctx Sig) : Prop := ∀ p, Constraint.irreducible p ∉ ctx
 
 /-- **The invariant of the contexts the checker reaches**, conjunct by conjunct: what the solved
 check rests on.  With it, a leaf records every step as a node of a rule of the registry, with
@@ -424,16 +360,17 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
       (mem_patterns_extend_right ?_)))
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
 
-/-- **The leaves of a source table record every step as a node**: no leaf of the plan of any
-entry, which a case renames into the using context, records one loosely (`NoRule`).  The empty
-table is so. -/
-def TableNoRule (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, NoRule leaf
-
-/-- **The leaves of a source table apply no destructor** (`NoDestructor`).  The empty table is
-so. -/
-def TableNoDestructor (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, ∀ leaf ∈ e.cases, NoDestructor leaf
+/-- **The source table's part of the scope**: its leaves, which a case renames into the using
+context, record every step as a node, apply no destructor, have no normal-form condition, have
+their nodes of rules of the registry and their side conditions recorded, and their universals
+decided, and its goals have no sort condition.  The empty table is in it. -/
+structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
+  noRule : TableNoRule table
+  noDestructor : TableNoDestructor table
+  noNormalForm : TableNoNormalForm table
+  nodesOfRegistry : TableNodesOfRegistry registry table
+  sidesRecorded : TableSidesRecorded table
+  guarded : TableGuarded table
 
 /-- **The model's part of the scope**: the registry `registry`, with its sources `refs` and the
 data `D` its search runs with.  Each field is decided once per model. -/
@@ -449,6 +386,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`), which a node records as
   sort conditions. -/
   rules : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
+  /-- Every side condition of a rule is a sort condition on a variable
+  (`GRuleRegistry.sidesOnVariablesB`), as the frontend writes them. -/
+  sides : registry.sidesOnVariablesB = true
   /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
   of every constructor, whose node a source case records (`GRuleRegistry.attackerRulesB`). -/
   attacker : registry.attackerRulesB = true
@@ -462,8 +402,8 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
-  /-- The source table's leaves record every step as a node and apply no destructor. -/
-  table : TableNoRule D.table ∧ TableNoDestructor D.table
+  /-- The source table's leaves keep the invariant (`TableScope`). -/
+  table : TableScope registry D.table
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
@@ -471,6 +411,9 @@ with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the 
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
   /-- It records every step as a node (`Ctx.noRuleB`). -/
   noRule : ctx₀.noRuleB = true
+  /-- It has no constraint but formulas (`Ctx.formulasOnlyB`), as `enterSeed` builds it: no
+  node and no normal-form condition. -/
+  formulas : ctx₀.formulasOnlyB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
   noDestructor : ctx₀.constructorOnlyB = true
@@ -502,74 +445,62 @@ the criteria's data `D`.  Each is to be proved by induction over `Reached`, from
 structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
-  /-- TODO (completeness gap): **no step outside a node** (`NoRule`).  Every reduction that adds a
-  step adds a node (`matchedRuleBody`, `stepRecord`, `nodeBody`, `coerceAtSlot`), and so does a
-  source case for the step that builds its fact (`FactSourceCase.noRule_added`); no checker
-  adds a `ruleAt` of its own; a case of the source table is a leaf of its entry, renamed.  No
-  model is known where it fails.  Discharged by one lemma per checker, from a seed without
-  `ruleAt` (`SeedScope.noRule`) and a table whose leaves have none (`TableNoRule`). -/
-  noRule : ∀ ctx, Reached registry refs D ctx₀ ctx → NoRule ctx
-  /-- TODO (completeness gap): **no destructor** (`NoDestructor`).  A reduction builds its
-  patterns from the context's, the rules' and new metavariables, but for what a plan supplies:
-  the bindings of an instance (`instantiate`) and the target of a rewriting (`normalize`),
-  which the checker does not refuse when they apply a destructor:
-  a plan written by hand can reach a leaf with one.  Discharged by the checker refusing those
-  where what they stand for applies none, and one lemma per checker, from the scope's rules,
-  carrier, sources and table. -/
-  noDestructor : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx
-  /-- TODO (completeness gap): **every node is of a rule of the registry**
-  (`NodesOfRegistry`).  A node is built from a rule of the registry (`matchedRuleBody`,
-  `nodeBody`), or from an attacker's rule the checker names: `fr`, `isend`, `irecv`, `coerce`;
-  a source case's node is of the construction rule `ku_f` of the queried `KU(f(…))`
-  (`FactSourceCase.RecordsSteps`, which `StepRecordingSources` asks of every case), of a
-  constructor where the query applies no destructor.  The scope asks all these of the registry
-  (`ModelScope.attacker`).  No model is known where it fails.  Discharged by one lemma per
-  checker. -/
-  nodesOfRegistry : ∀ ctx, Reached registry refs D ctx₀ ctx → NodesOfRegistry registry ctx
   /-- TODO (completeness gap): **every node's actions are observed at its class**
-  (`ActionsObserved`).  `matchedRuleBody` and `nodeBody` observe a node's actions next to it;
-  `coerceAtSlot` adds a node only where its `KU` is logged; `stepRecord` adds a node of
-  `irecv` or a deconstruction rule, which log no action (believed for every registry of the
-  frontend).  A rewriting (`normalize`, `substitute`) keeps the two equal modulo the theory, not
-  syntactically.  No model is known where it fails.  Discharged by one lemma per checker. -/
+  (`ActionsObserved`).  `matchedRuleBody` and `nodeBody` observe a node's actions next to it, as
+  the same patterns at the same slot; `stepRecord` adds a node of `irecv` or of a deconstruction
+  rule, which log no action (`GProtocolRule.isDeconstruction`).  But `kdBeforeKu`, where the
+  context logs `KU t'` at `#j` with `t'` equal to `t` only after the context's definitions,
+  adds a node of `coerce` for `t` at `#j` (`kdBeforeKuAfter`), whose action `KU t` is observed
+  only up to those definitions; the search takes that branch (`kdBeforeKuMoves` proposes the term
+  after the definitions), so no condition on `Reached` avoids it.  Its preservation needs the
+  equality after the definitions (`termsEquated`) to survive the definitions a later case adds
+  and a substitution: that the resolution (`resolveN`) reaches its fixed point within its fuel on
+  the acyclic definitions `addDef` keeps, that added definitions refine it, and how
+  `substitute` acts on it; the library has none of these.  No model is known where it fails.
+  Discharged by that theory of `resolveN`, and one lemma per checker. -/
   actionsObserved : ∀ ctx, Reached registry refs D ctx₀ ctx → ActionsObserved registry ctx
-  /-- TODO (completeness gap): **every node's side conditions are recorded** (`SidesRecorded`).
-  `matchedRuleBody` and `nodeBody` record them; the rules of the nodes `stepRecord` and
-  `coerceAtSlot` add have none (believed).  No model is known where it fails.  Discharged by one
-  lemma per checker. -/
-  sidesRecorded : ∀ ctx, Reached registry refs D ctx₀ ctx → SidesRecorded ctx
-  /-- TODO (completeness gap): **every universal is one the check decides**
-  (`GuardedUniversals`).  Decompositions, openings and instances add parts and instances of the
-  context's formulas, which keep their guards; the one universal a reduction makes up is the
-  statement that no step lies between two slots (`kuFact`).  A lemma that mentions `KU` is
-  outside the scope (`SeedScope.guarded`).  No model is known where it fails.  Discharged by
-  one lemma per checker, from the seed. -/
-  guardedUniversals : ∀ ctx, Reached registry refs D ctx₀ ctx → GuardedUniversals ctx
   /-- TODO (completeness gap): **every edge joins two facts equal modulo the theory**
-  (`EdgesJoin`).  `solvePremise` adds an edge with the unification of the two facts, and
-  `edgeUnique` merges two; a rewriting keeps them equal modulo the theory.  No model is known
-  where it fails.  Discharged by one lemma per checker. -/
+  (`EdgesJoin`).  `solvePremise` adds an edge with the equations its unification of the two
+  facts keeps, which make the facts equal only once those equations are equal after the
+  definitions.  So the conjunct fails as stated, also on a context no closer closes: where the
+  context defines `?x` as `f(?w)` and a node's premise is `F(?x)`, `solvePremise` by a rule
+  concluding `F(f(z))` adds the edge and the equation `f(?z') = ?x`, which the definitions do not
+  take (`addDef` keeps the first definition of `?x`); the facts are `F(f(?z'))` and `F(f(?w))`
+  after the definitions, and no closer closes the context (no clash; `?z' = ?w` is consistent),
+  while the search's next move decomposes the equation.  What a solved leaf needs holds where
+  every equation is equal after the definitions, which the solved check asks first (the
+  `equation` failure).  Discharged by stating the conjunct so: an invariant that every edge's
+  facts are equal up to the equations recorded with it, and a proof that the resolution after the
+  definitions (`resolveN`) is a congruence that reaches its fixed point within its fuel. -/
   edgesJoin : ∀ ctx, Reached registry refs D ctx₀ ctx → EdgesJoin registry ctx
-  /-- TODO (completeness gap): **no normal-form condition without a table of variants**
-  (`NoNormalFormCondition`).  Only the variant splits add one (`variants`, `defVariants`,
-  `sortVariants`), and only for a symbol with a table.  No model is known where it fails.
-  Discharged by one lemma per checker, from a seed without one. -/
-  noNormalForm : ∀ ctx, Reached registry refs D ctx₀ ctx →
-    registry.theory.variants = [] → NoNormalFormCondition ctx
 
-/-- **The invariant holds at every context the checker reaches**, from its open conjuncts. -/
+/-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
+scope: the conjuncts proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`,
+`Reached.nodesOfRegistry`, `Reached.sidesRecorded`, `Reached.guardedUniversals`), and the open
+ones. -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    (inv : OpenConjuncts registry refs D ctx₀) (h : Reached registry refs D ctx₀ ctx) :
-    Invariant registry ctx where
-  noRule := inv.noRule ctx h
-  noDestructor := inv.noDestructor ctx h
-  nodesOfRegistry := inv.nodesOfRegistry ctx h
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    (h : Reached registry refs D ctx₀ ctx) : Invariant registry ctx where
+  noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.noRule
+  noDestructor := h.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
+    S.model.sources.2.2 S.model.table.noDestructor S.seed.noDestructor
+  nodesOfRegistry := h.nodesOfRegistry S.model.attacker S.model.theory.2.1 S.model.sources.2.2
+    S.model.sources.2.1 (nodesIn_of_formulasOnlyB S.seed.formulas) S.model.table.nodesOfRegistry
+    fun _ hc => hc.noDestructor S.model.rules S.model.theory.2.1 S.model.theory.2.2
+      S.model.sources.2.2 S.model.table.noDestructor S.seed.noDestructor
+  sidesRecorded := h.sidesRecorded S.model.sides S.model.theory.2.1 S.model.theory.2.2
+    S.model.sources.2.2 S.model.sources.2.1 (selfSided_of_formulasOnlyB S.seed.formulas)
+    S.model.table.sidesRecorded
   actionsObserved := inv.actionsObserved ctx h
-  sidesRecorded := inv.sidesRecorded ctx h
-  guardedUniversals := inv.guardedUniversals ctx h
+  guardedUniversals := h.guardedUniversals S.model.theory.1 S.model.theory.2.1 S.seed.guarded
+    S.model.table.guarded fun _ hc => hc.noDestructor S.model.rules S.model.theory.2.1
+      S.model.theory.2.2 S.model.sources.2.2 S.model.table.noDestructor S.seed.noDestructor
   edgesJoin := inv.edgesJoin ctx h
-  noNormalForm := inv.noNormalForm ctx h
+  noNormalForm := h.noNormalForm (noIrreducible_of_formulasOnlyB S.seed.formulas)
+    S.model.table.noNormalForm
 
 /-! ## The leaves the statements are about -/
 
@@ -585,15 +516,17 @@ structure OpenReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   invariant : Invariant registry l.ctx
 
 /-- **A leaf the search reaches and leaves open is one the statements are about**: the invariant
-holds at it, from the open conjuncts, since the search's leaves are contexts the checker reaches
-(`SearchReachable.reached`). -/
+holds at it, from the scope and the open conjuncts, since the search's leaves are contexts the
+checker reaches (`SearchReachable.reached`). -/
 theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (inv : OpenConjuncts registry refs D ctx₀) {l : OpenLeaf Sig}
-    (hl : SearchReachable registry refs D ctx₀ l)
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) :
     OpenReachable registry refs D ctx₀ l :=
-  ⟨hl, hopen, hl.reached.invariant inv⟩
+  ⟨hl, hopen, hl.reached.invariant S inv⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -726,7 +659,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
         CtxRealized registry dt l.ctx := by
   obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
   have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
-    ⟨OpenReachable.of_search inv hl hopen, hsolved, hbr⟩
+    ⟨OpenReachable.of_search S inv hl hopen, hsolved, hbr⟩
   have hc := S.model.criteria
   have hreplay := cons.replays l w rz hB
   have hfresh := cons.freshUnique l w rz hB
@@ -786,6 +719,124 @@ theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold leafCloses
   simp [h]
 
+/-! ## No open leaf has a normal-form condition without a table of variants -/
+
+theorem orElse_eq_some {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
+    (h : o.orElse f = some a) : o = some a ∨ f () = some a := by
+  cases o with
+  | none => exact .inr h
+  | some b => exact .inl h
+
+theorem firstOf_eq_some {α : Type} :
+    ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a → ∃ t ∈ ts, t () = some a
+  | [], _, h => by simp [firstOf] at h
+  | t :: ts, a, h => by
+      simp only [firstOf] at h
+      split at h
+      · rename_i b hb
+        cases h
+        exact ⟨t, List.mem_cons_self, hb⟩
+      · obtain ⟨t', ht', h'⟩ := firstOf_eq_some h
+        exact ⟨t', List.mem_cons_of_mem _ ht', h'⟩
+
+/-- **The check reports a reducible instance only at a normal-form condition** of the leaf: no
+condition but the equations' reads one, and those of the equations, other than at a normal-form
+condition, are equations, negated equations and sort conditions. -/
+theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {p : Sig.GTermPattern} (h : NoNormalFormCondition ctx) :
+    firstFailure registry D lemmas ctx cert next ≠ some (.equations (.reducible p)) := by
+  intro hf
+  unfold firstFailure at hf
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some hf
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · -- the equations: a normal-form condition of the expansion, so of the leaf
+    simp only [equationFailure, Option.map_eq_some_iff, Failure.equations.injEq] at htv
+    obtain ⟨y, hy, rfl⟩ := htv
+    obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hy
+    cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a =>
+            cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
+        | _ => cases hcv
+    | termCondition c => simp only at hcv; split at hcv <;> cases hcv
+    | irreducible q =>
+        simp only at hcv
+        split at hcv
+        · cases hcv
+        · cases hcv
+          rcases Ctx.mem_expand hc with hc | ⟨s, n, -, hc⟩ | ⟨s, k, t, l, -, he⟩
+          · exact h _ hc
+          · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap,
+              List.mem_map, reduceCtorEq, false_or] at hc
+            rcases hc with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+            · cases F <;> simp [Node.recordPremise] at hF
+            · cases hF
+          · cases he
+    | _ => cases hcv
+  · simp only [classFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+    cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a => cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
+        | _ => cases hcv
+    | _ => cases hcv
+  · simp only [instanceFailure] at htv
+    rcases orElse_eq_some htv with h1 | h2
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4 <;> cases h4
+  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · unfold pairingFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+      obtain ⟨_, -, h'⟩ := htv'; cases h'
+    · unfold orderFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+  · simp only at htv
+    split at htv <;> cases htv
+
+/-- **No open leaf of the search has a reducible instance of a normal-form condition**, on a
+model and a seed of the scope: the carrier has no table of variants, so the leaf has no
+normal-form condition (`Reached.noNormalForm`), and the check reports the failure only at
+one. -/
+theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry refs D ctx₀ l) (p : Sig.GTermPattern) :
+    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.reducible p))) := by
+  intro hf
+  unfold leafFailure at hf
+  cases hc : certificate registry refs l with
+  | error e => rw [hc] at hf; cases hf
+  | ok cert =>
+      rw [hc] at hf
+      simp only [Except.map, Except.ok.injEq] at hf
+      exact firstFailure_ne_reducible (ho.invariant.noNormalForm S.model.theory.2.1) hf
+
 /-- **The gaps on equations and sorts** (`SolvedForm.EquationFailure`), for the search from
 `ctx₀` with the seeded lemmas `lemmas`: for each way an open leaf fails the condition, that a
 move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
@@ -818,12 +869,6 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   sort : ∀ l c, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.sort c))) →
     leafCloses registry l.ctx = true
-  /-- TODO (completeness gap): **no open leaf has a reducible instance of an irreducible
-  pattern**: without a table of variants it has no irreducible pattern
-  (`NoNormalFormCondition`).  No model is known where it fails.  Discharged by that conjunct,
-  and, for the theories with tables, by the evaluation of the term (`evaluationMove?`). -/
-  reducible : ∀ l p, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.reducible p)))
 
 /-- **The gaps on the constraint graph** (`SolvedForm.GraphFailure`), for the search from `ctx₀`
 with the seeded lemmas `lemmas`. -/
@@ -977,9 +1022,10 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     HasMove registry refs D l
   /-- TODO (completeness gap): **no universal of an open leaf is guarded by `KU` or by the
   built-in `Fresh`**: the invariant says every universal is guarded by other actions
-  (`GuardedUniversals`), from a seed of the scope.  No model is known in the scope where it
-  fails; a lemma that mentions `KU`, outside the scope, reaches it.  Discharged by that
-  conjunct. -/
+  (`GuardedUniversals`, proved: `Reached.guardedUniversals`), from a seed of the scope.  No
+  model is known in the scope where it fails; a lemma that mentions `KU`, outside the scope,
+  reaches it.  Discharged from that conjunct, by the check reporting the failure only at a
+  universal it does not decide. -/
   unrecordedGuard : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unrecordedGuard φ))))
 
@@ -1036,15 +1082,16 @@ or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of
 
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
-(`OpenReachable`, from `OpenConjuncts`).  A failure a closer answers contradicts the leaf being
-open.  The scope (`_S`) is not read here: it is what the gaps are claimed in, and what the
-proofs that discharge them will read. -/
+(`OpenReachable`, from the scope and `OpenConjuncts`).  A failure a closer answers contradicts
+the leaf being open.  The scope (`S`) is read for the conjuncts of the invariant that are
+proved; it is also what the gaps are claimed in, and what the proofs that discharge them will
+read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
-    (_S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
@@ -1052,7 +1099,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
-  have ho := OpenReachable.of_search inv hl hopen
+  have ho := OpenReachable.of_search S inv hl hopen
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h
@@ -1063,7 +1110,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | equation a b => exact eqs.equation l a b ho hf
       | disequation a b => exact closed (leafCloses_of_openContra (eqs.disequation l a b ho hf))
       | sort c => exact closed (eqs.sort l c ho hf)
-      | reducible p => exact absurd hf (eqs.reducible l p ho)
+      | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>
       cases f with
       | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf

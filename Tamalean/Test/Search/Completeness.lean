@@ -10,14 +10,13 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 (`SearchReachable.move_of_unsolved`), on a model and a seed of the scope (`Scope`), each proved
 from structures of hypotheses, one for each known gap.  This file checks
 
-* that the statements, and the reachability they rest on, use the standard axioms only: the gaps
-  are hypotheses, and nothing else is assumed;
+* that the statements, the reachability they rest on and the conjuncts of the invariant proved
+  over it, use the standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
-  sources are exact and record their attacker steps (`ExactSources`, `StepRecordingSources`, the
-  instances the frontend registers), but for the requirement that they keep a context without
-  destructors (`DestructorFreeSources`), whose instance for the derived sources is not proved
-  yet; and the seed of one of its lemmas meets the seed's part (`SeedScope`);
+  sources are exact, record their attacker steps and keep a context without destructors
+  (`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`, the instances the frontend
+  registers); and the seed of one of its lemmas meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
   the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
   it, while a lemma without any of these, over the same model, passes;
@@ -66,6 +65,48 @@ info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_reached' depends on axioms:
 #guard_msgs in
 #print axioms checkLeafPlan_reached
 
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.noRule
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.noDestructor' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.noDestructor
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.noNormalForm' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.noNormalForm
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.nodesOfRegistry' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.nodesOfRegistry
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.sidesRecorded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.sidesRecorded
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.guardedUniversals' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.guardedUniversals
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafFailure_ne_reducible
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -80,12 +121,12 @@ private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry 
 /-- The data of MinimalPSK's criteria: the four built-in ones. -/
 private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
-/-- **MinimalPSK's model is in the scope**, given that its default sources keep a context
-without destructors: a structural carrier without tables of variants or groups, rules without
-destructors, the attacker's rules and the construction rule of every constructor, the four
-built-in criteria with their forbidden patterns, exact sources that record the attacker steps of
-their derivations (the instances the frontend registers), and no source table. -/
-example (h : DestructorFreeSources refs) :
+/-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
+groups, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
+constructor, the four built-in criteria with their forbidden patterns, exact sources that record
+the attacker steps of their derivations and keep a context without destructors (the instances
+the frontend registers), and no source table. -/
+example :
     ModelScope registry refs D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) where
   theory := by decide +kernel
@@ -94,8 +135,10 @@ example (h : DestructorFreeSources refs) :
   inFromSend := by decide +kernel
   frFromFresh := by decide +kernel
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-  sources := ⟨inferInstance, inferInstance, h⟩
-  table := ⟨(fun _ h => nomatch h), fun _ h => nomatch h⟩
+  sources := ⟨inferInstance, inferInstance, inferInstance⟩
+  sides := by decide +kernel
+  table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
+    (fun _ h => nomatch h), (fun _ h => nomatch h), fun _ h => nomatch h⟩
 
 end MinimalPSK
 
@@ -104,23 +147,25 @@ end MinimalPSK
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
   Tamalean.Core.Refutation.Checker in
 /-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
-current refutation goal (`SeedScope`): it records every step as a node (`Ctx.noRuleB`), applies
-no destructor (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
-and `Fresh` (`Ctx.guardedUniversalsB`), and its existentials are guarded as the witness
-evaluator decides them, with the registry's theory (`Ctx.guardedExistentialsB`). -/
+current refutation goal (`SeedScope`): it records every step as a node (`Ctx.noRuleB`), has no
+constraint but formulas (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
+its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
+and its existentials are guarded as the witness evaluator decides them, with the registry's
+theory (`Ctx.guardedExistentialsB`). -/
 elab "seed_in_scope" : tactic => do
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
     let noRule ← kernelWhnf (← mkAppM ``Ctx.noRuleB #[ctx])
+    let formulas ← kernelWhnf (← mkAppM ``Ctx.formulasOnlyB #[ctx])
     let noDestructor ← kernelWhnf (← mkAppM ``Ctx.constructorOnlyB #[ctx])
     let guarded ← kernelWhnf (← mkAppM ``Ctx.guardedUniversalsB #[ctx])
     let theory ← mkAppM ``GRuleRegistry.theory #[registry]
     let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
-    throwError m!"noRule: {noRule}, noDestructor: {noDestructor}, guarded: {guarded}, \
-      existentials: {existentials}"
+    throwError m!"noRule: {noRule}, formulas: {formulas}, noDestructor: {noDestructor}, \
+      guarded: {guarded}, existentials: {existentials}"
 
-/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
   refute_enter
@@ -147,7 +192,7 @@ example : FstLemma.registry.constructorOnlyB = true ∧
 observation, which a later definition makes `fst(⟨?1, ?2⟩)`, a term that is no normal form, and on
 which `certify` gets stuck. -/
 
-/-- error: noRule: true, noDestructor: false, guarded: true, existentials: true -/
+/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
@@ -156,7 +201,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
@@ -166,7 +211,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: false, existentials: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
@@ -190,7 +235,7 @@ end
 has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
 not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: true, existentials: false -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
@@ -200,7 +245,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
 by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma with an attack. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
@@ -209,7 +254,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 
 /-! So is a time point that only an equality with one bound further out guards. -/
 
-/-- error: noRule: true, noDestructor: true, guarded: true, existentials: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
@@ -227,7 +272,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (8, 8) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``OpenConjuncts
 
@@ -239,7 +284,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (4, 4) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval markedFields ``EquationMoves
 

@@ -2346,42 +2346,67 @@ count of each structure.
 (`ModelScope`): a carrier without an equational builtin (structural, no table
 of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
-`sidesConstructorOnlyB`), the attacker's rules the checker builds steps of
+`sidesConstructorOnlyB`), whose side conditions are sort conditions on
+variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
 (`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
 constructor, whose node a source case records, only `isend` concluding `In`
 and only `fr` concluding `Fr`, the four built-in criteria with their forbidden
 patterns (`CriteriaScope`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`), and a source table whose leaves record every step as
-a node and apply no destructor. The seed (`SeedScope`): it records every step
-as a node, applies no destructor (`Ctx.constructorOnlyB`), its universals are
-guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
+`DestructorFreeSources`), and a source table whose leaves keep the invariant:
+they record every step as a node, apply no destructor, have no normal-form
+condition, have their nodes of rules of the registry and their side conditions
+recorded and their universals decided, and its goals have no sort condition
+(`TableScope`). The seed
+(`SeedScope`): it records every step as a node, has no constraint but formulas
+(`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor
+(`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
+and `Fresh` (`Ctx.guardedUniversalsB`),
 and its existentials are guarded as the witness evaluator decides them
 (`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
 which the variable occurs, an equation whose other side is fixed further out,
 or one through a variable bound inside it); with the universals, Tamarin's
-guardedness, read on the seed. MinimalPSK's model is in it but for
-`DestructorFreeSources`, whose instance for the derived default sources is not
-proved yet; the seed of its nonce secrecy is in it.
+guardedness, read on the seed. MinimalPSK's model is in it, with the
+instances the frontend registers for its derived default sources; the seed of
+its nonce secrecy is in it.
 
 **The invariant** (`Invariant`), over every context the checker reaches from
-the seed by reductions it accepts, in any plan, written by hand or not
-(`Reached`; the search's leaves are such contexts, `SearchReachable.reached`,
-proved, and so are a plan's leaves). It is what the solved check rests on:
-the check does not test what it gives. Its conjuncts are hypotheses
-(`OpenConjuncts`), each to be proved by induction over `Reached`:
+the seed by reductions it accepts, in any plan, written by hand or not, whose
+data apply no destructor, taken from a supply that bounds the context (above its
+metavariables and slots, so that the names a case takes are new) (`Reached`;
+the search's leaves are such contexts, `SearchReachable.reached`, proved, and so
+are a plan's leaves: both carry a bounding supply down from the root, every case
+of a checked reduction being bounded by its supply,
+`checkReductionFromR_bounds`). The data are
+what a plan supplies of its own and a case then contains: the bindings of an
+instance and the target of a rewriting (`Reduction.dataConstructorOnly`). The
+checker does not refuse other data, and a plan with them is sound; its leaves
+are just outside the statements. The search skips such moves (`acceptedMoves`),
+which no lemma of the tests and examples proposes. The invariant is what the
+solved check rests on: the check does not test what it gives. Each conjunct is
+proved by induction over `Reached`, one lemma per checker, from the scope.
+Proved, in `Core/Search/Invariant/`: no step is recorded loosely, outside a node
+(`Reached.noRule`); no pattern applies a destructor (`Reached.noDestructor`);
+no normal-form condition, where the carrier has no table of variants
+(`Reached.noNormalForm`); every node is of a rule of the registry
+(`Reached.nodesOfRegistry`, from the attacker's rules the scope asks of the
+registry, the sources' rules being the registry's, and a source case recording
+its construction as a node of `ku_f` for a constructor `f`); every node's side
+conditions are recorded as sort conditions (`Reached.sidesRecorded`, where every
+side condition of a rule is a sort condition on a variable, so that a
+substitution or a rewriting of a node's instance rewrites the recorded condition
+alike); every universal is guarded by actions other than `KU` and `Fresh`, or
+states an adjacency (`Reached.guardedUniversals`: the instances, openings and
+substitutions of formulas are all capture-checked and keep what the check reads
+of a universal, a rewriting keeps the metavariables of a pattern in a context
+without destructors, and the slot `kuFact` binds is new). The others are
+hypotheses (`OpenConjuncts`):
 
 | Hypothesis | The conjunct | Where it fails today |
 |---|---|---|
-| `noRule` | no step recorded loosely, outside a node | no model known |
-| `noDestructor` | no pattern applies a destructor | a plan written by hand whose instance, rewriting or consumed fact applies one: the checker does not refuse it yet |
-| `nodesOfRegistry` | every node is of a rule of the registry | no model known |
-| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known |
-| `sidesRecorded` | every node's side conditions are recorded as sort conditions | no model known |
-| `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states an adjacency | no model known |
-| `edgesJoin` | every edge joins two facts equal modulo the theory | no model known |
-| `noNormalForm` | no normal-form condition, where the carrier has no table of variants | no model known |
+| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known; not syntactic: `kdBeforeKu` adds a `coerce` node whose `KU` action equals the logged one only after the context's definitions (a branch the search takes), and preservation needs a theory of the resolution after definitions (`resolveN`: its fixed point within its fuel, refinement by added definitions, substitution), which the library lacks |
+| `edgesJoin` | every edge joins two facts equal modulo the theory | false as stated, also on contexts no closer closes: where the context defines `?x` as `f(?w)`, `solvePremise` at a premise `F(?x)` by a rule concluding `F(f(z))` records `f(?z') = ?x`, which the definitions do not take, and joins `F(f(?z'))` with `F(f(?w))`; the context is consistent and the search's next move decomposes the equation. To restate for leaves whose equations are equal after the definitions, with the theory of `resolveN` above |
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
@@ -2400,7 +2425,9 @@ for the last row):
 An open leaf that fails the solved check, by the group of its failure
 (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
 `AssemblyMoves`): a move answers it, a closer of the search closes it, or no
-open leaf fails so ("never"). No model in the scope is known where any of them
+open leaf fails so ("never"). A reducible instance of a normal-form condition
+is proved never to occur in the scope (`leafFailure_ne_reducible`: no
+normal-form condition without a table of variants, `Reached.noNormalForm`). No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
@@ -2408,7 +2435,6 @@ fails.
 | `equation` | a move: the decomposition on the substituted sides |
 | `disequation` | closed by `openContra` |
 | `sort` | closed by `sortedClash` or `sortConflict` |
-| `reducible` | never: no normal-form condition without a table of variants |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `twoInstances` | a move: the eager `nodeEq` |
 | `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
@@ -2425,7 +2451,7 @@ fails.
 | `falsum` | never: `⊥` has no move and no closer |
 | `unopened` | a move: the formula's opening |
 | `uninstantiated` | a move: the instance, which `reuseChainBound` withholds |
-| `unrecordedGuard` | never: from the conjunct `guardedUniversals` |
+| `unrecordedGuard` | never: from the conjunct `guardedUniversals` (`Reached.guardedUniversals`) |
 | `unsplit` | a move: the eager split |
 | `unmerged` | a move: the eager merge |
 | `unordered` | a move: the eager ordering |

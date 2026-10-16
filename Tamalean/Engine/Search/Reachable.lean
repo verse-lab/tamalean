@@ -24,12 +24,15 @@ reductions, and so are a plan's, written by hand or not, and a step tactic's.  T
 solved check rests on is stated over these contexts, so that it covers every leaf the check is
 asked of.
 
-The second half of the module has the checks of the scope the statements are for, as a report
-reads them (`Search.scopeNotes`): a seed and a leaf record every step as a node (`Ctx.noRuleB`),
-their universals are guarded by actions other than `KU` and `Fresh`
-(`Ctx.guardedUniversalsB`), their existentials are guarded as the witness evaluator reads them
-(`Ctx.guardedExistentialsB`), and a model's registry has the attacker's rules the checker and
-the source cases build nodes of (`GRuleRegistry.attackerRulesB`).
+The second half of the module has the checks of the scope the statements are for, most of
+which a report reads (`Search.scopeNotes`): a seed and a leaf record every step as a node
+(`Ctx.noRuleB`),
+a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
+actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials are guarded
+as the witness evaluator reads them (`Ctx.guardedExistentialsB`), and a model's registry has the
+attacker's rules the checker and the source cases build nodes of
+(`GRuleRegistry.attackerRulesB`) and side conditions on variables only
+(`GRuleRegistry.sidesOnVariablesB`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -74,20 +77,39 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
 /-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence, the
 sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the checker accepts at a context it reaches
-(`checkReductionFromR`), from any supply, in any order.  What the search reaches
-(`SearchReachable.reached`), a plan's leaves (`checkLeafPlanFrom_reached`) and a step tactic's
-cases (`checkReductionR`) are such contexts. -/
+(`checkReductionFromR`), in any order, whose data apply no destructor
+(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting), from a
+supply that bounds the context (`Supply.Bounds`: above its metavariables and its slots, so the
+names a case takes are new).  What the search reaches (`SearchReachable.reached`), the leaves of
+a plan whose data apply none (`checkLeafPlanFrom_reached`) and a step tactic's cases
+(`checkReductionR`) are such contexts: the search and the plan checker carry a bounding supply
+down from the root's ceilings.  A plan whose data apply a destructor is checked, and sound, all
+the same: the completeness statements are not about its leaves. -/
 inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
   /-- The seed. -/
   | seed : Reached registry refs D ctx₀ ctx₀
-  /-- A case of a reduction the checker accepts at a context reached. -/
+  /-- A case of a reduction the checker accepts at a context reached, whose data apply no
+  destructor, from a supply that bounds the context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
-      Reached registry refs D ctx₀ ctx →
+      Reached registry refs D ctx₀ ctx → r.dataConstructorOnly = true → next.Bounds ctx →
       checkReductionFromR registry refs D next ctx r = some cases → c ∈ cases →
       Reached registry refs D ctx₀ c.2
+
+mutual
+/-- **The data of every reduction of the plan apply no destructor**
+(`Reduction.dataConstructorOnly`): a plan whose leaves the completeness statements are about
+(`checkLeafPlanFrom_reached`). -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataConstructorOnly : LeafPlan Sig → Bool
+  | .leaf _ => true
+  | .reduce r ps => r.dataConstructorOnly && LeafPlan.dataConstructorOnlyList ps
+/-- `LeafPlan.dataConstructorOnly` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataConstructorOnlyList : List (LeafPlan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataConstructorOnly && LeafPlan.dataConstructorOnlyList ps
+end
 
 /-! ## The scope's checks on a context and a registry -/
 
@@ -100,6 +122,17 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.isRuleAt : Constraint Sig
 loosely (`ruleAt`).  Every `ruleAt` of its expansion is then a node's (`Ctx.expand`). -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.noRuleB (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => !c.isRuleAt
+
+/-- The constraint is a formula. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormula : Constraint Sig → Bool
+  | .formula _ => true
+  | _ => false
+
+/-- **The context has no constraint but formulas**: the lemma's negation and the seeded lemmas,
+as `enterSeed` builds a seed.  So it has no node, no edge, no step recorded loosely and no
+normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.isFormula
 
 /-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
 built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step
@@ -149,6 +182,19 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheor
   ctx.all fun c => match c with
     | .formula φ => existentialsDecided T φ
     | _ => true
+
+/-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/
+def _root_.Tamalean.Core.GTermCondition.onVariable :
+    GTermCondition Sig.toGTermSignature → Bool
+  | .isFresh (.metaVar _) | .isConst (.metaVar _) => true
+  | _ => false
+
+/-- **Every side condition of a rule of the registry is a sort condition on a variable**
+(`GTermCondition.onVariable`), as the frontend writes the sorts of a rule's variables.  A
+rewriting of a node's instance then rewrites its side conditions as the sort conditions the
+context records of them. -/
+def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.onVariable
 
 /-- **The registry has the attacker's rules the checker and the source cases build nodes of**:
 `fr` and `isend` (for an `Fr` and an `In` premise, `exploitPremises`), `irecv` (the first step of
