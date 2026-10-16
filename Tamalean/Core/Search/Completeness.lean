@@ -1,6 +1,7 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -90,9 +91,8 @@ too, which a case of the table renames into the using context.
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each
 gap between what the code does and what the statement needs, collected in structures by what
 they are about: the construction (`ConstructionGaps`), the witness evaluator (`EvaluatorGap`),
-the moves, one structure for each group of failures of the check (`EquationMoves`,
-`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`), and the paths (`PathGap`).  Each
-field's docstring starts with `TODO (completeness gap):` and says what the gap is, the smallest
+and the moves, one structure for each group of failures of the check (`EquationMoves`,
+`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`).  Each field's docstring starts with `TODO (completeness gap):` and says what the gap is, the smallest
 model where it fails today, if one is known, and what would discharge it.  A field is about one
 thing: one conjunct of the invariant, one check of the trace built from a solved leaf, or one way
 an open leaf fails the solved check (`SolvedForm.Failure`), and then that a move answers it,
@@ -132,6 +132,11 @@ In `AttackerMoves.lean`, that the search's moves are those of its tiers (`ranked
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
 chain's next step.
+That the path of every leaf the search reaches replays, so that the check recovers its
+certificate (`SearchReachable.certificate`, in `PathReplays.lean`), whose every explanation
+records a derivation where the sources are exact, as the scope asks
+(`SolvedForm.certificateOf_derivation`): no open leaf has a fact solved only by a case without
+one (`leafFailure_ne_inexact`).
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1235,6 +1240,146 @@ theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
       simp only [Except.map, Except.ok.injEq] at hf
       exact firstFailure_ne_reducible (ho.invariant.noNormalForm S.model.theory.2.1) hf
 
+/-! ## No fact of an open leaf is solved only by a case without a derivation -/
+
+/-- Where every explanation of the certificate records a derivation, no fact stands solved only
+by a case without one. -/
+theorem recordedStanding_ne_inexact {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {F : GFactPattern Sig} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    recordedStanding v ctx cert F ≠ .inexact c := by
+  unfold recordedStanding
+  split
+  · nofun
+  · dsimp only
+    split
+    · nofun
+    · rename_i e es hfind hes
+      have he : e ∈ cert.explanations.filter
+          (fun e => v.resFact e.fact == F && e.recordedIn ctx) := by
+        rw [hes]
+        exact List.mem_cons_self
+      have := List.find?_eq_none.mp hfind e he
+      exact absurd (h e (List.mem_filter.mp he).1) this
+    · nofun
+
+/-- Where every explanation of the certificate records a derivation, no `KU` stands solved only
+by a case without one: `kuStanding` returns what the leaf records, or trivial. -/
+theorem kuStanding_ne_inexact {registry : GRuleRegistry Sig} {split : Sig.FunSym → Nat → Bool}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    ∀ fuel r, kuStanding registry split v ctx cert fuel r ≠ .inexact c
+  | 0, _ => nofun
+  | fuel + 1, r => by
+      have hr := recordedStanding_ne_inexact (v := v) (ctx := ctx) (F := .KU r) (c := c) h
+      unfold kuStanding
+      split
+      · nofun
+      · split <;> (repeat' split) <;> first | exact hr | (intro he; cases he)
+
+/-- **No attacker fact is solved only by a case without a derivation** where every explanation
+of the certificate records one: the condition on attacker facts reads how each fact stands
+(`recordedStanding`, `kuStanding`), and neither is then `inexact`. -/
+theorem explainedFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {F : GFactPattern Sig}
+    {s : TimeMetaId} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    explainedFailure registry D v ctx cert ≠ some (.goal (.attacker (.inexact F s c))) := by
+  intro hf
+  unfold explainedFailure at hf
+  dsimp only at hf
+  obtain ⟨a, ha, heq⟩ := Option.map_eq_some_iff.mp hf
+  cases heq
+  rcases orElse_eq_some ha with ha | ha
+  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some ha
+    split at hx <;> (repeat' split at hx) <;> (try cases hx) <;>
+      first
+      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
+      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
+  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some ha
+    obtain ⟨y, -, hy⟩ := List.exists_of_findSome?_eq_some hx
+    split at hy <;> (repeat' split at hy) <;> (try cases hy) <;>
+      first
+      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
+      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
+
+/-- **The check reports a fact solved only by a case without a derivation only where the
+certificate has such a case**: only the condition on attacker facts reports it. -/
+theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {F : GFactPattern Sig} {s : TimeMetaId} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    firstFailure registry D lemmas ctx cert next ≠ some (.goal (.attacker (.inexact F s c))) := by
+  intro hf
+  unfold firstFailure at hf
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some hf
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp only [equationFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [classFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+    cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a => cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
+        | _ => cases hcv
+    | _ => cases hcv
+  · simp only [instanceFailure] at htv
+    rcases orElse_eq_some htv with h1 | h2
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4 <;> cases h4
+  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · exact explainedFailure_ne_inexact (cert := cert.withNodes ctx) h htv
+  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · unfold pairingFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+      obtain ⟨_, -, h'⟩ := htv'; cases h'
+    · unfold orderFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+  · simp only at htv
+    split at htv <;> cases htv
+
+/-- **No open leaf of the search has a fact solved only by a source case without a
+derivation**, on a model of the scope: its certificate is recovered from its path, whose
+explanations are cases of the model's sources (`SearchReachable.certificate`), and the sources
+are exact (`ModelScope.sources`), so every one records a derivation
+(`SolvedForm.certificateOf_derivation`); the check reports the failure only at a case without
+one. -/
+theorem leafFailure_ne_inexact {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) {l : OpenLeaf Sig}
+    (F : GFactPattern Sig) (s : TimeMetaId) (c : String) :
+    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c)))) := by
+  intro hf
+  unfold leafFailure at hf
+  cases hc : certificate registry refs l with
+  | error e => rw [hc] at hf; cases hf
+  | ok cert =>
+      rw [hc] at hf
+      simp only [Except.map, Except.ok.injEq] at hf
+      have := S.model.sources.1
+      exact firstFailure_ne_inexact (certificateOf_derivation hc) hf
+
 /-- **The gaps on equations and sorts** (`SolvedForm.EquationFailure`), for the search from
 `ctx₀` with the seeded lemmas `lemmas`: for each way an open leaf fails the condition, that a
 move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
@@ -1412,13 +1557,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
     AttackerMoves.KUWithheld registry refs D l t s → HasMove registry refs D l
-  /-- TODO (completeness gap): **no fact of an open leaf is solved only by a source case without
-  a derivation**: every case the certificate of a search leaf records is one of the sources'
-  (`SolvedForm.annotatedBranches`), and every case of exact sources records one
-  (`ExactSources`, in the scope).  No model is known in the scope where it fails.  Discharged by
-  a proof that the certificate's explanations are the sources' cases. -/
-  inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c))))
   /-- TODO (completeness gap): **an open chain between positions whose next step the search
   withholds has a move** (`AttackerMoves.ChainWithheld`).  Everywhere else the move is proved
   (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`): the solution of the `Out` premise of
@@ -1535,7 +1673,10 @@ there.  So a leaf the search fails with is out of fuel, or solved, and then give
 
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
-(`OpenReachable`, from the scope).  A failure a closer answers contradicts the leaf being open.
+(`OpenReachable`, from the scope), or is proved: no open leaf has a reducible instance of a
+normal-form condition (`leafFailure_ne_reducible`), nor a fact solved only by a case without a
+derivation (`leafFailure_ne_inexact`).  A failure a closer answers contradicts the leaf being
+open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
@@ -1621,7 +1762,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h
-          | inexact F s c => exact absurd hf (goal.inexact l F s c ho)
+          | inexact F s c => exact absurd hf (leafFailure_ne_inexact S F s c)
           | openChainAt s k t i =>
               by_cases hw : AttackerMoves.ChainWithheld registry l.ctx s k t i
               · exact goal.openChainAt l s k t i ho hf hw
@@ -1653,17 +1794,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
 
 /-! ## Where the search ends -/
 
-/-- **The gap on the paths**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
-structure PathGap (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **the path of a leaf the search reaches replays**: the solved
-  check recovers the leaf's certificate from it (`SolvedForm.certificate`), the source case each
-  chase took, and `leafFailure` is an error where it does not.  No model is known where a path
-  does not replay.  Discharged by a proof that the replay finds each step's case on a path of
-  `SearchReachable`: the kept branches of a chase are the search's pruned cases. -/
-  replays : ∀ l e, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .error e
-
 /-- **An attack from the leaf**: the construction builds a trace and its realization from it
 (`SolvedForm.build`, `buildRealized`), the trace passes the witness check against `φ`'s negation
 and the built-in criteria, the conjunction the kernel evaluates before `certify` reports an
@@ -1685,8 +1815,9 @@ gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
-without a move is solved (`SearchReachable.move_of_unsolved`, and that its path replays,
-`PathGap`), and a solved leaf yields an attack (`SearchReachable.attack_of_solved`). -/
+without a move is solved (`SearchReachable.move_of_unsolved`, and its path replays, so that the
+check runs, `SearchReachable.certificate`), and a solved leaf yields an attack
+(`SearchReachable.attack_of_solved`). -/
 theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -1698,8 +1829,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
-    (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
-    (fuel : Nat) :
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (fuel : Nat) :
     (∃ p, synthPlanE registry refs D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry refs D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
         ∀ l ∈ ls, OutOfFuel registry refs D l ∨ AttackAt registry refs D φ heads fresh order l := by
@@ -1710,10 +1840,12 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
       refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
       obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
       · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
-        have ho := OpenReachable.of_search S.toAnyCriteriaScope hreach hopen
         refine .inr ?_
         cases hf : leafFailure registry refs D lemmas l.reset with
-        | error e => exact absurd hf (paths.replays _ e ho)
+        | error e =>
+            -- the path replays: the check has the leaf's certificate
+            obtain ⟨cert, hc⟩ := hreach.certificate
+            simp [leafFailure, hc, Except.map] at hf
         | ok f =>
             cases f with
             | some f =>
@@ -1799,8 +1931,8 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
-    (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
-    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (fuel : Nat)
+    (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
     (∃ p d, synthPlanE registry refs D fuel ctx₀ = .ok p ∧
         leafPlanData registry refs D ctx₀ p = .ok d ∧
@@ -1824,7 +1956,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons eval eqs graph goal nf asm paths fuel with
+      rcases synthPlanE_never_stuck S cons eval eqs graph goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp

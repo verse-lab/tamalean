@@ -2587,8 +2587,12 @@ takes two slots of one class of the context's time-point equalities for one
 time point (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`),
 every carrier having the open comparison's law (`GTheory.freshSubstStable`);
 and a constraint the check finds at no step's instance is proved to be one of
-the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows below
-say what is left. No model in the scope is known where any of them fails.
+the leaf itself, not of a node's record (`mem_of_notOfStep`). A fact solved only by a source case without a derivation is
+proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
+recovered from its path, whose explanations are cases of the model's sources,
+which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). The rows
+below say what is left. No model in the scope is known where any of them
+fails.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2604,7 +2608,6 @@ say what is left. No model in the scope is known where any of them fails.
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |
 | `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not; a source case of equations alone; a rule at a logged `KU`'s slot as the search reads it, its fact taken already, `kuConcludedB` false (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; nothing but a `KU` or a `KD` is reported unexplained) |
-| `inexact` | never: every case the certificate records is an exact source's |
 | `openChainAt` | a move where the search withholds the chain's next step: it reads the chain as waiting at a variable where the check does not, `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step) |
 | `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |
@@ -2614,12 +2617,12 @@ say what is left. No model in the scope is known where any of them fails.
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
 | `blocked` | a move where the construction is blocked |
 
-The never-stuck statement takes one more (`PathGap`), and the statement on
-what `certify` gets none more:
-
-| Hypothesis | The gap |
-|---|---|
-| `replays` | the path of every leaf the search reaches replays into its certificate, so that its check runs: no model known where it does not |
+The never-stuck statement takes none more: the path of every leaf the search
+reaches replays into its certificate, so that its check runs
+(`SearchReachable.certificate`, in `Tamalean/Core/Search/PathReplays.lean`: every
+move the search takes is checked with its pruned cases, and where it takes a
+source case the replay keeps the same cases); nor does the statement on what
+`certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
 close every leaf the plan hands to Lean's context (or its fallback closer

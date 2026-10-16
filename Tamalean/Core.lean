@@ -57,6 +57,7 @@ import Tamalean.Core.Normalized.Providers
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Search.Invariant.NoNormalForm

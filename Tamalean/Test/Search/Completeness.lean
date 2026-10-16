@@ -141,6 +141,26 @@ info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [pr
 #print axioms certifyData_trace
 
 /--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.certificate
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.certificateOf_derivation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.certificateOf_derivation
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_inexact' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafFailure_ne_inexact
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -608,7 +628,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (11, 11) -/
+/-- info: (10, 10) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
@@ -619,9 +639,5 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 /-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``AssemblyMoves
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``PathGap
 
 end Tamalean.Test.Search.Completeness
