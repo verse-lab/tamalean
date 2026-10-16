@@ -24,6 +24,12 @@ the earlier ones passed.
 * **A constraint at a step that none of its class's instances has** is a constraint of the leaf
   itself, not of a node's record (`mem_of_notOfStep`): a premise, a conclusion or a fact in the
   state that a node records is one of its own instance's, a step of its slot's class.
+* **A negated action that its slot's class's step logs**, at a slot with a node of its own, is
+  closed by `openContra`, where the carrier has the open comparison
+  (`openContra_of_negatedLogged`): the node's instance is the class's, parameter by parameter (the
+  condition on classes), so the node logs the action, which is observed at the slot as an action
+  of one value with it after the definitions (`actionsObserved_of_actionsUnified`, from the
+  invariant), and `openContra` compares the two there.
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -1053,5 +1059,269 @@ theorem mem_of_notOfStep {registry : GRuleRegistry Sig}
         · rename_i hno
           exact hno (List.any_eq_true.mpr ⟨_, hstep, hcon⟩)
   · cases hdv
+
+/-! ## A negated action at a slot with a node of its own -/
+
+/-- A negated action logged by its slot's step is reported by the condition on observed actions,
+after those on equations and on classes. -/
+theorem actionFailure_of_negatedLogged {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {A : GActionPattern Sig} {s : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next = some (.goal (.action (.negatedLogged A s)))) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) = none ∧
+      classFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) = none ∧
+      actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some (.goal (.action (.negatedLogged A s))) := by
+  rcases firstFailure_eq_some h with h | ⟨h0, h | ⟨h1, h | ⟨-, h | ⟨-, h | ⟨-, h | h⟩⟩⟩⟩⟩
+  · obtain ⟨_, h⟩ := equationFailure_eq_some h; cases h
+  · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
+  · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
+  · rcases instanceFailure_eq_some h with ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
+  · exact ⟨h0, h1, h⟩
+  · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+
+/-- **What the condition on observed actions reports of a negated action**: it is a constraint of
+the leaf as the check reads it, and its slot's step logs it, or the slot's class has no step. -/
+theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    {A : GActionPattern Sig} {s : TimeMetaId}
+    (h : actionFailure registry v ctx = some (.goal (.action (.negatedLogged A s)))) :
+    Constraint.formula (.atom false (.action A s)) ∈ ctx ∧
+      ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.resAct A) = true) ∨
+        v.stepAt s = none) := by
+  unfold actionFailure at h
+  obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
+  cases hgf
+  obtain ⟨cn, hcn, hcnv⟩ := List.exists_of_findSome?_eq_some hg
+  cases cn <;> try (simp at hcnv; done)
+  rename_i φ
+  cases φ <;> try (simp at hcnv; done)
+  rename_i b a
+  cases b <;> cases a <;> try (simp at hcnv; done)
+  · rename_i A' s'
+    dsimp only at hcnv
+    cases hst : v.stepAt s' with
+    | some p =>
+        obtain ⟨R, n⟩ := p
+        rw [hst] at hcnv
+        dsimp only at hcnv
+        split at hcnv
+        · rename_i hcont
+          cases hcnv
+          exact ⟨hcn, .inl ⟨R, n, hst, hcont⟩⟩
+        · cases hcnv
+    | none =>
+        rw [hst] at hcnv
+        dsimp only at hcnv
+        have : A' = A ∧ s' = s := by
+          split at hcnv <;> (try split at hcnv) <;> first
+            | (cases hcnv; done)
+            | (cases hcnv; exact ⟨rfl, rfl⟩)
+        obtain ⟨rfl, rfl⟩ := this
+        exact ⟨hcn, .inr hst⟩
+  · exfalso
+    dsimp only at hcnv
+    split at hcnv <;> (try split at hcnv) <;> (try split at hcnv) <;> simp at hcnv
+
+/-- The encoding of a pattern's metavariables as fresh atoms is its value under them. -/
+theorem encodeMetas_eq_eval (off : Nat) :
+    ∀ p : Sig.GTermPattern, p.encodeMetas off = p.eval fun m => .fresh (off + m.val) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => rfl
+  | concrete t => rfl
+  | func f args ih =>
+      simp only [GTermPattern.encodeMetas_func, GTermPattern.eval_func]
+      congr 1
+      exact List.map_congr_left fun q hq => ih q hq
+
+/-- **Two patterns of one value under every valuation are equal open terms.** -/
+theorem openEq_of_eval_eq {T : GTheory Sig} {p q : Sig.GTermPattern}
+    (h : ∀ θ, p.eval θ = q.eval θ) : openEq T p q = true := by
+  unfold openEq
+  simp only [decide_eq_true_eq]
+  rw [encodeMetas_eq_eval, encodeMetas_eq_eval, h]
+
+theorem zip_of_map_eq {α β : Type} {f g : α → β} :
+    ∀ {as bs : List α}, as.map f = bs.map g → ∀ e ∈ as.zip bs, f e.1 = g e.2
+  | [], _, _, e, he => by simp at he
+  | _ :: _, [], _, e, he => by simp at he
+  | a :: as, b :: bs, h, e, he => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      simp only [List.zip_cons_cons, List.mem_cons] at he
+      rcases he with rfl | he
+      · exact h.1
+      · exact zip_of_map_eq h.2 e he
+
+/-- **Two actions of one value under every valuation, after the definitions, are one modulo the
+theory** as `openContra` compares them (`actOpenEq`), and of one head. -/
+theorem actOpenEq_of_eval_eq {T : GTheory Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} {A B : GActionPattern Sig}
+    (h : ∀ θ, (resolveAct defs k A).eval θ = (resolveAct defs k B).eval θ) :
+    actOpenEq T defs k A B = true ∧ sameHead A B = true := by
+  have h0 := h fun _ => .fresh 0
+  cases A <;> cases B <;> simp only [resolveAct, GActionPattern.eval, reduceCtorEq] at h0
+  case Fresh.Fresh a b =>
+    exact ⟨openEq_of_eval_eq fun θ => by
+      have := h θ; simp only [resolveAct, GActionPattern.eval, GAction.Fresh.injEq] at this
+      exact this, rfl⟩
+  case K.K a b =>
+    exact ⟨openEq_of_eval_eq fun θ => by
+      have := h θ; simp only [resolveAct, GActionPattern.eval, GAction.K.injEq] at this
+      exact this, rfl⟩
+  case KU.KU a b =>
+    exact ⟨openEq_of_eval_eq fun θ => by
+      have := h θ; simp only [resolveAct, GActionPattern.eval, GAction.KU.injEq] at this
+      exact this, rfl⟩
+  case ProtoAction.ProtoAction x as y bs =>
+    simp only [GAction.ProtoAction.injEq, List.map_map] at h0
+    obtain ⟨rfl, hlen⟩ := h0
+    have hlen' : as.length = bs.length := by
+      simpa using congrArg List.length hlen
+    refine ⟨?_, by simp [sameHead, hlen']⟩
+    simp only [actOpenEq, decide_true, Bool.true_and, hlen', beq_self_eq_true, List.all_eq_true]
+    intro e he
+    refine openEq_of_eval_eq fun θ => ?_
+    have := h θ
+    simp only [resolveAct, GActionPattern.eval, GAction.ProtoAction.injEq, true_and,
+      List.map_map] at this
+    exact zip_of_map_eq this e he
+
+/-- Patterns `equated` after the definitions of a context without destructors have one value
+after them, under every valuation. -/
+theorem eval_res_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
+    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor read)
+    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
+    (h : equated registry (ctxDefs registry.theory read)
+      ((ctxDefs registry.theory read).length + 1) a b = true) (θ : Sig.TermValuation) :
+    (resolveN (ctxDefs registry.theory read) ((ctxDefs registry.theory read).length + 1) a).eval θ =
+      (resolveN (ctxDefs registry.theory read) ((ctxDefs registry.theory read).length + 1)
+        b).eval θ := by
+  simp only [equated, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+  rcases h with h | ⟨-, h⟩
+  · rw [h]
+  · exact eval_eq_of_openEq hT (hnd.resolveN registry.theory _ ha)
+      (hnd.resolveN registry.theory _ hb) h θ
+
+/-- Evaluating a pattern under the values its metavariables resolve to is evaluating its
+resolution. -/
+theorem eval_resolveN_metaVar (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat)
+    (q : Sig.GTermPattern) (θ : Sig.TermValuation) :
+    q.eval (fun m => (resolveN defs k (.metaVar m)).eval θ) = (resolveN defs k q).eval θ := by
+  rw [resolveN_eq_subst defs k q, GTermPattern.eval_subst]
+
+/-- **A negated action that the step of its slot's class logs, at a slot with a node of its own,
+is closed by `openContra`**, where the carrier has the open comparison: the node's instance is
+the class's, parameter by parameter (the condition on classes), so the node logs the action, and
+the node's action is observed at the slot, as an action of one value with it after the
+definitions (`actionsObserved_of_actionsUnified`); `openContra` compares the observation with
+the negated action at the slot after the same definitions. -/
+theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    {N : Checker.Node Sig} (hT : registry.theory.constructorStructural = true)
+    (hgate : registry.theory.openSubst = true) (hnd : NoDestructor l.ctx)
+    (hau : ActionsUnified l.ctx)
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))))
+    (hN : Constraint.node s N ∈ l.ctx) : openContra registry (readCtx l.ctx) = true := by
+  obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+  have hcert : cert.nodes = [] := certificateOf_nodes hc
+  obtain ⟨heq, hcl, hact⟩ := actionFailure_of_negatedLogged hff
+  -- the view, and the definitions it reads
+  generalize hv : View.of registry (readCtx l.ctx) (cert.withNodes l.ctx) = v at heq hcl hact
+  have hdefs : v.defs = ctxDefs registry.theory (readCtx l.ctx) := by rw [← hv]; rfl
+  -- the negated action, and the step of its slot's class that logs it
+  have hsome : (v.stepAt s).isSome = true := hv ▸ stepAt_isSome_of_node (cert := cert) hN
+  obtain ⟨⟨R, n⟩, hRn⟩ := Option.isSome_iff_exists.mp hsome
+  obtain ⟨hneg, hcases⟩ := actionFailure_negatedLogged hact
+  obtain ⟨P, hP, hPA⟩ : ∃ P ∈ R.rule.actions, v.resAct (P.subst n.inst) = v.resAct A := by
+    rcases hcases with ⟨R', n', hst, hcont⟩ | hst
+    · rw [hRn] at hst
+      cases hst
+      rw [List.contains_iff_mem] at hcont
+      obtain ⟨P, hP, hPA⟩ := List.mem_map.mp hcont
+      exact ⟨P, hP, hPA⟩
+    · rw [hRn] at hst
+      cases hst
+  -- the step is an instance of the class, so of the node's rule, with its parameters
+  have hfind := hRn
+  simp only [View.stepAt, Option.map_eq_some_iff] at hfind
+  obtain ⟨⟨r, R, u, n⟩, he, hee⟩ := hfind
+  simp only [Prod.mk.injEq] at hee
+  obtain ⟨rfl, rfl⟩ := hee
+  have hem := List.mem_of_find?_eq_some he
+  have hep := List.find?_some he
+  have hsN := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx l.ctx)
+    (mem_withNodes_of_node (cert := cert) hN)
+  rw [hv] at hsN
+  have hnn : n ∈ (cert.withNodes l.ctx).nodes := by
+    have := (View.mem_nodes_of_mem_steps (hv ▸ hem :
+      (r, R, u, n) ∈ (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).steps)).1
+    exact this
+  obtain ⟨hR, hsame⟩ := sameInstance_of_classFailure hcl hem hsN (by
+    simp only [beq_iff_eq] at hep
+    rw [hep, ← hv]
+    rfl)
+  simp only at hR hsame
+  subst hR
+  -- the instances of the step and of the node, parameter by parameter, have one value
+  have hco : ∀ m, (n.inst m).constructorOnly = true := fun m => by
+    obtain ⟨M, hM, hn⟩ := withNodes_node hcert hnn
+    rw [hn]
+    exact inst_constructorOnly_of_node (hnd _ hM) m
+  have hnd' : NoDestructor (readCtx l.ctx) := hnd.expand
+  have hparam : ∀ m ∈ N.rule.rule.params, ∀ θ,
+      (v.res (n.inst m)).eval θ = (v.res (N.σ m)).eval θ := by
+    intro m hm θ
+    have hNm : (⟨s, N.rule, paramPatterns N.rule N.σ⟩ : Node Sig).inst m = N.σ m :=
+      inst_of_paramPatterns hm
+    have hcoσ : (N.σ m).constructorOnly = true := Node.σ_constructorOnly (hnd _ hN) m
+    simp only [View.res, hdefs]
+    rcases hsame with hs | hs
+    · simp only [sameInstance, List.all_eq_true] at hs
+      have := hs m hm
+      rw [hdefs, hNm] at this
+      exact eval_res_eq_of_equated hT hnd' (hco m) hcoσ this θ
+    · simp only [sameInstance, List.all_eq_true] at hs
+      have := hs m hm
+      rw [hdefs, hNm] at this
+      exact (eval_res_eq_of_equated hT hnd' hcoσ (hco m) this θ).symm
+  -- the node logs the action, and it is observed at the slot
+  have hPN : P.subst N.σ ∈ N.actions := List.mem_map.mpr ⟨P, hP, rfl⟩
+  obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx) hT hnd
+    (hv ▸ heq) hau s N hN _ hPN
+  rw [hv] at hAB
+  have hres : ∀ (Q : GActionPattern Sig) θ,
+      (v.resAct Q).eval θ = Q.eval fun m => (v.res (.metaVar m)).eval θ := fun Q θ => by
+    simp only [View.resAct, View.res, resolveAct_eq_subst, GActionPattern.eval_subst]
+  have hval : ∀ θ, (resolveAct (ctxDefs registry.theory (readCtx l.ctx))
+      ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) B).eval θ =
+      (resolveAct (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) A).eval θ := by
+    intro θ
+    have h₁ := hAB θ
+    have h₂ : (v.resAct (P.subst n.inst)).eval θ = (v.resAct (P.subst N.σ)).eval θ := by
+      rw [hres, hres, GActionPattern.eval_subst, GActionPattern.eval_subst]
+      refine GActionPattern.eval_congr P fun m hm => ?_
+      have hm' := Node.mem_params_of_action (n := N) hP m hm
+      simp only [View.res] at hparam ⊢
+      rw [eval_resolveN_metaVar, eval_resolveN_metaVar]
+      exact hparam m hm' θ
+    rw [hPA] at h₂
+    have : (v.resAct B).eval θ = (v.resAct A).eval θ := (h₂.trans h₁).symm
+    simpa only [View.resAct, hdefs] using this
+  obtain ⟨hopen, hhead⟩ := actOpenEq_of_eval_eq (T := registry.theory) hval
+  -- `openContra` reads the observation and the negated action at the slot
+  have hobs : (B, s) ∈ obsActions (readCtx l.ctx) :=
+    List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩
+  have hnegs : (A, s) ∈ negActions (readCtx l.ctx) := List.mem_filterMap.mpr ⟨_, hneg, rfl⟩
+  unfold openContra
+  simp only [openCandidates, hgate, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
+    List.any_eq_true, decide_eq_true_eq]
+  refine ⟨.inl (.inr ⟨(B, s), hobs, (A, s), hnegs, rfl, hhead⟩), ?_⟩
+  unfold openContraWith
+  simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+  exact .inl (.inr ⟨(B, s), hobs, (A, s), hnegs, rfl, hopen⟩)
 
 end Tamalean.Core.Refutation.SolvedForm

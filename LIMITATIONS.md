@@ -2553,11 +2553,16 @@ Two instances of one rule at one class of slots whose parameters the check
 does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
 `Tamalean/Core/Search/GraphProgress.lean`); under the open comparison
-(`GTheory.openSubst`), a negated equation the check finds `equated` is proved
-closed by `openContra` (`leafFailure_ne_disequation`); and a constraint the
-check finds at no step's instance is proved to be one of the leaf itself, not
-of a node's record (`mem_of_notOfStep`). The rows below say what is left. No
-model in the scope is known where any of them fails.
+(`GTheory.openSubst`), a negated equation the check finds `equated`, and a
+negated action at a slot with a node of its own, are proved closed by
+`openContra` (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`);
+and a constraint the check finds at no step's instance is proved to be one
+of the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows
+below say what is left. No model in the scope is known where any of them
+fails, but `negatedLogged`: MinimalPSK with `All A B s #i. Secret(A, B, s) @
+#i ==> (All #j. #j = #i ==> Honest(A) @ #j)` reaches `¬ Honest(A) @ #j` at a
+slot without a node, `#j = #i`, against the step at `#i`, and `certify` is
+stuck there.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2571,7 +2576,7 @@ model in the scope is known where any of them fails.
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
-| `negatedLogged` | a move or a closer, at a slot without a step |
+| `negatedLogged` | a move or a closer, at a slot without a node of its own (no closer reads the slot's class: fails today, above), or under a carrier without the open comparison |
 | `unexplainedKD` | a move for a `KD` in a state: the search proposes no chase of it |
 | `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
 | `inexact` | never: every case the certificate records is an exact source's |

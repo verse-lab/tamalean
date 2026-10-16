@@ -288,6 +288,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep' depends on axioms: 
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
