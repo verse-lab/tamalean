@@ -1397,8 +1397,12 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **no open leaf has `⊥` among its formulas**: no move answers
-  `⊥`, and no closer reads it.  No model is known; a lemma with `F` in a conjunction would reach
-  it.  Discharged by a closer for `⊥`. -/
+  `⊥`, and no closer reads it.  It fails in the scope: the true lemma `All a #i. A(a) @ #i ==> T`,
+  over `rule R: [In(z)] --[A(z), B(z)]-> []`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, whose
+  opening the search takes, and `certify` is stuck at the leaf with `⊥`
+  (`Tamalean/Test/Search/Completeness.lean`).  Discharged by a move that closes `⊥`, a change of
+  the search: the checker accepts `instantiate ⊥` with no binding and no case, its one disjunct
+  refuted, which the search does not propose. -/
   falsum : ∀ l, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unopened .ff))))
   /-- TODO (completeness gap): **a formula not opened has a move, where the path's bookkeeping
