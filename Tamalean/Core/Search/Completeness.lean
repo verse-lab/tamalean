@@ -1099,10 +1099,10 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   equations hold (proved: `BuiltFromSolved.holdsB_equation`).  What is left is the truth of the
   others, from the conditions of the solved check and the construction's valuation and layout: the
   disequations, orderings and negated actions, the conjunctions, disjunctions and existentials from
-  the parts and instances the leaf records, the universals from their saturation, the steps the
-  construction adds logging no action they are guarded by, and the seeded lemmas, which the check
-  exempts and which hold on the model's traces where the lemmas are proved.  No model in the scope
-  is known where it fails.  Discharged by those proofs. -/
+  the parts and instances the leaf records, the universals from their saturation and the actions
+  of the steps the construction adds, and the seeded lemmas, which the check exempts and which hold
+  on the model's traces where the lemmas are proved.  No model in the scope is known where it
+  fails.  Discharged by those proofs. -/
   formulasHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ l.ctx → placesAtSlots (.formula ψ) = false →
       (∀ a b, ψ ≠ .atom true (.mEq a b)) →
