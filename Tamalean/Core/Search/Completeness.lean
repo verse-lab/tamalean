@@ -6,6 +6,7 @@ import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
+import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -1419,14 +1420,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **no universal of an open leaf is guarded by `KU` or by the
-  built-in `Fresh`**: the invariant says every universal is guarded by other actions
-  (`GuardedUniversals`, proved: `Reached.guardedUniversals`), from a seed of the scope.  No
-  model is known in the scope where it fails; a lemma that mentions `KU`, outside the scope,
-  reaches it.  Discharged from that conjunct, by the check reporting the failure only at a
-  universal it does not decide. -/
-  unrecordedGuard : ∀ l φ, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unrecordedGuard φ))))
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -1561,7 +1554,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 exact absurd hf (goal.falsum l ho)
               · exact goal.unopened l φ ho hf hφ
           | uninstantiated r => exact goal.uninstantiated l r ho hf
-          | unrecordedGuard φ => exact absurd hf (goal.unrecordedGuard l φ ho)
+          | unrecordedGuard φ =>
+              exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>
       cases f with
       | unsplit r => exact nf.unsplit l r ho hf

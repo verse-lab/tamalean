@@ -193,6 +193,12 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axio
 #print axioms leafFailure_ne_reducible
 
 /--
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafFailure_ne_unrecordedGuard
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -487,7 +493,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (13, 13) -/
+/-- info: (12, 12) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 

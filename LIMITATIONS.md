@@ -2571,7 +2571,10 @@ An open leaf that fails the solved check, by the group of its failure
 `AssemblyMoves`): a move answers it, a closer of the search closes it, or no
 open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
-normal-form condition without a table of variants, `Reached.noNormalForm`).
+normal-form condition without a table of variants, `Reached.noNormalForm`), and
+so is a universal guarded by `KU` or `Fresh` (`leafFailure_ne_unrecordedGuard`:
+every universal of a reached context is one the check decides,
+`Reached.guardedUniversals`).
 Two instances of one rule at one class of slots whose parameters the check
 does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
@@ -2607,7 +2610,6 @@ stuck there.
 | `falsum` | never: `⊥` has no move and no closer |
 | `unopened` | a move: the formula's opening |
 | `uninstantiated` | a move: the instance, which `reuseChainBound` withholds |
-| `unrecordedGuard` | never: from the conjunct `guardedUniversals` (`Reached.guardedUniversals`) |
 | `unsplit` | a move: the eager split |
 | `unmerged` | a move: the eager merge |
 | `unordered` | a move: the eager ordering |
