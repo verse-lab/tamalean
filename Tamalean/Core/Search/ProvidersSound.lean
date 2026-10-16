@@ -450,15 +450,16 @@ end Exchange
 /-! ## The construction's providers -/
 
 /-- **The construction's providers are a provider assignment of the witness's trace**
-(`providersB`), where some provider assignment `π₀` names the provider of every edge of `fixed`,
-each into a premise of the trace: the greedy choice can be completed after every premise
-(`completes_foldl`), so at the end it agrees with an assignment. -/
-theorem providersB_providersD {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+(`providersB`), and name the provider of every edge of `fixed`, where some provider assignment
+`π₀` names them, each into a premise of the trace: the greedy choice can be completed after
+every premise (`completes_foldl`), so at the end it agrees with an assignment that names them. -/
+theorem providersD_sound {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
     {fixed : List ((Nat × Nat) × (Nat × Nat))} {π₀ : Nat → Nat → Option (Nat × Nat)}
     (hπ₀ : Providers (traceOfD registry w) π₀)
     (hfix : ∀ e ∈ fixed, π₀ e.1.1 e.1.2 = some e.2 ∧
       ∃ f, (traceOfD registry w).premise? e.1.1 e.1.2 = some f) :
-    providersB (traceOfD registry w) (lookup (providersD registry w fixed)) = true := by
+    providersB (traceOfD registry w) (lookup (providersD registry w fixed)) = true ∧
+      ∀ e ∈ fixed, lookup (providersD registry w fixed) e.1.1 e.1.2 = some e.2 := by
   have hconc :
       ∀ {c f f'}, (c, f) ∈ concsD registry w → (c, f') ∈ concsD registry w → f = f' := by
     intro c f f' h h'
@@ -493,6 +494,11 @@ theorem providersB_providersD {registry : GRuleRegistry Sig} {w : List (StepD Si
   rw [← providersD_eq] at hlook
   have hnodup : (premsD registry w).Nodup :=
     (pairwise_premsD registry w).imp fun h e => h.2 (by rw [e])
+  refine ⟨?_, fun e he => ?_⟩
+  swap
+  · obtain ⟨q, hq, hqe⟩ := hfixed e he
+    rw [← hA'.fixed e he, ← hqe]
+    exact hlook q hq
   simp only [providersB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
   rw [← premsD_eq]
   refine ⟨fun q hq => ?_, ?_⟩
@@ -503,5 +509,16 @@ theorem providersB_providersD {registry : GRuleRegistry Sig} {w : List (StepD Si
     simp only [List.mem_filter, decide_eq_true_eq] at hq hq'
     rw [hlook q hq.1, hlook q' hq'.1] at hqq
     exact hkey q hq.1 q' hq'.1 (hA'.injective q hq.1 q' hq'.1 hq.2 hq'.2 hqq)
+
+/-- **The construction's providers are a provider assignment of the witness's trace**
+(`providersB`), where some provider assignment `π₀` names the provider of every edge of `fixed`,
+each into a premise of the trace (`providersD_sound`). -/
+theorem providersB_providersD {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+    {fixed : List ((Nat × Nat) × (Nat × Nat))} {π₀ : Nat → Nat → Option (Nat × Nat)}
+    (hπ₀ : Providers (traceOfD registry w) π₀)
+    (hfix : ∀ e ∈ fixed, π₀ e.1.1 e.1.2 = some e.2 ∧
+      ∃ f, (traceOfD registry w).premise? e.1.1 e.1.2 = some f) :
+    providersB (traceOfD registry w) (lookup (providersD registry w fixed)) = true :=
+  (providersD_sound hπ₀ hfix).1
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -2564,16 +2564,18 @@ equations and sorts, classes and instances, the steps' instances and observed
 actions relate the leaf's patterns to that step's values. The leaf has no step
 outside a node and no normal-form condition (the invariant), and the two facts
 of each of its edges are one on the trace (`BuiltFromSolved.edge_facts`, from
-`SolvedForm.edgesJoin_of_edgesUnified`).
+`SolvedForm.edgesJoin_of_edgesUnified`), the source's time point before the
+target's (`BuiltFromSolved.edge_lt`): the construction records a time point
+only where it keeps the leaf's orderings with those recorded before
+(`SolvedForm.orderedB`, carried by its state).
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it is proved, `BuiltFromSolved.providersB`: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
+| `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it that names every edge's provider is proved, `BuiltFromSolved.providers`, and so, with the order of its time points, `BuiltFromSolved.edge_lt`, that the trace realizes the edges: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
 | `formulasHold` | the leaf's formulas other than its observed actions and equations hold on it (that the witness evaluator decides them and so finds them true is proved, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`, and that its equations hold, `BuiltFromSolved.holdsB_equation`) | no model in the scope known. Outside the scope the evaluator does not decide them: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
-| `edges` | every edge of the leaf goes forward on it, and its source is the provider the realization names for its premise (that its two facts are one is proved) | no model known |
 | `chains` | the leaf's chains hold on it: a path of deconstruction steps | no model known |
 | `seedNegation` | a trace that realizes the seed satisfies the lemma's negation, as the witness evaluator finds: the statements do not relate the seed to the lemma, which the tactic builds it from (that the built trace realizes the seed, as it realizes the leaf, is proved, `Reached.holds_seed`, and so that it passes the check, `BuiltFromSolved.violates`) | no model in the scope known; outside it, as `formulasHold` |
 
@@ -2656,7 +2658,7 @@ fails.
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |
 | `unordered` | a move for an ordering the checker reads otherwise than the search means it (`OrderMisread`: the `KD` in a state under the move's pattern, the conclusion under another); every other pending ordering is proved to have one |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
-| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there) |
+| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it) |
 
 The never-stuck statement takes none more: the path of every leaf the search
 reaches replays into its certificate, so that its check runs

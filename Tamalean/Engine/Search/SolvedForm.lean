@@ -96,7 +96,10 @@ without a step, logs every action the class observes and concludes every conclus
 and, for a class without a step, the state there has every fact the class places in it (a
 linear fact may have been consumed before a cut).  Where the step the assembly finds there is
 another one (the trace had what the class's step concludes, from another step), or the state
-lacks a fact, the class gets no time point.  The invariant of the construction's state carries this (`Built.Sound.placed`), so a
+lacks a fact, the class gets no time point; so does one whose time point would break an ordering
+of the context with a time point recorded before (`orderedB`): the layout assembles every class
+ordered before a class first, but a class whose step the trace had already is placed at the
+earlier step.  The invariant of the construction's state carries this (`Built.Sound.placed`), so a
 proof reads the time points of a built trace off the state, and not off the assembly's code.
 
 Nothing is searched for, and nothing about the time points is trusted: `Witness.realizesB`
@@ -639,6 +642,9 @@ structure Group (Sig : GProtocolSignature) where
   /-- The conclusions the context records at the class: at a class without a step, those a
   source case's derivation concludes (`FactSourceCase.concluded`). -/
   concluded : List (Nat × GFact Sig) := []
+  /-- The classes the context orders before the class (an ordering `#a < #b` with `#b` in it),
+  each by its least slot: the class itself, where the context orders it before itself. -/
+  before : List Nat := []
 
 /-- **The instance of the step `lr` at `slot`**: the one the certificate records, the node's
 (`Certificate.withNodes`). -/
@@ -713,6 +719,10 @@ def Group.of (T : GTheory Sig) (ctx : Ctx Sig) (cls : List (Nat × Nat))
     concluded := ctx.reverse.filterMap fun c => match c with
       | .conclusionAt F s =>
           if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
+      | _ => none
+    before := ctx.filterMap fun c => match c with
+      | .formula (.atom true (.tLt a b)) =>
+          if classRep cls b.val == r then some (classRep cls a.val) else none
       | _ => none }
 
 /-- **The classes of a leaf, instantiated** by `tv`, in the order of their least slots.  A step
@@ -982,6 +992,14 @@ def Group.placedB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (g : Gro
     (k : Nat) : Bool :=
   g.standsB registry w k && (!g.nodes.isEmpty || g.facts.all fun f => stateHasB registry w k f.2)
 
+/-- **The time point `k` of the class `r` keeps the order of the time points `points`** of the
+classes `gs`: the context orders `r` not before itself, every class it orders before `r` has its
+time points before `k`, and every class it orders `r` before has them after `k`. -/
+def orderedB (gs : List (Group Sig)) (points : List (Nat × Nat)) (r k : Nat) : Bool :=
+  gs.all (fun g => g.rep != r || !g.before.contains r &&
+      g.before.all fun a => points.all fun p => p.1 != a || decide (p.2 < k)) &&
+    points.all fun q => gs.all fun g => g.rep != q.1 || !g.before.contains r || decide (k < q.2)
+
 /-! ## The invariant of the assembly
 
 The trace under construction is carried with a proof of `Built.Sound`: the knowledge it threads
@@ -989,14 +1007,16 @@ has every attacker fact its steps conclude, and it meets the built-in criteria, 
 it replays to the state the construction threads, which is how the construction decides that a
 step fires; and it generates each fresh name once, the names it generates being recorded.  What
 it records is the trace's: every step is of a rule of the registry, every recorded conclusion and
-action is the step's at its position, and every time point places its class, one of the leaf's
-classes `gs` (`Group.placedB`).
+action is the step's at its position, every time point places its class, one of the leaf's
+classes `gs` (`Group.placedB`), and the time points keep the orderings between those classes
+(`Group.before`).
 The assembly's state is the trace with that proof (`BuildM`), so every state the assembly reaches
 keeps the invariant, and so does the trace it ends with (`constructSound`).  Only `Built.push`
 adds a step, and the assembly pushes a step only where it fires in that state, generates no name
 the trace has generated (`regeneratesB`), and the criteria keep it after the trace so far
 (`admitsB`), which keeps the invariant (`Built.Sound.push`); a time point is recorded only where
-it places its class (`Built.Sound.withPoint`). -/
+it places its class and keeps the orderings with the time points recorded so far
+(`Built.Sound.withPoint`). -/
 
 section Invariant
 
@@ -1354,7 +1374,8 @@ theorem mem_foldl_concluded {k : Nat} :
 under construction concludes, and the trace meets the built-in criteria, as `D` has them, replays
 to the state the construction threads, and generates each fresh name once; every step is of a
 rule of the registry, every recorded conclusion and action is the step's at its position, and
-every time point places its class, one of the leaf's classes `gs`. -/
+every time point places its class, one of the leaf's classes `gs`, and keeps the orderings
+between them. -/
 structure Built.Sound (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (gs : List (Group Sig)) (s : Built Sig) : Prop where
   /-- The knowledge has every attacker fact the trace concludes. -/
@@ -1377,6 +1398,9 @@ structure Built.Sound (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   logged : ∀ p ∈ s.logged, StepLogs registry s.steps.reverse p.2 p.1
   /-- Every time point places its class (`Group.placedB`), one of `gs`. -/
   placed : ∀ p ∈ s.points, ∃ g ∈ gs, g.rep = p.1 ∧ g.placedB registry s.steps.reverse p.2 = true
+  /-- The time points keep the context's orderings between the classes `gs`
+  (`Group.before`). -/
+  ordered : ∀ p ∈ s.points, ∀ q ∈ s.points, ∀ g ∈ gs, g.rep = q.1 → p.1 ∈ g.before → p.2 < q.2
 
 /-- The empty trace keeps the invariant. -/
 theorem Built.Sound.empty {gs : List (Group Sig)} : ({} : Built Sig).Sound registry D gs where
@@ -1390,6 +1414,7 @@ theorem Built.Sound.empty {gs : List (Group Sig)} : ({} : Built Sig).Sound regis
   concluded := by simp
   logged := by simp
   placed := by simp
+  ordered := by simp
 
 /-- **A step the criteria keep, which fires in the state and generates no fresh name the trace
 has generated, keeps the invariant.** -/
@@ -1417,7 +1442,7 @@ theorem Built.Sound.push {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound r
   have hfresh : ∀ y ∈ ys, y.1 ∉ s.generated := fun y hy' hin => by
     simp only [regeneratesB, List.any_eq_false] at hg
     exact absurd hin (by simpa using hg _ (hy y hy').2)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hs.ordered⟩
   · rw [hrev, views_append_single hr, hknown]
     intro a ha
     rcases List.mem_append.mp ha with ha | ha
@@ -1463,15 +1488,41 @@ theorem Built.Sound.push {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound r
     obtain ⟨g, hg, hrep, hpl⟩ := hs.placed p hp
     exact ⟨g, hg, hrep, Group.placedB_append hpl [st]⟩
 
-/-- **Recording a time point that places its class keeps the invariant.** -/
+/-- **Recording a time point that places its class and keeps the order keeps the invariant.** -/
 theorem Built.Sound.withPoint {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound registry D gs)
-    {g : Group Sig} (hg : g ∈ gs) {k : Nat} (hp : g.placedB registry s.steps.reverse k = true) :
-    { s with points := (g.rep, k) :: s.points }.Sound registry D gs :=
-  ⟨hs.known, hs.stepLocal, hs.betweenSteps, hs.replays, hs.generated, hs.freshUnique, hs.rules,
-    hs.concluded, hs.logged, fun p hq => by
-      rcases List.mem_cons.mp hq with rfl | hq
-      · exact ⟨g, hg, rfl, hp⟩
-      · exact hs.placed p hq⟩
+    {g : Group Sig} (hg : g ∈ gs) {k : Nat} (hp : g.placedB registry s.steps.reverse k = true)
+    (ho : orderedB gs s.points g.rep k = true) :
+    { s with points := (g.rep, k) :: s.points }.Sound registry D gs := by
+  unfold orderedB at ho
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
+    Bool.not_eq_true', decide_eq_true_eq] at ho
+  obtain ⟨hbefore, hafter⟩ := ho
+  refine ⟨hs.known, hs.stepLocal, hs.betweenSteps, hs.replays, hs.generated, hs.freshUnique,
+    hs.rules, hs.concluded, hs.logged, fun p hq => ?_, fun p hp' q hq g' hg' hrep hmem => ?_⟩
+  · rcases List.mem_cons.mp hq with rfl | hq
+    · exact ⟨g, hg, rfl, hp⟩
+    · exact hs.placed p hq
+  · have hnot : ∀ {a : Nat} {l : List Nat}, l.contains a = false → a ∉ l := fun h hm => by
+      rw [List.contains_iff_mem.mpr hm] at h
+      cases h
+    simp only at hp' hq
+    rcases List.mem_cons.mp hp' with hpe | hp' <;> rcases List.mem_cons.mp hq with hqe | hq
+    · subst hpe hqe
+      rcases hbefore g' hg' with h | ⟨h, -⟩
+      · exact absurd hrep h
+      · exact absurd hmem (hnot h)
+    · subst hpe
+      rcases hafter q hq g' hg' with (h | h) | h
+      · exact absurd hrep h
+      · exact absurd hmem (hnot h)
+      · exact h
+    · subst hqe
+      rcases hbefore g' hg' with h | ⟨-, h⟩
+      · exact absurd hrep h
+      · rcases h p.1 hmem p hp' with h | h
+        · exact absurd rfl h
+        · exact h
+    · exact hs.ordered p hp' q hq g' hg' hrep hmem
 
 end Invariant
 
@@ -1673,17 +1724,19 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
           prems.findSome? fun f => if supplied f then none else needs env s ensureFuel f).map
         (slot, ·)
 
-/-- **Record the time point `point` of the class `g`**, if it has one and it places the class
-(`Group.placedB`); else the class gets none, and the realization has no time point for its
-slots.  The class is looked up among the leaf's (`Env.groups`) by its least slot. -/
+/-- **Record the time point `point` of the class `g`**, if it has one, it places the class
+(`Group.placedB`), and it keeps the context's orderings with the time points recorded so far
+(`orderedB`); else the class gets none, and the realization has no time point for its slots.  The class is looked up among the leaf's (`Env.groups`) by its least slot. -/
 def setPoint (env : Env Sig) (g : Group Sig) (point : Option Nat) : BuildM env Unit :=
   match point with
   | some k => modify fun ⟨s, hs⟩ =>
       match hf : env.groups.find? (·.rep == g.rep) with
       | some g' =>
           if hp : g'.placedB env.registry s.steps.reverse k then
-            ⟨{ s with points := (g'.rep, k) :: s.points },
-              hs.withPoint (List.mem_of_find?_eq_some hf) hp⟩
+            if ho : orderedB env.groups s.points g'.rep k then
+              ⟨{ s with points := (g'.rep, k) :: s.points },
+                hs.withPoint (List.mem_of_find?_eq_some hf) hp ho⟩
+            else ⟨s, hs⟩
           else ⟨s, hs⟩
       | none => ⟨s, hs⟩
   | none => pure ()
