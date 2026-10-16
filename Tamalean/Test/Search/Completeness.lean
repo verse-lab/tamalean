@@ -25,6 +25,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
 * that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
   the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
   it, while a lemma without any of these, over the same model, passes;
+* that the gap `GoalMoves.falsum` shows in the scope: a true lemma whose negation has `⊥` among
+  its parts is stuck;
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -191,6 +193,28 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axio
 -/
 #guard_msgs in
 #print axioms leafFailure_ne_reducible
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafFailure_ne_unrecordedGuard
+
+/--
+info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_saturation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms FormulaMoves.acceptedMoves_ne_nil_of_saturation
+
+/--
+info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_unopened' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms FormulaMoves.acceptedMoves_ne_nil_of_unopened
 
 /--
 info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
@@ -460,6 +484,32 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
   refute_enter
   seed_in_scope
 
+/-! ## A gap that shows in the scope
+
+**A lemma whose negation has `⊥` among its parts is stuck** (`GoalMoves.falsum`): the true lemma
+`All a #i. A(a) @ #i ==> T`, over `FstLemma`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, which is in
+the scope; the search opens it, and ends at the leaf with `⊥`, which no move answers and no
+closer reads.  The checker closes `⊥` by an instance with no binding, which the search does not
+propose. -/
+
+open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+
+/-- The seed of `All a #i. A(a) @ #i ==> T`. -/
+private def falsumSeed : Ctx FstLemma.protocolSig :=
+  [.formula (.exM .msg ⟨0⟩ (.exT ⟨0⟩
+    (.and (.atom true (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)) .ff)))]
+
+#guard falsumSeed.noRuleB && falsumSeed.formulasOnlyB && falsumSeed.constructorOnlyB &&
+  falsumSeed.guardedUniversalsB && falsumSeed.guardedExistentialsB FstLemma.registry.theory
+
+#guard match synthPlanE FstLemma.registry [] {} 50 falsumSeed with
+  | .error [l] =>
+      (leafFailure FstLemma.registry [] {} [] l.reset matches
+        .ok (some (.goal (.formula (.unopened .ff)))))
+  | _ => false
+
+#guard (checkReduction FstLemma.registry [] [.formula .ff] (.instantiate .ff [] [])) == some []
+
 /-! ## The gaps -/
 
 /-- The fields of the structure `n`, and how many of them are marked as a gap: their docstring
@@ -487,7 +537,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (13, 13) -/
+/-- info: (12, 12) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 

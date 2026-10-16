@@ -2571,7 +2571,10 @@ An open leaf that fails the solved check, by the group of its failure
 `AssemblyMoves`): a move answers it, a closer of the search closes it, or no
 open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
-normal-form condition without a table of variants, `Reached.noNormalForm`).
+normal-form condition without a table of variants, `Reached.noNormalForm`), and
+so is a universal guarded by `KU` or `Fresh` (`leafFailure_ne_unrecordedGuard`:
+every universal of a reached context is one the check decides,
+`Reached.guardedUniversals`).
 Two instances of one rule at one class of slots whose parameters the check
 does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
@@ -2582,7 +2585,7 @@ negated action at a slot with a node of its own, are proved closed by
 and a constraint the check finds at no step's instance is proved to be one
 of the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows
 below say what is left. No model in the scope is known where any of them
-fails, but `negatedLogged`: MinimalPSK with `All A B s #i. Secret(A, B, s) @
+fails, but `falsum` (its row) and `negatedLogged`: MinimalPSK with `All A B s #i. Secret(A, B, s) @
 #i ==> (All #j. #j = #i ==> Honest(A) @ #j)` reaches `¬ Honest(A) @ #j` at a
 slot without a node, `#j = #i`, against the step at `#i`, and `certify` is
 stuck there.
@@ -2604,10 +2607,9 @@ stuck there.
 | `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
 | `inexact` | never: every case the certificate records is an exact source's |
 | `openChainAt` | a move: the chain's next step |
-| `falsum` | never: `⊥` has no move and no closer |
-| `unopened` | a move: the formula's opening |
-| `uninstantiated` | a move: the instance, which `reuseChainBound` withholds |
-| `unrecordedGuard` | never: from the conjunct `guardedUniversals` (`Reached.guardedUniversals`) |
+| `falsum` | never: `⊥` has no move and no closer. It fails: the true `All a #i. A(a) @ #i ==> T` is stuck at the leaf with `⊥` its negation opens to (the checker closes `⊥` by `instantiate ⊥` with no binding, which the search does not propose) |
+| `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
+| `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |
 | `unsplit` | a move: the eager split |
 | `unmerged` | a move: the eager merge |
 | `unordered` | a move: the eager ordering |

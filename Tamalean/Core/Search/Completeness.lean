@@ -6,6 +6,7 @@ import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
+import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -123,7 +124,9 @@ at one class whose parameters are not `equated` have a move, the eager `nodeEq`;
 open comparison, a negated equation whose sides the check finds `equated`, and a negated action
 at a slot with a node of its own whose step logs it, are closed by `openContra`; a constraint
 the check finds at no step's instance is one of the leaf itself, not of a node's record.
-And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
+That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
+saturation finds, and the opening of a formula the leaf and its path have not opened where it
+progresses, are moves the search takes (`FormulaMoves.lean`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
@@ -1396,37 +1399,54 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **no open leaf has `⊥` among its formulas**: no move answers
-  `⊥`, and no closer reads it.  No model is known; a lemma with `F` in a conjunction would reach
-  it.  Discharged by a closer for `⊥`. -/
+  `⊥`, and no closer reads it.  It fails in the scope: the true lemma `All a #i. A(a) @ #i ==> T`,
+  over `rule R: [In(z)] --[A(z), B(z)]-> []`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, whose
+  opening the search takes, and `certify` is stuck at the leaf with `⊥`
+  (`Tamalean/Test/Search/Completeness.lean`).  Discharged by a move that closes `⊥`, a change of
+  the search: the checker accepts `instantiate ⊥` with no binding and no case, its one disjunct
+  refuted, which the search does not propose. -/
   falsum : ∀ l, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unopened .ff))))
-  /-- TODO (completeness gap): **a conjunction, a disjunction or an existential not opened has a
-  move**: `decomposeFormula`, `openExistsAction`, `openExistsFormula` or `openExistsMsg`
-  (`formulaMoves`, among the chases; `deferSplit` only reorders), which the checker accepts when
-  the formula is in the context; `openExistsMsg` is refused where its substitution would be
-  captured, believed never on a search leaf.  No model is known where it fails.  Discharged by
-  the moves' acceptance with progress. -/
+  /-- TODO (completeness gap): **a formula not opened has a move, where the path's bookkeeping
+  records it as opened, or its opening may not progress**.  A conjunction, a disjunction, or an
+  existential of a time point over a conjunction of atoms one of which mentions the bound slot
+  (`FormulaMoves.opensWithProgress`), which the path has not opened, has its opening
+  (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`).  What is left:
+  * a formula the path's bookkeeping records as opened (`Memo.opened`), whose opening the search
+    then withholds (`formulaMove?`), though the leaf has not opened it.  The cases of every
+    reduction keep the context's constraints but those of a substitution, a rewriting, a
+    solution in a group and the variants of a definition or a sort condition, which the search
+    takes in the scope only from the tiers of their own (`substitutionMove?`, off without eager
+    substitution, `normalizationMove?`, after one of them); and an opening whose instance the
+    check does not read (below);
+  * an existential of a message, or of a time point over another body: the checker refuses to
+    open it where the substitution would be captured, by a binder inside it of the supply's next
+    name, and its instance is one the context may have where the bound variable does not occur
+    in the body; the check reads an existential of a message as opened only at a metavariable
+    below the context's ceiling, of which a context without metavariables has none.
+  No model is known where it fails.  Discharged by an invariant of the search's paths (a formula
+  the bookkeeping records as opened is opened at the leaf), and a proof that a reached context's
+  binders occur in their bodies and are below its supply. -/
   unopened : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))) →
-    φ ≠ .ff → HasMove registry refs D l
-  /-- TODO (completeness gap): **a guarded universal with a new instance has a move**: the
-  pending instance (`saturationMove?`), which the search takes before the chases.  The check asks
-  `saturationMove?` on the leaf without its seeded lemmas, its expansion and an empty
-  bookkeeping, the search on the leaf with its own; and `reuseChainBound` withholds an instance
-  matched on what earlier instances added.  No model is known where it fails (the bound needs a
-  lemma that feeds itself).  Discharged by a proof that the two calls agree on a search leaf, and
-  a deferral past the bound. -/
+    φ ≠ .ff → (l.memo.opened.contains φ = true ∨ FormulaMoves.opensWithProgress φ = false) →
+    HasMove registry refs D l
+  /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
+  search's saturation finds none**.  Where the search's saturation finds an instance on the leaf
+  (`saturationMove?`, with the path's bookkeeping and `reuseChainBound`), the search takes it
+  (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`: every tier before it offers a move whose
+  data apply no destructor, and the checker accepts the instance).  The check asks
+  `saturationMove?` on the leaf's expansion without its seeded lemmas, with an empty bookkeeping
+  and without the bound, so what is left is where the two calls disagree: `reuseChainBound`
+  withholds an instance matched on what earlier instances added (a lemma that feeds itself); the
+  path took the instance already (`Memo.applied`), at a context where its residual, which drops
+  the disjuncts the context refutes, was another; or a seeded lemma, which the check leaves out
+  of the formulas it reads, changes what the search reads.  No model is known where it fails.
+  Discharged by a deferral past the bound, a change of the search, and a proof that the two calls
+  agree otherwise. -/
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **no universal of an open leaf is guarded by `KU` or by the
-  built-in `Fresh`**: the invariant says every universal is guarded by other actions
-  (`GuardedUniversals`, proved: `Reached.guardedUniversals`), from a seed of the scope.  No
-  model is known in the scope where it fails; a lemma that mentions `KU`, outside the scope,
-  reaches it.  Discharged from that conjunct, by the check reporting the failure only at a
-  universal it does not decide. -/
-  unrecordedGuard : ∀ l φ, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unrecordedGuard φ))))
+    saturationMove? registry l.ctx l.memo (next := l.next) = none → HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -1559,9 +1579,17 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               by_cases hφ : φ = .ff
               · subst hφ
                 exact absurd hf (goal.falsum l ho)
-              · exact goal.unopened l φ ho hf hφ
-          | uninstantiated r => exact goal.uninstantiated l r ho hf
-          | unrecordedGuard φ => exact absurd hf (goal.unrecordedGuard l φ ho)
+              · cases hm : l.memo.opened.contains φ
+                · cases hp : FormulaMoves.opensWithProgress φ
+                  · exact goal.unopened l φ ho hf hφ (.inr hp)
+                  · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hm hp
+                · exact goal.unopened l φ ho hf hφ (.inl hm)
+          | uninstantiated r =>
+              cases hs : saturationMove? registry l.ctx l.memo (next := l.next) with
+              | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
+              | none => exact goal.uninstantiated l r ho hf hs
+          | unrecordedGuard φ =>
+              exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>
       cases f with
       | unsplit r => exact nf.unsplit l r ho hf
