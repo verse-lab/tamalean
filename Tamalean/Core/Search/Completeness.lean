@@ -7,6 +7,7 @@ import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -126,7 +127,12 @@ at a slot with a node of its own whose step logs it, are closed by `openContra`;
 the check finds at no step's instance is one of the leaf itself, not of a node's record.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, and the opening of a formula the leaf and its path have not opened where it
-progresses, are moves the search takes (`FormulaMoves.lean`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
+progresses, are moves the search takes (`FormulaMoves.lean`).
+In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
+generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
+search accepts is a move, and that an open chain has one unless the search withholds the
+chain's next step.
+And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
@@ -1389,15 +1395,28 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   a proof that the certificate's explanations are the sources' cases. -/
   inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c))))
-  /-- TODO (completeness gap): **an open chain between positions has a move**: its next step
-  (`chainStep`, from `chainMoves`, first among the chases), which the checker accepts when the
-  nodes carry `KD` at the positions; `chainDepthBound` counts no rule of the scope, whose
-  deconstruction rules are all destructors'.  No model is known where it fails.  Discharged by
-  the move's acceptance with progress. -/
+  /-- TODO (completeness gap): **an open chain between positions whose next step the search
+  withholds has a move** (`AttackerMoves.ChainWithheld`).  Everywhere else the move is proved
+  (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`): the solution of the `Out` premise of
+  the receiving step the chain starts at, while no edge solves it, or else the chain's next step
+  (`chainStep`), both from `chainMoves`, first among the chases, and accepted with progress (an
+  edge into the open premise; the edge that ends the chain, or the edge into a new step and the
+  chain from it, which the context does not both have, the chain being open).  What is left,
+  with the receiving step's premise solved: the search reads the chain as waiting at a message
+  variable where the check does not (`chainWaitsAt?` reads the first node at `#s` and the
+  context's sort conditions, the check the first step of the class of `#s` and the variables
+  the leaf sorts); `chainDepthBound`, which counts only the steps of deconstruction rules that
+  are no destructor rules, which no model the frontend generates in the scope has, but which the
+  scope does not exclude; and the first nodes at the chain's two slots not carrying `KD` at its
+  positions, so that the checker refuses the step: a chain is added only between such positions
+  (`kdPremiseBranch`, `chainStepAtBranches`), but no conjunct of the invariant says that the
+  first nodes at its slots stay those.  No model is known where it fails.  Discharged by that
+  conjunct, a proof that the two readers of a waiting chain agree, and a condition of the scope
+  on deconstruction rules (or a deferral past the bound). -/
   openChainAt : ∀ l s k t i, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
-    HasMove registry refs D l
+    AttackerMoves.ChainWithheld registry l.ctx s k t i → HasMove registry refs D l
   /-- TODO (completeness gap): **no open leaf has `⊥` among its formulas**: no move answers
   `⊥`, and no closer reads it.  It fails in the scope: the true lemma `All a #i. A(a) @ #i ==> T`,
   over `rule R: [In(z)] --[A(z), B(z)]-> []`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, whose
@@ -1572,7 +1591,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | KD t => exact goal.unexplainedKD l t s ho hf
               | _ => exact goal.unexplained l _ s ho hf fun _ => nofun
           | inexact F s c => exact absurd hf (goal.inexact l F s c ho)
-          | openChainAt s k t i => exact goal.openChainAt l s k t i ho hf
+          | openChainAt s k t i =>
+              by_cases hw : AttackerMoves.ChainWithheld registry l.ctx s k t i
+              · exact goal.openChainAt l s k t i ho hf hw
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf hw
       | formula f =>
           cases f with
           | unopened φ =>

@@ -2606,7 +2606,7 @@ stuck there.
 | `unexplainedKD` | a move for a `KD` in a state: the search proposes no chase of it |
 | `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
 | `inexact` | never: every case the certificate records is an exact source's |
-| `openChainAt` | a move: the chain's next step |
+| `openChainAt` | a move where the search withholds the chain's next step: it reads the chain as waiting at a variable where the check does not, `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step) |
 | `falsum` | never: `⊥` has no move and no closer. It fails: the true `All a #i. A(a) @ #i ==> T` is stuck at the leaf with `⊥` its negation opens to (the checker closes `⊥` by `instantiate ⊥` with no binding, which the search does not propose) |
 | `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |

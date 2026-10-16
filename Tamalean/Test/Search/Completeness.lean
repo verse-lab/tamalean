@@ -326,6 +326,22 @@ info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends 
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged
 
+/--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.acceptedMoves_eq_rankedMoves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_openChainAt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.acceptedMoves_ne_nil_of_openChainAt
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
