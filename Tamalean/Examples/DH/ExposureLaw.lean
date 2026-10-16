@@ -33,7 +33,7 @@ theorem law : ExposureLaw registry.theory dhOpen :=
   Tamalean.Theories.DHGroup.exposureLaw_withDestructors theorySymbols destructors _ _
 
 theorem consts : ConstsFixed registry.theory :=
-  fun c => (registry.theory.openAtoms_sound (by decide)).2 c
+  fun c => registry.theory.atomsFixed.2 c
 
 theorem payload : registry.freshPayloadCheck = true := by decide
 

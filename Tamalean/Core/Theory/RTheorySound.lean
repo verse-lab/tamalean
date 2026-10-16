@@ -36,12 +36,27 @@ theorem rNorm_func_congr (R : RTheory TSig) (f : TSig.FunSym) (as bs : List (GTe
     (h : as.map R.rNorm = bs.map R.rNorm) : R.rNorm (.func f as) = R.rNorm (.func f bs) :=
   norm_func_congr R.top f as bs h
 
+/-- No equation of the theory mentions a fresh name: the AC layer's never do, the rules' by
+`rules_freshFree`. -/
+theorem equations_freshFree (R : RTheory TSig) : R.equations.freshFree = true := by
+  rw [RTheory.equations, Equations.freshFree_append, R.ac.equations_freshFree, R.rules_freshFree]
+  rfl
+
+/-- **The open-comparison law**: the normalizer is faithful for fresh-free equations. -/
+theorem rNorm_freshSubstStable (R : RTheory TSig) : FreshSubstStable R.rNorm :=
+  R.rNorm_isNormalizingFor.freshSubstStable R.equations_freshFree
+
+theorem rNorm_atomsFixed (R : RTheory TSig) :
+    (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
+  ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
+
 /-- **The degenerate instance**: pure AC, no rules.  Its normalizer is `AC.acNorm A`. -/
 def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   ac := A
   rules := []
   top := AC.acTop A
   cert := by rw [List.append_nil]; exact AC.acTop_cert A
+  rules_freshFree := rfl
   fresh_occurs := .of_not_fresh (AC.acNorm_not_fresh A)
   acNormal := AC.acNorm_idempotent A
   isOpaque := fun f => (A.declFor f).isNone
@@ -83,11 +98,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   argwise_sound := R.gated.argwise
   clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
   clashTerm_sound := GTermPattern.clashGated_sound R.gated
-  openSubst := Normalization.Equations.freshFree R.equations
-  openSubst_sound := fun h =>
-    Normalization.IsNormalizingFor.freshSubstStable R.rNorm_isNormalizingFor h
-  openAtoms_sound := fun _ =>
-    ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
+  freshSubstStable := R.rNorm_freshSubstStable
+  atomsFixed := R.rNorm_atomsFixed
   alienOpaque := fun f => !R.alienHead || R.isOpaque f
   alienOpaque_sound := by
     intro f args hf g bs h hg

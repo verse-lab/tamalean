@@ -64,6 +64,23 @@ theorem isRhsHead_of_mem {r : GRewriteRule TSig} (hr : r ∈ G.rules) {c : TSig.
   unfold isRhsHead
   exact List.any_eq_true.mpr ⟨r, hr, by simp [h, rhsHead?]⟩
 
+/-- No equation of the rules mentions a fresh name: the left-hand sides by `args_freshFree`,
+the right-hand sides are public ground terms. -/
+theorem equations_freshFree : G.equations.freshFree = true := by
+  rw [equations, Equations.freshFree, List.all_eq_true]
+  intro e he
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp he
+  have hg := G.rhs_ground r hr
+  have := G.args_freshFree r hr
+  rw [GTermPattern.freshFreeList_eq] at this
+  simp only [GTermPattern.freshFree_func, this, Bool.true_and]
+  revert hg
+  cases r.rhs with
+  | metaVar _ => intro _; rfl
+  | concrete t =>
+    cases t <;> simp [GRewriteRule.publicGround, GTermPattern.freshFree, GTerm.freshFree]
+  | func f ps => cases ps <;> simp [GRewriteRule.publicGround]
+
 end GroundRules
 
 /-! ## Ground right-hand sides -/
@@ -620,6 +637,9 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
   cert := by
     have := groundTop_cert B G hB hG
     rwa [RTheory.equations, List.append_assoc] at this
+  rules_freshFree := by
+    rw [Equations.freshFree_append, B.rules_freshFree, G.equations_freshFree]
+    rfl
   fresh_occurs := groundTop_fresh_occurs B G hB hG
   acNormal := groundTop_acNormal B G hB hG
   isOpaque := groundOpaque B G

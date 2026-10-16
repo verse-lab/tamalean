@@ -20,10 +20,10 @@ semantics normalizes, so a term that is not a normal form is no contradiction, a
 is sound.
 
 `Reduction.normalize p q` is that step (`checkNormalizeReduction`): where the open patterns `p`
-and `q` are equal modulo the theory (`openEq`, under a carrier that compares open terms), and
-every metavariable of `q` is one of `p`, its one case is the context with every occurrence of `p`
-replaced by `q` (`Constraint.replaceP`).  The search gives the normal form of `p` for `q`; the
-check asks only that the two are equal, so the step rewrites a term into any term of its value.
+and `q` are equal modulo the theory (`openEq`), and every metavariable of `q` is one of `p`, its
+one case is the context with every occurrence of `p` replaced by `q` (`Constraint.replaceP`).
+The search gives the normal form of `p` for `q`; the check asks only that the two are equal, so
+the step rewrites a term into any term of its value.
 
 **What is rewritten.**  Every pattern a constraint has: a fact's, a sort condition's, a chain's
 two terms, each entry of a node's instance, and every atom of a formula, under every binder.
@@ -102,14 +102,14 @@ def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint
   | .chain s k u l => .chain s k u l
   | .irreducible p₀ => .irreducible p₀
 
-/-- **The `normalize p q` reduction**: under a carrier that compares open terms, every
-metavariable of `q` is one of `p`, and `p` and `q` are equal modulo the theory (`openEq`).  One
-case: the context with every occurrence of `p` replaced by `q` (`Constraint.replaceP`).  The
-case has no name the context lacks, so its supply is the context's. -/
+/-- **The `normalize p q` reduction**: every metavariable of `q` is one of `p`, and `p` and `q`
+are equal modulo the theory (`openEq`).  One case: the context with every occurrence of `p`
+replaced by `q` (`Constraint.replaceP`).  The case has no name the context lacks, so its supply
+is the context's. -/
 def checkNormalizeReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
-  if T.openSubst && q.metas.all (p.metas.contains ·) && openEq T p q then
+  if q.metas.all (p.metas.contains ·) && openEq T p q then
     some [(next, ctx.map (Constraint.replaceP p q))]
   else none
 

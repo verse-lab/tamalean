@@ -142,8 +142,7 @@ applications `p` and `q` of one symbol, with as many arguments (`sameValue`, aft
 substituting the definitions): one case, with the equations of their arguments. -/
 def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (l r p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
-  if registry.theory.openSubst
-      && (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r)))
+  if (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r)))
       && ctx.contains (.irreducible p) && ctx.contains (.irreducible q) then
     match p, q with
     | .func f as, .func g bs =>

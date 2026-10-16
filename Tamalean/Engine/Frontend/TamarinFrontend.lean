@@ -1493,7 +1493,7 @@ def emitExposureSources (registry unions : String)
     [("exposureLaw", s!"{ns}.ExposureLaw {registry}.theory {opn}", law),
      ("unionExposure", s!"{ns}.UnionExposure {registry}.theory {opn} {unions}", unionLaw carrier),
      ("constsFixed", s!"{ns}.ConstsFixed {registry}.theory",
-        s!"fun c => ({registry}.theory.openAtoms_sound (by decide)).2 c"),
+        s!"fun c => {registry}.theory.atomsFixed.2 c"),
      ("freshPayload", s!"{registry}.freshPayloadCheck = true", "by decide"),
      ("frFromFresh", s!"{registry}.frFromFresh",
         "Tamalean.Core.GRuleRegistry.frFromFresh_of_B (by decide)")]
@@ -1684,12 +1684,14 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
     "  rules := [" ++ String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]\n" ++
     "  rhs_ground := by decide\n" ++
-    "  heads_nodup := by decide")
+    "  heads_nodup := by decide\n" ++
+    "  args_freshFree := by decide")
   let (base, composable) := builtinRTheory tables.theory
   emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
     "  rules := axioms.map (·.rule)\n" ++
     "  rhs_var := by decide\n" ++
-    "  heads_nodup := by decide")
+    "  heads_nodup := by decide\n" ++
+    "  args_freshFree := by decide")
   emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
       ⟨by decide, by decide⟩")
@@ -1900,7 +1902,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
     "  rules := axioms.map (·.rule)\n" ++
     "  rhs_var := by decide\n" ++
-    "  heads_nodup := by decide")
+    "  heads_nodup := by decide\n" ++
+    "  args_freshFree := by decide")
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
       ⟨by decide, by decide⟩")

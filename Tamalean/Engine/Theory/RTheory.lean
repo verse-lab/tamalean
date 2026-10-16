@@ -18,6 +18,7 @@ kernel never unifies.
 
 What a theory has to supply beyond `NormalizerCert`:
 
+* `rules_freshFree` — no rule mentions a fresh name (decided by evaluation);
 * `fresh_occurs` — the **weak** freshness law.  Unit and nilpotence laws genuinely break
   the strong one (`x ⊕ 0 = x` at `x := ~n`), so `GTheory.ofRTheory` sets
   `freshSafe := false`;
@@ -46,6 +47,9 @@ structure RTheory (TSig : GTermSignature) where
   top : NormConstructor TSig
   /-- `top` is a good normalizing constructor for `ac.equations ++ rules` -/
   cert : NormalizerCert (ac.equations ++ rules) top
+  /-- no rule mentions a fresh name, as in Tamarin, whose equations never do: with it the
+  carrier compares open terms (`GTheory.freshSubstStable`) -/
+  rules_freshFree : Equations.freshFree rules = true
   /-- the weak freshness law -/
   fresh_occurs : NormFreshOccurs (norm top)
   /-- normal forms are already AC-normal: only AC reaches the solver -/

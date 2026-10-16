@@ -564,6 +564,7 @@ def xorTheory : RTheory TSig where
   rules := xorRules xr zr
   top := xorTop xr zr
   cert := xorTop_cert
+  rules_freshFree := rfl
   fresh_occurs := xorTop_fresh_occurs
   acNormal := xorTop_acNormal
   isOpaque := fun f => !decide (f = xr) && !decide (f = zr)

@@ -397,9 +397,8 @@ theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig}
 /-- **At a leaf that passes the condition on equations, the resolution solves the equations**:
 under every valuation `θ`, resolving by the leaf's definitions first (`View.res`) gives the two
 sides of every positive equation of the leaf one value.  The condition equates them after the
-definitions: as one pattern, or, where the carrier compares open terms, as equal open terms,
-which over a structural carrier and without destructors have one value
-(`eval_eq_of_openEq`). -/
+definitions: as one pattern, or as equal open terms, which over a structural carrier and
+without destructors have one value (`eval_eq_of_openEq`). -/
 theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor ctx)
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
@@ -416,8 +415,8 @@ theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : C
     simp only [View.res]
     rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
   rw [hres, hres]
-  simp only [equated, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at heq
-  rcases heq with heq | ⟨-, heq⟩
+  simp only [equated, Bool.or_eq_true, beq_iff_eq] at heq
+  rcases heq with heq | heq
   · simp only [View.res]
     rw [heq]
   · have hnd' : NoDestructor (readCtx ctx) := hnd.expand

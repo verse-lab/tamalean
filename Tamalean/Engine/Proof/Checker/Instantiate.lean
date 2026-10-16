@@ -51,8 +51,8 @@ def resolveAct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
   | .ProtoAction x as => .ProtoAction x (as.map (resolveN defs n))
 
 /-- Two atoms denote the same proposition: syntactically; or syntactically after substituting
-the context's definitions; or, under the open-comparison gate, as the same slots and terms
-modulo the definitions and the theory. -/
+the context's definitions; or as the same slots and terms modulo the definitions and the
+theory (the open comparison). -/
 def atomEquiv (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
     FormulaAtom Sig → FormulaAtom Sig → Bool
   | .tEq i j, .tEq k l => decide (i = k ∧ j = l) || decide (i = l ∧ j = k)
@@ -60,14 +60,14 @@ def atomEquiv (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (
   | .action A i, .action B j =>
       decide (i = j) &&
         (decide (A = B) || decide (resolveAct defs n A = resolveAct defs n B) ||
-          (T.openSubst && sameHead A B && actOpenEq T defs n A B))
+          (sameHead A B && actOpenEq T defs n A B))
   | .mEq p q, .mEq p' q' =>
       decide (p = p' ∧ q = q') || decide (p = q' ∧ q = p') ||
         decide (resolveN defs n p = resolveN defs n p' ∧ resolveN defs n q = resolveN defs n q') ||
         decide (resolveN defs n p = resolveN defs n q' ∧ resolveN defs n q = resolveN defs n p') ||
-        (T.openSubst && openEq T (resolveN defs n p) (resolveN defs n p')
+        (openEq T (resolveN defs n p) (resolveN defs n p')
           && openEq T (resolveN defs n q) (resolveN defs n q')) ||
-        (T.openSubst && openEq T (resolveN defs n p) (resolveN defs n q')
+        (openEq T (resolveN defs n p) (resolveN defs n q')
           && openEq T (resolveN defs n q) (resolveN defs n p'))
   | _, _ => false
 
@@ -88,8 +88,7 @@ def refutedIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTe
       (match b, a with
         | false, .mEq p q =>
             decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
-              (registry.theory.openSubst &&
-                openEq registry.theory (resolveN defs n p) (resolveN defs n q))
+              openEq registry.theory (resolveN defs n p) (resolveN defs n q)
         | false, .tLt i j => before ctx i j
         | true, .tLt i j => decide (i = j) || before ctx j i
         | true, .tEq i j => before ctx i j || before ctx j i

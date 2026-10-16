@@ -51,11 +51,11 @@ theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} {next : Supp
   split_ifs at hred with h
   simp only [Option.some.injEq] at hred
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨-, heq⟩, hs⟩, hG⟩ := h
+  obtain ⟨⟨-, heq⟩, hG⟩ := h
   refine ⟨hred.symm, List.any_eq_true.mp heq, ?_⟩
   obtain ⟨G, hG, hcmp⟩ := List.any_eq_true.mp hG
   refine ⟨G, hG, fun tv => ?_⟩
-  have := openEq_sound registry.theory hs hcmp tv
+  have := openEq_sound registry.theory hcmp tv
   rwa [SymbolGroup.divP_eval, SymbolGroup.divP_eval] at this
 
 /-- The equation `l = r`, in either orientation, holds when its sides have one normal form. -/

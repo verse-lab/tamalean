@@ -35,6 +35,18 @@ theorem NormFreshOccurs.of_not_fresh {TSig : GTermSignature} {nrm : GTerm TSig �
   intro f args n hn
   exact absurd (hn ▸ (trivial : (GTerm.fresh n : GTerm TSig).IsFresh)) (h f args)
 
+/-- Every equation an `AC.ACSpec` denotes is between applications over metavariables: no fresh
+name occurs. -/
+theorem AC.ACSpec.equations_freshFree {TSig : GTermSignature} (A : AC.ACSpec TSig) :
+    A.equations.freshFree = true := by
+  rw [AC.ACSpec.equations, Normalization.Equations.freshFree, List.all_eq_true]
+  intro e he
+  rw [List.mem_flatMap] at he
+  obtain ⟨d, _, hd⟩ := he
+  simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
+    List.mem_cons, List.not_mem_nil, or_false] at hd
+  rcases hd with rfl | rfl <;> rfl
+
 namespace GTheory
 
 @[simp] theorem free_normTerm (t : Sig.GTerm) : (free Sig).normTerm t = t := rfl
@@ -65,10 +77,9 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
     AC.acNorm_func_id A f args (Or.inl (by simpa using hf))
   clashTerm := AC.acClash A
   clashTerm_sound := AC.acClash_sound A
-  openSubst := Normalization.Equations.freshFree A.equations
-  openSubst_sound := fun h =>
-    Normalization.IsNormalizingFor.freshSubstStable (AC.acNorm_isNormalizingFor A) h
-  openAtoms_sound := fun _ => ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
+  freshSubstStable := Normalization.IsNormalizingFor.freshSubstStable
+    (AC.acNorm_isNormalizingFor A) A.equations_freshFree
+  atomsFixed := ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
 
 /-- Outside the declared AC symbols, the AC carrier normalizes argumentwise. -/
 theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}
@@ -79,12 +90,17 @@ theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.
 /-- Build a theory from the one user-facing operation: a certified idempotent
 term normalizer.  The framework lifts it over facts and actions.  Generic
 projection matching stays disabled unless a separately verified theory-aware
-matcher is installed. -/
+matcher is installed.  The open-comparison law and the fixed atoms are not consequences of
+normalization alone, so they are asked for (`IsNormalizingFor.freshSubstStable` gives the first
+for a faithful normalizer of fresh-free equations). -/
 def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
     (func_not_fresh : ∀ f args, ¬(nrm (.func f args)).IsFresh)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
-      nrm (.func f as) = nrm (.func f bs)) : GTheory Sig where
+      nrm (.func f as) = nrm (.func f bs))
+    (fresh_subst : Normalization.FreshSubstStable nrm)
+    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c) :
+    GTheory Sig where
   normTerm := nrm
   normFact := GFact.mapTerms nrm
   normAction := GAction.mapTerms nrm
@@ -97,6 +113,8 @@ def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
   normAction_eq := fun _ => rfl
   clashTerm := GTermPattern.clashNormalized nrm
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
+  freshSubstStable := fresh_subst
+  atomsFixed := atoms_fixed
 
 /-- Like `ofNormalizer`, but only under the **weak** freshness law `NormFreshOccurs`
 (unit laws, destructor equations).  The theory is not `freshSafe`, so the closer
@@ -105,7 +123,10 @@ def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
     (fresh_occurs : NormFreshOccurs nrm)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
-      nrm (.func f as) = nrm (.func f bs)) : GTheory Sig where
+      nrm (.func f as) = nrm (.func f bs))
+    (fresh_subst : Normalization.FreshSubstStable nrm)
+    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c) :
+    GTheory Sig where
   normTerm := nrm
   normFact := GFact.mapTerms nrm
   normAction := GAction.mapTerms nrm
@@ -117,6 +138,8 @@ def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
   normAction_eq := fun _ => rfl
   clashTerm := GTermPattern.clashNormalized nrm
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
+  freshSubstStable := fresh_subst
+  atomsFixed := atoms_fixed
 
 /-- The former structure field, now a theorem requiring `FreshSafe`. -/
 theorem normFunc_not_fresh (T : GTheory Sig) (h : T.FreshSafe) :

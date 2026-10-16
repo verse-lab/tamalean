@@ -16,8 +16,9 @@ valuation is an atom renaming, and equality modulo the theory survives renaming 
 back (`Normalization.FreshSubstStable`, applied to the inverse renaming).  So if the
 encodings differ, so do the terms.
 
-Soundness needs the carrier's open-comparison law (`GTheory.openSubst`), and that neither
-side mentions a concrete fresh name (otherwise a metavariable might denote it).
+Soundness needs the carrier's open-comparison law (`GTheory.freshSubstStable`), which every
+carrier has, and that neither side mentions a concrete fresh name (otherwise a metavariable
+might denote it).
 
 The proofs about these definitions are in `AtomDistinctSound.lean`.
 -/
@@ -91,13 +92,12 @@ def openSortClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern
 /-- **The distinct-names leaf closer.**  An equation, or a sort condition, that terms over
 pairwise-distinct fresh names cannot satisfy. -/
 def atomDistinctClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  registry.theory.openSubst &&
-    let defs := ctxDefs registry.theory ctx
-    let n := defs.length + 1
-    let neqs := negEqs ctx
-    let fresh := freshMetasR defs n ctx
-    ((ctxEqPairs registry.theory ctx).any fun ab =>
-        distinctClash registry.theory defs n fresh neqs ab.1 ab.2)
-      || (sortConds ctx).any (openSortClash registry.theory defs n fresh neqs)
+  let defs := ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let neqs := negEqs ctx
+  let fresh := freshMetasR defs n ctx
+  ((ctxEqPairs registry.theory ctx).any fun ab =>
+      distinctClash registry.theory defs n fresh neqs ab.1 ab.2)
+    || (sortConds ctx).any (openSortClash registry.theory defs n fresh neqs)
 
 end Tamalean.Core.Refutation.Checker

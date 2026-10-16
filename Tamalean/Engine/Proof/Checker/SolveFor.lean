@@ -14,10 +14,10 @@ a definition.
 `Reduction.solveFor l r x t` is that step (`checkSolveForReduction`), for a group the carrier
 records with its law (`GTheory.groups`, `SymbolGroup.Law`): where the context has the equation
 `l = r`, `?x` does not occur in `t`, and the open patterns `?x · t⁻¹` and `l · r⁻¹` are equal
-modulo the theory (`openEq`, under a carrier that compares open terms), its one case is the
-context with **the equation replaced by the definition** `?x = t`.  The certificate names the
-equation in the orientation in which `?x` has coefficient `1` in `l · r⁻¹`: a metavariable with
-coefficient `-1` is solved from the equation named the other way round.
+modulo the theory (`openEq`), its one case is the context with **the equation replaced by the
+definition** `?x = t`.  The certificate names the equation in the orientation in which `?x` has
+coefficient `1` in `l · r⁻¹`: a metavariable with coefficient `-1` is solved from the equation
+named the other way round.
 
 Why the case covers the context: under a valuation of the context, `l · r⁻¹` is the unit, so
 `?x · t⁻¹` is too, and `?x = t`, by the group's law.  And back: under the definition `?x · t⁻¹`
@@ -47,16 +47,16 @@ def isEquationOf (l r : Sig.GTermPattern) (c : Constraint Sig) : Bool :=
   c == Constraint.eqTerm l r || c == Constraint.eqTerm r l
 
 /-- **The `solveFor l r x t` reduction**: the context has the equation `l = r` (in either
-orientation), `?x` does not occur in `t`, and under a carrier that compares open terms, `?x · t⁻¹`
-and `l · r⁻¹` are equal modulo the theory in a group the carrier records.  One case: the context
-with the equation replaced by the definition `?x = t`.  A metavariable that leaves the context
-with the equation stays below the case's supply, which is the context's, raised above the names
-of the definition: no later reduction takes it for a new one. -/
+orientation), `?x` does not occur in `t`, and `?x · t⁻¹` and `l · r⁻¹` are equal modulo the
+theory in a group the carrier records.  One case: the context with the equation replaced by the
+definition `?x = t`.  A metavariable that leaves the context with the equation stays below the
+case's supply, which is the context's, raised above the names of the definition: no later
+reduction takes it for a new one. -/
 def checkSolveForReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
-  if !t.metas.contains x && ctx.any (isEquationOf l r) && T.openSubst
+  if !t.metas.contains x && ctx.any (isEquationOf l r)
       && T.groups.any (fun G => openEq T (G.divP (.metaVar x) t) (G.divP l r)) then
     some [next.case [Constraint.eqTerm (.metaVar x) t]
       (ctx.filter (fun c => !isEquationOf l r c))]

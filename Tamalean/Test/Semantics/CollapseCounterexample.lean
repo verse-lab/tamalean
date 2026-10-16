@@ -92,8 +92,31 @@ theorem nrm_congr : ∀ (f : Fun) (as bs : List (GTerm tsig)), as.map nrm = bs.m
   · rfl
   · rw [nrm, nrm, nrmList_eq, nrmList_eq, h]
 
+/-- Normalizing commutes with replacing fresh atoms: the equation `h(x) = c` mentions no fresh
+name. -/
+theorem nrm_substFresh (σ : Nat → GTerm tsig) (s : GTerm tsig) :
+    nrm (s.substFresh σ) = (nrm s).substFresh (nrm ∘ σ) := by
+  induction s using GTerm.inductionOn with
+  | fresh n => rfl
+  | const c => rfl
+  | func f args ih =>
+      cases f with
+      | h => rfl
+      | d =>
+          show GTerm.func Fun.d (nrmList (GTerm.substFreshList σ args))
+            = GTerm.func Fun.d (GTerm.substFreshList (nrm ∘ σ) (nrmList args))
+          rw [nrmList_eq, nrmList_eq, GTerm.substFreshList_eq, GTerm.substFreshList_eq,
+            List.map_map, List.map_map]
+          exact congrArg _ (List.map_congr_left fun a ha => ih a ha)
+
+/-- **The open-comparison law** holds. -/
+theorem nrm_freshSubstStable : Normalization.FreshSubstStable nrm := by
+  intro σ s t hst
+  rw [nrm_substFresh σ s, nrm_substFresh σ t, hst]
+
 /-- The carrier.  It is not argument-wise anywhere; `freshSafe` stays `false`. -/
 def theory : GTheory sig := GTheory.ofNormalizerWeak nrm nrm_idem nrm_fresh_occurs nrm_congr
+  nrm_freshSubstStable ⟨fun _ => rfl, fun _ => rfl⟩
 
 /-- **It does satisfy `PreservesDestructorFree`**: the only thing it rewrites is `h(_)`,
 and it rewrites it to a public constant. -/

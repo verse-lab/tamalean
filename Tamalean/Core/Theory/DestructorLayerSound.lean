@@ -61,6 +61,17 @@ theorem rhs_eq {r : GRewriteRule TSig} (h : r ∈ D.rules) :
       exact ⟨x, hx, this⟩
   · cases this
 
+/-- No equation of the rules mentions a fresh name: the left-hand sides by `args_freshFree`,
+the right-hand sides are metavariables. -/
+theorem equations_freshFree : D.equations.freshFree = true := by
+  rw [equations, Equations.freshFree, List.all_eq_true]
+  intro e he
+  obtain ⟨r, hr, rfl⟩ := List.mem_map.mp he
+  obtain ⟨x, hx, -⟩ := D.rhs_eq hr
+  have := D.args_freshFree r hr
+  rw [GTermPattern.freshFreeList_eq] at this
+  simp [hx, this, GTermPattern.freshFree]
+
 end DestructorRules
 
 /-! ## Symbol discipline -/
@@ -549,6 +560,9 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   cert := by
     have := destrTop_cert R D hc hd
     rwa [RTheory.equations, List.append_assoc] at this
+  rules_freshFree := by
+    rw [Equations.freshFree_append, R.rules_freshFree, D.equations_freshFree]
+    rfl
   fresh_occurs := destrTop_fresh_occurs R D hc hd
   acNormal := destrTop_acNormal R D hc hd
   isOpaque := destrOpaque R D

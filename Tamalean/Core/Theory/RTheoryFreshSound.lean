@@ -37,7 +37,7 @@ namespace GTheory
 variable {Sig : GProtocolSignature}
 
 /-- **`ofRTheory` keeping the strong freshness law.**  Same normalizer, clash test and
-open-comparison gate as `GTheory.ofRTheory`, with `freshSafe := true` *proved* rather than
+open-comparison law as `GTheory.ofRTheory`, with `freshSafe := true` *proved* rather than
 defaulted away.  The argument-wise and alien-head fields keep their conservative defaults
 (`ofRTheory` sets them from `R.isOpaque` and `R.alienHead`), so this variant never uses
 those laws. -/
@@ -55,10 +55,8 @@ def ofRTheoryFresh (R : RTheory Sig.toGTermSignature)
   normAction_eq := fun _ => rfl
   clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe
   clashTerm_sound := GTermPattern.clashGated_sound R.gated
-  openSubst := Equations.freshFree R.equations
-  openSubst_sound := fun h => IsNormalizingFor.freshSubstStable R.rNorm_isNormalizingFor h
-  openAtoms_sound := fun _ =>
-    ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
+  freshSubstStable := R.rNorm_freshSubstStable
+  atomsFixed := R.rNorm_atomsFixed
 
 section AgreesWithOfRTheory
 
@@ -66,10 +64,6 @@ variable (R : RTheory Sig.toGTermSignature) (hfs : NormFuncNotFresh R.rNorm)
 
 /-- The point of the variant. -/
 theorem ofRTheoryFresh_freshSafe : (ofRTheoryFresh R hfs).freshSafe = true := rfl
-
-/-- The open-comparison gate is `ofRTheory`'s. -/
-theorem ofRTheoryFresh_openSubst :
-    (ofRTheoryFresh R hfs).openSubst = (ofRTheory R).openSubst := rfl
 
 theorem ofRTheoryFresh_normTerm :
     (ofRTheoryFresh R hfs).normTerm = (ofRTheory R).normTerm := rfl

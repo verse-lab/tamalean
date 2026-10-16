@@ -219,9 +219,8 @@ theorem evalT_eq_of_resFact {registry : GRuleRegistry Sig} {read : Ctx Sig}
   exact congrArg (fun F => registry.theory.normFact (F.eval (openNames registry read))) h
 
 /-- **Two patterns without destructors that the solved check equates** (`Search.equated`: one
-pattern after the definitions, or, where the carrier compares open terms, equal as open terms)
-have one value under the construction's valuation, over a structural carrier
-(`eval_eq_of_openEq`). -/
+pattern after the definitions, or equal as open terms) have one value under the construction's
+valuation, over a structural carrier (`eval_eq_of_openEq`). -/
 theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor read)
     {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
@@ -229,8 +228,8 @@ theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
       ((ctxDefs registry.theory read).length + 1) a b = true) :
     a.eval (valuation registry read) = b.eval (valuation registry read) := by
   rw [eval_valuation, eval_valuation]
-  simp only [equated, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
-  rcases h with h | ⟨-, h⟩
+  simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
+  rcases h with h | h
   · rw [h]
   · exact eval_eq_of_openEq hT (hnd.resolveN registry.theory _ ha)
       (hnd.resolveN registry.theory _ hb) h _
@@ -239,11 +238,10 @@ theorem eval_eq_of_equated {registry : GRuleRegistry Sig} {read : Ctx Sig}
 theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
     {k : Nat} {a b : Sig.GTermPattern} (h : equated registry defs k a b = true) :
     equated registry defs k b a = true := by
-  simp only [equated, openEq, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true,
-    decide_eq_true_eq] at h ⊢
-  rcases h with h | ⟨h₁, h₂⟩
+  simp only [equated, openEq, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h ⊢
+  rcases h with h | h
   · exact .inl h.symm
-  · exact .inr ⟨h₁, by rw [Nat.max_comm]; exact h₂.symm⟩
+  · exact .inr (by rw [Nat.max_comm]; exact h.symm)
 
 /-- **A sort condition the solved check finds met holds** under the construction's valuation, on
 a carrier whose constructors are structural: what its term resolves to is a name of its sort, or

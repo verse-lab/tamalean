@@ -800,6 +800,7 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   rules := rules S
   top := top S
   cert := top_cert S
+  rules_freshFree := rfl
   fresh_occurs := top_fresh_occurs S
   acNormal := top_acNormal S
   isOpaque := opaqueGate S

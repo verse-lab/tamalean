@@ -65,11 +65,13 @@ variable {TSig : GTermSignature}
 /-! ## Ground rules -/
 
 /-- A set of ground rules: right-hand sides are public ground terms (a quoted constant or a
-nullary application), and at most one rule per head. -/
+nullary application), at most one rule per head, and no fresh name in a left-hand side. -/
 structure GroundRules (TSig : GTermSignature) where
   rules : List (GRewriteRule TSig)
   rhs_ground : ∀ r ∈ rules, GRewriteRule.publicGround r.rhs = true
   heads_nodup : rules.Pairwise (fun a b => a.head ≠ b.head)
+  /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
+  args_freshFree : ∀ r ∈ rules, GTermPattern.freshFreeList r.args = true
 
 namespace GroundRules
 

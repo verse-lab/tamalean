@@ -92,7 +92,7 @@ def fittingAssignments (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPa
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (fresh : List TermMetaId)
     (l r : Sig.GTermPattern) : Option (List (List (TermMetaId × TermMetaId))) :=
   let ms := eqMetas l r
-  if T.openSubst && l.freshCeil == 0 && r.freshCeil == 0 && ms.all (fresh.contains ·) then
+  if l.freshCeil == 0 && r.freshCeil == 0 && ms.all (fresh.contains ·) then
     some ((assignments ms).filter (assignmentFits T defs n neqs ms l r))
   else none
 
