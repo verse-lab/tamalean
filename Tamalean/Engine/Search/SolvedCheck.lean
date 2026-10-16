@@ -48,8 +48,9 @@ their rule instances (`solveRuleEqs`); the search equates two nodes of one step 
 parameter (`Reduction.nodeEq`).  The conditions read the leaf as it is: two instances of one
 class are one where their parameters are `equated` (`Search.equated`: one term after the
 definitions, or, where the carrier compares open terms, equal modulo the theory), and a leaf
-whose instances are not is not solved.  The construction still adds the equations between the
-instances of one step to what it reads (`instanceEquations`).
+whose instances are not is not solved.  The construction adds the equations between the
+instances of one step that are not `equated` to what it reads (`instanceEquations`), so none on
+a leaf that passes the condition on classes and instances.
 
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
@@ -271,10 +272,6 @@ def Failure.condition : Failure Sig → String
   | .assembly _ => "the assembly"
 
 /-! ## What the conditions read -/
-
-/-- The pattern of a rule's parameter `m` at the instance `n`. -/
-def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
-  n.params.getD m.val (.metaVar m)
 
 /-- **A leaf as the conditions read it**, computed once: its definitions, the classes of its
 slots, its steps (the class, the rule, the slot and the instance of each node), and the

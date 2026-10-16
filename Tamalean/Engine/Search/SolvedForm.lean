@@ -551,12 +551,12 @@ def publicVars (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : C
         | _ => none
     | _ => none).eraseDups.mergeSort
 
-/-- **The valuation of a leaf**: a metavariable goes to what the context's definitions resolve
-it to, and a variable they leave open to a name of its own: a public name if the context sorts
-it public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is `~(b + m)`, with
-`b` above every fresh name of the context and the rules; the public names are among
-`publicNames`, in the order of the variables, without those of the context and the rules. -/
-def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
+/-- **The names of the variables a leaf's definitions leave open**: a public name if the context
+sorts the variable public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is
+`~(b + m)`, with `b` above every fresh name of the context and the rules; the public names are
+among `publicNames`, in the order of the variables, without those of the context and the
+rules. -/
+def openNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let pats := ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs
@@ -564,11 +564,17 @@ def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation
   let used := pats.flatMap patConsts
   let pub := publicVars defs n ctx
   let names := (publicNames pub.length).filter (!used.contains ·)
-  let θ : Sig.TermValuation := fun m =>
+  fun m =>
     match pub.idxOf? m.val with
     | some i => .const (names.getD i s!"P{m.val}")
     | none => .fresh (base + m.val)
-  fun m => (resolveN defs n (.metaVar m)).eval θ
+
+/-- **The valuation of a leaf**: a metavariable goes to what the context's definitions resolve
+it to, and a variable they leave open to a name of its own (`openNames`). -/
+def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
+  let defs := ctxDefs registry.theory ctx
+  let θ := openNames registry ctx
+  fun m => (resolveN defs (defs.length + 1) (.metaVar m)).eval θ
 
 /-! ## The slots: classes and order
 
@@ -587,29 +593,39 @@ def constraintSlots : Constraint Sig → List Nat
   | .edge s _ t _ | .chain s _ t _ => [s.val, t.val]
   | .irreducible _ => []
 
+/-- The pattern of a rule's parameter `m` at the instance `n`. -/
+def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
+  n.params.getD m.val (.metaVar m)
+
 /-- **The equations that make the instances of one step agree.**  Two nodes of the certificate
 with one rule, at slots the leaf identifies, are one step of a trace.  The construction takes
-them for one instance of the rule, parameter by parameter: where the patterns of a parameter
-differ, it equates them.
+them for one instance of the rule, parameter by parameter: where the patterns of a parameter of
+the rule are not one after the leaf's definitions (`Search.equated`, as the search tests before
+it proposes `nodeEq` and the solved check reads two instances of one class), it equates them.
 
 The search equates two such nodes itself, parameter by parameter (`Reduction.nodeEq`), so a
 leaf of its search has these equations already.  A leaf whose merges were not all taken need
 not: the later instance then leaves a parameter open, the valuation would give it a name of its
 own, and the step would have two instances.  The certificate has each instance with its
-parameters in order, so the construction equates by position.
+parameters in order, so the construction equates by position.  A leaf that passes the solved
+check's condition on classes and instances gets none (`SolvedForm.instanceEquations_eq_nil`):
+the construction then reads the leaf as the check does.
 
 The equations go to the valuation with the leaf's, which reads them as definitions where it can
 (`ctxDefs`).  Like everything here they are a guess, which the witness check decides: two
 instances that are one step under a symmetry of the rule's facts are equated wrongly, and the
 leaf then gives no trace. -/
-def instanceEquations (ctx : Ctx Sig) (cert : Certificate Sig) : Ctx Sig :=
+def instanceEquations (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
+    Ctx Sig :=
   let cls := slotClasses ctx
+  let defs := ctxDefs registry.theory ctx
   cert.nodes.zipIdx.flatMap fun (n, i) =>
     match (cert.nodes.take i).find? fun m =>
         classRep cls m.slot.val == classRep cls n.slot.val && decide (m.rule = n.rule) with
     | some first =>
-        (first.params.zip n.params).filterMap fun (p, q) =>
-          if p = q then none else some (Constraint.eqTerm p q)
+        n.rule.rule.params.filterMap fun x =>
+          if equated registry defs (defs.length + 1) (first.inst x) (n.inst x) then none
+          else some (Constraint.eqTerm (first.inst x) (n.inst x))
     | none => []
 
 /-- **A class of slots, instantiated**: its steps, the facts the context places in the state
@@ -653,41 +669,59 @@ def mapExcept {α β : Type} (f : α → Except String β) : List α → Except 
 def sameStep (lr : GLawfulProtocolRule Sig) (a b : StepD Sig) : Bool :=
   lr.rule.params.all fun m => decide (a.valuation m = b.valuation m)
 
+/-- **The step of the `ruleAt` of `lr` at `s`**, instantiated by `tv`: its slot, its rule, and
+its rule's index in the registry with the values of its instance (`nodeAt`) at the rule's
+parameters. -/
+def ruledStep (registry : GRuleRegistry Sig) (cert : Certificate Sig) (tv : Sig.TermValuation) :
+    GLawfulProtocolRule Sig × TimeMetaId → Except String (Nat × GLawfulProtocolRule Sig × StepD Sig)
+  | (lr, s) =>
+      match nodeAt cert lr s with
+      | none => .error s!"the step at #{s.val} ({lr.name}) has no recorded instance"
+      | some n =>
+          match registry.rules.findIdx? (decide <| · = lr) with
+          | none => .error s!"the rule {lr.name} of the step at #{s.val} is not in the registry"
+          | some i => .ok (s.val, lr, (⟨i, n.params.map (·.eval tv)⟩ : StepD Sig))
+
+/-- The steps kept so far, with the step `x`, unless one of them is one rule instance with it. -/
+def keepFirst (acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
+    (x : Nat × GLawfulProtocolRule Sig × StepD Sig) :
+    List (Nat × GLawfulProtocolRule Sig × StepD Sig) :=
+  if acc.any (fun y => decide (y.2.1 = x.2.1) && sameStep x.2.1 y.2.2 x.2.2) then acc
+  else acc ++ [x]
+
+/-- The steps of a class that are one rule instance (`sameStep`), as one step: the first of
+each. -/
+def dedupSteps (mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)) :
+    List (Nat × GLawfulProtocolRule Sig × StepD Sig) :=
+  mine.foldl keepFirst []
+
+/-- **The class `r` of a context, instantiated** by `tv`, with the steps `nodes` of the
+context's `ruleAt`s (`ruledStep`), `cls` being the classes of its slots. -/
+def Group.of (T : GTheory Sig) (ctx : Ctx Sig) (cls : List (Nat × Nat))
+    (tv : Sig.TermValuation) (nodes : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
+    (r : Nat) : Group Sig :=
+  { rep := r
+    nodes := dedupSteps (nodes.filter (classRep cls ·.1 == r))
+    facts := ctx.reverse.filterMap fun c => match c with
+      | .factInState F s => if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
+      | _ => none
+    actions := ctx.reverse.filterMap fun c => match c with
+      | .formula (.atom true (.action A s)) =>
+          if classRep cls s.val == r then some (s.val, A.evalT T tv) else none
+      | _ => none
+    concluded := ctx.reverse.filterMap fun c => match c with
+      | .conclusionAt F s =>
+          if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
+      | _ => none }
+
 /-- **The classes of a leaf, instantiated** by `tv`, in the order of their least slots.  A step
 is its rule's index in the registry with its parameters' values; the steps of a class that are
 one rule instance (`sameStep`) are one step. -/
 def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
     (tv : Sig.TermValuation) : Except String (List (Group Sig)) :=
-  let T := registry.theory
   let cls := slotClasses ctx
-  let reps := classReps ctx cls
-  let nodes := mapExcept (fun ((lr, s) : GLawfulProtocolRule Sig × TimeMetaId) =>
-    match nodeAt cert lr s with
-    | none => .error s!"the step at #{s.val} ({lr.name}) has no recorded instance"
-    | some n =>
-        match registry.rules.findIdx? (decide <| · = lr) with
-        | none => .error s!"the rule {lr.name} of the step at #{s.val} is not in the registry"
-        | some i => .ok (s.val, lr, (⟨i, n.params.map (·.eval tv)⟩ : StepD Sig))) (ruledSlots ctx)
-  nodes.map fun nodes =>
-    reps.map fun r =>
-      let mine := nodes.filter (classRep cls ·.1 == r)
-      -- the steps of a class that are one rule instance are one step
-      let distinct := mine.foldl (fun acc x =>
-        if acc.any (fun y => decide (y.2.1 = x.2.1) && sameStep x.2.1 y.2.2 x.2.2) then acc
-        else acc ++ [x]) []
-      { rep := r
-        nodes := distinct
-        facts := ctx.reverse.filterMap fun c => match c with
-          | .factInState F s => if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
-          | _ => none
-        actions := ctx.reverse.filterMap fun c => match c with
-          | .formula (.atom true (.action A s)) =>
-              if classRep cls s.val == r then some (s.val, A.evalT T tv) else none
-          | _ => none
-        concluded := ctx.reverse.filterMap fun c => match c with
-          | .conclusionAt F s =>
-              if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
-          | _ => none }
+  (mapExcept (ruledStep registry cert tv) (ruledSlots ctx)).map fun nodes =>
+    (classReps ctx cls).map (Group.of registry.theory ctx cls tv nodes)
 
 /-- The orderings of a context, between classes, each once. -/
 def classEdges (ctx : Ctx Sig) : List (Nat × Nat) :=
@@ -1736,15 +1770,15 @@ the context `read` as the construction reads it, with the equations between the 
 step (`instanceEquations`) and its valuation (`valuation`). -/
 def Built.SoundFor (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : Ctx Sig)
     (cert : Certificate Sig) (s : Built Sig) : Prop :=
-  ∃ gs, groups registry (instanceEquations read cert ++ read) cert
-      (valuation registry (instanceEquations read cert ++ read)) = .ok gs ∧
+  ∃ gs, groups registry (instanceEquations registry read cert ++ read) cert
+      (valuation registry (instanceEquations registry read cert ++ read)) = .ok gs ∧
     s.Sound registry D gs
 
 /-- The construction on a context's expansion `read`, with the certificate `cert` that has the
 instances of its nodes (`constructSound`). -/
 def constructRead (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : Ctx Sig)
     (cert : Certificate Sig) : Except String {s : Built Sig // s.SoundFor registry D read cert} :=
-  let ctx := instanceEquations read cert ++ read
+  let ctx := instanceEquations registry read cert ++ read
   let T := registry.theory
   let tv := valuation registry ctx
   match hgs : groups registry ctx cert tv with
@@ -1821,7 +1855,8 @@ def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
   let cert' := cert.withNodes ctx
   (constructFrom registry D ctx cert).map fun s =>
     (s.steps.reverse,
-      s.realization registry ctx (valuation registry (instanceEquations read cert' ++ read)))
+      s.realization registry ctx
+        (valuation registry (instanceEquations registry read cert' ++ read)))
 
 /-- **A trace from an open leaf**: the witness the construction gives for its context, with the
 certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot

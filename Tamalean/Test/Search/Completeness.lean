@@ -194,6 +194,38 @@ info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' de
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.sound_of_buildRealized' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.sound_of_buildRealized
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.nonRedundantB_of_buildRealized' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.nonRedundantB_of_buildRealized
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.instanceEquations_eq_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.instanceEquations_eq_nil
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.solvedBuilt' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.solvedBuilt
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.holdsB
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -359,7 +391,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (4, 4) -/
+/-- info: (5, 5) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 

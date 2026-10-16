@@ -1930,9 +1930,10 @@ Limitations:
   `Tamalean/Core/Search/SolvedFormSound.lean`). That the construction's trace
   replays, generates each fresh name once and passes the criteria is proved
   too, on every leaf: an invariant the construction keeps by design
-  (`SolvedForm.sound_of_buildRealized`, attack extraction, below). What is not
-  proved is that it realizes the context on every leaf the solved check
-  accepts.
+  (`SolvedForm.sound_of_buildRealized`, attack extraction, below); and that it
+  realizes the leaf's steps, observed actions and sort conditions where their
+  slots have time points (§6.1). What is not proved is that it realizes the
+  rest of the context on every leaf the solved check accepts.
   `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
   open leaf of the corpus: every leaf the check accepts builds a trace on
   which the kernel evaluates them to true, and the witness check against the
@@ -2488,6 +2489,19 @@ the state it threads and generates no name the trace has generated), and meets
 the built-in criteria, which it keeps by design (where a step would break them
 it reuses the step that concluded the fact, puts a `coerce` in its place or
 leaves it out, `SolvedForm.admission`; `SolvedForm.sound_of_buildRealized`).
+Where every slot of a solved leaf has a time point, the trace realizes the
+leaf's nodes, premises, conclusions, observed actions, sort conditions, and
+facts in the state at a class with a node (`BuiltFromSolved.holdsB`,
+`Tamalean/Core/Search/RealizationSound.lean`): the construction records a
+time point only where it places the slot's class, at the class's own step or,
+without one, at a step that logs the class's actions and concludes what it
+records (`SolvedForm.Group.placedB`, carried by its state); on a leaf that
+passes the condition on classes and instances it reads the leaf as the solved
+check does, without equations between the instances of one step
+(`SolvedForm.instanceEquations_eq_nil`); and the check's conditions on
+equations and sorts, classes and instances, the steps' instances and observed
+actions relate the leaf's patterns to that step's values. The leaf has no step
+outside a node and no normal-form condition (the invariant).
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
@@ -2495,9 +2509,10 @@ for the last row):
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
 | `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
-| `states` | the leaf's facts in a state hold at its slots' time points | no model known |
-| `steps` | the leaf's other constraints hold on it | no model known |
+| `formulas` | the witness evaluator finds the leaf's formulas other than its observed actions true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
+| `placed` | every slot of the leaf's steps, facts and observed actions has a time point: the construction places each class at its own step, or, without a step, at one that logs its actions and concludes what it records | no model known |
+| `states` | the leaf's facts in a state at a class without a node hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
+| `steps` | the leaf's edges and chains hold on it | no model known |
 | `violates` | the witness evaluator finds the lemma's negation true on it | no model in the scope known; outside it, as `formulas` |
 
 An open leaf that fails the solved check, by the group of its failure
