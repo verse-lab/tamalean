@@ -6,8 +6,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 # The completeness statements and their gaps
 
 `Tamalean/Core/Search/Completeness.lean` states that a solved leaf of the search yields an attack
-(`SearchReachable.attack_of_solved`), that every other leaf the search leaves open has a move
-(`SearchReachable.move_of_unsolved`), and so that the search is never stuck
+(`SearchReachable.attack_of_solved`, and whatever the criteria,
+`SearchReachable.attack_of_solved_anyCriteria`), that every other leaf the search leaves open
+has a move (`SearchReachable.move_of_unsolved`), and so that the search is never stuck
 (`synthPlanE_never_stuck`), and that `certify`'s answer is a plan, a trace the kernel's check
 accepts, or a failure only where the fuel ran out (`certifyData_never_stuck`), on a model and a
 seed of the scope (`Scope`), each proved from structures of hypotheses, one for each known gap.  This file checks
@@ -19,7 +20,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
   sources are exact, record their attacker steps and keep a context without destructors
   (`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`, the instances the frontend
-  registers); and the seed of one of its lemmas meets the seed's part (`SeedScope`);
+  registers); its criteria meet the criteria's part (`CriteriaScope`); and the seed of one of
+  its lemmas meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
   the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
   it, while a lemma without any of these, over the same model, passes;
@@ -47,6 +49,38 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.not_holds_of_solved' depe
 -/
 #guard_msgs in
 #print axioms SearchReachable.not_holds_of_solved
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.attack_of_solved_anyCriteria' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.attack_of_solved_anyCriteria
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.not_holds_of_solved_anyCriteria' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.not_holds_of_solved_anyCriteria
+
+/--
+info: 'Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Witness.not_holdsNonRedundant_of_check_of_bridgeable
+
+/--
+info: 'Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Witness.satNonRedundant_of_check_of_bridgeable
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.move_of_unsolved' depends on axioms: [propext,
@@ -248,22 +282,26 @@ private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).chec
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
-constructor, the four built-in criteria with their forbidden patterns, exact sources that record
-the attacker steps of their derivations and keep a context without destructors (the instances
-the frontend registers), no source table, and symbol tables with every fact and action symbol. -/
-example :
-    ModelScope registry refs D [registryPairingHead] (some registryFreshNames)
-      (some registryDeconstructionFirst) where
+constructor, exact sources that record the attacker steps of their derivations and keep a
+context without destructors (the instances the frontend registers), no source table, and symbol
+tables with every fact and action symbol. -/
+example : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
   frFromFresh := by decide +kernel
-  criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+
+/-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
+patterns. -/
+example :
+    CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
+      (some registryDeconstructionFirst) :=
+  CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
 
 end MinimalPSK
 

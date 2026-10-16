@@ -241,22 +241,56 @@ example : (tamarinFormula All a b c d n #i #j.
   (userCriteria.holds_iff (by decide)).mpr register_fresh_unique_user_steps
 
 /-!
-A goal over the traces of the user's criteria that a trace would prove is refused by `certify`:
-a trace proves it only with a proof that the criteria keep the trace, and `certify` has one for
-the built-in criteria alone.
+A goal over the traces of the user's criteria that a trace proves: `certify` has no proof that
+these criteria keep a trace (it has one for the built-in criteria alone, which
+`Witness.nonRedundantB` decides), and needs none where the formula is bridgeable: the bridge takes
+the trace, a trace of the model, to the traces they keep
+(`Witness.satNonRedundant_of_check_of_bridgeable`,
+`Witness.not_holdsNonRedundant_of_check_of_bridgeable`).  So the kernel checks the trace alone
+(the proofs mention the bridge, and not the criteria: below).
 -/
 
+/-- `Ex m #i. Fresh(m) @ #i`, and `All m #i. Fresh(m) @ #i ==> F`, its negation as a lemma. -/
+private abbrev someFresh : TraceFormula S :=
+  .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))
+private abbrev noFresh : TraceFormula S :=
+  .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩) .ff))
+
+/-- An exists-trace lemma over the traces the user's criteria keep, through the bridge. -/
+theorem some_fresh_user : someFresh.SatNonRedundant registry userCriteria := by
+  certify
+
+/-- The negation of a lemma over them, through the bridge. -/
+theorem no_fresh_fails_user : ¬ noFresh.HoldsNonRedundant registry userCriteria := by
+  certify
+
+-- The lemma itself is refuted as `certify` refutes a lemma over every trace, and the report says
+-- that the bridge takes the attack to the traces the criteria keep.
+/--
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the
+kernel checked that it is a trace of the model that violates the lemma's formula.  The kernel's
+check of a trace does not decide these criteria (these criteria are not the built-in ones), and
+need not: the formula is bridgeable, so the trace's redundancy elimination is a trace they keep
+that violates it too (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`)
+-/
+#guard_msgs (substring := true) in
+example : noFresh.HoldsNonRedundant registry userCriteria := by
+  certify
+
+-- A formula the bridge does not take, one that mentions `KU`, is refused, for both reasons.
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
 criteria keep it, and `certify` has one for the built-in criteria without normal construction
-alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the built-in ones.
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the built-in ones.  Nor
+does the bridge to the traces any criteria keep apply, which needs no such proof: its formula
+mentions `KU`.
 Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).
 -/
 #guard_msgs in
 example : TraceFormula.SatNonRedundant registry userCriteria
-    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
+    (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.KU (.metaVar ⟨0⟩)) ⟨0⟩))) := by
   certify
 
 section Declared
@@ -543,6 +577,12 @@ run_meta do
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
   expectMention ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
+  -- over the user's criteria, a trace proves a bridgeable goal through the bridge, and not
+  -- through a proof that the criteria keep it
+  expectMention ``some_fresh_user ``Witness.satNonRedundant_of_check_of_bridgeable true
+  expectMention ``some_fresh_user ``Witness.satNonRedundant_of_check false
+  expectMention ``no_fresh_fails_user ``Witness.not_holdsNonRedundant_of_check_of_bridgeable true
+  expectMention ``no_fresh_fails_user ``Witness.not_holdsNonRedundant_of_check false
   -- the identity bridge is not what the tactics cross
   expectMention ``running_implies_fresh_bridged
     ``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id false
@@ -554,7 +594,8 @@ run_meta do
       ``register_fresh_unique_user_steps, ``register_fresh_unique_declared,
       ``running_implies_fresh, ``running_implies_fresh_bridged,
       ``running_implies_fresh_normalized, ``running_implies_fresh_bare,
-      ``initiator_starts_bare, ``dh_ni_agreement_init_bridged,
+      ``initiator_starts_bare, ``dh_ni_agreement_init_bridged, ``some_fresh_user,
+      ``no_fresh_fails_user,
       ``running_implies_fresh_appendNil, ``running_implies_fresh_appendNil_explicit] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

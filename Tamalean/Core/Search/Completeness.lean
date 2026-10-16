@@ -17,13 +17,18 @@ solved leaf that gives no attack.  Two statements say so, over the leaves the se
 (`SearchReachable`) and does not close at once (`searchCloses`), a third, of the search itself,
 from them, and a fourth, of what `certify` gets, from the third:
 
-* **A solved leaf yields an attack** (`SearchReachable.attack_of_solved`).  At an open leaf that
-  passes the solved check (`SolvedForm.leafFailure` is `.ok none`), the construction builds a
-  trace, the trace passes the witness check against the lemma's negation and the built-in
-  criteria (`Witness.check`, `Witness.nonRedundantB`), the conjunction the kernel evaluates
-  before `certify` reports an attack, and it is a valid trace the criteria keep that realizes the
-  leaf (`Builtin.realized_of_realizesB`).  So the lemma is false over those traces
-  (`SearchReachable.not_holds_of_solved`).
+* **A solved leaf yields an attack**, in two forms.  At an open leaf that passes the solved
+  check (`SolvedForm.leafFailure` is `.ok none`), the construction builds a trace.  The general
+  form, whatever the criteria the search runs with (`SearchReachable.attack_of_solved_anyCriteria`,
+  on `AnyCriteriaScope`): the trace passes the witness check against the lemma's negation
+  (`Witness.check`), and it is a valid trace that realizes the leaf; so the lemma is false over
+  every trace, and, where the bridge applies, over the traces any criteria keep
+  (`SearchReachable.not_holds_of_solved_anyCriteria`).  The strong form, where the search runs
+  with the built-in criteria (`SearchReachable.attack_of_solved`, on `Scope`): the trace also
+  passes the built-in criteria (`Witness.nonRedundantB`), the conjunction the kernel evaluates
+  before `certify` reports an attack over them, and is a valid trace the criteria keep that
+  realizes the leaf (`Builtin.realized_of_realizesB`); so the lemma is false over those traces,
+  whatever its formula (`SearchReachable.not_holds_of_solved`).
 * **Progress** (`SearchReachable.move_of_unsolved`).  At an open leaf that fails the solved
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
 * **The search is never stuck** (`synthPlanE_never_stuck`).  With any fuel, `certify`'s search
@@ -43,19 +48,22 @@ and the search itself (`goGreedyBudget`), which goes down in its fuel, and else 
 steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 (`synthPlanE_leaves`, in `Driver.lean`).
 
-**The scope** (`Scope`): conditions on a model and on a seed, each decided once per model or on
-the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
-without an equational builtin (structural, no table of variants, no group), rules that apply no
-destructor and whose side conditions are sort conditions on variables, the attacker's rules the
-checker and the source cases build nodes of, the four built-in criteria with their forbidden
-patterns (`CriteriaScope`), sources that record derivations and the attacker steps of them (a
-construction's step as a node) and keep a context without destructors, a source table of
-checked plans whose goals are as a seed is (`TableScope`), and symbol tables with every fact and
-action symbol (`TablesComplete`, `ModelScope`).  The seed, the context the search starts from:
-it records every step as a node, has no constraint but formulas, applies no destructor, its
-universals are guarded by actions other than `KU` and `Fresh`, and its existentials are guarded
-as the witness evaluator reads them (`SeedScope`): with the universals, Tamarin's guardedness,
-read on the seed.  A later theory relaxes a field of the carrier, and adds its own.
+**The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once
+per model or on the seed (the sources' by instances, as `ExactSources` is).  The model: a
+carrier without an equational builtin (structural, no table of variants, no group), rules that
+apply no destructor and whose side conditions are sort conditions on variables, the attacker's
+rules the checker and the source cases build nodes of, sources that record derivations and the
+attacker steps of them (a construction's step as a node) and keep a context without
+destructors, a source table of checked plans whose goals are as a seed is (`TableScope`), and
+symbol tables with every fact and action symbol (`TablesComplete`, `ModelScope`).  The seed, the
+context the search starts from: it records every step as a node, has no constraint but formulas,
+applies no destructor, its universals are guarded by actions other than `KU` and `Fresh`, and its
+existentials are guarded as the witness evaluator reads them (`SeedScope`): with the universals,
+Tamarin's guardedness, read on the seed.  The model and the seed are the scope over any criteria
+(`AnyCriteriaScope`), on which the invariant and the general form of the attack hold; the
+criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which the
+strong form and the statements built on it read.  A later theory relaxes a field of the carrier,
+and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
@@ -124,7 +132,8 @@ search and the kernel take.  `certifyData` picks a trace by the Boolean the kern
 * *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, the model
   has no default sources, and its criteria are pairing, the merges and eager splitting only;
 * *multiset union*: the criteria add union elements, which `Witness.nonRedundantB` does not
-  decide, and the exposure sources record no derivation;
+  decide (the general form of the attack, `SearchReachable.attack_of_solved_anyCriteria`, needs
+  no criteria), and the exposure sources record no derivation;
 * *xor* and *Diffie–Hellman*: equations and sorts between sums or products, chains through
   `d_xor_0` and `d_exp_0`, and tables of variants and groups in the carrier;
 * *a lemma that applies a destructor* (`fst(x)`): its seed is outside the scope, and its search
@@ -518,11 +527,10 @@ theorem TableScope.nil : TableScope registry [] := ⟨fun _ h => (nomatch h), fu
 end TableScope
 
 /-- **The model's part of the scope**: the registry `registry`, with its sources `refs` and the
-data `D` its search runs with.  Each field is decided once per model. -/
+data `D` its search runs with, whatever criteria they are the data of (those are `CriteriaScope`,
+which `Scope` adds).  Each field is decided once per model. -/
 structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (heads : List (TransparentHead registry))
-    (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
+    (D : CriteriaData Sig) : Prop where
   /-- The carrier: no equational builtin, so its constructors are structural, and it has no
   table of variants and no group.  A later theory relaxes this field. -/
   theory : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
@@ -541,8 +549,6 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   inFromSend : registry.inOnlyFromSendB = true
   /-- Only `fr` concludes `Fr` or logs `Fresh`. -/
   frFromFresh : registry.frFromFreshB = true
-  /-- The four built-in criteria, with their forbidden patterns. -/
-  criteria : CriteriaScope registry D heads fresh order
   /-- The sources record a derivation in every case (`ExactSources`), record the attacker steps
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
@@ -578,25 +584,36 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   `∃y. ¬ Other(y) @ #i`, is outside. -/
   guardedExistentials : ctx₀.guardedExistentialsB registry.theory = true
 
+/-- **The scope over any criteria**: a model (`ModelScope`) and a seed (`SeedScope`), with no
+condition on the criteria whose data `D` the search runs with.  The invariant holds on it
+(`Reached.invariant`), and so does that a solved leaf yields a trace that refutes the lemma over
+every trace, and over the traces any criteria keep where the bridge applies
+(`SearchReachable.attack_of_solved_anyCriteria`,
+`SearchReachable.not_holds_of_solved_anyCriteria`). -/
+structure AnyCriteriaScope (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop where
+  model : ModelScope registry refs D
+  seed : SeedScope registry ctx₀
+
 /-- **The scope of the completeness statements**: a model (`ModelScope`) and a seed
-(`SeedScope`). -/
+(`SeedScope`), the scope over any criteria (`AnyCriteriaScope`), and the four built-in criteria,
+with their forbidden patterns, as the criteria the search runs with (`CriteriaScope`). -/
 structure Scope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (heads : List (TransparentHead registry))
     (fresh : Option (FreshNames.Requirements registry))
-    (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
-  model : ModelScope registry refs D heads fresh order
-  seed : SeedScope registry ctx₀
+    (order : Option (DeconstructionFirst.Requirements registry)) : Prop
+    extends AnyCriteriaScope registry refs D ctx₀ where
+  criteria : CriteriaScope registry D heads fresh order
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
-scope: every conjunct is proved (`Reached.noRule`, `Reached.noDestructor`, `Reached.noNormalForm`,
-`Reached.nodesOfRegistry`, `Reached.sidesRecorded`, `Reached.guardedUniversals`,
-`Reached.edgesUnified`, `Reached.actionsUnified`), with the source table's leaves keeping it
-because they are contexts the checker reaches from their goals (`TableScope.reached`). -/
+scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
+`Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
+`Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
+`Reached.actionsUnified`), with the source table's leaves keeping it because they are contexts
+the checker reaches from their goals (`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry refs D ctx₀ heads fresh order)
+    (S : AnyCriteriaScope registry refs D ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : Invariant registry ctx :=
   have M := S.model
   have hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx := fun _ hc =>
@@ -635,13 +652,11 @@ structure OpenReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   invariant : Invariant registry l.ctx
 
 /-- **A leaf the search reaches and leaves open is one the statements are about**: the invariant
-holds at it, from the scope (`Reached.invariant`), since the search's leaves are contexts the
-checker reaches (`SearchReachable.reached`). -/
+holds at it, from the scope, whatever the criteria (`Reached.invariant`), since the search's
+leaves are contexts the checker reaches (`SearchReachable.reached`). -/
 theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
-    {order : Option (DeconstructionFirst.Requirements registry)}
-    (S : Scope registry refs D ctx₀ heads fresh order)
+    (S : AnyCriteriaScope registry refs D ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) :
     OpenReachable registry refs D ctx₀ l :=
@@ -889,12 +904,100 @@ structure EvaluatorGap (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   violates : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     satisfiesB registry.theory (labelsD registry w) φ.neg = true
 
-/-- **A solved leaf yields an attack.**  At a leaf the search reaches from `ctx₀`, the seed of
-the negation of the lemma `φ`, and leaves open, and that passes the solved check, the
-construction builds a trace and its realization (`SolvedForm.build`, `buildRealized`); the trace
-passes the witness check against `φ`'s negation and the built-in criteria, the conjunction the
-kernel evaluates before `certify` reports an attack; and it is a valid trace the criteria keep
-that realizes the leaf (`Builtin.realized_of_realizesB`).
+/-- **The trace built from a solved leaf realizes the leaf** under the realization the
+construction records (`Witness.realizesB`): its steps, observed actions and sort conditions, and
+the facts of its edges, are proved (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_facts`), the
+rest are the gaps of the construction (`ConstructionGaps`), and the leaf has no loose step and no
+normal-form condition (`Invariant`).  Whatever the criteria. -/
+theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hv : registry.theory.variants = []) (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
+    realizesB registry w rz.tv rz.iv rz.π l.ctx = true := by
+  have hinv := hB.1.invariant
+  exact List.all_eq_true.mpr fun c hc => by
+    cases c with
+    | formula ψ =>
+        cases hk : placesAtSlots (.formula ψ)
+        · exact cons.formulas l w rz hB ψ hc hk
+        · exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl hk) (fun _ _ => nofun)
+            (fun _ _ => nofun)
+    | edge s k t i =>
+        obtain ⟨hlt, hπ⟩ := cons.edges l w rz hB s k t i hc
+        simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
+        exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT (cons.placed l w rz hB) hc⟩
+    | chain s k t i => exact cons.chains l w rz hB s k t i hc
+    | irreducible p => exact absurd hc (hinv.noNormalForm hv p)
+    | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
+    | factInState F s =>
+        by_cases hstep : ∃ t n, Constraint.node t n ∈ l.ctx ∧
+            classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val
+        · exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl rfl) (fun _ _ => nofun)
+            fun _ _ h => by cases h; exact hstep
+        · exact cons.states l w rz hB F s hc fun t n hn hrep => hstep ⟨t, n, hn, hrep⟩
+    | termCondition cond =>
+        exact hB.holdsB hT (cons.placed l w rz hB) hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun)
+          (fun _ _ => nofun)
+    | _ =>
+        exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl rfl) (fun _ _ => nofun)
+          (fun _ _ => nofun)
+
+/-- **A solved leaf yields an attack, whatever the criteria.**  At a leaf the search reaches
+from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
+solved check, the construction builds a trace and its realization (`SolvedForm.build`,
+`buildRealized`); the trace passes the witness check against `φ`'s negation, the Boolean the
+kernel evaluates before `certify` reports an attack over criteria `Witness.nonRedundantB` does
+not decide (`Wanted.accepts`); and it is a valid trace that realizes the leaf.  So the lemma is
+false over every trace (`Witness.not_holds_of_check`), and, where the bridge applies, over the
+traces any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`).
+
+The general form: the scope asks nothing of the criteria the search runs with
+(`AnyCriteriaScope`), so it is the statement for models whose criteria
+`Witness.nonRedundantB` does not decide (normal deduction and normal construction for
+Diffie–Hellman and xor, commutative deconstruction, union elements for multiset), once their
+carriers are in the scope.  Where the criteria are the built-in ones (`Scope`), the strong form,
+`SearchReachable.attack_of_solved`, also gives that they keep the trace.  Proved from the
+scope over any criteria and the gaps of the construction (`ConstructionGaps`) and of the
+evaluator (`EvaluatorGap`), as the strong form. -/
+theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    (S : AnyCriteriaScope registry refs D ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
+    (hopen : searchCloses registry refs D l.next l.ctx = false)
+    (hsolved : leafFailure registry refs D lemmas l = .ok none) :
+    ∃ w rz, build registry refs D l = .ok w ∧ buildRealized registry refs D l = .ok (w, rz) ∧
+      check registry φ.neg w = true ∧
+      ∃ dt, registry.ValidTrace dt ∧ CtxRealized registry dt l.ctx := by
+  obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
+  have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
+    ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
+  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hbr
+  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
+  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
+  have hreal := hB.realizesB S.model.theory.1 S.model.theory.2.1 cons
+  obtain ⟨dt, hv, -, hr⟩ := Witness.realized_of_realizesB (R := RedundancyCriteria.none)
+    hreplay hfresh trivial (cons.providers l w rz hB) hreal
+  refine ⟨w, rz, hb, hbr, ?_, dt, hv, hr⟩
+  simp [check, hreplay, hfresh, eval.violates l w rz hB]
+
+/-- **A solved leaf yields an attack the criteria keep**, the strong form, for the built-in
+criteria.  At a leaf the search reaches from `ctx₀`, the seed of the negation of the lemma `φ`,
+and leaves open, and that passes the solved check, the construction builds a trace and its
+realization (`SolvedForm.build`, `buildRealized`); the trace passes the witness check against
+`φ`'s negation and the built-in criteria, the conjunction the kernel evaluates before `certify`
+reports an attack over criteria `Witness.nonRedundantB` decides (`Wanted.accepts`); and it is a
+valid trace the criteria keep that realizes the leaf (`Builtin.realized_of_realizesB`).
+
+It applies where the search runs with the four built-in criteria (`Scope`, `CriteriaScope`),
+which `Witness.nonRedundantB` decides, and needs no bridge: the lemma is false over the traces
+they keep whatever its formula (`SearchReachable.not_holds_of_solved`).  For any other criteria,
+the general form (`SearchReachable.attack_of_solved_anyCriteria`) gives the trace without them,
+and the bridge the rest.
 
 Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gaps of the construction (`ConstructionGaps`) and of the evaluator
@@ -919,49 +1022,45 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
         CtxRealized registry dt l.ctx := by
   obtain ⟨w, rz, hb, hbr⟩ := built_of_leafFailure hsolved
   have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
-    ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
-  have hc := S.model.criteria
+    ⟨OpenReachable.of_search S.toAnyCriteriaScope hl hopen, hsolved, hbr⟩
+  have hc := S.criteria
   obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hbr
   have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hn : nonRedundantB registry D w = true := hw ▸ hs.nonRedundantB
-  have hinv := hB.1.invariant
-  have hT := S.model.theory.1
-  have hreal : realizesB registry w rz.tv rz.iv rz.π l.ctx = true :=
-    List.all_eq_true.mpr fun c hc => by
-      cases c with
-      | formula ψ =>
-          cases hk : placesAtSlots (.formula ψ)
-          · exact cons.formulas l w rz hB ψ hc hk
-          · exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl hk) (fun _ _ => nofun)
-              (fun _ _ => nofun)
-      | edge s k t i =>
-          obtain ⟨hlt, hπ⟩ := cons.edges l w rz hB s k t i hc
-          simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
-          exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT (cons.placed l w rz hB) hc⟩
-      | chain s k t i => exact cons.chains l w rz hB s k t i hc
-      | irreducible p => exact absurd hc (hinv.noNormalForm S.model.theory.2.1 p)
-      | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
-      | factInState F s =>
-          by_cases hstep : ∃ t n, Constraint.node t n ∈ l.ctx ∧
-              classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val
-          · exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl rfl) (fun _ _ => nofun)
-              fun _ _ h => by cases h; exact hstep
-          · exact cons.states l w rz hB F s hc fun t n hn hrep => hstep ⟨t, n, hn, hrep⟩
-      | termCondition cond =>
-          exact hB.holdsB hT (cons.placed l w rz hB) hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun)
-            (fun _ _ => nofun)
-      | _ =>
-          exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl rfl) (fun _ _ => nofun)
-            (fun _ _ => nofun)
+  have hreal := hB.realizesB S.model.theory.1 S.model.theory.2.1 cons
   refine ⟨w, rz, hb, hbr, ?_, Builtin.realized_of_realizesB hc.transparent hc.kuUnique
     hc.kdUnique (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hreplay hfresh hn
     (cons.providers l w rz hB) hreal⟩
   simp [check, hreplay, hfresh, eval.violates l w rz hB, hn]
 
-/-- **The lemma is false over the traces the criteria keep**, at a solved leaf of its search
-(`SearchReachable.attack_of_solved`): the built trace refutes it
-(`Witness.not_holdsNonRedundant_of_check`). -/
+/-- **The lemma is false over the traces any criteria keep, where the bridge applies**, at a
+solved leaf of its search (`SearchReachable.attack_of_solved_anyCriteria`): the built trace
+refutes the lemma over every trace (`Witness.not_holds_of_check`), and, its formula bridgeable
+(`TraceFormula.bridgeableB`), over the traces any criteria `R` keep
+(`RedundancyCriteria.not_holds_iff`, `Witness.not_holdsNonRedundant_of_check_of_bridgeable`),
+whether they keep the built trace or not.  The general form, for criteria
+`Witness.nonRedundantB` does not decide; for the built-in criteria the strong form,
+`SearchReachable.not_holds_of_solved`, needs no bridge. -/
+theorem SearchReachable.not_holds_of_solved_anyCriteria {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    (S : AnyCriteriaScope registry refs D ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
+    (hopen : searchCloses registry refs D l.next l.ctx = false)
+    (hsolved : leafFailure registry refs D lemmas l = .ok none)
+    (hb : φ.bridgeableB = true) :
+    ∀ R : RedundancyCriteria registry, ¬ φ.HoldsNonRedundant registry R := by
+  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved_anyCriteria S cons eval hopen hsolved
+  exact fun _ => Witness.not_holdsNonRedundant_of_check_of_bridgeable hc hb
+
+/-- **The lemma is false over the traces the built-in criteria keep**, at a solved leaf of its
+search, whatever its formula: the strong form (`SearchReachable.attack_of_solved`), where the
+search runs with the built-in criteria (`Scope`): the built trace refutes the lemma, and the
+criteria keep it (`Witness.not_holdsNonRedundant_of_check`).  For other criteria, the general
+form, `SearchReachable.not_holds_of_solved_anyCriteria`, takes the bridge. -/
 theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -975,7 +1074,7 @@ theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
     (hsolved : leafFailure registry refs D lemmas l = .ok none) :
     ¬ φ.HoldsNonRedundant registry (Builtin.criteria registry heads fresh order) := by
   obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved S cons eval hopen hsolved
-  have hs := S.model.criteria
+  have hs := S.criteria
   simp only [Bool.and_eq_true] at hc
   exact Witness.not_holdsNonRedundant_of_check hc.1
     (Builtin.nonRedundant_of_nonRedundantB hs.transparent hs.kuUnique hs.kdUnique
@@ -1382,7 +1481,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
-  have ho := OpenReachable.of_search S hl hopen
+  have ho := OpenReachable.of_search S.toAnyCriteriaScope hl hopen
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h
@@ -1495,7 +1594,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
       refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
       obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
       · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
-        have ho := OpenReachable.of_search S hreach hopen
+        have ho := OpenReachable.of_search S.toAnyCriteriaScope hreach hopen
         refine .inr ?_
         cases hf : leafFailure registry refs D lemmas l.reset with
         | error e => exact absurd hf (paths.replays _ e ho)
@@ -1524,7 +1623,7 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     (hlp : leafPlanOf registry refs D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc)) :
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
   intro x hx c hc
-  have hi := (synthPlanE_leaves_reached h hlp x hx).invariant S
+  have hi := (synthPlanE_leaves_reached h hlp x hx).invariant S.toAnyCriteriaScope
   cases c with
   | ruleAt rule s =>
       have := hi.noRule _ hc
@@ -1549,13 +1648,18 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
 
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
 answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s
-negation wanted, over non-redundant traces where `nonRedundant`) is
+negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 
 * a plan, `leafPlanData`'s of the plan the search found, with an explicit leaf for every case and
   every leaf hinted, which the tactic hands the kernel's plan checker;
 * or a trace, encoded, on which the Boolean the kernel evaluates before the tactic reports it is
   true (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
-  where `nonRedundant`), so that the lemma is false (`Witness.not_holdsNonRedundant_of_check`);
+  where `builtinCriteria`), so that the lemma is false: over every trace
+  (`Witness.not_holds_of_check`), over the traces the built-in criteria keep where
+  `builtinCriteria` (`Witness.not_holdsNonRedundant_of_check`, the strong form), and over the
+  traces any criteria keep where its formula is bridgeable
+  (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`, the general form, which the tactic
+  takes over criteria `Witness.nonRedundantB` does not decide);
 * or a failure, and then only where the search failed at leaves, one at least, at every one of
   which it stopped for want of fuel (`OutOfFuel`).
 
@@ -1580,22 +1684,22 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
     (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
-    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (nonRedundant : Bool)
+    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
     (∃ p d, synthPlanE registry refs D fuel ctx₀ = .ok p ∧
         leafPlanData registry refs D ctx₀ p = .ok d ∧
-        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
           probablyFalse = .plan d) ∨
       (∃ w d text, encodeWitness w = some d ∧
-        Wanted.accepts registry D ⟨φ.neg, nonRedundant, noun⟩ w = true ∧
-        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+        Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
           probablyFalse = .trace d text) ∨
       (∃ ls msg, synthPlanE registry refs D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
         (∀ l ∈ ls, OutOfFuel registry refs D l) ∧
-        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
           probablyFalse = .failure msg) := by
   cases hc : certifyData registry refs D seeded fuel ctx₀ raise
-      (some ⟨φ.neg, nonRedundant, noun⟩) probablyFalse with
+      (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse with
   | plan d =>
       obtain ⟨p, hp, hd⟩ := certifyData_plan hc
       exact .inl ⟨p, d, hp, hd, rfl⟩
@@ -1613,9 +1717,9 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
         rcases hall l hl with hfuel | ⟨w, rz, hb, -, hck, -⟩
         · exact hfuel
         · -- a leaf that gives an attack: the answer is a trace
-          have ha : Wanted.accepts registry D ⟨φ.neg, nonRedundant, noun⟩ w = true := by
+          have ha : Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true := by
             simp only [Bool.and_eq_true] at hck
-            cases nonRedundant <;> simp [Wanted.accepts, hck.1, hck.2]
+            cases builtinCriteria <;> simp [Wanted.accepts, hck.1, hck.2]
           obtain ⟨_, _, _, -, -, ht⟩ := certifyData_trace (lemmas := seeded) (raise := raise)
             (probablyFalse := probablyFalse) hls hl hb ha
           rw [hc] at ht

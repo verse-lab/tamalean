@@ -412,14 +412,16 @@ theorem coerced_redundant :
 
 /-! ## What `certify` does with a trace
 
-`certify` proves a statement over non-redundant traces by a trace it builds only with a proof
-that the criteria keep the trace, which it has for the built-in criteria without normal
-construction (`Witness.nonRedundantB`, `Builtin.nonRedundant_of_nonRedundantB`).  That check does
-not decide union elements: it passes the trace that coerces the union first, which the model's
-criteria do not keep.  So on a model over multiset union `certify` refuses such a goal, before
-any search, and reports no trace as an attack on a lemma stated over the non-redundant traces.
-The proofs above are written in Lean instead (`Witness.not_holdsNonRedundant_of_check`), with
-the criteria decided on the trace by evaluation.
+`certify` proves a statement over non-redundant traces by a trace it builds with a proof that
+the criteria keep the trace, which it has for the built-in criteria without normal construction
+(`Witness.nonRedundantB`, `Builtin.nonRedundant_of_nonRedundantB`), or through the bridge, which
+takes a trace of the model to the traces any criteria keep where the formula is bridgeable.  The
+check does not decide union elements: it passes the trace that coerces the union first, which the
+model's criteria do not keep.  And the formulas here mention `KU`, which the bridge does not
+take.  So on this model `certify` refuses such a goal, before any search, and builds no trace for
+an attack on such a lemma stated over the non-redundant traces.  The proofs above are written in
+Lean instead (`Witness.not_holdsNonRedundant_of_check`), with the criteria decided on the trace
+by evaluation.
 -/
 
 /-- The check of the built-in criteria passes the trace that coerces the union first, which the

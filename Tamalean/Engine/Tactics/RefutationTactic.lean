@@ -758,7 +758,7 @@ inductive BridgeObstacle where
   | formula (why : String)
 
 /-- The first condition of the bridge that the formula `φ`, which is not bridgeable, fails. -/
-private def notBridgeable (φ : Expr) : MetaM String := do
+def notBridgeable (φ : Expr) : MetaM String := do
   let isTrue := fun (e : Expr) => do return (← kernelWhnf e).isConstOf ``Bool.true
   if ← isTrue (← mkAppM ``TraceFormula.mentionsKU #[φ]) then return "its formula mentions `KU`"
   let nnf ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]
@@ -767,6 +767,13 @@ private def notBridgeable (φ : Expr) : MetaM String := do
       guards"
   return "its formula is not closed"
 
+/-- **The proof that the formula `φ` is bridgeable**, `hb : φ.bridgeableB = true` by `rfl`,
+which the kernel checks; or the first condition of the bridge it fails (`notBridgeable`). -/
+def bridgeableProof? (φ : Expr) : MetaM (Except String Expr) := do
+  unless ← bridgeable φ do return .error (← notBridgeable φ)
+  let hbTy ← mkEq (← mkAppM ``TraceFormula.bridgeableB #[φ]) (mkConst ``Bool.true)
+  return .ok (← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) hbTy)
+
 /-- **The gate of the bridge**, for a lemma over every trace of `registry` with formula `φ`: the
 evidence the bridge takes, or why it does not apply: the registry has no `HasRedundancyCriteria`
 instance, or `φ` is not bridgeable.  The bridge is proved for all criteria, so the instance's
@@ -774,11 +781,9 @@ criteria are not inspected.  Every entry of a lemma over every trace goes throug
 def bridge? (registry φ : Expr) : MetaM (Except BridgeObstacle BridgeEvidence) := do
   let some inst ← synthInstance? (← mkAppM `Tamalean.Core.HasRedundancyCriteria #[registry])
     | return .error .noCriteria
-  unless ← bridgeable φ do return .error (.formula (← notBridgeable φ))
-  let criteria ← criteriaOf registry inst
-  let hbTy ← mkEq (← mkAppM ``TraceFormula.bridgeableB #[φ]) (mkConst ``Bool.true)
-  let hb ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) hbTy
-  return .ok { inst, criteria, hb }
+  match ← bridgeableProof? φ with
+  | .error why => return .error (.formula why)
+  | .ok hb => return .ok { inst, criteria := ← criteriaOf registry inst, hb }
 
 /-- **The error of an entry the bridge does not apply to**: `tactic` works over non-redundant
 traces only, the bridge does not take the lemma there, and there are two ways forward: state the

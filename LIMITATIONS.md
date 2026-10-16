@@ -2190,10 +2190,13 @@ Limitations:
   each open leaf in turn, in the order in which a failure is reported
   (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
   the first as an attack once the kernel has run the witness check on it
-  (`Witness.check`, as `witness` does; for a lemma stated over non-redundant
-  traces also `Witness.nonRedundantB`, the built-in redundancy criteria decided
-  on the witness and proved sound for them). Only a trace the kernel accepts is
-  called an attack. The construction is untrusted, and what is proved about
+  (`Witness.check`, as `witness` does; for a lemma stated over the traces the
+  built-in criteria keep also `Witness.nonRedundantB`, those criteria decided
+  on the witness and proved sound for them; for a lemma stated over the traces
+  other criteria keep, which that check does not decide, the witness check
+  alone, and the bridge of §8 takes the attack to them where the formula is
+  bridgeable, no trace being built where it is not). Only a trace the kernel
+  accepts is called an attack. The construction is untrusted, and what is proved about
   it is an invariant its state carries with its proof (`SolvedForm.Built.Sound`,
   `sound_of_build`): its trace replays, generates each fresh name once, and
   meets the built-in criteria, which it keeps by design (where a step would
@@ -2313,15 +2316,19 @@ Limitations:
   non-redundant traces (`SatNonRedundant`, `¬ HoldsNonRedundant`), where the
   kernel also
   evaluates the built-in criteria on the trace (`Witness.nonRedundantB`). That
-  covers the built-in criteria without normal construction: for a model over
+  covers the built-in criteria without normal construction. For a model over
   Diffie-Hellman or xor, for a model over multiset union, whose criteria
   include union elements (§8), which that check does not decide, and for
-  criteria of a model's own, `certify` refuses such a goal, and `witness`
-  takes none of them. For a lemma stated over the non-redundant traces of a
-  multiset model `certify` also builds no attack when its search fails. There
-  such a statement is proved in Lean, with the criterion decided on the trace
-  by evaluation (`Witness.not_holdsNonRedundant_of_check`, as in
-  `Tamalean/Test/Redundancy/UnionElements.lean`).
+  criteria of a model's own, `certify` takes such a goal through the bridge
+  of §8 where its formula is bridgeable: the kernel checks the trace alone,
+  and the bridge takes it to the traces the criteria keep
+  (`Witness.satNonRedundant_of_check_of_bridgeable`,
+  `Witness.not_holdsNonRedundant_of_check_of_bridgeable`); where it is not
+  (it mentions `KU`, say), `certify` refuses the goal, and for a lemma so
+  stated it builds no attack when its search fails. `witness` takes none of
+  these goals. There such a statement is proved in Lean, with the criterion
+  decided on the trace by evaluation (`Witness.not_holdsNonRedundant_of_check`,
+  as in `Tamalean/Test/Redundancy/UnionElements.lean`).
   `witness w` checks a trace the user writes out. The evaluator decides guarded
   formulas: a message quantifier needs a guard (an action, or an equation whose
   other side is fixed further out, or has its variables guarded in turn) in
@@ -2353,8 +2360,21 @@ and the proof trusts the Lean compiler.)
 `Tamalean/Core/Search/Completeness.lean` states the two theorems by which
 `certify` ends in a checked proof, a checked attack, or out of fuel, over the
 leaves the search reaches (`SearchReachable`) and does not close at once: a
-solved leaf yields an attack (`SearchReachable.attack_of_solved`), and every
-other open leaf has a move (`SearchReachable.move_of_unsolved`). From them it
+solved leaf yields an attack, and every other open leaf has a move
+(`SearchReachable.move_of_unsolved`). The first comes in two forms. The general
+one, whatever the criteria the search runs with
+(`SearchReachable.attack_of_solved_anyCriteria`, on `AnyCriteriaScope`): the
+trace built from the leaf passes the witness check against the lemma's
+negation and is a valid trace that realizes the leaf, so that the lemma is
+false over every trace and, where the bridge of §8 applies, over the traces
+any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`); it is
+the statement for the criteria `Witness.nonRedundantB` does not decide (normal
+deduction and normal construction, commutative deconstruction, union
+elements), once their carriers are in the scope. The strong one, where the
+search runs with the built-in criteria (`SearchReachable.attack_of_solved`, on
+`Scope`): the trace also passes those criteria and they keep it, so that the
+lemma is false over the traces they keep whatever its formula
+(`SearchReachable.not_holds_of_solved`). From them it
 states that the search `certify` runs is never stuck
 (`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
 leaf at least, and at each it has a move that costs fuel, or the leaf gives
@@ -2369,8 +2389,10 @@ never-stuck statement it states what `certify` gets
 asked for an attack, is the plan the search found, converted and encoded
 (`leafPlanData`), or a trace on which the Boolean the kernel evaluates
 before an attack is reported is true (`Search.Wanted.accepts`: the witness
-check against the lemma's negation, and the built-in criteria over
-non-redundant traces), or a failure only where every leaf the search failed
+check against the lemma's negation, and the built-in criteria where the
+statement is over the traces they keep; the witness check alone over every
+trace and over criteria `Witness.nonRedundantB` does not decide, the tactic
+then taking the bridge), or a failure only where every leaf the search failed
 with ran out of fuel; with no gap more. What `certify` takes of the search
 is proved (`Tamalean/Core/Search/CertifyData.lean`): every plan the search
 returns is one it keeps (`synthPlanE_kept`): its judgement (`planChecksR`)
@@ -2393,16 +2415,17 @@ what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
 count of each structure.
 
-**The scope** (`Scope`), decided per model and per seed. The model
-(`ModelScope`): a carrier without an equational builtin (structural, no table
+**The scope** (`Scope`), decided per model and per seed: a model, a seed, and
+the criteria. The model and the seed are the scope over any criteria
+(`AnyCriteriaScope`), on which the invariant and the general form of the attack
+hold. The model (`ModelScope`): a carrier without an equational builtin (structural, no table
 of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
 (`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
 constructor, whose node a source case records, only `isend` concluding `In`
-and only `fr` concluding `Fr`, the four built-in criteria with their forbidden
-patterns (`CriteriaScope`), sources that record a derivation in every case,
+and only `fr` concluding `Fr`, sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`), symbol tables, harvested from the rules, with every
@@ -2426,7 +2449,9 @@ and its existentials are guarded as the witness evaluator decides them
 (`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
 which the variable occurs, an equation whose other side is fixed further out,
 or one through a variable bound inside it); with the universals, Tamarin's
-guardedness, read on the seed. MinimalPSK's model is in it, with the
+guardedness, read on the seed. The criteria (`CriteriaScope`): the four
+built-in ones with their forbidden patterns, as the data the search runs with.
+MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
 its nonce secrecy is in it.
 

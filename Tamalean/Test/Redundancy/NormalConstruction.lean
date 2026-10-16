@@ -266,16 +266,18 @@ theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
   exact hku j hj (by simpa [hn] using hjl)
 
 /-!
-A goal over this model's non-redundant traces that a trace would prove is refused by `certify`:
-the proof that the criteria keep a witness's trace covers the built-in criteria without normal
-construction, and this model's start with it.
+A goal over this model's non-redundant traces that a trace would prove, with a formula that
+mentions `KU`, is refused by `certify`: the proof that the criteria keep a witness's trace covers
+the built-in criteria without normal construction, and this model's start with it; and the
+bridge, which needs no such proof, does not take a formula that mentions `KU`.
 -/
 
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
 criteria keep it, and `certify` has one for the built-in criteria without normal construction
 alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal construction (a
-model over Diffie-Hellman or xor).
+model over Diffie-Hellman or xor).  Nor does the bridge to the traces any criteria keep apply,
+which needs no such proof: its formula mentions `KU`.
 Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).

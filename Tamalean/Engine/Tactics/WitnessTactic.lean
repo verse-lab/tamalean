@@ -34,9 +34,11 @@ positions of the trace.  The diagnosis is untrusted: it words the error message 
 
 `certify` proves the same goals (`witnessGoal?`) by a trace it builds itself, from an open leaf
 of its search (`SolvedForm.lean`), and closes them as `witness` does (`closeWithWitness`).  It
-also proves their counterparts over non-redundant traces (`nonRedundantGoal?`), where the trace
-must be one the model's criteria keep: the kernel then evaluates the criteria on the witness too
-(`closeWithNonRedundantWitness`).  `witness` does not take those.
+also proves their counterparts over non-redundant traces (`nonRedundantGoal?`): over the built-in
+criteria, which `Witness.nonRedundantB` decides, the trace must be one they keep, and the kernel
+then evaluates them on the witness too (`closeWithNonRedundantWitness`); over other criteria, the
+formula bridgeable, any trace of the model will do, and the bridge takes it to the traces they
+keep (`closeWithBridgedWitness`, `keptBy`).  `witness` does not take those.
 -/
 
 namespace Tamalean.Core.Witness.Tactic
@@ -147,37 +149,33 @@ criteria without normal construction (`Builtin.criteria registry heads fresh ord
 checker's evidence for them is the built-in one: `Builtin.nonRedundant_of_nonRedundantB`, whose
 premise `Witness.nonRedundantB registry D w = true`, for the data `D` the search runs with, is
 `Eq.refl true`, which the kernel evaluates.  The theorem's other premises say that `D` is the
-data of those criteria; they hold by `rfl`, and are checked here, before any search.
+data of those criteria; they hold by `rfl`, and are checked here, before any search.  These are
+the criteria `Witness.nonRedundantB` decides entirely.
 
-For other criteria this is an error, which says so: a model over Diffie-Hellman or xor, whose
+For other criteria this is why there is none: a model over Diffie-Hellman or xor, whose
 criteria include normal construction (with deconstruction at the first argument of a commutative
 symbol on top, `Builtin.withCommutative`, or with normal deduction too,
 `Builtin.deductionCriteria` and `Builtin.deductionOrderCriteria`), a model over multiset union, whose criteria include union
 elements (`Builtin.unionCriteria`: `Witness.nonRedundantB` does not decide that criterion), and
 criteria of a model's own. -/
-def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
-  let uncovered : String → MetaM Unit := fun why => throwError "certify: a trace proves a \
-    statement over non-redundant traces only with a proof that the criteria keep it, and \
-    `certify` has one for the built-in criteria without normal construction alone \
-    (`Builtin.nonRedundant_of_nonRedundantB`): {why}.\n\
-    Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, \
-    `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace \
-    (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`)."
+def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)) := do
   -- the model's criteria are its instance's: unfold instances, and not `Builtin.criteria`
   let R' ← whnfI R
   if R'.isAppOf `Tamalean.Core.Builtin.unionCriteria then
-    uncovered "these criteria include union elements (a model over multiset union), which \
+    return .error "these criteria include union elements (a model over multiset union), which \
       that check does not decide"
   if R'.isAppOf `Tamalean.Core.Builtin.withCommutative ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
       R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria then
-    uncovered "these criteria include normal construction (a model over Diffie-Hellman or xor)"
+    return .error "these criteria include normal construction (a model over Diffie-Hellman or \
+      xor)"
   unless R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 do
-    uncovered "these criteria are not the built-in ones"
+    return .error "these criteria are not the built-in ones"
   let args := R'.getAppArgs
   let (heads, fresh, order) := (args[2]!, args[3]!, args[4]!)
   unless (← whnfR args[5]!).isAppOf ``Option.none do
-    uncovered "these criteria include normal construction (a model over Diffie-Hellman or xor)"
+    return .error "these criteria include normal construction (a model over Diffie-Hellman or \
+      xor)"
   let D ← Refutation.Checker.criteriaData R
   let thm := mkAppN (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
     #[sig, registry, heads, fresh, order, D]
@@ -203,17 +201,47 @@ def nonRedundantProof (sig registry R : Expr) : MetaM (Expr → Expr) := do
           | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
         pure (lhs, rhs, Expr.lam `h a (.bvar 0) .default)
     unless ← isDefEq lhs rhs do
-      uncovered "the checker's evidence for these criteria is not the built-in one \
+      return .error "the checker's evidence for these criteria is not the built-in one \
         (`Builtin.evidence`)"
     side := side.push pf
     ty := body
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-  return fun w => mkAppN (mkApp thm w) (side.push hchk)
+  return .ok fun w => mkAppN (mkApp thm w) (side.push hchk)
+
+/-- How a trace proves a goal over the traces the criteria `R` keep. -/
+inductive KeptBy where
+  /-- `Witness.nonRedundantB` decides `R`: the proof that they keep the witness's trace, as a
+  function of the witness (`builtinKeeps?`). -/
+  | criteria (keeps : Expr → Expr)
+  /-- It does not, and the formula is bridgeable: `hb : φ.bridgeableB = true`.  The bridge takes
+  the witness, a trace of the model, to the traces `R` keep, whether they keep it or not. -/
+  | bridge (hb : Expr)
+
+/-- **How a trace proves a goal over the traces the criteria `R` keep**, with formula `φ` (the
+lemma's, for its negation): with the proof that they keep it, where `Witness.nonRedundantB`
+decides them (`builtinKeeps?`), and else through the bridge, where `φ` is bridgeable
+(`Witness.satNonRedundant_of_check_of_bridgeable`,
+`Witness.not_holdsNonRedundant_of_check_of_bridgeable`).  Where neither applies the goal is
+refused, here, before any search, with both reasons. -/
+def keptBy (sig registry R φ : Expr) : MetaM KeptBy := do
+  match ← builtinKeeps? sig registry R with
+  | .ok keeps => return .criteria keeps
+  | .error why =>
+      match ← Refutation.Checker.bridgeableProof? φ with
+      | .ok hb => return .bridge hb
+      | .error whyBridge => throwError "certify: a trace proves a statement over non-redundant \
+          traces only with a proof that the criteria keep it, and `certify` has one for the \
+          built-in criteria without normal construction alone \
+          (`Builtin.nonRedundant_of_nonRedundantB`): {why}.  Nor does the bridge to the traces \
+          any criteria keep apply, which needs no such proof: {whyBridge}.\n\
+          Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, \
+          `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace \
+          (`Witness.satNonRedundant_of_check`, `Witness.not_holdsNonRedundant_of_check`)."
 
 /-- **Close the goal `g` over non-redundant traces, which `goal` reads, by the witness `w`**:
 `Witness.satNonRedundant_of_check`, or `Witness.not_holdsNonRedundant_of_check`, applied to the
 witness check, which is `Eq.refl true` as in `closeWithWitness`, and to `keeps`, the proof that
-the criteria `R` keep the witness's trace (`nonRedundantProof`).  The kernel evaluates both. -/
+the criteria `R` keep the witness's trace (`builtinKeeps?`).  The kernel evaluates both. -/
 def closeWithNonRedundantWitness (g : MVarId) (goal : WitnessGoal) (sig R w keeps : Expr) :
     MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
@@ -223,6 +251,22 @@ def closeWithNonRedundantWitness (g : MVarId) (goal : WitnessGoal) (sig R w keep
     else
       mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check)
         #[sig, goal.registry, R, goal.formula, w, hchk, keeps]
+  g.assign pf
+
+/-- **Close the goal `g` over non-redundant traces, which `goal` reads, by the witness `w`,
+through the bridge**: `Witness.satNonRedundant_of_check_of_bridgeable`, or
+`Witness.not_holdsNonRedundant_of_check_of_bridgeable`, applied to the witness check, which is
+`Eq.refl true` as in `closeWithWitness`, and to `hb`, the proof that the formula is bridgeable
+(`keptBy`).  The kernel evaluates both; nothing is asked of the criteria `R` on the trace. -/
+def closeWithBridgedWitness (g : MVarId) (goal : WitnessGoal) (sig R w hb : Expr) :
+    MetaM Unit := do
+  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let pf := if goal.attack then
+      mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable)
+        #[sig, goal.registry, R, goal.formula.appArg!, w, hchk, hb]
+    else
+      mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable)
+        #[sig, goal.registry, R, goal.formula, w, hchk, hb]
   g.assign pf
 
 private unsafe def evalStringImpl (e : Expr) : MetaM String :=
