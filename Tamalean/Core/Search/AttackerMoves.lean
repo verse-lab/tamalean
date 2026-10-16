@@ -168,6 +168,13 @@ theorem dco_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
+theorem dco_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ falsumMoves ctx) : r.dataConstructorOnly = true := by
+  unfold falsumMoves at h
+  split at h
+  · rw [List.mem_singleton.mp h]; rfl
+  · cases h
+
 theorem dco_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ chainMoves registry ctx) : r.dataConstructorOnly = true := by
   unfold chainMoves at h
@@ -276,7 +283,8 @@ theorem dco_of_mem_chaseMoves {registry : GRuleRegistry Sig}
     · exact dco_of_mem_rewriteFactMoves hx
     · exact dco_of_mem_producerMoves hx
   simp only [List.mem_append] at h
-  rcases h with ((((h | h) | h) | h) | h) | h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
+  · exact dco_of_mem_falsumMoves h
   · exact dco_of_mem_chainMoves h
   · exact hf r (.inr h)
   · exact hm r (.inr h)
@@ -911,7 +919,7 @@ theorem mem_chaseMoves_of_mem_chainMoves {registry : GRuleRegistry Sig}
   obtain ⟨d, g⟩ := dg
   dsimp only
   simp only [List.mem_append]
-  exact .inl (.inl (.inl (.inl (.inl h))))
+  exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
 
 /-- **An open chain whose receiving step's `Out` premise is open has its solution proposed**. -/
 theorem solvePremise_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}

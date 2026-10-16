@@ -25,8 +25,8 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
 * that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
   the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
   it, while a lemma without any of these, over the same model, passes;
-* that the gap `GoalMoves.falsum` shows in the scope: a true lemma whose negation has `⊥` among
-  its parts is stuck;
+* that a true lemma whose negation has `⊥` among its parts, which is in the scope, is proved:
+  the search closes `⊥` by its instance with no binding;
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -524,15 +524,14 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
   refute_enter
   seed_in_scope
 
-/-! ## A gap that shows in the scope
+/-! ## A lemma whose negation has `⊥` among its parts
 
-**A lemma whose negation has `⊥` among its parts is stuck** (`GoalMoves.falsum`): the true lemma
-`All a #i. A(a) @ #i ==> T`, over `FstLemma`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, which is in
-the scope; the search opens it, and ends at the leaf with `⊥`, which no move answers and no
-closer reads.  The checker closes `⊥` by an instance with no binding, which the search does not
-propose. -/
+The true lemma `All a #i. A(a) @ #i ==> T`, over `FstLemma`, has the negation
+`∃a #i. A(a) @ #i ∧ ⊥`, which is in the scope.  The search opens it, and closes the leaf with `⊥`
+by the instance of `⊥` with no binding, which the checker accepts with no case
+(`FormulaMoves.acceptedMoves_ne_nil_of_falsum`). -/
 
-open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Core.Refutation.Checker
 
 /-- The seed of `All a #i. A(a) @ #i ==> T`. -/
 private def falsumSeed : Ctx FstLemma.protocolSig :=
@@ -542,13 +541,37 @@ private def falsumSeed : Ctx FstLemma.protocolSig :=
 #guard falsumSeed.noRuleB && falsumSeed.formulasOnlyB && falsumSeed.constructorOnlyB &&
   falsumSeed.guardedUniversalsB && falsumSeed.guardedExistentialsB FstLemma.registry.theory
 
-#guard match synthPlanE FstLemma.registry [] {} 50 falsumSeed with
-  | .error [l] =>
-      (leafFailure FstLemma.registry [] {} [] l.reset matches
-        .ok (some (.goal (.formula (.unopened .ff)))))
-  | _ => false
+/-- The search's state after its first `n` steps from a context, down the first case of each. -/
+private def walk : Nat → Supply → Ctx FstLemma.protocolSig → Memo FstLemma.protocolSig →
+    Option (Supply × Ctx FstLemma.protocolSig × Memo FstLemma.protocolSig)
+  | 0, next, ctx, memo => some (next, ctx, memo)
+  | n + 1, next, ctx, memo =>
+      match searchStep FstLemma.registry [] {} next ctx memo with
+      | .move r ((next', ctx') :: _) =>
+          walk n next' ctx' (Memo.step FstLemma.registry [] ctx memo r next)
+      | _ => none
+
+/-! The search opens the two existentials and the conjunction; at the leaf with `⊥` its first
+move is the instance of `⊥`, which has no case. -/
+
+#guard match walk 3 (Supply.ofCtx falsumSeed) falsumSeed {} with
+  | some (next, ctx, memo) =>
+      ctx.contains (.formula .ff) &&
+        (searchStep FstLemma.registry [] {} next ctx memo matches .move (.instantiate .ff [] []) [])
+  | none => false
 
 #guard (checkReduction FstLemma.registry [] [.formula .ff] (.instantiate .ff [] [])) == some []
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 1 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+/-- **`certify` proves `All a #i. A(a) @ #i ==> T`**: it enters the goal with the negation's
+existentials and conjunction opened, so that its plan is the instance of `⊥` alone. -/
+example : ModuloTheory.HoldsNonRedundant FstLemma.registry
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩) .tt))) := by
+  certify
 
 /-! ## The gaps -/
 
