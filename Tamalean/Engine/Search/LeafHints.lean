@@ -247,6 +247,11 @@ def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option SearchCloser) (ct
     LeafAcc Sig :=
   { acc with leaves := acc.leaves.push (ctx, h, c) }
 
+/-- The leaves hinted to Lean's context, in order, each with the test that judged it closed: those
+the tactics state as obligations. -/
+def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option SearchCloser) :=
+  acc.leaves.toList.filterMap fun (c, h, r) => if h == .lean then some (c, r) else none
+
 mutual
 /-- **The plan with an explicit leaf for every case**: `plan` at `ctx`, whose supply is `next`,
 walked as `checkLeafPlanFrom` walks it: at each reduction its cases, each with its supply
@@ -256,8 +261,8 @@ becoming a leaf of its own (the plan has no sub-plan for it, as the search build
 (`leafHint`).  A leaf the search does not judge closed fails the conversion, unless `openLeaves`
 (a plan given by hand, whose leaves may need Lean's automation): it is then a leaf in Lean's
 context with no test.  `none` if the plan does not fit (a reduction does not apply, the cases and
-the sub-plans do not match). -/
-partial def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+the sub-plans do not match).  A total function, by recursion on the plan. -/
+def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (openLeaves : Bool) (acc : LeafAcc Sig) (next : Supply)
     (ctx : Ctx Sig) : Plan Sig → Option (LeafPlan Sig × LeafAcc Sig)
   | .close _ =>
@@ -268,9 +273,10 @@ partial def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefine
       let ctxs ← checkReductionFromR registry refs D next ctx r
       let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc ctxs cases
       some (.reduce r subs, acc)
+termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
 not closed at once. -/
-partial def leafPlanOfList (registry : GRuleRegistry Sig)
+def leafPlanOfList (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (openLeaves : Bool)
     (acc : LeafAcc Sig) : List (Supply × Ctx Sig) → List (Plan Sig) →
       Option (List (LeafPlan Sig) × LeafAcc Sig)
@@ -289,6 +295,7 @@ partial def leafPlanOfList (registry : GRuleRegistry Sig)
             let (sub, acc) ← leafPlanOf registry refs D openLeaves acc br.1 br.2 p
             let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc brs ps
             some (sub :: subs, acc)
+termination_by brs cases => (sizeOf cases, brs.length)
 end
 
 mutual
@@ -384,8 +391,7 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
           apply, or its cases and the plan's sub-plans differ in number"
         else "the plan could not be given an explicit leaf for every case")
   | some (lp, acc) =>
-      let lean := acc.leaves.toList.filterMap fun (c, h, r) =>
-        if h == .lean then some (c, r) else none
+      let lean := acc.leanLeaves
       match Checker.encodeLeafPlan registry lp, lean.mapM fun (c, _) => Checker.encodeCtx registry c
       with
       | some d, some ls =>
@@ -402,7 +408,7 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
 def closingPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Except String (Option LeafPlanData) :=
-  match closingPlan? registry refs (Supply.ofCtx ctx) ctx D.eagerSubstitution with
+  match closingPlan? registry refs D (Supply.ofCtx ctx) ctx with
   | none => .ok none
   | some p =>
       match leafPlanData registry refs D ctx p with

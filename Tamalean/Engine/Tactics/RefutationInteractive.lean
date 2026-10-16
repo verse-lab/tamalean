@@ -1548,8 +1548,8 @@ stuck at, the report adds the note that says so and points to `certify` (`Search
 **An attack.**  `attack?` is the negation of the lemma's formula, and whether the statement is
 over non-redundant traces, when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
 When the search fails, it builds a trace from each of its open leaves in turn
-(`Search.certifyData`) and returns the first its compiled check accepts as an attack.  The kernel
-then evaluates the same check on the trace, rebuilt as a literal term (`Witness.check`, and
+(`Search.certifyData`) and returns the first on which the Boolean below, compiled, is true
+(`Search.Wanted.accepts`).  The kernel then evaluates the same Boolean on the trace, rebuilt as a literal term (`Witness.check`, and
 `Witness.nonRedundantB` for a statement over non-redundant traces), and only a trace the kernel
 accepts is reported as an attack.  The goal cannot be proved either way: the report is an error. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
@@ -1680,7 +1680,7 @@ or, for a goal over every trace, the model's, which keep every trace when it dec
 lemma is stated over them on a goal of its own, which is entered as it is, with no bridge, and
 then discarded: only the trace is used, and a non-redundant trace is a trace.  So the goal's
 formula may mention `KU`.  The search runs as for `certify` on that lemma, and when it fails, the
-first of its open leaves whose trace the compiled check accepts gives the witness
+first of its open leaves whose trace passes the witness check, compiled (`Search.Wanted.accepts`), gives the witness
 (`Search.certifyData`).  The goal is closed as `witness` closes it (`closeWithWitness`), so the
 kernel evaluates the check, and the search leaves nothing in the proof.
 
