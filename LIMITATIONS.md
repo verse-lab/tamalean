@@ -2196,7 +2196,27 @@ Limitations:
   other criteria keep, which that check does not decide, the witness check
   alone, and the bridge of §8 takes the attack to them where the formula is
   bridgeable, no trace being built where it is not). Only a trace the kernel
-  accepts is called an attack. The construction is untrusted, and what is proved about
+  accepts is called an attack. The trace reported is the one built or its
+  redundancy elimination: the construction keeps the built-in criteria by
+  design, and the criteria the statement is over (the model's, for a lemma over
+  every trace) may be others, a theory's or a model's own, whose elimination
+  (`RedundancyCriteria.eliminate`) may change the trace. `certify` runs the
+  trace through it (`Search.eliminateWitness`,
+  `Tamalean/Engine/Search/Elimination.lean`); where the result differs and the
+  Boolean the kernel evaluates is true on it, the result is the trace checked
+  and reported, and the report says so (for a bridgeable formula it is a trace
+  the criteria keep that violates it:
+  `Witness.eliminate_of_check_of_bridgeable`). Where that Boolean is false on
+  the result, the trace as built is reported, with a note: for a formula that
+  mentions `KU`, that the trace is redundant under those criteria and that
+  eliminating its redundancy removes the violation (or the witness). Over the
+  built-in criteria, which the kernel's check decides, the trace built is one
+  they keep, and has no note. The elimination runs interpreted, the proof
+  library not being precompiled, in at most a few milliseconds on the corpus,
+  where it changes no trace `certify` builds;
+  `Tamalean/Test/Search/ReportedTraces.lean` has a model of its own criteria
+  ("public names first") where it changes the trace, and a lemma on `KU` whose
+  violation it removes. The construction is untrusted, and what is proved about
   it is an invariant its state carries with its proof (`SolvedForm.Built.Sound`,
   `sound_of_build`): its trace replays, generates each fresh name once, and
   meets the built-in criteria, which it keeps by design (where a step would
@@ -2304,7 +2324,10 @@ Limitations:
   labels, by an evaluator proved sound (`TraceEval`, `Witness`). `certify` builds
   the trace: it searches for a proof of the opposite all-traces lemma over
   non-redundant traces, and closes the goal with the trace of the first open
-  leaf that gives one, with the limits of attack extraction above. A
+  leaf that gives one, or its redundancy elimination under those traces'
+  criteria, with the limits of attack extraction above (where the elimination
+  removes what a formula with `KU` needs, the trace as built proves the goal,
+  and a note says so). A
   non-redundant trace is a trace, so that search needs no bridge and the goal
   may mention `KU`. When the search proves the opposite lemma, no non-redundant
   trace proves the goal; for a formula the bridge of §8 does not apply to, that

@@ -93,6 +93,9 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
     (`Tamalean.Core.GRuleRegistry.frFromFresh_of_B, .theorem),
     (`Tamalean.Core.GRuleRegistry.withDestructorConstructions, .definition),
+    (`Tamalean.Core.GStep, .inductive),
+    (`Tamalean.Core.GStep.lawfulRule, .definition),
+    (`Tamalean.Core.GStep.valuation, .definition),
     (`Tamalean.Core.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),
@@ -112,6 +115,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.NNFFormula.evalT, .definition),
     (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
     (`Tamalean.Core.RedundancyCriteria.checkerData, .definition),
+    (`Tamalean.Core.RedundancyCriteria.eliminate, .definition),
     (`Tamalean.Core.RedundancyCriteria.holds_iff, .theorem),
     (`Tamalean.Core.RedundancyCriteria.none, .definition),
     (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
@@ -178,7 +182,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
     (`Tamalean.Core.Witness.satNonRedundant_of_check, .theorem),
     (`Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable, .theorem),
-    (`Tamalean.Core.Witness.sat_of_check, .theorem)]
+    (`Tamalean.Core.Witness.sat_of_check, .theorem),
+    (`Tamalean.Core.Witness.traceOfD, .definition)]
 
 /-- The modules whose code names the proof library's constants by literal. -/
 def isMetaModule (m : Name) : Bool :=

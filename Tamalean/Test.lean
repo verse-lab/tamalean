@@ -59,6 +59,7 @@ import Tamalean.Test.Search.DeferredChases
 import Tamalean.Test.Search.LeafMoves
 import Tamalean.Test.Search.NodeReaders
 import Tamalean.Test.Search.RefutationSearch
+import Tamalean.Test.Search.ReportedTraces
 import Tamalean.Test.Search.SolvedCheck
 import Tamalean.Test.Search.SolvedCheckHarness
 import Tamalean.Test.Semantics.CollapseCounterexample
