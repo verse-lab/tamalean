@@ -392,8 +392,9 @@ Two steps the leaf identifies are one step of a trace, and the certificate of th
 instance of the rule for each.  The search equates the two nodes parameter by parameter
 (`Reduction.nodeEq`).  A leaf whose merges were not all taken need not have those equations, and
 the later instance would leave a parameter a name of its own.  So the construction equates
-the instances parameter by parameter (`SolvedForm.instanceEquations`), and the valuation reads
-the equations with the leaf's.  Here two instances of `registerPsk`, at `#0` and `#5`. -/
+the instances parameter by parameter, where the leaf's definitions do not make the two patterns
+one already (`SolvedForm.instanceEquations`), and the valuation reads the equations with the
+leaf's.  Here two instances of `registerPsk`, at `#0` and `#5`. -/
 
 section Instances
 
@@ -403,14 +404,19 @@ private def twoInstances : SolvedForm.Certificate protocolSig :=
   { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, registerPsk, [mv 7, mv 1, mv 8]⟩] }
 
 /-- With `#0 = #5` in the leaf, the parameters that differ are equated. -/
-example : SolvedForm.instanceEquations [Constraint.eqIdx ⟨5⟩ ⟨0⟩] twoInstances =
+example : SolvedForm.instanceEquations registry [Constraint.eqIdx ⟨5⟩ ⟨0⟩] twoInstances =
     [.eqTerm (mv 0) (mv 7), .eqTerm (mv 2) (mv 8)] := by decide +kernel
 
+/-- Those the leaf's definitions make one are not: the leaf has them already. -/
+example : SolvedForm.instanceEquations registry
+    [Constraint.eqIdx ⟨5⟩ ⟨0⟩, .eqTerm (mv 7) (mv 0), .eqTerm (mv 8) (mv 2)] twoInstances =
+    [] := by decide +kernel
+
 /-- Two steps the leaf keeps apart are two instances. -/
-example : SolvedForm.instanceEquations [] twoInstances = [] := by decide +kernel
+example : SolvedForm.instanceEquations registry [] twoInstances = [] := by decide +kernel
 
 /-- So are two steps of two rules. -/
-example : SolvedForm.instanceEquations [Constraint.eqIdx ⟨5⟩ ⟨0⟩]
+example : SolvedForm.instanceEquations registry [Constraint.eqIdx ⟨5⟩ ⟨0⟩]
     { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨5⟩, revealPsk, [mv 7, mv 1, mv 8]⟩] } =
     [] := by decide +kernel
 

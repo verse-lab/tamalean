@@ -10,8 +10,10 @@ The solved check (`SolvedForm.firstFailure`, `Tamalean/Engine/Search/SolvedCheck
 when an open leaf of a failed search is solved.  The theorem planned on it says that a solved
 leaf has a valid non-redundant trace that realizes it, the one the construction builds
 (`SolvedForm.build`).  What is proved of that is its last step
-(`Builtin.realized_of_realizesB`): a trace that passes the checks below realizes its leaf.  That
-the construction's trace passes them on every solved leaf is not proved.  This module confronts
+(`Builtin.realized_of_realizesB`): a trace that passes the checks below realizes its leaf; and
+that the construction's trace replays, generates each fresh name once and is non-redundant, from
+every leaf (`SolvedForm.sound_of_buildRealized`).  That it passes the other checks on every solved
+leaf is not proved.  This module confronts
 the two on a leaf: `solved_table` runs the search of `certify` on a lemma and prints, for every
 leaf it leaves open,
 

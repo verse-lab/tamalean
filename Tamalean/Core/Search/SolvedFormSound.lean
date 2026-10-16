@@ -31,9 +31,12 @@ assignment (`providersB`) and realizes the context under those valuations and pr
 (`Witness.realizesB`) gives a valid trace the criteria keep that realizes the context:
 `Builtin.realized_of_realizesB`, the statement that a solved leaf has such a trace, with the
 five checks as hypotheses.  That the construction's result passes them on a leaf the solved
-check accepts is not proved here: `SearchReachable.attack_of_solved`
-(`Tamalean/Core/Search/Completeness.lean`) composes this with each check of the trace built from
-a solved leaf as a hypothesis of its own (`ConstructionGaps`).
+check accepts is not proved here.  It replays, generates each fresh name once and passes the
+criteria from every leaf, an invariant the construction keeps by design
+(`SolvedForm.sound_of_buildRealized`), and it realizes a solved leaf's constraints at its steps
+where their slots have time points (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
+(`Tamalean/Core/Search/Completeness.lean`) composes this with those, and with each other check of
+the trace built from a solved leaf as a hypothesis of its own (`ConstructionGaps`).
 
 **What the construction reads of a leaf's edges and actions.**  The construction reads a leaf
 after its definitions (`SolvedForm.View.res`, `resFact`, `resAct`).  The invariant of reached
@@ -43,8 +46,8 @@ slot, under every solution of the leaf's equations (`EdgesUnified`, `ActionsUnif
 resolution by the definitions is such a solution (`SolvedForm.unifies_resolve`), so the two facts
 of every edge, and every action and its observation, have one value after the definitions, under
 every valuation of what the definitions leave open (`SolvedForm.edgesJoin_of_edgesUnified`,
-`SolvedForm.actionsObserved_of_actionsUnified`).  These are the forms the proof of the
-construction (`ConstructionGaps.steps`) is to use.
+`SolvedForm.actionsObserved_of_actionsUnified`).  These are the forms the realization of a
+solved leaf's edges reads (`BuiltFromSolved.edge_facts`).
 -/
 
 namespace Tamalean.Core.Witness
@@ -278,7 +281,8 @@ It is meant for what the construction returns from a leaf (`SolvedForm.buildReal
 witness, and its realization, `Witness.Realization.tv`, `iv` and `π`), and it is the
 composition of the five checks' soundness theorems.  It claims nothing about the construction or
 the solved check: not that the construction succeeds on a leaf the solved check accepts, nor
-that its result passes the five checks.  The trace it gives is the witness's, so nothing is
+that its result passes the five checks (it passes three:
+`SolvedForm.sound_of_buildRealized`).  The trace it gives is the witness's, so nothing is
 searched for. -/
 theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     {fresh : Option (FreshNames.Requirements registry)}
