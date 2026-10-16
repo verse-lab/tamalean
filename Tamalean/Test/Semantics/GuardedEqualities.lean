@@ -130,12 +130,28 @@ theorem secret_honest_later :
       All A B s #i. Secret(A, B, s) @ #i ==> Ex #j. #j = #i & Honest(A) @ #j := by
   certify
 
-/-- The same with `#j` guarded by its equality with `#i`, bound further out, alone.  `certify`
-does not prove it yet: its search opens the negated consequent's `#j`, equal to `#i`, and has no
-move that closes `¬ Honest(A) @ #j` against the step at `#i`, which logs `Honest(A)`. -/
+/-- The same with `#j` guarded by its equality with `#i`, bound further out, alone.  The search
+opens the negated consequent's `#j`, equal to `#i`, and the leaf has `¬ Honest(A) @ #j` next to
+the step at `#i`, which logs `Honest(A)`: `openContra` closes it, taking the two slots of one
+class of the equalities for one time point (`sameSlot`), where Tamarin substitutes `#j` by `#i`. -/
 example : (tamarinFormula
     All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) :
     TraceFormula S).bridgeableB = true := by decide
+
+theorem secret_honest_all_eq :
+    tamarinProperty
+      All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) := by
+  certify
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 4 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+-/
+#guard_msgs in
+example :
+    tamarinProperty
+      All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) := by
+  certify
 
 /-- The order of the guard's atoms does not matter between actions and equalities: the actions
 are read first. -/
@@ -266,6 +282,14 @@ info: 'Tamalean.Test.Semantics.GuardedEqualities.secret_step_honest_eq_first' de
 -/
 #guard_msgs in
 #print axioms secret_step_honest_eq_first
+
+/--
+info: 'Tamalean.Test.Semantics.GuardedEqualities.secret_honest_all_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms secret_honest_all_eq
 
 /-! ## The DSL and the bridges agree on time points, on the corpus
 
