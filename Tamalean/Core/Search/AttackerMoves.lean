@@ -39,6 +39,14 @@ case or an open position makes the chase refused or idle (`SupplyWithheld`).
 refinement, or, where none engages, the solution of its open position by a chain; withheld where
 it is in a state at no open position of a node, a recorded conclusion settles it as the search
 reads it, the path chased it, or the search does not track it (`KDWithheld`).
+
+**A `KU` nothing explains** (`acceptedMoves_ne_nil_of_unexplained`): the chase of the `KU`, or of
+the `In` it is needed for, that the leaf places in a state, by its source refinement or its
+rules, its last-resort schema, or the rules where no refinement engages; withheld at
+`rawChaseBound`, with a source table, where the search reads the `KU` as trivial or concluded,
+and where the leaf needs it only as an action logged at a slot without a step
+(`KUWithheld`, `FactWithheld`).  Nothing else is reported unexplained but a `KD`
+(`unexplained_KU_or_KD`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -2093,6 +2101,261 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
           (memo := l.memo) (next := l.next) (bounded := false) hc (fun h => nomatch h) hr'
         exact acceptedMoves_ne_nil_of_deferred
           (.inr (.inl (producer_mem_lastResortMoves hs' hl (fun h => nomatch h) hg))) hm
+
+/-! ## A `KU` nothing explains -/
+
+theorem splitsKU_readCtx {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {p : Sig.GTermPattern} : splitsKU registry D (readCtx ctx) p = splitsKU registry D ctx p := by
+  unfold splitsKU
+  rw [readCtx_idem]
+
+/-- **The gate of a `KU` or an `In` the path has not chased**, under a structural carrier, where
+the criteria do not split it: the raw attacker moves where no refinement engages for a `KU`, a
+last resort, or a chase. -/
+theorem premiseGate_KU_In {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {F : GFactPattern Sig} {next : Supply} {bounded : Bool}
+    (hF : (∃ u, F = .KU u ∧ splitsKU registry D ctx u = false) ∨ ∃ u, F = .In u)
+    (hc : memo.chased.contains F = false)
+    (hb : bounded = true → memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
+      chaseBound) :
+    premiseGate registry refs D ctx memo F next bounded =
+      if isAttackerFact F && !hasRefinement registry refs ctx F next then .noSource
+      else if chasedLast refs F then .lastResort else .chase := by
+  rw [← hasRefinement_readCtx (ctx := ctx)]
+  unfold premiseGate Memo.chaseGate
+  rcases hF with ⟨u, rfl, hs⟩ | ⟨u, rfl⟩
+  · rw [← splitsKU_readCtx] at hs
+    cases bounded <;> simp_all [isAttackerFact]
+  · cases bounded <;> simp_all [isAttackerFact]
+
+/-- **The gate of a last-resort `KU` or `In`** that the path has not chased, below the bounds,
+worth chasing, where a refinement engages. -/
+theorem lastResortGate_KU_In {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {F : GFactPattern Sig} {next : Supply} {bounded : Bool}
+    (hF : (∃ u, F = .KU u ∧ splitsKU registry D ctx u = false) ∨ ∃ u, F = .In u)
+    (hc : memo.chased.contains F = false)
+    (hb : bounded = true → memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
+      chaseBound ∧ memo.lastResortChases < lastResortBound)
+    (hworth : lastResortWorth registry ctx F = true)
+    (hr : hasRefinement registry refs ctx F next = true) :
+    lastResortGate registry refs D ctx memo (lastResortWorth registry ctx) F next bounded =
+      .chase := by
+  rw [← hasRefinement_readCtx] at hr
+  unfold lastResortGate Memo.chaseGate
+  rcases hF with ⟨u, rfl, hs⟩ | ⟨u, rfl⟩
+  · rw [← splitsKU_readCtx] at hs
+    cases bounded
+    · simp_all
+    · have := hb rfl; simp_all [Nat.not_le.mpr this.2]
+  · cases bounded
+    · simp_all
+    · have := hb rfl; simp_all [Nat.not_le.mpr this.2]
+
+/-- The raw move for a `KU` is the search's move for the occurrence. -/
+theorem eq_premiseMove_of_rawAttackerMove?_KU {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {u : Sig.GTermPattern} {s : TimeMetaId} {r : Reduction Sig}
+    (h : rawAttackerMove? registry refs D ctx (.KU u) s = some r) :
+    r = premiseMove refs ctx (.KU u) s := by
+  unfold rawAttackerMove? at h
+  dsimp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · cases h; rfl
+
+/-- **The search proposes the raw move of a tracked `KU` its gate leaves to the rules**, below
+`rawChaseBound`, without a source table. -/
+theorem mem_rawAttackerMoves_KU {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {bounded : Bool} {u : Sig.GTermPattern} {s : TimeMetaId}
+    {r : Reduction Sig} (hF : (GFactPattern.KU u, s) ∈ openPremises registry ctx)
+    (hbound : memo.rawChases < rawChaseBound) (htab : D.table = [])
+    (hg : premiseGate registry refs D ctx memo (.KU u) next bounded = .noSource)
+    (hr : rawAttackerMove? registry refs D ctx (.KU u) s = some r) :
+    r ∈ rawAttackerMoves registry refs D ctx memo next bounded := by
+  unfold rawAttackerMoves
+  refine List.mem_filterMap.mpr ⟨_, hF, ?_⟩
+  have hnb : decide (rawChaseBound ≤ memo.rawChases) = false := by simp; omega
+  simp only [hnb, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr]
+  simp [tableKuLog?, htab]
+
+/-- **The search withholds the chase of the fact `F`** (a `KU` or an `In`) at the leaf `l`: the
+path chased it already; the search does not track it (`openPremises`); the criteria split the
+`KU` (its arguments' `KU` are logged instead, `eagerSplitMoves`); a sending step that `inLog`
+added already sent the `In` (`notSent`); its schema is a last resort that no refinement engages
+for or that leaves it as trivial; no refinement engages for the `KU`, which the rules chase
+then, at most `rawChaseBound` times on a path and without a source table, and the search reads
+it as trivial or concluded at every occurrence it tracks (`rawAttackerMove?`: a message variable
+nothing constrains, a public name, an application the criteria split, a term a recorded
+conclusion has); or the chase is refused or idle (`SourcesAddSlots`, `PositionsAtHead`). -/
+def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (l : OpenLeaf Sig) (F : GFactPattern Sig) : Prop :=
+  l.memo.chased.contains F = true ∨
+    (¬ ∃ s', (F, s') ∈ openPremises registry l.ctx) ∨
+    (∃ u, F = .KU u ∧ splitsKU registry D l.ctx u = true) ∨
+    (∃ u, F = .In u ∧ l.memo.inLogged.any (·.1 == u) = true) ∨
+    (chasedLast refs F = true ∧ (hasRefinement registry refs l.ctx F l.next = false ∨
+      lastResortWorth registry (readCtx l.ctx) F = false)) ∨
+    (∃ u, F = .KU u ∧ hasRefinement registry refs l.ctx F l.next = false ∧
+      (rawChaseBound ≤ l.memo.rawChases ∨ D.table ≠ [] ∨
+        ∀ s', (F, s') ∈ openPremises registry l.ctx →
+          rawAttackerMove? registry refs D l.ctx F s' = none)) ∨
+    ¬ SourcesAddSlots registry refs l.next l.ctx F ∨ ¬ PositionsAtHead l.ctx
+
+/-- **A `KU` or an `In` the search does not withhold the chase of has a move** (`FactWithheld`),
+from a supply that bounds the leaf: its chase by its source refinement or its rules
+(`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no refinement
+engages for, by the rules (`rawAttackerMoves`); past the bounds deferred.  Each is accepted with
+progress. -/
+theorem acceptedMoves_ne_nil_of_fact {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {F : GFactPattern Sig} (hFk : (∃ u, F = .KU u) ∨ ∃ u, F = .In u) (hb : l.next.Bounds l.ctx)
+    (hw : ¬ FactWithheld registry refs D l F) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  simp only [FactWithheld, not_or, not_and, not_forall, not_not, Bool.not_eq_true,
+    not_exists, exists_prop] at hw
+  obtain ⟨hc, ⟨s', hs'⟩, hsplit, hsent, hlast, hraw, hsrc, hpos⟩ := hw
+  have hF' := mem_factInState_of_openPremises hs'
+  have hFr : ∀ u, F ≠ .Fr u := by
+    intro u h; subst h; rcases hFk with ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  -- the gate's reading of `F`
+  have hgF : ∀ X : Ctx Sig, readCtx X = readCtx l.ctx →
+      (∃ u, F = .KU u ∧ splitsKU registry D X u = false) ∨ ∃ u, F = .In u := by
+    intro X hX
+    rcases hFk with ⟨u, rfl⟩ | ⟨u, rfl⟩
+    · refine .inl ⟨u, rfl, ?_⟩
+      rw [← splitsKU_readCtx, hX, splitsKU_readCtx]
+      exact hsplit u rfl
+    · exact .inr ⟨u, rfl⟩
+  have hnot : notSent l.memo (premiseMove refs l.ctx F s') = true := by
+    unfold premiseMove
+    split
+    · rfl
+    · split
+      · rcases hFk with ⟨u, rfl⟩ | ⟨u, rfl⟩
+        · rfl
+        · simpa [notSent] using hsent u rfl
+      · rfl
+  cases hl : chasedLast refs F
+  · cases hr : (isAttackerFact F && !hasRefinement registry refs l.ctx F l.next)
+    · -- chased by its refinement, or as a fact that is no attacker's
+      obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos hsrc hF'
+      have hr' : (isAttackerFact F && !hasRefinement registry refs (readCtx l.ctx) F l.next) =
+          false := by rw [hasRefinement_readCtx]; exact hr
+      by_cases hcount : l.memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
+          chaseBound
+      · have hg : premiseGate registry refs D (readCtx l.ctx) l.memo F l.next true = .chase := by
+          rw [premiseGate_KU_In (hgF _ (readCtx_idem _)) hc (fun _ => hcount), hr', hl]; rfl
+        exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_producerMoves
+          (premiseMove_mem_producerMoves hs' hg hFr) hnot) hm
+      · have hg : premiseGate registry refs D (readCtx l.ctx) l.memo F l.next false = .chase := by
+          rw [premiseGate_KU_In (bounded := false) (hgF _ (readCtx_idem _)) hc
+            (fun h => nomatch h), hr', hl]; rfl
+        exact acceptedMoves_ne_nil_of_deferred
+          (.inl ⟨premiseMove_mem_producerMoves hs' hg hFr, hnot⟩) hm
+    · -- a `KU` no refinement engages for: by the rules
+      have hku : ∃ u, F = .KU u := by
+        rcases hFk with h | ⟨u, rfl⟩
+        · exact h
+        · simp [isAttackerFact] at hr
+      have hnr : hasRefinement registry refs l.ctx F l.next = false := by
+        simp only [Bool.and_eq_true, Bool.not_eq_true'] at hr; exact hr.2
+      obtain ⟨u, rfl⟩ := hku
+      obtain ⟨hbound, htab, s'', hs'', hmv⟩ := hraw u rfl hnr
+      obtain ⟨r, hrv⟩ := Option.ne_none_iff_exists'.mp hmv
+      have hF'' := mem_factInState_of_openPremises hs''
+      obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos hsrc hF''
+      rw [← eq_premiseMove_of_rawAttackerMove?_KU hrv] at hm
+      by_cases hcount : l.memo.chased.countP
+          (fun G => factSkeleton G == factSkeleton (GFactPattern.KU u)) < chaseBound
+      · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next true = .noSource := by
+          rw [premiseGate_KU_In (.inl ⟨u, rfl, hsplit u rfl⟩) hc (fun _ => hcount), hr]; rfl
+        exact acceptedMoves_ne_nil_of_raw
+          (mem_rawAttackerMoves_KU hs'' (by omega) htab hg hrv) hm
+      · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next false = .noSource := by
+          rw [premiseGate_KU_In (bounded := false) (.inl ⟨u, rfl, hsplit u rfl⟩) hc
+            (fun h => nomatch h), hr]; rfl
+        exact acceptedMoves_ne_nil_of_deferred
+          (.inr (.inr (mem_rawAttackerMoves_KU hs'' (by omega) htab hg hrv))) hm
+  · -- a last-resort schema
+    obtain ⟨hr0, hworth0⟩ := hlast hl
+    have hworth : lastResortWorth registry (readCtx l.ctx) F = true := by simpa using hworth0
+    have hr' : hasRefinement registry refs (readCtx l.ctx) F l.next = true := by
+      rw [hasRefinement_readCtx]; simpa using hr0
+    obtain ⟨m, hm⟩ := accept_producer (D := D) hb hsrc hF'
+    by_cases hbound : l.memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
+        chaseBound ∧ l.memo.lastResortChases < lastResortBound
+    · have hg := lastResortGate_KU_In (refs := refs) (D := D) (ctx := readCtx l.ctx)
+        (memo := l.memo) (next := l.next) (bounded := true) (hgF _ (readCtx_idem _)) hc
+        (fun _ => hbound) hworth hr'
+      exact acceptedMoves_ne_nil_of_lastResort
+        (producer_mem_lastResortMoves hs' hl (fun _ => hbound.2) hg) hm
+    · have hg := lastResortGate_KU_In (refs := refs) (D := D) (ctx := readCtx l.ctx)
+        (memo := l.memo) (next := l.next) (bounded := false) (hgF _ (readCtx_idem _)) hc
+        (fun h => nomatch h) hworth hr'
+      exact acceptedMoves_ne_nil_of_deferred
+        (.inr (.inl (producer_mem_lastResortMoves hs' hl (fun h => nomatch h) hg))) hm
+
+open SolvedForm in
+/-- **What the check reports unexplained is a `KU` or a `KD`**: the condition on attacker facts
+reads those alone, an `In` and a logged `K` by the `KU` of their message. -/
+theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
+    (h : leafFailure registry refs D lemmas l = .ok (some (.goal (.attacker (.unexplained F s))))) :
+    (∃ t, F = .KU t) ∨ ∃ t, F = .KD t := by
+  obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure h
+  unfold explainedFailure at he
+  dsimp only at he
+  obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
+  cases hfe
+  rcases orElse_eq_some' hf with h1 | h2
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+    cases c with
+    | factInState G s' =>
+        cases G <;> simp only at hcv <;> (repeat' split at hcv) <;>
+          first | (cases hcv; exact .inl ⟨_, rfl⟩) | (cases hcv; exact .inr ⟨_, rfl⟩) | cases hcv
+    | formula φ =>
+        cases φ with
+        | atom b a =>
+            cases b <;> cases a <;> (try simp only at hcv) <;> (repeat' split at hcv) <;>
+              first | (cases hcv; exact .inl ⟨_, rfl⟩) | (cases hcv; done) | contradiction
+        | _ => cases hcv
+    | chain _ _ _ _ =>
+        dsimp only at hcv
+        split at hcv <;> cases hcv
+    | _ => cases hcv
+  · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+    obtain ⟨⟨G, i⟩, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+    cases G <;> simp only at h4 <;> (repeat' split at h4) <;>
+      first | (cases h4; exact .inl ⟨_, rfl⟩) | (cases h4; exact .inr ⟨_, rfl⟩) | cases h4
+
+/-- **The search withholds every chase of the `KU t` the leaf needs at `#s`**: of the `KU t` the
+leaf places in a state at `#s`, if it does, and of the `In t` it places there, if it does
+(`FactWithheld`).  Where the leaf places neither, the `KU` is needed as an action logged at a
+slot without a step, whose origin (`kuFact`, `solveAction`) answers it, or at a premise of a
+step the leaf does not place in a state. -/
+def KUWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
+  (Constraint.factInState (.KU t) s ∈ readCtx l.ctx → FactWithheld registry refs D l (.KU t)) ∧
+    (Constraint.factInState (.In t) s ∈ readCtx l.ctx → FactWithheld registry refs D l (.In t))
+
+/-- **A `KU` nothing explains has a move, unless the search withholds its chases**
+(`KUWithheld`): the chase of the `KU`, or of the `In` it is needed for, that the leaf places in
+a state (`acceptedMoves_ne_nil_of_fact`). -/
+theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
+    (hw : ¬ KUWithheld registry refs D l t s) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  simp only [KUWithheld, not_and_or, Classical.not_imp] at hw
+  rcases hw with ⟨-, h⟩ | ⟨-, h⟩
+  · exact acceptedMoves_ne_nil_of_fact (.inl ⟨t, rfl⟩) hb h
+  · exact acceptedMoves_ne_nil_of_fact (.inr ⟨t, rfl⟩) hb h
 
 end AttackerMoves
 
