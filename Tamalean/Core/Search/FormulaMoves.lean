@@ -27,6 +27,8 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `Go
   one of which mentions the bound slot, which the path has not opened: the opening is among the
   chases, the checker accepts it on a formula of the leaf, and its case adds a part the leaf
   lacks, or an atom at the supply's next slot, new to a context the supply bounds.
+* **`⊥` has a move** (`FormulaMoves.acceptedMoves_ne_nil_of_falsum`): its instance with no
+  binding, first among the chases, which the checker accepts with no case.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -850,6 +852,47 @@ theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
           exact progresses_case (List.mem_map_of_mem hsa) rfl
             (hnew (mem_timeMetas_renameSlot (List.contains_iff_mem.mp hi)))
   | _ => simp [opensWithProgress] at hp
+
+/-! ## `⊥` -/
+
+/-- **The checker closes a `⊥` of the context**: the instance of `⊥` with no binding has no case,
+its one disjunct refuted. -/
+theorem checkReductionFrom_falsum {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {next : Supply} {ctx : Ctx Sig}
+    (h : Constraint.formula .ff ∈ ctx) :
+    checkReductionFrom registry refs next ctx (.instantiate .ff [] []) = some [] := by
+  simp [checkReductionFrom, checkInstantiateReduction, h, instantiateE, NNFFormula.peelAll,
+    NNFFormula.peelAllAux, NNFFormula.disjuncts, NNFFormula.subst, refutedIn, orList]
+
+/-- **A context with `⊥` has a move**: the instance of `⊥` with no binding (`falsumMoves`), first
+among the chases, which the checker accepts with no case and whose data apply no destructor. -/
+theorem acceptedMoves_ne_nil_of_mem_falsum {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (h : Constraint.formula .ff ∈ ctx) :
+    acceptedMoves registry refs D ctx memo next ≠ [] := by
+  refine acceptedMoves_ne_nil_of_chase (r := .instantiate .ff [] []) ?_ rfl
+    (searchAccept_of_progress (fun _ _ => nofun) (checkReductionFrom_falsum h) nofun)
+  unfold chaseMoves
+  generalize kuDiscipline registry ctx _ = kd
+  obtain ⟨origins, freshKU, kuOrigins⟩ := kd
+  dsimp only
+  generalize List.partition (memo.derivedTarget ctx) _ = dg
+  obtain ⟨derivedMoves, goalMoves⟩ := dg
+  dsimp only
+  simp only [List.mem_append]
+  exact .inl (.inl (.inl (.inl (.inl (.inl (by simp [falsumMoves, h]))))))
+
+/-- **A leaf that fails the check with `⊥` not opened has a move**: the `⊥` is one of the leaf's
+formulas (its expansion adds none but orderings), which the instance of `⊥` closes. -/
+theorem acceptedMoves_ne_nil_of_falsum {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened .ff))))) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  obtain ⟨hmem, -⟩ := formulaFailure_unopened (leafFailure_eq_formula hf)
+  rcases formula_mem_of_mem_readCtx hmem with h | ⟨_, _, h⟩
+  · exact acceptedMoves_ne_nil_of_mem_falsum h
+  · cases h
 
 end FormulaMoves
 

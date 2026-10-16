@@ -1183,6 +1183,14 @@ def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   (formulaList ctx).filterMap fun phi => (formulaMove? ctx memo phi).join
 
+/-- **A `⊥` of the context, closed**: its instance with no binding (`instantiate ⊥ [] []`), whose
+one disjunct the context refutes, so that the checker gives it no case.  Tamarin's solver closes
+such a system by the contradiction `FormulasFalse` (`Theory/Constraint/Solver/Contradictions.hs`);
+no closer reads `⊥` here.  The negation `∃a #i. A(a) @ #i ∧ ⊥` of `All a #i. A(a) @ #i ==> T`
+puts one into the context once its conjunction is split. -/
+def falsumMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  if ctx.contains (.formula .ff) then [.instantiate .ff [] []] else []
+
 /-! ## Instantiating guarded universals before any other move
 
 Tamarin instantiates every guarded universal of the constraint system whose guard matches, in
@@ -2378,7 +2386,10 @@ discipline; the collisions among them are also taken before any chase move, wher
 (`collisionMoves`).  The chases of last-resort schemas are not among them (`lastResortMoves`).
 
 The order:
-* the chain goals first (`chainMoves`), as Tamarin ranks them;
+* a `⊥` of the context first, closed by its instance with no binding (`falsumMoves`): it has no
+  case, so it is an immediate win, as Tamarin's contradiction `FormulasFalse` closes the system
+  before any goal;
+* then the chain goals (`chainMoves`), as Tamarin ranks them;
 * then formula moves: Tamarin's simplifier splits conjunctions and opens existentials at once,
   and ranks a disjunction right after the chain goals;
 * then the goal's own constraints: the action goals (their origins), a `KU` of a fresh
@@ -2458,7 +2469,8 @@ def chaseMoves (registry : GRuleRegistry Sig)
   let main := main.filter (notSent memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition (memo.derivedTarget ctx)
-  chainMoves registry ctx ++ early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
+  falsumMoves ctx ++ chainMoves registry ctx ++ early ++ goalMoves ++ kuOrigins ++ derivedMoves
+    ++ late
 
 /-- The context has taken no step yet: it holds the goal's own constraints (observations,
 formulas, term conditions) and nothing a protocol or attacker step added. -/
