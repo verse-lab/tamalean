@@ -1135,6 +1135,18 @@ def _root_.Tamalean.Core.Refutation.Reduction.dataConstructorOnly : Reduction Si
   | .normalize p q => !p.constructorOnly || q.constructorOnly
   | _ => true
 
+mutual
+/-- **The data of every reduction of the plan apply no destructor**
+(`Reduction.dataConstructorOnly`), as those of every move the search takes do. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnly : Plan Sig → Bool
+  | .close _ => true
+  | .reduce r ps => r.dataConstructorOnly && Plan.dataConstructorOnlyList ps
+/-- `Plan.dataConstructorOnly` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnlyList : List (Plan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataConstructorOnly && Plan.dataConstructorOnlyList ps
+end
+
 /-! ## Move families
 
 Pure enumeration: every proposed tuple is read off the context or the
@@ -3923,11 +3935,22 @@ partial def minimizeChain (registry : GRuleRegistry Sig)
       | _ => .reduce r [sub]
   | p => p
 
-/-- The closing suffix at `ctx`, whose supply is `next`, if it closes the leaf, emitting only the
-moves the closure needs. -/
-def tryCloseSuffixMin (registry : GRuleRegistry Sig)
+/-- **A plan the search keeps where it minimises one** at `ctx`, whose supply is `next`: one the
+checker over the traces the criteria keep, with their data `D`, accepts there (`planChecksR`), and
+whose steps' data apply no destructor (`Plan.dataConstructorOnly`), as those of the moves the
+search takes do.  The test by which a minimised plan is kept (`tryCloseSuffixMin`, `dropStep`),
+so that the minimisation needs no proof. -/
+def planKept (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (p : Plan Sig) : Bool :=
+  planChecksR registry refs D next ctx p && p.dataConstructorOnly
+
+/-- **The plans the closing suffix proposes** at `ctx`, whose supply is `next`: none where it does
+not close the leaf, the leaf closed where it closes without a move, and else the chain it builds,
+minimised (`minimizeChain`), and then as built.  Untrusted: `tryCloseSuffixMin` keeps the first
+the search keeps (`planKept`). -/
+def suffixCandidates (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
-    (substituted : Bool := false) : Option (Plan Sig) :=
+    (substituted : Bool := false) : List (Plan Sig) :=
   -- the closing suffix is the same over every trace and over non-redundant traces
   let (n0, ms0) := applyPhase registry refs (next, ctx)
     (producerMoves registry refs {} ctx {} next)
@@ -3944,9 +3967,33 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     then applyPhaseIter registry refs rewriteObservedMoves 4 n2 else (n2, [])
   if leafCloses registry n3.2 then
     let ms := ms0 ++ ms1 ++ ms2 ++ ms3
-    if ms.isEmpty then some (.close .contra)
-    else (buildSuffixChain registry refs next ctx ms).map (minimizeChain registry refs next ctx)
-  else none
+    if ms.isEmpty then [.close .contra]
+    else match buildSuffixChain registry refs next ctx ms with
+      | some chain => [minimizeChain registry refs next ctx chain, chain]
+      | none => []
+  else []
+
+/-- **The closing suffix** at `ctx`, whose supply is `next`, if it closes the leaf, emitting only
+the moves the closure needs: the first plan the suffix proposes (`suffixCandidates`: its chain
+minimised, then as built) that the search keeps at `ctx` (`planKept`: the checker over the traces
+the criteria keep, with their data `D`, accepts it, the test by which the search drops a step,
+`dropStep`, and its steps' data apply no destructor).  So the minimisation needs no proof, and
+stays untrusted: a minimised chain the test refuses gives way to the chain as built, and the plan
+is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says whether the
+context's definitions are substituted (`CriteriaData.eagerSubstitution`). -/
+def tryCloseSuffixMin (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Option (Plan Sig) :=
+  (suffixCandidates registry refs next ctx D.eagerSubstitution).find?
+    (planKept registry refs D next ctx)
+
+/-- **The closing suffix's plan is one the checker accepts** at the context, over the traces the
+criteria keep, and its steps' data apply no destructor: it is chosen by that test. -/
+theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry refs D next ctx = some p) :
+    planKept registry refs D next ctx p = true :=
+  List.find?_some h
 
 /-! ### A substitution the kernel does not need
 
@@ -4067,14 +4114,18 @@ ancestor, which on a deep plan costs more than the search.  The test is the chec
 traces the criteria keep, with the data `D` it is given: `goGreedyMin`, which closes a leaf by a
 pattern, passes the criteria's data, and `outline`, which does not, passes it without the
 patterns (`CriteriaData.withoutPatterns`).  A substitution is tested with the steps below it
-spelled as before it where the context without it refuses them (`respell`). -/
+spelled as before it where the context without it refuses them (`respell`), and the respelled
+plan is kept only where the same test accepts it at `ctx`, its steps' data applying no destructor
+(`planKept`): so every plan `dropStep` returns in place of its argument is one that test accepts,
+and the minimisation, `respell` too, stays untrusted. -/
 def dropStep (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
   -- before the substitution where they have to be (`respell`)
   | .reduce (.substitute x t) [sub] =>
-      (respell registry refs D x t next ctx sub).getD (.reduce (.substitute x t) [sub])
+      ((respell registry refs D x t next ctx sub).filter (planKept registry refs D next ctx)).getD
+        (.reduce (.substitute x t) [sub])
   | .reduce r [sub] =>
       if planChecksR registry refs D next ctx sub then sub else .reduce r [sub]
   | p => p
@@ -4123,7 +4174,7 @@ def searchStep (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
   -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
   -- the context, with its nodes
   if leafCloses registry ctx || patternCloses D ctx then .closes (.close .contra)
-  else match tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
+  else match tryCloseSuffixMin registry refs D next ctx with
     | some suffix => .closes suffix
     | none =>
       match acceptedMoves registry refs D ctx memo next with
@@ -4248,12 +4299,12 @@ with `checkLeafPlan_sound` (`LeafHints`).  The answers are encoded (`Checker.Red
 in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx`, whose supply is `next`, at once, if there is one: the
-checker's leaf closer, or else the closing suffix. -/
+checker's leaf closer, or else the closing suffix, chosen with the criteria's data `D`. -/
 def closingPlan? (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
-    (substituted : Bool := false) : Option (Plan Sig) :=
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Option (Plan Sig) :=
   if leafCloses registry ctx then some (.close .contra)
-  else tryCloseSuffixMin registry refs next ctx substituted
+  else tryCloseSuffixMin registry refs D next ctx
 
 /-- A refutation whose stuck leaves stay open: what `refute` builds.  A subtree the search
 closes is one plan, which the kernel checks at once; the steps above an open leaf are taken one
@@ -4282,7 +4333,7 @@ def outlineB (registry : GRuleRegistry Sig)
     (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) : Outline Sig × Option Nat :=
     let spend := outer.map (· - 1)
     let next := Supply.ofCtx ctx
-    match closingPlan? registry refs next ctx D.eagerSubstitution with
+    match closingPlan? registry refs D.withoutPatterns next ctx with
     | some p => (.closed ctx p, outer)
     | none =>
       match acceptedMoves registry refs D ctx memo next with

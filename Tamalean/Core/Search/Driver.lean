@@ -42,7 +42,7 @@ theorem searchStep_eq_move {registry : GRuleRegistry Sig}
   · simp only [hc, ite_true] at h
     cases h
   · simp only [hc, Bool.false_eq_true, ite_false] at h
-    cases hs : tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
+    cases hs : tryCloseSuffixMin registry refs D next ctx with
     | some p =>
         rw [hs] at h
         cases h
@@ -73,7 +73,7 @@ theorem searchStep_eq_stuck {registry : GRuleRegistry Sig}
   · simp only [hc, ite_true] at h
     cases h
   · simp only [hc, Bool.false_eq_true, ite_false] at h
-    cases hs : tryCloseSuffixMin registry refs next ctx D.eagerSubstitution with
+    cases hs : tryCloseSuffixMin registry refs D next ctx with
     | some p =>
         rw [hs] at h
         cases h

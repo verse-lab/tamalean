@@ -1107,7 +1107,7 @@ def nodeStep (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Except String NodeStep :=
   let next := Supply.ofCtx ctx
-  match closingPlan? registry refs next ctx D.eagerSubstitution with
+  match closingPlan? registry refs D next ctx with
   | some p =>
       match leafPlanData registry refs D ctx p with
       | .ok d => .ok (.closes d)

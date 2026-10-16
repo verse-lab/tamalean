@@ -47,7 +47,7 @@ three tests the search's step makes (`searchStep`), in this order, before it ask
 def searchCloses (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Bool :=
   leafCloses registry ctx || patternCloses D ctx ||
-    (tryCloseSuffixMin registry refs next ctx D.eagerSubstitution).isSome
+    (tryCloseSuffixMin registry refs D next ctx).isSome
 
 /-- **The leaves the search reaches from the context `ctx₀`**, with the sources `refs` and the
 criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
