@@ -239,7 +239,7 @@ def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
 plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
 def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  match (goGreedyBudget registry [] D rawLeafBound fuel next ctx {}).1 with
+  match (goGreedyBudget registry [] D (some rawLeafBound) fuel next ctx {}).1 with
   | .ok plan =>
       match leafPlanOf registry [] D false {} next ctx plan with
       | some (lp, found) =>

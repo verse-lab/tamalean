@@ -65,6 +65,7 @@ import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardSim
 import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.Completeness
 import Tamalean.Core.ModuloE.QuotientSemantics
 import Tamalean.Core.Normalized.QuotientTransfer

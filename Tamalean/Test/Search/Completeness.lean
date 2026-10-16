@@ -6,12 +6,14 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 # The completeness statements and their gaps
 
 `Tamalean/Core/Search/Completeness.lean` states that a solved leaf of the search yields an attack
-(`SearchReachable.attack_of_solved`) and that every other leaf the search leaves open has a move
-(`SearchReachable.move_of_unsolved`), on a model and a seed of the scope (`Scope`), each proved
-from structures of hypotheses, one for each known gap.  This file checks
+(`SearchReachable.attack_of_solved`), that every other leaf the search leaves open has a move
+(`SearchReachable.move_of_unsolved`), and so that the search is never stuck
+(`synthPlanE_never_stuck`), on a model and a seed of the scope (`Scope`), each proved from
+structures of hypotheses, one for each known gap.  This file checks
 
-* that the statements, the reachability they rest on and the conjuncts of the invariant proved
-  over it, use the standard axioms only: the gaps are hypotheses, and nothing else is assumed;
+* that the statements, the reachability they rest on, the conjuncts of the invariant proved over
+  it, and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
+  standard axioms only: the gaps are hypotheses, and nothing else is assumed;
 * that the scope is not empty: MinimalPSK (`Tamalean/Examples/Minimal/MinimalPSK.lean`), with the
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
   sources are exact, record their attacker steps and keep a context without destructors
@@ -52,6 +54,30 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.move_of_unsolved' depends
 -/
 #guard_msgs in
 #print axioms SearchReachable.move_of_unsolved
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_never_stuck
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_leaves' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_leaves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_fuel_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_fuel_le
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_more_fuel' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_more_fuel
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -303,5 +329,9 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 /-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``AssemblyMoves
+
+/-- info: (1, 1) -/
+#guard_msgs in
+#eval markedFields ``PathGap
 
 end Tamalean.Test.Search.Completeness

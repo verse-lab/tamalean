@@ -1,16 +1,18 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Driver
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
 /-!
-# Where the search ends: two statements, with their gaps as hypotheses
+# Where the search ends: three statements, with their gaps as hypotheses
 
 The aim is a `certify` that, on every model of the class it supports, ends in a proof the kernel
 checks, an attack the kernel checks, or out of fuel: never at a leaf it has no move for, nor at a
 solved leaf that gives no attack.  Two statements say so, over the leaves the search reaches
-(`SearchReachable`) and does not close at once (`searchCloses`):
+(`SearchReachable`) and does not close at once (`searchCloses`), and a third, of the search
+itself, from them:
 
 * **A solved leaf yields an attack** (`SearchReachable.attack_of_solved`).  At an open leaf that
   passes the solved check (`SolvedForm.leafFailure` is `.ok none`), the construction builds a
@@ -21,11 +23,16 @@ solved leaf that gives no attack.  Two statements say so, over the leaves the se
   (`SearchReachable.not_holds_of_solved`).
 * **Progress** (`SearchReachable.move_of_unsolved`).  At an open leaf that fails the solved
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
+* **The search is never stuck** (`synthPlanE_never_stuck`).  With any fuel, `certify`'s search
+  finds a plan, or fails at leaves, at least one, each of which it stopped at for want of fuel
+  (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`).
 
-Both are stated over total functions only: the search's steps (`acceptedMoves`, `Memo.update`,
-the closing tests), the solved check (`SolvedForm.leafFailure`, `firstFailure`), the
-construction (`SolvedForm.build`, `buildRealized`) and the checks on a witness.  The driver,
-`goGreedyMin`, is a `partial def` that a proof cannot unfold.
+All three are stated over total functions only: the search's steps (`searchStep`,
+`acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
+`firstFailure`), the construction (`SolvedForm.build`, `buildRealized`), the checks on a witness,
+and the search itself (`goGreedyBudget`), which goes down in its fuel, and else in its run of
+steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
+(`synthPlanE_leaves`, in `Driver.lean`).
 
 **The scope** (`Scope`): conditions on a model and on a seed, each decided once per model or on
 the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
@@ -54,11 +61,12 @@ decides (`Reached.guardedUniversals`).
 Each conjunct not proved yet is a hypothesis here (`OpenConjuncts`), to be proved so and
 removed.
 
-**The gaps.**  Neither statement is proved outright.  Each is proved from hypotheses, one for
-each gap between what the code does and what the statement needs, collected in structures by
-what they are about: the invariant (`OpenConjuncts`), the construction (`ConstructionGaps`), the
-witness evaluator (`EvaluatorGap`), and the moves, one structure for each group of failures of
-the check (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`).  Each
+**The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each
+gap between what the code does and what the statement needs, collected in structures by what
+they are about: the invariant (`OpenConjuncts`), the construction (`ConstructionGaps`), the
+witness evaluator (`EvaluatorGap`), the moves, one structure for each group of failures of the
+check (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`), and the
+paths (`PathGap`).  Each
 field's docstring starts with `TODO (completeness gap):` and says what the gap is, the smallest
 model where it fails today, if one is known, and what would discharge it.  A field is about one
 thing: one conjunct of the invariant, one check of the trace built from a solved leaf, or one way
@@ -70,24 +78,17 @@ that each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
-expansion, which is the construction on the leaf.  And that every leaf the search reaches is a
+expansion, which is the construction on the leaf.  That every leaf the search reaches is a
 context the checker reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the
-invariant covers it.
+invariant covers it.  And, in `Driver.lean`, that the leaves the search fails with are leaves of
+`SearchReachable`, at which it has no move or a move that costs fuel, and that a failure has one
+(`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
+(`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
 
-**Outside the two statements.**  Two gaps are not hypotheses of either:
-* TODO (completeness gap): **the driver follows `SearchReachable`**.  That `goGreedyMin`, with
-  `acceptedMoves` nonempty at a leaf it does not close, takes the head move and goes to each of
-  its cases, with the memo and the path recorded as `SearchReachable` records them, until its
-  fuel or its budget of open leaves ends, is read in the code and not proved; nor is it proved
-  that the steps that cost no fuel (`Memo.freeStep`) come in finite runs, so that every path that
-  does not end spends fuel.  Discharged by a total driver, or an equation lemma for the partial
-  one, and a measure on the free steps.
-* TODO (completeness gap): **the path of a leaf the search reaches replays**: the solved check
-  recovers the leaf's certificate from it (`SolvedForm.certificate`), the source case each chase
-  took, and `leafFailure` is an error where it does not.  Both statements take a leaf whose
-  check ran.  No model is known where a path does not replay.  Discharged by a proof that the
-  replay finds each step's case on a path of `SearchReachable`: the kept branches of a chase are
-  the search's pruned cases.
+**Outside the statements.**  They are about the search, and stop where `certify` takes its
+result: that the plan the search finds is one the kernel accepts, its leaves closed in Lean's
+context or by their closers (`LeafHints`), and that the compiled check that picks a trace from a
+leaf (`SearchGoals.leafTrace`) passes the trace the kernel's check passes, are not stated.
 
 **Other classes.**  The statements are for the scope above.  Beyond it, the gaps change:
 * *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, the model
@@ -1077,8 +1078,8 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
-there.  So a leaf the search fails with is out of fuel, or below an attacker move by the rules
-or a chain past the budget of open leaves, or solved (`SearchReachable.attack_of_solved`).
+there.  So a leaf the search fails with is out of fuel, or solved, and then gives an attack
+(`SearchReachable.attack_of_solved`, `synthPlanE_never_stuck`).
 
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
@@ -1152,5 +1153,77 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | unordered r => exact nf.unordered l r ho hf
       | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
   | assembly why => exact asm.blocked l why ho hf
+
+/-! ## Where the search ends -/
+
+/-- **The gap on the paths**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
+structure PathGap (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
+  /-- TODO (completeness gap): **the path of a leaf the search reaches replays**: the solved
+  check recovers the leaf's certificate from it (`SolvedForm.certificate`), the source case each
+  chase took, and `leafFailure` is an error where it does not.  No model is known where a path
+  does not replay.  Discharged by a proof that the replay finds each step's case on a path of
+  `SearchReachable`: the kept branches of a chase are the search's pruned cases. -/
+  replays : ∀ l e, OpenReachable registry refs D ctx₀ l →
+    leafFailure registry refs D lemmas l ≠ .error e
+
+/-- **An attack from the leaf**: the construction builds a trace and its realization from it
+(`SolvedForm.build`, `buildRealized`), the trace passes the witness check against `φ`'s negation
+and the built-in criteria, the conjunction the kernel evaluates before `certify` reports an
+attack, and it is a valid trace the criteria keep that realizes the leaf. -/
+def AttackAt (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
+    (fresh : Option (FreshNames.Requirements registry))
+    (order : Option (DeconstructionFirst.Requirements registry)) (l : OpenLeaf Sig) : Prop :=
+  ∃ w rz, build registry refs D l = .ok w ∧ buildRealized registry refs D l = .ok (w, rz) ∧
+    (check registry φ.neg w && nonRedundantB registry D w) = true ∧
+    ∃ dt, registry.ValidTrace dt ∧ (Builtin.criteria registry heads fresh order).NonRedundant dt ∧
+      CtxRealized registry dt l.ctx
+
+/-- **The search `certify` runs is never stuck.**  On a model and a seed of the scope, with any
+fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a
+plan, which the kernel checks; or it fails, at a leaf at least, and at every leaf it fails with
+it has a move that costs fuel (`OutOfFuel`: it stopped there for want of fuel), or the leaf
+gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
+
+Proved from the leaves the search fails with, which are leaves of its model at which it has no
+move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
+without a move is solved (`SearchReachable.move_of_unsolved`, and that its path replays,
+`PathGap`), and a solved leaf yields an attack (`SearchReachable.attack_of_solved`). -/
+theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
+    (eqs : EquationMoves registry refs D lemmas ctx₀)
+    (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
+    (nf : NormalFormMoves registry refs D lemmas ctx₀)
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
+    (fuel : Nat) :
+    (∃ p, synthPlanE registry refs D fuel ctx₀ = .ok p) ∨
+      ∃ ls, synthPlanE registry refs D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
+        ∀ l ∈ ls, OutOfFuel registry refs D l ∨ AttackAt registry refs D φ heads fresh order l := by
+  cases h : synthPlanE registry refs D fuel ctx₀ with
+  | ok p => exact .inl ⟨p, rfl⟩
+  | error ls =>
+      obtain ⟨hne, hleaves⟩ := synthPlanE_leaves h
+      refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
+      obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
+      · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
+        have ho := OpenReachable.of_search S inv hreach hopen
+        refine .inr ?_
+        cases hf : leafFailure registry refs D lemmas l.reset with
+        | error e => exact absurd hf (paths.replays _ e ho)
+        | ok f =>
+            cases f with
+            | some f =>
+                exact absurd hnone
+                  (hreach.move_of_unsolved S inv eqs graph goal nf asm hopen hf)
+            | none =>
+                exact hreach.attack_of_solved S inv cons eval hopen hf
+      · exact .inl hfuel
 
 end Tamalean.Core.Refutation.Search
