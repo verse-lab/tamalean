@@ -30,6 +30,10 @@ checker rejects, and never a theorem.
 A context is transported the same way (`ConstraintD`, `encodeCtx`), the rule of a step as its
 index in the registry's rule list: the context of a leaf, rebuilt as a literal term
 (`ctxLiteral`), is what the kernel evaluates `Witness.realizesB` on.
+
+A term always encodes (`encTerm_isSome`, `encPat_isSome`); a plan does where the registry's tables
+have every symbol (`TablesComplete`, `encodeLeafPlan_isSome`), and a context then where the rule
+of each of its steps is the registry's (`encodeCtx_isSome`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -166,6 +170,35 @@ def encTermList (sig : GProtocolSignature) : List (GTerm sig.toGTermSignature) �
     Option (List TermD)
   | [] => some []
   | t :: ts => do let d ← encTerm sig t; let ds ← encTermList sig ts; some (d :: ds)
+end
+
+/-- A function symbol has an index: the signature's enumeration is complete
+(`GTermSignature.funSymbols_complete`). -/
+theorem idxFun_isSome (sig : GProtocolSignature) (f : sig.FunSym) :
+    (idxFun sig f).isSome = true := by
+  unfold idxFun
+  rw [List.findIdx?_isSome]
+  exact List.any_eq_true.mpr ⟨f, sig.funSymbols_complete f, by simp⟩
+
+mutual
+/-- **A ground term always encodes**: its function symbols index the signature's complete
+enumeration. -/
+theorem encTerm_isSome (sig : GProtocolSignature) :
+    (t : GTerm sig.toGTermSignature) → (encTerm sig t).isSome = true
+  | .fresh _ => rfl
+  | .const _ => rfl
+  | .func f args => by
+      obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp (idxFun_isSome sig f)
+      obtain ⟨as, has⟩ := Option.isSome_iff_exists.mp (encTermList_isSome sig args)
+      simp [encTerm, hi, has]
+/-- Companion of `encTerm_isSome`. -/
+theorem encTermList_isSome (sig : GProtocolSignature) :
+    (ts : List (GTerm sig.toGTermSignature)) → (encTermList sig ts).isSome = true
+  | [] => rfl
+  | t :: ts => by
+      obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encTerm_isSome sig t)
+      obtain ⟨ds, hds⟩ := Option.isSome_iff_exists.mp (encTermList_isSome sig ts)
+      simp [encTermList, hd, hds]
 end
 
 mutual
@@ -368,5 +401,211 @@ def encodeLeafPlanList (registry : GRuleRegistry Sig) :
   | p :: ps => do
       let d ← encodeLeafPlan registry p; let ds ← encodeLeafPlanList registry ps; some (d :: ds)
 end
+
+/-! ## The encodings succeed
+
+A pattern always encodes, its function symbols indexing the signature's complete enumeration; a
+fact, an action, a formula, a reduction and a plan with explicit leaves encode where the
+registry's tables have every symbol (`TablesComplete`); and a constraint encodes then where the
+rule of its loose step or of its node is one of the registry's (`Constraint.RuleIn`). -/
+
+/-- **The registry's tables have every symbol**: every fact symbol and every action symbol of the
+signature occurs in one of its rules (`factSyms`, `actionSyms`).  The frontend's models have it:
+their symbol enums are their rules' symbols.  Decided once per model. -/
+def TablesComplete (registry : GRuleRegistry Sig) : Prop :=
+  (∀ s : Sig.FactSym, s ∈ factSyms registry) ∧ (∀ a : Sig.ActionSym, a ∈ actionSyms registry)
+
+/-- The constraint is no loose step and no node, or its rule is one of the registry's: the rule
+of a step a constraint names is transported as its index there. -/
+def Constraint.RuleIn (registry : GRuleRegistry Sig) : Constraint Sig → Prop
+  | .ruleAt rule _ => rule ∈ registry.rules
+  | .node _ n => n.rule ∈ registry.rules
+  | _ => True
+
+/-- An option that has a value is that value. -/
+theorem eq_some_getD {α : Type} [Inhabited α] {o : Option α} (h : o.isSome = true) :
+    o = some (o.getD default) := by
+  cases o <;> simp_all
+
+/-- A list encodes, in the option monad, where each of its elements does. -/
+theorem mapM_isSome {α β : Type} {f : α → Option β} :
+    ∀ (l : List α), (∀ a ∈ l, (f a).isSome = true) → (l.mapM f).isSome = true
+  | [], _ => rfl
+  | a :: l, h => by
+      obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h a List.mem_cons_self)
+      obtain ⟨bs, hbs⟩ := Option.isSome_iff_exists.mp
+        (mapM_isSome l fun a' ha' => h a' (List.mem_cons_of_mem _ ha'))
+      simp [List.mapM_cons, hb, hbs]
+
+/-- An element of a table has an index there. -/
+private theorem findIdx?_eq_isSome {α : Type} [DecidableEq α] {l : List α} {a : α}
+    (h : a ∈ l) : (l.findIdx? fun b => decide (b = a)).isSome = true := by
+  rw [List.findIdx?_isSome]
+  exact List.any_eq_true.mpr ⟨a, h, by simp⟩
+
+mutual
+/-- **A term pattern always encodes.** -/
+theorem encPat_isSome (sig : GProtocolSignature) :
+    (p : sig.GTermPattern) → (encPat sig p).isSome = true
+  | .metaVar _ => rfl
+  | .concrete t => by
+      obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encTerm_isSome sig t)
+      simp [encPat, hd]
+  | .func f args => by
+      obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp (idxFun_isSome sig f)
+      obtain ⟨as, has⟩ := Option.isSome_iff_exists.mp (encPatList_isSome sig args)
+      simp [encPat, hi, has]
+/-- Companion of `encPat_isSome`. -/
+theorem encPatList_isSome (sig : GProtocolSignature) :
+    (ps : List sig.GTermPattern) → (encPatList sig ps).isSome = true
+  | [] => rfl
+  | p :: ps => by
+      obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encPat_isSome sig p)
+      obtain ⟨ds, hds⟩ := Option.isSome_iff_exists.mp (encPatList_isSome sig ps)
+      simp [encPatList, hd, hds]
+end
+
+/-- `encPat` as a total function, for the proofs below: its value, which it has
+(`encPat_isSome`). -/
+private def encPatT (sig : GProtocolSignature) (p : sig.GTermPattern) : PatD :=
+  (encPat sig p).getD default
+
+private theorem encPat_eq_some (sig : GProtocolSignature) (p : sig.GTermPattern) :
+    encPat sig p = some (encPatT sig p) :=
+  eq_some_getD (encPat_isSome sig p)
+
+/-- A list whose elements all encode encodes. -/
+private theorem mapM_eq_some {α β : Type} {f : α → Option β} {g : α → β} :
+    ∀ (l : List α), (∀ a, f a = some (g a)) → l.mapM f = some (l.map g)
+  | [], _ => rfl
+  | a :: l, h => by simp [List.mapM_cons, h a, mapM_eq_some l h]
+
+section Tables
+
+variable {registry : GRuleRegistry Sig} (ht : TablesComplete registry)
+include ht
+
+/-- **A fact encodes**, where the tables have every symbol. -/
+theorem encFact_isSome (F : GFactPattern Sig) : (encFact registry F).isSome = true := by
+  cases F with
+  | ProtoFact s args =>
+      have hi : (idxFact registry s).isSome = true := findIdx?_eq_isSome (ht.1 s)
+      obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hi
+      obtain ⟨as, has⟩ := Option.isSome_iff_exists.mp (encPatList_isSome Sig args)
+      simp [encFact, hi, has]
+  | _ t => simp [encFact, encPat_eq_some]
+
+/-- **An action encodes**, where the tables have every symbol. -/
+theorem encAction_isSome (A : GActionPattern Sig) : (encAction registry A).isSome = true := by
+  cases A with
+  | ProtoAction a args =>
+      have hi : (idxAction registry a).isSome = true := findIdx?_eq_isSome (ht.2 a)
+      obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp hi
+      obtain ⟨as, has⟩ := Option.isSome_iff_exists.mp (encPatList_isSome Sig args)
+      simp [encAction, hi, has]
+  | _ t => simp [encAction, encPat_eq_some]
+
+/-- **A formula encodes**, where the tables have every symbol. -/
+theorem encFml_isSome (φ : NNFFormula Sig) : (encFml registry φ).isSome = true := by
+  induction φ with
+  | tt => rfl
+  | ff => rfl
+  | atom pos a =>
+      cases a with
+      | action A i =>
+          obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encAction_isSome ht A)
+          simp [encFml, encAtom, hd]
+      | tLt i j => rfl
+      | tEq i j => rfl
+      | mEq a b => simp [encFml, encAtom, encPat_eq_some]
+  | and f g ihf ihg | or f g ihf ihg =>
+      obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp ihf
+      obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp ihg
+      simp [encFml, hx, hy]
+  | allM _ _ f ih | exM _ _ f ih | allT _ f ih | exT _ f ih =>
+      obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp ih
+      simp [encFml, hx]
+
+private def encFactT (F : GFactPattern Sig) : FactD := (encFact registry F).getD default
+private def encActionT (A : GActionPattern Sig) : ActD := (encAction registry A).getD default
+private def encFmlT (φ : NNFFormula Sig) : FmlD := (encFml registry φ).getD default
+
+private theorem encFact_eq_some (F : GFactPattern Sig) :
+    encFact registry F = some (encFactT (registry := registry) F) :=
+  eq_some_getD (encFact_isSome ht F)
+private theorem encAction_eq_some (A : GActionPattern Sig) :
+    encAction registry A = some (encActionT (registry := registry) A) :=
+  eq_some_getD (encAction_isSome ht A)
+private theorem encFml_eq_some (φ : NNFFormula Sig) :
+    encFml registry φ = some (encFmlT (registry := registry) φ) :=
+  eq_some_getD (encFml_isSome ht φ)
+
+/-- **A reduction encodes**, where the tables have every symbol. -/
+theorem encRed_isSome (r : Reduction Sig) : (encRed registry r).isSome = true := by
+  have hfl : ∀ Fs : List (GFactPattern Sig),
+      encFactList registry Fs = some (Fs.map (encFactT (registry := registry))) := by
+    intro Fs
+    induction Fs with
+    | nil => rfl
+    | cons F Fs ih => simp [encFactList, encFact_eq_some ht F, ih]
+  cases r with
+  | instantiate φ σ ρ =>
+      simp only [encRed, encFml_eq_some ht, encPat_eq_some, Option.map_some]
+      rw [mapM_eq_some σ (g := fun x => (x.1.val, encPatT Sig x.2)) (fun _ => rfl)]
+      rfl
+  | consumerCollide n chain off =>
+      simp only [encRed, encPat_eq_some]
+      rw [mapM_eq_some chain (g := encFactT (registry := registry)) (encFact_eq_some ht)]
+      rfl
+  | sortVariants c => cases c <;> simp [encRed, encPat_eq_some]
+  | _ => simp [encRed, encPat_eq_some, encFact_eq_some ht, encAction_eq_some ht,
+      encFml_eq_some ht, hfl]
+
+/-- **A constraint encodes**, where the tables have every symbol and its rule is the
+registry's. -/
+theorem encConstraint_isSome {c : Constraint Sig} (hc : c.RuleIn registry) :
+    (encConstraint registry c).isSome = true := by
+  cases c with
+  | formula φ => rw [encConstraint, eq_some_getD (encFml_isSome ht φ)]; rfl
+  | factInState F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
+  | premiseAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
+  | conclusionAt F s => rw [encConstraint, eq_some_getD (encFact_isSome ht F)]; rfl
+  | termCondition t => cases t <;> simp [encConstraint, encPat_eq_some]
+  | ruleAt rule s =>
+      rw [encConstraint, eq_some_getD (findIdx?_eq_isSome (α := GLawfulProtocolRule Sig) hc)]
+      rfl
+  | node s n =>
+      rw [encConstraint, eq_some_getD (findIdx?_eq_isSome (α := GLawfulProtocolRule Sig) hc),
+        eq_some_getD (encPatList_isSome Sig n.inst)]
+      rfl
+  | _ => simp [encConstraint, encPat_eq_some]
+
+/-- **A context encodes**, where the tables have every symbol and the rule of each of its loose
+steps and nodes is the registry's. -/
+theorem encodeCtx_isSome {ctx : Ctx Sig} (hc : ∀ c ∈ ctx, c.RuleIn registry) :
+    (encodeCtx registry ctx).isSome = true :=
+  mapM_isSome ctx fun c h => encConstraint_isSome ht (hc c h)
+
+end Tables
+
+mutual
+/-- **A plan with explicit leaves encodes**, where the tables have every symbol. -/
+theorem encodeLeafPlan_isSome {registry : GRuleRegistry Sig} (ht : TablesComplete registry) :
+    (lp : LeafPlan Sig) → (encodeLeafPlan registry lp).isSome = true
+  | .leaf _ => rfl
+  | .reduce r cases => by
+      rw [encodeLeafPlan, eq_some_getD (encRed_isSome ht r),
+        eq_some_getD (encodeLeafPlanList_isSome ht cases)]
+      rfl
+/-- Companion of `encodeLeafPlan_isSome`. -/
+theorem encodeLeafPlanList_isSome {registry : GRuleRegistry Sig} (ht : TablesComplete registry) :
+    (lps : List (LeafPlan Sig)) → (encodeLeafPlanList registry lps).isSome = true
+  | [] => rfl
+  | lp :: lps => by
+      rw [encodeLeafPlanList, eq_some_getD (encodeLeafPlan_isSome ht lp),
+        eq_some_getD (encodeLeafPlanList_isSome ht lps)]
+      rfl
+end
+
 
 end Tamalean.Core.Refutation.Checker
