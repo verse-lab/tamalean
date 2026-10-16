@@ -2,6 +2,7 @@ import Tamalean.Engine.Search.SolvedForm
 import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+import Tamalean.Core.Search.Invariant.Unifiers
 
 /-!
 # The redundancy criteria on a witness: soundness
@@ -33,6 +34,17 @@ five checks as hypotheses.  That the construction's result passes them on a leaf
 check accepts is not proved here: `SearchReachable.attack_of_solved`
 (`Tamalean/Core/Search/Completeness.lean`) composes this with each check of the trace built from
 a solved leaf as a hypothesis of its own (`ConstructionGaps`).
+
+**What the construction reads of a leaf's edges and actions.**  The construction reads a leaf
+after its definitions (`SolvedForm.View.res`, `resFact`, `resAct`).  The invariant of reached
+contexts says that every edge joins two facts, and every node's actions are observed at its
+slot, under every solution of the leaf's equations (`EdgesUnified`, `ActionsUnified`,
+`Invariant/Unified.lean`).  At a leaf that passes the solved check's condition on equations, the
+resolution by the definitions is such a solution (`SolvedForm.unifies_resolve`), so the two facts
+of every edge, and every action and its observation, have one value after the definitions, under
+every valuation of what the definitions leave open (`SolvedForm.edgesJoin_of_edgesUnified`,
+`SolvedForm.actionsObserved_of_actionsUnified`).  These are the forms the proof of the
+construction (`ConstructionGaps.steps`) is to use.
 -/
 
 namespace Tamalean.Core.Witness
@@ -289,3 +301,129 @@ theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
 end Realized
 
 end Tamalean.Core
+
+namespace Tamalean.Core.Refutation.SolvedForm
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Search
+
+variable {Sig : GProtocolSignature}
+
+/-! ## What the construction reads of a solved leaf's edges and actions -/
+
+/-- The first of the tests is none when every one is. -/
+theorem firstOf_cons_eq_none {α : Type} {t : Unit → Option α} {ts : List (Unit → Option α)} :
+    firstOf (t :: ts) = none ↔ t () = none ∧ firstOf ts = none := by
+  simp only [firstOf]
+  split <;> simp_all
+
+/-- An action after definitions is the action under the one substitution the resolution is
+(`resolveN_eq_subst`). -/
+theorem resolveAct_eq_subst (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat)
+    (A : GActionPattern Sig) :
+    resolveAct defs k A = A.subst fun m => resolveN defs k (.metaVar m) := by
+  cases A <;> simp only [resolveAct, GActionPattern.subst, ← resolveN_eq_subst]
+
+/-- **A leaf that passes the solved check passes its condition on equations**, the first of its
+tests, with the certificate the leaf's path gives. -/
+theorem equationFailure_of_leafFailure {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
+    (h : leafFailure registry refs D lemmas l = .ok none) :
+    ∃ cert, certificate registry refs l = .ok cert ∧
+      equationFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
+        (readCtx l.ctx) = none := by
+  unfold leafFailure at h
+  cases hc : certificate registry refs l with
+  | error e => simp [hc, Except.map] at h
+  | ok cert =>
+      simp only [hc, Except.map, Except.ok.injEq] at h
+      simp only [firstFailure, firstOf_cons_eq_none] at h
+      exact ⟨cert, rfl, h.1⟩
+
+/-- **Every positive equation of a leaf that passes the condition on equations has its sides
+equated after the definitions** (`Search.equated`), as the condition tests them. -/
+theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    (h : equationFailure registry v ctx = none) {a b : Sig.GTermPattern}
+    (hab : Constraint.formula (.atom true (.mEq a b)) ∈ ctx) :
+    equated registry v.defs (v.defs.length + 1) a b = true := by
+  unfold equationFailure at h
+  simp only [Option.map_eq_none_iff, List.findSome?_eq_none_iff] at h
+  have := h _ hab
+  simp only at this
+  split at this
+  · assumption
+  · cases this
+
+/-- **At a leaf that passes the condition on equations, the resolution solves the equations**:
+under every valuation `θ`, resolving by the leaf's definitions first (`View.res`) gives the two
+sides of every positive equation of the leaf one value.  The condition equates them after the
+definitions: as one pattern, or, where the carrier compares open terms, as equal open terms,
+which over a structural carrier and without destructors have one value
+(`eval_eq_of_openEq`). -/
+theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor ctx)
+    (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
+    (θ : Sig.TermValuation) :
+    Unifies (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) ctx := by
+  intro a b hab
+  have hco := hnd _ hab
+  simp only [Constraint.constructorOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
+    TraceFormula.constructorOnly, Bool.and_eq_true] at hco
+  have heq := equated_of_equationFailure h (mem_expand_of_mem_atom hab)
+  have hres : ∀ p : Sig.GTermPattern,
+      p.eval (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) =
+        ((View.of registry (readCtx ctx) cert).res p).eval θ := fun p => by
+    simp only [View.res]
+    rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
+  rw [hres, hres]
+  simp only [equated, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at heq
+  rcases heq with heq | ⟨-, heq⟩
+  · simp only [View.res]
+    rw [heq]
+  · have hnd' : NoDestructor (readCtx ctx) := hnd.expand
+    exact eval_eq_of_openEq hT (hnd'.resolveN registry.theory _ hco.1)
+      (hnd'.resolveN registry.theory _ hco.2) heq θ
+
+/-- **At a leaf that passes the condition on equations, every edge joins two facts of one value
+after the definitions**, under every valuation of what the definitions leave open, as the
+construction reads them (`View.resFact`): the resolution solves the leaf's equations
+(`unifies_resolve`), and every solution makes the two facts of an edge one (`EdgesUnified`, a
+conjunct of the invariant of reached contexts). -/
+theorem edgesJoin_of_edgesUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
+    (hnd : NoDestructor ctx)
+    (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
+    (hu : EdgesUnified ctx) :
+    ∀ s k t l, Constraint.edge s k t l ∈ ctx →
+      ∃ n n' F G, Constraint.node s n ∈ ctx ∧ Constraint.node t n' ∈ ctx ∧
+        n.conclusion? k = some F ∧ n'.premise? l = some G ∧
+        ∀ θ, ((View.of registry (readCtx ctx) cert).resFact F).eval θ =
+          ((View.of registry (readCtx ctx) cert).resFact G).eval θ := by
+  intro s k t l he
+  obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ := hu s k t l he
+  refine ⟨n, n', F, G, hn, hn', hF, hG, fun θ => ?_⟩
+  simp only [View.resFact, resolveFact, GFactPattern.eval_subst]
+  exact hFG _ (unifies_resolve hT hnd h θ)
+
+/-- **At a leaf that passes the condition on equations, every node's action is observed at its
+slot as an action of one value after the definitions**, under every valuation of what the
+definitions leave open, as the construction reads them (`View.resAct`): the resolution solves
+the leaf's equations (`unifies_resolve`), and every solution makes a node's action one with its
+observation (`ActionsUnified`, a conjunct of the invariant of reached contexts). -/
+theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
+    (hnd : NoDestructor ctx)
+    (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
+    (hu : ActionsUnified ctx) :
+    ∀ s n, Constraint.node s n ∈ ctx → ∀ A ∈ n.actions,
+      ∃ B, Constraint.observed B s ∈ ctx ∧
+        ∀ θ, ((View.of registry (readCtx ctx) cert).resAct A).eval θ =
+          ((View.of registry (readCtx ctx) cert).resAct B).eval θ := by
+  intro s n hn A hA
+  obtain ⟨B, hB, hAB⟩ := hu s n hn A hA
+  refine ⟨B, hB, fun θ => ?_⟩
+  simp only [View.resAct, resolveAct_eq_subst, GActionPattern.eval_subst]
+  exact hAB _ (unifies_resolve hT hnd h θ)
+
+end Tamalean.Core.Refutation.SolvedForm

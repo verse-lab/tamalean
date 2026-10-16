@@ -65,6 +65,8 @@ import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardSim
 import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.Completeness
