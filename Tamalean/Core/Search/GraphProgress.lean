@@ -21,6 +21,9 @@ the earlier ones passed.
 * **A negated equation whose sides the check finds `equated`** is closed by `openContra`, which
   compares them after the same definitions, where the carrier has the open comparison
   (`leafFailure_ne_disequation`).
+* **A constraint at a step that none of its class's instances has** is a constraint of the leaf
+  itself, not of a node's record (`mem_of_notOfStep`): a premise, a conclusion or a fact in the
+  state that a node records is one of its own instance's, a step of its slot's class.
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -892,5 +895,163 @@ theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
     simp [ho]
   rw [hopen] at this
   cases this
+
+/-! ## A constraint at a step that none of its class's instances has -/
+
+/-- A constraint at a step that none of its class's instances has is reported by the condition
+on the steps' instances. -/
+theorem instanceFailure_of_notOfStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {c : Constraint Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.graph (.notOfStep c))) :
+    instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+      (cert.withNodes ctx) = some (.graph (.notOfStep c)) := by
+  rcases firstFailure_eq_some h with h | ⟨-, h | ⟨-, h | ⟨-, h | ⟨-, h | ⟨-, h | h⟩⟩⟩⟩⟩
+  · obtain ⟨_, h⟩ := equationFailure_eq_some h; cases h
+  · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
+  · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
+  · exact h
+  · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
+  · obtain ⟨_, h⟩ := actionFailure_eq_some h; cases h
+  · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+
+/-- **A node's instance is a step of its slot's class**, in the view the check reads. -/
+theorem mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+    {u : TimeMetaId} {N : Checker.Node Sig} (hN : Constraint.node u N ∈ X) :
+    (N.rule, (⟨u, N.rule, paramPatterns N.rule N.σ⟩ : Node Sig)) ∈
+      (View.of registry (readCtx X) (cert.withNodes X)).stepsAt u := by
+  have hs := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
+    (mem_withNodes_of_node (cert := cert) hN)
+  simp only [View.stepsAt, List.mem_filterMap]
+  exact ⟨_, hs, by simp [View.rep, View.of]⟩
+
+/-- **A slot with a node has a step** in the view the check reads. -/
+theorem stepAt_isSome_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig}
+    (hN : Constraint.node u N ∈ X) :
+    ((View.of registry (readCtx X) (cert.withNodes X)).stepAt u).isSome = true := by
+  have hs := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
+    (mem_withNodes_of_node (cert := cert) hN)
+  simp only [View.stepAt, Option.isSome_map, List.find?_isSome]
+  exact ⟨_, hs, by simp [View.rep, View.of]⟩
+
+/-- A premise of a node's rule, under the node's substitution, is one of the premises of the
+node's instance the check reads. -/
+theorem premises_contains_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig} {P : GFactPattern Sig}
+    (hP : P ∈ N.rule.rule.premises) :
+    ((View.of registry (readCtx X) (cert.withNodes X)).premises N.rule
+      ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains
+        ((View.of registry (readCtx X) (cert.withNodes X)).resFact (P.subst N.σ)) = true := by
+  rw [List.contains_iff_mem]
+  refine List.mem_map.mpr ⟨P, hP, ?_⟩
+  rw [GFactPattern.subst_congr P fun m hm =>
+    inst_of_paramPatterns (Node.mem_params_of_premise (n := N) hP m hm)]
+
+/-- A conclusion of a node's rule, under the node's substitution, is one of the conclusions of
+the node's instance the check reads. -/
+theorem conclusions_contains_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig} {P : GFactPattern Sig}
+    (hP : P ∈ N.rule.rule.conclusions) :
+    ((View.of registry (readCtx X) (cert.withNodes X)).conclusions N.rule
+      ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains
+        ((View.of registry (readCtx X) (cert.withNodes X)).resFact (P.subst N.σ)) = true := by
+  rw [List.contains_iff_mem]
+  refine List.mem_map.mpr ⟨P, hP, ?_⟩
+  rw [GFactPattern.subst_congr P fun m hm =>
+    inst_of_paramPatterns (Node.mem_params_of_conclusion (n := N) hP m hm)]
+
+/-- **A constraint at a step that none of its class's instances has is one of the leaf itself**,
+not of a node's record: a premise, a conclusion or a fact in the state that a node records is
+one of its own instance's, which is a step of its slot's class (`mem_stepsAt_of_node`). -/
+theorem mem_of_notOfStep {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {c : Constraint Sig}
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
+    c ∈ l.ctx := by
+  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+  have hi := instanceFailure_of_notOfStep hff
+  unfold instanceFailure at hi
+  rcases orElse_eq_some_cases hi with h | ⟨-, h⟩
+  swap
+  · -- the side conditions of a step report a sort
+    obtain ⟨⟨_, R, n⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨c', -, hc'⟩ := List.exists_of_findSome?_eq_some h
+    dsimp only at hc'
+    split at hc' <;> cases hc'
+  obtain ⟨d, hd, hdv⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hdv
+  have hdc : c = d := by
+    split at hdv <;> (repeat' split at hdv) <;> first
+      | (cases hdv; done)
+      | (cases hdv; rfl)
+  subst hdc
+  rcases Ctx.mem_expand hd with hd' | ⟨u, N, hN, hrec⟩ | ⟨s, k, t, i, -, rfl⟩
+  · exact hd'
+  · exfalso
+    have hstep := mem_stepsAt_of_node (registry := registry) (cert := cert) hN
+    obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp
+      (stepAt_isSome_of_node (registry := registry) (cert := cert) hN)
+    simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map]
+      at hrec
+    rcases hrec with rfl | ⟨F, hF, hFd⟩ | ⟨F, hF, rfl⟩
+    · cases hdv
+    · obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hF
+      have hpre := premises_contains_of_node (registry := registry) (X := l.ctx) (cert := cert)
+        (u := u) hP
+      unfold Node.recordPremise at hFd
+      split at hFd
+      · rename_i t heq
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hFd
+        rcases hFd with rfl | rfl
+        · dsimp only at hdv
+          rw [hst] at hdv
+          dsimp only at hdv
+          split at hdv
+          · cases hdv
+          · rename_i hno
+            refine hno (List.any_eq_true.mpr ⟨_, hstep, ?_⟩)
+            dsimp only
+            rw [← heq]
+            exact hpre
+        · dsimp only at hdv
+          split at hdv
+          · cases hdv
+          · rename_i hno
+            refine hno (List.any_eq_true.mpr ⟨_, hstep, ?_⟩)
+            dsimp only
+            rw [← heq]
+            exact hpre
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hFd
+        rcases hFd with rfl | rfl
+        · dsimp only at hdv
+          rw [hst] at hdv
+          dsimp only at hdv
+          split at hdv
+          · cases hdv
+          · rename_i hno
+            exact hno (List.any_eq_true.mpr ⟨_, hstep, hpre⟩)
+        · dsimp only at hdv
+          split at hdv
+          · cases hdv
+          · rename_i hno
+            exact hno (List.any_eq_true.mpr ⟨_, hstep, hpre⟩)
+    · have hF' : F ∈ N.conclusions := by
+        unfold Node.recordedConclusions at hF
+        split at hF
+        · cases hF
+        · exact hF
+      obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hF'
+      have hcon := conclusions_contains_of_node (registry := registry) (X := l.ctx) (cert := cert)
+        (u := u) hP
+      dsimp only at hdv
+      rw [hst] at hdv
+      split at hdv
+      · cases hdv
+      · split at hdv
+        · cases hdv
+        · rename_i hno
+          exact hno (List.any_eq_true.mpr ⟨_, hstep, hcon⟩)
+  · cases hdv
 
 end Tamalean.Core.Refutation.SolvedForm

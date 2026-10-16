@@ -2554,8 +2554,10 @@ does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
 `Tamalean/Core/Search/GraphProgress.lean`); under the open comparison
 (`GTheory.openSubst`), a negated equation the check finds `equated` is proved
-closed by `openContra` (`leafFailure_ne_disequation`). The rows below say
-what is left. No model in the scope is known where any of them fails.
+closed by `openContra` (`leafFailure_ne_disequation`); and a constraint the
+check finds at no step's instance is proved to be one of the leaf itself, not
+of a node's record (`mem_of_notOfStep`). The rows below say what is left. No
+model in the scope is known where any of them fails.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2563,7 +2565,7 @@ what is left. No model in the scope is known where any of them fails.
 | `disequation` | never, under a carrier without the open comparison: no closer reads a negated equation after the definitions |
 | `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
-| `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
+| `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path |
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |

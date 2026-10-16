@@ -282,6 +282,12 @@ info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation' depends o
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
