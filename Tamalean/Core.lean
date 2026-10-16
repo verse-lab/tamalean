@@ -74,6 +74,8 @@ import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Search.Invariant.Unified
+import Tamalean.Core.Search.Invariant.EvalGuardSim
+import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
@@ -144,6 +146,7 @@ import Tamalean.Core.Proof.Invariants.KeyedOriginSound
 import Tamalean.Core.Normalized.TraceReplay
 import Tamalean.Core.Normalized.UnionDeconstruction
 import Tamalean.Core.Normalized.TraceEvalSound
+import Tamalean.Core.Normalized.TraceEvalDecided
 import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.NonRedundant.TraceSurgery
 import Tamalean.Core.Normalized.WellFormed
