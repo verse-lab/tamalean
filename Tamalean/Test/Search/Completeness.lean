@@ -478,6 +478,18 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_une
 #guard_msgs in
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplained
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.providersB_providersD' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.providersB_providersD
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providersB' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.providersB
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK

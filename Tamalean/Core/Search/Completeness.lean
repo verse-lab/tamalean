@@ -5,6 +5,7 @@ import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
@@ -118,8 +119,12 @@ step or, without one, at a step that logs the class's actions and concludes what
 (`SolvedForm.Group.placedB`, carried by its state), it reads a solved leaf as the check does
 (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on equations and
 sorts, classes and instances, the steps' instances and observed actions relate the leaf's
-patterns to that step's values.  That every leaf the search reaches is a context the checker
-reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the invariant covers it.
+patterns to that step's values.  That the realization's providers are a provider assignment of
+the trace where some assignment names the providers of the leaf's edges
+(`BuiltFromSolved.providersB`, from `ProvidersSound.lean`): the greedy choice the construction
+makes after the edges keeps an assignment it can be completed to.  That every leaf the search
+reaches is a context the checker reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so
+that the invariant covers it.
 In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
 at one class whose parameters are not `equated` have a move, the eager `nodeEq`; a negated
 equation whose sides the check finds `equated`, and a negated action that its slot's class logs,
@@ -841,26 +846,119 @@ theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
       (hplaced _ hm rfl u (by simp [Constraint.timeMetas]))
   exact h.edge_facts hu he (hp s n hn) (hp t n' hn')
 
-/-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀`
-with the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds
-from a solved leaf, on that trace: two of the five checks `Builtin.realized_of_realizesB`
-composes (the construction keeps the other three by design, an invariant of its state: the trace
-replays, generates each fresh name once and meets the built-in criteria, from any leaf,
-`SolvedForm.sound_of_buildRealized`), and the realization's split by the kind of constraint.
-The realization at the leaf's steps, observed actions and sort conditions is proved where their
-slots have time points (`BuiltFromSolved.holdsB`), and so is that an edge's two facts are one
-there (`BuiltFromSolved.edge_facts`), so what is left of it is that they have them (`placed`),
-the other formulas (`formulas`), the facts in a state at a class without a node (`states`), the
-order and the provider of an edge (`edges`), and the chains (`chains`).  Each is a gap, to be
-proved and removed. -/
+/-- **The realization's providers are a provider assignment of the built trace**
+(`providersB`), where the slots of the leaf's nodes have time points and some provider
+assignment names the providers of the leaf's edges at them: the construction takes the leaf's
+edges for the premises they go into, each a premise of the trace
+(`BuiltFromSolved.edge_facts`), and chooses greedily for the other premises, which succeeds
+where an assignment names the edges' providers (`SolvedForm.providersB_providersD`). -/
+theorem BuiltFromSolved.providersB {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
+    (hplaced : ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
+      t ∈ rz.times.map Prod.fst)
+    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
+      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
+        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)) :
+    Core.providersB (traceOfD registry w) rz.π = true := by
+  obtain ⟨π₀, hπ₀, hfix⟩ := hedge
+  obtain ⟨cert, gs, st, -, hw, hrz⟩ := hB.solvedBuilt hT
+  -- the realization's providers are the greedy choice, from the leaf's edges at their time points
+  have hπ : rz.π = SolvedForm.lookup (providersD registry w (l.ctx.filterMap fun c => match c with
+      | .edge src k tgt i =>
+          match (rz.times.find? (·.1 == src)).map (·.2),
+              (rz.times.find? (·.1 == tgt)).map (·.2) with
+          | some a, some b => some ((b, i), (a, k))
+          | _, _ => none
+      | _ => none)) := by
+    subst hrz hw
+    rfl
+  rw [hπ]
+  refine providersB_providersD hπ₀ fun e he => ?_
+  obtain ⟨c, hc, hce⟩ := List.mem_filterMap.mp he
+  cases c with
+  | edge src k tgt i =>
+      simp only at hce
+      cases hs : (rz.times.find? (·.1 == src)).map (·.2) with
+      | none => simp [hs] at hce
+      | some a =>
+          cases ht : (rz.times.find? (·.1 == tgt)).map (·.2) with
+          | none => simp [hs, ht] at hce
+          | some b =>
+              simp only [hs, ht, Option.some.injEq] at hce
+              subst hce
+              -- the slots have these time points
+              obtain ⟨⟨src', a'⟩, hfs, rfl⟩ := Option.map_eq_some_iff.mp hs
+              obtain ⟨⟨tgt', b'⟩, hft, rfl⟩ := Option.map_eq_some_iff.mp ht
+              have hsrc : src' = src := by simpa using List.find?_some hfs
+              have htgt : tgt' = tgt := by simpa using List.find?_some hft
+              subst hsrc htgt
+              have hivs : rz.iv src' = a' := by simp [Realization.iv, hfs]
+              have hivt : rz.iv tgt' = b' := by simp [Realization.iv, hft]
+              refine ⟨?_, ?_⟩
+              · have := hfix src' k tgt' i hc
+                  (List.mem_map.mpr ⟨_, List.mem_of_find?_eq_some hfs, rfl⟩)
+                  (List.mem_map.mpr ⟨_, List.mem_of_find?_eq_some hft, rfl⟩)
+                rw [hivs, hivt] at this
+                exact this
+              · -- the edge goes into a premise of the trace
+                have hef := hB.edge_facts hT hplaced hc
+                rw [hivs, hivt] at hef
+                unfold stepB at hef
+                cases hi₁ : (instances registry w)[a']? with
+                | none => simp [hi₁] at hef
+                | some p₁ =>
+                    simp only [hi₁] at hef
+                    cases hi₂ : (instances registry w)[b']? with
+                    | none => simp [hi₂] at hef
+                    | some p₂ =>
+                        simp only [hi₂] at hef
+                        cases hp : (premisesOf registry.theory p₂.1 p₂.2)[i]? with
+                        | none =>
+                            simp only [hp] at hef
+                            split at hef <;> simp_all
+                        | some g =>
+                            refine ⟨g, ?_⟩
+                            simp only [GDetailedTrace.premise?, traceOfD, GRuleRegistry.traceOf,
+                              List.getElem?_map, hi₂, Option.map_some, Option.bind_some,
+                              GStep.premise?, GRuleRegistry.stepOf]
+                            simpa [premisesOf] using hp
+  | _ => simp at hce
+
+/-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀` with
+the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds from a
+solved leaf, on that trace.  The construction keeps three of the five checks
+`Builtin.realized_of_realizesB` composes by design, from any leaf: the trace replays, generates each
+fresh name once and meets the built-in criteria (`SolvedForm.sound_of_buildRealized`).  The
+realization's providers are a provider assignment where some assignment names the leaf's edges'
+providers (`BuiltFromSolved.providersB`).  The realization at the leaf's steps, observed actions and
+sort conditions is proved where their slots have time points (`BuiltFromSolved.holdsB`), so is that
+an edge's two facts are one there (`BuiltFromSolved.edge_facts`).  So what is left of it is that
+the leaf's edges name an assignment's providers (`edgeProviders`), that the slots have time points
+(`placed`), the other formulas (`formulas`), the facts in a state at a class without a node
+(`states`), the order and the provider of an edge (`edges`), and the chains (`chains`).  Each is a
+gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
-  built trace** (`providersB`).  The construction picks them greedily (`SolvedForm.providersD`),
-  the leaf's edges first.  No model is known where it fails.  Discharged by a proof that the
-  greedy choice succeeds where the replay does. -/
-  providers : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    providersB (traceOfD registry w) rz.π = true
+  /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
+  the built trace**, at the time points the realization gives their slots: some provider
+  assignment `π₀` of the trace (`Providers`) gives premise `i` of the step at an edge's target
+  conclusion `k` of the step at its source.  The construction takes the leaf's edges for the
+  premises they go into and chooses greedily for the others (`SolvedForm.providersD`), which
+  succeeds wherever an assignment names the edges' providers (proved:
+  `SolvedForm.providersB_providersD`, so the realization's providers are a provider assignment,
+  `BuiltFromSolved.providersB`), and need not otherwise: an edge into a later premise may take
+  the only linear conclusion an earlier premise has, whatever the replay consumed.  What is left
+  is that the replay consumes along the leaf's edges: they go forward between facts that are one
+  (that the facts are one is proved, `BuiltFromSolved.edge_facts`), a linear conclusion into one
+  premise, and the other premises keep providers.  No model is known where it fails.
+  Discharged with `edges`, by a proof that the layout and the replay follow the leaf's edges. -/
+  edgeProviders : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    ∃ π₀, Providers (traceOfD registry w) π₀ ∧
+      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
+        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)
   /-- TODO (completeness gap): **the built trace realizes the leaf's formulas other than its
   observed actions** under the realization (an observed action holds where its slot has a time
   point, `placed`: `BuiltFromSolved.holdsB`): the witness evaluator decides each and finds it
@@ -1027,7 +1125,8 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hreal := hB.realizesB S.model.theory.1 S.model.theory.2.1 cons
   obtain ⟨dt, hv, -, hr⟩ := Witness.realized_of_realizesB (R := RedundancyCriteria.none)
-    hreplay hfresh trivial (cons.providers l w rz hB) hreal
+    hreplay hfresh trivial (hB.providersB S.model.theory.1 (cons.placed l w rz hB)
+      (cons.edgeProviders l w rz hB)) hreal
   refine ⟨w, rz, hb, hbr, ?_, dt, hv, hr⟩
   simp [check, hreplay, hfresh, eval.violates l w rz hB]
 
@@ -1077,7 +1176,8 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hreal := hB.realizesB S.model.theory.1 S.model.theory.2.1 cons
   refine ⟨w, rz, hb, hbr, ?_, Builtin.realized_of_realizesB hc.transparent hc.kuUnique
     hc.kdUnique (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hreplay hfresh hn
-    (cons.providers l w rz hB) hreal⟩
+    (hB.providersB S.model.theory.1 (cons.placed l w rz hB) (cons.edgeProviders l w rz hB))
+    hreal⟩
   simp [check, hreplay, hfresh, eval.violates l w rz hB, hn]
 
 /-- **The lemma is false over the traces any criteria keep, where the bridge applies**, at a
