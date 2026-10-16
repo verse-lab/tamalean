@@ -353,6 +353,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.decidedFormulas' depends on axiom
 #print axioms Reached.decidedFormulas
 
 /--
+info: 'Tamalean.Core.Refutation.Search.Reached.holds_seed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.holds_seed
+
+/--
 info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -515,6 +521,12 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_equation' depends 
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.holdsB_equation
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.violates' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.violates
 
 /-! ## MinimalPSK is in the scope -/
 

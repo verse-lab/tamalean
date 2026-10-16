@@ -2550,11 +2550,13 @@ patterns: the concrete `h(a)` and the application of `h` to the concrete `a` are
 one value, which a rewriting into a term of the same value turns one into the
 other. Every conjunct is proved, at every context the checker reaches
 (`Reached.invariant`), and at the leaves of a source table of the scope, which
-are such contexts. One more fact is proved over `Reached` the same way:
+are such contexts. Two more facts are proved over `Reached` the same way:
 every formula is one the witness evaluator decides, or a statement that no step
 lies between two slots (`Reached.decidedFormulas`: the openings, instances and
 substitutions keep what the evaluator reads of a quantifier, its guards' positions
-and the variables of their other sides).
+and the variables of their other sides), and a realization of a reached context
+realizes the seed (`Reached.holds_seed`: every case puts constraints in front of
+its context, or says what it says).
 
 **The construction** (`SolvedForm.lean`) carries an invariant of its state with
 its proof (`SolvedForm.Built.Sound`): the trace it builds, from any leaf,
@@ -2590,7 +2592,7 @@ for the last row):
 | `states` | the leaf's facts in a state at a class without a node hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
 | `edges` | every edge of the leaf goes forward on it, and its source is the provider the realization names for its premise (that its two facts are one is proved) | no model known |
 | `chains` | the leaf's chains hold on it: a path of deconstruction steps | no model known |
-| `violates` | the witness evaluator finds the lemma's negation true on it | no model in the scope known; outside it, as `formulas` |
+| `seedNegation` | a trace that realizes the seed satisfies the lemma's negation, as the witness evaluator finds: the statements do not relate the seed to the lemma, which the tactic builds it from (that the built trace realizes the seed, as it realizes the leaf, is proved, `Reached.holds_seed`, and so that it passes the check, `BuiltFromSolved.violates`) | no model in the scope known; outside it, as `formulasHold` |
 
 An open leaf that fails the solved check, by the group of its failure
 (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
