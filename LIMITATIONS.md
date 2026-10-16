@@ -2389,11 +2389,16 @@ context without destructors (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`), symbol tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
-being their rules' symbols), and a source table whose leaves keep the invariant:
-they record every step as a node, apply no destructor, have no normal-form
-condition, have their nodes of rules of the registry and their side conditions
-recorded and their universals decided, and its goals have no sort condition
-(`TableScope`). The seed
+being their rules' symbols), and a source table of checked plans: each entry's
+leaves are the plan checker's on its plan from its goal, with no sources and
+criteria data without a table (the first part of the certificate
+`source_table` emits), its goal is as a seed is (no constraint but formulas, no
+destructor, its universals decided), and its plan's data apply no destructor
+(`TableScope`). The entries' leaves are then contexts the checker reaches from
+their goals, at which the invariant below holds, as a case of the table needs.
+No table `source_table` emits is in the scope: each has the entry of a fresh
+name, whose goal sorts it fresh, and a case leaves that sort condition out where
+the using context has it only as a step that consumes `Fr` of the name. The seed
 (`SeedScope`): it records every step as a node, has no constraint but formulas
 (`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`

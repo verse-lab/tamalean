@@ -1016,6 +1016,19 @@ theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEviden
 
 /-! ## The contexts the checker reaches -/
 
+/-- **Every node of a context the checker reaches has its side conditions recorded in it**
+(`SelfSided`, the form the induction carries), with the conditions of `Reached.sidesRecorded`. -/
+theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) (hsrc : DestructorFreeSources refs)
+    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (ht : TableSidesRecorded D.table)
+    (h : Reached registry refs D ctx₀ ctx) : SelfSided ctx := by
+  induction h with
+  | seed => exact hseed
+  | step _ _ _ hcs hc ih =>
+      exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec D ht ih hcs _ hc
+
 /-- **Every node of a context the checker reaches has its side conditions recorded**, on a
 registry whose side conditions are on variables, over a carrier without a table of variants and
 without a group, with sources whose rules are the registry's and that record their steps, from
@@ -1027,12 +1040,8 @@ theorem Reached.sidesRecorded {registry : GRuleRegistry Sig} [RegistryEvidence r
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : DestructorFreeSources refs)
     (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (ht : TableSidesRecorded D.table)
-    (h : Reached registry refs D ctx₀ ctx) : SidesRecorded ctx := by
-  suffices SelfSided ctx from this.sidesRecorded
-  induction h with
-  | seed => exact hseed
-  | step _ _ _ hcs hc ih =>
-      exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec D ht ih hcs _ hc
+    (h : Reached registry refs D ctx₀ ctx) : SidesRecorded ctx :=
+  (h.selfSided hsv hv hg hsrc hrec hseed ht).sidesRecorded
 
 /-- The scope's test on a seed, that it has no constraint but formulas, gives `SelfSided`. -/
 theorem selfSided_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :

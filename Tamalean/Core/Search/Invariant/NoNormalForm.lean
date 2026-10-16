@@ -811,6 +811,19 @@ theorem checkReductionFromR_noIrreducible (registry : GRuleRegistry Sig)
 
 /-! ## The contexts the checker reaches -/
 
+/-- **No constraint of a context the checker reaches is a normal-form condition**
+(`NoIrreducible`, the form the induction carries), over a carrier without a table of variants,
+from a seed without one and a source table whose leaves have none. -/
+theorem Reached.noIrreducible {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hseed : NoIrreducible ctx₀) (ht : TableNoNormalForm D.table)
+    (hv : registry.theory.variants = []) (h : Reached registry refs D ctx₀ ctx) :
+    NoIrreducible ctx := by
+  induction h with
+  | seed => exact hseed
+  | step _ _ _ hcs hc ih =>
+      exact checkReductionFromR_noIrreducible registry hv refs D ht ih hcs _ hc
+
 /-- **No context the checker reaches has a normal-form condition**, over a carrier without a
 table of variants, from a seed without one and a source table whose leaves have none.  Every
 case of a checked reduction keeps a context without one (`checkReductionFromR_noIrreducible`). -/
@@ -818,11 +831,7 @@ theorem Reached.noNormalForm {registry : GRuleRegistry Sig} [RegistryEvidence re
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hseed : NoIrreducible ctx₀) (ht : TableNoNormalForm D.table)
     (h : Reached registry refs D ctx₀ ctx) (hv : registry.theory.variants = []) :
-    NoNormalFormCondition ctx := by
-  suffices NoIrreducible ctx from this.noNormalFormCondition
-  induction h with
-  | seed => exact hseed
-  | step _ _ _ hcs hc ih =>
-      exact checkReductionFromR_noIrreducible registry hv refs D ht ih hcs _ hc
+    NoNormalFormCondition ctx :=
+  (h.noIrreducible hseed ht hv).noNormalFormCondition
 
 end Tamalean.Core.Refutation.Search

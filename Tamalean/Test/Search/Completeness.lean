@@ -152,6 +152,12 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axio
 #guard_msgs in
 #print axioms leafFailure_ne_reducible
 
+/--
+info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms TableScope.reached
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -182,8 +188,7 @@ example :
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
-  table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
-    (fun _ h => nomatch h), (fun _ h => nomatch h), fun _ h => nomatch h⟩
+  table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
 
 end MinimalPSK

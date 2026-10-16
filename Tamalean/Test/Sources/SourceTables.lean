@@ -90,6 +90,27 @@ KU(~?0): 3 cases, 15 closed leaves
 example : sources.entry0.CheckedOn registry [] D criteria.NonRedundant := sources.entry0_checked
 example : ∀ e ∈ sources, e.CheckedOn registry [] D criteria.NonRedundant := sources.checked
 
+-- **The certificate gives what the completeness statements ask of a table** (`TableScope`): the
+-- plan checker's verdict on each entry's plan from its goal, with no sources and data without a
+-- table, so that the entry's leaves are contexts the checker reaches from its goal.  The entries
+-- of the two applications are of the scope (`SourceEntry.inScopeB`); that of a fresh name, whose
+-- goal sorts it fresh, is not.  The table without it is in the scope.
+example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaData S),
+    D'.table = [] ∧ @checkLeafPlan S registry E [] D' e.goal e.plan = some e.leafCtxs :=
+  fun e he => ⟨_, D, rfl, (sources.checked e he).checks⟩
+
+example : sources.map SourceEntry.inScopeB = [true, true, false] := by decide +kernel
+
+example : Search.TableScope registry [sources.entry0, sources.entry1] where
+  checked e he := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl
+    · exact ⟨_, D, rfl, (sources.checked _ List.mem_cons_self).checks⟩
+    · exact ⟨_, D, rfl, (sources.checked _ (List.mem_cons_of_mem _ List.mem_cons_self)).checks⟩
+  entries e he := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> decide +kernel
+
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest
 -- step of the context takes `Fr` of the query, although its goal occurs there.
 example : (sources.entry2.useAt? (.KU (mv 2)) ⟨1⟩).bind

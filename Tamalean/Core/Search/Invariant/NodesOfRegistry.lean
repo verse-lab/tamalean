@@ -906,6 +906,22 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
 
 /-! ## The contexts the checker reaches -/
 
+/-- **Every constraint of a context the checker reaches is a node of a rule of the registry or no
+node** (`NodesIn`, the form the induction carries), with the conditions of
+`Reached.nodesOfRegistry`. -/
+theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
+    (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs)
+    (hseed : NodesIn registry ctx₀) (ht : TableNodesOfRegistry registry D.table)
+    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
+    (h : Reached registry refs D ctx₀ ctx) : NodesIn registry ctx := by
+  induction h with
+  | seed => exact hseed
+  | step hr _ _ hcs hc ih =>
+      exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv refs
+        hsrc hrec D ht (hnd _ hr) ih hcs _ hc
+
 /-- **Every node of a context the checker reaches is of a rule of the registry**, from a seed
 whose nodes are and a source table whose leaves' nodes are, on a registry with the attacker's
 rules, over a carrier without a table of variants, with sources whose rules are the registry's
@@ -918,12 +934,7 @@ theorem Reached.nodesOfRegistry {registry : GRuleRegistry Sig} [RegistryEvidence
     (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs)
     (hseed : NodesIn registry ctx₀) (ht : TableNodesOfRegistry registry D.table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (h : Reached registry refs D ctx₀ ctx) : NodesOfRegistry registry ctx := by
-  suffices NodesIn registry ctx from this.nodesOfRegistry
-  induction h with
-  | seed => exact hseed
-  | step hr _ _ hcs hc ih =>
-      exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv refs
-        hsrc hrec D ht (hnd _ hr) ih hcs _ hc
+    (h : Reached registry refs D ctx₀ ctx) : NodesOfRegistry registry ctx :=
+  (h.nodesIn ha hv hsrc hrec hseed ht hnd).nodesOfRegistry
 
 end Tamalean.Core.Refutation.Search
