@@ -110,6 +110,9 @@ example : Search.TableScope registry [sources.entry0, sources.entry1] where
   entries e he := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl <;> decide +kernel
+  decided e he := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> exact ⟨by decide +kernel, by decide +kernel⟩
 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest
 -- step of the context takes `Fr` of the query, although its goal occurs there.
