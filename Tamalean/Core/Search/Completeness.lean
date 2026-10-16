@@ -7,6 +7,7 @@ import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -126,7 +127,12 @@ at a slot with a node of its own whose step logs it, are closed by `openContra`;
 the check finds at no step's instance is one of the leaf itself, not of a node's record.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, and the opening of a formula the leaf and its path have not opened where it
-progresses, are moves the search takes (`FormulaMoves.lean`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
+progresses, are moves the search takes (`FormulaMoves.lean`).
+In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
+generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
+search accepts is a move, and that an open chain has one unless the search withholds the
+chain's next step.
+And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
@@ -1307,17 +1313,29 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
 facts and formulas, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an occurrence no step supplies has a chase**: `solvePremise` at
-  a node's premise, or `producer`, `producerAt` (`producerMoves`, `producerAtMoves`); past
-  `chaseBound` the chase is deferred, not withheld.  What still withholds one: an occurrence is
-  chased once on a path (`producerAtMoves`), and two consumers of one linear fact, recorded
-  loosely, that one step concludes are not identified (`sharedSupplier`).  No model is known in
-  the scope where it fails.  Discharged by the chases' acceptance with progress, and an
-  identification of two consumers of one linear conclusion, as `edgeUnique` does for the
-  premises of nodes. -/
+  /-- TODO (completeness gap): **an occurrence no step supplies whose chase the search withholds
+  has a move** (`AttackerMoves.SupplyWithheld`).  Everywhere else the move is proved, on the
+  scope's structural carrier (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`): where the
+  path chased the fact, the chase of the occurrence (`producerAtMoves`, which reads the
+  occurrences the check reads); else the chase of the fact at the occurrence the search tracks
+  (`producerMoves`, or `lastResortMoves` for a last-resort schema; past `chaseBound` and
+  `lastResortBound` deferred, not withheld); each accepted with progress, its every case adding
+  a step or a fact at a new slot.  What is left: an occurrence chased once on a path, which the
+  search does not chase again (two consumers of one linear fact, recorded loosely, that one step
+  concludes are such a case: `sharedSupplier`), or one of a fact whose schema is a last resort,
+  which is not chased occurrence by occurrence; a fact the path did not chase that the search
+  does not track (`openPremises`: an edge solves its occurrences as the search reads them, or it
+  is a copy under the renaming the merges give), or whose last-resort schema no refinement
+  engages for; and a case of the fact's source refinement that adds equations alone
+  (`AttackerMoves.SourcesAddSlots`).  (An open position, which `solvePremise` reads at the first
+  node of its slot, is that node's at a leaf the leaf test leaves open: two rules at one slot
+  close it, `AttackerMoves.positionsAtHead_of_leafCloses`.)  No model is known in the scope where
+  it fails.  Discharged by an identification of two consumers of one linear conclusion, as
+  `edgeUnique` does for the premises of nodes, and proofs that the search tracks what the check
+  counts and that an exact source's case adds a step or a fact. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
-    HasMove registry refs D l
+    AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
   move**: the eager collision `freshUnique` (`collisionMoves`, before any other move), which the
   checker accepts when two slots consume `Fr n`.  (One step that takes a name twice is closed,
@@ -1361,27 +1379,57 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     (registry.theory.openSubst = true → ∀ N, Constraint.node s N ∉ l.ctx) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains has a move**.  The
-  checker accepts `producer` and `producerAt` on a `KD` in a state, whose cases by the rules are
-  a node of `irecv` or of a deconstruction rule, whose `KD` premise `solvePremise` solves by a
-  chain between positions; the search does not propose them, solves a `KD` only at a node's
-  premise (`rawAttackerMoves`), and does not chase one a recorded conclusion settles
-  (`kdConcludedIn`).  A source case with a `KD` ingredient leaves one: the derived sources' case
-  `coerce` of a `KU` has one (`DerivedSources.derivedAlternatives`).  Discharged by that chase
-  of a `KD` in a state. -/
+  /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains, whose chase the
+  search withholds, has a move** (`AttackerMoves.KDWithheld`).  Everywhere else the move is
+  proved (`AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD`): the chase by its source
+  refinement (`producerMoves`, or `lastResortMoves` for a last-resort schema), or, where none
+  engages, the solution of its open position by a chain (`rawAttackerMoves`); past the bounds
+  deferred; each accepted with progress.  What is left: a `KD` in a state at no open position of
+  a node that no source refinement abstracts: the checker accepts `producer` and `producerAt` on
+  it, whose cases by the rules are a node of `irecv` or of a deconstruction rule, whose `KD`
+  premise `solvePremise` solves by a chain, and the search does not propose them (a source case
+  with a `KD` ingredient leaves one: the derived sources' case `coerce` of a `KU` has one,
+  `DerivedSources.derivedAlternatives`); one of a last-resort schema no refinement engages for;
+  one a recorded conclusion settles as the search reads it (`kdConcludedIn`), or that the path
+  chased already, where the check finds no step or case that explains it; one the search does
+  not track (`openPremises`); one at a step of the certificate that the leaf does not place in a
+  state; and a source case of equations alone (`AttackerMoves.SourcesAddSlots`).  Discharged by
+  that chase of a `KD` in a state, and proofs that the search's readers of a `KD` agree with the
+  check's. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **a `KU` the leaf needs that nothing explains has a chase**:
-  `kuFact` for a logged one, `producer` or `producerAt` by the sources, by the rules
-  (`rawAttackerMoves`), and past `chaseBound` and `lastResortBound` deferred, not withheld.
-  What still withholds one: `rawChaseBound`, on the raw sources or a source table, and an
-  occurrence chased once on a path.  No model is known in the scope where it fails.  Discharged
-  by deferring past `rawChaseBound` too, and the chases' acceptance with progress. -/
-  unexplained : ∀ l F s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.attacker (.unexplained F s)))) →
-    (∀ t, F ≠ .KD t) → HasMove registry refs D l
+    AttackerMoves.KDWithheld registry refs l t s → HasMove registry refs D l
+  /-- TODO (completeness gap): **a `KU` the leaf needs that nothing explains, for which the
+  search withholds every move, has one** (`AttackerMoves.KUWithheld`).  The check reports
+  nothing else unexplained but a `KD` (`unexplainedKD`; proved:
+  `AttackerMoves.unexplained_KU_or_KD`).  Everywhere else the move is proved
+  (`AttackerMoves.acceptedMoves_ne_nil_of_unexplained`): where the leaf places the `KU`, or the
+  `In` it is needed for, in a state, its chase by its source refinement or its rules
+  (`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no refinement
+  engages for, by the rules (`rawAttackerMoves`), past `chaseBound` and `lastResortBound`
+  deferred; where it logs the `KU` at a slot without a step, its origin, the fact it comes from
+  (`kuFact`) or, where the criteria forbid deconstructing it, the rules (`solveAction`); where it
+  logs the `K` of a sending step there, its origin; each accepted with progress.  What is left
+  (`AttackerMoves.FactWithheld`, `AttackerMoves.KUOriginWithheld`,
+  `AttackerMoves.KOriginWithheld`): `rawChaseBound`, which withholds the chase of a `KU` by the
+  rules, past the other bounds too; a source table, whose entries the chase and the origin take
+  instead; a fact the path chased, or that the search does not track; a `KU` the criteria split
+  or merge away, whose arguments' `KU`, or the older logging, stand for it; an `In` a sending step
+  sent already; a last-resort schema no refinement engages for, or that leaves the `KU` as
+  trivial; a `KU` the search reads as trivial or concluded (a message variable nothing
+  constrains, a public name, an application the criteria split, a term a recorded conclusion
+  has) where the check does not; a source case of equations alone; a rule recorded at the slot
+  of a logged `KU` as the search reads
+  it, its fact taken already (`Memo.kuFacts`), and a registry with a rule that logs a `KU` it
+  does not conclude (`kuConcludedB`); and a `KU` at a premise of a step the certificate has and
+  the leaf does not place in a state.  No model is known in the scope where it fails.
+  Discharged by deferring past `rawChaseBound` too, and proofs that the search's readers of a
+  `KU` agree with the check's. -/
+  unexplained : ∀ l t s, OpenReachable registry refs D ctx₀ l →
+    leafFailure registry refs D lemmas l =
+      .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
+    AttackerMoves.KUWithheld registry refs D l t s → HasMove registry refs D l
   /-- TODO (completeness gap): **no fact of an open leaf is solved only by a source case without
   a derivation**: every case the certificate of a search leaf records is one of the sources'
   (`SolvedForm.annotatedBranches`), and every case of exact sources records one
@@ -1389,15 +1437,28 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   a proof that the certificate's explanations are the sources' cases. -/
   inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c))))
-  /-- TODO (completeness gap): **an open chain between positions has a move**: its next step
-  (`chainStep`, from `chainMoves`, first among the chases), which the checker accepts when the
-  nodes carry `KD` at the positions; `chainDepthBound` counts no rule of the scope, whose
-  deconstruction rules are all destructors'.  No model is known where it fails.  Discharged by
-  the move's acceptance with progress. -/
+  /-- TODO (completeness gap): **an open chain between positions whose next step the search
+  withholds has a move** (`AttackerMoves.ChainWithheld`).  Everywhere else the move is proved
+  (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`): the solution of the `Out` premise of
+  the receiving step the chain starts at, while no edge solves it, or else the chain's next step
+  (`chainStep`), both from `chainMoves`, first among the chases, and accepted with progress (an
+  edge into the open premise; the edge that ends the chain, or the edge into a new step and the
+  chain from it, which the context does not both have, the chain being open).  What is left,
+  with the receiving step's premise solved: the search reads the chain as waiting at a message
+  variable where the check does not (`chainWaitsAt?` reads the first node at `#s` and the
+  context's sort conditions, the check the first step of the class of `#s` and the variables
+  the leaf sorts); `chainDepthBound`, which counts only the steps of deconstruction rules that
+  are no destructor rules, which no model the frontend generates in the scope has, but which the
+  scope does not exclude; and the first nodes at the chain's two slots not carrying `KD` at its
+  positions, so that the checker refuses the step: a chain is added only between such positions
+  (`kdPremiseBranch`, `chainStepAtBranches`), but no conjunct of the invariant says that the
+  first nodes at its slots stay those.  No model is known where it fails.  Discharged by that
+  conjunct, a proof that the two readers of a waiting chain agree, and a condition of the scope
+  on deconstruction rules (or a deferral past the bound). -/
   openChainAt : ∀ l s k t i, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
-    HasMove registry refs D l
+    AttackerMoves.ChainWithheld registry l.ctx s k t i → HasMove registry refs D l
   /-- TODO (completeness gap): **no open leaf has `⊥` among its formulas**: no move answers
   `⊥`, and no closer reads it.  It fails in the scope: the true lemma `All a #i. A(a) @ #i ==> T`,
   over `rule R: [In(z)] --[A(z), B(z)]-> []`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, whose
@@ -1508,7 +1569,11 @@ equation the check finds `equated` (`SolvedForm.leafFailure_ne_disequation`), an
 action at a slot with a node (`SolvedForm.openContra_of_negatedLogged`), are closed; and a
 constraint the check finds at no step's instance is one of the leaf itself
 (`SolvedForm.mem_of_notOfStep`).  The first gap is removed; the others are narrowed to what is
-left.
+left.  Others in `AttackerMoves.lean`: an open chain, an occurrence no step supplies, and a `KD`
+or a `KU` nothing explains have a move wherever the search does not withhold it
+(`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`, `…_of_unsupplied`, `…_of_unexplainedKD`,
+`…_of_unexplained`), and nothing else is reported unexplained
+(`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
@@ -1550,7 +1615,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | premise f =>
           cases f with
-          | unsupplied F s => exact goal.unsupplied l F s ho hf
+          | unsupplied F s =>
+              by_cases hw : AttackerMoves.SupplyWithheld registry refs l F s
+              · exact goal.unsupplied l F s ho hf hw
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
+                  (leafCloses_eq_false hopen) hf hw
           | freshTwice n s t => exact goal.freshTwice l n s t ho hf
       | action f =>
           cases f with
@@ -1569,10 +1638,24 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           cases f with
           | unexplained F s =>
               cases F with
-              | KD t => exact goal.unexplainedKD l t s ho hf
-              | _ => exact goal.unexplained l _ s ho hf fun _ => nofun
+              | KD t =>
+                  by_cases hw : AttackerMoves.KDWithheld registry refs l t s
+                  · exact goal.unexplainedKD l t s ho hf hw
+                  · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD hl.bounds
+                      (leafCloses_eq_false hopen) hw
+              | KU t =>
+                  by_cases hw : AttackerMoves.KUWithheld registry refs D l t s
+                  · exact goal.unexplained l t s ho hf hw
+                  · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplained hl.bounds
+                      (leafCloses_eq_false hopen) hw
+              | _ =>
+                  rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
+                    cases h
           | inexact F s c => exact absurd hf (goal.inexact l F s c ho)
-          | openChainAt s k t i => exact goal.openChainAt l s k t i ho hf
+          | openChainAt s k t i =>
+              by_cases hw : AttackerMoves.ChainWithheld registry l.ctx s k t i
+              · exact goal.openChainAt l s k t i ho hf hw
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf hw
       | formula f =>
           cases f with
           | unopened φ =>

@@ -69,6 +69,7 @@ import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
+import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.Completeness
 import Tamalean.Core.ModuloE.QuotientSemantics
 import Tamalean.Core.Normalized.QuotientTransfer
