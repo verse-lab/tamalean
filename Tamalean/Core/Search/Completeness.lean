@@ -1213,7 +1213,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
       refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
       obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
       · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
-        have ho := OpenReachable.of_search inv hreach hopen
+        have ho := OpenReachable.of_search S inv hreach hopen
         refine .inr ?_
         cases hf : leafFailure registry refs D lemmas l.reset with
         | error e => exact absurd hf (paths.replays _ e ho)
