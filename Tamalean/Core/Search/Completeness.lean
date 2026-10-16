@@ -119,12 +119,6 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The construction runs on a solved leaf -/
 
-/-- The first of the tests is none when every one is. -/
-theorem firstOf_cons_eq_none {α : Type} {t : Unit → Option α} {ts : List (Unit → Option α)} :
-    firstOf (t :: ts) = none ↔ t () = none ∧ firstOf ts = none := by
-  simp only [firstOf]
-  split <;> simp_all
-
 /-- No constraint of an expansion is a node. -/
 theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
     c.isNode = false := by
