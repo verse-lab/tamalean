@@ -390,10 +390,8 @@ info: 'Tamalean.Test.Search.AttackExtraction.executable' depends on axioms: [pro
 
 Two steps the leaf identifies are one step of a trace, and the certificate of the leaf has an
 instance of the rule for each.  The search equates the two nodes parameter by parameter
-(`Reduction.nodeEq`).  A leaf whose merges were not all taken, or whose steps are recorded
-loosely and merged fact by fact (`Reduction.instanceEq`, which gives no equation for a parameter
-that occurs only in facts the rule has several patterns for), need not have those equations, and
-the later instance would leave such a parameter a name of its own.  So the construction equates
+(`Reduction.nodeEq`).  A leaf whose merges were not all taken need not have those equations, and
+the later instance would leave a parameter a name of its own.  So the construction equates
 the instances parameter by parameter (`SolvedForm.instanceEquations`), and the valuation reads
 the equations with the leaf's.  Here two instances of `registerPsk`, at `#0` and `#5`. -/
 

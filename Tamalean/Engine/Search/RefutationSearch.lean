@@ -43,7 +43,7 @@ The solver contributes only *choice*:
   soon as both are there, before any other move (`collisionMoves`), with the equations between
   their instances, as Tamarin's simplifier merges them (the constraint rules DG4 and DG3,
   `enforceNodeUniqueness` and `enforceEdgeUniqueness`), and unifies their rule instances
-  (`instanceEqMoves`); a fact that is another under the two names a merged step's parameter
+  (`nodeEqMoves`); a fact that is another under the two names a merged step's parameter
   then has, a premise of the younger step say, gets no chase of its own;
 * **eager merging, ordering and splitting** over non-redundant traces: two slots logging one `KU`,
   or recording one conclusion `KD`, are merged before any other move (`mergeMoves`), as Tamarin's
@@ -104,14 +104,14 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Reading a context
 
-A context may record a step as a node (`Constraint.node`: a rule and an instance of it) or
-loosely, by its rule, its premises, its actions and its conclusions.  The search reads both
-alike: every move generator, every judgment of the search (its closers, its pruning, its plan
-checks), the solved check, the trace's construction and the graph read a context through its
-expansion (`Ctx.expand`), in which a node is its loose record (`Node.record`).  What the checker
-computes from a context, its cases, is computed from the context as it is, and so are the
-search's states and its paths.  Its progress test reads both: a node is new when the context
-lacks it, any other constraint when the expansion does (`progresses`).
+A context records a step as a node (`Constraint.node`: a rule and an instance of it).  Every
+move generator, every judgment of the search (its closers, its pruning, its plan checks), the
+solved check, the trace's construction and the graph read a context through its expansion
+(`Ctx.expand`), in which a node is its loose record (`Node.record`): its rule, its premises and
+its conclusions.  What the checker computes from a context, its cases, is computed from the
+context as it is, and so are the search's states and its paths.  Its progress test reads both: a
+node is new when the context lacks it, any other constraint when the expansion does
+(`progresses`).
 
 **New names.**  The plan checker carries a supply of new slots and metavariables down a plan,
 from the ceilings of the plan's root (`Checker.Supply`, `checkLeafPlanFrom`), and so does the
@@ -125,9 +125,9 @@ default; the search passes it. -/
 
 /-- **The context as the search reads it**: its expansion (`Ctx.expand`), every node replaced by
 its loose record, so that a scan sees the rule, the side conditions, the actions, the premises
-and the conclusions of a node as it sees those of a step recorded loosely; the checker reads it
-so too.  A context without a node is its own expansion, returned as it is (`Ctx.expand` tests
-first): the search reads a context dozens of times at each of its nodes. -/
+and the conclusions of a node; the checker reads it so too.  A context without a node is its own
+expansion, returned as it is (`Ctx.expand` tests first): the search reads a context dozens of
+times at each of its nodes. -/
 @[inline] def readCtx (ctx : Ctx Sig) : Ctx Sig := ctx.expand
 
 /-- **A sort condition no term meets**, after the context's definitions: a term the context
@@ -689,7 +689,7 @@ def Memo.derivedFact (memo : Memo Sig) (F : GFactPattern Sig) : Bool :=
 
 /-- The move, at the context `ctx`, works on what an instance led to. -/
 def Memo.derivedTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → Bool
-  | .consumes A _ _ | .actionOrigin A | .actionOriginAt A _ | .solveAction _ A =>
+  | .solveAction _ A =>
       memo.derivedObs A
   | .producer F | .producerAt F _ | .rewriteFact F _ _ => memo.derivedFact F
   | .solvePremise t l =>
@@ -1501,7 +1501,7 @@ def deferSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
 
 /-- The pattern of an origin move on `KU`. -/
 def kuOriginOf : Reduction Sig → Option Sig.GTermPattern
-  | .actionOrigin (.KU p) | .actionOriginAt (.KU p) _ | .solveAction _ (.KU p) | .kuFact p _ =>
+  | .solveAction _ (.KU p) | .kuFact p _ =>
       some p
   | _ => none
 
@@ -1579,23 +1579,31 @@ def identifiedConclusions (ctx : Ctx Sig) :
         some ((F, s), (G, t))
       else none
 
-/-- `conclusionEq F G s t` for two distinct recorded conclusions of one shape at steps the
-context identifies (`identifiedConclusions`).  The single-conclusion gate is the checker's. -/
-def conclusionEqMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
-  (identifiedConclusions ctx).map fun ((F, s), (G, t)) => .conclusionEq F G s t
-
-/-- **The renaming the merges of a context give**: once `conclusionEq` has equated two recorded
-conclusions of steps the context identifies (`identifiedConclusions`; the context then has the
-equations of their arguments), the metavariables at one position of the two, also under the
-heads at which the carrier normalizes argument-wise, are two names of one parameter of one rule
+/-- **The renaming the merges of a context give**: once `nodeEq` has equated the parameters of
+two nodes of one step (or the context equates two recorded conclusions of steps it identifies,
+`identifiedConclusions`), the metavariables at one position of the two, also under the heads at
+which the carrier normalizes argument-wise, are two names of one parameter of one rule
 instance.  The renaming sends each such metavariable to the oldest of its names, and lists only
 those it moves. -/
 def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (TermMetaId × TermMetaId) :=
+  let raw := ctx
   let ctx := readCtx ctx
-  let pairs := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
-    ((sourceFactEquations F G).getD []).flatMap fun (a, b) =>
-      if !ctx.contains (Constraint.eqTerm a b) then [] else
+  let equated := fun (a b : Sig.GTermPattern) =>
+    ctx.contains (Constraint.eqTerm a b) || ctx.contains (Constraint.eqTerm b a)
+  let concluded := (identifiedConclusions ctx).flatMap fun ((F, _), (G, _)) =>
+    ((sourceFactEquations F G).getD []).filter fun (a, b) => equated a b
+  -- the parameters of two nodes of one step, which `nodeEq` equated
+  let nodes := raw.filterMap fun c => match c with
+    | .node s n => some (s, n)
+    | _ => none
+  let params := if nodes.length < 2 then [] else
+    let cls := slotClasses ctx
+    (unorderedPairs nodes).flatMap fun ((s, n₁), (t, n₂)) =>
+      if classRep cls s.val == classRep cls t.val && decide (n₁.rule = n₂.rule) then
+        (n₁.paramEquations n₂).filter fun (a, b) => equated a b
+      else []
+  let pairs := (concluded ++ params).flatMap fun (a, b) =>
       (alignArgwise registry.theory.argwise alignDepth a b).filterMap fun (p, q) =>
         match p, q with
         | .metaVar x, .metaVar y => if x != y then some (x, y) else none
@@ -1674,10 +1682,11 @@ origin of its own (`kuMergedAway`). -/
 def openPremises (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (GFactPattern Sig × TimeMetaId) :=
   let solved := solvedOccurrences ctx
+  let raw := ctx
   let ctx := readCtx ctx
   let occs := factInStateList ctx
   let facts := dedupFirst (if solved.isEmpty then occs else occs.filter (!solved.contains ·))
-  match mergeRenaming registry ctx with
+  match mergeRenaming registry raw with
   | [] => facts
   | ρ => facts.filter fun (F, _) =>
       let F' := renameFact ρ F
@@ -1696,27 +1705,6 @@ def freshUniqueMovesE (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Red
     match frs.filter (fun x => x.1 == r) with
     | (_, n, s) :: rest => if rest.any (fun x => x.2.2 ≠ s) then some (.freshUnique n) else none
     | [] => none
-
-/-- `stepActionEq A₁ A₂` for distinct observed actions at the same (or
-`tEq`-linked) slots with a rule identity present, one orientation per
-unordered pair.  The uniqueness gate is the checker's. -/
-def stepActionEqMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
-  let ctx := readCtx ctx
-  let obs := observedList ctx
-  -- the context's slot equations and rule slots, read once (not once per pair)
-  let teqs := ctx.filterMap fun c => match c with
-    | .formula (.atom true (.tEq s t)) => some (s, t)
-    | _ => none
-  let ruled := ctx.filterMap fun c => match c with
-    | .ruleAt _ s => some s
-    | _ => none
-  let slotEq : TimeMetaId → TimeMetaId → Bool := fun s t =>
-    s = t || teqs.contains (s, t) || teqs.contains (t, s)
-  (obs.zipIdx).flatMap fun ((A₁, s), i) =>
-    (obs.zipIdx).filterMap fun ((A₂, t), j) =>
-      if i < j && slotEq s t && (ruled.contains s || ruled.contains t) && A₁ ≠ A₂ then
-        some (.stepActionEq A₁ A₂)
-      else none
 
 /-- `decomposeTermEq` on equations between same-headed, same-arity function
 applications. -/
@@ -1794,20 +1782,6 @@ def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supp
     let off := max (metaCeil A.metas) next.term
     (findChainCollision registry A A off 8).map fun (mval, idxs) =>
       .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off
-
-/-- `consumes A L off` for each action observed at a slot with no step yet and each premise of a
-registry rule whose action matches it; premises with hidden parameters are freshened past `off`,
-which is at least the supply `next` of the context, as the checker asks.  At a slot with a step,
-the step's node has its premises. -/
-def consumesMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) :
-    List (Reduction Sig) :=
-  let rc := readCtx ctx
-  ((observedList rc).filter fun (_, s) => !hasRuleAt rc s).flatMap fun (A, _) =>
-    let off := max (metaCeil A.metas) next.term
-    registry.rules.flatMap fun lr =>
-      (lr.rule.actions.filterMap fun ap => matchActionPat ap A []).flatMap fun σ =>
-        lr.rule.premises.map fun fp =>
-          .consumes A (fp.subst (σ.toSubstOffset off)) off
 
 /-- The origin move `r` (`solveAction s A`) for the observation `A` at `s`, unless the step at
 `s` is known: a rule identity at `s` (the gate doubles as the anti-loop guard), or, for `KU t`,
@@ -2354,16 +2328,14 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
 
 /-- The move is not on what a sending step that `inLog` added already solved: the chase of an
 `In t` it sent, or the origin of its `K t`. -/
-def notSent (ctx : Ctx Sig) (memo : Memo Sig) : Reduction Sig → Bool
+def notSent (memo : Memo Sig) : Reduction Sig → Bool
   | .producer (.In t) => !memo.inLogged.any (·.1 == t)
-  | .actionOriginAt (.K _) s | .solveAction s (.K _) => !memo.inLogSlots.contains s
-  | .actionOrigin (.K t) =>
-      !(observedList (readCtx ctx)).any fun (A, s) => A == .K t && memo.inLogSlots.contains s
+  | .solveAction s (.K _) => !memo.inLogSlots.contains s
   | _ => true
 
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families
-(`freshUnique`/`chainUnique`/`stepActionEq`/`decomposeTermEq`/
+(`freshUnique`/`chainUnique`/`nodeEq`/`decomposeTermEq`/
 `rewriteObserved`) are NOT chase moves: applied blindly they feed each other
 (each rewrite spawns new pair-equations spawning new rewrites), so they live
 in the closing-suffix pipeline below, mirroring the hand plans'
@@ -2374,7 +2346,7 @@ The order:
 * the chain goals first (`chainMoves`), as Tamarin ranks them;
 * then formula moves: Tamarin's simplifier splits conjunctions and opens existentials at once,
   and ranks a disjunction right after the chain goals;
-* then the goal's own constraints: the action goals (`consumes`, the origins), a `KU` of a fresh
+* then the goal's own constraints: the action goals (their origins), a `KU` of a fresh
   value among them (`kuDiscipline`), then the premises (`producer`);
 * then the other origins on `KU`;
 * then the moves on what instances added;
@@ -2439,8 +2411,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
         (tableApplies := fun t s =>
           (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
   let main :=
-    consumesMoves registry ctx next
-    ++ origins
+    origins
     ++ freshKU
     -- under a carrier with equations the leaf closers substitute equations themselves, so a
     -- renaming copy of a fact would only be chased again; so would one along the two names of a
@@ -2449,7 +2420,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
       (ρ := if registry.theory.constructorStructural then mergeRenaming registry ctx else [])
       (explained := memo.explained ctx)
     ++ producerMoves registry refs D ctx memo next
-  let main := main.filter (notSent ctx memo)
+  let main := main.filter (notSent memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition (memo.derivedTarget ctx)
   chainMoves registry ctx ++ early ++ goalMoves ++ kuOrigins ++ derivedMoves ++ late
@@ -2750,7 +2721,7 @@ is pending when two fresh premises of the context have one nonce, compared after
 definitions are substituted, at steps the context does not identify (`pendingFresh`).  It is
 taken with the checker's reductions: `freshUnique` identifies the steps; `chainUnique` and
 `consumerCollide` identify two steps that consume one linear fact whose lineage ends at a fresh
-name; and `conclusionEq` equates the recorded conclusions of two steps so identified, which
+name; and `nodeEq` equates the nodes of two steps so identified, parameter by parameter, which
 gives the equations between their instances.  Under a constructor-structural carrier the
 checker's `freshUnique` compares the recorded patterns as they stand, so a fresh premise whose
 metavariable those equations define as another is restated under that one first (`splitEq`,
@@ -2777,18 +2748,10 @@ the renaming (`rewriteFactMoves`): the copy would be the same premise of the sam
 
 **Two instances of one rule at one step.**  Two steps so identified each came with a rule
 instance, and the step has one.  Tamarin unifies the two (`setNodes`, `solveRuleEqs`): their
-premises, their actions and their conclusions, position by position.  Here `conclusionEq`
-equates two recorded conclusions first, and then `nodeEq` what is left apart of the two
-instances, parameter by parameter, as part of the same eager moves (`instanceEqMoves`): every
-step a reduction adds is a node, its rule with its instance.  It adds equations between the
+premises, their actions and their conclusions, position by position.  Here `nodeEq` equates
+the two instances parameter by parameter, as part of the same eager moves (`nodeEqMoves`):
+every step a reduction adds is a node, its rule with its instance.  It adds equations between the
 parameters of nodes the context records, and nothing else, so the moves still end.
-
-**Loose records.**  A context written by hand may record a step loosely, its rule and its facts
-without its instance.  There `instanceEq` equates two instances fact by fact.  A context records
-that a fact is a premise, an action or a conclusion of a step, not which one, so `instanceEq`
-equates two of them only when the rule has one pattern that either can be an instance of
-(`onePattern`): a rule with two premises that no clash tells apart, two `Fr` say, gets no
-equation between those.
 
 **Where this departs from Tamarin.**  Tamarin closes a branch in which one `Fr` fact is consumed
 at two different premise positions (`enforceEdgeUniqueness` wants the premise indices of two
@@ -2845,19 +2808,6 @@ def identifiedInstances (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
       twice ++ slots.flatMap fun s => slots.filterMap fun t =>
         if s.val < t.val && classRep cls s.val == classRep cls t.val then some (s, t) else none
 
-/-- `instanceEq s t`, when the checker's equations between what the context records at `s`
-and at `t` (`instanceEquations`) include one the context does not have yet (`equated`). -/
-def instanceEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
-    (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
-    Option (Reduction Sig) :=
-  let ctx := readCtx ctx
-  match (ruleAtSlot? ctx s).orElse fun _ => ruleAtSlot? ctx t with
-  | some R =>
-      if (instanceEquations registry R ctx s t).any fun (a, b) =>
-          !equated registry defs (defs.length + 1) a b
-      then some (.instanceEq s t) else none
-  | none => none
-
 /-- `nodeEq s t`, when the nodes the context `ctx` records at `s` and at `t` (`nodePairs`) have
 one rule, and their equations parameter by parameter (`Node.paramEquations`) include one the
 context does not have yet (`equated`, under the definitions `defs` of its expansion).  Two nodes
@@ -2873,19 +2823,15 @@ def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
             !equated registry defs (defs.length + 1) a b
       then some (.nodeEq s t) else none
 
-/-- **The instance moves**: for the rule instances of one step (`identifiedInstances`) that the
-context does not equate yet, `nodeEq s t` where it records them as nodes (`nodeEqMove?`), which
-equates them parameter by parameter, and `instanceEq s t` where it records one of them loosely,
-which equates their premises, actions and conclusions. -/
-def instanceEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+/-- **The instance moves**: `nodeEq s t` for two nodes of one step (`identifiedInstances`) that
+the context does not equate yet (`nodeEqMove?`), which equates them parameter by parameter. -/
+def nodeEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let rc := readCtx ctx
   match identifiedInstances rc with
   | [] => []
   | pairs =>
       let defs := ctxDefs registry.theory rc
-      pairs.filterMap fun (s, t) =>
-        if (nodePairs ctx s t).isEmpty then instanceEqMove? registry rc defs s t
-        else nodeEqMove? registry ctx defs s t
+      pairs.filterMap fun (s, t) => nodeEqMove? registry ctx defs s t
 
 /-- **Edge uniqueness, where it says something new** (`edgeUnique`): two edges of the context into
 one premise (their targets one class, one premise index) whose sources the context does not
@@ -2917,10 +2863,8 @@ constructor-structural carrier, where the checker compares the recorded patterns
 `splitEq a b` for a premise recorded under `?a` that the context's definitions define as `?b`,
 and that is not yet restated under `?b` (one definition at a time, so that the equation the
 split adds is one the context has).  Then the collisions through a linear lineage
-(`chainUniqueMoves`, `consumerCollideMoves`), and `conclusionEq` on the recorded conclusions of
-steps the context identifies (`identifiedConclusions`), unless its definitions already equate
-their arguments.  Then `nodeEq` on two nodes of one step, or `instanceEq` on two rule instances
-of one step recorded loosely, for what the recorded conclusions leave apart (`instanceEqMoves`).
+(`chainUniqueMoves`, `consumerCollideMoves`).  Then `nodeEq` on two nodes of one step
+(`nodeEqMoves`).
 Last, edge uniqueness (`edgeUniqueMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
@@ -2942,19 +2886,9 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
     else match members with
       | (n, _) :: _ => [.freshUnique n]
       | [] => []
-  -- the conclusions of two identified steps that the context's definitions do not equate yet
-  let merged := match identifiedConclusions rc with
-    | [] => []
-    | pairs =>
-        let defs := ctxDefs registry.theory rc
-        let k := defs.length + 1
-        pairs.filterMap fun ((F, s), (G, t)) =>
-          if ((sourceFactEquations F G).getD []).any fun (a, b) =>
-              resolveN defs k a != resolveN defs k b
-          then some (Reduction.conclusionEq F G s t) else none
   fresh ++ chainUniqueMoves registry ctx next
     ++ consumerCollideMoves registry ctx next substituted
-    ++ merged ++ instanceEqMoves registry ctx ++ edgeUniqueMoves ctx
+    ++ nodeEqMoves registry ctx ++ edgeUniqueMoves ctx
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
 case `?a ≠ ?b` is contradictory. -/
@@ -3044,7 +2978,6 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
       match F with
       | .In a | .Out a | .Fr a | .KD a | .KU a => patAnyMeta p a
       | .ProtoFact _ as => patAnyMetaList p as
-  | .kdChain a _ b _ => patAnyMeta p a || patAnyMeta p b
   | .node _ n => patAnyMetaList p n.inst
   | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
 
@@ -3163,7 +3096,6 @@ def constraintPatterns : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaPatterns φ
   | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a) => [a]
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factPatterns F
-  | .kdChain a _ b _ => [a, b]
   | .node _ n => n.inst
   | .irreducible _ | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => []
 
@@ -3249,12 +3181,8 @@ which Tamarin's constraint solving does:
 * **an action observed at a step that is none of its instance's** (`stepActionMoves`): the
   search takes the origin of an observation only at a slot without a rule.  Tamarin solves an
   action goal at a node that has a rule by unifying it with an action of that node's instance
-  (`solveAction`, `Theory/Constraint/Solver/Goals.hs`).  Here the action is equated with the
-  one action of the instance it can be (`instanceEq`), or, when the rule has several it can be
-  or none, `solveAction` takes it at the slot: at a node, one case per action of the node, with
-  their equations; at a step recorded loosely, one per rule, where the other rules close at once
-  and the same rule gives the step a second instance, which the eager moves merge with the
-  first (`conclusionEq`, `nodeEq`);
+  (`solveAction`, `Theory/Constraint/Solver/Goals.hs`).  Here too: `solveAction` takes it at
+  the slot, one case per action of the node that it can be, with their equations;
 * **a negated ordering `¬(#i < #j)` that the context leaves open** (`notBeforeMoves`): the
   trace's layout follows the orderings, and reads no negated one.  Tamarin splits it when it
   is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
@@ -3286,22 +3214,12 @@ def resolvedEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         | .metaVar _, _ | _, .metaVar _ => some (.decomposeTermEq l r)
         | _, _ => none
 
-/-- **The actions the rule instances of a context brought**, each at its slot: a node's are its
-instance's (`Node.actions`).  A step recorded loosely, in a context written by hand, has them in
-one block, as the reductions recorded a step before nodes: the rule, its side conditions, then
-its actions, in the rule's order; they are read back from there: the constraints right after a
-`ruleAt` and its rule's side conditions that are observations, at its slot, of instances of the
-rule's action patterns.  It reads the context itself, not its expansion. -/
-def ownActions : Ctx Sig → List (GActionPattern Sig × TimeMetaId)
-  | [] => []
-  | .node p n :: rest => n.actions.map (·, p) ++ ownActions rest
-  | .ruleAt lr p :: rest =>
-      let block := (rest.drop lr.rule.sideConditions.length).take lr.rule.actions.length
-      ((block.zip lr.rule.actions).filterMap fun (c, ap) => match c with
-        | .formula (.atom true (.action A s)) =>
-            if s = p && (matchActionPat ap A []).isSome then some (A, p) else none
-        | _ => none) ++ ownActions rest
-  | _ :: rest => ownActions rest
+/-- **The actions the rule instances of a context brought**, each at its slot: its nodes'
+instances' (`Node.actions`).  It reads the context itself, not its expansion. -/
+def ownActions (ctx : Ctx Sig) : List (GActionPattern Sig × TimeMetaId) :=
+  ctx.flatMap fun c => match c with
+    | .node p n => n.actions.map (·, p)
+    | _ => []
 
 /-- The actions `A` and `B` are one for the context: argument by argument, the context has
 their equation (`equated`, or as a constraint). -/
@@ -3315,31 +3233,25 @@ def sameActionIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 
 /-- **The moves for an action observed at a step that is none of its instance's**: the
 observations at a slot with a rule that no action a rule instance brought to that step is
-(`ownActions`, `sameActionIn`).  First `instanceEq s s` at their slots, where it equates such
-an action with the one action of the instance it can be; then `solveAction` at their slots;
-the instance an origin brings accounts for its action, so each is taken once.  An attacker's
-step has one action: an action its rule can log gets no origin there. -/
-def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
-    List (Reduction Sig) × List (Reduction Sig) :=
+(`ownActions`, `sameActionIn`), each solved at its slot (`solveAction`).  An attacker's step has
+one action: an action its rule can log gets no origin there. -/
+def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let own := ownActions ctx
   let ctx := readCtx ctx
   let obs := (observedList ctx).eraseDups.filter fun (_, s) => hasRuleAt ctx s
-  if obs.isEmpty then ([], []) else
+  if obs.isEmpty then [] else
   let defs := ctxDefs registry.theory ctx
   let cls := slotClasses ctx
   let foreign := obs.filter fun (A, s) =>
     !own.any fun (B, p) =>
       classRep cls p.val == classRep cls s.val && sameActionIn registry ctx defs A B
-  let equations := ((foreign.map (·.2)).eraseDups).filterMap fun s =>
-    instanceEqMove? registry ctx defs s s
-  let origins := foreign.filterMap fun (A, s) =>
+  foreign.filterMap fun (A, s) =>
     match ruleAtSlot? ctx s with
     | some R =>
         if R.role matches .attacker
             && R.rule.actions.any (fun ap => !registry.theory.clashAction ap A) then none
         else some (.solveAction s A)
     | none => none
-  (equations, origins)
 
 /-- **The negated orderings to split**: `splitNotBefore i j` for a `¬(#i < #j)` of the context
 that it leaves undecided: its slot equations do not identify the two slots, and its orderings
@@ -3465,13 +3377,11 @@ def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     else none
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
-equations on their substituted sides, the equations of the actions observed at a step, the
-negated orderings, the origins of the actions observed at a step, and the occurrences without
-a supplier. -/
+equations on their substituted sides, the negated orderings, the actions observed at a step,
+and the occurrences without a supplier. -/
 def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
-  let (equations, origins) := stepActionMoves registry ctx
-  resolvedEquationMoves registry ctx ++ equations ++ notBeforeMoves ctx ++ origins
+  resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
     ++ producerAtMoves registry refs ctx memo
 
 /-- **The chases the bounds deferred** (`PremiseGate.deferred`): the moves of `producerMoves`
@@ -3485,7 +3395,7 @@ def deferredMoves {α : Type} (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply) (accept : Reduction Sig → Option α) : List α :=
   match ((producerMoves registry refs D ctx memo next (bounded := false)).filter
-      (notSent ctx memo)).filterMap accept with
+      (notSent memo)).filterMap accept with
   | [] =>
       match (lastResortMoves registry refs D ctx memo next (bounded := false)).filterMap
           accept with
@@ -3773,10 +3683,10 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- so are the collisions of fresh values (`collisionMoves`), the only moves of these kinds a
   -- search takes, and they end too: each equates two slots, or two arguments of recorded
   -- conclusions, that the context has
-  | .freshUnique _ | .chainUnique _ _ _ _ | .consumerCollide _ _ _ | .conclusionEq _ _ _ _ => true
+  | .freshUnique _ | .chainUnique _ _ _ _ | .consumerCollide _ _ _ => true
   -- and the equations between what the context records of one step, at two slots or twice at
   -- one: each equates arguments of facts, or parameters of nodes, the context has
-  | .instanceEq _ _ | .nodeEq _ _ => true
+  | .nodeEq _ _ => true
   -- and edge uniqueness: it equates two slots the context has, or closes the branch
   | .edgeUnique _ _ => true
   -- and the substitution of a definition (`substitutionMove?`): it leaves `?x` in its defining
@@ -3823,22 +3733,17 @@ end
 /-- One-word tag per reduction, for compact plan rendering. -/
 def reductionTag : Reduction Sig → String
   | .producer _ => "producer"
-  | .consumes _ _ _ => "consumes"
-  | .actionOrigin _ => "actionOrigin"
   | .freshUnique _ => "freshUnique"
   | .openExistsAction _ => "openExistsAction"
   | .decomposeFormula _ => "decomposeFormula"
-  | .stepActionEq _ _ => "stepActionEq"
   | .rewriteObserved _ _ _ => "rewriteObserved"
   | .rewriteFact _ _ _ => "rewriteFact"
   | .decomposeTermEq _ _ => "decomposeTermEq"
   | .openExistsFormula _ => "openExistsFormula"
   | .chainUnique _ _ _ _ => "chainUnique"
-  | .actionOriginAt _ _ => "actionOriginAt"
   | .splitEq _ _ => "splitEq"
   | .consumerCollide _ _ _ => "consumerCollide"
   | .splitAtoms _ _ => "splitAtoms"
-  | .conclusionEq _ _ _ _ => "conclusionEq"
   | .instantiate _ _ _ => "instantiate"
   | .openExistsMsg _ => "openExistsMsg"
   | .kuLog _ _ => "kuLog"
@@ -3849,10 +3754,7 @@ def reductionTag : Reduction Sig → String
   | .kdUnique _ _ _ => "kdUnique"
   | .kdBeforeKu _ _ _ => "kdBeforeKu"
   | .producerAt _ _ => "producerAt"
-  | .instanceEq _ _ => "instanceEq"
   | .splitNotBefore _ _ => "splitNotBefore"
-  | .kdSource _ _ => "kdSource"
-  | .kdChainStep _ _ _ _ => "kdChainStep"
   | .chainStep _ _ _ _ => "chainStep"
   | .nodeEq _ _ => "nodeEq"
   | .solvePremise _ _ => "solvePremise"
@@ -3940,11 +3842,10 @@ def tryCloseSuffixMin (registry : GRuleRegistry Sig)
   let (n1a, ms1a) := applyPhase registry refs n0
     (freshUniqueMovesE registry n0.2 ++ chainUniqueMoves registry n0.2 n0.1
       ++ consumerCollideMoves registry n0.2 n0.1 substituted)
-  -- steps the collisions identified are merged: their recorded conclusions are one fact
-  let (n1, ms1b) := applyPhase registry refs n1a (conclusionEqMoves n1a.2)
+  -- steps the collisions identified are merged: their nodes are one instance
+  let (n1, ms1b) := applyPhase registry refs n1a (nodeEqMoves registry n1a.2)
   let ms1 := ms1a ++ ms1b
-  let (n2, ms2) := applyPhaseIter registry refs
-    (fun c => stepActionEqMoves c ++ decomposeTermEqMoves c) 4 n1
+  let (n2, ms2) := applyPhaseIter registry refs decomposeTermEqMoves 4 n1
   -- under a carrier with equations the leaf closers compare actions after substituting the
   -- definitions, so renaming observations along equations adds nothing
   let (n3, ms3) := if registry.theory.constructorStructural
@@ -3994,22 +3895,17 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
     | _ => m
   fun r => match r with
   | .producer F => .producer (rf F)
-  | .consumes A L off => .consumes (ra A) (rf L) off
-  | .actionOrigin A => .actionOrigin (ra A)
   | .freshUnique n => .freshUnique (rp n)
   | .openExistsAction φ => .openExistsAction (rφ φ)
   | .decomposeFormula φ => .decomposeFormula (rφ φ)
-  | .stepActionEq A B => .stepActionEq (ra A) (ra B)
   | .rewriteObserved A src dst => .rewriteObserved (ra A) (rp src) (rp dst)
   | .rewriteFact F src dst => .rewriteFact (rf F) (rp src) (rp dst)
   | .decomposeTermEq l r => .decomposeTermEq (rp l) (rp r)
   | .openExistsFormula φ => .openExistsFormula (rφ φ)
   | .chainUnique A n chain off => .chainUnique (ra A) (rp n) (chain.map rf) off
-  | .actionOriginAt A s => .actionOriginAt (ra A) s
   | .splitEq a b => .splitEq (rm a) (rm b)
   | .consumerCollide n chain off => .consumerCollide (rp n) (chain.map rf) off
   | .splitAtoms l r => .splitAtoms (rp l) (rp r)
-  | .conclusionEq F G s u => .conclusionEq (rf F) (rf G) s u
   | .instantiate φ σ ρ => .instantiate (rφ φ) (σ.map fun (m, p) => (m, rp p)) ρ
   | .openExistsMsg φ => .openExistsMsg (rφ φ)
   | .kuLog p s => .kuLog (rp p) s
@@ -4020,8 +3916,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .kdUnique p i j => .kdUnique (rp p) i j
   | .kdBeforeKu p i j => .kdBeforeKu (rp p) i j
   | .producerAt F s => .producerAt (rf F) s
-  | .kdSource u s => .kdSource (rp u) s
-  | .kdChainStep a c u s => .kdChainStep (rp a) c (rp u) s
   | .chainStep s k u l => .chainStep s k u l
   | .solveAction s A => .solveAction s (ra A)
   | .variants l r => .variants (rp l) (rp r)
@@ -4032,7 +3926,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
   | .normalize p q => .normalize (rp p) (rp q)
-  | .instanceEq s u => .instanceEq s u
   | .splitNotBefore i j => .splitNotBefore i j
   | .nodeEq s u => .nodeEq s u
   | .solvePremise s l => .solvePremise s l

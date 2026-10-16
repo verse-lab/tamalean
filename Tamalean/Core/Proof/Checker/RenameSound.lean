@@ -78,9 +78,6 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
   | ruleAt r s => exact Iff.rfl
   | conclusionAt F s =>
       simp only [Constraint.rename, Constraint.holds, fact_evalT_subst]
-  | kdChain a c b s =>
-      simp only [Constraint.rename, Constraint.holds, GTermPattern.evalT,
-        GTermPattern.eval_subst]
   | node s n =>
       simp only [Constraint.rename, Constraint.holds]
       refine exists_congr fun _ => and_congr Iff.rfl (forall₂_congr fun x hx => ?_)

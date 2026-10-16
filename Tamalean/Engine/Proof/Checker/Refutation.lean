@@ -37,13 +37,9 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   The rule's conclusion is unified with `F` (`unifyFact`, `NodeBinding.lean`): its
   parameters that face a part of `F` are bound to it, and the equations the unification
   keeps are constraints of the case.  The producer is ordered before the consumer.
-* `consumes A L`   — `actionConsumes_state` (`ConsumeBridge`): `A@i` puts `L` in the
-  prior state. The structural checker records ordinary facts there as
-  `factInState` (e.g. `K(s) ⇒ KU(s)`), while `Fr` retains its specialised
-  linear `frPremise` representation for freshness uniqueness.
-* `actionOrigin A` — `actionAtIdx_origin`: `A@i` was emitted by step `i`.
-* `solveAction s A` — Tamarin's `solveAction`: at a slot without a node, as `actionOrigin`;
-  at a node, the action is one of the node's.
+* `solveAction s A` — Tamarin's `solveAction`, from `actionAtIdx_origin`: `A@i` was emitted by
+  step `i`.  At a slot without a node, the step is one of a rule that can log `A`; at a node, the
+  action is one of the node's.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
   coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
@@ -109,14 +105,14 @@ entirely Phase B's.
 ## How the supported properties map
 
 * **Reachability** `A@i ⟹ Ex #j. C@j`: negate to `A@i ∧ ∀j ¬C@j`; reduce `A`
-  backward (origination/`producer`/`consumes`) until a step emits `C`, then a leaf
+  backward (origination/`producer`) until a step emits `C`, then a leaf
   contradicts `∀j ¬C@j`.
-* **Collision** `A@i & B@j ⟹ #i = #j`: negate to `… ∧ #i ≠ #j`; `consumes` on `A`
-  and `B` (shared `Fr n`), `freshUnique n` adds `#i = #j`, then `contra` closes it
+* **Collision** `A@i & B@j ⟹ #i = #j`: negate to `… ∧ #i ≠ #j`; `solveAction` on `A`
+  and `B` (two steps taking `Fr n`), `freshUnique n` adds `#i = #j`, then `contra` closes it
   against `#i ≠ #j`.  The depth-`k` lineage is iterated `producer` reductions
   before the `freshUnique`.
 * **Secrecy** `Secret(s)@i ⟹ ¬K(s) | Reveal`: negate, open the positive
-  knowledge witness, and use `consumes` to obtain reachable `KU(s)`. A checked
+  knowledge witness, and solve `K(s)`: its sending step takes `KU(s)`. A checked
   refined source can collapse the transitive KU/KD chase into finite fact cases;
   the remaining ordinary plan reductions then establish and contradict the
   negated escape.
@@ -141,11 +137,6 @@ list of cases (each a refined hypothesis-set).  Extensible. -/
 inductive Reduction (Sig : GProtocolSignature) where
   /-- `Sources.producer` on a reachable fact `F`: case-split over its source rules. -/
   | producer (F : GFactPattern Sig)
-  /-- `actionConsumes_state` (`ConsumeBridge`): `A` consumes `L`, placed in the prior
-  state; `off` is the fresh-renaming offset. -/
-  | consumes (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat)
-  /-- `actionAtIdx_origin`: the action `A` was emitted by its step. -/
-  | actionOrigin (A : GActionPattern Sig)
   /-- `fresh_consumed_unique` on `Fr nPat`: the two steps consuming `Fr nPat`
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
   closer then refutes it against `#i ≠ #j`. -/
@@ -157,10 +148,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
   | decomposeFormula (formula : NNFFormula Sig)
-  /-- Two observed actions at the same (or provably equal) slot whose common rule
-  has exactly one non-clashing action pattern for both: their evaluations
-  coincide, *adding* per-argument `eqTerm` equations to the context. -/
-  | stepActionEq (A₁ A₂ : GActionPattern Sig)
   /-- Rewrite an observed action along a context equation `eqTerm src dst`
   (either orientation): adds the observation with `src` replaced by `dst`. -/
   | rewriteObserved (A : GActionPattern Sig) (src dst : Sig.GTermPattern)
@@ -182,10 +169,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
   | chainUnique (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
       (chain : List (GFactPattern Sig)) (off : Nat)
-  /-- `actionAtIdx_origin` at a named slot: like `actionOrigin`, for the observation of `A`
-  at `slot`.  `actionOrigin` always takes the newest observation of `A`; this reaches an
-  older, identical one (two `Commit`s with the same data, say). -/
-  | actionOriginAt (A : GActionPattern Sig) (slot : TimeMetaId)
   /-- Case split on whether two metavariables denote equal terms (modulo the theory).  The
   equal branch also restates the consumption constraints that mention `a` with `a` replaced
   by `b`, so that syntactic reductions (`freshUnique`, `consumerCollide`) see the
@@ -201,11 +184,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   identifying equations with the restated consumption constraints, and the distinctness of
   the classes (`fittingAssignments_sound`). -/
   | splitAtoms (l r : Sig.GTermPattern)
-  /-- Two recorded conclusions `F` (of the step at `s`) and `G` (at `t`) of steps the context
-  identifies (`s = t`, or `#s = #t`), with one fact symbol, of a rule with a single conclusion
-  of that symbol: they are one fact — adds the equations of their arguments.  This merges two
-  instances of a rule found to be one step (Tamarin unifies such rule instances). -/
-  | conclusionEq (F G : GFactPattern Sig) (s t : TimeMetaId)
   /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
   universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,
   and add the rest; close the branch if none remain (`instantiateE`).  A guard `¬G@#i` of a
@@ -270,40 +248,10 @@ inductive Reduction (Sig : GProtocolSignature) where
   say.  Tamarin solves every premise of every node as a goal of its own (`PremiseG`,
   `solvePremise` in `Theory/Constraint/Solver/Goals.hs`). -/
   | producerAt (F : GFactPattern Sig) (slot : TimeMetaId)
-  /-- **Two instances of one rule at one step**: the slots `s` and `t` are one time point of the
-  context (`s = t`, or its `#a = #b` atoms identify them), and the step there fires the rule the
-  context records at one of them.  A step fires one instance of its rule, so a premise recorded
-  at `s` and one recorded at `t` that can only be instances of one and the same premise pattern
-  of the rule are one fact, and likewise two actions and two conclusions: adds the equations of
-  their arguments.  Tamarin unifies the rule instances of two nodes it merges (`setNodes`,
-  `solveRuleEqs` in `Theory/Constraint/Solver/Reduction.hs`): their premises, their actions and
-  their conclusions, position by position. -/
-  | instanceEq (s t : TimeMetaId)
   /-- **Case split on a negated ordering** `¬(#i < #j)` of the context: `#i = #j`, or `#j < #i`.
   Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
   negated atom by the disjunction of the two. -/
   | splitNotBefore (i j : TimeMetaId)
-  /-- **Where a `KD` comes from**: the context's `KD u` in the state at `#s` was extracted from a
-  received output.  One case: a step of `irecv` at a fresh slot `#c` before `#s`, which receives
-  a fresh message `?t` and concludes `KD ?t`, and the chain of deconstruction steps from that
-  `KD ?t` to `KD u` before `#s` (`Constraint.kdChain`).  Tamarin solves a `KD` premise so
-  (`solvePremise`, `Theory/Constraint/Solver/Goals.hs`): it adds the `irecv` node and the chain
-  goal, and solves the node's `Out` premise at once, which here is the next reduction
-  (`producer (.Out ?t)`).  It holds on every valid trace of a registry in which only `irecv` and
-  deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputs`), and both checkers accept it
-  when the registry's evidence records that fact (`RegistryEvidence.kdFromOutputs`). -/
-  | kdSource (u : Sig.GTermPattern) (s : TimeMetaId)
-  /-- **One step of a chain**: the context's chain from `KD t` at `#c` to `KD u` before `#s`
-  (`Constraint.kdChain`) ends at its start, and then `t` is `u`; or its first step is an
-  instance of one of the registry's deconstruction rules, at a fresh slot `#d` between `#c` and
-  `#s`, which reads `KD t` and from whose conclusion the chain goes on.  One case for the first,
-  with the equations between the parts of `t` and `u`, and one per deconstruction rule, with the
-  step's rule, its `KD` premise, its `KU` premises (each also a fact in the state at `#d`), its
-  `KD` conclusion, the orderings `#c < #d < #s`, the equations of its `KD` premise with `t`, and
-  the remaining chain.  Tamarin's `solveChain` (`Theory/Constraint/Solver/Goals.hs`).  It holds
-  on every valid trace, with no fact about the registry, and both checkers accept it.  The chain
-  by positions has `chainStep`. -/
-  | kdChainStep (t : Sig.GTermPattern) (c : TimeMetaId) (u : Sig.GTermPattern) (s : TimeMetaId)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each
   (`Constraint.node`).  A step fires one instance of one rule, so every node at `s` and every
@@ -333,8 +281,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   | edgeUnique (e₁ e₂ : TimeMetaId × Nat × TimeMetaId × Nat)
   /-- **Solve an action** observed at `s`, Tamarin's `solveAction`
   (`Theory/Constraint/Solver/Goals.hs`), with its two arms.  At a slot with no node: the step
-  there is one of a rule that can log `A`, one case per such action of a rule, as
-  `actionOriginAt A s` (its node, with its premises exploited).  At a slot with a node: the
+  there is one of a rule that can log `A`, one case per such action of a rule (its node, with
+  its premises exploited, `actionAtIdx_origin`).  At a slot with a node: the
   action is one of the node's, one case per action of the node that can be `A`, with the
   equations of their arguments.  Sound on every trace. -/
   | solveAction (s : TimeMetaId) (A : GActionPattern Sig)

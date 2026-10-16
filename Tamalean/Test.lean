@@ -7,7 +7,6 @@ import Tamalean.Test.Checker.ClashCloser
 import Tamalean.Test.Checker.ClosureRegression
 import Tamalean.Test.Checker.DefVariants
 import Tamalean.Test.Checker.Irreducible
-import Tamalean.Test.Checker.KdChains
 import Tamalean.Test.Checker.LeafReductions
 import Tamalean.Test.Checker.MinimalPSKChecks
 import Tamalean.Test.Checker.NodeBinding

@@ -19,9 +19,9 @@ happy path (`ExampleTraces.HappyPath.happyRun`), each by `decide +kernel`:
   (`Witness.realized_of_realizesB`), by four kernel evaluations.
 
 The evaluator on the traces the construction builds from the open leaves of a search is in
-`Tamalean/Test/Search/SolvedCheck.lean`.  A chain of deconstruction steps (`Constraint.kdChain`)
-is decided on a trace that has one, in `Tamalean/Test/Checker/KdChains.lean`: the happy path
-has no deconstruction step.
+`Tamalean/Test/Search/SolvedCheck.lean`.  A chain of deconstruction steps (`Constraint.chain`)
+is decided on a trace that has one, in `Tamalean/Test/Checker/Chains.lean`: the happy path has
+no deconstruction step.
 -/
 
 namespace Tamalean.Test.Semantics.ConstraintEval

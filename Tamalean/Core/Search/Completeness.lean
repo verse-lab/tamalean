@@ -127,7 +127,7 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | kdChain _ _ _ _ | irreducible _ =>
+    | conclusionAt _ _ | irreducible _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -511,8 +511,8 @@ structure OpenConjuncts (registry : GRuleRegistry Sig) [RegistryEvidence registr
   noRule : ∀ ctx, Reached registry refs D ctx₀ ctx → NoRule ctx
   /-- TODO (completeness gap): **no destructor** (`NoDestructor`).  A reduction builds its
   patterns from the context's, the rules' and new metavariables, but for what a plan supplies:
-  the bindings of an instance (`instantiate`), the target of a rewriting (`normalize`), a
-  consumed fact (`consumes`), which the checker does not refuse when they apply a destructor:
+  the bindings of an instance (`instantiate`) and the target of a rewriting (`normalize`),
+  which the checker does not refuse when they apply a destructor:
   a plan written by hand can reach a leaf with one.  Discharged by the checker refusing those
   where what they stand for applies none, and one lemma per checker, from the scope's rules,
   carrier, sources and table. -/
@@ -838,24 +838,27 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     leafFailure registry refs D lemmas l = .ok (some (.graph (.twoRules R R' s t))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **two instances of one rule at one step whose parameters are not
-  all `equated` have a move**: the eager `nodeEq` (`instanceEqMoves`, before any other move),
+  all `equated` have a move**: the eager `nodeEq` (`nodeEqMoves`, before any other move),
   parameter by parameter, which `equated` reads as the check does.  No model is known where it
   fails.  Discharged by a proof that the collision tier proposes `nodeEq` wherever the
   instances differ, with progress. -/
   twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.graph (.twoInstances R s t))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a fact recorded at a step none of whose class's instances has
-  it, or at a slot without a step, has a move**.  `consumes` records an `Fr` at a slot without a
-  step, which an origin of the action at the slot answers; a premise it records may carry
-  parameters the action does not bind, which no move answers.  (A conclusion a source case
-  records at a slot of its own is read through the case, `concludedOnTheWay`, and does not fail
-  so where the certificate has the case.)  No model is known where it fails.
-  Discharged by the origin's acceptance with progress, and a proof that no node's premise
-  carries such a parameter after the definitions. -/
+  /-- TODO (completeness gap): **no open leaf records a fact at a step none of whose class's
+  instances has it, or a premise or a conclusion at a slot without a step**.  The reductions the
+  search takes record a premise or a conclusion only in the record of a node; a fact in the
+  state at a step's slot only there too, or as a copy of one along an equation of the context
+  (`rewriteFact`, `splitEq`, `splitAtoms`), which the context's definitions resolve to the same
+  fact under a structural carrier; and the facts that `kuFact`, `inLog` and a source case place in
+  a state at fresh slots, at which the search adds no step.  (`kdBeforeKu` on a `KD` in a state,
+  of a term that is no application of a non-transparent head, records one at a step that
+  constructs it: the checker accepts that, the search does not propose it.  A conclusion a source
+  case records at a slot of its own is read through the case, `concludedOnTheWay`, and does not
+  fail so where the certificate has the case.)  No model is known where it fails.  Discharged by
+  an invariant of the contexts the search reaches. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c))) →
-    HasMove registry refs D l
+    leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
   /-- TODO (completeness gap): **a negated ordering `¬(#i < #j)` the leaf leaves undecided has a
   move**: its split (`splitNotBefore`, from `notBeforeMoves`, tried where nothing else is
   accepted), which the checker accepts when the formula is in the context.  No model is known
@@ -888,8 +891,8 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.freshTwice n s t)))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
-  has a move**: `instanceEq s s` or `solveAction` (`stepActionMoves`, tried where nothing else
-  is accepted).  No model is known in the scope where it fails.  Discharged by the moves'
+  has a move**: `solveAction` at its slot (`stepActionMoves`, tried where nothing else is
+  accepted).  No model is known in the scope where it fails.  Discharged by the moves'
   acceptance with progress. -/
   foreignAction : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
@@ -912,11 +915,13 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains has a move**.  The
-  checker would accept `kdSource`, a chain between two terms, which the search does not unfold;
-  the search solves a `KD` only at a node's premise (`rawAttackerMoves`), and does not chase one
-  a recorded conclusion settles (`kdConcludedIn`).  Believed unreachable with the derived
-  sources, no case of which has a `KD` ingredient.  Discharged by a chase of a `KD` in a state by
-  a chain between positions, or an invariant of the derived sources. -/
+  checker accepts `producer` and `producerAt` on a `KD` in a state, whose cases by the rules are
+  a node of `irecv` or of a deconstruction rule, whose `KD` premise `solvePremise` solves by a
+  chain between positions; the search does not propose them, solves a `KD` only at a node's
+  premise (`rawAttackerMoves`), and does not chase one a recorded conclusion settles
+  (`kdConcludedIn`).  A source case with a `KD` ingredient leaves one: the derived sources' case
+  `coerce` of a `KU` has one (`DerivedSources.derivedAlternatives`).  Discharged by that chase
+  of a `KD` in a state. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
@@ -937,12 +942,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   a proof that the certificate's explanations are the sources' cases. -/
   inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c))))
-  /-- TODO (completeness gap): **no open leaf of the search has a chain between two terms**
-  (`Constraint.kdChain`): only `kdSource` and `kdChainStep` add one, which no generator of the
-  search proposes; plans written by hand do.  No model is known where it fails.  Discharged by
-  an invariant of `SearchReachable` from a seed without one. -/
-  openChain : ∀ l t c u s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.openChain t c u s))))
   /-- TODO (completeness gap): **an open chain between positions has a move**: its next step
   (`chainStep`, from `chainMoves`, first among the chases), which the checker accepts when the
   nodes carry `KD` at the positions; `chainDepthBound` counts no rule of the scope, whose
@@ -1069,7 +1068,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf
       | twoInstances R s t => exact graph.twoInstances l R s t ho hf
-      | notOfStep c => exact graph.notOfStep l c ho hf
+      | notOfStep c => exact absurd hf (graph.notOfStep l c ho)
       | notBefore i j => exact graph.notBefore l i j ho hf
   | goal f =>
       cases f with
@@ -1089,7 +1088,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | KD t => exact goal.unexplainedKD l t s ho hf
               | _ => exact goal.unexplained l _ s ho hf fun _ => nofun
           | inexact F s c => exact absurd hf (goal.inexact l F s c ho)
-          | openChain t c u s => exact absurd hf (goal.openChain l t c u s ho)
           | openChainAt s k t i => exact goal.openChainAt l s k t i ho hf
       | formula f =>
           cases f with

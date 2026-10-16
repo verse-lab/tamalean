@@ -70,13 +70,9 @@ closer does (`leafCloses`), so no report shows a leaf with a contradiction the c
 recognizes.  Among those: a cycle among its orderings through its slot equalities
 (`cyclicOrder`), a negated equality of two slots it identifies (`slotEqClash`), a slot between
 two that no step lies between (`adjacentClash`), and an equation of a metavariable with a term
-that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  A leaf can
-still be contradictory in a way no closer recognizes and no move leads away from: two instances
-of one rule at one step that cannot agree in a parameter of two premises no clash tells apart
-(`instanceEq` equates neither).  The check rejects such a leaf, and the report says that the
-search is stuck there.  Two nodes of one step the search equates parameter by parameter
-(`nodeEq`), and the check reads the leaf as it is: two instances whose parameters are equal, or
-equal modulo the theory, are one.
+that has it strictly inside, below symbols the theory cannot remove (`occursClash`).  Two nodes
+of one step the search equates parameter by parameter (`nodeEq`), and the check reads the leaf
+as it is: two instances whose parameters are equal, or equal modulo the theory, are one.
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a source case without a derivation, a chain that
@@ -251,7 +247,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
           if (kuOriginOf m).any fun p => unconstrainedMeta defs n fresh p || publicName defs n p
           then .trivial
-          else if !notSent ctx memo m then .solved
+          else if !notSent memo m then .solved
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
@@ -261,7 +257,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
       | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
       | g => g
     (GoalKey.premise F s,
-      if !notSent ctx memo (.producer F) then GoalStatus.solved else
+      if !notSent memo (.producer F) then GoalStatus.solved else
       match gate with
       -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
       -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` neither
@@ -367,16 +363,15 @@ display only: nothing is proved about it, and it decides no move. -/
 search would try them; none for a failure a closer answers, or nothing does. -/
 def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .equations (.equation l r) => [.decomposeTermEq l r, .variants l r, .variants r l]
-  | .graph (.twoInstances _ s t) =>
-      if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s]
+  | .graph (.twoInstances _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.notBefore i j) => [.splitNotBefore i j]
   | .goal (.premise (.unsupplied F s)) =>
       (match openPosition? ctx F s with
         | some l => [Reduction.solvePremise s l]
         | none => []) ++ [.producerAt F s, .producer F]
   | .goal (.premise (.freshTwice n s t)) =>
-      [.freshUnique n] ++ (if s.val ≤ t.val then [.instanceEq s t] else [.instanceEq t s])
-  | .goal (.action (.foreignAction A s)) => [.instanceEq s s, .solveAction s A]
+      [.freshUnique n] ++ (if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s])
+  | .goal (.action (.foreignAction A s)) => [.solveAction s A]
   | .goal (.action (.actionWithoutStep A s)) => [.solveAction s A]
   | .goal (.attacker (.unexplained F s)) =>
       let logged := match F with
@@ -393,7 +388,6 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
       | _ => []
   | .goal (.formula (.uninstantiated r)) | .normalForm (.unsplit r) | .normalForm (.unmerged r)
   | .normalForm (.unordered r) => [r]
-  | .goal (.attacker (.openChain t c u s)) => [.kdChainStep t c u s]
   | .goal (.attacker (.openChainAt s k t l)) => [.chainStep s k t l]
   | _ => []
 
@@ -415,9 +409,7 @@ def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
         let mine : Bool := match r, g with
           | .producer F, .premise F' _ | .producerAt F _, .premise F' _ => F == F'
           | .solvePremise t _, .premise _ s => t == s
-          | .actionOrigin A, .action A' _ => A == A'
-          | .actionOriginAt A s, .action A' s' | .solveAction s A, .action A' s' =>
-              A == A' && s == s'
+          | .solveAction s A, .action A' s' => A == A' && s == s'
           | .kuFact t s, .action A' s' => A' == .KU t && s == s'
           | .chainStep s k t l, .chain s' k' t' l' => s == s' && k == k' && t == t' && l == l'
           | .instantiate .., .inst .. | .kuLog .., .log .. | .inLog .., .log .. => true
@@ -568,7 +560,7 @@ it solves an equation. -/
 def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String :=
   let (t, d) := match r with
     | .rewriteFact .. | .rewriteObserved .. | .decomposeTermEq .. | .splitEq .. | .splitAtoms ..
-    | .conclusionEq .. | .instanceEq .. | .nodeEq .. =>
+    | .nodeEq .. =>
         stepText raw ctx r
     | _ => stepText pr ctx r
   if t.isEmpty then d else s!"`{t}` — {d}"
@@ -705,8 +697,6 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .conclusionAt F s => s!"the conclusion {pr.fact F} at #{s.val}"
   | .ruleAt R s => s!"{R.name} at #{s.val}"
   | .termCondition c => toString c
-  | .kdChain t c u s =>
-      s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val}"
   | .node s n => s!"the step {n.rule.name}({pr.pats (n.rule.rule.params.map n.σ)}) at #{s.val}"
   | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
   | .chain s k t l => s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
@@ -759,8 +749,6 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         #{s.val}: no step of the leaf concludes it, and no source case solved it"
     | .goal (.attacker (.inexact F s case)) => s!"{pr.fact F} at #{s.val} was solved by the \
         source case \"{case}\", which records no derivation"
-    | .goal (.attacker (.openChain t c u s)) => s!"{constraintText pr (.kdChain t c u s)} is not \
-        solved: no condition says yet when a chain is"
     | .goal (.attacker (.openChainAt s k t l)) => s!"{constraintText pr (.chain s k t l)} is \
         open: it has not ended, it was not unfolded, and it starts at no message variable"
     | .goal (.formula (.unopened φ)) => s!"{pr.formula φ} is not opened"
@@ -788,8 +776,6 @@ def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig 
         slots, and these two are identified through a third"
   | .normalForm (.kdOfVariable ..) => some "a known gap: no closer for a deconstruction chain \
       from a message variable (it waits for chain goals)"
-  | .goal (.attacker (.openChain ..)) => some "a known gap: the search does not unfold chains \
-      between two terms"
   | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: its depth \
       is at the bound, or the checker refuses the step"
   | .normalForm (.unmerged _) =>

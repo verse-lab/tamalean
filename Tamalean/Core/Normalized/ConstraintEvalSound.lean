@@ -18,10 +18,7 @@ Each constraint is read off one part of the witness, and each part is the trace'
   (`gsteps_take_of_stateAtD`): the steps before it fire, so they are steps of the trace, one for
   one (`traceOfD_take`), and a replay over list states is a run of the registry;
 * a step of the witness whose rule is in range is the step of the trace at its position
-  (`getElem_traceOfD`);
-* the terms the pass over the steps between two time points reaches are ends of chains of
-  deconstruction steps of the trace (`chainReach_sound`): each step that adds a term extends a
-  chain at its end (`DeconChain.snoc`).
+  (`getElem_traceOfD`).
 
 Nothing asks the witness to replay: a state is read only where the steps before it fire, and
 `holdsB` is false elsewhere.
@@ -139,108 +136,6 @@ theorem stepB_spec {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Na
     obtain ⟨hk, hst⟩ := getElem_traceOfD hp
     exact ⟨p.1, p.2, hk, hst, h⟩
   · cases h
-
-/-! ## Chains -/
-
-/-- **The pass over the steps is sound**: when the rule instances `steps` are the steps of the
-trace `dt` from the position `off` on, and every term of `reach` ends a chain from `KD start` at
-`i` before `off`, every term the pass reaches ends such a chain before the last of them. -/
-theorem chainReach_sound {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {i : Nat}
-    {start : Sig.GTerm} :
-    ∀ (steps : List (GLawfulProtocolRule Sig × Sig.TermValuation)) (off : Nat)
-      (reach : List Sig.GTerm),
-      (∀ n (hn : n < steps.length), ∃ hk : off + n < dt.length,
-        dt[off + n] = registry.stepOf steps[n].1 steps[n].2) →
-      (∀ t ∈ reach, ∃ k, k < off ∧ DeconChain dt i start k t) →
-      ∀ u ∈ chainReach registry.theory steps reach,
-        ∃ k, k < off + steps.length ∧ DeconChain dt i start k u
-  | [], off, reach, _, hreach, u, hu => by
-      obtain ⟨k, hk, hc⟩ := hreach u hu
-      exact ⟨k, by simpa using hk, hc⟩
-  | p :: steps, off, reach, hsteps, hreach, u, hu => by
-      simp only [chainReach] at hu
-      obtain ⟨hk0, hst0⟩ := hsteps 0 (by simp)
-      simp only [Nat.add_zero, List.getElem_cons_zero] at hk0 hst0
-      have hsteps' : ∀ n (hn : n < steps.length), ∃ hk : off + 1 + n < dt.length,
-          dt[off + 1 + n] = registry.stepOf steps[n].1 steps[n].2 := by
-        intro n hn
-        obtain ⟨hk, hst⟩ := hsteps (n + 1) (by simpa using hn)
-        have hidx : off + (n + 1) = off + 1 + n := by omega
-        simp only [hidx, List.getElem_cons_succ] at hk hst
-        exact ⟨hk, hst⟩
-      -- what the step at `off` adds ends a chain at `off`
-      have hadd : ∀ (c ρ : Sig.GTermPattern) (keys : List Sig.GTermPattern),
-          DeconstructionFirst.destruction? p.1.rule = some (c, keys, ρ) →
-          registry.theory.normTerm (c.eval p.2) ∈ reach →
-          DeconChain dt i start off (registry.theory.normTerm (ρ.eval p.2)) := by
-        intro c ρ keys hd hmem
-        obtain ⟨k, hk, hc⟩ := hreach _ hmem
-        have hd' : DeconstructionFirst.destruction? (registry.stepOf p.1 p.2).lawfulRule.rule =
-            some (c, keys, ρ) := hd
-        have hprem : GFact.KD (registry.theory.normTerm (c.eval p.2)) ∈
-            (registry.stepOf p.1 p.2).premise := ((GStep.kd_of_destruction hd' _).1).mpr rfl
-        have hconc : GFact.KD (registry.theory.normTerm (ρ.eval p.2)) ∈
-            (registry.stepOf p.1 p.2).conclusion := ((GStep.kd_of_destruction hd' _).2).mpr rfl
-        have hdec : (registry.stepOf p.1 p.2).lawfulRule.rule.isDeconstruction = true := by
-          rw [GProtocolRule.isDeconstruction, hd']
-          rfl
-        rw [← hst0] at hprem hconc hdec
-        exact hc.snoc hk hk0 hdec hprem hconc
-      have hreach' : ∀ t ∈ (match DeconstructionFirst.destruction? p.1.rule with
-          | some (c, _, ρ) =>
-              if reach.contains (registry.theory.normTerm (c.eval p.2)) then
-                registry.theory.normTerm (ρ.eval p.2) :: reach
-              else reach
-          | none => reach), ∃ k, k < off + 1 ∧ DeconChain dt i start k t := by
-        intro t ht
-        have hold : t ∈ reach → ∃ k, k < off + 1 ∧ DeconChain dt i start k t := fun h =>
-          let ⟨k, hk, hc⟩ := hreach t h
-          ⟨k, Nat.lt_succ_of_lt hk, hc⟩
-        split at ht
-        · rename_i c keys ρ hd
-          split at ht
-          · rename_i hmem
-            rcases List.mem_cons.mp ht with rfl | ht
-            · exact ⟨off, Nat.lt_succ_self _, hadd c ρ keys hd (List.contains_iff_mem.mp hmem)⟩
-            · exact hold ht
-          · exact hold ht
-        · exact hold ht
-      obtain ⟨k, hk, hc⟩ := chainReach_sound steps (off + 1) _ hsteps' hreach' u hu
-      exact ⟨k, by simp only [List.length_cons]; omega, hc⟩
-
-/-- **A chain that `chainB` finds on a witness is a chain of its trace**, which ends before the
-second time point. -/
-theorem deconChain_of_chainB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
-    {start goal : Sig.GTerm} {i j : Nat} (h : chainB registry w start i goal j = true) :
-    ∃ k, DeconChain (traceOfD registry w) i start k goal ∧ k < j := by
-  simp only [chainB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hstart, hij⟩, hreach⟩ := h
-  obtain ⟨r, ρ, hi, hst, ht⟩ := stepB_spec hstart
-  have hc : GFact.KD start ∈ ((traceOfD registry w)[i]'hi).conclusion := by
-    rw [hst]
-    exact List.contains_iff_mem.mp ht
-  -- the steps strictly between the two time points are steps of the trace
-  have hwin : ∀ n (hn : n < (((instances registry w).take j).drop (i + 1)).length),
-      ∃ hk : i + 1 + n < (traceOfD registry w).length,
-        (traceOfD registry w)[i + 1 + n] =
-          registry.stepOf (((instances registry w).take j).drop (i + 1))[n].1
-            (((instances registry w).take j).drop (i + 1))[n].2 := by
-    intro n hn
-    have hlen := hn
-    simp only [List.length_drop, List.length_take] at hlen
-    have hlt : i + 1 + n < (instances registry w).length := by omega
-    have hget : (instances registry w)[i + 1 + n]? =
-        some (((instances registry w).take j).drop (i + 1))[n] := by
-      rw [List.getElem?_eq_getElem hlt]
-      simp [List.getElem_drop, List.getElem_take]
-    exact getElem_traceOfD hget
-  obtain ⟨k, hk, hchain⟩ := chainReach_sound _ (i + 1) [start] hwin
-    (fun t ht => ⟨i, Nat.lt_succ_self i, by
-      rw [List.mem_singleton.mp ht]
-      exact .here hi hc⟩) goal (List.contains_iff_mem.mp hreach)
-  refine ⟨k, hchain, ?_⟩
-  simp only [List.length_drop, List.length_take] at hk
-  omega
 
 /-! ## Formulas -/
 
@@ -410,7 +305,6 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
       refine ⟨hk, ?_⟩
       rw [hst]
       exact List.contains_iff_mem.mp ht
-  | kdChain t c u s => exact deconChain_of_chainB h
   | node s n =>
       simp only [Constraint.holdsB] at h
       obtain ⟨r, ρ, hk, hst, ht⟩ := stepB_spec h

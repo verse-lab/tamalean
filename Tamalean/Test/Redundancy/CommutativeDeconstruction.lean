@@ -136,11 +136,13 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 /-- **The pattern closes a context that names a step of `d_xor_1`**, and not one that names a
 step of `d_xor_0`. -/
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .xor 1 (by decide)) ⟨0⟩]) = [false, false, true] := by
+    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide))
+      fun m => .metaVar m)]) = [false, false, true] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .xor 0 (by decide)) ⟨0⟩]) = [false, false, false] := by
+    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 0 (by decide))
+      fun m => .metaVar m)]) = [false, false, false] := by
   decide +kernel
 
 end XorCase
@@ -208,11 +210,13 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 /-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
 `exp`, which is not commutative, stays. -/
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .mult 1 (by decide)) ⟨0⟩]) = [false, false, true] := by
+    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide))
+      fun m => .metaVar m)]) = [false, false, true] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨0⟩]) = [false, false, false] := by
+    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide))
+      fun m => .metaVar m)]) = [false, false, false] := by
   decide +kernel
 
 end DhCase
@@ -271,12 +275,14 @@ example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +ke
 this model and kept.  The rule at the exponent of `exp`, which this criterion leaves alone, is
 closed by the first. -/
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .mult 1 (by decide)) ⟨0⟩]) =
+    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide))
+      fun m => .metaVar m)]) =
     [false, true, false, false, false, false, true] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
-    [.ruleAt (AttackerRules.kdTheory S .exp 1 (by decide)) ⟨0⟩]) =
+    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide))
+      fun m => .metaVar m)]) =
     [false, true, false, false, false, false, false] := by
   decide +kernel
 

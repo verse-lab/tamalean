@@ -96,7 +96,7 @@ implemented.
 
 **Unification of a new node with its goal: what every carrier allows, and no
 more.** A reduction that adds a node for a goal (`producer`, `producerAt`,
-`actionOrigin`, `actionOriginAt`, `solveAction`, `solvePremise`, `chainStep`)
+`solveAction`, `solvePremise`, `chainStep`)
 unifies the rule's pattern with the goal
 (`Engine/Proof/Checker/NodeBinding.lean`), as Tamarin does when it inserts a
 node:
@@ -888,9 +888,6 @@ secret. The recursive `Covered` abstraction exists separately.
 
 The structural refutation checker's attacker-deduction chase has these pieces:
 
-- `consumes` now supports ordinary persistent facts through `factInState`
-  (`K(s) -> KU(s)`), while retaining the specialised `frPremise` result for
-  linear `Fr` facts;
 - matched `producer` branches now expose their actions and substituted premises;
   `Fr` premises additionally receive a `frPremise` view, so ordinary producer
   recursion and freshness collisions are expressible;
@@ -1241,12 +1238,11 @@ Tamarin solves a `KD` premise by a chain goal: it adds the node that receives so
 output, and a chain from that node's `KD` to the premise (`solvePremise`), and it
 unfolds the chain forward, one deconstruction rule at a time (`solveChain`, both in
 `lib/theory/src/Theory/Constraint/Solver/Goals.hs`). Both checkers have the mechanism,
-the one over every trace and the one over non-redundant traces, twice: on the chain
-between two positions of nodes, as Tamarin has it, and on the older chain between two
-terms, which hand-written plans use and which stays until the loose constraints go.
-The search unfolds the first, for the attacker facts no source abstracts.
+the one over every trace and the one over non-redundant traces, on the chain between two
+positions of nodes, as Tamarin has it. The search unfolds it, for the attacker facts no
+source abstracts.
 
-What exists, on positions:
+What exists:
 
 - the constraint `Constraint.chain s k t l`: the `KD` conclusion `k` of the step at
   `#s` reaches the `KD` premise `l` of the step at `#t` through edges and
@@ -1267,7 +1263,20 @@ What exists, on positions:
   receives a new message variable, and the chain from its conclusion to the premise.
   The node's `Out` premise is a goal, solved next by `solvePremise` on it (Tamarin
   solves it in the same step). Without the evidence the premise has the cases of
-  every rule that concludes `KD`, as any premise;
+  every rule that concludes `KD`, as any premise. The kernel decides the registry fact
+  (`GRuleRegistry.kdFromOutputs`) once per model: the frontend registers it in the
+  registry's evidence, which is no part of the criteria's data. Every registry of the
+  examples and the tests passes, by evaluation (71 of 71, among them the models over
+  Diffie-Hellman, xor and multisets and those with ground equations), and the evidence
+  of each of the 60 registries the frontend generates records it. That includes the
+  models over multiset union: the fact is about the registry, the reductions read no
+  criterion, and the union deconstruction `d_mun` has the shape of a deconstruction
+  rule;
+- a `KD` in a state that is no node's premise, which a source case with a `KD`
+  ingredient leaves, is chased as any fact in a state: `producer` by the rules that
+  conclude `KD`, a node of `irecv` or of a deconstruction rule, whose `KD` premise
+  `solvePremise` then solves by a chain. The search does not propose that chase (§6.1,
+  `unexplainedKD`);
 - `Reduction.chainStep s k t l`: the chain ends, an edge from its start to its end,
   with the equations between the parts of the two `KD` terms; or its first link goes
   into the `KD` premise of a step of one of the registry's deconstruction rules, one
@@ -1283,44 +1292,16 @@ What exists, on positions:
   provider assignment back from the premise to an `irecv` step;
   `chainStepAtBranches_extends`; `Tamalean/Core/Proof/Checker/KdChainsSound.lean`).
   `chainStep` needs no fact about the registry;
-- `Tamalean/Test/Checker/Chains.lean` restates the three hand plans below on positions,
-  with the same cases and the same open leaves, and pins the cases of both reductions,
-  where they are refused, and a trace that realizes them under a provider assignment
-  written by hand.
-
-What exists, on terms (`Tamalean/Test/Checker/KdChains.lean`):
-
-- the constraint `Constraint.kdChain start src goal stop`: `KD goal` is obtained from
-  the `KD start` that the step at `src` concludes, by deconstruction steps, the last
-  of them before `stop`. It means a chain of steps of the trace (`DeconChain`), and
-  `Constraint.holdsB` decides it on a concrete trace by one pass over the steps between
-  the two time points (`Witness.chainB`, proved sound; that it finds every chain is by
-  construction, and not proved);
-- `Reduction.kdSource u s`: a `KD u` in the state at `#s` was extracted from a
-  received output. One case: a step of `irecv` at a new slot before `#s`, with a new
-  message variable for what it receives, and the chain from its `KD`;
-- `Reduction.kdChainStep t c u s`: the chain ends at its start, with the equations
-  between the parts of its two ends, or its first step is an instance of one of the
-  registry's deconstruction rules, as for `chainStep`;
-- both are sound on every valid trace, in the extending form (`kdSource_extends`,
-  `chainStepBranches_extends`); `kdSource` needs the registry fact
-  (`GRuleRegistry.kdFromOutputs`), which the kernel decides once per model: the
-  frontend registers it in the registry's evidence, which is no part of the criteria's
-  data. Every registry of the examples and the tests passes, by evaluation (71 of 71,
-  among them the models over Diffie-Hellman, xor and multisets and those with ground
-  equations), and the evidence of each of the 60 registries the frontend generates
-  records it. That includes the models over multiset union: the fact is about the
-  registry, the reductions read no criterion, and the union deconstruction `d_mun` has
-  the shape of a deconstruction rule;
-- the test proves, by plans written by hand, the secrecy lemma of two models on which
-  `certify` stops at "no source", as Tamarin 1.10.0 verifies them: one that sends a
-  received message on under a key, whose decryption of the wrapped message closes as
-  in Tamarin (the ordering of the chain's step before the logging of the message, then
-  a cycle), and one with asymmetric decryption. It also proves a lemma over every
-  trace by a plan with two chain steps, which the plan checker over every trace checks
+- `Tamalean/Test/Checker/Chains.lean` pins the cases of both reductions, where they are
+  refused, and a trace that realizes them under a provider assignment written by hand.
+  It proves, by plans written by hand with Tamarin 1.10.0's cases, the secrecy lemma of
+  two models on which the derived sources decline: one that sends a received message on
+  under a key, whose decryption of the wrapped message closes as in Tamarin (the
+  ordering of the chain's step before the logging of the message, then a cycle), and
+  one with asymmetric decryption. It also proves a lemma over every trace by a plan with
+  two chain steps, which the plan checker over every trace checks
   (`checkLeafPlan_sound_all`): `got_origin` of `chain_origin.spthy`, which mentions
-  `KU`, so that the bridge to non-redundant traces does not apply, and which Tamarin
-  1.10.0 verifies with the same cases;
+  `KU`, so that the bridge to non-redundant traces does not apply;
 - once a step of the context concludes a `KD`, the search has the moves of the
   criteria for it, among its eager moves: it merges the step with another that
   concludes the same `KD`, orders it before a logging of the term's `KU`, whatever
@@ -1328,9 +1309,8 @@ What exists, on terms (`Tamalean/Test/Checker/KdChains.lean`):
   has it in a state, or adds the step that sent the message where the context has
   it as an `In` premise (`Search.orderLogMoves`). On the first model, from the
   context the hand plan has after the chain's step, the search's first move is the
-  plan's (`kdBeforeKu`), on terms and on positions alike: the receiving step's node
-  has had the step that sent the message, and its `KU` logged, since it was added. The
-  leaf closes.
+  plan's (`kdBeforeKu`): the receiving step's node has had the step that sent the
+  message, and its `KU` logged, since it was added. The leaf closes.
 
 The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
 `Search.chainMoves`, `Tamalean/Engine/Search/RefutationSearch.lean`):
@@ -1417,8 +1397,6 @@ What does not exist:
 
 - no reduction unfolds a whole chain at once, as Tamarin's precomputed sources do: a
   chain of `n` steps is `n` nodes of a plan; no source table is built from chains;
-- the search does not unfold the chain between two terms (`kdChain`); its reductions are steps
-  for `rstep` and nodes of a plan for `check`;
 - of Tamarin's normal-form conditions on chains, the clause of `forbiddenEdge` for two
   exponentiations is a forbidden pattern of the models with normal deduction (`kdTwice`, §8),
   and the `illegalCoerce` end case one of every model. Its clause for xor's rules, its test of
@@ -1440,20 +1418,17 @@ What does not exist:
   other kind of name, `isFresh('g')`, which a context has once an equation defines a
   fresh-sorted metavariable as a public constant, or where a chain ends at a constant of a
   message and the goal is a fresh name;
-- the cost in the kernel of the chain on terms is measured, and not yet reduced: a
-  context holds about eighteen constraints for a chain of one step, every reduction
-  scans the context, and the plan of the first model (16 nodes) takes six times as
-  many instructions on a context that already holds the steps of ten chains;
-- the chain constraints cost every proof, with or without a chain: the certified
+- every kind of constraint costs every proof, with or without a chain: the certified
   proofs of MinimalPSK and of Diffie-Hellman took 2.6% and 2.4% more instructions
-  with the chain on terms than before it, with the same plans. The kernel makes 264
-  and 432 thousand case analyses of a constraint on the two files, and each unfolds a
-  term with one minor premise per constructor of the constraint type (505 nodes with
-  seven constructors, 589 with eight). The position of the constructor in the type
-  does not matter. What would remove the cost is fewer case analyses per scan of a
-  context, or a constraint type whose rarely read constructors sit under one.
+  when a chain constraint was added to the type than before it, with the same plans.
+  The kernel makes 264 and 432 thousand case analyses of a constraint on the two
+  files, and each unfolds a term with one minor premise per constructor of the
+  constraint type (505 nodes with seven constructors, 589 with eight). The position of
+  the constructor in the type does not matter. What would remove the cost is fewer
+  constructors, fewer case analyses per scan of a context, or a constraint type whose
+  rarely read constructors sit under one.
 
-Where the cases of `chainStep` (and `kdChainStep`) differ from Tamarin's:
+Where the cases of `chainStep` differ from Tamarin's:
 
 - Tamarin does not extend a chain that starts at a message variable: it waits until
   the variable has a value. The checker accepts the reduction there, with every
@@ -1493,8 +1468,7 @@ Currently supported:
 - equality introduced by the fresh-uniqueness reduction;
 - contradiction between an observed `P`/`Q` pair and the or-shaped escape
   `∀ X : msg. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i` at a shared syntactic witness;
-- equating the arguments of two observed actions of one step
-  (`stepActionEq`), rewriting an observation or a reachable fact along a context
+- rewriting an observation or a reachable fact along a context
   equation (`rewriteObserved`, `rewriteFact`), and decomposing a function-headed
   equation into per-argument equations (`decomposeTermEq`). An equation one
   side of which the context records as no application is read after the
@@ -1535,12 +1509,12 @@ Currently supported:
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
-- the origin of an older observation identical to a newer one
-  (`actionOriginAt`), and the producer of a fact at a slot the plan names
-  (`producerAt`), where `producer` takes the frontmost occurrence of the fact;
+- the producer of a fact at a slot the plan names (`producerAt`), where
+  `producer` takes the frontmost occurrence of the fact;
 - an action solved at its slot (`solveAction`), Tamarin's two arms: at a slot
-  with no node, a case per action of a rule that can be it, as `actionOriginAt`;
-  at a node, a case per action of the node, with the equations of the arguments;
+  with no node, a case per action of a rule that can be it, the rule's node at
+  the slot; at a node, a case per action of the node, with the equations of the
+  arguments;
 - the premises of a step that a reduction adds, exploited at once, as Tamarin
   inserts a node: a `KU` premise is logged before the step, an `In` premise gets
   the `isend` step that sent it (its edge, and its own `KU` logged before it), and
@@ -1554,15 +1528,9 @@ Currently supported:
   two out of one linear conclusion go to one premise. The search solves so the
   premises of protocol facts that no source refinement resolves, and the
   others through their facts (`producer`);
-- merging two instances of a rule the context identifies as one step: two
-  recorded conclusions (`conclusionEq`), and the two nodes parameter by
-  parameter (`nodeEq`), as Tamarin unifies two instances position by position.
-  For steps recorded loosely, as in a context written by hand, `instanceEq`
-  equates, fact by fact, the premises, the actions and the conclusions recorded
-  at two slots of one step; a context records that a fact is a premise, an
-  action or a conclusion of a step, not which one, so `instanceEq` equates two
-  of them only when the rule has a single pattern that either can be an
-  instance of;
+- merging two instances of a rule the context identifies as one step: the two
+  nodes parameter by parameter (`nodeEq`), as Tamarin unifies two instances
+  position by position;
 - the case split of a negated ordering `¬(#a < #b)` into `#a = #b` and
   `#b < #a` (`splitNotBefore`, Tamarin's `S_{¬,⋖}`);
 - case splits on whether two metavariables are equal modulo the equational
@@ -1820,7 +1788,7 @@ What Lean's automation does not close, so the hints send it elsewhere:
   for a binary symbol over atoms, the sizes for unary and binary applications,
   two rules are told apart by their names only (two distinct rules with one name
   are not), and no lemma is about a chain of deconstruction steps (a chain
-  constraint is a hypothesis `DeconChain …` that no lemma uses).
+  constraint is a hypothesis `DeconPath …` that no lemma uses).
 
 Limits of the hints:
 
@@ -2054,7 +2022,7 @@ Limitations:
 
   The goal table (`openGoals`), which says which gate withholds a move, has
   one entry per fact pattern, not per occurrence, and leaves out what no goal
-  of the search stands for: the moves `consumes` and `rewriteFact`, collisions
+  of the search stands for: the move `rewriteFact`, collisions
   of fresh values, and the moves for a leaf that is not yet a trace (below).
   It still orders the leaves `certify` builds a trace from (a leaf with no
   goal open or blocked first): the check is not asked there, and every leaf
@@ -2062,14 +2030,14 @@ Limitations:
 - **collisions of fresh values** are taken eagerly: two steps that consume one
   fresh name are identified as soon as both are there, at every node and before
   any other move, with the checker's reductions (`freshUnique`, `chainUnique`,
-  `consumerCollide`, then `conclusionEq` for the equations between the two rule
+  `consumerCollide`, then `nodeEq` for the equations between the two rule
   instances), the names compared after the context's definitions are
   substituted. This is what Tamarin's simplifier does for `Fr` facts
   (`enforceNodeUniqueness`, `enforceEdgeUniqueness`: the constraint rules DG4
   and DG3). Two steps so identified each came with a rule instance, and the
-  step has one: after `conclusionEq`, the search equates what is left apart of
-  the two nodes, parameter by parameter (`nodeEq`), as part of the same eager
-  moves, as Tamarin unifies two merged rule instances. The moves cost no fuel.
+  step has one: the search equates the two nodes, parameter by parameter
+  (`nodeEq`), as part of the same eager moves, as Tamarin unifies two merged rule
+  instances. The moves cost no fuel.
   What differs from Tamarin: the equations are kept, not substituted (except over Diffie–Hellman, below), so the younger step's facts stay in the context under
   their own names, where a fact that is another fact under such a name gets no
   chase of its own. A branch in which one `Fr` fact is consumed at two
@@ -2178,10 +2146,9 @@ Limitations:
     `s = h(h(x))` on MinimalPSK is not proved within the default fuel, and the
     same lemma on a one-rule model is;
   - an action observed at a step that is none of the actions its rule instance
-    brought: it is equated with the one action of the instance it can be
-    (`instanceEq`), or it is solved at the step (`solveAction`): at a node, a
-    case per action of the node, with the equations of the arguments, as Tamarin
-    unifies such an action with an action of the node's instance;
+    brought: it is solved at the step (`solveAction`), a case per action of the
+    node, with the equations of the arguments, as Tamarin unifies such an action
+    with an action of the node's instance;
   - a negated ordering `¬(#i < #j)` the context leaves open is split
     (`splitNotBefore`), at the cost of a proof step. Tamarin splits it when it
     is inserted;
@@ -2287,16 +2254,6 @@ Limitations:
   sides, and the occurs check closes the result); and an action a step cannot
   have logged. What still has neither a closer nor a move that ends (the
   solved check's failing condition in brackets):
-  - two instances of one rule at one step that differ in a parameter which
-    occurs only in premises, actions or conclusions the rule has two patterns
-    for that no clash tells apart, recorded loosely: a merge fact by fact
-    keeps them two. The search merges two nodes parameter by parameter
-    (`nodeEq`), and the reductions add every step as a node
-    (`Tamalean/Test/Search/SolvedCheck.lean`: a rule with two `In` premises,
-    whose attack `certify` prints). The solved check reads the leaf as it is:
-    where two instances are not equated parameter by parameter, the leaf is
-    not solved (classes and instances); a leaf of the scope records no step
-    loosely;
   - two rules at two slots that the context's equalities identify through a
     third slot only: the rule-mismatch closer reads one equality (classes and
     instances; stuck);
@@ -2454,17 +2411,16 @@ fails.
 | `reducible` | never: no normal-form condition without a table of variants |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `twoInstances` | a move: the eager `nodeEq` |
-| `notOfStep` | a move: the origin of the action at a slot without a step |
+| `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
 | `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path |
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
-| `foreignAction` | a move: `instanceEq` or `solveAction` |
+| `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
 | `negatedLogged` | a move or a closer, at a slot without a step |
-| `unexplainedKD` | a move for a `KD` in a state: no chain between terms is unfolded |
+| `unexplainedKD` | a move for a `KD` in a state: the search proposes no chase of it |
 | `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
 | `inexact` | never: every case the certificate records is an exact source's |
-| `openChain` | never: no chain between two terms on a search leaf |
 | `openChainAt` | a move: the chain's next step |
 | `falsum` | never: `⊥` has no move and no closer |
 | `unopened` | a move: the formula's opening |

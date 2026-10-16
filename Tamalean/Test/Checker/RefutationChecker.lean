@@ -12,19 +12,6 @@ namespace Tamalean.Test.Checker.RefutationChecker
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
-/-! A focused computation: the built-in `isend` rule consumes `KU(m)` when it
-emits `K(m)`, so non-linear `consumes` adds the corresponding reachable-state
-constraint. -/
-
-example :
-    let t : Sig.GTerm := .const "m"
-    let A : GActionPattern Sig := .K (.concrete t)
-    let L : GFactPattern Sig := .KU (.concrete t)
-    let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
-    checkReduction registry [] [.observed A ⟨0⟩] (.consumes A L 0) =
-      some [[.factInState L ⟨0⟩, .observed A ⟨0⟩]] := by
-  rfl
-
 example :
     let t : Sig.GTermPattern := .concrete (.const "m")
     let A : GActionPattern Sig := .KU t
@@ -183,8 +170,8 @@ example (t : Sig.GTerm) :
 
 example :
     checkCloser
-      [.ruleAt (AttackerRules.pub Sig) ⟨0⟩,
-       .ruleAt (AttackerRules.genFresh Sig) ⟨0⟩]
+      (Ctx.expand [.node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
+        .node ⟨0⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
   rfl
 
@@ -198,9 +185,9 @@ example (f : Sig.FunSym) :
 
 example :
     checkCloser
-      [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
-       .ruleAt (AttackerRules.pub Sig) ⟨0⟩,
-       .ruleAt (AttackerRules.genFresh Sig) ⟨1⟩]
+      (Ctx.expand [.formula (.atom true (.tEq ⟨0⟩ ⟨1⟩)),
+        .node ⟨0⟩ ⟨AttackerRules.pub Sig, [.metaVar ⟨0⟩]⟩,
+        .node ⟨1⟩ ⟨AttackerRules.genFresh Sig, [.metaVar ⟨1⟩]⟩])
       .contra = true := by
   rfl
 

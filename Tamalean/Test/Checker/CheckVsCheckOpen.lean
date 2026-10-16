@@ -35,7 +35,7 @@ open Tamalean.Core.Refutation.Interactive
 
 `Register(a,b,n)@i & Register(c,d,n)@j ⟹ #i = #j`.  Negated: adds `#i ≠ #j` as a
 hypothesis.
-Plan: `consumes` on each `Register` (each emitter — only `registerPsk` — consumes
+Plan: `solveAction` on each `Register` (its only emitter, `registerPsk`, consumes
 `Fr n`), `freshUnique n` (both consume the same `Fr n`, so the steps coincide),
 then `contra` (`#i = #j` vs `#i ≠ #j`), which the search judges closed.
 -/
@@ -46,16 +46,16 @@ def regQ_ab : GActionPattern protocolSig := .ProtoAction .Register [mv 0, mv 1, 
 /-- `Register(c,d,n)` as a pattern, sharing `n=?2`, with `c=?3, d=?4`. -/
 def regQ_cd : GActionPattern protocolSig := .ProtoAction .Register [mv 3, mv 4, mv 2]
 
-/-- The refutation **plan** for the register collision.  Linear: two `consumes` reductions
-surfacing `Fr n ∈ premise` at `i` and `j`, then `freshUnique` adding `#i = #j`, whose only
-branch the search's syntactic closer judges closed. -/
+/-- The refutation **plan** for the register collision.  Linear: two `solveAction` reductions
+adding the `registerPsk` steps at `i` and `j`, whose premise is `Fr n`, then `freshUnique`
+adding `#i = #j`, whose only branch the search's syntactic closer judges closed. -/
 def registerPlan : Refutation.Plan protocolSig :=
-  .reduce (.consumes regQ_ab (.Fr (mv 2)) 3)
-    [.reduce (.consumes regQ_cd (.Fr (mv 2)) 5)
+  .reduce (.solveAction ⟨0⟩ regQ_ab)
+    [.reduce (.solveAction ⟨1⟩ regQ_cd)
       [.reduce (.freshUnique (mv 2)) []]]
 
 /-- **Replaying `registerPlan` by hand** through the framework's verified
-reduction/closer lemmas — `actionConsumesFactCS_sound` (the `consumes` reduction),
+reduction/closer lemmas — `actionConsumesFactCS_sound` (the bridge `chainUnique` builds on),
 `fresh_consumed_unique` (the `freshUnique` reduction), `omega`-via-`exact` (the
 `contra` closer). No new infrastructure: the refutation vocabulary alone proves it.
 
@@ -83,7 +83,7 @@ theorem register_fresh_unique_refute :
   -- the checker's own reading of an observation *is* `evalT` of the query pattern
   have hi' : dt.actionAtIdx (regQ_ab.evalT registry.theory qv) i := hi
   have hj' : dt.actionAtIdx (regQ_cd.evalT registry.theory qv) j := hj
-  -- `consumes` ×2 : each `Register` emitter consumes `Fr n` (linear)
+  -- each `Register` emitter consumes `Fr n` (linear)
   have hci := actionConsumesFactCS_sound registry (A := regQ_ab) (L := .Fr (mv 2)) (off := 3)
     (by decide) (by decide) (by decide) htr qv hi'
   have hcj := actionConsumesFactCS_sound registry (A := regQ_cd) (L := .Fr (mv 2)) (off := 5)
@@ -124,10 +124,10 @@ def runningQ : GActionPattern protocolSig :=
   .ProtoAction .Running [constP "R", constP "I", pairP (pairP (mv 0) (mv 1)) (mv 2)]
 
 /-- The existential consequent's plan: the only emitter of the `Running` antecedent,
-`i1Send`, logs the `Fresh(n)` witness in the same step, so one `actionOrigin` refutes the
+`i1Send`, logs the `Fresh(n)` witness in the same step, so one `solveAction` refutes the
 negation. -/
 def runningOriginPlan : Refutation.Plan protocolSig :=
-  .reduce (.actionOrigin runningQ) []
+  .reduce (.solveAction ⟨0⟩ runningQ) []
 
 example :
     tamarinProperty
@@ -158,8 +158,8 @@ def commitQA : GActionPattern protocolSig :=
 /-- The chase: both observations to their emitters, the commit's state fact to its producer
 `i1Send`, and the collision of the two consumers of `Fr t`. -/
 def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
-  .reduce (.actionOrigin runningQ)
-    [.reduce (.actionOrigin commitQA)
+  .reduce (.solveAction ⟨0⟩ runningQ)
+    [.reduce (.solveAction ⟨1⟩ commitQA)
       [.reduce (.producer (.ProtoFact .St_I_1 [mv 0, mv 8, mv 1, mv 10, mv 2]))
         [.reduce (.freshUnique (mv 2))
           [.close .contra]]]]
@@ -295,8 +295,8 @@ goal in the info view:
 
 * after `refute_enter` — `⊢ CtxRealized … [Register…@0, Register…@1, ¬(#0 = #1)] → False`
   (the two antecedent observations and the negated consequent, reflected as a `Ctx`);
-* after the first `rstep (.consumes …)` — a `frPremise (Fr n)` for the first
-  `Register`'s emitter (`registerPsk`) is prepended to the context;
+* after the first `rstep (.solveAction …)` — the step of the first `Register`'s emitter
+  (`registerPsk`), whose premise is `Fr n`, is prepended to the context;
 * after the second — the same for the other `Register`;
 * after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
   `¬(#0 = #1)`: the search judges the one case closed, and the step closes it in Lean's context
@@ -308,12 +308,12 @@ theorem register_collision_interactive :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
-  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
-  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  rstep (.solveAction ⟨0⟩ iobsAB)
+  rstep (.solveAction ⟨1⟩ iobsCD)
   rstep (.freshUnique (mv 4))
   -- the step closes the proof: its only case is closed in Lean's context at once
 
-/-- **The leaf in Lean's context.**  After the two `consumes` steps the leaf holds both
+/-- **The leaf in Lean's context.**  After the two `solveAction` steps the leaf holds both
 consumptions of `Fr n` and `¬(#i = #j)`.  Instead of the `freshUnique` step, `grind_leaf` closes
 it there: it states the leaf's constraints as hypotheses, and `grind` knows that two steps that
 consume one fresh name are one step (`Leaf.linPrem_fr_unique`). -/
@@ -322,8 +322,8 @@ theorem register_collision_grind_leaf :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
-  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
-  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  rstep (.solveAction ⟨0⟩ iobsAB)
+  rstep (.solveAction ⟨1⟩ iobsCD)
   grind_leaf
 
 /-- The same leaf in two steps: `realize` states its constraints as hypotheses (put the cursor
@@ -333,8 +333,8 @@ theorem register_collision_realize :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
-  rstep (.consumes iobsAB (.Fr (mv 4)) 5)
-  rstep (.consumes iobsCD (.Fr (mv 4)) 7)
+  rstep (.solveAction ⟨0⟩ iobsAB)
+  rstep (.solveAction ⟨1⟩ iobsCD)
   realize
   grind_leaf
 

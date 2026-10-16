@@ -61,7 +61,7 @@ The gate is therefore the destructor-free triple *or* that pattern-local conditi
 free theory is argument-wise at every symbol and normalizes to the identity, so the second
 disjunct is `true` there for every query (`certActionGate_free`, `certFactGate_free`) — a
 free model passes exactly as it did under the deleted identity-normalizing flag.
-`consumes` reads `certActionGate` (`actionConsumesFactCheckCS`, `ConsumeBridge`), whose
+`chainUnique` reads `certActionGate` (`actionConsumesFactCheckCS`, `ConsumeBridge`), whose
 disjuncts are cashed in in `RefutationCheckerSound`, and the lineage checks read
 `certFactGate` (`lineageCoverCheck`, `LineageCheck`).  The reductions that add a node for a
 goal read neither: they unify the rule's pattern with the goal (`unifyTerm`, `NodeBinding`),

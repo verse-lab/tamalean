@@ -184,11 +184,12 @@ private def mv (i : Nat) : S.GTermPattern := .metaVar ⟨i⟩
 /-- The pattern of the first output, `<?0, ?1> ⊕ ?2`. -/
 private def sumP : S.GTermPattern := .func .xor [.func .pair [mv 0, mv 1], mv 2]
 
-/-- A context that records the rule's step at `#0` as the search records it, with the queried
-fact. -/
-private def stepCtx (F : GFactPattern S) : Ctx S :=
-  [.frPremise (mv 0) ⟨0⟩, .frPremise (mv 1) ⟨0⟩, .frPremise (mv 2) ⟨0⟩, .ruleAt R ⟨0⟩,
-   .conclusionAt (.Out sumP) ⟨0⟩, .conclusionAt (.Out (mv 2)) ⟨0⟩, .factInState F ⟨1⟩]
+/-- The rule's step at `#0`, as the search records it: a node. -/
+private def stepNode : Constraint S := .node ⟨0⟩ ⟨R, [mv 0, mv 1, mv 2]⟩
+
+/-- A context with the rule's step and the queried fact, as a source reads it
+(`Ctx.sourceView`). -/
+private def stepCtx (F : GFactPattern S) : Ctx S := Ctx.sourceView [stepNode, .factInState F ⟨1⟩]
 
 /-- The extracted cases of `KU(?i)` in the context `ctx`. -/
 private def extracted (i : Nat) (ctx : Ctx S := stepCtx (.KU (mv i))) : List (FactSourceCase S) :=
@@ -237,10 +238,12 @@ example : extracted 0 [.factInState (.KU (mv 0)) ⟨1⟩] = [] := by decide +ker
 
 /-- The step's outputs are read after the context's definitions.  Here a later instance of the
 rule at `#3` takes `Fr(?5)`, and the context has identified `?5` with `?2`: the cases of
-`KU(?5)` are those of `KU(?2)`, from the outputs recorded at `#0`. -/
-example : (extracted 5 (.eqTerm (mv 5) (mv 2) :: .frPremise (mv 5) ⟨3⟩ :: .ruleAt R ⟨3⟩ ::
-      stepCtx (.KU (mv 5)))).map (·.ingredientFacts) =
-    [[.Out sumP, .KU (.func .pair [mv 0, mv 1])], [.Out (mv 2)]] := by decide +kernel
+`KU(?5)` are those of `KU(?2)`, from the outputs of both steps, the second output of the two
+one after the definitions. -/
+example : (extracted 5 (Ctx.sourceView [.eqTerm (mv 5) (mv 2), .node ⟨3⟩ ⟨R, [mv 3, mv 4, mv 5]⟩,
+      stepNode, .factInState (.KU (mv 5)) ⟨1⟩])).map (·.ingredientFacts) =
+    [[.Out (.func .xor [.func .pair [mv 3, mv 4], mv 2]), .KU (.func .pair [mv 3, mv 4])],
+     [.Out (mv 2)], [.Out sumP, .KU (.func .pair [mv 0, mv 1])]] := by decide +kernel
 
 /-! ## In the model's source
 
@@ -301,10 +304,10 @@ private def mv (i : Nat) : L.GTermPattern := .metaVar ⟨i⟩
 private def reply : L.GTermPattern :=
   .func .pair [mv 1, .func .h [.func .xor [.func .xor [mv 2, mv 1], mv 0]]]
 
-/-- A context that records the tag's step at `#0`, which takes `Fr(?i)`, with the query. -/
+/-- A context that records the tag's step at `#0`, a node, with the query, as a source reads it
+(`Ctx.sourceView`). -/
 private def tagCtx (i : Nat) : Ctx L :=
-  [.frPremise (mv i) ⟨0⟩, .ruleAt tag1 ⟨0⟩, .conclusionAt (.Out reply) ⟨0⟩,
-   .factInState (.KU (mv i)) ⟨1⟩]
+  Ctx.sourceView [.node ⟨0⟩ ⟨tag1, [mv 0, mv 1, mv 2]⟩, .factInState (.KU (mv i)) ⟨1⟩]
 
 /-- The cases LAK06's default sources give `KU(?i)` there. -/
 private def casesOf (i : Nat) : List (FactSourceCase L) :=
@@ -326,7 +329,8 @@ example : (casesOf 1).map (·.ingredientFacts) = [[.Out reply],
 example : (casesOf 1).map (path ·.derivation) = [some [("kd_fst", 0)], none] := by
   decide +kernel
 
-/-- A name of the tag's step that sits under `h` alone has the analysis's case and no other. -/
-example : (casesOf 0).map (·.description) = ["tag1 outputs it"] := by decide +kernel
+/-- The key `~k`, which the tag's step reads from `!Tag` and takes no `Fr` of, and which its reply
+has under `h` alone, has no case there. -/
+example : casesOf 0 = [] := by decide +kernel
 
 end Tamalean.Test.Sources.DerivationsLAK06

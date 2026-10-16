@@ -154,10 +154,6 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
     -- a step's conclusions are drawn from its rule; at a slot without one, they are the steps a
     -- source case records, drawn as such
     | .conclusionAt F s => { r with concls := (s.val, pr.fact F) :: r.concls }
-    -- a chain is a path whose inner steps are not in the context: a note, as Tamarin prints it
-    | .kdChain t c u s =>
-      { r with notes :=
-          s!"KD({pr.pat t}) @ #{c.val} ~~> KD({pr.pat u}) before #{s.val}" :: r.notes }
     -- a node: none reaches here, `buildGraphWith` reads the context's expansion, in which a
     -- node is its loose record
     | .node _ _ => r
@@ -340,13 +336,6 @@ private def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
     | .factInState F s => if headOfStr (toString F) == head then some (F, s) else none
     | _ => none
 
-/-- Candidate observed actions for `origin <head>`, in context order. -/
-private def actionCandidates (ctx : Ctx Sig) (head : String) : List (GActionPattern Sig) :=
-  ctx.expand.filterMap fun
-    | .formula (.atom true (.action A _)) =>
-        if headOfStr (toString A) == head then some A else none
-    | _ => none
-
 /-- The observations whose action has the head `head`, with their slots, in the order the
 `origin` tactic numbers them. -/
 private def observationCandidates (ctx : Ctx Sig) (head : String) :
@@ -379,19 +368,13 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       let head := headOfStr (toString F)
       (s!"chase {identOf head}{idxSuffix (factCandidates ctx head) F}",
        s!"case-split the sources of {pr.fact F}")
-  | .actionOrigin A =>
-      let head := headOfStr (toString A)
-      (s!"origin {identOf head}{idxSuffix (actionCandidates ctx head) A}",
-       s!"the step that emitted {pr.act A}")
   | .freshUnique n =>
       (match n with
         | .metaVar id => s!"collide {id.val}"
         | _ => "",
        s!"the two consumers of Fr({pr.pat n}) coincide")
-  | .consumes A L _ => ("", s!"{pr.act A} consumes {pr.fact L} from the state")
   | .openExistsAction phi => ("", s!"open the witness of {pr.formula phi}")
   | .decomposeFormula phi => ("", s!"decompose {pr.formula phi}")
-  | .stepActionEq A B => ("", s!"equate the step actions {pr.act A} and {pr.act B}")
   | .rewriteObserved A src dst =>
       ("", s!"rewrite {pr.act A} along {pr.pat src} = {pr.pat dst}")
   | .rewriteFact F src dst => ("", s!"rewrite {pr.fact F} along {pr.pat src} = {pr.pat dst}")
@@ -399,7 +382,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .openExistsFormula phi => ("", s!"open {pr.formula phi}")
   | .chainUnique A n _ _ =>
       ("", s!"collide two {pr.act A} through the linear lineage down to Fr({pr.pat n})")
-  | .actionOriginAt A slot => ("", s!"the step that emitted {pr.act A} at #{slot.val}")
   | .solveAction s A =>
       if ctx.any fun c => match c with | .node p _ => p == s | _ => false then
         ("", s!"{pr.act A} at #{s.val} is an action of the step there")
@@ -418,8 +400,6 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
   | .splitAtoms l r =>
       ("", s!"split {pr.pat l} = {pr.pat r} on the ways to identify its nonces")
-  | .conclusionEq F G s t =>
-      ("", s!"#{s.val} and #{t.val} are one step: {pr.fact F} = {pr.fact G}")
   | .instantiate φ σ ρ =>
       let bs := σ.map (fun (m, p) => s!"?{m.val} ↦ {pr.pat p}")
         ++ ρ.map (fun (i, s) => s!"#{i.val} ↦ #{s.val}")
@@ -436,21 +416,8 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       let head := headOfStr (toString F)
       (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, slot)}",
        s!"case-split the sources of {pr.fact F} at #{slot.val}")
-  | .instanceEq s t =>
-      if s == t then
-        ("", s!"the step at #{s.val} has one instance: equate the premises, actions and \
-          conclusions recorded there")
-      else
-        ("", s!"#{s.val} and #{t.val} are one step: equate their premises, actions and \
-          conclusions")
   | .splitNotBefore i j =>
       ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
-  | .kdSource u s =>
-      ("", s!"KD({pr.pat u}) at #{s.val} was extracted from a received output, through a chain \
-        of deconstruction steps")
-  | .kdChainStep t c u s =>
-      ("", s!"the chain from KD({pr.pat t}) at #{c.val} to KD({pr.pat u}) before #{s.val} ends \
-        at its start, or takes a deconstruction step")
   | .chainStep s k t l =>
       ("", s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l}) ends there, or takes a \
         deconstruction step")

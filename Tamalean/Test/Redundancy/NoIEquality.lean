@@ -20,7 +20,7 @@ What its author proves is about traces only, from `TraceSurgery`:
   with them fresh-name uniqueness (`GRuleRegistry.ValidTrace.of_kuFreeLabels`);
 * the elimination is a filter, so it establishes the criterion (`StepLocal.filter`) and keeps
   every earlier criterion that survives dropping steps;
-* a context that names an equality check (`ruleAt iequality j`) is a forbidden pattern
+* a context with an equality check (a node of `iequality`) is a forbidden pattern
   (`ForbiddenPattern.ofStep`), which the checker over non-redundant traces closes.
 
 No formula appears: the bridge to the traces the criterion keeps is proved once, for every
@@ -219,8 +219,9 @@ example : someReveal.SatNonRedundant registry criteria :=
 
 /-! ## The criterion's pattern closes a leaf -/
 
-/-- A leaf whose context names an equality check. -/
-private def checkCtx : Ctx S := [.ruleAt (AttackerRules.iequality S) ⟨0⟩]
+/-- A leaf whose context has an equality check. -/
+private def checkCtx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.iequality S) fun m => .metaVar m)]
 
 /-- The search over every trace cannot close it… -/
 example : checkPlan registry [] checkCtx (.close .contra) = false := by decide

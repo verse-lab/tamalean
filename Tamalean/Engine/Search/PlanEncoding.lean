@@ -101,22 +101,17 @@ inductive FmlD where
 
 inductive RedD where
   | producer (F : FactD)
-  | consumes (A : ActD) (L : FactD) (off : Nat)
-  | actionOrigin (A : ActD)
   | freshUnique (n : PatD)
   | openExistsAction (f : FmlD)
   | decomposeFormula (f : FmlD)
-  | stepActionEq (a b : ActD)
   | rewriteObserved (A : ActD) (src dst : PatD)
   | rewriteFact (F : FactD) (src dst : PatD)
   | decomposeTermEq (a b : PatD)
   | openExistsFormula (f : FmlD)
   | chainUnique (A : ActD) (n : PatD) (chain : List FactD) (off : Nat)
-  | actionOriginAt (A : ActD) (slot : Nat)
   | splitEq (a b : Nat)
   | consumerCollide (n : PatD) (chain : List FactD) (off : Nat)
   | splitAtoms (l r : PatD)
-  | conclusionEq (F G : FactD) (s t : Nat)
   | instantiate (φ : FmlD) (σ : List (Nat × PatD)) (ρ : List (Nat × Nat))
   | openExistsMsg (φ : FmlD)
   | kuLog (t : PatD) (s : Nat)
@@ -127,10 +122,7 @@ inductive RedD where
   | kdUnique (t : PatD) (i j : Nat)
   | kdBeforeKu (t : PatD) (i j : Nat)
   | producerAt (F : FactD) (slot : Nat)
-  | instanceEq (s t : Nat)
   | splitNotBefore (i j : Nat)
-  | kdSource (u : PatD) (s : Nat)
-  | kdChainStep (t : PatD) (c : Nat) (u : PatD) (s : Nat)
   | nodeEq (s t : Nat)
   | solvePremise (t l : Nat)
   | edgeUnique (e₁ e₂ : Nat × Nat × Nat × Nat)
@@ -237,18 +229,12 @@ def encFml (registry : GRuleRegistry Sig) : NNFFormula Sig → Option FmlD
 
 def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .producer F => (encFact registry F).map .producer
-  | .consumes A L off => do
-      let a ← encAction registry A; let l ← encFact registry L; some (.consumes a l off)
-  | .actionOrigin A => (encAction registry A).map .actionOrigin
-  | .actionOriginAt A slot => (encAction registry A).map (.actionOriginAt · slot.val)
   | .splitEq a b => some (.splitEq a.val b.val)
   | .consumerCollide n chain off => do
       let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)
       some (.consumerCollide x cs off)
   | .splitAtoms l r => do
       let x ← encPat Sig l; let y ← encPat Sig r; some (.splitAtoms x y)
-  | .conclusionEq F G s t => do
-      let x ← encFact registry F; let y ← encFact registry G; some (.conclusionEq x y s.val t.val)
   | .instantiate φ σ ρ => do
       let f ← encFml registry φ
       let σ' ← σ.mapM fun (m, p) => (encPat Sig p).map (m.val, ·)
@@ -262,11 +248,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .kdUnique t i j => (encPat Sig t).map (.kdUnique · i.val j.val)
   | .kdBeforeKu t i j => (encPat Sig t).map (.kdBeforeKu · i.val j.val)
   | .producerAt F slot => (encFact registry F).map (.producerAt · slot.val)
-  | .instanceEq s t => some (.instanceEq s.val t.val)
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
-  | .kdSource u s => (encPat Sig u).map (.kdSource · s.val)
-  | .kdChainStep t c u s => do
-      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChainStep x c.val y s.val)
   | .chainStep s k t l => some (.chainStep s.val k t.val l)
   | .nodeEq s t => some (.nodeEq s.val t.val)
   | .solvePremise t l => some (.solvePremise t.val l)
@@ -290,8 +272,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .freshUnique n => (encPat Sig n).map .freshUnique
   | .openExistsAction f => (encFml registry f).map .openExistsAction
   | .decomposeFormula f => (encFml registry f).map .decomposeFormula
-  | .stepActionEq a b => do
-      let x ← encAction registry a; let y ← encAction registry b; some (.stepActionEq x y)
   | .rewriteObserved A s d => do
       let a ← encAction registry A; let x ← encPat Sig s; let y ← encPat Sig d
       some (.rewriteObserved a x y)
@@ -332,7 +312,6 @@ inductive ConstraintD where
   | isConst (t : PatD)
   | ruleAt (rule : Nat) (slot : Nat)
   | conclusionAt (F : FactD) (slot : Nat)
-  | kdChain (start : PatD) (src : Nat) (goal : PatD) (stop : Nat)
   | node (slot : Nat) (rule : Nat) (inst : List PatD)
   | edge (src k tgt l : Nat)
   | chain (src k tgt l : Nat)
@@ -348,8 +327,6 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
   | .ruleAt rule s => (registry.rules.findIdx? fun r => decide (r = rule)).map (.ruleAt · s.val)
   | .conclusionAt F s => (encFact registry F).map (.conclusionAt · s.val)
-  | .kdChain t c u s => do
-      let x ← encPat Sig t; let y ← encPat Sig u; some (.kdChain x c.val y s.val)
   | .node s n => do
       let r ← registry.rules.findIdx? fun r => decide (r = n.rule)
       let ps ← encPatList Sig n.inst

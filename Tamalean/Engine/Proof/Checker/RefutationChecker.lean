@@ -40,12 +40,12 @@ reasoning lives *once* in the soundness lemma; per-use it is `Bool` evaluation p
 the lemma — the path to a provable acceptance contract (`checkPlan_complete`).
 
 We build it shape-by-shape, factoring out the reusable soundness.  First: the
-depth-0 **collision** shape (`consumes` + `consumes` + `freshUnique` + `contra`),
+depth-0 **collision** shape (`solveAction` + `solveAction` + `freshUnique` + `contra`),
 which the recursive `checkPlan` will dispatch to and the tactic can call directly.
 
 **Nodes.**  A reduction that adds a step adds it as a node (`Constraint.node`): its rule and the
-instance the reduction found (`matchedRuleBody` here; `stepRecord` and `recvRecord` for the steps
-of a chain, `coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
+instance the reduction found (`matchedRuleBody` here; `stepRecord` for the steps of a chain,
+`coerceAtSlot` for a `coerce` the criteria order).  Its side conditions and its
 actions stand next to it, as the reductions read them most.  No reduction but `nodeEq` reads a
 node as such.  Each reads the context through its expansion (`Ctx.expand`, every node replaced by
 its loose record) wherever it reads what a node records: a step's rule (`ruleAt`), its premises
@@ -131,7 +131,7 @@ def sharpTermGate (registry : GRuleRegistry Sig) (lhs : Sig.GTermPattern)
 The functions below
 **recurse on the `Plan` datatype**, dispatching per node/constructor.  Validity is
 tracked by a reified **constraint context** (`Ctx`): each `Reduction` consumes a
-context and yields one refined context per case (the `consumes`/`freshUnique`
+context and yields one refined context per case (the `solveAction`/`freshUnique`
 primitives, reified); each `Closer` decides inconsistency of a context.
 
 A `Constraint` is a *syntactic* token whose meaning (`Constraint.holds`) is the
@@ -142,58 +142,8 @@ trace's provider assignment `π` (which earlier conclusion supplies each premise
 context is *realised* (`CtxRealized`) when some single pair `(tv, iv)`, with a provider
 assignment of the trace, makes every constraint hold; the soundness lemma threads that one
 pair through the reductions, exactly mirroring how the hand proof reuses `i`/`j` (and the
-terms) across `consumes`/`freshUnique`/`contra`, and passes `π` on unchanged.
+terms) across `solveAction`/`freshUnique`/`contra`, and passes `π` on unchanged.
 -/
-
-/-- The state-facing branch of `consumes`: for a non-`Fr` premise `L`, find an
-`observed A slot`, check the generic action-to-premise bridge, and add
-`factInState L slot`.  The offset is at least the context's supply, and bounds `A` and
-`L`, so the soundness proof may extend the term valuation with the emitting
-step's hidden parameters while preserving every old constraint. -/
-def checkConsumesStateReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) :
-    Option (List (Supply × Ctx Sig)) :=
-  match (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A then some slot else none
-          | _ => none).head? with
-  | none => none
-  | some slot =>
-    if decide (metaCeil A.metas ≤ off)
-        && decide (metaCeil L.metas ≤ off)
-        && decide (next.term ≤ off)
-        && actionConsumesFactCheckCS registry A L off then
-      some [next.case [Constraint.factInState L slot] ctx]
-    else none
-
-/-- The `consumes A L off` reduction needs an `observed A slot` already in
-`ctx`.  The established `Fr` behavior remains linear: it adds
-`frPremise nPat slot` via `actionConsumesFactU_sound`.  Every other fact uses
-the persistent/full-state bridge `actionConsumes_state` and adds
-`factInState L slot`. -/
-def checkConsumesReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (L : GFactPattern Sig) (off : Nat) :
-    Option (List (Supply × Ctx Sig)) :=
-  match L with
-  | .Fr nPat =>
-      -- find an `observed A slot` in `ctx`, reuse its slot
-      match (ctx.expand.filterMap fun c => match c with
-              | .formula (.atom true (.action A' slot)) =>
-                  if A' = A then some slot else none
-              | _ => none).head? with
-      | none => none
-      | some slot =>
-        if decide (metaCeil A.metas ≤ off)
-            && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
-            && (GFactPattern.Fr nPat).isLinear
-            && actionConsumesFactCheckCS registry A (.Fr nPat) off then
-          some [next.case [Constraint.frPremise nPat slot] ctx]
-        else none
-  | _ => checkConsumesStateReduction registry next ctx A L off
-
-/-! A focused computation: the built-in `isend` rule consumes `KU(m)` when it
-emits `K(m)`, so non-linear `consumes` adds the corresponding reachable-state
-constraint. -/
 
 /-- All unordered pairs of a slot list. -/
 def slotPairs : List TimeMetaId → List (TimeMetaId × TimeMetaId)
@@ -212,7 +162,7 @@ def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTer
 /-- The `freshUnique nPat` reduction: adds the `eqIdx` of **every distinct pair** of
 slots consuming `Fr nPat` (`fresh_consumed_unique`, pairwise; the patterns compared by
 `sameNonce`) — the whole equivalence class in one application, so no pair-selection
-policy exists to miss the link a later `stepActionEq`/closer needs. -/
+policy exists to miss the link a later reduction or closer needs. -/
 def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
@@ -233,7 +183,7 @@ bindings `σ` give, with the parameters they leave unbound renamed above `off`
 premises and conclusions are the node's: a reader reads them, its rule too, through the
 context's expansion (`Ctx.expand`), where they stand as the reductions recorded them before
 nodes (the premises in the state and as premises of the step, an `Fr` premise as consumed).
-Shared between the producer and action-origin reductions. -/
+Shared between the reductions that add a step for a fact or an action. -/
 def matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     (off : Nat) (p : TimeMetaId) : Ctx Sig :=
   .node p (Node.ofSubst lr (σ.toSubstOffset off)) ::
@@ -260,11 +210,11 @@ def actionArgEquations : GActionPattern Sig → GActionPattern Sig →
       if s = t && as.length = bs.length then some (as.zip bs) else none
   | _, _ => none
 
-/-- The candidate **emitter** branches for `actionOrigin A` reusing the observed
-`slot`.  Each action `ap` of a rule that does not clash with `A` contributes a branch: the
-rule's node at `slot`, from the unification of `ap` with `A` (`unifiedRuleBody`).  The actual
-emitter's action is `A`, so it does not clash with `A` and unifies with it: it is among these
-candidates. -/
+/-- The candidate **emitter** branches for the observation of `A` at `slot`, a slot without a
+node (`solveAction`).  Each action `ap` of a rule that does not clash with `A` contributes a
+branch: the rule's node at `slot`, from the unification of `ap` with `A` (`unifiedRuleBody`).
+The actual emitter's action is `A`, so it does not clash with `A` and unifies with it: it is
+among these candidates. -/
 def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) :
     List (Supply × Ctx Sig) :=
@@ -274,26 +224,6 @@ def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
       if registry.theory.clashAction ap A then none
       else (unifyAction registry.theory (sortedParams lr) ap A).map fun u =>
         next.case (withExploit registry (unifiedRuleBody lr u off slot) next.slot) ctx
-
-/-- The `actionOrigin A` reduction: needs an `observed A slot`; branches over the
-emitter rules (`actionOriginBranches`). -/
-def checkActionOriginReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
-  match (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A then some slot else none
-          | _ => none).head? with
-  | none => none
-  | some slot => some (actionOriginBranches registry next ctx A slot)
-
-/-- The `actionOriginAt A slot` reduction: needs `observed A slot` in the context. -/
-def checkActionOriginAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (next : Supply) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (slot : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
-  if ctx.expand.contains (Constraint.observed A slot) then
-    some (actionOriginBranches registry next ctx A slot)
-  else none
 
 /-- **The cases of `solveAction s A` at a slot with the node `n`**: one per action of the node
 that does not clash with `A`, with the equations of the two's arguments that are not trivial.
@@ -456,45 +386,6 @@ def checkDecomposeFormula (next : Supply) (ctx : Ctx Sig) (phi : NNFFormula Sig)
     | _ => none
   else none
 
-/-- A rule emits at most one action pattern compatible with either query: the
-non-clashing action lists agree and have at most one element. -/
-def uniqueEmitterPair (registry : GRuleRegistry Sig) (r : GLawfulProtocolRule Sig)
-    (A₁ A₂ : GActionPattern Sig) : Bool :=
-  let l₁ := r.rule.actions.filter (fun ap => !registry.theory.clashAction ap A₁)
-  let l₂ := r.rule.actions.filter (fun ap => !registry.theory.clashAction ap A₂)
-  decide (l₁.length ≤ 1) && decide (l₁ = l₂)
-
-/-- The `stepActionEq A₁ A₂` reduction: two observed actions at the same (or
-provably `tEq`-equal) slot, emitted by a rule with a unique non-clashing action
-pattern for both, evaluate identically — adds their per-argument `eqTerm`
-equations to the context. -/
-def checkStepActionEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (A₁ A₂ : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
-  match (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A₁ then some slot else none
-          | _ => none).head?,
-        (ctx.expand.filterMap fun c => match c with
-          | .formula (.atom true (.action A' slot)) =>
-              if A' = A₂ then some slot else none
-          | _ => none).head? with
-  | some s, some t =>
-      if decide (s = t) || ctx.contains (.formula (.atom true (.tEq s t)))
-          || ctx.contains (.formula (.atom true (.tEq t s))) then
-        match (ctx.expand.filterMap fun c => match c with
-                | .ruleAt r u => if u = s ∨ u = t then some (r, u) else none
-                | _ => none).head? with
-        | some (r, _) =>
-            if uniqueEmitterPair registry r A₁ A₂ then
-              match actionArgEquations A₁ A₂ with
-              | some equations =>
-                  some [next.case (equations.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
-              | none => none
-            else none
-        | none => none
-      else none
-  | _, _ => none
-
 /-- The `rewriteObserved A src dst` reduction: an observed action plus a context
 equation (either orientation) yields the observation with `src` replaced by
 `dst` — a pure, evaluation-preserving rewrite. -/
@@ -653,103 +544,6 @@ def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRul
     | .ruleAt R s => if s = slot then some R else none
     | _ => none).head?
 
-/-- The `conclusionEq F G s t` reduction. -/
-def checkConclusionEqReduction (next : Supply) (ctx : Ctx Sig) (F G : GFactPattern Sig)
-    (s t : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
-  if ctx.expand.contains (.conclusionAt F s) && ctx.expand.contains (.conclusionAt G t)
-      && (decide (s = t) || ctx.contains (Constraint.eqIdx s t)) then
-    match ruleAtSlot? ctx.expand s, sourceFactEquations F G with
-    | some R, some eqs =>
-        if (R.rule.conclusions.filter fun fp => (sourceFactEquations fp F).isSome).length = 1
-        then some [next.case (eqs.map fun e => Constraint.eqTerm e.1 e.2) ctx]
-        else none
-    | _, _ => none
-  else none
-
-/-! ## Two instances of one rule at one step
-
-A context records a step's rule (`ruleAt`) and what the instance that introduced the step gives:
-its premises (`premiseAt`, `frPremise`), its actions (observations) and, for a protocol rule,
-its conclusions (`conclusionAt`).  It records that each is a premise, an action or a conclusion of
-the step, not which one.  When two slots are one time point, the step there has one instance,
-and what the two slots record are facts of it.  Two of them are one fact when the rule has one
-pattern only that either can be an instance of: then both are that pattern's instance.  A rule
-with two premises that no clash tells apart (two `Fr`, say) gives no equation between such
-premises; its parameters are equated through the facts in which they also occur. -/
-
-/-- The premises the context records at `slot`: its `premiseAt`, and its `frPremise` as `Fr`. -/
-def premisesAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : List (GFactPattern Sig) :=
-  ctx.filterMap fun c => match c with
-    | .premiseAt F s => if s = slot then some F else none
-    | .frPremise n s => if s = slot then some (.Fr n) else none
-    | _ => none
-
-/-- The conclusions the context records at `slot`. -/
-def conclusionsAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : List (GFactPattern Sig) :=
-  ctx.filterMap fun c => match c with
-    | .conclusionAt F s => if s = slot then some F else none
-    | _ => none
-
-/-- The actions the context observes at `slot`. -/
-def actionsAtSlot (ctx : Ctx Sig) (slot : TimeMetaId) : List (GActionPattern Sig) :=
-  ctx.filterMap fun c => match c with
-    | .formula (.atom true (.action A s)) => if s = slot then some A else none
-    | _ => none
-
-/-- `x` and `y` can only be instances of one and the same pattern of `pats`: the patterns that
-`clash` does not rule out are the same for both, and at most one (`uniqueEmitterPair`, for any
-kind of pattern). -/
-def onePattern {α β : Type} [DecidableEq α] (clash : α → β → Bool) (pats : List α)
-    (x y : β) : Bool :=
-  let l₁ := pats.filter fun p => !clash p x
-  let l₂ := pats.filter fun p => !clash p y
-  decide (l₁.length ≤ 1) && decide (l₁ = l₂)
-
-/-- The equations between the facts `xs` and `ys` recorded at two slots of one step, which
-has one instance of a rule with the fact patterns `pats`. -/
-def instanceFactEquations (T : GTheory Sig) (pats : List (GFactPattern Sig)) (same : Bool)
-    (xs ys : List (GFactPattern Sig)) : List (Sig.GTermPattern × Sig.GTermPattern) :=
-  (instancePairs same xs ys).flatMap fun p =>
-    if decide (p.1 ≠ p.2) && onePattern T.clashFact pats p.1 p.2 then
-      (sourceFactEquations p.1 p.2).getD []
-    else []
-
-/-- `instanceFactEquations`, for the actions observed at the two slots. -/
-def instanceActionEquations (T : GTheory Sig) (pats : List (GActionPattern Sig)) (same : Bool)
-    (xs ys : List (GActionPattern Sig)) : List (Sig.GTermPattern × Sig.GTermPattern) :=
-  (instancePairs same xs ys).flatMap fun p =>
-    if decide (p.1 ≠ p.2) && onePattern T.clashAction pats p.1 p.2 then
-      (actionArgEquations p.1 p.2).getD []
-    else []
-
-/-- The equations between what the context records at `s` and at `t`, two slots of one step
-that fires `R`: between its premises, its actions and its conclusions.  Each equation once, and
-none between a term and itself: a parameter of the rule occurs in several of its facts. -/
-def instanceEquations (registry : GRuleRegistry Sig) (R : GLawfulProtocolRule Sig)
-    (ctx : Ctx Sig) (s t : TimeMetaId) : List (Sig.GTermPattern × Sig.GTermPattern) :=
-  let same := decide (s = t)
-  ((instanceFactEquations registry.theory R.rule.premises same
-      (premisesAtSlot ctx s) (premisesAtSlot ctx t)
-    ++ instanceActionEquations registry.theory R.rule.actions same
-      (actionsAtSlot ctx s) (actionsAtSlot ctx t)
-    ++ instanceFactEquations registry.theory R.rule.conclusions same
-      (conclusionsAtSlot ctx s) (conclusionsAtSlot ctx t)).filter
-        fun e => decide (e.1 ≠ e.2)).eraseDups
-
-/-- The `instanceEq s t` reduction: `s` and `t` are one slot, or two of one class of the
-context's slot equations, and the context records a rule at one of them; adds the equations
-between what it records at the two (`instanceEquations`). -/
-def checkInstanceEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (s t : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
-  if decide (s = t) ||
-      (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val) then
-    match (ruleAtSlot? ctx.expand s).orElse fun _ => ruleAtSlot? ctx.expand t with
-    | some R =>
-        some [next.case ((instanceEquations registry R ctx.expand s t).map
-          (fun e => Constraint.eqTerm e.1 e.2)) ctx]
-    | none => none
-  else none
-
 /-- The `splitNotBefore i j` reduction: the context has `¬(#i < #j)`; then `#i = #j`, or
 `#j < #i`. -/
 def checkSplitNotBeforeReduction (next : Supply) (ctx : Ctx Sig) (i j : TimeMetaId) :
@@ -829,25 +623,21 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 /-- Reify one **reduction** step by **dispatching to the per-kind checker**, with the supply
 `next` of the context.  Each arm produces one refined context per case, with its supply, or
 `none` (rejecting — sound, as rejection carries no obligation).  The per-kind soundness lemmas
-(`checkConsumes…`/`actionOrigin_sound`/`producer_sound` and the inline
+(`solveAction_sound`/`producer_sound` and the inline
 `freshUnique`) mirror this split.
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
 (`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, `inLog`, the uniqueness of
-fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` comes from
-(`kdSource`). -/
+fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` premise comes from
+(`solvePremise`). -/
 def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
-  | .consumes A L off => checkConsumesReduction registry next ctx A L off
   | .freshUnique nPat => checkFreshUniqueReduction registry next ctx nPat
-  | .actionOrigin A => checkActionOriginReduction registry next ctx A
-  | .actionOriginAt A slot => checkActionOriginAtReduction registry next ctx A slot
   | .splitEq a b => checkSplitEqReduction next ctx a b
   | .consumerCollide nPat chain off =>
       checkConsumerCollideReduction registry next ctx nPat chain off
   | .splitAtoms l r => checkSplitAtomsReduction registry next ctx l r
-  | .conclusionEq F G s t => checkConclusionEqReduction next ctx F G s t
   | .instantiate φ σ ρ => checkInstantiateReduction registry next ctx φ σ ρ
   | .openExistsMsg φ => checkOpenExistsMsg next ctx φ
   | .kuLog t s => checkKuLogReduction registry next ctx t s
@@ -856,7 +646,6 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .producer F => checkProducerReduction registry refs next ctx F
   | .openExistsAction phi => checkOpenExistsAction next ctx phi
   | .decomposeFormula phi => checkDecomposeFormula next ctx phi
-  | .stepActionEq A₁ A₂ => checkStepActionEqReduction registry next ctx A₁ A₂
   | .rewriteObserved A src dst => checkRewriteObservedReduction next ctx A src dst
   | .rewriteFact F src dst => checkRewriteFactReduction next ctx F src dst
   | .decomposeTermEq lhs rhs => checkDecomposeTermEqReduction registry next ctx lhs rhs
@@ -864,7 +653,6 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .chainUnique A nPat chain off =>
       checkChainUniqueReduction registry next ctx A nPat chain off
   | .producerAt F slot => checkProducerAtReduction registry refs next ctx F slot
-  | .instanceEq s t => checkInstanceEqReduction registry next ctx s t
   | .nodeEq s t => checkNodeEqReduction next ctx s t
   | .solvePremise t l => checkSolvePremiseReduction registry next ctx t l
   | .edgeUnique e₁ e₂ => checkEdgeUniqueReduction next ctx e₁ e₂
@@ -875,9 +663,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .kuUnique _ _ _ => none
   | .kdUnique _ _ _ => none
   | .kdBeforeKu _ _ _ => none
-  -- where a `KD` comes from, and one step of a chain (`KdChains.lean`)
-  | .kdSource u s => checkKdSourceReduction registry next ctx u s
-  | .kdChainStep t c u s => checkChainStepReduction registry next ctx t c u s
+  -- one link of a chain (`KdChains.lean`)
   | .chainStep s k t l => checkChainStepAtReduction registry next ctx s k t l
   -- the variants of an application, and decomposition under irreducibility (`Irreducible.lean`)
   | .variants l r => checkVariantsReduction registry next ctx l r
@@ -1253,37 +1039,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | factInState _ _ => simp at hc0eq
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | ruleAt _ _ | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
+  | ruleAt _ _ | conclusionAt _ _ | node _ _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
-
-/-- Decode the rule/slot pair chosen by the `ruleAt` scan of `stepActionEq`. -/
-theorem ruleAt_pair_mem {ctx : Ctx Sig} {s t : TimeMetaId}
-    {r : GLawfulProtocolRule Sig} {u : TimeMetaId}
-    (hhd : (ctx.filterMap fun c => match c with
-        | .ruleAt r' u' => if u' = s ∨ u' = t then some (r', u') else none
-        | _ => none).head? = some (r, u)) :
-    Constraint.ruleAt r u ∈ ctx ∧ (u = s ∨ u = t) := by
-  have hmem := List.mem_of_mem_head? hhd
-  rw [List.mem_filterMap] at hmem
-  obtain ⟨c0, hc0mem, hc0eq⟩ := hmem
-  cases c0 with
-  | formula _ => simp at hc0eq
-  | frPremise _ _ => simp at hc0eq
-  | factInState _ _ => simp at hc0eq
-  | premiseAt _ _ => simp at hc0eq
-  | termCondition _ => simp at hc0eq
-  | conclusionAt _ _ | kdChain _ _ _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
-  | ruleAt r' u' =>
-    have hc0eq' : (if u' = s ∨ u' = t then
-        some ((r', u') : GLawfulProtocolRule Sig × TimeMetaId) else none) = some (r, u) :=
-      hc0eq
-    by_cases hu : u' = s ∨ u' = t
-    · rw [ite_eq_left hu] at hc0eq'
-      simp only [Option.some.injEq, Prod.mk.injEq] at hc0eq'
-      obtain ⟨rfl, rfl⟩ := hc0eq'
-      exact ⟨hc0mem, hu⟩
-    · rw [ite_eq_right hu] at hc0eq'
-      exact absurd hc0eq' (by simp)
 
 end Tamalean.Core.Refutation.Checker

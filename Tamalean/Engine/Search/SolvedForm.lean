@@ -479,7 +479,6 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factArgs F
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .ruleAt _ _ => []
-  | .kdChain t _ u _ => [t, u]
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ => []
   | .irreducible p => [p]
@@ -536,7 +535,6 @@ def constraintSlots : Constraint Sig → List Nat
   | .frPremise _ s | .factInState _ s | .premiseAt _ s | .ruleAt _ s | .conclusionAt _ s =>
       [s.val]
   | .termCondition _ => []
-  | .kdChain _ c _ s => [c.val, s.val]
   | .node s _ => [s.val]
   | .edge s _ t _ | .chain s _ t _ => [s.val, t.val]
   | .irreducible _ => []
@@ -547,14 +545,10 @@ them for one instance of the rule, parameter by parameter: where the patterns of
 differ, it equates them.
 
 The search equates two such nodes itself, parameter by parameter (`Reduction.nodeEq`), so a
-leaf of its search has these equations already.  A leaf whose merges were not all taken, or
-whose steps are recorded loosely, need not: two loose instances are equated fact by fact
-(`Reduction.instanceEq`), where the rule has a single pattern that a recorded fact can be an
-instance of, and a parameter that occurs only in facts with several candidate patterns, such as
-one of three `Fr` premises and one of two outputs, gets no equation there.  The later instance
-then leaves it open, the valuation would give it a name of its own, and the step would have two
-instances.  The certificate has each instance with its parameters in order, so the construction
-equates by position.
+leaf of its search has these equations already.  A leaf whose merges were not all taken need
+not: the later instance then leaves a parameter open, the valuation would give it a name of its
+own, and the step would have two instances.  The certificate has each instance with its
+parameters in order, so the construction equates by position.
 
 The equations go to the valuation with the leaf's, which reads them as definitions where it can
 (`ctxDefs`).  Like everything here they are a guess, which the witness check decides: two
@@ -581,27 +575,14 @@ structure Group (Sig : GProtocolSignature) where
   source case's derivation concludes (`FactSourceCase.concluded`). -/
   concluded : List (Nat × GFact Sig) := []
 
-/-- The instance of a `ruleAt` the certificate has no instance for (one recorded loosely, as in a
-context written by hand, where the reductions record a node): its parameters, matched against
-the actions observed at its slot. -/
-def nodeByActions (ctx : Ctx Sig) (lr : GLawfulProtocolRule Sig) (slot : TimeMetaId) :
+/-- **The instance of the step `lr` at `slot`**: the one the certificate records, the node's
+(`Certificate.withNodes`). -/
+def nodeAt (cert : Certificate Sig) (lr : GLawfulProtocolRule Sig) (slot : TimeMetaId) :
     Option (Node Sig) :=
-  let obs := (observedList ctx).filter (·.2 == slot)
-  let σ? := lr.rule.actions.foldl (fun (σ? : Option (Bindings Sig)) ap =>
-    σ?.bind fun σ => obs.findSome? fun A => matchActionPat ap A.1 σ) (some [])
-  σ?.bind fun σ =>
-    if lr.rule.params.all (fun m => (σ.lookup m).isSome) then
-      some ⟨slot, lr, paramPatterns lr σ.toSubst⟩
-    else none
+  cert.nodes.find? fun n => n.slot == slot && decide (n.rule = lr)
 
-/-- **The instance of the step `lr` at `slot`**: the one the certificate records, else the one
-the actions observed at the slot give (`nodeByActions`). -/
-def nodeAt (ctx : Ctx Sig) (cert : Certificate Sig) (lr : GLawfulProtocolRule Sig)
-    (slot : TimeMetaId) : Option (Node Sig) :=
-  (cert.nodes.find? fun n => n.slot == slot && decide (n.rule = lr)).orElse
-    fun _ => nodeByActions ctx lr slot
-
-/-- The steps a context names: each `ruleAt`, in the context's order. -/
+/-- The steps a context's expansion names: each `ruleAt`, the rule of a node, in the context's
+order. -/
 def ruledSlots (ctx : Ctx Sig) : List (GLawfulProtocolRule Sig × TimeMetaId) :=
   ctx.filterMap fun c => match c with
     | .ruleAt lr s => some (lr, s)
@@ -633,7 +614,7 @@ def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Si
   let cls := slotClasses ctx
   let reps := classReps ctx cls
   let nodes := mapExcept (fun ((lr, s) : GLawfulProtocolRule Sig × TimeMetaId) =>
-    match nodeAt ctx cert lr s with
+    match nodeAt cert lr s with
     | none => .error s!"the step at #{s.val} ({lr.name}) has no recorded instance"
     | some n =>
         match registry.rules.findIdx? (decide <| · = lr) with

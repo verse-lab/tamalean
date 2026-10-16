@@ -147,11 +147,14 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 private def cPat : S.GTermPattern := .func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
+/-- The attacker's construction of `senc(?0, ?1)`, a node. -/
+private def builtStep : Constraint S :=
+  .node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .senc (by decide)) fun m => .metaVar m)
+
 /-- A context in which the attacker logs `KU(senc(?0, ?1))` at `#0` by constructing it, while
 `KD(senc(?0, ?1))` is in the state at `#1`. -/
 private def builtCtx : Ctx S :=
-  [.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩, Constraint.observed (.KU cPat) ⟨0⟩,
-    .factInState (.KD cPat) ⟨1⟩]
+  [builtStep, Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]
 
 /-- **`kdBeforeKu`'s one branch**: `KD(senc(?0, ?1))` is in the state at `#0` too, and the step
 at `#0` is a `coerce`, since `senc` is no transparent head. -/
@@ -195,7 +198,7 @@ example : (match Search.kdBeforeKuMoves registry criteria.checkerData builtCtx w
 /-- Once the context has what the move adds, the `coerce` at `#0` and `KD(senc(?0, ?1))` in the
 state there, there is no move. -/
 example : (Search.kdBeforeKuMoves registry criteria.checkerData
-    [.factInState (.KD cPat) ⟨0⟩, .ruleAt (AttackerRules.coerce S) ⟨0⟩,
+    [.node ⟨0⟩ ⟨AttackerRules.coerce S, [cPat]⟩,
       Constraint.observed (.KU cPat) ⟨0⟩, .factInState (.KD cPat) ⟨1⟩]).isEmpty = true := by
   decide
 
@@ -251,7 +254,7 @@ example : (Search.kdBeforeKuMoves registry criteria.checkerData orderTwoCtx).isE
 constructs a message it has by deconstruction. -/
 theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt
-      (.ruleAt (AttackerRules.kuApply S .senc (by decide)) ⟨0⟩ :: orderDefCtx) := by
+      (builtStep :: orderDefCtx) := by
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
   rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)

@@ -96,12 +96,12 @@ example : checkReduction registry []
       .factInState (.Out (hP (expP g (multP (mv 1) (mv 2))))) ⟨1⟩]] := by decide +kernel
 
 /-- **Every kind of constraint that names a term**: a fresh premise, a premise, a conclusion, a
-sort condition, the two terms of a chain, an observation, and a formula under a binder.  The
+sort condition, an observation, and a formula under a binder.  The
 binder is of `?1`, a variable of the term: the equality holds under every valuation, so nothing
 is captured.  A constraint that names no term stays. -/
 example : checkReduction registry []
     [.frPremise tower ⟨0⟩, .premiseAt (.In tower) ⟨0⟩, .conclusionAt (.Out tower) ⟨0⟩,
-      isFresh tower, .kdChain tower ⟨0⟩ tower ⟨1⟩, Constraint.observed (ikey tower) ⟨0⟩,
+      isFresh tower, Constraint.observed (ikey tower) ⟨0⟩,
       .formula (.allM .msg ⟨1⟩ (.atom false (.action (ikey tower) ⟨0⟩))),
       .edge ⟨0⟩ 0 ⟨1⟩ 0]
     (.normalize tower (expP g (multP (mv 1) (mv 2)))) =
@@ -109,7 +109,6 @@ example : checkReduction registry []
       .premiseAt (.In (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       .conclusionAt (.Out (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       isFresh (expP g (multP (mv 1) (mv 2))),
-      .kdChain (expP g (multP (mv 1) (mv 2))) ⟨0⟩ (expP g (multP (mv 1) (mv 2))) ⟨1⟩,
       Constraint.observed (ikey (expP g (multP (mv 1) (mv 2)))) ⟨0⟩,
       .formula (.allM .msg ⟨1⟩
         (.atom false (.action (ikey (expP g (multP (mv 1) (mv 2)))) ⟨0⟩))),

@@ -442,14 +442,6 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
           return mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.NodeAt)
             #[b.sig, b.theory, b.dt, rule, ← mkListLit pairTy vals.toList, ← bTime b env slot]
       | _ => throwError "realize: expected a literal node{indentExpr n}"
-  | Constraint.kdChain _ t src u stop =>
-      let t ← bTerm b env t
-      let u ← bTerm b env u
-      let src ← bTime b env src
-      let stop ← bTime b env stop
-      withLocalDeclD `k (mkConst ``Nat) fun k => do
-        let chain := mkAppN (mkConst `Tamalean.Core.DeconChain) #[b.sig, b.dt, src, t, k, u]
-        mkAppM ``Exists #[← mkLambdaFVars #[k] (mkAnd chain (← mkAppM ``LT.lt #[k, stop]))]
   | Constraint.edge _ s k t l =>
       let s ← bTime b env s
       let t ← bTime b env t

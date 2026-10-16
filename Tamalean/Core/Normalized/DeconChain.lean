@@ -12,21 +12,17 @@ the reception of an output concludes, and deconstruction steps from it, each rea
 that the step before it concluded, down to the `KD` asked for (`ChainG`, and `solvePremise` and
 `solveChain` in `lib/theory/src/Theory/Constraint/Solver/Goals.hs`).
 
-* `DeconChain dt i t k u` is that relation on a trace: the step at `i` concludes `KD t`, the step
-  at `k` concludes `KD u`, and the steps on the way are instances of deconstruction rules
-  (`GProtocolRule.isDeconstruction`).  It is what the constraint `Constraint.kdChain` means.
-* `GRuleRegistry.kdFromOutputs` is the fact about a registry that makes every `KD` the end of
-  such a chain: only the rule that receives an output (`AttackerRules.irecv`) and deconstruction
-  rules conclude `KD` (`RegistryEvidence.lean`, with its decidable form).
-* `kdChain_of_inState` is the consequence: on a trace of such a registry, a `KD` fact in a state
-  is the end of a chain that starts at the reception of an output.  The walk back from the fact
-  that Tamarin's solver never makes (it does not end as a search) is made here once, in the
-  proof, by induction on the position.
-* `DeconPath dt π i k j l` is the chain by positions, under the trace's provider assignment `π`
-  (`Providers`): conclusion `k` of the step at `i` reaches premise `l` of the step at `j` through
-  edges and deconstruction steps.  It is what the constraint `Constraint.chain` means, and
-  `deconPath_of_premise` is its consequence of `kdFromOutputs`: a `KD` premise is reached so from
-  the conclusion of a step of `irecv`, walking back along `π`.
+* `DeconPath dt π i k j l` is that relation on a trace, by positions, under the trace's provider
+  assignment `π` (`Providers`): conclusion `k` of the step at `i` reaches premise `l` of the step
+  at `j` through edges and steps of deconstruction rules (`GProtocolRule.isDeconstruction`).  It
+  is what the constraint `Constraint.chain` means.
+* `GRuleRegistry.kdFromOutputs` is the fact about a registry that makes every `KD` premise the
+  end of such a chain: only the rule that receives an output (`AttackerRules.irecv`) and
+  deconstruction rules conclude `KD` (`RegistryEvidence.lean`, with its decidable form).
+* `deconPath_of_premise` is the consequence: on a trace of such a registry, a `KD` premise is
+  reached so from the conclusion of a step of `irecv`, walking back along `π`.  The walk back
+  from the premise that Tamarin's solver never makes (it does not end as a search) is made here
+  once, in the proof, by induction on the position.
 
 The lemmas on the destruction shape of a rule (`DeconstructionFirst.destruction?`,
 `Deconstruction.lean`) are here too.
@@ -127,104 +123,6 @@ theorem GStep.kd_of_destruction {st : GStep Sig} {c ρ : Sig.GTermPattern}
       exact GFact.KD.inj hev
     · rintro rfl
       exact ⟨_, List.mem_singleton_self _, hKD ρ⟩
-
-/-! ## The chain -/
-
-/-- **A chain of deconstruction steps** on the trace `dt`, from the `KD t` that the step at `i`
-concludes to the `KD u` that the step at `k` concludes: the two are one step and one term
-(`here`), or a later step `j`, an instance of a deconstruction rule, reads `KD t` and concludes
-a `KD m` from which the chain goes on (`step`).  Tamarin's chain goal, solved: a path of `KD`
-edges through deconstruction nodes. -/
-inductive DeconChain (dt : GDetailedTrace Sig) : Nat → Sig.GTerm → Nat → Sig.GTerm → Prop
-  | here {i : Nat} {t : Sig.GTerm} (hi : i < dt.length)
-      (hc : GFact.KD t ∈ (dt[i]'hi).conclusion) : DeconChain dt i t i t
-  | step {i j k : Nat} {t m u : Sig.GTerm} (hi : i < dt.length)
-      (hc : GFact.KD t ∈ (dt[i]'hi).conclusion) (hij : i < j) (hj : j < dt.length)
-      (hd : (dt[j]'hj).lawfulRule.rule.isDeconstruction = true)
-      (hp : GFact.KD t ∈ (dt[j]'hj).premise) (hm : GFact.KD m ∈ (dt[j]'hj).conclusion)
-      (rest : DeconChain dt j m k u) : DeconChain dt i t k u
-
-namespace DeconChain
-
-variable {dt : GDetailedTrace Sig} {i k : Nat} {t u : Sig.GTerm}
-
-/-- A chain ends no earlier than it starts. -/
-theorem le (h : DeconChain dt i t k u) : i ≤ k := by
-  induction h with
-  | here => exact Nat.le_refl _
-  | step _ _ hij _ _ _ _ _ ih => exact Nat.le_trans (Nat.le_of_lt hij) ih
-
-/-- The step a chain starts at concludes the `KD` it starts with. -/
-theorem start_concluded (h : DeconChain dt i t k u) :
-    ∃ hi : i < dt.length, GFact.KD t ∈ (dt[i]'hi).conclusion := by
-  cases h with
-  | here hi hc => exact ⟨hi, hc⟩
-  | step hi hc => exact ⟨hi, hc⟩
-
-/-- The step a chain ends at concludes the `KD` it ends with. -/
-theorem end_concluded (h : DeconChain dt i t k u) :
-    ∃ hk : k < dt.length, GFact.KD u ∈ (dt[k]'hk).conclusion := by
-  induction h with
-  | here hi hc => exact ⟨hi, hc⟩
-  | step _ _ _ _ _ _ _ _ ih => exact ih
-
-/-- **A chain is extended at its end** by a later deconstruction step that reads the `KD` it
-ends with. -/
-theorem snoc (h : DeconChain dt i t k u) {j : Nat} {m : Sig.GTerm} (hkj : k < j)
-    (hj : j < dt.length) (hd : (dt[j]'hj).lawfulRule.rule.isDeconstruction = true)
-    (hp : GFact.KD u ∈ (dt[j]'hj).premise) (hm : GFact.KD m ∈ (dt[j]'hj).conclusion) :
-    DeconChain dt i t j m := by
-  induction h with
-  | here hi hc => exact .step hi hc hkj hj hd hp hm (.here hj hm)
-  | step hi hc hij hj' hd' hp' hm' _ ih => exact .step hi hc hij hj' hd' hp' hm' (ih hkj hp)
-
-end DeconChain
-
-/-! ## Where a `KD` comes from -/
-
-/-- **A `KD` fact in a state was extracted from a received output**: on a trace of a registry in
-which only `irecv` and deconstruction rules conclude `KD` (`kdFromOutputs`), a `KD u` in the
-state after the first `s` steps is the end, before `s`, of a chain of deconstruction steps that
-starts at a step of `irecv`, with the output it received. -/
-theorem kdChain_of_inState {registry : GRuleRegistry Sig}
-    (hB : registry.kdFromOutputs) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) :
-    ∀ (s : Nat) {st : GState Sig}, GSteps registry initialState (dt.take s) st →
-      ∀ {u : Sig.GTerm}, GFact.KD u ∈ st →
-        ∃ c o k, ∃ hc : c < dt.length, k < s ∧
-          (dt[c]'hc).lawfulRule = AttackerRules.irecv Sig ∧
-          GFact.Out o ∈ (dt[c]'hc).premise ∧ DeconChain dt c o k u := by
-  intro s
-  induction s using Nat.strong_induction_on with
-  | _ s ih =>
-    intro st hst u hu
-    -- the step that concluded it
-    obtain ⟨j, hj, hjs, hcj, hrule, -⟩ := fact_origin hst hu
-    obtain ⟨fp, hfp, hev⟩ := GStep.mem_conclusion.mp hcj
-    obtain ⟨p, rfl, hp⟩ := GFactPattern.eq_KD_of_evalT hev
-    have hkd : DeconstructionFirst.concludesKD (dt[j]'hj).lawfulRule.rule = true :=
-      List.any_eq_true.mpr ⟨_, hfp, rfl⟩
-    rcases hB _ hrule hkd with hirecv | hdec
-    · -- the reception of an output: the chain starts and ends here
-      have hp' : p = AttackerRules.x := by
-        have := hfp
-        rw [hirecv] at this
-        simpa [AttackerRules.irecv] using this
-      subst hp'
-      refine ⟨j, u, j, hj, hjs, hirecv, ?_, .here hj hcj⟩
-      rw [GStep.mem_premise]
-      refine ⟨.Out AttackerRules.x, by rw [hirecv]; simp [AttackerRules.irecv], ?_⟩
-      rw [← hp]
-      simp [GFactPattern.evalT, (dt[j]'hj).theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
-    · -- a deconstruction: its `KD` premise was in the state before it
-      obtain ⟨⟨c, keys, ρ⟩, hd⟩ := Option.isSome_iff_exists.mp hdec
-      have hprem : GFact.KD ((dt[j]'hj).theory.normTerm (c.eval (dt[j]'hj).valuation)) ∈
-          (dt[j]'hj).premise := ((GStep.kd_of_destruction hd _).1).mpr rfl
-      obtain ⟨_, hsteps⟩ := htr
-      obtain ⟨s₁, _, hpre, htrans⟩ := hsteps.decompose hj
-      obtain ⟨c₀, o, k, hc₀, hkj, hir, hout, hchain⟩ :=
-        ih j hjs hpre (htrans.premise_avail _ hprem)
-      exact ⟨c₀, o, j, hc₀, hjs, hir, hout, hchain.snoc hkj hj hdec hprem hcj⟩
 
 /-! ## The chain, by positions -/
 

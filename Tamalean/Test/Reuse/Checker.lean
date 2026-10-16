@@ -355,7 +355,7 @@ condition) among the action goals, before the premises; the others after the pre
 example :
     let (others, fresh, rest) := kuDiscipline registry [.termCondition (.isFresh (mv 3))]
       [.kuFact (.func .h [mv 3]) ⟨1⟩, .kuFact (mv 5) ⟨2⟩, .kuFact (mv 3) ⟨3⟩,
-        .actionOrigin commitObs]
+        .solveAction ⟨7⟩ commitObs]
     others.length = 1 ∧ fresh.map kuOriginOf = [some (mv 3)] ∧
       rest.map kuOriginOf = [some (.func .h [mv 3])] := by
   decide

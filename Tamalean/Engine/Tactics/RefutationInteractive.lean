@@ -486,19 +486,12 @@ private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
 
 private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
-  | .consumes A L off => do
-      return mkAppN (mkConst ``Reduction.consumes)
-        #[sc.sig, ← actE sc A, ← factE sc L, natE off]
-  | .actionOrigin A => do
-      return mkAppN (mkConst ``Reduction.actionOrigin) #[sc.sig, ← actE sc A]
   | .freshUnique n => do
       return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
   | .openExistsAction f => do
       return mkAppN (mkConst ``Reduction.openExistsAction) #[sc.sig, ← fmlE sc f]
   | .decomposeFormula f => do
       return mkAppN (mkConst ``Reduction.decomposeFormula) #[sc.sig, ← fmlE sc f]
-  | .stepActionEq a b => do
-      return mkAppN (mkConst ``Reduction.stepActionEq) #[sc.sig, ← actE sc a, ← actE sc b]
   | .rewriteObserved A s d => do
       return mkAppN (mkConst ``Reduction.rewriteObserved)
         #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
@@ -514,8 +507,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainUnique)
         #[sc.sig, ← actE sc A, ← patE sc n,
           listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
-  | .actionOriginAt A slot => do
-      return mkAppN (mkConst ``Reduction.actionOriginAt) #[sc.sig, ← actE sc A, timeE slot]
   | .splitEq a b => do
       return mkAppN (mkConst ``Reduction.splitEq) #[sc.sig, termIdE a, termIdE b]
   | .consumerCollide n chain off => do
@@ -524,9 +515,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
         #[sc.sig, ← patE sc n, listE (mkApp (mkConst ``GFactPattern) sc.sig) cs, natE off]
   | .splitAtoms l r => do
       return mkAppN (mkConst ``Reduction.splitAtoms) #[sc.sig, ← patE sc l, ← patE sc r]
-  | .conclusionEq F G s t => do
-      return mkAppN (mkConst ``Reduction.conclusionEq)
-        #[sc.sig, ← factE sc F, ← factE sc G, timeE s, timeE t]
   | .instantiate φ σ ρ => do
       let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sc.sig
       let bindTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) patTy
@@ -557,14 +545,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kdBeforeKu) #[sc.sig, ← patE sc t, timeE i, timeE j]
   | .producerAt F slot => do
       return mkAppN (mkConst ``Reduction.producerAt) #[sc.sig, ← factE sc F, timeE slot]
-  | .instanceEq s t => return mkAppN (mkConst ``Reduction.instanceEq) #[sc.sig, timeE s, timeE t]
   | .splitNotBefore i j =>
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
-  | .kdSource u s => do
-      return mkAppN (mkConst ``Reduction.kdSource) #[sc.sig, ← patE sc u, timeE s]
-  | .kdChainStep t c u s => do
-      return mkAppN (mkConst ``Reduction.kdChainStep)
-        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .chainStep s k t l =>
       return mkAppN (mkConst ``Reduction.chainStep) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
@@ -673,9 +655,6 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
       return mkAppN (mkConst ``Constraint.ruleAt) #[sc.sig, ← symAt sc 3 rules rule, timeE s]
   | .conclusionAt F s => do
       return mkAppN (mkConst ``Constraint.conclusionAt) #[sc.sig, ← factE sc F, timeE s]
-  | .kdChain t c u s => do
-      return mkAppN (mkConst ``Constraint.kdChain)
-        #[sc.sig, ← patE sc t, timeE c, ← patE sc u, timeE s]
   | .node s rule inst => do
       let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
       let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)

@@ -117,30 +117,30 @@ A negated equality of two slots of one class is not a condition: the leaf closer
 
 /-- Two rules at two slots that a third identifies: the closer for two rules at one step reads
 one equality, and does not close this. -/
-private def twoRules : Ctx S := [.ruleAt registerPsk ⟨0⟩, .ruleAt revealPsk ⟨1⟩, eqI 0 2, eqI 1 2]
+private def twoRules : Ctx S :=
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, .node ⟨1⟩ ⟨revealPsk, [mv 3, mv 4]⟩, eqI 0 2,
+   eqI 1 2]
 
 #guard failure twoRules matches some (.graph (.twoRules ..))
 #guard !leafCloses registry twoRules
 
 /-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
 and `b`: the two instances cannot agree in their second parameter. -/
-private def twoInstances : Certificate S :=
-  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, constP "a", mv 2]⟩,
-      ⟨⟨0⟩, registerPsk, [mv 0, constP "b", mv 2]⟩] }
+private def twoInstances : Ctx S :=
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, constP "a", mv 2]⟩,
+   .node ⟨0⟩ ⟨registerPsk, [mv 0, constP "b", mv 2]⟩]
 
-#guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] twoInstances matches
-  some (.graph (.twoInstances ..))
+#guard failure twoInstances matches some (.graph (.twoInstances ..))
 
 /-- The same for two agents the leaf leaves open: the check reads the leaf as it is, and two
 instances whose parameters are not `equated` are two, which `nodeEq` would make one. -/
-private def oneInstance : Certificate S :=
-  { nodes := [⟨⟨0⟩, registerPsk, [mv 0, mv 1, mv 2]⟩, ⟨⟨0⟩, registerPsk, [mv 0, mv 3, mv 2]⟩] }
+private def oneInstance : Ctx S :=
+  [.node ⟨0⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, .node ⟨0⟩ ⟨registerPsk, [mv 0, mv 3, mv 2]⟩]
 
-#guard failure [.ruleAt registerPsk ⟨0⟩, .ruleAt registerPsk ⟨0⟩] oneInstance matches
-  some (.graph (.twoInstances ..))
+#guard failure oneInstance matches some (.graph (.twoInstances ..))
 -- with the leaf's equation between the two agents, they are one
-#guard !(failure [Constraint.eqTerm (mv 1) (mv 3), .ruleAt registerPsk ⟨0⟩,
-  .ruleAt registerPsk ⟨0⟩] oneInstance matches some (.graph (.twoInstances ..)))
+#guard !(failure (Constraint.eqTerm (mv 1) (mv 3) :: oneInstance) matches
+  some (.graph (.twoInstances ..)))
 
 /-! ### The layout
 
@@ -505,26 +505,23 @@ single `Start`, two `Use` steps would consume the one `St` it concludes.  No fre
 identifies the two `Use` steps.  Each `St` premise is solved by an edge from a `Start`
 (`solvePremise`), the lemma's restriction identifies the two `Start` steps, and the two edges
 out of the one linear conclusion go to one premise (`edgeUnique`): the two `Use` steps are one,
-against `#i ≠ #j`.  With fuel 7 the search runs out before the second premise: the leaf is not
+against `#i ≠ #j`.  With fuel 5 the search runs out before the second premise: the leaf is not
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 7 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
-  raise it (`certify 14`) or continue by hand
+error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
+  raise it (`certify 10`) or continue by hand
   the leaf is not solved: supplies: no step supplies St($?0) at #0
 attack extraction: no trace could be built from this leaf: St($A), needed at #1, is not in the state: no step of the leaf supplies it
-path from the goal (11 steps):
+path from the goal (8 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
-  2. Used($?0) consumes St($?0) from the state → St($?0) at #0
-  3. Started(~?1) consumes Fr(~?1) from the state
-  4. `origin Used 1` — the step that emitted Used($?0) → Use at #0
-  5. `origin Started` — the step that emitted Started(~?1) → Start at #2
-  6. `origin Used 3` — the step that emitted Used($?0) → Use at #1
-  7. `chase St 1` — case-split the sources of St($?0) → Start at #5
-  8. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
-  9. #5 and #2 are one step: St($?0) = St($?4) → $?0 = $?0
-  10. #2 and #5 are one step: its nodes have one rule, and equal parameters
-  11. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
+  2. `origin Used 1` — the step that emitted Used($?0) → Use at #0
+  3. `origin Started` — the step that emitted Started(~?1) → Start at #2
+  4. `origin Used 3` — the step that emitted Used($?0) → Use at #1
+  5. `chase St 1` — case-split the sources of St($?0) → Start at #5
+  6. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
+  7. #2 and #5 are one step: its nodes have one rule, and equal parameters
+  8. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  Use
@@ -546,7 +543,7 @@ constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
 #guard_msgs in
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
     ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
-  certify 7
+  certify 5
 
 /-- With the default fuel the search finds the plan. -/
 example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
@@ -763,9 +760,9 @@ example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s := by
   solved_table
 
 /--
-error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6 to 26: the search finds a plan
-in all: 6 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4 to 26: the search finds a plan
+in all: 4 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -795,15 +792,15 @@ open Tamalean.Examples.Minimal.Properties Tamalean.Test.Reuse.Lemmas
 set_option maxHeartbeats 2000000
 
 /--
-error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5 to 8: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 9 to 10: 4 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 11 to 12: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 13 to 14: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 15 to 16: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 17: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 18 to 26: the search finds a plan
-in all: 36 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4 to 7: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 8 to 9: 4 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10 to 11: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 12 to 13: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 14 to 15: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 16: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 17 to 26: the search finds a plan
+in all: 35 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -843,20 +840,20 @@ example :
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 7: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 10: 4 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 11: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 12: 6 open, 1 solved, 2 with a trace, 1 of them rejected
-  fuel 13 to 14: 5 open, 1 solved, 2 with a trace, 1 of them rejected
-  fuel 15: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 16: 6 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 17: 5 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 18: 5 open, 4 solved, 4 with a trace, 0 of them rejected
-  fuel 19: 6 open, 4 solved, 4 with a trace, 0 of them rejected
-  fuel 20 to 22: 5 open, 4 solved, 4 with a trace, 0 of them rejected
-  fuel 23 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 108 open leaves, 53 solved, 56 with a trace, 3 of them rejected by the check
+error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 6: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 9: 4 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 10: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 11: 6 open, 1 solved, 2 with a trace, 1 of them rejected
+  fuel 12 to 13: 5 open, 1 solved, 2 with a trace, 1 of them rejected
+  fuel 14: 7 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 15: 6 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 16: 5 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 17: 5 open, 4 solved, 4 with a trace, 0 of them rejected
+  fuel 18: 6 open, 4 solved, 4 with a trace, 0 of them rejected
+  fuel 19 to 21: 5 open, 4 solved, 4 with a trace, 0 of them rejected
+  fuel 22 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
+in all: 112 open leaves, 58 solved, 61 with a trace, 3 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -937,11 +934,11 @@ example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(m) @ #j)
   solved_table
 
 /--
-error:   fuel 0 to 8: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 9: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10 to 11: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 12 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 29 open leaves, 15 solved, 15 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 8: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 29 open leaves, 18 solved, 18 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -963,11 +960,11 @@ example : tamarinProperty All x y #i. Accepted(x, y) @ #i ==> Ex #j. Sent(x, y) 
 /-! With the escape the lemma holds, and no leaf of a search cut short is solved. -/
 
 /--
-error:   fuel 0 to 8: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 9: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10 to 11: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 12 to 26: the search finds a plan
-in all: 14 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 8: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 9 to 26: the search finds a plan
+in all: 11 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1022,11 +1019,9 @@ end Tamalean.Test.Search.SolvedCheck.Vault
 /-! ## Two instances of one rule at one step
 
 A rule with two premises of one shape.  The negated lemma has `Act(n)` at two time points and
-their equality: two instances of `R` at one step.  A context records that a fact is a premise of
-a step, not which one, so a merge fact by fact (`instanceEq`) would equate neither `In` of one
-instance with an `In` of the other (the rule has two patterns either can be an instance of).
-The steps are nodes, which the search merges parameter by parameter (`nodeEq`), as Tamarin
-unifies them position by position.  The leaf is solved, and `certify` prints the attack. -/
+their equality: two instances of `R` at one step.  Either `In` premise of one instance could be
+an instance of either `In` pattern of the other; the steps are nodes, which the search merges
+parameter by parameter (`nodeEq`), as Tamarin unifies them position by position.  The leaf is solved, and `certify` prints the attack. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 

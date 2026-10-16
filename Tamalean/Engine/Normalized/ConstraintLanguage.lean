@@ -40,20 +40,16 @@ inductive Constraint (Sig : GProtocolSignature) where
   | factInState (F : GFactPattern Sig) (slot : TimeMetaId)
   | premiseAt (F : GFactPattern Sig) (slot : TimeMetaId)
   | termCondition (c : GTermCondition Sig.toGTermSignature)
+  /-- The step at `slot` fires `rule`: how the expansion of a context reads a node
+  (`Node.record`, `Ctx.expand`).  A context records a step as a node, with its instance; no
+  reduction adds a `ruleAt` to a context (a source case neither, `FactSourceCase.noRule_added`),
+  and the scope asks a seed to have none (`Ctx.noRuleB`). -/
   | ruleAt (rule : GLawfulProtocolRule Sig) (slot : TimeMetaId)
-  /-- `F` is a conclusion of the step at `slot`.  Recorded for every conclusion of a rule
-  instance the producer and action-origin reductions introduce, so that two instances
-  later identified as the same step (`conclusionEq`) can be merged. -/
+  /-- `F` is a conclusion of the step at `slot`: how the expansion reads a protocol rule's node
+  (`Node.record`); a chain's step and a source case record an attacker step's next to its node
+  (`stepRecord`, `FactSourceCase.concluded`), for the merges and the ordering of a deconstruction
+  before a construction to read. -/
   | conclusionAt (F : GFactPattern Sig) (slot : TimeMetaId)
-  /-- **A chain of deconstruction steps**: the step at `src` concludes `KD start`, and `KD goal`
-  is obtained from it by deconstruction steps, each of which reads the `KD` that the step before
-  it concluded, the last of them before `stop` (`DeconChain`); with no such step, `goal` is
-  `start` and `src` is before `stop`.  Tamarin's chain goal (`ChainG`), which relates a `KD`
-  conclusion to a `KD` premise.  The reduction `Reduction.kdSource` introduces one for a `KD` in
-  a state, and `Reduction.kdChainStep` unfolds its first step.  The chain between two positions
-  of nodes is `chain`. -/
-  | kdChain (start : Sig.GTermPattern) (src : TimeMetaId) (goal : Sig.GTermPattern)
-      (stop : TimeMetaId)
   /-- **A node**: the step at `slot` fires `n.rule`, with a valuation that agrees with `n`'s
   pattern at every parameter of the rule, up to the normalizer.  Its premises, conclusions,
   actions and side conditions are read off the rule's lists through the instance (`Node`).
@@ -127,7 +123,6 @@ def termMetas : Constraint Sig → List TermMetaId
   | .termCondition c => c.metas
   | .ruleAt _ _ => []
   | .conclusionAt F _ => F.metas
-  | .kdChain t _ u _ => t.metas ++ u.metas
   | .node _ n => n.metas
   | .edge _ _ _ _ => []
   | .chain _ _ _ _ => []
@@ -139,7 +134,6 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .termCondition _ => []
   | .ruleAt _ s => [s]
   | .conclusionAt _ s => [s]
-  | .kdChain _ c _ s => [c, s]
   | .node s _ => [s]
   | .edge s _ t _ => [s, t]
   | .chain s _ t _ => [s, t]
@@ -151,16 +145,18 @@ abbrev Ctx (Sig : GProtocolSignature) := List (Constraint Sig)
 
 /-! ## The expansion of a node into loose constraints
 
-Before nodes, a context recorded a step by loose constraints: its rule (`ruleAt`), its side
+The readers of a context read a step by loose constraints: its rule (`ruleAt`), its side
 conditions, its actions (observations), each premise as a fact in the state there and as a
 premise of the step (`factInState` and `premiseAt`, or `frPremise` for `Fr`), and, for a protocol
-rule, its conclusions (`conclusionAt`).  The side conditions and the actions stay loose next to a
-node: every reduction that adds a node adds them too, as Tamarin keeps a node's action atoms.
-`Node.record` is the rest, the record of a node's rule, premises and conclusions, and
-`Ctx.expand` replaces every node of a context by it.  A reader of loose constraints that reads
-`ctx.expand` sees the steps that nodes record as it sees the others: a realized context realizes
-its expansion (`Ctx.expand_holds`, in `NodeSound.lean`), and the expansion of a context without
-nodes is the context. -/
+rule, its conclusions (`conclusionAt`).  A context records the step as a node; the side
+conditions and the actions stand next to it: every reduction that adds a node adds them too, as
+Tamarin keeps a node's action atoms.  `Node.record` is the rest, the record of a node's rule,
+premises and conclusions, and `Ctx.expand` replaces every node of a context by it.  So the
+expansion and the context differ in the steps: the context has a node, with its instance, where
+the expansion has its rule and its facts, without the instance.  A reader of loose constraints
+that reads `ctx.expand` sees the steps that nodes record as it sees the others: a realized context
+realizes its expansion (`Ctx.expand_holds`, in `NodeSound.lean`), and the expansion of a context
+without nodes is the context. -/
 
 namespace Node
 
@@ -229,7 +225,7 @@ def Ctx.sourceView (ctx : Ctx Sig) : Ctx Sig :=
 /-! ## Contexts without destructors
 
 A context applies no destructor symbol when no pattern of it does: a fact's, a sort condition's,
-a chain's, a formula's, a node's instance, and the rule of a node or of a step recorded loosely.
+a chain's, a formula's, a node's instance, and the rule of a node.
 Over a structural carrier such a pattern is a normal form whatever its metavariables stand for,
 so two of them are equal modulo the theory exactly when they are equal.  The completeness
 statements are for searches that start from such a context (`Search.SolvedCheckFragment`); a
@@ -252,7 +248,6 @@ def Constraint.constructorOnly : Constraint Sig → Bool
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => F.constructorOnly
   | .termCondition c => c.constructorOnly
   | .ruleAt R _ => ruleConstructorOnly R
-  | .kdChain a _ b _ => a.constructorOnly && b.constructorOnly
   | .node _ n => n.constructorOnly
   | .edge .. | .chain .. => true
   | .irreducible p => p.constructorOnly
