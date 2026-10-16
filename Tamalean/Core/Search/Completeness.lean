@@ -124,7 +124,9 @@ at one class whose parameters are not `equated` have a move, the eager `nodeEq`;
 open comparison, a negated equation whose sides the check finds `equated`, and a negated action
 at a slot with a node of its own whose step logs it, are closed by `openContra`; a constraint
 the check finds at no step's instance is one of the leaf itself, not of a node's record.
-And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
+That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
+saturation finds, and the opening of a formula the leaf and its path have not opened where it
+progresses, are moves the search takes (`FormulaMoves.lean`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
