@@ -185,6 +185,24 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep
 #print axioms acceptedMoves_ne_nil_of_actionWithoutStep
 
 /--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_unsplit' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_unsplit
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_unmerged' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_unmerged
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -656,7 +674,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
-/-- info: (4, 4) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``NormalFormMoves
 

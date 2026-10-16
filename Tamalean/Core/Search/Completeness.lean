@@ -2,7 +2,7 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.PathReplays
-import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -142,7 +142,12 @@ destructor (`acceptedMoves_eq_rankedMoves`), so that a move a tier proposes and 
 accepts is a move where no earlier tier offers one; and, so, that an undecided negated ordering
 has its split (`acceptedMoves_ne_nil_of_notBefore`), and an action other than a `KU` and a `K`
 at a slot whose class has no step has its origin where the criteria's data has no source table
-(`acceptedMoves_ne_nil_of_actionWithoutStep`), both in `ProgressMoves.lean`.
+(`acceptedMoves_ne_nil_of_actionWithoutStep`), both in `ProgressMoves.lean`.  That a pending
+merge or eager split has a move (`hasMove_of_unmerged`, `hasMove_of_unsplit`): the check calls
+the generators of the eager moves on the leaf's expansion as the search does, and the search
+accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
+pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
+`Resolution.lean`).
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1353,6 +1358,269 @@ theorem leafFailure_ne_inexact {registry : GRuleRegistry Sig}
       have := S.model.sources.1
       exact firstFailure_ne_inexact (certificateOf_derivation hc) hf
 
+/-! ## Which condition reports a failure -/
+
+/-- **The condition a failure of the check comes from**, on the leaf as the check reads it: its
+expansion, with the instances its nodes give, and the resolution of its `KU` and `KD`. -/
+theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some f ∨
+      classFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) = some f ∨
+      layoutFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some f ∨
+      instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        (cert.withNodes ctx) = some f ∨
+      supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        ctx = some f ∨
+      actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some f ∨
+      explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) (cert.withNodes ctx) = some f ∨
+      formulaFailure registry lemmas (readCtx ctx) next = some f ∨
+      pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = some f ∨
+      mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        (Resolved.of registry (readCtx ctx)) = some f ∨
+      orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        (Resolved.of registry (readCtx ctx)) = some f ∨
+      ∃ why, f = .assembly why := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact .inl htv
+  · exact .inr (.inl htv)
+  · exact .inr (.inr (.inl htv))
+  · exact .inr (.inr (.inr (.inl htv)))
+  · exact .inr (.inr (.inr (.inr (.inl htv))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl htv)))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl htv))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv)))))))
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv'))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv')))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv'))))))))))
+  · simp only at htv
+    split at htv
+    · cases htv
+    · cases htv
+      exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))))))))
+
+/-- The condition on equations and sorts fails with failures of its group. -/
+theorem equationFailure_group {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    {f : SolvedForm.Failure Sig} (h : equationFailure registry v ctx = some f) :
+    ∃ e, f = .equations e := by
+  obtain ⟨e, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨e, rfl⟩
+
+/-- The condition on classes fails with two rules or two instances. -/
+theorem classFailure_group {registry : GRuleRegistry Sig} {v : View Sig}
+    {f : SolvedForm.Failure Sig} (h : classFailure registry v = some f) :
+    (∃ R R' s t, f = .graph (.twoRules R R' s t)) ∨ ∃ R s t, f = .graph (.twoInstances R s t) := by
+  obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨_, -, hp⟩ := List.exists_of_findSome?_eq_some hg
+  repeat' split at hp
+  all_goals first
+    | (cases hp; first | exact .inl ⟨_, _, _, _, rfl⟩ | exact .inr ⟨_, _, _, rfl⟩)
+    | cases hp
+
+/-- The layout fails with an undecided negated ordering. -/
+theorem layoutFailure_group {v : View Sig} {ctx : Ctx Sig} {f : SolvedForm.Failure Sig}
+    (h : layoutFailure v ctx = some f) : ∃ i j, f = .graph (.notBefore i j) := by
+  obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h
+  repeat' split at hcv
+  all_goals first | (cases hcv; exact ⟨_, _, rfl⟩) | cases hcv
+
+/-- The condition on the steps' instances fails with a fact of no step, or a side condition. -/
+theorem instanceFailure_group {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {f : SolvedForm.Failure Sig} (h : instanceFailure v ctx cert = some f) :
+    (∃ c, f = .graph (.notOfStep c)) ∨ ∃ c, f = .equations (.sort c) := by
+  simp only [instanceFailure] at h
+  rcases orElse_eq_some h with h1 | h2
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+    cases c <;> simp only at hcv <;> (repeat' split at hcv) <;>
+      first | (cases hcv; exact .inl ⟨_, rfl⟩) | cases hcv
+  · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+    obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+    split at h4
+    · cases h4
+    · cases h4
+      exact .inr ⟨_, rfl⟩
+
+/-- The condition on supplies fails with a failure on premises. -/
+theorem supplyFailure_group {registry : GRuleRegistry Sig} {v : View Sig} {ctx raw : Ctx Sig}
+    {f : SolvedForm.Failure Sig} (h : supplyFailure registry v ctx raw = some f) :
+    ∃ g, f = .goal (.premise g) := by
+  obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨g, rfl⟩
+
+/-- The condition on observed actions fails with a failure on actions. -/
+theorem actionFailure_group {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+    {f : SolvedForm.Failure Sig} (h : actionFailure registry v ctx = some f) :
+    ∃ g, f = .goal (.action g) := by
+  obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨g, rfl⟩
+
+/-- The condition on attacker facts fails with a failure on attacker facts. -/
+theorem explainedFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {f : SolvedForm.Failure Sig}
+    (h : explainedFailure registry D v ctx cert = some f) : ∃ g, f = .goal (.attacker g) := by
+  unfold explainedFailure at h
+  dsimp only at h
+  obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨g, rfl⟩
+
+/-- The condition on formulas fails with a failure on formulas. -/
+theorem formulaFailure_group {registry : GRuleRegistry Sig} {lemmas : List (NNFFormula Sig)}
+    {ctx : Ctx Sig} {next : Supply} {f : SolvedForm.Failure Sig}
+    (h : formulaFailure registry lemmas ctx next = some f) : ∃ g, f = .goal (.formula g) := by
+  unfold formulaFailure at h
+  dsimp only at h
+  obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨g, rfl⟩
+
+/-- Pairing fails with a pending split. -/
+theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
+    (h : pairingFailure registry D ctx r = some f) : ∃ m, f = .normalForm (.unsplit m) := by
+  unfold pairingFailure at h
+  split at h
+  · cases h
+  · obtain ⟨m, -, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ⟨m, rfl⟩
+
+/-- The merges fail with a pending merge. -/
+theorem mergeFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
+    (h : mergeFailure registry D v ctx r = some f) : ∃ m, f = .normalForm (.unmerged m) := by
+  unfold mergeFailure at h
+  obtain ⟨m, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨m, rfl⟩
+
+/-- Deconstruction before construction fails with a pending ordering, or a `KD` of a free
+variable. -/
+theorem orderFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
+    (h : orderFailure registry D v ctx r = some f) :
+    ∃ g, f = .normalForm g ∧ (∀ m, g ≠ .unsplit m) ∧ ∀ m, g ≠ .unmerged m := by
+  unfold orderFailure at h
+  split at h
+  · cases h
+  · obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.mp h
+    refine ⟨g, rfl, ?_, ?_⟩ <;> intro m hm <;> subst hm <;>
+      rcases orElse_eq_some hg with hg | hg
+    · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+
+/-- Close a goal from a hypothesis that a condition of the check fails with a failure of another
+group than the goal's: each condition fails with failures of its own group
+(`equationFailure_group`, …). -/
+macro "failure_of_other_condition " h:ident : tactic => `(tactic| first
+  | (obtain ⟨_, h'⟩ := equationFailure_group $h; cases h'; done)
+  | (rcases classFailure_group $h with ⟨_, _, _, _, h'⟩ | ⟨_, _, _, h'⟩ <;> cases h' <;> done)
+  | (obtain ⟨_, _, h'⟩ := layoutFailure_group $h; cases h'; done)
+  | (rcases instanceFailure_group $h with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h' <;> done)
+  | (obtain ⟨_, h'⟩ := supplyFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := actionFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := explainedFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := formulaFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := pairingFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := mergeFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h', h₁, h₂⟩ := orderFailure_group $h
+     cases h'
+     first | exact absurd rfl (h₁ _) | exact absurd rfl (h₂ _) | done)
+  | exact nomatch $h)
+
+/-! ## Pending merges and splits
+
+The check's conditions on pairing and on the merges call the generators of the eager moves on
+the leaf's expansion as the search does (`eagerMoves`), and the search accepts every move they
+propose (`EagerMoves.lean`): a pending split or merge is a move. -/
+
+/-- **A pending split is pairing's failure**, on the leaf's expansion. -/
+theorem pairingFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {m : Reduction Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unsplit m))) :
+    pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) =
+      some (.normalForm (.unsplit m)) := by
+  rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+  all_goals first | exact h | failure_of_other_condition h
+
+/-- **A pending merge is the merges' failure**, on the leaf's expansion. -/
+theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {m : Reduction Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unmerged m))) :
+    mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+      (Resolved.of registry (readCtx ctx)) = some (.normalForm (.unmerged m)) := by
+  rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+  all_goals first | exact h | failure_of_other_condition h
+
+/-- **A pending eager split has a move**: the check proposes the first of the eager splits the
+search proposes, on the leaf's expansion, and the search accepts every one of them. -/
+theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {m : Reduction Sig} (hun : D.unions = []) (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true)
+    (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+      some (.normalForm (.unsplit m))) :
+    HasMove registry refs D l := by
+  unfold pairingFailure at h
+  split at h
+  · cases h
+  obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
+  cases hmm
+  have hmem := List.mem_of_head? hm'
+  unfold HasMove
+  rw [acceptedMoves_eq_rankedMoves]
+  exact rankedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr (.inr hmem)))
+    (acceptR_of_eagerSplitMoves hun hku hmem)
+
+/-- **A pending merge has a move**: the check proposes the first of the merges or of the loggings
+they need that the search proposes, on the leaf's expansion, and the search accepts every one of
+them; or it finds two loggings of one `KU` at two classes of slots without a step, which the
+search merges too (`exists_mergeMove_of_twoLoggings`). -/
+theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true) (hv : v.cls = slotClasses (readCtx l.ctx))
+    (h : mergeFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+      some (.normalForm (.unmerged m))) :
+    HasMove registry refs D l := by
+  unfold HasMove
+  rw [acceptedMoves_eq_rankedMoves]
+  unfold mergeFailure at h
+  obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
+  cases hmm
+  rcases orElse_eq_some hm' with hm' | h
+  · rcases orElse_eq_some hm' with hm' | hm'
+    · have hmem := List.mem_of_head? hm'
+      exact rankedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hmem))
+        (acceptR_of_mergeMoves hmem)
+    · have hmem := List.mem_of_head? hm'
+      exact rankedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr (.inl hmem)))
+        (acceptR_of_mergeLogMoves hku hmem)
+  · obtain ⟨⟨⟨t, x, s⟩, ⟨t', p', s'⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
+    dsimp only at hcf
+    split at hcf
+    · rename_i hc
+      simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hc
+      obtain ⟨rfl, hcls⟩ := hc
+      obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨m₀, hm₀, ha⟩ := exists_mergeMove_of_twoLoggings (refs := refs) (next := l.next) hD
+        (List.mem_filter.mp h₁).1 (List.mem_filter.mp h₂).1
+        (by simpa [View.rep, hv] using hcls)
+      exact rankedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hm₀)) ha
+    · cases hcf
+
 /-! ## A negated ordering left undecided, and an action at a slot without a step -/
 
 /-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
@@ -1752,23 +2020,11 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a pending split of a `KU` has a move**: the same split, from
-  `eagerSplitMoves` among the eager moves, before the chases.  No model is known where it fails.
-  Discharged by a proof that the eager moves take every split the checker accepts with
-  progress. -/
-  unsplit : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unsplit r))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **two slots that log one `KU`, or conclude one `KD`, have a
-  move**: the same merge (`mergeMoves`, `mergeLogMoves`, among the eager moves); and two slots
-  without a step that log one `KU`, whatever the criteria.  No model is known where it fails.
-  Discharged as for `unsplit`. -/
-  unmerged : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unmerged r))) →
-    HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` and a logged `KU` of one term not ordered have a move**:
   the same ordering (`kdBeforeKuMoves`, `orderLogMoves`, among the eager moves).  No model is
-  known where it fails.  Discharged as for `unsplit`. -/
+  known where it fails.  Discharged as the merges and the eager splits are
+  (`hasMove_of_unmerged`, `hasMove_of_unsplit`): by a proof that the search accepts every
+  ordering it proposes, with progress. -/
   unordered : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unordered r))) →
     HasMove registry refs D l
@@ -1804,8 +2060,9 @@ each case is a gap of the group's structure, read at a leaf at which the invaria
 (`OpenReachable`, from the scope), or is proved: no open leaf has a reducible instance of a
 normal-form condition (`leafFailure_ne_reducible`), nor a fact solved only by a case without a
 derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
-(`acceptedMoves_ne_nil_of_notBefore`), and so has an action at a slot without a step where the
-criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`).  A failure a closer answers contradicts the leaf being
+(`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
+criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
+eager split (`hasMove_of_unsplit`) and a pending merge (`hasMove_of_unmerged`).  A failure a closer answers contradicts the leaf being
 open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
@@ -1834,6 +2091,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
   have ho := OpenReachable.of_search S.toAnyCriteriaScope hl hopen
+  -- every rule that concludes `KU` logs it: deconstruction before construction asks so
+  have hkuLogged : registry.kuLoggedB = true := by
+    obtain ⟨hr, -⟩ := Option.isSome_iff_exists.mp S.criteria.kdBeforeKu.1
+    exact kuLoggedB_of_deconstructionFirst hr
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h
@@ -1925,8 +2186,14 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>
       cases f with
-      | unsplit r => exact nf.unsplit l r ho hf
-      | unmerged r => exact nf.unmerged l r ho hf
+      | unsplit r =>
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_unsplit S.criteria.unions S.criteria.kuUnique hkuLogged
+            (pairingFailure_of_firstFailure hff)
+      | unmerged r =>
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_unmerged S.criteria.kuUnique hkuLogged rfl
+            (mergeFailure_of_firstFailure hff)
       | unordered r => exact nf.unordered l r ho hf
       | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
   | assembly why => exact asm.blocked l why ho hf
