@@ -677,7 +677,8 @@ theorem Group.placedB_of_nodes {w : List (StepD Sig)} {g : Group Sig} {k : Nat}
     (hp : g.placedB registry w k = true) (hn : g.nodes ≠ []) :
     ∃ r' st', stepRuleAt? registry w k = some (r', st') ∧
       g.placedAtStep registry.theory r' st' = true := by
-  unfold Group.placedB Group.stateOnly at hp
+  replace hp := ((Bool.and_eq_true _ _).mp hp).1
+  unfold Group.standsB Group.stateOnly at hp
   rw [List.isEmpty_eq_false_iff.mpr hn, Bool.false_and, Bool.false_and, Bool.false_or] at hp
   cases hst : stepRuleAt? registry w k with
   | none => rw [hst] at hp; cases hp
@@ -691,7 +692,8 @@ theorem Group.placedB_of_stepless {w : List (StepD Sig)} {g : Group Sig} {k : Na
     ∃ r' st', stepRuleAt? registry w k = some (r', st') ∧
       (∀ a ∈ g.actions, a.2 ∈ (stepView registry.theory r' st').label) ∧
       ∀ f ∈ g.concluded, f.2 ∈ (stepView registry.theory r' st').conclusions := by
-  unfold Group.placedB Group.stateOnly at hp
+  replace hp := ((Bool.and_eq_true _ _).mp hp).1
+  unfold Group.standsB Group.stateOnly at hp
   have hs : (g.nodes.isEmpty && g.actions.isEmpty && g.concluded.isEmpty) = false := by
     rcases hc with hc | hc
     · simp [List.isEmpty_eq_false_iff.mpr hc]
@@ -705,6 +707,16 @@ theorem Group.placedB_of_stepless {w : List (StepD Sig)} {g : Group Sig} {k : Na
       rw [hn] at hp
       simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hp
       exact ⟨p.1, p.2, rfl, hp.1, hp.2⟩
+
+/-- **A class without a step is placed where the state has the facts it places there.** -/
+theorem Group.stateHasB_of_placedB {w : List (StepD Sig)} {g : Group Sig} {k : Nat}
+    (hp : g.placedB registry w k = true) (hn : g.nodes = []) :
+    ∀ f ∈ g.facts, stateHasB registry w k f.2 = true := by
+  unfold Group.placedB at hp
+  rw [hn] at hp
+  simp only [List.isEmpty_nil, Bool.not_true, Bool.false_or, Bool.and_eq_true,
+    List.all_eq_true] at hp
+  exact hp.2
 
 /-- **A class with one step stands at a step of its rule**, with the step's values at the rule's
 parameters, up to the normalizer; and it has that one step only. -/
@@ -1189,6 +1201,46 @@ theorem holdsB_factInState {F : GFactPattern Sig} {t : TimeMetaId}
   simp only [Constraint.holdsB, hS]
   rw [GFactPattern.evalT_congr registry.theory F htv]
   exact hin
+
+/-- **A slot of a class with no node of the leaf has no instance the check reads**: the check's
+steps are the leaf's nodes (`SolvedBuilt.node_of_mem`). -/
+theorem stepAt_none {t : TimeMetaId}
+    (hnone : ∀ t' n, Constraint.node t' n ∈ X →
+      classRep (slotClasses X) t'.val ≠ classRep (slotClasses X) t.val) :
+    (leafView registry X cert).stepAt t = none := by
+  unfold View.stepAt
+  rw [Option.map_eq_none_iff, List.find?_eq_none]
+  intro e he hrep
+  obtain ⟨ha, -, -, he1⟩ := View.mem_nodes_of_mem_steps he
+  obtain ⟨n, hn, -⟩ := h.node_of_mem ha
+  refine hnone _ n hn ?_
+  simp only [View.rep, View.of, beq_iff_eq] at hrep
+  rw [← slotClasses_readCtx X, ← he1, hrep]
+
+/-- **A fact the leaf places in the state at a slot of a class without a node is in the state at
+its time point**: the class has no step in the construction, and a time point places such a
+class only where the state has its facts (`Group.placedB`). -/
+theorem holdsB_factInState_stepless {F : GFactPattern Sig} {t : TimeMetaId}
+    (hc : Constraint.factInState F t ∈ X) {iv : TimeValuation}
+    (hp : (classRep (slotClasses X) t.val, iv t) ∈ s.points)
+    (hnone : ∀ t' n, Constraint.node t' n ∈ X →
+      classRep (slotClasses X) t'.val ≠ classRep (slotClasses X) t.val)
+    {tv : Sig.TermValuation}
+    (htv : ∀ m ∈ F.metas, tv m = valuation registry (readCtx X) m)
+    (π : Nat → Nat → Option (Nat × Nat)) :
+    (Constraint.factInState F t).holdsB registry s.steps.reverse tv iv π = true := by
+  obtain ⟨nodes, hm, hpl⟩ := h.group hp
+  have hnil := group_nodes_nil (registry := registry) (h.stepAt_none hnone) hm
+  have hmem : (t.val, F.evalT registry.theory (valuation registry (readCtx X))) ∈
+      (Group.of registry.theory (readCtx X) (slotClasses (readCtx X))
+        (valuation registry (readCtx X)) nodes
+        (classRep (slotClasses (readCtx X)) t.val)).facts :=
+    List.mem_filterMap.mpr ⟨_, List.mem_reverse.mpr (Ctx.mem_expand_of_mem hc rfl), by simp⟩
+  have hs := Group.stateHasB_of_placedB hpl hnil _ hmem
+  unfold stateHasB at hs
+  simp only [Constraint.holdsB]
+  rw [GFactPattern.evalT_congr registry.theory F htv]
+  exact ((Bool.and_eq_true _ _).mp hs).2
 
 /-- **A conclusion the leaf records at a slot is a conclusion of the step at its time point**: of
 an instance of the class, as the condition on instances reads it, or, for a class without a
