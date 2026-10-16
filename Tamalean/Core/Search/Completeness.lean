@@ -126,8 +126,8 @@ open comparison, a negated equation whose sides the check finds `equated`, and a
 at a slot with a node of its own whose step logs it, are closed by `openContra`; a constraint
 the check finds at no step's instance is one of the leaf itself, not of a node's record.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
-saturation finds, and the opening of a formula the leaf and its path have not opened where it
-progresses, are moves the search takes (`FormulaMoves.lean`).
+saturation finds, the opening of a formula the leaf and its path have not opened where it
+progresses, and the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`).
 In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
@@ -1459,15 +1459,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
     AttackerMoves.ChainWithheld registry l.ctx s k t i → HasMove registry refs D l
-  /-- TODO (completeness gap): **no open leaf has `⊥` among its formulas**: no move answers
-  `⊥`, and no closer reads it.  It fails in the scope: the true lemma `All a #i. A(a) @ #i ==> T`,
-  over `rule R: [In(z)] --[A(z), B(z)]-> []`, has the negation `∃a #i. A(a) @ #i ∧ ⊥`, whose
-  opening the search takes, and `certify` is stuck at the leaf with `⊥`
-  (`Tamalean/Test/Search/Completeness.lean`).  Discharged by a move that closes `⊥`, a change of
-  the search: the checker accepts `instantiate ⊥` with no binding and no case, its one disjunct
-  refuted, which the search does not propose. -/
-  falsum : ∀ l, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unopened .ff))))
   /-- TODO (completeness gap): **a formula not opened has a move, where the path's bookkeeping
   records it as opened, or its opening may not progress**.  A conjunction, a disjunction, or an
   existential of a time point over a conjunction of atoms one of which mentions the bound slot
@@ -1661,7 +1652,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | unopened φ =>
               by_cases hφ : φ = .ff
               · subst hφ
-                exact absurd hf (goal.falsum l ho)
+                exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hm : l.memo.opened.contains φ
                 · cases hp : FormulaMoves.opensWithProgress φ
                   · exact goal.unopened l φ ho hf hφ (.inr hp)

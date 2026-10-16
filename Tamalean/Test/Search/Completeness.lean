@@ -217,6 +217,14 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_unop
 #print axioms FormulaMoves.acceptedMoves_ne_nil_of_unopened
 
 /--
+info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_falsum' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms FormulaMoves.acceptedMoves_ne_nil_of_falsum
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -600,7 +608,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (12, 12) -/
+/-- info: (11, 11) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
