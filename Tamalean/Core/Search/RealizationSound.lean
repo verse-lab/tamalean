@@ -1292,6 +1292,70 @@ theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
         (group_nodes_nil hsa hm) (.inl (List.ne_nil_of_mem hact))
       exact ⟨r', st', hst', hlog _ hact⟩
 
+/-- **The step at the time point of a node's slot is the node's rule**, with values that agree
+with the node's instance at the rule's parameters, up to the normalizer. -/
+theorem stepOfNode {k : Nat} {t : TimeMetaId} {n : Checker.Node Sig}
+    (hc : Constraint.node t n ∈ X) (hp : (classRep (slotClasses X) t.val, k) ∈ s.points) :
+    ∃ st, stepRuleAt? registry s.steps.reverse k = some (n.rule, st) ∧
+      ∀ x ∈ n.rule.rule.params, registry.theory.normTerm (st.valuation x) =
+        registry.theory.normTerm ((n.σ x).eval (valuation registry (readCtx X))) := by
+  have he := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
+    (mem_withNodes_of_node (cert := cert) hc)
+  have hst : (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig)) ∈
+      (leafView registry X cert).stepsAt t :=
+    List.mem_filterMap.mpr ⟨_, he, by simp [View.rep, View.of]⟩
+  obtain ⟨st, hst', hagree⟩ := h.stepOf hp hst
+  exact ⟨st, hst', fun x hx => by rw [← hagree x hx, inst_of_paramPatterns hx]⟩
+
+omit h in
+/-- A fact pattern of a rule, under the values of a step that agrees with a node's instance, is
+the node's fact under the construction's valuation. -/
+theorem evalT_of_node {n : Checker.Node Sig} {P : GFactPattern Sig}
+    (hP : ∀ x ∈ P.metas, x ∈ n.rule.rule.params) {ρ : Sig.TermValuation}
+    (hagree : ∀ x ∈ n.rule.rule.params, registry.theory.normTerm (ρ x) =
+      registry.theory.normTerm ((n.σ x).eval (valuation registry (readCtx X)))) :
+    P.evalT registry.theory ρ =
+      (P.subst n.σ).evalT registry.theory (valuation registry (readCtx X)) := by
+  rw [GFactPattern.evalT_congr_normal registry.theory P fun x hx => hagree x (hP x hx)]
+  unfold GFactPattern.evalT
+  rw [GFactPattern.eval_subst]
+
+/-- **An edge of the leaf joins two facts of one value on the built trace**: conclusion `k` of
+the step at its source's time point is premise `l` of the step at its target's.  The two facts
+have one value after the leaf's definitions (`edgesJoin_of_edgesUnified`, from the invariant of
+reached contexts), and the steps there are the nodes' (`stepOfNode`). -/
+theorem edge_facts {s₁ t₁ : TimeMetaId} {k l : Nat} (hu : EdgesUnified X)
+    (he : Constraint.edge s₁ k t₁ l ∈ X) {i j : Nat}
+    (hi : (classRep (slotClasses X) s₁.val, i) ∈ s.points)
+    (hj : (classRep (slotClasses X) t₁.val, j) ∈ s.points) :
+    (stepB registry s.steps.reverse i fun r ρ => stepB registry s.steps.reverse j fun r' ρ' =>
+      match (conclusionsOf registry.theory r ρ)[k]?, (premisesOf registry.theory r' ρ')[l]? with
+      | some f, some g => decide (f = g)
+      | _, _ => false) = true := by
+  obtain ⟨n, n', F, G, hn, hn', hF, hG, hFG⟩ :=
+    edgesJoin_of_edgesUnified (cert := cert.withNodes X) h.structural h.noDestructor
+      h.noEquationFailure hu s₁ k t₁ l he
+  obtain ⟨st, hst, hag⟩ := h.stepOfNode hn hi
+  obtain ⟨st', hst', hag'⟩ := h.stepOfNode hn' hj
+  rw [stepB_eq h.rules hst, stepB_eq h.rules hst']
+  obtain ⟨C, hC, rfl⟩ := Option.map_eq_some_iff.mp hF
+  obtain ⟨P, hP, rfl⟩ := Option.map_eq_some_iff.mp hG
+  have hCk : (conclusionsOf registry.theory n.rule st.valuation)[k]? =
+      some ((C.subst n.σ).evalT registry.theory (valuation registry (readCtx X))) := by
+    simp only [conclusionsOf, List.getElem?_map, hC, Option.map_some]
+    rw [evalT_of_node (fun x hx =>
+      Checker.Node.mem_params_of_conclusion (List.mem_of_getElem? hC) x hx) hag]
+  have hPl : (premisesOf registry.theory n'.rule st'.valuation)[l]? =
+      some ((P.subst n'.σ).evalT registry.theory (valuation registry (readCtx X))) := by
+    simp only [premisesOf, List.getElem?_map, hP, Option.map_some]
+    rw [evalT_of_node (fun x hx =>
+      Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP) x hx) hag']
+  rw [hCk, hPl]
+  simp only [decide_eq_true_eq]
+  unfold GFactPattern.evalT
+  rw [fact_eval_valuation, fact_eval_valuation]
+  exact congrArg registry.theory.normFact (hFG (openNames registry (readCtx X)))
+
 end SolvedBuilt
 
 end Realization

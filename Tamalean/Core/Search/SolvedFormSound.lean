@@ -46,8 +46,8 @@ slot, under every solution of the leaf's equations (`EdgesUnified`, `ActionsUnif
 resolution by the definitions is such a solution (`SolvedForm.unifies_resolve`), so the two facts
 of every edge, and every action and its observation, have one value after the definitions, under
 every valuation of what the definitions leave open (`SolvedForm.edgesJoin_of_edgesUnified`,
-`SolvedForm.actionsObserved_of_actionsUnified`).  These are the forms the proof of the
-construction's edges (`ConstructionGaps.steps`) is to use.
+`SolvedForm.actionsObserved_of_actionsUnified`).  These are the forms the realization of a
+solved leaf's edges reads (`BuiltFromSolved.edge_facts`).
 -/
 
 namespace Tamalean.Core.Witness
