@@ -91,11 +91,13 @@ that each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
-expansion, which is the construction on the leaf.  That the trace it builds meets the built-in
-criteria, from any leaf (`SolvedForm.nonRedundantB_of_buildRealized`, in `SolvedForm.lean`): the
-construction keeps them by design, where a step would break them it reuses the step that
-concluded the fact, puts a `coerce` in its place or leaves it out (`SolvedForm.admission`), an
-invariant its state carries with its proof (`SolvedForm.Built.Sound`).  That every leaf the
+expansion, which is the construction on the leaf.  That the trace it builds, from any leaf,
+replays, generates each fresh name once and meets the built-in criteria
+(`SolvedForm.sound_of_buildRealized`, in `SolvedForm.lean`): the construction adds a step only
+where it fires in the state it threads and generates no name the trace has generated, and keeps
+the criteria by design, where a step would break them it reuses the step that concluded the
+fact, puts a `coerce` in its place or leaves it out (`SolvedForm.admission`), an invariant its
+state carries with its proof (`SolvedForm.Built.Sound`).  That every leaf the
 search reaches is a context the checker reaches (`SearchReachable.reached`, in
 `ReachedSound.lean`), so that the invariant covers it.  And, in `Driver.lean`, that the leaves the search fails with are leaves of
 `SearchReachable`, at which it has no move or a move that costs fuel, and that a failure has one
@@ -641,25 +643,13 @@ def BuiltFromSolved (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀`
 with the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds
-from a solved leaf, on that trace: the checks `Builtin.realized_of_realizesB` composes but the
-built-in criteria, which the construction keeps by design, from any leaf
-(`SolvedForm.nonRedundantB_of_buildRealized`), and the realization's split by the kind of
-constraint.  Each is a gap, to be proved and removed. -/
+from a solved leaf, on that trace: two of the five checks `Builtin.realized_of_realizesB`
+composes (the construction keeps the other three by design, an invariant of its state: the trace
+replays, generates each fresh name once and meets the built-in criteria, from any leaf,
+`SolvedForm.sound_of_buildRealized`), and the realization's split by the kind of constraint.
+Each is a gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **the built trace replays** (`Witness.replayD`).  The
-  construction adds a step only where it fires in the state the construction threads
-  (`SolvedForm.emit`, `Witness.fireD`); that this state is the replay's is not proved.  No model
-  is known where it fails.  Discharged by an invariant of the construction's state. -/
-  replays : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    (replayD registry w).isSome = true
-  /-- TODO (completeness gap): **the built trace generates each fresh name once**
-  (`Witness.freshUniqueB`).  The construction refuses a second `Fr` (`SolvedForm.ensure`), skips
-  an `fr` that would generate a name again (`SolvedForm.assemble`), and gives the attacker's own
-  names new names; the solved check's condition on supplies asks the same of the leaf.  No
-  model is known where it fails.  Discharged by an invariant of the construction. -/
-  freshUnique : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    freshUniqueB (labelsD registry w) = true
   /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
   built trace** (`providersB`).  The construction picks them greedily (`SolvedForm.providersD`),
   the leaf's edges first.  No model is known where it fails.  Discharged by a proof that the
@@ -731,8 +721,8 @@ that realizes the leaf (`Builtin.realized_of_realizesB`).
 Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gaps of the construction (`ConstructionGaps`) and of the evaluator
 (`EvaluatorGap`); that the construction runs on a solved leaf is proved
-(`SolvedForm.built_of_leafFailure`), and so is that its trace meets the built-in criteria
-(`SolvedForm.nonRedundantB_of_buildRealized`). -/
+(`SolvedForm.built_of_leafFailure`), and so is that its trace replays, generates each fresh name
+once and meets the built-in criteria (`SolvedForm.sound_of_buildRealized`). -/
 theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -753,9 +743,10 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz :=
     ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
   have hc := S.model.criteria
-  have hreplay := cons.replays l w rz hB
-  have hfresh := cons.freshUnique l w rz hB
-  have hn : nonRedundantB registry D w = true := nonRedundantB_of_buildRealized hbr
+  obtain ⟨s, hs, hw⟩ := sound_of_buildRealized hbr
+  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
+  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
+  have hn : nonRedundantB registry D w = true := hw ▸ hs.nonRedundantB
   have hreal : realizesB registry w rz.tv rz.iv rz.π l.ctx = true :=
     List.all_eq_true.mpr fun c hc => by
       cases c with

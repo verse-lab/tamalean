@@ -1928,10 +1928,11 @@ Limitations:
   that realizes the leaf
   (`Builtin.realized_of_realizesB`,
   `Tamalean/Core/Search/SolvedFormSound.lean`). That the construction's trace
-  passes the criteria is proved too, on every leaf: the construction keeps
-  them by design (`SolvedForm.nonRedundantB_of_buildRealized`, attack
-  extraction, below). What is not proved is that it passes the other three
-  checks on every leaf the solved check accepts.
+  replays, generates each fresh name once and passes the criteria is proved
+  too, on every leaf: an invariant the construction keeps by design
+  (`SolvedForm.sound_of_buildRealized`, attack extraction, below). What is not
+  proved is that it realizes the context on every leaf the solved check
+  accepts.
   `Tamalean/Test/Search/SolvedCheck.lean` tests that on every
   open leaf of the corpus: every leaf the check accepts builds a trace on
   which the kernel evaluates them to true, and the witness check against the
@@ -2183,12 +2184,13 @@ Limitations:
   (`Witness.check`, as `witness` does; for a lemma stated over non-redundant
   traces also `Witness.nonRedundantB`, the built-in redundancy criteria decided
   on the witness and proved sound for them). Only a trace the kernel accepts is
-  called an attack. The construction is untrusted, and one thing is proved
-  about it: its trace meets the built-in criteria, which it keeps by design
-  (where a step would break them, it reuses the step that concluded the fact,
-  puts a `coerce` in place of a construction after a deconstruction, or leaves
-  the step out: `SolvedForm.admission`), an invariant its state carries with
-  its proof (`SolvedForm.Built.Sound`, `nonRedundantB_of_build`). Otherwise
+  called an attack. The construction is untrusted, and what is proved about
+  it is an invariant its state carries with its proof (`SolvedForm.Built.Sound`,
+  `sound_of_build`): its trace replays, generates each fresh name once, and
+  meets the built-in criteria, which it keeps by design (where a step would
+  break them, it reuses the step that concluded the fact, puts a `coerce` in
+  place of a construction after a deconstruction, or leaves the step out:
+  `SolvedForm.admission`). Otherwise
   the instance of each step is its node's, and the source case that solved
   each attacker fact is recovered from the leaf's path; a variable the leaf
   leaves open becomes a fresh name of the attacker's own, or a public name; two
@@ -2472,18 +2474,18 @@ other. Every conjunct is proved, at every context the checker reaches
 are such contexts.
 
 **The construction** (`SolvedForm.lean`) carries an invariant of its state with
-its proof (`SolvedForm.Built.Sound`): the trace it builds, from any leaf, meets
+its proof (`SolvedForm.Built.Sound`): the trace it builds, from any leaf,
+replays, generates each fresh name once (it adds a step only where it fires in
+the state it threads and generates no name the trace has generated), and meets
 the built-in criteria, which it keeps by design (where a step would break them
 it reuses the step that concluded the fact, puts a `coerce` in its place or
-leaves it out, `SolvedForm.admission`; `SolvedForm.nonRedundantB_of_buildRealized`).
+leaves it out, `SolvedForm.admission`; `SolvedForm.sound_of_buildRealized`).
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `replays` | the trace replays | no model known |
-| `freshUnique` | it generates each fresh name once | no model known |
 | `providers` | the greedy providers are a provider assignment of it | no model known |
 | `formulas` | the witness evaluator finds the leaf's formulas true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `states` | the leaf's facts in a state hold at its slots' time points | no model known |
