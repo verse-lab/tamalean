@@ -1419,6 +1419,20 @@ theorem Built.realization_iv (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValua
   rw [← hp1]
   exact List.mem_of_find?_eq_some hp
 
+/-- **The realization has a time point for every slot of the context whose class has one**: the
+construction lists each slot with its class's point. -/
+theorem Built.mem_realization_times (s : Built Sig) (ctx : Ctx Sig) (tv : Sig.TermValuation)
+    {t : TimeMetaId} (ht : t ∈ ctx.flatMap Constraint.timeMetas)
+    (hp : s.points.any (·.1 == classRep (slotClasses ctx) t.val) = true) :
+    t ∈ (s.realization registry ctx tv).times.map Prod.fst := by
+  cases hf : s.points.find? (·.1 == classRep (slotClasses ctx) t.val) with
+  | none =>
+      obtain ⟨p, hp, hpe⟩ := List.any_eq_true.mp hp
+      exact absurd (List.find?_eq_none.mp hf p hp) (by simpa using hpe)
+  | some p =>
+      exact List.mem_map.mpr ⟨(t, p.2), List.mem_filterMap.mpr
+        ⟨t, List.mem_eraseDups.mpr ht, by rw [hf]; rfl⟩, rfl⟩
+
 end Recorded
 
 end Tamalean.Core.Refutation.SolvedForm

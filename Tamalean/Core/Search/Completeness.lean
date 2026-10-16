@@ -106,17 +106,17 @@ the statement.  The test `Tamalean/Test/Search/Completeness.lean` pins the numbe
 structure and that each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
-(`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
-expansion, which is the construction on the leaf.  That the trace it builds, from any leaf,
+(`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf, and
+asks it to place every class (`SolvedForm.constructPlaced`), so every slot of a solved leaf's
+steps, facts and observed actions has a time point (`BuiltFromSolved.placed`).  That the trace it builds, from any leaf,
 replays, generates each fresh name once and meets the built-in criteria
 (`SolvedForm.sound_of_buildRealized`, in `SolvedForm.lean`): the construction adds a step only
 where it fires in the state it threads and generates no name the trace has generated, and keeps
 the criteria by design, where a step would break them it reuses the step that concluded the
 fact, puts a `coerce` in its place or leaves it out (`SolvedForm.admission`), an invariant its
-state carries with its proof (`SolvedForm.Built.Sound`).  That where every slot of a solved
-leaf has a time point, the trace realizes the leaf's nodes, premises, conclusions, observed
-actions, sort conditions, and facts in the state at a class with a node, and an edge's two facts
-are one (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_facts`, from `RealizationSound.lean`):
+state carries with its proof (`SolvedForm.Built.Sound`).  That at those time points the trace
+realizes the leaf's nodes, premises, conclusions, observed actions, sort conditions, and facts in
+the state at a class with a node, and an edge's two facts are one (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_facts`, from `RealizationSound.lean`):
 the construction records a time point only where it places the slot's class, at the class's own
 step or, without one, at a step that logs the class's actions and concludes what it records
 (`SolvedForm.Group.placedB`, carried by its state), it reads a solved leaf as the check does
@@ -265,8 +265,8 @@ theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData S
 
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
 trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
-of the check is that the construction runs on the leaf's expansion, with the instances its
-nodes give, which is the construction on the leaf (`constructFrom_readCtx`). -/
+of the check is that the construction runs on the leaf, with the instances its nodes give, and
+places every class (`constructPlaced`). -/
 theorem built_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
@@ -281,24 +281,20 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
       simp only [firstFailure, firstOf_cons_eq_none] at h
       obtain ⟨-, -, -, -, -, -, -, -, -, hb, -⟩ := h
       split at hb
-      · rename_i w hw
-        simp only [buildFrom, constructFrom_readCtx] at hw
-        cases hs : constructFrom registry D l.ctx cert with
-        | error e => simp [hs, Except.map] at hw
-        | ok s =>
-            refine ⟨s.steps.reverse, s.realization registry l.ctx (valuation registry
-              (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
-                readCtx l.ctx)), ?_, ?_⟩
-            · simp only [build, hc]
-              exact (by simp [buildFrom, hs, Except.map] :
-                buildFrom registry D l.ctx cert = .ok s.steps.reverse)
-            · simp only [buildRealized, hc]
-              have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
-                  s.realization registry l.ctx (valuation registry
-                    (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
-                      readCtx l.ctx))) := by
-                simp [buildRealizedFrom, hs, Except.map]
-              exact this
+      · rename_i s hs
+        refine ⟨s.steps.reverse, s.realization registry l.ctx (valuation registry
+          (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
+            readCtx l.ctx)), ?_, ?_⟩
+        · simp only [build, hc]
+          exact (by simp [buildFrom, (constructPlaced_ok hs).1, Except.map] :
+            buildFrom registry D l.ctx cert = .ok s.steps.reverse)
+        · simp only [buildRealized, hc]
+          have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
+              s.realization registry l.ctx (valuation registry
+                (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
+                  readCtx l.ctx))) := by
+            simp [buildRealizedFrom, hs, Except.map]
+          exact this
       · cases hb
 
 end Tamalean.Core.Refutation.SolvedForm
@@ -794,15 +790,6 @@ def BuiltFromSolved (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   OpenReachable registry refs D ctx₀ l ∧ leafFailure registry refs D lemmas l = .ok none ∧
     buildRealized registry refs D l = .ok (w, rz)
 
-/-- **The constraints of a leaf whose slots the realization must give time points**
-(`ConstructionGaps.placed`): its nodes, rules, premises, conclusions and facts in a state, and
-the actions it observes at a slot. -/
-def placesAtSlots : Constraint Sig → Bool
-  | .formula (.atom true (.action _ _)) => true
-  | .node .. | .ruleAt .. | .premiseAt .. | .frPremise .. | .conclusionAt .. | .factInState .. =>
-      true
-  | _ => false
-
 /-- **The trace built from a solved leaf, with what its realization reads**: the state the
 construction ends with keeps its invariant for the leaf's classes, the leaf passes the conditions
 of the solved check that the realization reads (`SolvedForm.SolvedBuilt`), the witness is the
@@ -830,16 +817,46 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
       obtain ⟨he, hcl, -, hi, -, hact, -⟩ := hsolved
       have hnil := instanceEquations_eq_nil hcl
       unfold buildRealizedFrom at hbr
-      cases hs : constructFrom registry D l.ctx cert with
+      cases hs : constructPlaced registry D l.ctx cert with
       | error e => simp [hs, Except.map] at hbr
       | ok s =>
           simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
           obtain ⟨rfl, rfl⟩ := hbr
-          obtain ⟨gs, hgs, hsound⟩ := constructFrom_sound hs
+          obtain ⟨gs, hgs, hsound⟩ := constructFrom_sound (constructPlaced_ok hs).1
           rw [hnil, List.nil_append] at hgs
           refine ⟨cert, gs, s, ⟨certificateOf_nodes hc, hgs, hsound, hT,
             ho.invariant.noDestructor, he, hcl, hi, hact⟩, rfl, ?_⟩
           rw [hnil, List.nil_append]
+
+/-- **Every slot of a solved leaf's steps, facts and observed actions has a time point** in the
+realization of the built trace (`placesAtSlots`): the construction fails where it places the
+class of such a slot nowhere (`SolvedForm.constructPlaced`), and the realization gives each slot
+its class's time point. -/
+theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
+    ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst := by
+  obtain ⟨-, -, hbr⟩ := hB
+  unfold buildRealized at hbr
+  cases hc : certificate registry refs l with
+  | error e => simp [hc, bind, Except.bind] at hbr
+  | ok cert =>
+      simp only [hc, bind, Except.bind] at hbr
+      unfold buildRealizedFrom at hbr
+      cases hs : constructPlaced registry D l.ctx cert with
+      | error e => simp [hs, Except.map] at hbr
+      | ok s =>
+          simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
+          obtain ⟨-, rfl⟩ := hbr
+          have hu := (constructPlaced_ok hs).2
+          intro c hc hk t ht
+          unfold Built.unplaced at hu
+          have hpt := List.find?_eq_none.mp hu t
+            (List.mem_flatMap.mpr ⟨c, hc, by simp only [hk, ↓reduceIte]; exact ht⟩)
+          simp only [Bool.not_eq_eq_eq_not, Bool.not_true, Bool.not_eq_false] at hpt
+          exact Built.mem_realization_times s l.ctx _
+            (List.mem_flatMap.mpr ⟨c, hc, ht⟩) hpt
 
 /-- **The trace built from a solved leaf realizes its constraints of steps and sorts**, under
 the realization the construction records, where their slots have time points: a node, a premise
@@ -1062,15 +1079,16 @@ solved leaf, on that trace.  The construction keeps three of the five checks
 `Builtin.realized_of_realizesB` composes by design, from any leaf: the trace replays, generates each
 fresh name once and meets the built-in criteria (`SolvedForm.sound_of_buildRealized`).  The
 realization's providers are a provider assignment where some assignment names the leaf's edges'
-providers (`BuiltFromSolved.providersB`).  The realization at the leaf's steps, observed actions and
-sort conditions is proved where their slots have time points (`BuiltFromSolved.holdsB`), so is that
-an edge's two facts are one there (`BuiltFromSolved.edge_facts`), and that the realization check
-finds a formula of the leaf true where it holds (`BuiltFromSolved.formulas`).  So what is left of it
-is that the leaf's edges name an assignment's providers (`edgeProviders`), that the slots have time
-points (`placed`), that the formulas other than equations hold (`formulasHold`: the equations are
-proved, `BuiltFromSolved.holdsB_equation`), the facts in a state at a class without a node
-(`states`), the order and the provider of an edge (`edges`), and the chains (`chains`).  Each is a
-gap, to be proved and removed. -/
+providers (`BuiltFromSolved.providersB`).  Every slot of the leaf's steps, facts and observed
+actions has a time point (`BuiltFromSolved.placed`: the construction fails where it places a class
+nowhere, `SolvedForm.constructPlaced`), and there the realization at the leaf's steps, observed
+actions and sort conditions is proved (`BuiltFromSolved.holdsB`), so is that an edge's two facts
+are one (`BuiltFromSolved.edge_facts`), and that the realization check finds a formula of the leaf
+true where it holds (`BuiltFromSolved.formulas`).  So what is left of it is that the leaf's edges
+name an assignment's providers (`edgeProviders`), that the formulas other than equations hold
+(`formulasHold`: the equations are proved, `BuiltFromSolved.holdsB_equation`), the facts in a
+state at a class without a node (`states`), the order and the provider of an edge (`edges`), and
+the chains (`chains`).  Each is a gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
@@ -1111,24 +1129,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∀ ψ, Constraint.formula ψ ∈ l.ctx → placesAtSlots (.formula ψ) = false →
       (∀ a b, ψ ≠ .atom true (.mEq a b)) →
         ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
-  /-- TODO (completeness gap): **every slot of the leaf's steps, facts and observed actions has
-  a time point** in the realization (`placesAtSlots`): the construction places each class of a
-  solved leaf (`SolvedForm.Group.placedB`).  It records a class's time point only where the step
-  there stands for the class: the class's own step, of its rule with its instance's values, or,
-  for a class without a step, one that logs the class's actions and concludes what the class
-  records (the cut of a class that only places facts in a state places it whatever it is).
-  Where the trace had what a class's step concludes from another step (the assembly then adds no
-  step: `known` in `SolvedForm.assemble`, `reuse` in `SolvedForm.emit`), or the criteria put a
-  `coerce` in its place or left it out (`SolvedForm.admission`), the class gets none.  With time
-  points, the leaf's nodes, premises, conclusions, observed actions, sort conditions, and facts
-  in the state at a class with a node, hold (`BuiltFromSolved.holdsB`).  No model is known where
-  it fails: every solved leaf of the corpus realizes its leaf
-  (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a proof that on a solved leaf the
-  assembly adds each class's step as it is, or that the earlier step it finds is the class's own
-  (the solved check's conditions on attacker facts, the merges and the ordering, read against
-  the knowledge the construction threads). -/
-  placed : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst
   /-- TODO (completeness gap): **the built trace has the leaf's facts in its states, at a class
   without a node**, at the time points the realization gives their slots (at a class with a
   node the fact is a premise of the step there, which fires in the state before it: proved,
@@ -1213,26 +1213,26 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
             exact hB.holdsB_equation hT hc
           · exact hB.formulas S hc
               (cons.formulasHold l w rz hB ψ hc hk fun a b e => heq ⟨a, b, e⟩)
-        · exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl hk) (fun _ _ => nofun)
+        · exact hB.holdsB hT hB.placed hc (.inl hk) (fun _ _ => nofun)
             (fun _ _ => nofun)
     | edge s k t i =>
         obtain ⟨hlt, hπ⟩ := cons.edges l w rz hB s k t i hc
         simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
-        exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT (cons.placed l w rz hB) hc⟩
+        exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT hB.placed hc⟩
     | chain s k t i => exact cons.chains l w rz hB s k t i hc
     | irreducible p => exact absurd hc (hinv.noNormalForm hv p)
     | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
     | factInState F s =>
         by_cases hstep : ∃ t n, Constraint.node t n ∈ l.ctx ∧
             classRep (slotClasses l.ctx) t.val = classRep (slotClasses l.ctx) s.val
-        · exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl rfl) (fun _ _ => nofun)
+        · exact hB.holdsB hT hB.placed hc (.inl rfl) (fun _ _ => nofun)
             fun _ _ h => by cases h; exact hstep
         · exact cons.states l w rz hB F s hc fun t n hn hrep => hstep ⟨t, n, hn, hrep⟩
     | termCondition cond =>
-        exact hB.holdsB hT (cons.placed l w rz hB) hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun)
+        exact hB.holdsB hT hB.placed hc (.inr ⟨cond, rfl⟩) (fun _ _ => nofun)
           (fun _ _ => nofun)
     | _ =>
-        exact hB.holdsB hT (cons.placed l w rz hB) hc (.inl rfl) (fun _ _ => nofun)
+        exact hB.holdsB hT hB.placed hc (.inl rfl) (fun _ _ => nofun)
           (fun _ _ => nofun)
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
@@ -1251,7 +1251,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
   obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hB.2.2
   have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
-  have hπ := hB.providersB S.model.theory.1 (cons.placed l w rz hB) (cons.edgeProviders l w rz hB)
+  have hπ := hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB)
   have hreal := hB.realizesB S cons
   have hseed := hB.1.reachable.reached.holds_seed_of_scope S
     (fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc))
@@ -1298,7 +1298,7 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hreal := hB.realizesB S cons
   obtain ⟨dt, hv, -, hr⟩ := Witness.realized_of_realizesB (R := RedundancyCriteria.none)
-    hreplay hfresh trivial (hB.providersB S.model.theory.1 (cons.placed l w rz hB)
+    hreplay hfresh trivial (hB.providersB S.model.theory.1 hB.placed
       (cons.edgeProviders l w rz hB)) hreal
   refine ⟨w, rz, hb, hbr, ?_, dt, hv, hr⟩
   simp [check, hreplay, hfresh, hB.violates S cons eval]
@@ -1349,7 +1349,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hreal := hB.realizesB S.toAnyCriteriaScope cons
   refine ⟨w, rz, hb, hbr, ?_, Builtin.realized_of_realizesB hc.transparent hc.kuUnique
     hc.kdUnique (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hreplay hfresh hn
-    (hB.providersB S.model.theory.1 (cons.placed l w rz hB) (cons.edgeProviders l w rz hB))
+    (hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB))
     hreal⟩
   simp [check, hreplay, hfresh, hB.violates S.toAnyCriteriaScope cons eval, hn]
 
@@ -3400,9 +3400,17 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **a leaf whose constraints pass the check and whose construction
   does not run has a move**: a case the conditions do not cover, such as an output a source case
-  extracts from although the attacker built the message himself.  No model is known.
-  Discharged by a condition for each way the construction is blocked, with its move, or a proof
-  that none is left. -/
+  extracts from although the attacker built the message himself.  The construction also fails
+  where it gives the class of a slot at which the leaf places something no time point that places
+  it (`SolvedForm.constructPlaced`, `SolvedForm.Group.placedB`): where the trace had what the
+  class's step concludes from another step (the assembly adds no step: `known` in
+  `SolvedForm.assemble`), or the criteria put a `coerce` in its place or left it out
+  (`SolvedForm.admission`).  No model is known: every solved leaf of the corpus realizes its leaf
+  (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a condition for each way the
+  construction is blocked, with its move, or a proof that none is left: for the time points, that
+  on a leaf that passes the other conditions the assembly adds each class's step as it is, or
+  that the earlier step it finds is the class's own (the solved check's conditions on attacker
+  facts, the merges and the ordering, read against the knowledge the construction threads). -/
   blocked : ∀ l why, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.assembly why)) →
     HasMove registry refs D l

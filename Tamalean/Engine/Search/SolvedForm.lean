@@ -1826,6 +1826,41 @@ theorem constructFrom_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig
       simp only [hc, Except.map, Except.ok.injEq] at h
       exact h ▸ x.2
 
+/-- **The constraints of a context whose slots its realization must give time points**: its
+nodes, rules, premises, conclusions and facts in a state, and the actions it observes at a
+slot. -/
+def placesAtSlots : Constraint Sig → Bool
+  | .formula (.atom true (.action _ _)) => true
+  | .node .. | .ruleAt .. | .premiseAt .. | .frPremise .. | .conclusionAt .. | .factInState .. =>
+      true
+  | _ => false
+
+/-- **The first slot of the context `ctx` whose class the trace under construction places
+nowhere**, among the slots of its constraints that place something there (`placesAtSlots`): its
+class has no time point (`Built.points`). -/
+def Built.unplaced (s : Built Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
+  let cls := slotClasses ctx
+  (ctx.flatMap fun c => if placesAtSlots c then c.timeMetas else []).find? fun t =>
+    !s.points.any (·.1 == classRep cls t.val)
+
+/-- **The construction, where it places every class** (`constructFrom`): the trace under
+construction when the layout ends, if it gives a time point to the class of every slot at which
+the context places something (`Built.unplaced`); else the first such slot.  A time point is
+recorded only where it places its class (`Group.placedB`), so a class whose step the trace had
+from another step, or in whose place the criteria put another step or none, has none, and the
+construction fails there.  This is what the realization is read off (`buildRealizedFrom`), and
+what the solved check's last condition runs. -/
+def constructPlaced (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Except String (Built Sig) :=
+  match constructFrom registry D ctx cert with
+  | .error e => .error e
+  | .ok s =>
+      match s.unplaced ctx with
+      | none => .ok s
+      | some t => .error s!"no step of the trace stands for the class of #{t.val}: the trace \
+          had what its step concludes from another step, or the criteria put another step in \
+          its place or left it out"
+
 /-- **The trace of a context with its certificate**: the witness the construction above gives,
 or the first constraint of the context it cannot meet. -/
 def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
@@ -1833,7 +1868,8 @@ def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
   (constructFrom registry D ctx cert).map (·.steps.reverse)
 
 /-- **The trace of a context, with how it realizes the context**: the witness of `buildFrom`,
-and the realization read off the same run of the construction (`Built.realization`).  The
+where the construction places every class (`constructPlaced`), and the realization read off the
+same run of the construction (`Built.realization`).  The
 values of the metavariables are computed here, and not by `buildFrom`: each is a call of the
 valuation, which only a reader of the realization pays for.  The valuation is the
 construction's: that of the context's expansion with the equations between the instances of one
@@ -1843,7 +1879,7 @@ def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
     (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) :=
   let read := readCtx ctx
   let cert' := cert.withNodes ctx
-  (constructFrom registry D ctx cert).map fun s =>
+  (constructPlaced registry D ctx cert).map fun s =>
     (s.steps.reverse,
       s.realization registry ctx
         (valuation registry (instanceEquations registry read cert' ++ read)))
@@ -1893,6 +1929,21 @@ theorem sound_of_buildFrom {ctx : Ctx Sig} {cert : Certificate Sig} {w : List (S
       obtain ⟨gs, -, hs⟩ := constructFrom_sound hc
       exact ⟨gs, s, hs, h.symm⟩
 
+/-- **The construction where it places every class runs where the construction does**, and
+places every class (`Built.unplaced`). -/
+theorem constructPlaced_ok {ctx : Ctx Sig} {cert : Certificate Sig} {s : Built Sig}
+    (h : constructPlaced registry D ctx cert = .ok s) :
+    constructFrom registry D ctx cert = .ok s ∧ s.unplaced ctx = none := by
+  unfold constructPlaced at h
+  split at h
+  · cases h
+  · rename_i s' hs
+    split at h
+    · rename_i hu
+      cases h
+      exact ⟨hs, hu⟩
+    · cases h
+
 /-- A trace of a context, with how it realizes the context, is the trace of a construction that
 keeps the invariant. -/
 theorem sound_of_buildRealizedFrom {ctx : Ctx Sig} {cert : Certificate Sig}
@@ -1900,11 +1951,11 @@ theorem sound_of_buildRealizedFrom {ctx : Ctx Sig} {cert : Certificate Sig}
     (h : buildRealizedFrom registry D ctx cert = .ok (w, rz)) :
     ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
   unfold buildRealizedFrom at h
-  cases hc : constructFrom registry D ctx cert with
+  cases hc : constructPlaced registry D ctx cert with
   | error e => simp [hc, Except.map] at h
   | ok s =>
       simp only [hc, Except.map, Except.ok.injEq, Prod.mk.injEq] at h
-      obtain ⟨gs, -, hs⟩ := constructFrom_sound hc
+      obtain ⟨gs, -, hs⟩ := constructFrom_sound (constructPlaced_ok hc).1
       exact ⟨gs, s, hs, h.1.symm⟩
 
 /-- **A trace from an open leaf is the trace of a construction that keeps the invariant**: it

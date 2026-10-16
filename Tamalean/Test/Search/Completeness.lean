@@ -409,6 +409,12 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.solvedBuilt' depends on a
 #print axioms BuiltFromSolved.solvedBuilt
 
 /--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.placed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.placed
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -749,7 +755,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (6, 6) -/
+/-- info: (5, 5) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 
