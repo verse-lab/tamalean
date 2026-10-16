@@ -1958,10 +1958,18 @@ Limitations:
   a class without a step that observes an action, at the step that logs the
   action; and a class that only places facts in a state, at the earliest cut
   after every class the context orders before it at which the trace has
-  concluded each of its facts. That last rule fixes a cut whatever the leaf,
-  and the cut need not be one at which the facts hold: a linear fact may have
-  been consumed before it. Where it is not, `realizesB` is false, and the
-  harness reports the constraint. No solved leaf of the corpus is such a leaf.
+  concluded each of its facts. A time point other than a cut is recorded only
+  where it places its class (`SolvedForm.Group.placedB`): the step there is
+  of the class's rule with its instance's values, or, for a class without a
+  step, logs the class's actions and concludes what the class records; where
+  the step found is another one (the trace had what the class's step
+  concludes, from another step, or the criteria put a `coerce` in its place),
+  the class gets none. The construction's state carries this
+  (`SolvedForm.Built.Sound.placed`). The cut rule fixes a cut whatever the
+  leaf, and the cut need not be one at which the facts hold: a linear fact
+  may have been consumed before it. Where it is not, `realizesB` is false,
+  and the harness reports the constraint. No solved leaf of the corpus is
+  such a leaf.
   The check is asked of open leaves that the checker reaches from a seed of
   the scope (§6.1), and does not test what a closer or a forbidden pattern
   closes (a negated equality of two slots of one class, a cycle, a refuted
