@@ -26,20 +26,6 @@ theorem GFactPattern.isPersistent_evalT (T : GTheory Sig) (F : GFactPattern Sig)
   cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
     GFactPattern.isLinear]
 
-/-- **Two slots `sameSlot` relates are one time point.** -/
-theorem sameSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
-    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s t : TimeMetaId}
-    (h : sameSlot ctx s t = true) : iv s = iv t := by
-  simp only [sameSlot, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
-  rcases h with rfl | h
-  · rfl
-  · have hcls := slotClasses_sound registry henv
-    have hs := classRep_sound hcls s.val
-    have ht := classRep_sound hcls t.val
-    rw [h] at hs
-    exact hs.symm.trans ht
-
 /-- **A conclusion `linearConclusionAt` names is linear**: the node at the slot has a linear
 conclusion pattern there, and the step's conclusion is an evaluation of the rule's pattern, which
 the node's is an instance of. -/

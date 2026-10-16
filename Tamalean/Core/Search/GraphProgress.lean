@@ -1316,12 +1316,13 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
   have hobs : (B, s) ∈ obsActions (readCtx l.ctx) :=
     List.mem_filterMap.mpr ⟨_, mem_expand_of_mem_atom hB, rfl⟩
   have hnegs : (A, s) ∈ negActions (readCtx l.ctx) := List.mem_filterMap.mpr ⟨_, hneg, rfl⟩
+  have hss : sameSlot (readCtx l.ctx) s s = true := by simp [sameSlot]
   unfold openContra
   simp only [openCandidates, hgate, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
-    List.any_eq_true, decide_eq_true_eq]
-  refine ⟨.inl (.inr ⟨(B, s), hobs, (A, s), hnegs, rfl, hhead⟩), ?_⟩
+    List.any_eq_true]
+  refine ⟨.inl (.inr ⟨(B, s), hobs, (A, s), hnegs, hhead, hss⟩), ?_⟩
   unfold openContraWith
-  simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq]
-  exact .inl (.inr ⟨(B, s), hobs, (A, s), hnegs, rfl, hopen⟩)
+  simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true]
+  exact .inl (.inr ⟨(B, s), hobs, (A, s), hnegs, hss, hopen⟩)
 
 end Tamalean.Core.Refutation.SolvedForm

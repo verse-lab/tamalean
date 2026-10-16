@@ -36,10 +36,6 @@ abbrev EdgePos := TimeMetaId × Nat × TimeMetaId × Nat
 /-- The constraint of an edge given by its positions. -/
 def EdgePos.constraint (e : EdgePos) : Constraint Sig := .edge e.1 e.2.1 e.2.2.1 e.2.2.2
 
-/-- The two slots are one, or two of one class of the context's slot equations. -/
-def sameSlot (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
-  decide (s = t) || (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val)
-
 /-- The context records a node at `s` whose conclusion `k` is a linear fact. -/
 def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Bool :=
   (nodesAt ctx s).any fun n => match n.conclusion? k with

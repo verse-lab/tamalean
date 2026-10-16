@@ -5,8 +5,10 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 # The classes of slots: the proofs
 
 The soundness of the classes of slots the context's equalities identify, which the merge of two
-nodes reads (`NodeEqSound.lean`).  The cycle and slot-equality closers of `SlotClasses.lean` are
-the search's judgement, and no proof reads them.  The code is in `SlotClasses.lean`.
+nodes (`NodeEqSound.lean`), edge uniqueness (`EdgesSound.lean`) and the open-equality closer
+(`OpenEqualitySound.lean`) read: two slots of one class are one time point (`sameSlot_sound`).
+The cycle and slot-equality closers of `SlotClasses.lean` are the search's judgement, and no proof
+reads them.  The code is in `SlotClasses.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -92,5 +94,19 @@ theorem slotClasses_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
           exact mergeClass_sound hcls hst
         · exact hcls
   exact hfold ctx [] henv (by simp)
+
+/-- **Two slots `sameSlot` relates are one time point.** -/
+theorem sameSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s t : TimeMetaId}
+    (h : sameSlot ctx s t = true) : iv s = iv t := by
+  simp only [sameSlot, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+  rcases h with rfl | h
+  · rfl
+  · have hcls := slotClasses_sound registry henv
+    have hs := classRep_sound hcls s.val
+    have ht := classRep_sound hcls t.val
+    rw [h] at hs
+    exact hs.symm.trans ht
 
 end Tamalean.Core.Refutation.Checker
