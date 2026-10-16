@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -117,6 +118,8 @@ step or, without one, at a step that logs the class's actions and concludes what
 sorts, classes and instances, the steps' instances and observed actions relate the leaf's
 patterns to that step's values.  That every leaf the search reaches is a context the checker
 reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the invariant covers it.
+In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
+at one class whose parameters are not `equated` have a move, the eager `nodeEq`.
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1265,14 +1268,6 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   twoRules : ∀ l R R' s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.graph (.twoRules R R' s t))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **two instances of one rule at one step whose parameters are not
-  all `equated` have a move**: the eager `nodeEq` (`nodeEqMoves`, before any other move),
-  parameter by parameter, which `equated` reads as the check does.  No model is known where it
-  fails.  Discharged by a proof that the collision tier proposes `nodeEq` wherever the
-  instances differ, with progress. -/
-  twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.graph (.twoInstances R s t))) →
-    HasMove registry refs D l
   /-- TODO (completeness gap): **no open leaf records a fact at a step none of whose class's
   instances has it, or a premise or a conclusion at a slot without a step**.  The reductions the
   search takes record a premise or a conclusion only in the record of a node; a fact in the
@@ -1466,6 +1461,8 @@ there.  So a leaf the search fails with is out of fuel, or solved, and then give
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
 (`OpenReachable`, from the scope).  A failure a closer answers contradicts the leaf being open.
+Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
+(`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`), and their gap is removed.
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
@@ -1496,7 +1493,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | graph f =>
       cases f with
       | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf
-      | twoInstances R s t => exact graph.twoInstances l R s t ho hf
+      | twoInstances R s t =>
+          exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
       | notOfStep c => exact absurd hf (graph.notOfStep l c ho)
       | notBefore i j => exact graph.notBefore l i j ho hf
   | goal f =>

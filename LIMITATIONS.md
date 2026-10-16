@@ -2548,8 +2548,12 @@ An open leaf that fails the solved check, by the group of its failure
 `AssemblyMoves`): a move answers it, a closer of the search closes it, or no
 open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
-normal-form condition without a table of variants, `Reached.noNormalForm`). No model in the scope is known where any of them
-fails.
+normal-form condition without a table of variants, `Reached.noNormalForm`).
+Two instances of one rule at one class of slots whose parameters the check
+does not find `equated` are proved to have a move, the eager `nodeEq`
+(`acceptedMoves_ne_nil_of_twoInstances`, in
+`Tamalean/Core/Search/GraphProgress.lean`). No model in the scope is known
+where any of them fails.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2557,7 +2561,6 @@ fails.
 | `disequation` | closed by `openContra` |
 | `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
-| `twoInstances` | a move: the eager `nodeEq` |
 | `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
 | `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path |

@@ -266,6 +266,14 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_facts' depends on ax
 #guard_msgs in
 #print axioms BuiltFromSolved.edge_facts
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -447,7 +455,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EquationMoves
 
-/-- info: (4, 4) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
