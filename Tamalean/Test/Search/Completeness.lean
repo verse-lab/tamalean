@@ -161,6 +161,30 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_inexact' depends on axioms
 #print axioms leafFailure_ne_inexact
 
 /--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_eq_rankedMoves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_notBefore' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_notBefore
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_actionWithoutStep
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -624,7 +648,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EquationMoves
 
-/-- info: (3, 3) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
