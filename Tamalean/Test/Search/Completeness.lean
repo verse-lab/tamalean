@@ -83,6 +83,12 @@ info: 'Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable' depends on 
 #print axioms Witness.satNonRedundant_of_check_of_bridgeable
 
 /--
+info: 'Tamalean.Core.Witness.eliminate_of_check_of_bridgeable' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Witness.eliminate_of_check_of_bridgeable
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.move_of_unsolved' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

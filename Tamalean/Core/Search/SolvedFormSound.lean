@@ -22,7 +22,8 @@ Statements over every trace need none of this: `sat_of_check` and `not_holds_of_
 criteria keep, where the formula is bridgeable: the bridge takes the checked witness there,
 whether the criteria keep its trace or not (`satNonRedundant_of_check_of_bridgeable`,
 `not_holdsNonRedundant_of_check_of_bridgeable`), which is how criteria `nonRedundantB` does not
-decide are reached.
+decide are reached.  The trace they keep is the checked trace's redundancy elimination
+(`eliminate_of_check_of_bridgeable`), which `certify` reports where it changes the trace.
 
 Each criterion is read off the steps' rules, conclusions and labels (`viewOf`), on which the
 Boolean check and the criterion agree step by step, or pair by pair.
@@ -264,6 +265,19 @@ keep**, whether they keep the witness's trace or not: it refutes `φ` over every
 theorem Witness.not_holdsNonRedundant_of_check_of_bridgeable (hc : check registry φ.neg w = true)
     (hb : φ.bridgeableB = true) : ¬ φ.HoldsNonRedundant registry R :=
   (R.not_holds_iff hb).mp (not_holds_of_check hc)
+
+/-- **The redundancy elimination of a checked attack on a bridgeable `φ` is an attack the
+criteria keep**: a valid trace that the criteria `R` keep and that violates `φ`
+(`RedundancyCriteria.eliminate_counterexample`).  So the trace `certify` reports over criteria
+`nonRedundantB` does not decide, the redundancy elimination of the trace it built where that
+changes it, is one of the traces they keep. -/
+theorem Witness.eliminate_of_check_of_bridgeable (hc : check registry φ.neg w = true)
+    (hb : φ.bridgeableB = true) :
+    registry.ValidTrace (R.eliminate (traceOfD registry w)) ∧
+      R.NonRedundant (R.eliminate (traceOfD registry w)) ∧
+      ¬ φ.evalT registry.theory (R.eliminate (traceOfD registry w)) (TraceFormula.dummyTV Sig)
+        TraceFormula.dummyIV :=
+  R.eliminate_counterexample hb ⟨traces_of_check hc, freshUnique_of_check hc⟩ (evalT_of_check hc)
 
 end Statements
 
