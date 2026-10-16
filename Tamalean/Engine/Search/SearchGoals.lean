@@ -56,8 +56,8 @@ move for a failing condition, and a report lists its other blocked goals.
 
 **The order in which leaves are tried for a trace** is the table's alone (`tableRank`): a leaf
 where no goal is open or blocked first, then a missing source, a bound, and the fuel last.
-`certify` builds a trace from every leaf in that order, whatever the check says of it, and has
-the kernel check the first that passes the compiled witness check.
+`certify` builds a trace from every leaf in that order, whatever the check says of it, and takes
+the first on which the Boolean the kernel then evaluates is true (`Wanted.accepts`).
 
 **A leaf of a step tactic** has no recorded path, and so no certificate for the check: the
 instances of its steps and the source cases that solved its facts are read off the path.  The
@@ -1189,11 +1189,13 @@ variable {Sig : GProtocolSignature}
 
 `certify` asks the search for a plan.  When the search fails and the goal says what a trace must
 satisfy (`Wanted`: the lemma's negation, for an attack; an exists-trace lemma's formula, for its
-witness), the open leaves are tried in the order of their dead ends' ranks (`DeadEnd.priority`,
-the order in which a failure is reported): a trace is built from the leaf (`SolvedForm.build`),
-and checked, here by the compiled witness check.  The first trace that passes is returned,
-encoded; the tactic rebuilds it as a literal term and has the kernel run the same check.  When no
-leaf gives one, the failure's report says why the leaf it reports gives none. -/
+witness), the open leaves are tried in the order of the ranks their goal tables give them
+(`tableRank`): a trace is built from the leaf (`SolvedForm.build`), and checked, here by the
+Boolean the kernel evaluates afterwards, compiled (`Wanted.accepts`).  The first trace on which it
+is true is returned, encoded; the tactic rebuilds it as a literal term and has the kernel evaluate
+the same Boolean.  When no leaf gives one, the failure's report says why the leaf it reports gives
+none.  On a model and a seed of the scope of `Core/Search/Completeness.lean`, a leaf that gives an
+attack makes `certifyData` return one (`certifyData_never_stuck`, there). -/
 
 /-- A witness, encoded for transport out of the elaborator: the rule of each step, and the values
 of its parameters. -/
@@ -1241,27 +1243,41 @@ structure Wanted (Sig : GProtocolSignature) where
   /-- What it is called: an `attack`, or a `witness`. -/
   noun : String
 
+/-- **What the kernel evaluates on a trace before `certify` reports it** (`want` an attack):
+`Witness.check` against the formula and, when the statement is over non-redundant traces,
+`Witness.nonRedundantB` with the criteria's data `D`, the conjunction `certifyCurrentLeafCore`
+hands the kernel, as this expression. -/
+def Wanted.accepts (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (want : Wanted Sig)
+    (w : List (StepD Sig)) : Bool :=
+  if want.nonRedundant then check registry want.formula w && nonRedundantB registry D w
+  else check registry want.formula w
+
 /-- **The trace of a leaf**, built and checked: the witness `SolvedForm.build` gives, if the
-compiled witness check passes it (and the criteria, when the statement is over non-redundant
-traces); or why the leaf gives none: the first constraint the construction cannot meet, the step
-of the trace that cannot fire, the part of the formula that fails, or the redundant step. -/
+Boolean the kernel evaluates on it afterwards is true (`Wanted.accepts`: the witness check, and
+the criteria when the statement is over non-redundant traces); or why the leaf gives none: the
+first constraint the construction cannot meet, or, where that Boolean is false, the step of the
+trace that cannot fire, the part of the formula that fails, or the redundant step
+(`diagnose`, `redundancy?`, which only word the message). -/
 def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) :
     Except String (List (StepD Sig)) :=
   match SolvedForm.build registry refs D l with
   | .error e => .error s!"no trace could be built from this leaf: {e}"
   | .ok w =>
-      let why := diagnose registry want.formula w
-      if !why.isEmpty then .error s!"the trace built from this leaf is no {want.noun}: {why}"
+      if want.accepts registry D w then .ok w
       else
-        match if want.nonRedundant then redundancy? registry D w else none with
-        | some why => .error s!"the trace built from this leaf is redundant: {why}"
-        | none => .ok w
+        let why := diagnose registry want.formula w
+        if !why.isEmpty then .error s!"the trace built from this leaf is no {want.noun}: {why}"
+        else
+          match if want.nonRedundant then redundancy? registry D w else none with
+          | some why => .error s!"the trace built from this leaf is redundant: {why}"
+          | none => .error s!"the trace built from this leaf is no {want.noun}: the witness \
+              check rejects it"
 
 /-- The open leaves in the order in which a trace is built from them: by the rank their goal
 tables give them (`tableRank`), highest first: no goal open or blocked, then a missing source, a
 bound, and the fuel last.  The solved check is not asked: a trace is tried from every leaf, and
-the witness check decides. -/
+the witness check decides.  Every leaf is among them: a rank is at most 5 (`tableRank_le`). -/
 def leavesByPriority (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : List (OpenLeaf Sig) :=
   let judged := leaves.map fun l => (l, tableRank registry refs D l)
@@ -1285,8 +1301,8 @@ def firstTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
 inductive CertifyD where
   /-- A plan with explicit, hinted leaves, for `checkLeafPlan` (`leafPlanData`). -/
   | plan (d : LeafPlanData)
-  /-- The search failed, and this trace, built from one of its open leaves, passes the compiled
-  witness check; `text` is the trace, a step a line. -/
+  /-- The search failed, and on this trace, built from one of its open leaves, the Boolean the
+  kernel evaluates is true (`Wanted.accepts`); `text` is the trace, a step a line. -/
   | trace (w : WitnessD) (text : String)
   /-- The search failed, with this report, and no trace was asked for or none was found. -/
   | failure (report : String)
