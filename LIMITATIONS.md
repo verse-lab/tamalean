@@ -1980,21 +1980,19 @@ Limitations:
   a class without a step that observes an action, at the step that logs the
   action; and a class that only places facts in a state, at the earliest cut
   after every class the context orders before it at which the trace has
-  concluded each of its facts. A time point other than a cut is recorded only
-  where it places its class (`SolvedForm.Group.placedB`): the step there is
-  of the class's rule with its instance's values, or, for a class without a
-  step, logs the class's actions and concludes what the class records; where
-  the step found is another one (the trace had what the class's step
-  concludes, from another step, or the criteria put a `coerce` in its place),
-  the class gets none. The construction's state carries this
+  concluded each of its facts. A time point is recorded only where it places
+  its class (`SolvedForm.Group.placedB`): the step there is of the class's
+  rule with its instance's values, or, for a class without a step, logs the
+  class's actions and concludes what the class records, and the state there
+  has the facts the class places in it; where the step found is another one
+  (the trace had what the class's step concludes, from another step, or the
+  criteria put a `coerce` in its place), or the state lacks a fact (a linear
+  fact consumed before the cut), the class gets none. The construction's state carries this
   (`SolvedForm.Built.Sound.placed`), and the realization is read off a run
   that gives every class of the slots at which the leaf places something a
   time point (`SolvedForm.constructPlaced`); a run that does not is a failure
-  of the solved check's last condition. The cut rule fixes a cut whatever the
-  leaf, and the cut need not be one at which the facts hold: a linear fact
-  may have been consumed before it. Where it is not, `realizesB` is false,
-  and the harness reports the constraint. No solved leaf of the corpus is
-  such a leaf.
+  of the solved check's last condition. No solved leaf of the corpus is such
+  a leaf.
   The check is asked of open leaves that the checker reaches from a seed of
   the scope (§6.1), and does not test what a closer or a forbidden pattern
   closes (a negated equality of two slots of one class, a cycle, a refuted
@@ -2575,11 +2573,12 @@ the construction and asks it to place every class
 (`SolvedForm.constructPlaced`), and where it gives one none the leaf fails the
 check, a case of `blocked` below. At those time points the trace realizes the
 leaf's nodes, premises, conclusions, observed actions, sort conditions, and
-facts in the state at a class with a node (`BuiltFromSolved.holdsB`,
+facts in a state (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`,
 `Tamalean/Core/Search/RealizationSound.lean`): the construction records a
 time point only where it places the slot's class, at the class's own step or,
 without one, at a step that logs the class's actions and concludes what it
-records (`SolvedForm.Group.placedB`, carried by its state); on a leaf that
+records, where the state has the facts the class places there
+(`SolvedForm.Group.placedB`, carried by its state); on a leaf that
 passes the condition on classes and instances it reads the leaf as the solved
 check does, without equations between the instances of one step
 (`SolvedForm.instanceEquations_eq_nil`); and the check's conditions on
@@ -2596,7 +2595,6 @@ for the last row):
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it is proved, `BuiltFromSolved.providersB`: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
 | `formulasHold` | the leaf's formulas other than its observed actions and equations hold on it (that the witness evaluator decides them and so finds them true is proved, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`, and that its equations hold, `BuiltFromSolved.holdsB_equation`) | no model in the scope known. Outside the scope the evaluator does not decide them: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
-| `states` | the leaf's facts in a state at a class without a node hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
 | `edges` | every edge of the leaf goes forward on it, and its source is the provider the realization names for its premise (that its two facts are one is proved) | no model known |
 | `chains` | the leaf's chains hold on it: a path of deconstruction steps | no model known |
 | `seedNegation` | a trace that realizes the seed satisfies the lemma's negation, as the witness evaluator finds: the statements do not relate the seed to the lemma, which the tactic builds it from (that the built trace realizes the seed, as it realizes the leaf, is proved, `Reached.holds_seed`, and so that it passes the check, `BuiltFromSolved.violates`) | no model in the scope known; outside it, as `formulasHold` |
@@ -2680,7 +2678,7 @@ fails.
 | `unopened` | a move for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the leaf has not opened, proved: `acceptedMoves_ne_nil_of_unopened`; the search reads such a formula as opened as the check does, not by its path's bookkeeping) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, or a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
-| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it |
+| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there) |
 
 The never-stuck statement takes none more: the path of every leaf the search
 reaches replays into its certificate, so that its check runs

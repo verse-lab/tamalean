@@ -87,15 +87,16 @@ recorded when the class is assembled:
   (`Built.cut`): the greatest of the positions after those time points and after the first
   steps that concluded the facts.  The layout assembles every class ordered before it first,
   and every step records what it concludes, so the cut is defined whatever the leaf.  It need
-  not be a cut at which the facts hold (a linear fact may be consumed before it), nor one that
-  the context's other constraints on the slot admit: that is not the construction's to say.
+  not be one that the context's other constraints on the slot admit: that is not the
+  construction's to say.
 
-A time point other than a cut is recorded only where it **places** its class
-(`Group.placedB`): the step there is of the class's rule, with the values of its instance at the
-rule's parameters, or, for a class without a step, logs every action the class observes and
-concludes every conclusion it records.  Where the step the assembly finds there is another one
-(the trace had what the class's step concludes, from another step), the class gets no time
-point.  The invariant of the construction's state carries this (`Built.Sound.placed`), so a
+A time point is recorded only where it **places** its class (`Group.placedB`): the step there is
+of the class's rule, with the values of its instance at the rule's parameters, or, for a class
+without a step, logs every action the class observes and concludes every conclusion it records;
+and, for a class without a step, the state there has every fact the class places in it (a
+linear fact may have been consumed before a cut).  Where the step the assembly finds there is
+another one (the trace had what the class's step concludes, from another step), or the state
+lacks a fact, the class gets no time point.  The invariant of the construction's state carries this (`Built.Sound.placed`), so a
 proof reads the time points of a built trace off the state, and not off the assembly's code.
 
 Nothing is searched for, and nothing about the time points is trusted: `Witness.realizesB`
@@ -918,7 +919,9 @@ which need not be the class's.  A time point is recorded only where it places it
 (`Group.placedB`), as the realization reads it: the step there is of the class's rule, with its
 values at the rule's parameters, up to the normalizer; or, for a class without a step, it logs
 every action the class observes and concludes every conclusion it records.  The cut of a class
-that only places facts in a state places it whatever it is. -/
+that only places facts in a state stands for it whatever it is.  A class without a step is
+placed only where the state has the facts it places there, which a fact in a state at its slots
+reads (`Constraint.holdsB`); at a class with a step they are premises of the step. -/
 
 /-- The step at position `k` of the witness `w`, with its rule. -/
 def stepRuleAt? (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat) :
@@ -943,14 +946,31 @@ def Group.placedAtStep (T : GTheory Sig) (g : Group Sig) (r' : GLawfulProtocolRu
         g.concluded.all fun f => (stepView T r' st').conclusions.contains f.2
   | _ :: _ :: _ => false
 
-/-- **The time point `k` of the witness `w` places the class `g`**: a class that only places
+/-- **The time point `k` of the witness `w` stands for the class `g`**: a class that only places
 facts in a state anywhere (its cut), any other where the step at `k` stands for it
 (`Group.placedAtStep`). -/
-def Group.placedB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (g : Group Sig)
+def Group.standsB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (g : Group Sig)
     (k : Nat) : Bool :=
   g.stateOnly || match stepRuleAt? registry w k with
     | some (r', st') => g.placedAtStep registry.theory r' st'
     | none => false
+
+/-- **The state at the time point `k` of the witness `w` has the fact `f`**, for a `k` within the
+witness: the state after its first `k` steps (`stateAtD`), as a fact in a state at a slot is read
+(`Constraint.holdsB`). -/
+def stateHasB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat) (f : GFact Sig) :
+    Bool :=
+  decide (k ≤ w.length) && match stateAtD registry w k with
+    | some S => S.linear.contains f || S.persistent.contains f
+    | none => false
+
+/-- **The time point `k` of the witness `w` places the class `g`**: it stands for the class
+(`Group.standsB`), and, for a class without a step, the state there has every fact the class
+places in it (`stateHasB`).  At a class with a step those facts are premises of the step, which
+fires in that state. -/
+def Group.placedB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (g : Group Sig)
+    (k : Nat) : Bool :=
+  g.standsB registry w k && (!g.nodes.isEmpty || g.facts.all fun f => stateHasB registry w k f.2)
 
 /-! ## The invariant of the assembly
 
@@ -1214,11 +1234,66 @@ theorem stepRuleAt?_append_single {w : List (StepD Sig)} {st : StepD Sig}
     stepRuleAt? registry (w ++ [st]) w.length = some (r, st) := by
   simp [stepRuleAt?, hr]
 
+/-- The states of a replay up to the end of a witness are those of the replay of every witness
+that extends it. -/
+theorem statesFromD_append :
+    ∀ (S₀ : StateD Sig) (w ys : List (StepD Sig)) (k : Nat) (S : StateD Sig), k ≤ w.length →
+      (statesFromD registry S₀ w)[k]? = some S → (statesFromD registry S₀ (w ++ ys))[k]? = some S
+  | S₀, [], ys, k, S, hk, h => by
+      simp only [List.length_nil, Nat.le_zero] at hk
+      subst hk
+      simp only [statesFromD, List.getElem?_cons_zero, Option.some.injEq] at h
+      subst h
+      cases ys <;> simp [statesFromD]
+  | S₀, st :: w, ys, 0, S, _, h => by
+      simpa [statesFromD] using h
+  | S₀, st :: w, ys, k + 1, S, hk, h => by
+      simp only [List.cons_append, statesFromD, List.getElem?_cons_succ] at h ⊢
+      cases hr : registry.rules[st.rule]? with
+      | none => simp [hr] at h
+      | some r =>
+          simp only [hr] at h ⊢
+          cases hf : fireD registry.theory S₀ r st.valuation with
+          | none => simp [hf] at h
+          | some S' =>
+              simp only [hf] at h ⊢
+              exact statesFromD_append S' w ys k S (by simp at hk; omega) h
+
+/-- A fact the state has at a time point within a witness, it has there in every witness that
+extends it. -/
+theorem stateHasB_append {w : List (StepD Sig)} {k : Nat} {f : GFact Sig}
+    (h : stateHasB registry w k f = true) (ys : List (StepD Sig)) :
+    stateHasB registry (w ++ ys) k f = true := by
+  unfold stateHasB stateAtD at h ⊢
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h ⊢
+  obtain ⟨hk, h⟩ := h
+  have hmin : min k w.length = k := Nat.min_eq_left hk
+  have hmin' : min k (w ++ ys).length = k := Nat.min_eq_left (by simp; omega)
+  rw [hmin] at h
+  rw [hmin']
+  refine ⟨by simp; omega, ?_⟩
+  cases hS : (statesFromD registry ⟨[], []⟩ w)[k]? with
+  | none => rw [hS] at h; cases h
+  | some S =>
+      rw [hS] at h
+      rw [statesFromD_append _ w ys k S hk hS]
+      exact h
+
 /-- A time point that places a class places it in every witness that extends the trace. -/
 theorem Group.placedB_append {w : List (StepD Sig)} {g : Group Sig} {k : Nat}
     (h : g.placedB registry w k = true) (ys : List (StepD Sig)) :
     g.placedB registry (w ++ ys) k = true := by
   unfold Group.placedB at h ⊢
+  obtain ⟨h, hs⟩ := (Bool.and_eq_true _ _).mp h
+  rw [Bool.and_eq_true]
+  refine ⟨?_, ?_⟩
+  rotate_left
+  · rcases Bool.or_eq_true_iff.mp hs with hs | hs
+    · rw [hs, Bool.true_or]
+    · rw [List.all_eq_true] at hs
+      exact Bool.or_eq_true_iff.mpr (.inr (List.all_eq_true.mpr fun f hf =>
+        stateHasB_append (hs f hf) ys))
+  unfold Group.standsB at h ⊢
   rcases Bool.or_eq_true_iff.mp h with h | h
   · rw [h, Bool.true_or]
   · cases hx : stepRuleAt? registry w k with
