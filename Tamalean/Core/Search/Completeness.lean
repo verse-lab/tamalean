@@ -2,17 +2,18 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Driver
+import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
 /-!
-# Where the search ends: three statements, with their gaps as hypotheses
+# Where the search ends: four statements, with their gaps as hypotheses
 
 The aim is a `certify` that, on every model of the class it supports, ends in a proof the kernel
 checks, an attack the kernel checks, or out of fuel: never at a leaf it has no move for, nor at a
 solved leaf that gives no attack.  Two statements say so, over the leaves the search reaches
-(`SearchReachable`) and does not close at once (`searchCloses`), and a third, of the search
-itself, from them:
+(`SearchReachable`) and does not close at once (`searchCloses`), a third, of the search itself,
+from them, and a fourth, of what `certify` gets, from the third:
 
 * **A solved leaf yields an attack** (`SearchReachable.attack_of_solved`).  At an open leaf that
   passes the solved check (`SolvedForm.leafFailure` is `.ok none`), the construction builds a
@@ -26,6 +27,12 @@ itself, from them:
 * **The search is never stuck** (`synthPlanE_never_stuck`).  With any fuel, `certify`'s search
   finds a plan, or fails at leaves, at least one, each of which it stopped at for want of fuel
   (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`).
+* **`certify` is never stuck** (`certifyData_never_stuck`).  With any fuel, what the search answers
+  `certify` (`certifyData`) is the plan it found, converted with a hinted leaf for every case
+  (`leafPlanData`); or a trace on which the Boolean the kernel evaluates before an attack is
+  reported is true (`Wanted.accepts`); or a failure only where every leaf it failed with ran out
+  of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`), with no gap
+  more.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -40,8 +47,9 @@ without an equational builtin (structural, no table of variants, no group), rule
 destructor and whose side conditions are sort conditions on variables, the attacker's rules the
 checker and the source cases build nodes of, the four built-in criteria with their forbidden
 patterns (`CriteriaScope`), sources that record derivations and the attacker steps of them (a
-construction's step as a node) and keep a context without destructors, and a source table whose
-leaves keep the invariant (`TableScope`, `ModelScope`).  The seed, the context the search
+construction's step as a node) and keep a context without destructors, a source table whose
+leaves keep the invariant (`TableScope`), and symbol tables with every fact and action symbol
+(`TablesComplete`, `ModelScope`).  The seed, the context the search
 starts from: it records every step as a node, has no constraint but formulas, applies no
 destructor, its universals are guarded by actions other than `KU` and `Fresh`, and its
 existentials are guarded as the witness evaluator reads them (`SeedScope`):
@@ -85,10 +93,11 @@ invariant covers it.  And, in `Driver.lean`, that the leaves the search fails wi
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
 
-**Outside the statements.**  They are about the search, and stop where `certify` takes its
-result: that the plan the search finds is one the kernel accepts, its leaves closed in Lean's
-context or by their closers (`LeafHints`), and that the compiled check that picks a trace from a
-leaf (`SearchGoals.leafTrace`) passes the trace the kernel's check passes, are not stated.
+**Outside the statements.**  They stop where the tactic takes `certifyData`'s answer: that the
+kernel accepts the plan, its leaves closed in Lean's context by `omega` and `grind` or by their
+fallback closers (`LeafHints`), is assumed of `certify`, not stated, and so are the resources the
+search and the kernel take.  `certifyData` picks a trace by the Boolean the kernel evaluates
+(`SearchGoals.leafTrace`, `Wanted.accepts`), so nothing is assumed of that choice.
 
 **Other classes.**  The statements are for the scope above.  Beyond it, the gaps change:
 * *a ground equation* (`signing`, `revealing-signing`): the carrier is not structural, the model
@@ -405,6 +414,11 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
   /-- The source table's leaves keep the invariant (`TableScope`). -/
   table : TableScope registry D.table
+  /-- The registry's tables have every fact and action symbol of the signature
+  (`Checker.TablesComplete`): every one occurs in a rule, as for the frontend's models, whose
+  enums are their rules' symbols.  So the plan the search finds is transported to the tactic
+  (`Checker.encodeLeafPlan_isSome`). -/
+  tables : TablesComplete registry
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
@@ -1098,7 +1112,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
     (asm : AssemblyMoves registry refs D lemmas ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
-    (hopen : searchCloses registry refs D l.next l.ctx = false) {f : Failure Sig}
+    (hopen : searchCloses registry refs D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
   have ho := OpenReachable.of_search S inv hl hopen
   -- a leaf the leaf test closes is not open
@@ -1225,5 +1239,123 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             | none =>
                 exact hreach.attack_of_solved S inv cons eval hopen hf
       · exact .inl hfuel
+
+/-! ## What `certify` takes from the search -/
+
+/-- **The leaves the plan hands to Lean's context name the registry's rules**, on a model and a
+seed of the scope: they are contexts the checker reaches (`synthPlanE_leaves_reached`), which
+record no loose step and whose nodes are of the registry's rules (`Reached.noRule`,
+`Reached.nodesOfRegistry`). -/
+theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel : Nat}
+    {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
+    {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) {p : Plan Sig} {lp : LeafPlan Sig}
+    {acc : LeafAcc Sig} (h : synthPlanE registry refs D fuel ctx₀ = .ok p)
+    (hlp : leafPlanOf registry refs D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc)) :
+    ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
+  intro x hx c hc
+  have hr := synthPlanE_leaves_reached h hlp x hx
+  cases c with
+  | ruleAt rule s =>
+      have := hr.noRule (noRule_of_noRuleB S.seed.noRule) S.model.table.noRule _ hc
+      simp [Constraint.isRuleAt] at this
+  | node s n =>
+      exact hr.nodesOfRegistry S.model.attacker S.model.theory.2.1 S.model.sources.2.2
+        S.model.sources.2.1 (nodesIn_of_formulasOnlyB S.seed.formulas)
+        S.model.table.nodesOfRegistry (fun _ hc => hc.noDestructor S.model.rules
+          S.model.theory.2.1 S.model.theory.2.2 S.model.sources.2.2 S.model.table.noDestructor
+          S.seed.noDestructor) s n hc
+  | _ => trivial
+
+/-- **The plan `certify`'s search finds reaches the tactic**, on a model and a seed of the scope:
+`leafPlanOf` converts it (`synthPlanE_leafPlanOf`), and it and its leaves in Lean's context encode
+(`leafPlanData_ok_of_tables`): the registry's tables have every symbol (`ModelScope.tables`), and
+the leaves name the registry's rules (`synthPlanE_leaves_ruleIn`). -/
+theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel : Nat}
+    {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
+    {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) {p : Plan Sig}
+    (h : synthPlanE registry refs D fuel ctx₀ = .ok p) :
+    ∃ d, leafPlanData registry refs D ctx₀ p = .ok d := by
+  obtain ⟨lp, acc, hlp⟩ := synthPlanE_leafPlanOf h
+  exact leafPlanData_ok_of_tables S.model.tables hlp (synthPlanE_leaves_ruleIn S h hlp)
+
+/-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
+answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s
+negation wanted, over non-redundant traces where `nonRedundant`) is
+
+* a plan, `leafPlanData`'s of the plan the search found, with an explicit leaf for every case and
+  every leaf hinted, which the tactic hands the kernel's plan checker;
+* or a trace, encoded, on which the Boolean the kernel evaluates before the tactic reports it is
+  true (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
+  where `nonRedundant`), so that the lemma is false (`Witness.not_holdsNonRedundant_of_check`);
+* or a failure, and then only where the search failed at leaves, one at least, at every one of
+  which it stopped for want of fuel (`OutOfFuel`).
+
+Proved from the search's statement (`synthPlanE_never_stuck`), with no gap more, and from what
+`certifyData` is proved to take of the search: its plan, converted and encoded
+(`synthPlanE_leafPlanData`), and the trace of a leaf that gives an attack (`certifyData_trace`).
+
+**Nothing is assumed of `grind` here**: `certifyData` only produces data.  That the kernel accepts
+the plan, its leaves closed in Lean's context by `omega` and `grind` (or by their fallback
+closers), is the tactic's (`closeWithLeafPlan`), outside the statement: the claim that `certify`
+proves the lemma, reports a kernel-checked attack, or runs out of fuel rests on it, and on the
+resources the search and the kernel take (`LIMITATIONS.md` §6.1). -/
+theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) (inv : OpenConjuncts registry refs D ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
+    (eqs : EquationMoves registry refs D lemmas ctx₀)
+    (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
+    (nf : NormalFormMoves registry refs D lemmas ctx₀)
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
+    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (nonRedundant : Bool)
+    (noun : String) (probablyFalse : List String) :
+    (∃ p d, synthPlanE registry refs D fuel ctx₀ = .ok p ∧
+        leafPlanData registry refs D ctx₀ p = .ok d ∧
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+          probablyFalse = .plan d) ∨
+      (∃ w d text, encodeWitness w = some d ∧
+        Wanted.accepts registry D ⟨φ.neg, nonRedundant, noun⟩ w = true ∧
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+          probablyFalse = .trace d text) ∨
+      (∃ ls msg, synthPlanE registry refs D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
+        (∀ l ∈ ls, OutOfFuel registry refs D l) ∧
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+          probablyFalse = .failure msg) := by
+  cases hc : certifyData registry refs D seeded fuel ctx₀ raise
+      (some ⟨φ.neg, nonRedundant, noun⟩) probablyFalse with
+  | plan d =>
+      obtain ⟨p, hp, hd⟩ := certifyData_plan hc
+      exact .inl ⟨p, d, hp, hd, rfl⟩
+  | trace d text =>
+      obtain ⟨w, hw, ha⟩ := certifyData_trace_accepts hc
+      exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
+  | failure msg =>
+      refine .inr (.inr ?_)
+      rcases synthPlanE_never_stuck S inv cons eval eqs graph goal nf asm paths fuel with
+        ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
+      · -- a plan the search finds is converted and encoded: the answer is a plan
+        obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
+        simp [certifyData, hp, hd] at hc
+      · refine ⟨ls, msg, hls, hne, fun l hl => ?_, rfl⟩
+        rcases hall l hl with hfuel | ⟨w, rz, hb, -, hck, -⟩
+        · exact hfuel
+        · -- a leaf that gives an attack: the answer is a trace
+          have ha : Wanted.accepts registry D ⟨φ.neg, nonRedundant, noun⟩ w = true := by
+            simp only [Bool.and_eq_true] at hck
+            cases nonRedundant <;> simp [Wanted.accepts, hck.1, hck.2]
+          obtain ⟨_, _, _, -, -, ht⟩ := certifyData_trace (lemmas := seeded) (raise := raise)
+            (probablyFalse := probablyFalse) hls hl hb ha
+          rw [hc] at ht
+          cases ht
 
 end Tamalean.Core.Refutation.Search

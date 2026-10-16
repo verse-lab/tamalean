@@ -8,8 +8,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 `Tamalean/Core/Search/Completeness.lean` states that a solved leaf of the search yields an attack
 (`SearchReachable.attack_of_solved`), that every other leaf the search leaves open has a move
 (`SearchReachable.move_of_unsolved`), and so that the search is never stuck
-(`synthPlanE_never_stuck`), on a model and a seed of the scope (`Scope`), each proved from
-structures of hypotheses, one for each known gap.  This file checks
+(`synthPlanE_never_stuck`), and that `certify`'s answer is a plan, a trace the kernel's check
+accepts, or a failure only where the fuel ran out (`certifyData_never_stuck`), on a model and a
+seed of the scope (`Scope`), each proved from structures of hypotheses, one for each known gap.  This file checks
 
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
   it, and the search's steps as its model's (`synthPlanE_leaves`, `synthPlanE_more_fuel`), use the
@@ -78,6 +79,24 @@ info: 'Tamalean.Core.Refutation.Search.synthPlanE_more_fuel' depends on axioms: 
 -/
 #guard_msgs in
 #print axioms synthPlanE_more_fuel
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certifyData_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certifyData_never_stuck
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanE_leafPlanData' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanE_leafPlanData
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certifyData_trace
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -151,7 +170,7 @@ private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).chec
 groups, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
 constructor, the four built-in criteria with their forbidden patterns, exact sources that record
 the attacker steps of their derivations and keep a context without destructors (the instances
-the frontend registers), and no source table. -/
+the frontend registers), no source table, and symbol tables with every fact and action symbol. -/
 example :
     ModelScope registry refs D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) where
@@ -165,6 +184,7 @@ example :
   sides := by decide +kernel
   table := ⟨(fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
     (fun _ h => nomatch h), (fun _ h => nomatch h), fun _ h => nomatch h⟩
+  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
 
 end MinimalPSK
 

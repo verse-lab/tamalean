@@ -2344,8 +2344,31 @@ run of steps that cost none (at most `freeRunBound` in a row), and the leaves
 it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in
 `Tamalean/Core/Search/Driver.lean`, proved); with more fuel it gives the
 same answer unless it ran out of fuel, the same plan or the same failure at
-leaves without a move (`synthPlanE_more_fuel`, proved). Each statement is
-proved from hypotheses, one for each gap, every one a field marked
+leaves without a move (`synthPlanE_more_fuel`, proved). From the
+never-stuck statement it states what `certify` gets
+(`certifyData_never_stuck`): with any fuel, what the search answers it,
+asked for an attack, is the plan the search found, converted and encoded
+(`leafPlanData`), or a trace on which the Boolean the kernel evaluates
+before an attack is reported is true (`Search.Wanted.accepts`: the witness
+check against the lemma's negation, and the built-in criteria over
+non-redundant traces), or a failure only where every leaf the search failed
+with ran out of fuel; with no gap more. What `certify` takes of the search
+is proved (`Tamalean/Core/Search/CertifyData.lean`): every plan the search
+returns is one it keeps (`synthPlanE_kept`): its judgement (`planChecksR`)
+accepts it, each move with the cases it explored, and the data of its steps
+apply no destructor, its minimisation (a step dropped, a substitution
+respelled, a closing suffix minimised) being kept only where that test
+accepts the result, so that the minimisation stays untrusted; `leafPlanOf`,
+a total function, converts such a plan, every leaf hinted, the oracle's
+tests being the search's (`synthPlanE_leafPlanOf`); the leaves it hands to
+Lean's context are contexts the checker reaches, whose nodes are of the
+registry's rules, so that the plan and those leaves encode
+(`synthPlanE_leafPlanData`); every open leaf is tried for a trace
+(`mem_leavesByPriority`), a trace is taken exactly when the kernel's
+Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
+(`encodeWitness_isSome`), so that a leaf that gives an attack makes
+`certifyData` return one (`certifyData_trace`). Each statement is proved
+from hypotheses, one for each gap, every one a field marked
 `TODO (completeness gap)` with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
 it, and its row below; `Tamalean/Test/Search/Completeness.lean` pins the
@@ -2363,7 +2386,10 @@ and only `fr` concluding `Fr`, the four built-in criteria with their forbidden
 patterns (`CriteriaScope`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`), and a source table whose leaves keep the invariant:
+`DestructorFreeSources`), symbol tables, harvested from the rules, with every
+fact and action symbol of the signature, so that a plan and a context reach
+the tactic (`TablesComplete`; the frontend's models have them, their enums
+being their rules' symbols), and a source table whose leaves keep the invariant:
 they record every step as a node, apply no destructor, have no normal-form
 condition, have their nodes of rules of the registry and their side conditions
 recorded and their universals decided, and its goals have no sort condition
@@ -2467,15 +2493,20 @@ fails.
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
 | `blocked` | a move where the construction is blocked |
 
-The never-stuck statement takes one more (`PathGap`):
+The never-stuck statement takes one more (`PathGap`), and the statement on
+what `certify` gets none more:
 
 | Hypothesis | The gap |
 |---|---|
 | `replays` | the path of every leaf the search reaches replays into its certificate, so that its check runs: no model known where it does not |
 
-Outside the statements: that the kernel accepts the plan the search finds
-(its leaves closed in Lean's context, or by their closers), and that the
-compiled check that picks a trace from a leaf agrees with the kernel's.
+Outside the statements, and assumed of `certify`: that `omega` and `grind`
+close every leaf the plan hands to Lean's context (or its fallback closer
+does), so that the kernel accepts the plan, and the resources the search and
+the kernel take. `certifyData` only produces data: nothing is assumed of
+`grind` in the statements, which stop where the tactic takes the data. The
+tactic's rebuilding of the data as literal terms is not verified either: a
+wrong term is one the kernel refuses, never a theorem.
 Below an attacker move by the rules or a chain, the search explores a
 step's cases while their open leaves stay within `rawLeafBound`; so with
 more fuel a search that ran out of fuel may explore fewer of them, and the
