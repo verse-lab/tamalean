@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Engine.Search.SolvedCheck
 
 /-!
@@ -14,10 +15,11 @@ destructor, and every generator proposes only such moves (the saturation and the
 term test it, the others supply no data of their own): so the two are one list
 (`acceptedMoves_eq_rankedMoves`).  `rankedMoves` returns the first tier that offers a move, each
 tier before the chases offering one alone; so where it offers none, no tier offers one
-(`tiers_eq_nil`), and a move that a tier proposes and the search accepts (`acceptR`: the
-checker's cases, pruned, with progress, or none left) is a move (`acceptedMoves_ne_nil_of_chase`,
-and for the last-resort chases, the moves for a leaf that is not yet a trace, the raw attacker
-moves and the deferred chases).
+(`tiers_eq_nil`), and a move that a tier proposes and the search accepts
+(`FormulaMoves.searchAccept`: the checker's cases, pruned, with progress, or none left) is a move
+(`acceptedMoves_ne_nil_of_chase`, and for the last-resort chases, the moves for a leaf that is
+not yet a trace, the raw attacker moves and the deferred chases).  That the tiers before the
+chases propose such data, and the acceptance, are `FormulaMoves.lean`'s.
 
 **A case progresses** when it adds a constraint at a slot from the supply on, which a supply that
 bounds the context is above (`progresses_of_fresh`): the chase of a fact by the rules adds the
@@ -58,6 +60,11 @@ variable {Sig : GProtocolSignature}
 
 namespace AttackerMoves
 
+open FormulaMoves (dco_of_mem_filterMap mem_of_mem_dedupFirstAux dco_of_substitutionMove?
+  dco_of_normalizationMove? dco_of_mem_collisionMoves dco_of_mem_eagerMoves
+  dco_of_mem_equationMoves dco_of_saturationMove? searchAccept searchAccept_fst progresses_case
+  progresses_filter)
+
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction other than an instance and a
 rewriting, which supplies no data. -/
@@ -69,209 +76,14 @@ macro "dco_cases " h:ident : tactic =>
     | (simp only [Option.ite_none_right_eq_some, Option.ite_none_left_eq_some] at $h:ident)
     | ((try dsimp only at $h:ident); split at $h:ident))))
 
-/-! ## The data of the moves the generators propose -/
+/-! ## The data of the moves the generators propose
 
-/-- A reduction other than an instance and a rewriting supplies no data of its own. -/
-theorem dco_of_ne {r : Reduction Sig} (hi : ∀ φ σ ρ, r ≠ .instantiate φ σ ρ)
-    (hn : ∀ p q, r ≠ .normalize p q) : r.dataConstructorOnly = true := by
-  cases r <;> first | rfl | exact absurd rfl (hi _ _ _) | exact absurd rfl (hn _ _)
-
-/-- A move of a `filterMap` whose function yields only moves that supply no data. -/
-theorem dco_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l : List α}
-    {r : Reduction Sig} (hf : ∀ a r, f a = some r → r.dataConstructorOnly = true)
-    (h : r ∈ l.filterMap f) : r.dataConstructorOnly = true := by
-  obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
-  exact hf a r ha
-
-theorem dco_of_mem_mergeMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {v : Resolved Sig} {r : Reduction Sig} (h : r ∈ mergeMoves registry D ctx v) :
-    r.dataConstructorOnly = true := by
-  unfold mergeMoves at h
-  simp only [List.mem_append] at h
-  rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
-    (obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl)
-
-theorem dco_of_mem_mergeLogMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {v : Resolved Sig} {r : Reduction Sig}
-    (h : r ∈ mergeLogMoves registry D ctx v) : r.dataConstructorOnly = true := by
-  unfold mergeLogMoves at h
-  split at h
-  · cases h
-  · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dco_of_mem_eagerSplitMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {v : Resolved Sig} {r : Reduction Sig}
-    (h : r ∈ eagerSplitMoves registry D ctx v) : r.dataConstructorOnly = true := by
-  unfold eagerSplitMoves at h
-  split at h
-  · cases h
-  · rcases List.mem_append.mp h with h | h <;>
-      exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dco_of_mem_kdBeforeKuMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {v : Resolved Sig} {r : Reduction Sig}
-    (h : r ∈ kdBeforeKuMoves registry D ctx v) : r.dataConstructorOnly = true := by
-  unfold kdBeforeKuMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-  split at h
-  · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dco_of_mem_orderLogMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {v : Resolved Sig} {r : Reduction Sig}
-    (h : r ∈ orderLogMoves registry D ctx v) : r.dataConstructorOnly = true := by
-  unfold orderLogMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dco_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
-    r.dataConstructorOnly = true := by
-  unfold eagerMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  simp only [List.mem_append] at h
-  rcases h with (((h | h) | h) | h) | h
-  · exact dco_of_mem_mergeMoves h
-  · exact dco_of_mem_mergeLogMoves h
-  · exact dco_of_mem_kdBeforeKuMoves h
-  · exact dco_of_mem_orderLogMoves h
-  · exact dco_of_mem_eagerSplitMoves h
+Those of the tiers before the chases are proved in `FormulaMoves.lean`. -/
 
 /-- What `dedupFirst` keeps is in the list. -/
-theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
-    ∀ {seen : List α} {l : List (α × β)}, x ∈ dedupFirstAux seen l → x ∈ l
-  | _, [], h => by simp [dedupFirstAux] at h
-  | seen, (a, b) :: rest, h => by
-      unfold dedupFirstAux at h
-      split at h
-      · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-      · rcases List.mem_cons.mp h with h | h
-        · exact h ▸ List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
-
 theorem mem_of_mem_dedupFirst {α β : Type} [BEq α] {x : α × β} {l : List (α × β)}
     (h : x ∈ dedupFirst l) : x ∈ l :=
   mem_of_mem_dedupFirstAux h
-
-theorem dco_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
-    {substituted : Bool} {r : Reduction Sig}
-    (h : r ∈ collisionMoves registry ctx next substituted) : r.dataConstructorOnly = true := by
-  unfold collisionMoves at h
-  dsimp only at h
-  simp only [List.mem_append] at h
-  rcases h with ((((h | h) | h) | h) | h)
-  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    split at h
-    · rcases List.mem_append.mp h with h | h
-      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
-      · rw [List.mem_singleton.mp h]; rfl
-    · split at h
-      · rw [List.mem_singleton.mp h]; rfl
-      · cases h
-  · unfold chainUniqueMoves at h
-    exact dco_of_mem_filterMap (fun _ _ h => by
-      obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl) h
-  · unfold consumerCollideMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
-      obtain ⟨_, -, hx⟩ := List.mem_filterMap.mp (mem_of_mem_dedupFirst hx)
-      simp only [Option.ite_none_right_eq_some, Option.map_eq_some_iff] at hx
-      obtain ⟨-, ⟨_, _⟩, -, rfl⟩ := hx
-      rfl
-  · unfold nodeEqMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by unfold nodeEqMove? at h; dco_cases h) h
-  · unfold edgeUniqueMoves at h
-    dsimp only at h
-    split at h
-    · cases h
-    · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dco_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataConstructorOnly = true := by
-  unfold equationMoves at h
-  dsimp only at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  rcases List.mem_append.mp h with h | h
-  · unfold decomposeTermEqMoves at h
-    exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-/-- The saturation move supplies no destructor: an instance's bindings that apply one are
-skipped. -/
-theorem dco_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {r : Reduction Sig}
-    (h : saturationMove? registry ctx memo chainBound next = some r) :
-    r.dataConstructorOnly = true := by
-  unfold saturationMove? at h
-  dsimp only at h
-  split at h
-  · cases h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  obtain ⟨_, _, _, h⟩ := findGuardMatch_eq_some _ _ _ _ h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  repeat' split at h
-  all_goals first
-    | (cases h; done)
-    | (cases h; rfl)
-    | (cases h
-       simp only [Reduction.dataConstructorOnly]
-       simp only [Bool.not_eq_true, Bool.not_eq_false'] at *
-       assumption)
-
-theorem dco_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : substitutionMove? registry D ctx next = some m) : m.1.dataConstructorOnly = true := by
-  unfold substitutionMove? at h
-  dsimp only at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
-  dco_cases h
-
-theorem dco_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataConstructorOnly = true := by
-  unfold normalizationMove? at h
-  simp only at h
-  split at h
-  · cases h
-  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
-  split at hp
-  · cases hp
-  · rename_i hn
-    split at hp
-    · split at hp
-      · cases hp
-      · cases hp
-        by_contra hc
-        simp only [Bool.not_eq_true] at hc
-        simp [hc] at hn
-    · cases hp
 
 theorem dco_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -577,37 +389,13 @@ theorem dco_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     · exact key _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
   · exact key _ (fun _ hr => dco_of_mem_producerMoves (List.mem_filter.mp hr).1) h
 
-/-- **The search accepts the move `r`** at `ctx`, whose expansion is `rc` and supply `next`: the
-checker's cases over the traces the criteria keep, without those the syntactic closer closes, with
-progress, or none left.  The acceptance `rankedMoves` applies from the chases on. -/
-def acceptR (registry : GRuleRegistry Sig)
-    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
-    (ctx rc : Ctx Sig) (r : Reduction Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  match prunedCasesR registry refs D next ctx r with
-  | some [] => some (r, [])
-  | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
-  | none => none
-
-/-- What the acceptance keeps is the move it was given. -/
-theorem fst_of_acceptR {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
-    {ctx rc : Ctx Sig} {r : Reduction Sig} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : acceptR registry refs D next ctx rc r = some m) : m.1 = r := by
-  unfold acceptR at h
-  split at h
-  · cases h; rfl
-  · split at h
-    · cases h; rfl
-    · cases h
-  · cases h
-
 /-- A move of a list the acceptance keeps is of the list. -/
-theorem mem_of_mem_filterMap_acceptR {registry : GRuleRegistry Sig}
+theorem mem_of_mem_filterMap_searchAccept {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
-    {ctx rc : Ctx Sig} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ rs.filterMap (acceptR registry refs D next ctx rc)) : m.1 ∈ rs := by
+    {ctx : Ctx Sig} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ rs.filterMap (searchAccept registry refs D next ctx)) : m.1 ∈ rs := by
   obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
-  rw [fst_of_acceptR hm]
+  rw [searchAccept_fst hm]
   exact hr
 
 /-- **Every move `rankedMoves` offers supplies no destructor**: each generator proposes only such
@@ -617,9 +405,9 @@ theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry refs D ctx memo next) : m.1.dataConstructorOnly = true := by
   have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataConstructorOnly = true) →
-      m ∈ rs.filterMap (acceptR registry refs D next ctx (readCtx ctx)) →
+      m ∈ rs.filterMap (searchAccept registry refs D next ctx) →
       m.1.dataConstructorOnly = true :=
-    fun rs hrs hm => hrs _ (mem_of_mem_filterMap_acceptR hm)
+    fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
@@ -687,7 +475,7 @@ theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       split at h
       · split at h
         · split at h
-          · exact dco_of_mem_deferredMoves (fun _ _ h => fst_of_acceptR h) h
+          · exact dco_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
           · exact hacc _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
         · exact hacc _ (fun _ hr => dco_of_mem_completionMoves hr) h
       · exact hacc _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
@@ -714,15 +502,15 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig} {refs : List (SourceRefineme
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry refs D ctx memo next = []) :
     (chaseMoves registry refs D ctx memo next).filterMap
-        (acceptR registry refs D next ctx (readCtx ctx)) = [] ∧
+        (searchAccept registry refs D next ctx) = [] ∧
       (lastResortMoves registry refs D ctx memo next).filterMap
-        (acceptR registry refs D next ctx (readCtx ctx)) = [] ∧
+        (searchAccept registry refs D next ctx) = [] ∧
       (completionMoves registry refs ctx memo).filterMap
-        (acceptR registry refs D next ctx (readCtx ctx)) = [] ∧
+        (searchAccept registry refs D next ctx) = [] ∧
       (rawAttackerMoves registry refs D ctx memo next).filterMap
-        (acceptR registry refs D next ctx (readCtx ctx)) = [] ∧
+        (searchAccept registry refs D next ctx) = [] ∧
       deferredMoves registry refs D ctx memo next
-        (acceptR registry refs D next ctx (readCtx ctx)) = [] := by
+        (searchAccept registry refs D next ctx) = [] := by
   unfold rankedMoves at h
   split at h
   · cases h
@@ -793,7 +581,7 @@ theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ chaseMoves registry refs D ctx memo next)
-    (ha : acceptR registry refs D next ctx (readCtx ctx) r = some m) :
+    (ha : searchAccept registry refs D next ctx r = some m) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).1
@@ -804,7 +592,7 @@ theorem acceptedMoves_ne_nil_of_completion {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ completionMoves registry refs ctx memo)
-    (ha : acceptR registry refs D next ctx (readCtx ctx) r = some m) :
+    (ha : searchAccept registry refs D next ctx r = some m) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.2.1
@@ -815,7 +603,7 @@ theorem acceptedMoves_ne_nil_of_lastResort {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ lastResortMoves registry refs D ctx memo next)
-    (ha : acceptR registry refs D next ctx (readCtx ctx) r = some m) :
+    (ha : searchAccept registry refs D next ctx r = some m) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.1
@@ -826,7 +614,7 @@ theorem acceptedMoves_ne_nil_of_raw {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ rawAttackerMoves registry refs D ctx memo next)
-    (ha : acceptR registry refs D next ctx (readCtx ctx) r = some m) :
+    (ha : searchAccept registry refs D next ctx r = some m) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.2.2.1
@@ -842,7 +630,7 @@ theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
         notSent memo r = true) ∨
       r ∈ lastResortMoves registry refs D ctx memo next (bounded := false) ∨
       r ∈ rawAttackerMoves registry refs D ctx memo next (bounded := false))
-    (ha : acceptR registry refs D next ctx (readCtx ctx) r = some m) :
+    (ha : searchAccept registry refs D next ctx r = some m) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
@@ -861,44 +649,22 @@ theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
 
 /-! ## Progress of a case -/
 
-/-- A case whose added constraints include one that is no node and that the expansion lacks
-progresses. -/
-theorem progresses_of_mem {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
-    {new : Ctx Sig} (hk : k ∈ new) (hkn : k.isNode = false) (hn : k ∉ rc) :
-    progresses ctx [next.case new ctx] rc = true := by
-  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
-    List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k, hk, by simp [hkn, hn]⟩
-
 /-- A case that adds, in front of the context, a constraint that is no node and that the
 expansion lacks, progresses. -/
 theorem progresses_cons {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
     {rest : Ctx Sig} (hk : k.isNode = false) (hn : k ∉ rc) :
     progresses ctx [next.case (k :: rest) ctx] rc = true :=
-  progresses_of_mem List.mem_cons_self hk hn
-
-/-- A filter of cases each of which progresses is empty, or progresses. -/
-theorem progresses_filter {ctx rc : Ctx Sig} {cases : List (Supply × Ctx Sig)}
-    (h : ∀ c ∈ cases, progresses ctx [c] rc = true) (p : Supply × Ctx Sig → Bool) :
-    cases.filter p = [] ∨ progresses ctx (cases.filter p) rc = true := by
-  cases hf : cases.filter p with
-  | nil => exact .inl rfl
-  | cons c cs =>
-      right
-      have hc : c ∈ cases := List.mem_of_mem_filter (hf ▸ List.mem_cons_self)
-      have := h c hc
-      simp only [progresses, List.any_cons, List.any_nil, Bool.or_false] at this ⊢
-      rw [this, Bool.true_or]
+  progresses_case List.mem_cons_self hk hn
 
 /-- **The search accepts a move whose cases each progress**: those its pruning keeps are none, or
 progress. -/
-theorem acceptR_isSome {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+theorem accept_of_progress {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)}
     (hc : checkReductionFromR registry refs D next ctx r = some cases)
     (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) r = some m := by
-  unfold acceptR prunedCasesR
+    ∃ m, searchAccept registry refs D next ctx r = some m := by
+  unfold searchAccept prunedCasesR
   rw [hc, Option.map_some]
   rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
   · rw [h]; exact ⟨_, rfl⟩
@@ -1196,7 +962,7 @@ adds an edge into it, which the context lacks. -/
 theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig} (hP : chainOut? ctx s = some P) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.solvePremise s 0) = some m := by
+    ∃ m, searchAccept registry refs D next ctx (.solvePremise s 0) = some m := by
   unfold chainOut? at hP
   obtain ⟨n, hn, hP⟩ := Option.bind_eq_some_iff.mp hP
   split at hP
@@ -1211,7 +977,8 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
         have hout : ∃ o, n.premise? 0 = some (GFactPattern.Out o) :=
           ⟨_, by unfold Node.premise?; rw [hirecv]; rfl⟩
         obtain ⟨o, ho⟩ := hout
-        refine acceptR_isSome (cases := solvePremiseBranches registry next ctx (.Out o) s 0) ?_ ?_
+        refine accept_of_progress
+          (cases := solvePremiseBranches registry next ctx (.Out o) s 0) ?_ ?_
         · show checkSolvePremiseReduction registry next ctx s 0 = _
           simp [checkSolvePremiseReduction, hn, ho, DeconstructionFirst.kdArg?]
         · intro c hc
@@ -1235,12 +1002,12 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
     (hc : Constraint.chain s k t l ∈ ctx) (hunf : chainUnfolded ctx s k t l = false)
     (hkd : ChainAtKD ctx s k t l) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.chainStep s k t l) = some m := by
+    ∃ m, searchAccept registry refs D next ctx (.chainStep s k t l) = some m := by
   obtain ⟨a, u, ha, hu⟩ := hkd
   unfold chainUnfolded at hunf
   simp only [Bool.or_eq_false_iff, List.any_eq_false] at hunf
   obtain ⟨hnoend, hnolink⟩ := hunf
-  refine acceptR_isSome (cases := chainStepAtBranches registry next ctx s k t l a u) ?_ ?_
+  refine accept_of_progress (cases := chainStepAtBranches registry next ctx s k t l a u) ?_ ?_
   · show checkChainStepAtReduction registry next ctx s k t l = _
     unfold checkChainStepAtReduction
     simp only [show ctx.contains (Constraint.chain s k t l) = true from
@@ -1265,7 +1032,7 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
           · cases h2
           · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp h2
             by_cases he : Constraint.edge s k ⟨next.slot⟩ kd ∈ ctx
-            · refine progresses_of_mem (k := .chain ⟨next.slot⟩ 0 t l) (by simp) rfl
+            · refine progresses_case (k := .chain ⟨next.slot⟩ 0 t l) (by simp) rfl
                 fun hch => ?_
               have := hnolink _ he
               simp at this
@@ -1431,7 +1198,7 @@ theorem accept_producer {registry : GRuleRegistry Sig} {refs : List (SourceRefin
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {F : GFactPattern Sig}
     {s : TimeMetaId} (hb : next.Bounds ctx) (hsrc : SourcesAddSlots registry refs next ctx F)
     (hF : Constraint.factInState F s ∈ readCtx ctx) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.producer F) = some m := by
+    ∃ m, searchAccept registry refs D next ctx (.producer F) = some m := by
   cases hslot : consumedSlot? F ctx.expand with
   | none =>
       exfalso
@@ -1440,7 +1207,7 @@ theorem accept_producer {registry : GRuleRegistry Sig} {refs : List (SourceRefin
       have := hslot _ hF
       simp at this
   | some slot =>
-      refine acceptR_isSome (cases := producerCases registry refs next ctx F slot) ?_
+      refine accept_of_progress (cases := producerCases registry refs next ctx F slot) ?_
         (producerCases_progress hb hsrc)
       show checkProducerReduction registry refs next ctx F = _
       simp [checkProducerReduction, hslot]
@@ -1452,8 +1219,8 @@ theorem accept_producerAt {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} (hb : next.Bounds ctx)
     (hsrc : SourcesAddSlots registry refs next ctx F)
     (hF : Constraint.factInState F s ∈ readCtx ctx) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.producerAt F s) = some m := by
-  refine acceptR_isSome (cases := producerCases registry refs next ctx F s) ?_
+    ∃ m, searchAccept registry refs D next ctx (.producerAt F s) = some m := by
+  refine accept_of_progress (cases := producerCases registry refs next ctx F s) ?_
     (producerCases_progress hb hsrc)
   show checkProducerAtReduction registry refs next ctx F s = _
   have h : ctx.expand.contains (Constraint.factInState F s) = true := List.contains_iff_mem.mpr hF
@@ -1473,19 +1240,19 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hb : next.Bounds ctx)
     (hhead : ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.solvePremise s l) = some m := by
+    ∃ m, searchAccept registry refs D next ctx (.solvePremise s l) = some m := by
   obtain ⟨n, hn, hp⟩ := hhead
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hp
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true
-  · refine acceptR_isSome (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
+  · refine accept_of_progress (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
     · show checkSolvePremiseReduction registry next ctx s l = _
       simp [checkSolvePremiseReduction, hn, hP, hkd.1, hkd.2]
     · intro c hc
       rw [List.mem_singleton.mp hc]
       exact progresses_of_fresh hb (k := .chain ⟨next.slot⟩ 0 s l) (by simp)
         (d := ⟨next.slot⟩) (by simp [Constraint.timeMetas]) (Nat.le_refl _)
-  · refine acceptR_isSome (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
+  · refine accept_of_progress (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
     · show checkSolvePremiseReduction registry next ctx s l = _
       have : ((RegistryEvidence.ofChecks registry).kdFromOutputs &&
           (DeconstructionFirst.kdArg? P).isSome) = false := by
@@ -1602,7 +1369,7 @@ theorem accept_premiseMove {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} (hb : next.Bounds ctx)
     (hpos : PositionsAtHead ctx) (hsrc : SourcesAddSlots registry refs next ctx F)
     (hF : Constraint.factInState F s ∈ readCtx ctx) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (premiseMove refs ctx F s) = some m := by
+    ∃ m, searchAccept registry refs D next ctx (premiseMove refs ctx F s) = some m := by
   unfold premiseMove
   split
   · rename_i l hl
@@ -2477,9 +2244,9 @@ theorem accept_solveAction {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
     (htab : D.table = []) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.solveAction s A) = some m := by
+    ∃ m, searchAccept registry refs D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
-  refine acceptR_isSome (cases := actionOriginBranches registry next ctx A s) ?_ ?_
+  refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_ ?_
   · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
       checkSolveActionReduction registry next ctx s A) = _
     rw [htab]
@@ -2505,8 +2272,8 @@ theorem accept_kuFact {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId} (hb : next.Bounds ctx)
     (hobs : Constraint.observed (.KU t) s ∈ readCtx ctx) (hk : registry.kuConcludedB = true) :
-    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.kuFact t s) = some m := by
-  refine acceptR_isSome (cases := [next.case [Constraint.factInState (.KU t) ⟨next.slot⟩,
+    ∃ m, searchAccept registry refs D next ctx (.kuFact t s) = some m := by
+  refine accept_of_progress (cases := [next.case [Constraint.factInState (.KU t) ⟨next.slot⟩,
     Constraint.ltIdx s ⟨next.slot⟩,
     Constraint.adjacent s ⟨next.slot⟩ ⟨next.slot + 1⟩] ctx]) ?_ ?_
   · show checkKuFactReduction registry next ctx t s = _
