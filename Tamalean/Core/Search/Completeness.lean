@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -117,6 +118,11 @@ step or, without one, at a step that logs the class's actions and concludes what
 sorts, classes and instances, the steps' instances and observed actions relate the leaf's
 patterns to that step's values.  That every leaf the search reaches is a context the checker
 reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the invariant covers it.
+In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
+at one class whose parameters are not `equated` have a move, the eager `nodeEq`; and, under the
+open comparison, a negated equation whose sides the check finds `equated`, and a negated action
+at a slot with a node of its own whose step logs it, are closed by `openContra`; a constraint
+the check finds at no step's instance is one of the leaf itself, not of a node's record.
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1235,13 +1241,17 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a negated equation whose sides are equal after the definitions
-  is closed** by `openContra`, which compares them as the check does (`equated`), where the
-  carrier has the open comparison (`GTheory.openSubst`).  No model is known where it fails.  Discharged by a proof that the two read the same
-  definitions. -/
-  disequation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.equations (.disequation a b))) →
-    openContra registry (readCtx l.ctx) = true
+  /-- TODO (completeness gap): **no open leaf has a negated equation whose sides are equal after
+  the definitions, under a carrier without the open comparison** (`GTheory.openSubst`).  Under
+  the gate `openContra` closes it, comparing the sides after the definitions the check reads
+  (proved: `SolvedForm.leafFailure_ne_disequation`).  Without it no closer reads a negated
+  equation after the definitions (the syntactic one needs the equation itself in the leaf), and
+  no move answers it.  No model in the scope is known to reach it: every carrier the frontend
+  builds has the gate, its equations being fresh-free.  Discharged by the gate as a condition of
+  the scope's carrier, or by a closer of sides that are one term after the definitions. -/
+  disequation : registry.theory.openSubst = false →
+    ∀ l a b, OpenReachable registry refs D ctx₀ l →
+      leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.disequation a b)))
   /-- TODO (completeness gap): **a sort condition whose term is not of its sort is closed**: by
   `sortedClash` (an application at an argument-wise head is no name) or `sortConflict` (a
   variable sorted both fresh and public, a closed term sorted as the other kind of name); the
@@ -1265,27 +1275,22 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   twoRules : ∀ l R R' s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.graph (.twoRules R R' s t))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **two instances of one rule at one step whose parameters are not
-  all `equated` have a move**: the eager `nodeEq` (`nodeEqMoves`, before any other move),
-  parameter by parameter, which `equated` reads as the check does.  No model is known where it
-  fails.  Discharged by a proof that the collision tier proposes `nodeEq` wherever the
-  instances differ, with progress. -/
-  twoInstances : ∀ l R s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.graph (.twoInstances R s t))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **no open leaf records a fact at a step none of whose class's
-  instances has it, or a premise or a conclusion at a slot without a step**.  The reductions the
-  search takes record a premise or a conclusion only in the record of a node; a fact in the
-  state at a step's slot only there too, or as a copy of one along an equation of the context
-  (`rewriteFact`, `splitEq`, `splitAtoms`), which the context's definitions resolve to the same
-  fact under a structural carrier; and the facts that `kuFact`, `inLog` and a source case place in
-  a state at fresh slots, at which the search adds no step.  (`kdBeforeKu` on a `KD` in a state,
-  of a term that is no application of a non-transparent head, records one at a step that
-  constructs it: the checker accepts that, the search does not propose it.  A conclusion a source
-  case records at a slot of its own is read through the case, `concludedOnTheWay`, and does not
-  fail so where the certificate has the case.)  No model is known where it fails.  Discharged by
-  an invariant of the contexts the search reaches. -/
-  notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l →
+  /-- TODO (completeness gap): **no open leaf has a constraint of its own, a fact in a state at a
+  step, or a premise or a conclusion, that none of its slot's class's instances has, or a
+  premise or a conclusion at a slot without a step**.  A constraint of a node's record is one of
+  the node's own instance's, a step of its slot's class, so the check reports only a constraint
+  of the leaf itself (proved: `SolvedForm.mem_of_notOfStep`).  What is left are the constraints
+  the reductions record next to a node or loose: a copy of a fact along an equation of the
+  context (`rewriteFact`, `splitEq`, `splitAtoms`), which the context's definitions resolve to the
+  same fact under a structural carrier; the conclusions a chain records next to an attacker step's
+  node; the facts that `kuFact`, `inLog` and a source case place in a state at fresh slots, at
+  which the search adds no step, unless a merge puts the slot in a step's class; and a conclusion
+  a source case records at a slot of its own, read through the case (`concludedOnTheWay`), which
+  does not fail so where the certificate has the case.  (`kdBeforeKu` on a `KD` in a state, of a
+  term that is no application of a non-transparent head, records one at a step that constructs
+  it: the checker accepts that, the search does not propose it.)  No model is known where it
+  fails.  Discharged by an invariant of the contexts the search reaches, on those constraints. -/
+  notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
   /-- TODO (completeness gap): **a negated ordering `¬(#i < #j)` the leaf leaves undecided has a
   move**: its split (`splitNotBefore`, from `notBeforeMoves`, tried where nothing else is
@@ -1334,13 +1339,24 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.action (.actionWithoutStep A s)))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a negated action is closed or has a move**.  One its slot's
-  step logs is closed (the syntactic closer, `openContra`), which reads one slot where the check
-  reads the class.  One at a slot with neither a step nor a logged action has no move and no
-  closer; no model is known that reaches it.  Discharged by a move or a closer for the second,
-  and a proof that the first is closed. -/
+  /-- TODO (completeness gap): **a negated action at a slot without a node of its own, or under a
+  carrier without the open comparison, is closed or has a move**.  At a slot with a node of its
+  own, under the gate (`GTheory.openSubst`), the leaf is closed (proved:
+  `SolvedForm.openContra_of_negatedLogged`): the node's instance is its class's, parameter by
+  parameter, so the node logs the action, which is observed at the slot, and `openContra`
+  compares the two there.  What is left: a slot without a node, whose class's step logs the
+  action, or which observes it at another slot of the class: `openContra` reads one slot, the
+  check the class, and no move identifies the two.  It fails today: MinimalPSK with `All A B s
+  #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j)` reaches `¬ Honest(A) @ #j`,
+  `#j = #i`, against the step at `#i`, which logs `Honest(A)`, and `certify` is stuck there
+  (`Tamalean/Test/Semantics/GuardedEqualities.lean`).  Then a slot whose class has neither a step
+  nor a logged action, which no model is known to reach; and a carrier without the gate, where no
+  closer compares the actions after the definitions.  Discharged by a closer that reads the
+  slot's class (or a move that substitutes the equality of two slots, as Tamarin does), a move or
+  a closer for a class with neither, and the gate as a condition of the scope's carrier. -/
   negatedLogged : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
+    (registry.theory.openSubst = true → ∀ N, Constraint.node s N ∉ l.ctx) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains has a move**.  The
   checker accepts `producer` and `producerAt` on a `KD` in a state, whose cases by the rules are
@@ -1466,6 +1482,13 @@ there.  So a leaf the search fails with is out of fuel, or solved, and then give
 The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
 (`OpenReachable`, from the scope).  A failure a closer answers contradicts the leaf being open.
+Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
+(`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); under the open comparison, a negated
+equation the check finds `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated
+action at a slot with a node (`SolvedForm.openContra_of_negatedLogged`), are closed; and a
+constraint the check finds at no step's instance is one of the leaf itself
+(`SolvedForm.mem_of_notOfStep`).  The first gap is removed; the others are narrowed to what is
+left.
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
@@ -1490,14 +1513,18 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | equations f =>
       cases f with
       | equation a b => exact eqs.equation l a b ho hf
-      | disequation a b => exact closed (leafCloses_of_openContra (eqs.disequation l a b ho hf))
+      | disequation a b =>
+          cases hgate : registry.theory.openSubst
+          · exact absurd hf (eqs.disequation hgate l a b ho)
+          · exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) hgate a b)
       | sort c => exact closed (eqs.sort l c ho hf)
       | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>
       cases f with
       | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf
-      | twoInstances R s t => exact graph.twoInstances l R s t ho hf
-      | notOfStep c => exact absurd hf (graph.notOfStep l c ho)
+      | twoInstances R s t =>
+          exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
+      | notOfStep c => exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf))
       | notBefore i j => exact graph.notBefore l i j ho hf
   | goal f =>
       cases f with
@@ -1509,7 +1536,15 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           cases f with
           | foreignAction A s => exact goal.foreignAction l A s ho hf
           | actionWithoutStep A s => exact goal.actionWithoutStep l A s ho hf
-          | negatedLogged A s => exact goal.negatedLogged l A s ho hf
+          | negatedLogged A s =>
+              by_cases hgate : registry.theory.openSubst = true
+              · by_cases hN : ∃ N, Constraint.node s N ∈ l.ctx
+                · obtain ⟨N, hN⟩ := hN
+                  exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
+                    S.model.theory.1 hgate ho.invariant.noDestructor ho.invariant.actionsUnified hf
+                    hN))
+                · exact goal.negatedLogged l A s ho hf fun _ N hN' => hN ⟨N, hN'⟩
+              · exact goal.negatedLogged l A s ho hf fun h => absurd h hgate
       | attacker f =>
           cases f with
           | unexplained F s =>

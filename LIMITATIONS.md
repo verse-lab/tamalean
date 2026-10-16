@@ -2571,23 +2571,35 @@ An open leaf that fails the solved check, by the group of its failure
 `AssemblyMoves`): a move answers it, a closer of the search closes it, or no
 open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
-normal-form condition without a table of variants, `Reached.noNormalForm`). No model in the scope is known where any of them
-fails.
+normal-form condition without a table of variants, `Reached.noNormalForm`).
+Two instances of one rule at one class of slots whose parameters the check
+does not find `equated` are proved to have a move, the eager `nodeEq`
+(`acceptedMoves_ne_nil_of_twoInstances`, in
+`Tamalean/Core/Search/GraphProgress.lean`); under the open comparison
+(`GTheory.openSubst`), a negated equation the check finds `equated`, and a
+negated action at a slot with a node of its own, are proved closed by
+`openContra` (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`);
+and a constraint the check finds at no step's instance is proved to be one
+of the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows
+below say what is left. No model in the scope is known where any of them
+fails, but `negatedLogged`: MinimalPSK with `All A B s #i. Secret(A, B, s) @
+#i ==> (All #j. #j = #i ==> Honest(A) @ #j)` reaches `¬ Honest(A) @ #j` at a
+slot without a node, `#j = #i`, against the step at `#i`, and `certify` is
+stuck there.
 
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move: the decomposition on the substituted sides |
-| `disequation` | closed by `openContra` |
+| `disequation` | never, under a carrier without the open comparison: no closer reads a negated equation after the definitions |
 | `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
-| `twoInstances` | a move: the eager `nodeEq` |
-| `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |
+| `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move: a chase of the occurrence, chased once on a path |
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
-| `negatedLogged` | a move or a closer, at a slot without a step |
+| `negatedLogged` | a move or a closer, at a slot without a node of its own (no closer reads the slot's class: fails today, above), or under a carrier without the open comparison |
 | `unexplainedKD` | a move for a `KD` in a state: the search proposes no chase of it |
 | `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
 | `inexact` | never: every case the certificate records is an exact source's |
