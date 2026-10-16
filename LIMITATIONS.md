@@ -2602,7 +2602,9 @@ generators of the eager moves on the leaf's expansion as the search does, and
 the search accepts every move they propose, with progress
 (`Tamalean/Core/Search/EagerMoves.lean`; a split under the resolved pattern
 needs that a context's definitions have no cycle, so that resolving a resolved
-pattern changes nothing, `resolveN_ctxDefs_resolveN`). The rows below say what is left. No model in the scope is known where any of them
+pattern changes nothing, `resolveN_ctxDefs_resolveN`); and so has a pending
+ordering, but one the checker reads otherwise than the search means it
+(`hasMove_of_unordered`, `Tamalean/Core/Search/OrderMoves.lean`). The rows below say what is left. No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
@@ -2621,7 +2623,7 @@ fails.
 | `openChainAt` | a move where the search withholds the chain's next step: it reads the chain as waiting at a variable where the check does not, `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step) |
 | `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |
-| `unordered` | a move: the eager ordering |
+| `unordered` | a move for an ordering the checker reads otherwise than the search means it (`OrderMisread`: the `KD` in a state under the move's pattern, the conclusion under another); every other pending ordering is proved to have one |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
 | `blocked` | a move where the construction is blocked |
 

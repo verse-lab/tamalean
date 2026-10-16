@@ -197,6 +197,12 @@ info: 'Tamalean.Core.Refutation.Search.hasMove_of_unmerged' depends on axioms: [
 #print axioms hasMove_of_unmerged
 
 /--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_unordered
+
+/--
 info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

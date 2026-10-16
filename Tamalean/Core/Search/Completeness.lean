@@ -2,7 +2,7 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.PathReplays
-import Tamalean.Core.Search.EagerMoves
+import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -147,7 +147,8 @@ merge or eager split has a move (`hasMove_of_unmerged`, `hasMove_of_unsplit`): t
 the generators of the eager moves on the leaf's expansion as the search does, and the search
 accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
 pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
-`Resolution.lean`).
+`Resolution.lean`); and so has a pending ordering, but one the checker reads otherwise than the
+search means it (`hasMove_of_unordered`, `OrderMoves.lean`).
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1621,6 +1622,50 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
       exact rankedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hm₀)) ha
     · cases hcf
 
+/-- **A pending ordering is the failure of deconstruction before construction**, on the leaf's
+expansion. -/
+theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {m : Reduction Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unordered m))) :
+    orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+      (Resolved.of registry (readCtx ctx)) = some (.normalForm (.unordered m)) := by
+  rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+  all_goals first | exact h | failure_of_other_condition h
+
+/-- **A pending ordering has a move**, but one the checker reads otherwise than the generator
+means it (`OrderMisread`): the check proposes the first of the orderings, or of the loggings
+they need, that the search proposes, on the leaf's expansion, and the search accepts every one
+of them (`acceptR_of_kdBeforeKuMoves`, `acceptR_of_orderLogMoves`), where every rule that
+concludes `KU` logs it and every rule that concludes `In` is `isend`. -/
+theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true) (hin : registry.inOnlyFromSendB = true)
+    (h : orderFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+      some (.normalForm (.unordered m)))
+    (hmis : ∀ u i j, m = .kdBeforeKu u i j → ¬OrderMisread (readCtx l.ctx) u i j) :
+    HasMove registry refs D l := by
+  unfold HasMove
+  rw [acceptedMoves_eq_rankedMoves]
+  unfold orderFailure at h
+  split at h
+  · cases h
+  obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
+  cases heq
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp hg
+    cases hmm
+    rcases orElse_eq_some hm' with hm' | hm'
+    · have hmem := List.mem_of_head? hm'
+      exact rankedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inl hmem))
+        (acceptR_of_kdBeforeKuMoves hmem hmis)
+    · have hmem := List.mem_of_head? hm'
+      exact rankedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inr hmem))
+        (acceptR_of_orderLogMoves hku hin hmem)
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+    cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+
 /-! ## A negated ordering left undecided, and an action at a slot without a step -/
 
 /-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
@@ -2020,14 +2065,20 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a `KD` and a logged `KU` of one term not ordered have a move**:
-  the same ordering (`kdBeforeKuMoves`, `orderLogMoves`, among the eager moves).  No model is
-  known where it fails.  Discharged as the merges and the eager splits are
-  (`hasMove_of_unmerged`, `hasMove_of_unsplit`): by a proof that the search accepts every
-  ordering it proposes, with progress. -/
-  unordered : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unordered r))) →
-    HasMove registry refs D l
+  /-- TODO (completeness gap): **a pending ordering that the checker reads otherwise than the
+  search means it has a move**.  Every other pending ordering is proved to
+  (`hasMove_of_unordered`): the search proposes the same ordering (`kdBeforeKuMoves`,
+  `orderLogMoves`, among the eager moves) and accepts it, with progress.  The checker reads the
+  `KU` and a `KD` in a state as recorded before it reads a conclusion `KD` after the definitions
+  (`checkKdBeforeKuReduction`): where the leaf records, under the move's pattern, the `KU` at
+  `#j` and the `KD` in the state at `#i`, but the conclusion at `#i` under another pattern only
+  (`OrderMisread`), it adds the `KD` in the state at `#j`, which the leaf may have already, not
+  the order the move means.  No model is known where it fails.  Discharged by proposing the
+  ordering under the conclusion's pattern there, a change to the search. -/
+  unordered : ∀ l u i j, OpenReachable registry refs D ctx₀ l →
+    leafFailure registry refs D lemmas l =
+      .ok (some (.normalForm (.unordered (.kdBeforeKu u i j)))) →
+    OrderMisread (readCtx l.ctx) u i j → HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move**.
   None answers it directly (no closer for a deconstruction chain from a message variable);
   where the variable's `KU` or `In` is in the leaf, `orderLogMoves`, `kdBeforeKu` and
@@ -2062,7 +2113,8 @@ normal-form condition (`leafFailure_ne_reducible`), nor a fact solved only by a 
 derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
 (`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
 criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
-eager split (`hasMove_of_unsplit`) and a pending merge (`hasMove_of_unmerged`).  A failure a closer answers contradicts the leaf being
+eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
+ordering the checker reads as the search means it (`hasMove_of_unordered`).  A failure a closer answers contradicts the leaf being
 open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
@@ -2194,7 +2246,13 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
           exact hasMove_of_unmerged S.criteria.kuUnique hkuLogged rfl
             (mergeFailure_of_firstFailure hff)
-      | unordered r => exact nf.unordered l r ho hf
+      | unordered r =>
+          by_cases hmis : ∃ u i j, r = .kdBeforeKu u i j ∧ OrderMisread (readCtx l.ctx) u i j
+          · obtain ⟨u, i, j, rfl, hmis⟩ := hmis
+            exact nf.unordered l u i j ho hf hmis
+          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+            exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
+              (orderFailure_of_firstFailure hff) fun u i j hr hm => hmis ⟨u, i, j, hr, hm⟩
       | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
   | assembly why => exact asm.blocked l why ho hf
 
