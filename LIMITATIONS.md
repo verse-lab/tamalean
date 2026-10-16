@@ -2619,7 +2619,10 @@ fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
 where the search has no move, the case of a decomposition adds nothing the leaf
 lacks, so the leaf has the argument equations, one of which fails and is
 smaller; heads that clash close the leaf (`sortedClash`), and so does a
-metavariable below argument-wise heads (`occursClash`). The rows below say
+metavariable below argument-wise heads (`occursClash`). An action observed at a
+step that no instance of its class logs has a move, its origin, which the search
+reads as foreign as the check does, modulo the theory, and each of whose cases
+adds an equation the leaf lacks (`hasMove_of_foreignAction`). The rows below say
 what is left. No model in the scope is known where any of them
 fails.
 
@@ -2630,7 +2633,7 @@ fails.
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
-| `foreignAction` | a move: `solveAction` |
+| `foreignAction` | a move for an action the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step); every other is proved to have one, its origin |
 | `actionWithoutStep` | a move: the action's origin, by the source table where the data has one (proved without one) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |

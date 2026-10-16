@@ -156,7 +156,9 @@ under a structural carrier, where the leaf records no consumption
 of it under a pattern the search does not restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).
 That an equation the leaf does not satisfy has a move, the decomposition of the smallest that
 fails, unless one is of a shape the search does not answer (`not_equation_of_noMove`,
-`EquationMoves.lean`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of
+`EquationMoves.lean`).  That an action observed at a step that no instance of its class logs has
+a move, its origin, which the search reads as foreign as the check does, modulo the theory,
+unless the search does not answer it (`hasMove_of_foreignAction`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of
 `SearchReachable`, at which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
@@ -2295,6 +2297,347 @@ theorem equation_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDat
       split at hdv <;> cases hdv
   | _ => cases hdv
 
+/-! ## An action observed at a step that no instance logs
+
+The check fails a leaf with an action observed at a slot whose class has a step, that no instance
+of the class logs as the search reads the actions a step brought (`ActionFailure.foreignAction`,
+`logsAction`).  At a slot with a node, the search finds the action foreign too
+(`stepActionMoves`: no action that a node of the class brought is the same for the context,
+`sameActionIn`, which `logsAction` reads alike), and proposes its origin, `solveAction`, which
+the checker reads off the slot's node: each case equates the action with one of the node's,
+argument by argument, and adds an equation the leaf lacks, since the node's instance does not
+log it.  At a slot without a rule, the action's origin is a chase
+(`acceptedMoves_ne_nil_of_actionWithoutStep`). -/
+
+/-- `equated` is symmetric. -/
+theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a b : Sig.GTermPattern) :
+    equated registry defs k a b = equated registry defs k b a := by
+  unfold equated openEq
+  dsimp only
+  rw [Nat.max_comm (resolveN defs k a).freshCeil]
+  congr 1
+  · exact Bool.eq_iff_iff.mpr ⟨fun h => beq_iff_eq.mpr (beq_iff_eq.mp h).symm,
+      fun h => beq_iff_eq.mpr (beq_iff_eq.mp h).symm⟩
+  · exact decide_eq_decide.mpr ⟨Eq.symm, Eq.symm⟩
+
+/-- A pattern is equated with itself. -/
+theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a : Sig.GTermPattern) : equated registry defs k a a = true := by
+  simp [equated]
+
+/-- A node of a context is one `nodesAt` returns at its slot. -/
+theorem mem_nodesAt_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
+    (h : Constraint.node s n ∈ ctx) : n ∈ nodesAt ctx s :=
+  List.mem_filterMap.mpr ⟨_, h, by simp⟩
+
+/-- **An action the search reads as a step's own** was brought by a node of the context. -/
+theorem mem_ownActions {ctx : Ctx Sig} {B : GActionPattern Sig} {p : TimeMetaId}
+    (h : (B, p) ∈ ownActions ctx) : ∃ n, Constraint.node p n ∈ ctx ∧ B ∈ n.actions := by
+  obtain ⟨c, hc, h⟩ := List.mem_flatMap.mp h
+  cases c with
+  | node q n =>
+      obtain ⟨B', hB', he⟩ := List.mem_map.mp h
+      simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact ⟨n, hc, hB'⟩
+  | _ => cases h
+
+/-- Zipping two lists the other way round swaps the pairs. -/
+theorem zip_swap_map {α β : Type} : ∀ (as : List α) (bs : List β),
+    bs.zip as = (as.zip bs).map Prod.swap
+  | [], [] | [], _ :: _ | _ :: _, [] => rfl
+  | a :: as, b :: bs => by simp [zip_swap_map as bs]
+
+/-- The argument equations of two actions, the other way round, are the pairs swapped. -/
+theorem actionArgEquations_swap (A B : GActionPattern Sig) :
+    actionArgEquations B A = (actionArgEquations A B).map (·.map Prod.swap) := by
+  cases A <;> cases B <;> try rfl
+  rename_i x as y bs
+  simp only [actionArgEquations]
+  by_cases h : x = y ∧ as.length = bs.length
+  · obtain ⟨rfl, hl⟩ := h
+    simp only [hl, decide_true, Bool.and_self, ↓reduceIte, Option.map_some]
+    rw [zip_swap_map]
+  · have h₁ : (decide (x = y) && decide (as.length = bs.length)) = false := by
+      by_cases hxy : x = y <;> by_cases hl : as.length = bs.length <;> simp_all
+    have h₂ : (decide (y = x) && decide (bs.length = as.length)) = false := by
+      by_cases hxy : x = y <;> by_cases hl : as.length = bs.length <;> simp_all [eq_comm]
+    simp only [h₁, h₂, Bool.false_eq_true, ↓reduceIte, Option.map_none]
+
+/-- **A node of the leaf is an instance the check reads in the class of its slot**, where the
+certificate has no instance of its own. -/
+theorem View.mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {cert : Certificate Sig} (hcert : cert.nodes = []) {t s : TimeMetaId} {n : Checker.Node Sig}
+    (hn : Constraint.node t n ∈ X)
+    (hcls : classRep (slotClasses (readCtx X)) t.val = classRep (slotClasses (readCtx X)) s.val) :
+    (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig)) ∈
+      (View.of registry (readCtx X) (cert.withNodes X)).stepsAt s := by
+  have hmem := (mem_withNodes_nodes hcert).mpr ⟨t, n, hn, rfl⟩
+  unfold View.stepsAt
+  refine List.mem_filterMap.mpr ⟨(classRep (slotClasses (readCtx X)) t.val, n.rule, t,
+    ⟨t, n.rule, paramPatterns n.rule n.σ⟩), ?_, ?_⟩
+  · simp only [View.of, View.instances, List.mem_map, List.mem_reverse]
+    exact ⟨_, ⟨_, hmem, rfl⟩, rfl⟩
+  · simp [View.rep, View.of, hcls]
+
+/-- **A node's instance logs an action whose arguments are `equated` with those of one of the
+node's actions**, as the check reads it (`logsAction`). -/
+theorem logsAction_of_node {registry : GRuleRegistry Sig} {v : View Sig} {t : TimeMetaId}
+    {n : Checker.Node Sig} {A B : GActionPattern Sig} (hB : B ∈ n.actions)
+    {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} (he : actionArgEquations B A = some eqs)
+    (heq : ∀ e ∈ eqs, equated registry v.defs (v.defs.length + 1) e.1 e.2 = true) :
+    logsAction registry v n.rule ⟨t, n.rule, paramPatterns n.rule n.σ⟩ A = true := by
+  obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hB
+  refine List.any_eq_true.mpr ⟨P, hP, ?_⟩
+  rw [GActionPattern.subst_congr P fun m hm =>
+    inst_paramPatterns (Checker.Node.mem_params_of_action hP m hm), he]
+  exact List.all_eq_true.mpr heq
+
+/-- **The condition on equations passes where the first failure is of another group.** -/
+theorem equationFailure_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
+    (hf : ∀ e, f ≠ .equations e) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) = none := by
+  cases hE : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) with
+  | none => rfl
+  | some f' =>
+      unfold firstFailure at h
+      simp only [firstOf, hE, Option.some.injEq] at h
+      obtain ⟨e, rfl⟩ := equationFailure_group hE
+      exact absurd h.symm (hf e)
+
+/-- **An action observed at a step that the search does not answer**: an attacker's rule at the
+slot one of whose actions does not clash with it, whose origin the search withholds; no rule at
+the slot itself, and a `KU`, a `K` or a source table, where the search's chase of its origin is
+not shown accepted; or no step in the class at all, where the check fails a `KU` or a `K` that
+another action at the class differs from. -/
+def ForeignUnanswered (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (A : GActionPattern Sig) (s : TimeMetaId) : Prop :=
+  (∃ R, ruleAtSlot? (readCtx ctx) s = some R ∧ R.role = .attacker ∧
+      R.rule.actions.any (fun ap => !registry.theory.clashAction ap A) = true) ∨
+    ((∀ R, Constraint.ruleAt R s ∉ readCtx ctx) ∧
+      ((∃ t, A = .KU t) ∨ (∃ t, A = .K t) ∨ D.table ≠ [])) ∨
+    (∀ t n, Constraint.node t n ∈ ctx →
+      classRep (slotClasses (readCtx ctx)) t.val ≠ classRep (slotClasses (readCtx ctx)) s.val)
+
+/-- **An action observed at a step, none of whose instances logs it, has a move**, unless the
+search does not answer it (`ForeignUnanswered`): at a slot with a node, the action is foreign for
+the search too, its origin is proposed, and each of the checker's cases adds an equation the
+leaf lacks; at a slot without a rule, its origin is a chase. -/
+theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {A : GActionPattern Sig} {s : TimeMetaId} (hnr : NoRule l.ctx) (hcert : cert.nodes = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next =
+      some (.goal (.action (.foreignAction A s))))
+    (hu : ¬ForeignUnanswered registry D l.ctx A s) : HasMove registry refs D l := by
+  intro hm
+  have he := equationFailure_eq_none hff fun _ => nofun
+  have ha : actionFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
+      (readCtx l.ctx) = some (.goal (.action (.foreignAction A s))) := by
+    rcases firstFailure_cases hff with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  -- every equation of the leaf is equated
+  have heq : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = true :=
+    fun p q hpq => equated_of_equationFailure he hpq
+  -- the failing observation
+  unfold actionFailure at ha
+  obtain ⟨g, hg, hge⟩ := Option.map_eq_some_iff.mp ha
+  cases hge
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  split at hcf
+  · rename_i A' s'
+    split at hcf
+    · rename_i st hst
+      split at hcf
+      · cases hcf
+      rename_i hany
+      cases hcf
+      -- no instance of the class logs an action equated with the observed one
+      have hnot : ∀ t (n : Checker.Node Sig), Constraint.node t n ∈ l.ctx →
+          classRep (slotClasses (readCtx l.ctx)) t.val =
+            classRep (slotClasses (readCtx l.ctx)) s.val →
+          ∀ B ∈ n.actions, ∀ eqs, actionArgEquations B A = some eqs →
+            ∃ e ∈ eqs, equated registry (ctxDefs registry.theory (readCtx l.ctx))
+              ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) e.1 e.2 = false := by
+        intro t n hn hcls B hB eqs heqs
+        by_contra hall
+        simp only [not_exists, not_and, Bool.not_eq_false] at hall
+        exact hany (List.any_eq_true.mpr ⟨_, View.mem_stepsAt_of_node hcert hn hcls,
+          logsAction_of_node hB heqs hall⟩)
+      by_cases hr : ∃ R, Constraint.ruleAt R s ∈ readCtx l.ctx
+      · -- a rule at the slot: a node's
+        obtain ⟨R, hR⟩ := hr
+        obtain ⟨n₀, hn₀⟩ : ∃ n₀, Constraint.node s n₀ ∈ l.ctx := by
+          rcases Ctx.mem_expand hR with h | ⟨u, n, hn, hr'⟩ | ⟨_, _, _, _, _, hr'⟩
+          · exact absurd h (hnr.not_mem R s)
+          · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
+              List.mem_flatMap] at hr'
+            rcases hr' with hr' | ⟨F, -, hF⟩ | ⟨_, -, hr'⟩
+            · cases hr'
+              exact ⟨n, hn⟩
+            · unfold Node.recordPremise at hF
+              split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
+                rcases hF with hF | hF <;> cases hF
+            · cases hr'
+          · cases hr'
+        -- the rule the search reads at the slot is no attacker's that can log the action
+        obtain ⟨R₀, hR₀⟩ : ∃ R₀, ruleAtSlot? (readCtx l.ctx) s = some R₀ := by
+          cases h : ruleAtSlot? (readCtx l.ctx) s with
+          | some R₀ => exact ⟨R₀, rfl⟩
+          | none =>
+              unfold ruleAtSlot? at h
+              rw [List.head?_eq_none_iff, List.filterMap_eq_nil_iff] at h
+              have := h _ hR
+              simp at this
+        have hatt : ¬(R₀.role = .attacker ∧
+            R₀.rule.actions.any (fun ap => !registry.theory.clashAction ap A) = true) :=
+          fun h => hu (.inl ⟨R₀, hR₀, h.1, h.2⟩)
+        -- an action equated with one a node of the class brought is no foreign one
+        have hsame : ∀ B p, (B, p) ∈ ownActions l.ctx →
+            classRep (slotClasses (readCtx l.ctx)) p.val =
+              classRep (slotClasses (readCtx l.ctx)) s.val →
+            sameActionIn registry (readCtx l.ctx) (ctxDefs registry.theory (readCtx l.ctx)) A B =
+              false := by
+          intro B p hBp hcls
+          obtain ⟨n, hn, hB⟩ := mem_ownActions hBp
+          cases hsa : sameActionIn registry (readCtx l.ctx)
+              (ctxDefs registry.theory (readCtx l.ctx)) A B
+          · rfl
+          exfalso
+          unfold sameActionIn at hsa
+          split at hsa
+          · rename_i eqs heqs
+            have hall : ∀ e ∈ eqs, equated registry (ctxDefs registry.theory (readCtx l.ctx))
+                ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) e.1 e.2 = true := by
+              intro e he
+              have := List.all_eq_true.mp hsa e he
+              simp only [Bool.or_eq_true, List.contains_iff_mem] at this
+              rcases this with (h | h) | h
+              · exact h
+              · exact heq _ _ h
+              · rw [equated_comm]; exact heq _ _ h
+            obtain ⟨e, he, hne⟩ := hnot p n hn hcls B hB (eqs.map Prod.swap)
+              (by rw [actionArgEquations_swap, heqs]; rfl)
+            obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+            simp only [Prod.fst_swap, Prod.snd_swap] at hne
+            rw [equated_comm] at hne
+            rw [hall e' he'] at hne
+            cases hne
+          · cases hsa
+        -- the search proposes the action's origin
+        have hmem : Reduction.solveAction s A ∈ stepActionMoves registry l.ctx := by
+          unfold stepActionMoves
+          dsimp only
+          generalize hO : List.filter _ (observedList (readCtx l.ctx)).eraseDups = O
+          have hAs : (A, s) ∈ O := by
+            rw [← hO]
+            refine List.mem_filter.mpr ⟨List.mem_eraseDups.mpr
+              (List.mem_filterMap.mpr ⟨_, hc, rfl⟩), ?_⟩
+            exact List.any_eq_true.mpr ⟨_, hR, by simp⟩
+          have hO : O.isEmpty = false := by simp [List.ne_nil_of_mem hAs]
+          simp only [hO, Bool.false_eq_true, ↓reduceIte]
+          refine List.mem_filterMap.mpr ⟨(A, s), List.mem_filter.mpr ⟨hAs, ?_⟩, ?_⟩
+          · simp only [Bool.not_eq_true', List.any_eq_false, Bool.and_eq_true, beq_iff_eq,
+              not_and, Bool.not_eq_true]
+            intro x hx hcls
+            exact hsame x.1 x.2 hx hcls
+          · simp only [hR₀]
+            cases hrole : R₀.role
+            · simp
+            · have : R₀.rule.actions.any (fun ap => !registry.theory.clashAction ap A) =
+                  false := by
+                cases hb : R₀.rule.actions.any (fun ap => !registry.theory.clashAction ap A)
+                · rfl
+                · exact absurd ⟨hrole, hb⟩ hatt
+              simp [this]
+        have hcm : Reduction.solveAction s A ∈ completionMoves registry refs l.ctx l.memo := by
+          unfold completionMoves
+          simp [hmem]
+        -- the checker reads the origin off the slot's node, and each case adds what the leaf
+        -- lacks
+        obtain ⟨n₁, hn₁⟩ : ∃ n₁, (nodesAt l.ctx s).head? = some n₁ := by
+          cases h : (nodesAt l.ctx s).head? with
+          | some n₁ => exact ⟨n₁, rfl⟩
+          | none =>
+              have := mem_nodesAt_of_mem hn₀
+              rw [List.head?_eq_none_iff.mp h] at this
+              cases this
+        have hn₁m : Constraint.node s n₁ ∈ l.ctx := mem_nodesAt (List.mem_of_mem_head? hn₁)
+        have htab : tableSolveActionCases? registry D.table l.next l.ctx s A = none := by
+          unfold tableSolveActionCases?
+          split
+          · rfl
+          · simp [List.isEmpty_iff, List.ne_nil_of_mem (mem_nodesAt_of_mem hn₀)]
+        have hcases : prunedCasesR registry refs D l.next l.ctx (.solveAction s A) =
+            some ((nodeActionBranches registry l.next l.ctx n₁ A).filter
+              fun br => !prunedCase registry br.2) := by
+          have hob : l.ctx.expand.contains (Constraint.observed A s) = true :=
+            List.contains_iff_mem.mpr hc
+          simp only [prunedCasesR, checkReductionFromR, htab, Option.orElse_none,
+            checkSolveActionReduction, hob, ite_true, hn₁, Option.map_some]
+        rw [acceptedMoves_eq_rankedMoves] at hm
+        refine rankedMoves_ne_nil_of_completion hcm
+          (acceptR_isSome hcases (progresses_filter (fun c hcase => ?_) _)) hm
+        obtain ⟨a, ha, hca⟩ := List.mem_filterMap.mp hcase
+        split at hca
+        · cases hca
+        obtain ⟨eqs, heqs, rfl⟩ := Option.map_eq_some_iff.mp hca
+        by_contra hnp
+        obtain ⟨e, he, hne⟩ := hnot s n₁ hn₁m rfl a ha eqs heqs
+        by_cases hee : e.1 = e.2
+        · rw [hee, equated_self] at hne
+          cases hne
+        · -- the case adds the equation, which the leaf has, so it is equated
+          have hk : Constraint.eqTerm e.1 e.2 ∈ readCtx l.ctx := by
+            by_contra hkr
+            refine hnp ?_
+            simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel,
+              List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+            refine ⟨Constraint.eqTerm e.1 e.2, List.mem_map.mpr ⟨e, List.mem_filter.mpr
+              ⟨he, by simpa using hee⟩, rfl⟩, ?_⟩
+            simp only [Constraint.eqTerm, Constraint.isNode] at hkr ⊢
+            simp [hkr]
+          rw [heq _ _ hk] at hne
+          cases hne
+      · -- no rule at the slot: its origin is a chase
+        replace hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R h => hr ⟨R, h⟩
+        have hku : ∀ t, A ≠ .KU t := fun t h => hu (.inr (.inl ⟨hr, .inl ⟨t, h⟩⟩))
+        have hk : ∀ t, A ≠ .K t := fun t h => hu (.inr (.inl ⟨hr, .inr (.inl ⟨t, h⟩)⟩))
+        have htable : D.table = [] := Classical.byContradiction fun h =>
+          hu (.inr (.inl ⟨hr, .inr (.inr h)⟩))
+        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr htable hm
+    · -- no step in the class: the class has no node
+      rename_i hst
+      have hs' : s' = s := by
+        split at hcf
+        · split at hcf
+          · cases hcf
+          · cases hcf
+            rfl
+        · split at hcf
+          · cases hcf
+          · cases hcf
+            rfl
+        · cases hcf
+      subst hs'
+      refine hu (.inr (.inr fun t n hn hrep => ?_))
+      have hmem := (mem_withNodes_nodes hcert).mpr ⟨t, n, hn, rfl⟩
+      unfold View.stepAt at hst
+      rw [Option.map_eq_none_iff, List.find?_eq_none] at hst
+      refine hst (classRep (slotClasses (readCtx l.ctx)) t.val, n.rule, t,
+        ⟨t, n.rule, paramPatterns n.rule n.σ⟩) ?_ (by simp [View.rep, View.of, hrep])
+      simp only [View.of, View.instances, List.mem_map, List.mem_reverse]
+      exact ⟨_, ⟨_, hmem, rfl⟩, rfl⟩
+  · split at hcf <;> (repeat' split at hcf) <;> cases hcf
+  · cases hcf
+
 /-! ## A negated ordering left undecided, and an action at a slot without a step -/
 
 /-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
@@ -2550,12 +2893,19 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
       UnrestatedFresh registry l.ctx n) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
-  has a move**: `solveAction` at its slot (`stepActionMoves`, tried where nothing else is
-  accepted).  No model is known in the scope where it fails.  Discharged by the moves'
-  acceptance with progress. -/
+  has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise, at a slot
+  with a node, the search reads the action as foreign too, as the check reads it modulo the
+  theory (`sameActionIn`, `logsAction`), proposes its origin (`solveAction`, from
+  `stepActionMoves`), and each of the checker's cases, which equate it with one of the node's
+  actions, adds an equation the leaf lacks; at a slot without a rule, its origin is a chase
+  (`hasMove_of_foreignAction`).  Unanswered: an attacker's rule at the slot that could log the
+  action (the search withholds its origin), a `KU`, a `K` or a source table at a slot without a
+  rule, and a `KU` or a `K` at a class without a step that another action there differs from.
+  No model is known where it fails.  Discharged by a move for each of those, or invariants of the
+  contexts the search reaches that exclude them. -/
   foreignAction : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
-    HasMove registry refs D l
+    ForeignUnanswered registry D l.ctx A s → HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a slot without a step, other than a
   `KU` and a sending step's `K`, has a move where the criteria's data has a source table**.
   Without one it is proved (`acceptedMoves_ne_nil_of_actionWithoutStep`): its origin
@@ -2752,7 +3102,8 @@ ordering the checker reads as the search means it (`hasMove_of_unordered`); a so
 the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
 take has a move, where the search restates every consumption
 of it (`hasMove_of_freshTwice`); and an equation the leaf does not satisfy has one where the
-search answers every equation (`not_equation_of_noMove`).  A failure a closer answers contradicts the leaf being
+search answers every equation (`not_equation_of_noMove`); and an action observed at a step that
+no instance logs has its origin, where the search answers it (`hasMove_of_foreignAction`).  A failure a closer answers contradicts the leaf being
 open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
@@ -2839,7 +3190,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   (Classical.not_not.mp h₁) (Classical.not_not.mp h₂) h₄
       | action f =>
           cases f with
-          | foreignAction A s => exact goal.foreignAction l A s ho hf
+          | foreignAction A s =>
+              by_cases hu : ForeignUnanswered registry D l.ctx A s
+              · exact goal.foreignAction l A s ho hf hu
+              · obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+                exact hasMove_of_foreignAction ho.invariant.noRule (certificateOf_nodes hc) hff hu
           | actionWithoutStep A s =>
               by_cases ht : D.table = []
               · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
