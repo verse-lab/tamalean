@@ -1399,28 +1399,32 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
     AttackerMoves.KDWithheld registry refs l t s → HasMove registry refs D l
-  /-- TODO (completeness gap): **a `KU` the leaf needs that nothing explains, whose chases the
-  search withholds, has a move** (`AttackerMoves.KUWithheld`).  The check reports nothing else
-  unexplained but a `KD` (`unexplainedKD`; proved: `AttackerMoves.unexplained_KU_or_KD`).  Where
-  the leaf places the `KU`, or the `In` it is needed for, in a state at the slot, and the search
-  does not withhold that fact's chase, the move is proved
-  (`AttackerMoves.acceptedMoves_ne_nil_of_unexplained`): the chase by its source refinement or
-  its rules (`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no
-  refinement engages for, by the rules (`rawAttackerMoves`); past `chaseBound` and
-  `lastResortBound` deferred; each accepted with progress.  What is left
-  (`AttackerMoves.FactWithheld`): `rawChaseBound`, which withholds the chase of a `KU` by the
-  rules, past the other bounds too; a source table, whose entry the raw chase of a `KU` takes
-  instead (`tableKuLog?`); a fact the path chased, or that the search does not track; a `KU` the
-  criteria split, whose arguments' `KU` are logged instead; an `In` a sending step sent already;
-  a last-resort schema no refinement engages for, or that leaves the `KU` as trivial; a `KU` the
-  search reads as trivial or concluded at every occurrence it tracks (`rawAttackerMove?`: a
-  message variable nothing constrains, a public name, an application the criteria split, a term
-  a recorded conclusion has) where the check does not; a source case of equations alone, and an
-  open position not of the first node at its slot; and a `KU` the leaf needs only as an action
-  logged at a slot without a step, whose origin (`kuFact`, `solveAction`) is not proved accepted
-  here, or at a premise of a step the leaf does not place in a state.  No model is known in the
-  scope where it fails.  Discharged by deferring past `rawChaseBound` too, the origin's
-  acceptance, and proofs that the search's readers of a `KU` agree with the check's. -/
+  /-- TODO (completeness gap): **a `KU` the leaf needs that nothing explains, for which the
+  search withholds every move, has one** (`AttackerMoves.KUWithheld`).  The check reports
+  nothing else unexplained but a `KD` (`unexplainedKD`; proved:
+  `AttackerMoves.unexplained_KU_or_KD`).  Everywhere else the move is proved
+  (`AttackerMoves.acceptedMoves_ne_nil_of_unexplained`): where the leaf places the `KU`, or the
+  `In` it is needed for, in a state, its chase by its source refinement or its rules
+  (`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no refinement
+  engages for, by the rules (`rawAttackerMoves`), past `chaseBound` and `lastResortBound`
+  deferred; where it logs the `KU` at a slot without a step, its origin, the fact it comes from
+  (`kuFact`) or, where the criteria forbid deconstructing it, the rules (`solveAction`); where it
+  logs the `K` of a sending step there, its origin; each accepted with progress.  What is left
+  (`AttackerMoves.FactWithheld`, `AttackerMoves.KUOriginWithheld`,
+  `AttackerMoves.KOriginWithheld`): `rawChaseBound`, which withholds the chase of a `KU` by the
+  rules, past the other bounds too; a source table, whose entries the chase and the origin take
+  instead; a fact the path chased, or that the search does not track; a `KU` the criteria split
+  or merge away, whose arguments' `KU`, or the older logging, stand for it; an `In` a sending step
+  sent already; a last-resort schema no refinement engages for, or that leaves the `KU` as
+  trivial; a `KU` the search reads as trivial or concluded (a message variable nothing
+  constrains, a public name, an application the criteria split, a term a recorded conclusion
+  has) where the check does not; a source case of equations alone, and an open position not of
+  the first node at its slot; a rule recorded at the slot of a logged `KU` as the search reads
+  it, its fact taken already (`Memo.kuFacts`), and a registry with a rule that logs a `KU` it
+  does not conclude (`kuConcludedB`); and a `KU` at a premise of a step the certificate has and
+  the leaf does not place in a state.  No model is known in the scope where it fails.
+  Discharged by deferring past `rawChaseBound` too, and proofs that the search's readers of a
+  `KU` agree with the check's. -/
   unexplained : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →

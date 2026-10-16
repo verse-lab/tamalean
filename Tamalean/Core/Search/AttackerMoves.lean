@@ -42,11 +42,11 @@ reads it, the path chased it, or the search does not track it (`KDWithheld`).
 
 **A `KU` nothing explains** (`acceptedMoves_ne_nil_of_unexplained`): the chase of the `KU`, or of
 the `In` it is needed for, that the leaf places in a state, by its source refinement or its
-rules, its last-resort schema, or the rules where no refinement engages; withheld at
+rules, its last-resort schema, or the rules where no refinement engages; or the origin of the
+`KU`, or of the `K`, it logs at a slot without a step (`kuFact`, `solveAction`); withheld at
 `rawChaseBound`, with a source table, where the search reads the `KU` as trivial or concluded,
-and where the leaf needs it only as an action logged at a slot without a step
-(`KUWithheld`, `FactWithheld`).  Nothing else is reported unexplained but a `KD`
-(`unexplained_KU_or_KD`).
+and where the path took the fact already (`KUWithheld`, `FactWithheld`, `KUOriginWithheld`,
+`KOriginWithheld`).  Nothing else is reported unexplained but a `KD` (`unexplained_KU_or_KD`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -2334,28 +2334,334 @@ theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig}
     cases G <;> simp only at h4 <;> (repeat' split at h4) <;>
       first | (cases h4; exact .inl ⟨_, rfl⟩) | (cases h4; exact .inr ⟨_, rfl⟩) | cases h4
 
-/-- **The search withholds every chase of the `KU t` the leaf needs at `#s`**: of the `KU t` the
-leaf places in a state at `#s`, if it does, and of the `In t` it places there, if it does
-(`FactWithheld`).  Where the leaf places neither, the `KU` is needed as an action logged at a
-slot without a step, whose origin (`kuFact`, `solveAction`) answers it, or at a premise of a
-step the leaf does not place in a state. -/
+/-! ## The origin of a logged `KU` at a slot without a step -/
+
+/-- A slot at which the expansion records no rule has no node. -/
+theorem node_not_mem_of_hasRuleAt {ctx : Ctx Sig} {s : TimeMetaId}
+    (h : hasRuleAt (readCtx ctx) s = false) (n : Node Sig) : Constraint.node s n ∉ ctx := by
+  intro hn
+  have hr : Constraint.ruleAt n.rule s ∈ readCtx ctx :=
+    mem_readCtx_of_record hn (by simp [Node.record])
+  have : hasRuleAt (readCtx ctx) s = true :=
+    List.any_eq_true.mpr ⟨_, hr, by simp⟩
+  rw [h] at this
+  cases this
+
+theorem nodesAt_eq_nil_of_hasRuleAt {ctx : Ctx Sig} {s : TimeMetaId}
+    (h : hasRuleAt (readCtx ctx) s = false) : nodesAt ctx s = [] := by
+  cases hn : nodesAt ctx s with
+  | nil => rfl
+  | cons n ns =>
+      exfalso
+      have hm : n ∈ nodesAt ctx s := hn ▸ List.mem_cons_self
+      unfold nodesAt at hm
+      obtain ⟨c, hc, hcv⟩ := List.mem_filterMap.mp hm
+      cases c with
+      | node u m =>
+          simp only at hcv
+          split at hcv
+          · rename_i hu
+            cases hcv
+            exact node_not_mem_of_hasRuleAt h _ (hu ▸ hc)
+          · cases hcv
+      | _ => cases hcv
+
+/-- A case that adds a node the context lacks progresses. -/
+theorem progresses_of_mem_node {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
+    {new : Ctx Sig} (hk : k ∈ new) (hkn : k.isNode = true) (hn : k ∉ ctx) :
+    progresses ctx [next.case new ctx] rc = true := by
+  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
+    List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+  exact ⟨k, hk, by simp [hkn, hn]⟩
+
+/-- **The origin of an action at a slot without a node is accepted**, without a source table:
+every case adds a node at the slot, which the context lacks. -/
+theorem accept_solveAction {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
+    (htab : D.table = []) :
+    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.solveAction s A) = some m := by
+  have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
+  refine acceptR_isSome (cases := actionOriginBranches registry next ctx A s) ?_ ?_
+  · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
+      checkSolveActionReduction registry next ctx s A) = _
+    rw [htab]
+    simp only [tableSolveActionCases?, Option.orElse_none]
+    unfold checkSolveActionReduction
+    rw [show ctx.expand.contains (Constraint.observed A s) = true from
+      List.contains_iff_mem.mpr hobs, hnodes]
+    rfl
+  · intro c hc
+    unfold actionOriginBranches at hc
+    obtain ⟨lr, -, hc⟩ := List.mem_flatMap.mp hc
+    obtain ⟨ap, -, hc⟩ := List.mem_filterMap.mp hc
+    split at hc
+    · cases hc
+    · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
+      refine progresses_of_mem_node (k := .node s (Node.ofSubst lr (u.1.toSubstOffset
+        (max (metaCeil A.metas) next.term)))) ?_ rfl (node_not_mem_of_hasRuleAt hr _)
+      simp [withExploit, unifiedRuleBody, matchedRuleBody]
+
+/-- **The fact a logged `KU` comes from is accepted**: its case places the `KU` in a state at a new
+slot, where every rule logging `KU` concludes it. -/
+theorem accept_kuFact {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId} (hb : next.Bounds ctx)
+    (hobs : Constraint.observed (.KU t) s ∈ readCtx ctx) (hk : registry.kuConcludedB = true) :
+    ∃ m, acceptR registry refs D next ctx (readCtx ctx) (.kuFact t s) = some m := by
+  refine acceptR_isSome (cases := [next.case [Constraint.factInState (.KU t) ⟨next.slot⟩,
+    Constraint.ltIdx s ⟨next.slot⟩, Constraint.adjacent s ⟨next.slot⟩ ⟨next.slot + 1⟩] ctx]) ?_ ?_
+  · show checkKuFactReduction registry next ctx t s = _
+    unfold checkKuFactReduction
+    rw [show (RegistryEvidence.ofChecks registry).kuConcluded = true from hk,
+      show ctx.expand.contains (Constraint.observed (.KU t) s) = true from
+        List.contains_iff_mem.mpr hobs]
+    rfl
+  · intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact progresses_of_fresh hb (k := .factInState (.KU t) ⟨next.slot⟩) List.mem_cons_self
+      (d := ⟨next.slot⟩) (by simp [Constraint.timeMetas]) (Nat.le_refl _)
+
+/-- **The origins of the observations of the expansion are proposed**, newest first. -/
+theorem mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool} {ctx : Ctx Sig}
+    {memo : Memo Sig} {kdF : Sig.GTermPattern → Bool} {tab : Sig.GTermPattern → TimeMetaId → Bool}
+    {A : GActionPattern Sig} {s : TimeMetaId} {r : Reduction Sig}
+    (hobs : Constraint.observed A s ∈ readCtx ctx)
+    (h : originMove? settled (readCtx ctx) memo A s (.solveAction s A) kdF tab = some r) :
+    r ∈ actionOriginMoves settled ctx memo kdF tab := by
+  unfold actionOriginMoves
+  dsimp only
+  have hobs' : (A, s) ∈ observedList (readCtx ctx) := List.mem_filterMap.mpr ⟨_, hobs, rfl⟩
+  by_cases hn : (A, s) ∈ dedupFirst (observedList (readCtx ctx))
+  · exact List.mem_append_left _ (List.mem_filterMap.mpr ⟨(A, s), hn, h⟩)
+  · refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨(A, s), hobs', ?_⟩)
+    simp only [List.contains_iff_mem, hn, ↓reduceIte]
+    exact h
+
+/-- A member of a list is in its filter or in the filter by the negation. -/
+theorem mem_filter_or {α : Type} {p : α → Bool} {l : List α} {x : α} (h : x ∈ l) :
+    x ∈ l.filter p ∨ x ∈ l.filter (not ∘ p) := by
+  cases hp : p x
+  · exact .inr (List.mem_filter.mpr ⟨h, by simp [hp]⟩)
+  · exact .inl (List.mem_filter.mpr ⟨h, hp⟩)
+
+/-- **An origin `kuDiscipline` keeps is a chase**: one on `KU` of a term the search does not read
+as trivial, and, among the goal's own, one the bookkeeping does not exclude. -/
+theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (h : r ∈ actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D)
+      (fun t s => (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
+    (hkeep : ∀ p, kuOriginOf r = some p →
+      !unconstrainedMeta (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1)
+          (freshMetasR (ctxDefs registry.theory (readCtx ctx))
+            ((ctxDefs registry.theory (readCtx ctx)).length + 1) (readCtx ctx)) p &&
+        !publicName (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = true)
+    (hs : notSent memo r = true) :
+    r ∈ chaseMoves registry refs D ctx memo next := by
+  unfold chaseMoves
+  generalize hkd : kuDiscipline registry ctx _ = kd
+  obtain ⟨origins, freshKU, kuOrigins⟩ := kd
+  have hin : r ∈ origins ∨ r ∈ freshKU ∨ r ∈ kuOrigins := by
+    unfold kuDiscipline at hkd
+    dsimp only at hkd
+    split at hkd
+    · cases hkd
+      exact .inl h
+    · simp only [List.partition_eq_filter_filter, Prod.mk.injEq] at hkd
+      obtain ⟨rfl, rfl, rfl⟩ := hkd
+      have hk : r ∈ (actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D)
+          (fun t s => (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome)).filter
+          (fun r => match kuOriginOf r with
+            | some p => !unconstrainedMeta (ctxDefs registry.theory (readCtx ctx))
+                  ((ctxDefs registry.theory (readCtx ctx)).length + 1)
+                  (freshMetasR (ctxDefs registry.theory (readCtx ctx))
+                    ((ctxDefs registry.theory (readCtx ctx)).length + 1) (readCtx ctx)) p &&
+                !publicName (ctxDefs registry.theory (readCtx ctx))
+                  ((ctxDefs registry.theory (readCtx ctx)).length + 1) p
+            | none => true) := by
+        refine List.mem_filter.mpr ⟨h, ?_⟩
+        cases hp : kuOriginOf r with
+        | none => rfl
+        | some p => exact hkeep p hp
+      cases ho : kuOriginOf r with
+      | none => exact .inl (List.mem_filter.mpr ⟨hk, by simp [ho]⟩)
+      | some p =>
+          exact .inr (mem_filter_or (List.mem_filter.mpr ⟨hk, by simp [ho]⟩))
+  generalize List.partition _ (formulaMoves ctx memo) = fe
+  obtain ⟨late, early⟩ := fe
+  dsimp only
+  simp only [List.partition_eq_filter_filter, List.mem_append]
+  rcases hin with hin | hin | hin
+  · have hm : r ∈ List.filter (notSent memo) (origins ++ freshKU ++ rewriteFactMoves ctx
+        registry.theory.constructorStructural
+        (if registry.theory.constructorStructural = true then mergeRenaming registry ctx else [])
+        (memo.explained ctx) ++ producerMoves registry refs D ctx memo next) :=
+      List.mem_filter.mpr ⟨by simp [hin], hs⟩
+    cases hd : memo.derivedTarget ctx r
+    · exact .inl (.inl (.inl (.inr (List.mem_filter.mpr ⟨hm, by simp [hd]⟩))))
+    · exact .inl (.inr (List.mem_filter.mpr ⟨hm, hd⟩))
+  · have hm : r ∈ List.filter (notSent memo) (origins ++ freshKU ++ rewriteFactMoves ctx
+        registry.theory.constructorStructural
+        (if registry.theory.constructorStructural = true then mergeRenaming registry ctx else [])
+        (memo.explained ctx) ++ producerMoves registry refs D ctx memo next) :=
+      List.mem_filter.mpr ⟨by simp [hin], hs⟩
+    cases hd : memo.derivedTarget ctx r
+    · exact .inl (.inl (.inl (.inr (List.mem_filter.mpr ⟨hm, by simp [hd]⟩))))
+    · exact .inl (.inr (List.mem_filter.mpr ⟨hm, hd⟩))
+  · exact .inl (.inl (.inr hin))
+
+/-- **The search withholds the origin of the `KU t` logged at `#s`**, a slot without a step, at
+the leaf `l`: a source table, whose entries the origin takes; a rule recorded at the slot as the
+search reads it; the criteria settle the `KU` otherwise (its split, or an older logging it is
+merged into: `kuSettled`); the search reads it as trivial (a message variable nothing constrains,
+a public name: `kuDiscipline`); or, where the criteria do not forbid deconstructing it, the path
+took its fact already (`Memo.kuFacts`), the registry has a rule that logs a `KU` it does not
+conclude (`kuConcludedB`), or the `KU` is in a state after the slot already, whose chase the
+search withholds (`FactWithheld`). -/
+def KUOriginWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
+  D.table ≠ [] ∨ hasRuleAt (readCtx l.ctx) s = true ∨ kuSettled registry D l.ctx t s = true ∨
+    (unconstrainedMeta (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1)
+        (freshMetasR (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (readCtx l.ctx)) t = true ∨
+      publicName (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) t = true) ∨
+    (kdForbidden D t = false ∧ (l.memo.kuFacts.contains (t, s) = true ∨
+      registry.kuConcludedB = false ∨
+      ((∃ p, Constraint.factInState (.KU t) p ∈ readCtx l.ctx ∧
+        Constraint.ltIdx s p ∈ readCtx l.ctx) ∧ FactWithheld registry refs D l (.KU t))))
+
+/-- **The search withholds the origin of the `K t` logged at `#s`**, a slot without a step: a
+source table, a rule recorded at the slot as the search reads it, or a sending step `inLog`
+added there (`notSent`). -/
+def KOriginWithheld (D : CriteriaData Sig) (l : OpenLeaf Sig) (s : TimeMetaId) : Prop :=
+  D.table ≠ [] ∨ hasRuleAt (readCtx l.ctx) s = true ∨ l.memo.inLogSlots.contains s = true
+
+/-- **A `KU` logged at a slot without a step has a move, unless the search withholds its origin**
+(`KUOriginWithheld`), from a supply that bounds the leaf: the fact it comes from (`kuFact`), its
+origin by the rules where the criteria forbid deconstructing it (`solveAction`), or, where the
+`KU` is in a state after the slot already, its chase. -/
+theorem acceptedMoves_ne_nil_of_kuOrigin {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
+    (hobs : Constraint.observed (.KU t) s ∈ readCtx l.ctx)
+    (hw : ¬ KUOriginWithheld registry refs D l t s) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  simp only [KUOriginWithheld, not_or, not_and, not_not, Bool.not_eq_true, ne_eq] at hw
+  obtain ⟨htab, hrule, hset, ⟨hunc, hpub⟩, hrest⟩ := hw
+  have htab' : D.table = [] := by simpa using htab
+  have hkeep : ∀ r, kuOriginOf r = some t → ∀ p, kuOriginOf r = some p →
+      (!unconstrainedMeta (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1)
+          (freshMetasR (ctxDefs registry.theory (readCtx l.ctx))
+            ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (readCtx l.ctx)) p &&
+        !publicName (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p) = true := by
+    intro r ht p hp
+    rw [ht] at hp
+    cases hp
+    simp [hunc, hpub]
+  have htabf : ∀ u j, (tableSolveActionCases? registry D.table l.next l.ctx j
+      (.KU u)).isSome = false := by
+    intro u j; rw [htab']; rfl
+  -- what `originMove?` gives the logged `KU`
+  have hrule' : hasRuleAt (readCtx (readCtx l.ctx)) s = false := by rw [readCtx_idem]; exact hrule
+  cases hkd : kdForbidden D t
+  · obtain ⟨hfacts, hkc, hreach⟩ := hrest hkd
+    by_cases hre : ∃ p, Constraint.factInState (.KU t) p ∈ readCtx l.ctx ∧
+        Constraint.ltIdx s p ∈ readCtx l.ctx
+    · exact acceptedMoves_ne_nil_of_fact (.inl ⟨t, rfl⟩) hb (hreach hre)
+    · have horig : originMove? (kuSettled registry D l.ctx) (readCtx l.ctx) l.memo (.KU t) s
+          (.solveAction s (.KU t)) (kdForbidden D) (fun u j =>
+            (tableSolveActionCases? registry D.table l.next l.ctx j (.KU u)).isSome) =
+          some (.kuFact t s) := by
+        unfold originMove?
+        simp only [hrule', Bool.false_eq_true, ↓reduceIte, hset, hkd, htabf, Bool.or_false]
+        split
+        · rename_i hc
+          exfalso
+          simp only [Bool.or_eq_true, List.any_eq_true] at hc
+          rcases hc with hc | ⟨c, hc, hcv⟩
+          · rw [hc] at hfacts; cases hfacts
+          · cases c with
+            | factInState G p =>
+                cases G with
+                | KU u =>
+                    simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hcv
+                    obtain ⟨rfl, hlt⟩ := hcv
+                    rw [readCtx_idem] at hc hlt
+                    exact hre ⟨p, hc, hlt⟩
+                | _ => cases hcv
+            | _ => cases hcv
+        · rfl
+      obtain ⟨m, hm⟩ := accept_kuFact (refs := refs) (D := D) hb hobs (by simpa using hkc)
+      exact acceptedMoves_ne_nil_of_chase
+        (mem_chaseMoves_of_origin (mem_actionOriginMoves hobs horig)
+          (hkeep _ rfl) rfl) hm
+  · have horig : originMove? (kuSettled registry D l.ctx) (readCtx l.ctx) l.memo (.KU t) s
+        (.solveAction s (.KU t)) (kdForbidden D) (fun u j =>
+          (tableSolveActionCases? registry D.table l.next l.ctx j (.KU u)).isSome) =
+        some (.solveAction s (.KU t)) := by
+      unfold originMove?
+      simp only [hrule', Bool.false_eq_true, ↓reduceIte, hset, hkd, Bool.true_or]
+    obtain ⟨m, hm⟩ := accept_solveAction (refs := refs) (next := l.next) hobs hrule htab'
+    exact acceptedMoves_ne_nil_of_chase
+      (mem_chaseMoves_of_origin (mem_actionOriginMoves hobs horig) (hkeep _ rfl) rfl) hm
+
+/-- **A `K` logged at a slot without a step has a move, unless the search withholds its origin**
+(`KOriginWithheld`): its origin by the rules, the sending step (`solveAction`). -/
+theorem acceptedMoves_ne_nil_of_kOrigin {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {t : Sig.GTermPattern} {s : TimeMetaId}
+    (hobs : Constraint.observed (.K t) s ∈ readCtx l.ctx)
+    (hw : ¬ KOriginWithheld D l s) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  simp only [KOriginWithheld, not_or, Bool.not_eq_true, ne_eq, not_not] at hw
+  obtain ⟨htab, hrule, hsent⟩ := hw
+  have hrule' : hasRuleAt (readCtx (readCtx l.ctx)) s = false := by rw [readCtx_idem]; exact hrule
+  have horig : originMove? (kuSettled registry D l.ctx) (readCtx l.ctx) l.memo (.K t) s
+      (.solveAction s (.K t)) (kdForbidden D) (fun u j =>
+        (tableSolveActionCases? registry D.table l.next l.ctx j (.KU u)).isSome) =
+      some (.solveAction s (.K t)) := by
+    unfold originMove?
+    simp only [hrule', Bool.false_eq_true, ↓reduceIte]
+  obtain ⟨m, hm⟩ := accept_solveAction (refs := refs) (next := l.next) hobs hrule htab
+  exact acceptedMoves_ne_nil_of_chase
+    (mem_chaseMoves_of_origin (mem_actionOriginMoves hobs horig) (fun _ h => nomatch h)
+      (by simp only [notSent, hsent, Bool.not_false])) hm
+
+/-- **The search withholds every move for the `KU t` the leaf needs at `#s`**: the chase of the
+`KU t` the leaf places in a state at `#s`, if it does, and of the `In t` it places there
+(`FactWithheld`), and the origin of the `KU t`, or of the `K t`, it logs at `#s`
+(`KUOriginWithheld`, `KOriginWithheld`).  Where the leaf has none of these at `#s`, the `KU` is
+needed at a premise of a step the certificate has and the leaf does not place in a state. -/
 def KUWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
   (Constraint.factInState (.KU t) s ∈ readCtx l.ctx → FactWithheld registry refs D l (.KU t)) ∧
-    (Constraint.factInState (.In t) s ∈ readCtx l.ctx → FactWithheld registry refs D l (.In t))
+    (Constraint.factInState (.In t) s ∈ readCtx l.ctx → FactWithheld registry refs D l (.In t)) ∧
+    (Constraint.observed (.KU t) s ∈ readCtx l.ctx → KUOriginWithheld registry refs D l t s) ∧
+    (Constraint.observed (.K t) s ∈ readCtx l.ctx → KOriginWithheld D l s)
 
-/-- **A `KU` nothing explains has a move, unless the search withholds its chases**
+/-- **A `KU` nothing explains has a move, unless the search withholds every move for it**
 (`KUWithheld`): the chase of the `KU`, or of the `In` it is needed for, that the leaf places in
-a state (`acceptedMoves_ne_nil_of_fact`). -/
+a state (`acceptedMoves_ne_nil_of_fact`), or the origin of the `KU` or the `K` it logs at a slot
+without a step (`acceptedMoves_ne_nil_of_kuOrigin`, `acceptedMoves_ne_nil_of_kOrigin`). -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
     (hw : ¬ KUWithheld registry refs D l t s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   simp only [KUWithheld, not_and_or, Classical.not_imp] at hw
-  rcases hw with ⟨-, h⟩ | ⟨-, h⟩
+  rcases hw with ⟨-, h⟩ | ⟨-, h⟩ | ⟨ho, h⟩ | ⟨ho, h⟩
   · exact acceptedMoves_ne_nil_of_fact (.inl ⟨t, rfl⟩) hb h
   · exact acceptedMoves_ne_nil_of_fact (.inr ⟨t, rfl⟩) hb h
+  · exact acceptedMoves_ne_nil_of_kuOrigin hb ho h
+  · exact acceptedMoves_ne_nil_of_kOrigin ho h
 
 end AttackerMoves
 
