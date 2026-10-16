@@ -29,14 +29,14 @@ nonce.  A leaf that sorts such a sum fresh, of two summands or of three with a h
 closed: no instance of it is a name (`Search.groupConflict`, by the degrees of the group of xor).
 The search goes on chasing the readers' states, and every leaf it leaves ends at a bound: the
 chase bound on the reader's state `Reader`, or the raw-chase bound on the attacker's knowledge of
-a sum.  Below an attacker move by the rules the search leaves at most `rawLeafBound` open leaves
-(`goGreedyBudget`), here eight. -/
+a sum.  Below an attacker move by the rules the search stops at the first open leaf
+(`rawLeafBound`, `goGreedyBudget`). -/
 
 /--
 error: certify: the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
   consumed by initiatereader at #42
   the leaf is not solved: supplies: no step supplies Reader(~?13) at #42
-attack extraction: no trace could be built from this leaf: KU(xor(~12, pair(~16, ~17))) at #49: KU(~12) is not explained: no source case of the leaf derives it (and none of the other 7 open leaves gives one)
+attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(~4, ~8), ~12), h(xor(xor(~1, ~2), ~3)))) at #49: KU(~12) is not explained: no source case of the leaf derives it
 path from the goal (32 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0
   2. substitute pair(~?1, pair(~?2, ?3)) for ?0, which the context defines so
@@ -173,14 +173,6 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 constraints: (#46, 0) ~~> (#40, 0); (#41, 0) ~~> (#40, 0); (#34, 0) ~~> (#28, 0); (#29, 0) ~~> (#28, 0); (#22, 0) ~~> (#16, 0); (#17, 0) ~~> (#16, 0); (∀#15. (#7 ≮ #15 ∨ #15 ≮ #14)); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) @ #1)
 other goals of this leaf that are not solved:
   KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) at #46: rawChaseBound reached
-7 other open leaves, in the search's order:
-  - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
-  - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
-  - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
-  - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
-  - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
-  - the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)
-  - the raw-chase bound withholds KU(xor(xor(xor(~?4, ~?8), ~?14), h(xor(xor(~?1, ~?2), ?3)))) at #50: this path already chased 3 attacker facts no source abstracts by the rules (rawChaseBound = 3)
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

@@ -153,7 +153,7 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
   /-- The search did not explore the case: below an attacker move by the rules or a chain it
-  leaves at most `rawLeafBound` open leaves; `next` is the move it would take. -/
+  stops at the first open leaf (`rawLeafBound`); `next` is the move it would take. -/
   | unexplored (next : Option (Reduction Sig))
   /-- A leaf of a step tactic, whose path is not recorded, so that the solved check has no
   certificate for its steps, and at which no goal of the table is open or blocked. -/
@@ -963,8 +963,8 @@ unfolded once the variable has a value, as in Tamarin", notSolved)
       let move := match next with
         | some r => s!"; the search's next move there: {moveText pr pr ctx r}"
         | none => ""
-      (s!"not explored: below an attacker move by the rules or a chain the search leaves at most \
-{rawLeafBound} open leaves, and had found as many{move}", ["continue by hand"] ++ notSolved)
+      (s!"not explored: below an attacker move by the rules or a chain the search stops at its \
+first open leaf{move}", ["continue by hand"] ++ notSolved)
   | .fuel next =>
       let bound := match fuel with
         | some (k, _) => s!"the fuel bound of {k} proof steps"

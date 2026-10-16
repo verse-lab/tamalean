@@ -1382,13 +1382,14 @@ Backstops of the search for these moves, each reported when it withholds a move:
   message variable as its base, such as `?X^~y`: there `d_inv_0` and `d_exp_0` can alternate,
   since the tests on patterns cannot tell what `?X` is. For xor the criterion is not proved,
   and the bound is what stops a chain through `d_xor`;
-- `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
-  explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
-  failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
-  source declines the attacker's knowledge of a hash, had 146 open leaves at fuel 10 and 322 at
-  fuel 14 (search alone, 9 s and 50 s), and the default fuel did not end within the hour; with
-  it, 8 leaves in 2 s. A search that succeeds has no open leaf, so the budget changes no plan,
-  and an attack found below such a move is found among those leaves only.
+- `rawLeafBound` (1): open leaves below the first such move of a path; the cases after the
+  first open leaf are not explored (`goGreedyBudget`), and the step tactics leave them open,
+  unexplored. Without it a failing search grew with the fuel like a power of two: LAK06's reader
+  agreement, whose xor source declines the attacker's knowledge of a hash, had 146 open leaves at
+  fuel 10 and 322 at fuel 14 (search alone, 9 s and 50 s), and the default fuel did not end within
+  the hour; with a budget of 8 leaves, 8 leaves in 2 s. A search that succeeds has no open leaf,
+  so the budget changes no plan, and an attack found below such a move is found only if it is the
+  first open leaf there. With one leaf, the cases explored before it only grow with the fuel.
 
 The pinned reports of failing searches over raw sources changed with this
 (`Test/Search/DeadEnds.lean`, `Test/Search/DeadEndsXor.lean`, `Test/Spthy/MinimalSpthy.lean`).
@@ -2473,15 +2474,15 @@ The never-stuck statement takes one more (`PathGap`):
 |---|---|
 | `replays` | the path of every leaf the search reaches replays into its certificate, so that its check runs: no model known where it does not |
 
-Outside the statements: that the kernel accepts the plan the search finds
-(its leaves closed in Lean's context, or by their closers), and that the
-compiled check that picks a trace from a leaf agrees with the kernel's.
-Below an attacker move by the rules or a chain, the search explores a
-step's cases while their open leaves stay within `rawLeafBound`; so with
-more fuel a search that ran out of fuel may explore fewer of them, and the
-leaves it fails with do not grow monotonically with the fuel. Under a
-ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
-module's documentation), and nothing is stated yet.
+Outside the statements: that the kernel accepts the plan the search
+finds (its leaves closed in Lean's context, or by their closers), and
+that the compiled check that picks a trace from a leaf agrees with the
+kernel's. Below an attacker move by the rules or a chain, the search
+explores a step's cases up to the first open leaf (`rawLeafBound`); with
+more fuel it explores more of them, but that the leaves it fails with
+grow with the fuel is not proved. Under a ground equation, multiset
+union, xor or Diffie-Hellman the gaps differ (the module's
+documentation), and nothing is stated yet.
 
 **Lemmas that apply a destructor are outside the statements.** The context
 a search starts from, the lemma's seed, has to apply no destructor

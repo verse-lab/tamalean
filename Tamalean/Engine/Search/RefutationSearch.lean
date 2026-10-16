@@ -4080,11 +4080,14 @@ def dropStep (registry : GRuleRegistry Sig)
   | p => p
 
 /-- The open leaves one subtree below an attacker move by the rules or a chain may leave
-(`goGreedyBudget`).  Such a subtree explores sessions a source would have summarized, and a search
-that fails in it fails with leaves in the hundreds as the fuel grows (on LAK06's reader agreement,
-over xor, 146 at fuel 10 and 322 at fuel 14, by the search alone).  A search that succeeds leaves
-none, so the budget changes no plan. -/
-def rawLeafBound : Nat := 8
+(`goGreedyBudget`): one, so that the subtree ends at its first open leaf.  Such a subtree explores
+sessions a source would have summarized, and a search that fails in it fails with leaves in the
+hundreds as the fuel grows (on LAK06's reader agreement, over xor, 146 at fuel 10 and 322 at fuel
+14, by the search alone).  A search that succeeds leaves none, so the budget changes no plan; and
+with one leaf the cases explored before the first open leaf, in the search's order, only grow with
+the fuel: a case that closes closes with more, and the first open leaf found where no move is left
+is found again with more. -/
+def rawLeafBound : Nat := 1
 
 /-- The move works on an attacker fact no source abstracts, by the rules or by a chain
 (`rawAttackerMoves`, `chainMoves`), at `ctx` whose supply is `next`. -/

@@ -14,10 +14,8 @@ context it takes the search's step (`searchStep`), which is the step `SearchReac
   `Completeness.lean` this says where `certify`'s search ends (`synthPlanE_never_stuck`, there);
 * **with more fuel it gives the same answer, unless it ran out of fuel** (`synthPlanE_more_fuel`):
   a plan it finds it finds with more (`synthPlanE_fuel_le`), and so does a failure at leaves
-  where it has no move.  Where it did run out, more fuel can change the leaves it fails with
-  in either direction: below an attacker move by the rules or a chain its cases share a budget of
-  open leaves (`rawLeafBound`), so that an earlier case that leaves more of them with more fuel
-  leaves a later case unexplored.
+  where it has no move.  Below an attacker move by the rules or a chain the search stops at the
+  first open leaf (`rawLeafBound`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
