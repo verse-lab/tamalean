@@ -152,9 +152,6 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   | notProposed (r : Reduction Sig)
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
-  /-- The search did not explore the case: below an attacker move by the rules or a chain it
-  leaves at most `rawLeafBound` open leaves; `next` is the move it would take. -/
-  | unexplored (next : Option (Reduction Sig))
   /-- A leaf of a step tactic, whose path is not recorded, so that the solved check has no
   certificate for its steps, and at which no goal of the table is open or blocked. -/
   | unchecked
@@ -178,7 +175,7 @@ def DeadEnd.priority : DeadEnd Sig → Nat
   | .stuck | .unchecked | .unreplayed _ => 5
   | .withheld _ b => b.priority
   | .notProposed _ => 1
-  | .fuel _ | .unexplored _ => 0
+  | .fuel _ => 0
 
 /-- The first element of `xs` whose rank is highest. -/
 def firstBest (rank : α → Nat) : List α → Option α
@@ -342,7 +339,7 @@ table alone ranks it, without the solved check: out of fuel 0, a blocked goal by
 and 5 for a leaf where no goal is open or blocked. -/
 def tableRank (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Nat :=
-  let move := if l.fuelOut || l.unexplored then
+  let move := if l.fuelOut then
       (acceptedMoves registry refs D l.ctx l.memo l.next).head?
     else none
   match move with
@@ -455,12 +452,12 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
       { deadEnd := .unreplayed why, goals := openGoals registry refs D l.ctx l.memo l.next }
   | .ok none => { deadEnd := .solved, goals := openGoals registry refs D l.ctx l.memo l.next }
   | .ok (some f) =>
-      let move := if l.fuelOut || l.unexplored then
+      let move := if l.fuelOut then
           (acceptedMoves registry refs D l.ctx l.memo l.next).head?
         else none
       match move with
       | some (r, _) =>
-          { deadEnd := if l.unexplored then .unexplored (some r) else .fuel (some r),
+          { deadEnd := .fuel (some r),
             unsolved := some f }
       | none =>
           let goals := openGoals registry refs D l.ctx l.memo l.next
@@ -959,12 +956,6 @@ records no derivation", ["no trace can be built from this leaf, and it is no att
   | .withheld g (.openChain x) =>
       (s!"{g.render pr} waits at the message variable ?{x.val}: a chain from a variable is \
 unfolded once the variable has a value, as in Tamarin", notSolved)
-  | .unexplored next =>
-      let move := match next with
-        | some r => s!"; the search's next move there: {moveText pr pr ctx r}"
-        | none => ""
-      (s!"not explored: below an attacker move by the rules or a chain the search leaves at most \
-{rawLeafBound} open leaves, and had found as many{move}", ["continue by hand"] ++ notSolved)
   | .fuel next =>
       let bound := match fuel with
         | some (k, _) => s!"the fuel bound of {k} proof steps"

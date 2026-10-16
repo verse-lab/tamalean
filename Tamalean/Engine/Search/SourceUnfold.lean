@@ -43,7 +43,7 @@ closed.
 A case one of the search's closers closes at once (`leafHint`) is a closed leaf, at every step.
 
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
-(`goGreedyBudget`, with no source refinement, so that attacker facts go by the rules and by
+(`goGreedy`, with no source refinement, so that attacker facts go by the rules and by
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
 with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
 is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
@@ -239,7 +239,7 @@ def UnfoldAcc.keep (acc : UnfoldAcc Sig) (ctx : Ctx Sig) : UnfoldAcc Sig :=
 plan the bounded search finds for it with `fuel`, given its explicit leaves; or a case. -/
 def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
-  match (goGreedyBudget registry [] D (some rawLeafBound) fuel next ctx {}).1 with
+  match goGreedy registry [] D fuel next ctx {} with
   | .ok plan =>
       match leafPlanOf registry [] D false {} next ctx plan with
       | some (lp, found) =>

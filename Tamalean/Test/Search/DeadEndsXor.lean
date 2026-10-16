@@ -29,8 +29,7 @@ nonce.  A leaf that sorts such a sum fresh, of two summands or of three with a h
 closed: no instance of it is a name (`Search.groupConflict`, by the degrees of the group of xor).
 The search goes on chasing the readers' states, and every leaf it leaves ends at a bound: the
 chase bound on the reader's state `Reader`, or the raw-chase bound on the attacker's knowledge of
-a sum.  Below an attacker move by the rules the search leaves at most `rawLeafBound` open leaves
-(`goGreedyBudget`), here eight. -/
+a sum. -/
 
 /--
 error: certify: the chase bound withholds Reader(~?13) at #42: facts of its shape were chased 3 times on this path already (protoChaseBound = 3)

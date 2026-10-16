@@ -30,7 +30,7 @@ itself, from them:
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
 `firstFailure`), the construction (`SolvedForm.build`, `buildRealized`), the checks on a witness,
-and the search itself (`goGreedyBudget`), which goes down in its fuel, and else in its run of
+and the search itself (`goGreedy`), which goes down in its fuel, and else in its run of
 steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 (`synthPlanE_leaves`, in `Driver.lean`).
 

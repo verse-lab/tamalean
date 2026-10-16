@@ -55,8 +55,8 @@ bookkeeping and no path, as `synthPlanE` starts; and every case of the move the 
 a leaf it reaches and does not close at once (`searchCloses`), the head of `acceptedMoves`, with
 the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
-fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
-`unexplored` say why the driver stopped there, and nothing below reads them. -/
+fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut`
+says why the driver stopped there, and nothing below reads it. -/
 inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : OpenLeaf Sig → Prop where
   /-- The root: the context, its ceilings for its supply, the empty bookkeeping, no path. -/
