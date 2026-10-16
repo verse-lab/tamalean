@@ -120,9 +120,11 @@ Tamarin's counterpart:
     of a message variable that nothing constrains: such a variable is a name of the attacker's
     own, whose `KU` comes first.  Tamarin: `N6`, and the forbidden chain from a message variable
     (`hasForbiddenChain`).
-12. **The assembly.**  The construction runs (`SolvedForm.buildFrom`): the layout ends, every
-    step fires, and every derivation the source cases record exists at the leaf's instance.
-    Tamarin has no counterpart: its solved systems contain every node.
+12. **The assembly.**  The construction runs (`SolvedForm.constructPlaced`): the layout ends,
+    every step fires, every derivation the source cases record exists at the leaf's instance,
+    and every class of the slots at which the leaf places something gets a time point that
+    places it (`SolvedForm.Group.placedB`).  Tamarin has no counterpart: its solved systems
+    contain every node.
 
 The three conditions of the criteria are tested for the criteria the data `D` names; with the
 data of no criteria (`certify_all_traces`) only the last sentence of the one on merges is left
@@ -769,6 +771,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Failure Sig) :=
   -- a node's instance is the certificate's, and every other fact of it is read off the
   -- context's expansion
+  let cert₀ := cert
   let cert := cert.withNodes ctx
   let raw := ctx
   let ctx := readCtx ctx
@@ -788,7 +791,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
          [fun _ => pairingFailure registry D ctx r,
           fun _ => mergeFailure registry D v ctx r,
           fun _ => orderFailure registry D v ctx r],
-     fun _ => match buildFrom registry D ctx cert with
+     fun _ => match constructPlaced registry D raw cert₀ with
        | .ok _ => none
        | .error why => some (.assembly why)]
 
