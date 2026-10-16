@@ -18,7 +18,11 @@ The criteria of a model over multiset union are not among them: they have union 
 So a checked witness that passes it proves an exists-trace statement over non-redundant traces
 (`satNonRedundant_of_check`) and refutes an all-traces one (`not_holdsNonRedundant_of_check`).
 Statements over every trace need none of this: `sat_of_check` and `not_holds_of_check`
-(`WitnessSound.lean`) take the witness check alone.
+(`WitnessSound.lean`) take the witness check alone; and nor do statements over the traces any
+criteria keep, where the formula is bridgeable: the bridge takes the checked witness there,
+whether the criteria keep its trace or not (`satNonRedundant_of_check_of_bridgeable`,
+`not_holdsNonRedundant_of_check_of_bridgeable`), which is how criteria `nonRedundantB` does not
+decide are reached.
 
 Each criterion is read off the steps' rules, conclusions and labels (`viewOf`), on which the
 Boolean check and the criterion agree step by step, or pair by pair.
@@ -36,7 +40,8 @@ criteria from every leaf, an invariant the construction keeps by design
 (`SolvedForm.sound_of_buildRealized`), and it realizes a solved leaf's constraints at its steps
 where their slots have time points (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
 (`Tamalean/Core/Search/Completeness.lean`) composes this with those, and with each other check of
-the trace built from a solved leaf as a hypothesis of its own (`ConstructionGaps`).
+the trace built from a solved leaf as a hypothesis of its own (`ConstructionGaps`), and
+`SearchReachable.attack_of_solved_anyCriteria` the same without the criteria.
 
 **What the construction reads of a leaf's edges and actions.**  The construction reads a leaf
 after its definitions (`SolvedForm.View.res`, `resFact`, `resAct`).  The invariant of reached
@@ -243,6 +248,22 @@ traces.** -/
 theorem Witness.not_holdsNonRedundant_of_check (hc : check registry φ.neg w = true)
     (hn : R.NonRedundant (traceOfD registry w)) : ¬ φ.HoldsNonRedundant registry R :=
   fun h => evalT_of_check hc (h _ ⟨traces_of_check hc, freshUnique_of_check hc⟩ hn)
+
+/-- **A checked witness proves a bridgeable formula satisfiable over the traces any criteria
+keep**, whether they keep the witness's trace or not: it is satisfiable
+(`Witness.sat_of_check`), and the bridge carries that to the non-redundant traces
+(`RedundancyCriteria.sat_iff`). -/
+theorem Witness.satNonRedundant_of_check_of_bridgeable (hc : check registry φ w = true)
+    (hb : φ.bridgeableB = true) : φ.SatNonRedundant registry R :=
+  (R.sat_iff hb).mp (sat_of_check hc)
+
+/-- **A checked witness against a bridgeable `φ` refutes `φ` over the traces any criteria
+keep**, whether they keep the witness's trace or not: it refutes `φ` over every trace
+(`Witness.not_holds_of_check`), and the bridge carries that to the non-redundant traces
+(`RedundancyCriteria.not_holds_iff`). -/
+theorem Witness.not_holdsNonRedundant_of_check_of_bridgeable (hc : check registry φ.neg w = true)
+    (hb : φ.bridgeableB = true) : ¬ φ.HoldsNonRedundant registry R :=
+  (R.not_holds_iff hb).mp (not_holds_of_check hc)
 
 end Statements
 
