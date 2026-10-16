@@ -1190,7 +1190,8 @@ only where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: 
 records a time point only where it keeps the context's orderings).  So what is left of it is that
 the leaf's edges name an assignment's providers (`edgeProviders`), that the formulas other than
 equations hold (`formulasHold`: the equations are proved, `BuiltFromSolved.holdsB_equation`), and
-the chains (`chains`).  Each is a gap, to be proved and removed. -/
+the chains that have not ended (`chainsOpen`: one that has holds with its edge,
+`BuiltFromSolved.holdsB_chain_of_edge`).  Each is a gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
@@ -1233,16 +1234,21 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∀ ψ, Constraint.formula ψ ∈ l.ctx → placesAtSlots (.formula ψ) = false →
       (∀ a b, ψ ≠ .atom true (.mEq a b)) →
         ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
-  /-- TODO (completeness gap): **the built trace realizes the leaf's chains** under the
-  realization: a path of deconstruction steps from the chain's start to its end.  The
-  construction derives what a leaf's attacker facts need by the source cases' derivations, not
-  along the leaf's chains, and the solved check's condition on chains settles a chain that has
-  ended, was unfolded, or starts at a message variable it waits at
-  (`SolvedForm.chainSettled`), which the trace need not follow.  No model is known where it
-  fails.  Discharged by a proof that the derivations follow the leaf's chains, or by a
-  realization of a chain that does not read the trace's path. -/
-  chains : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ s k t i, Constraint.chain s k t i ∈ l.ctx →
+  /-- TODO (completeness gap): **the built trace realizes the leaf's chains that have not
+  ended** under the realization: a path of deconstruction steps from the chain's start to its
+  end (`pathB`).  A chain that has ended, the leaf having the edge from its start to its end,
+  holds where the edges do (proved: `BuiltFromSolved.holdsB_chain_of_edge`).  The solved check's
+  condition on chains settles two more (`SolvedForm.chainSettled`): a chain that was unfolded,
+  an edge from its start into a step and the chain from that step on, which holds where that
+  edge goes into the `KD` premise of a step of a deconstruction rule (the one `deconKdAt?`
+  reads), as `chainStep` adds it, and the rest of the chain holds, an invariant of reached
+  contexts not proved yet; and a chain that starts at a message variable it waits at, which the
+  construction derives by the source cases' derivations, not along the chain, and which the
+  trace need not follow.  No model is known where it fails.  Discharged by that invariant and
+  an induction along the unfoldings, and, for a chain that waits, a proof that the derivations
+  follow it, or a realization of a chain that does not read the trace's path. -/
+  chainsOpen : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → Constraint.edge s k t i ∉ l.ctx →
       (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true
 
 /-- **The gap between a trace that realizes a solved leaf and an attack**: the witness
@@ -1265,6 +1271,45 @@ structure EvaluatorGap (registry : GRuleRegistry Sig) (refs : List (SourceRefine
   `enterSeed` builds. -/
   seedNegation : ∀ dt, registry.ValidTrace dt → CtxRealized registry dt ctx₀ →
     satisfiesB registry.theory (TraceEval.labelsOf dt) φ.neg = true
+
+/-- **An edge of a solved leaf holds on the built trace** under the realization, where some
+provider assignment names the providers of the leaf's edges (`ConstructionGaps.edgeProviders`):
+it goes forward (`BuiltFromSolved.edge_lt`), the realization names its provider
+(`BuiltFromSolved.providers`), and its two facts are one (`BuiltFromSolved.edge_facts`). -/
+theorem BuiltFromSolved.holdsB_edge {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
+    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
+      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
+        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
+    (hc : Constraint.edge s k t i ∈ l.ctx) :
+    (Constraint.edge s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
+  have hlt := hB.edge_lt hT hc
+  have hπ := (hB.providers hT hB.placed hedge).2 s k t i hc (hB.edge_placed hc).1
+    (hB.edge_placed hc).2
+  simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
+  exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT hB.placed hc⟩
+
+/-- **A chain of a solved leaf that has ended holds on the built trace**: the leaf has the edge
+from its start to its end, which holds (`BuiltFromSolved.holdsB_edge`), and a chain holds where
+the end's provider is its start (`pathB`). -/
+theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
+    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
+      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
+        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
+    (he : Constraint.edge s k t i ∈ l.ctx) :
+    (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
+  have h := hB.holdsB_edge hT hedge he
+  simp only [Constraint.holdsB] at h ⊢
+  simp only [pathB, h, Bool.true_or]
 
 /-- **The trace built from a solved leaf realizes the leaf** under the realization the
 construction records (`Witness.realizesB`): its steps, observed actions and sort conditions, and
@@ -1294,13 +1339,11 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
               (cons.formulasHold l w rz hB ψ hc hk fun a b e => heq ⟨a, b, e⟩)
         · exact hB.holdsB hT hB.placed hc (.inl hk) (fun _ _ => nofun)
             (fun _ _ => nofun)
-    | edge s k t i =>
-        have hlt := hB.edge_lt S.model.theory.1 hc
-        have hπ := (hB.providers S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB)).2
-          s k t i hc (hB.edge_placed hc).1 (hB.edge_placed hc).2
-        simp only [Constraint.holdsB, edgeB, Bool.and_eq_true, decide_eq_true_eq]
-        exact ⟨⟨hlt, hπ⟩, hB.edge_facts hT hB.placed hc⟩
-    | chain s k t i => exact cons.chains l w rz hB s k t i hc
+    | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
+    | chain s k t i =>
+        by_cases he : Constraint.edge s k t i ∈ l.ctx
+        · exact hB.holdsB_chain_of_edge hT (cons.edgeProviders l w rz hB) he
+        · exact cons.chainsOpen l w rz hB s k t i hc he
     | irreducible p => exact absurd hc (hinv.noNormalForm hv p)
     | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
     | factInState F s =>
