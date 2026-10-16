@@ -22,6 +22,11 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `Go
   So an instance the search's saturation finds is a move
   (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`), and so is a chase the search accepts
   (`FormulaMoves.acceptedMoves_ne_nil_of_chase`).
+* **A formula not opened has its opening** (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`):
+  a conjunction, a disjunction, or an existential of a time point over a conjunction of atoms
+  one of which mentions the bound slot, which the path has not opened: the opening is among the
+  chases, the checker accepts it on a formula of the leaf, and its case adds a part the leaf
+  lacks, or an atom at the supply's next slot, new to a context the supply bounds.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -588,6 +593,263 @@ theorem acceptedMoves_ne_nil_of_saturation {registry : GRuleRegistry Sig}
   have hc := checkReductionFrom_isSome_of_saturationMove? (refs := refs) hs
   obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
   simp [prunedCases, hcs] at hnone
+
+/-! ## A formula not opened -/
+
+/-- **The check reports a formula not opened only at one of the formulas it reads**, which the
+context does not open (`openedIn`, with the slots of the context). -/
+theorem formulaFailure_unopened {registry : GRuleRegistry Sig} {lemmas : List (NNFFormula Sig)}
+    {ctx : Ctx Sig} {next : Supply} {φ : NNFFormula Sig}
+    (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.unopened φ)))) :
+    Constraint.formula φ ∈ ctx ∧
+      openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ = false := by
+  unfold formulaFailure at h
+  obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
+  cases hfe
+  rcases orElse_some hf with h1 | h2
+  · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some h1
+    cases c with
+    | formula ψ =>
+        simp only at hcv
+        split at hcv
+        · cases hcv
+        · rename_i hop
+          cases hcv
+          exact ⟨mem_of_mem_own hc, by simpa using hop⟩
+    | _ => cases hcv
+  · rcases orElse_some h2 with h2 | h3
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h2
+      cases c with
+      | formula ψ =>
+          simp only at hcv
+          repeat' split at hcv
+          all_goals cases hcv
+      | _ => cases hcv
+    · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp h3; cases h'
+
+/-- **The formulas whose opening the search takes with progress wherever the leaf has not opened
+them**: a conjunction, a disjunction, and an existential of a time point whose body is a
+conjunction of atoms one of which mentions the bound slot (`∃#i. A@#i`, or `∃#j. B@#j ∧ #j < #i`):
+the opening's case adds the parts the leaf lacks, or an atom at a new slot.  Of the others, an
+existential of a message and an existential of a time point over another body are opened by a
+substitution the checker asks to be capture-free, and their instance can be one the context has,
+where the bound variable does not occur in the body. -/
+def opensWithProgress : NNFFormula Sig → Bool
+  | .and _ _ | .or _ _ => true
+  | .exT i body =>
+      match conjSignedAtoms body with
+      | some atoms => atoms.any fun sa => (NNFFormula.atom sa.1 sa.2).timeMetas.contains i
+      | none => false
+  | _ => false
+
+private theorem isNode_of_mem_readCtx' {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ readCtx ctx) :
+    c.isNode = false := by
+  simp only [readCtx, Ctx.expand] at hc
+  split at hc
+  · obtain ⟨d, -, hd⟩ := List.mem_flatMap.mp hc
+    cases d with
+    | node s n =>
+        simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append,
+          List.mem_flatMap, List.mem_map] at hd
+        rcases hd with rfl | ⟨F, -, hF⟩ | ⟨F, -, rfl⟩
+        · rfl
+        · cases F <;> simp only [Node.recordPremise, List.mem_cons, List.not_mem_nil,
+            or_false] at hF <;> rcases hF with rfl | rfl <;> rfl
+        · rfl
+    | edge s k t l =>
+        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
+        rcases hd with rfl | rfl <;> rfl
+    | chain s k t l =>
+        simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
+        rcases hd with rfl | rfl <;> rfl
+    | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+    | conclusionAt _ _ | irreducible _ =>
+        rw [List.mem_singleton.mp hd]; rfl
+  · rename_i hn
+    cases hcn : c.isNode
+    · rfl
+    · exact absurd (List.any_eq_true.mpr ⟨c, hc, hcn⟩) hn
+
+private theorem readCtx_readCtx' (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
+  Ctx.expand_eq_self fun _ hc => isNode_of_mem_readCtx' hc
+
+/-- A move `formulaMove?` proposes for a formula of the context's expansion is a formula move. -/
+theorem mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {φ : NNFFormula Sig}
+    {r : Reduction Sig} (h : Constraint.formula φ ∈ readCtx ctx)
+    (hr : formulaMove? (readCtx ctx) memo φ = some (some r)) : r ∈ formulaMoves ctx memo := by
+  unfold formulaMoves
+  exact List.mem_filterMap.mpr ⟨φ, List.mem_filterMap.mpr ⟨_, h, rfl⟩, by simp [hr]⟩
+
+/-- **A formula move is a chase**: the formula moves come among the chases, those `deferSplit`
+puts last included. -/
+theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig} (h : r ∈ formulaMoves ctx memo) :
+    r ∈ chaseMoves registry refs D ctx memo next := by
+  unfold chaseMoves
+  generalize kuDiscipline registry ctx _ = kd
+  obtain ⟨origins, freshKU, kuOrigins⟩ := kd
+  dsimp only
+  generalize List.partition (memo.derivedTarget ctx) _ = dg
+  obtain ⟨derivedMoves, goalMoves⟩ := dg
+  dsimp only
+  simp only [List.partition_eq_filter_filter, List.mem_append, List.mem_filter]
+  cases hd : deferSplit registry next ctx memo r
+  · exact .inl (.inl (.inl (.inl (.inr ⟨h, by simp [hd]⟩))))
+  · exact .inr ⟨h, rfl⟩
+
+/-- A case that adds a constraint other than a node the expansion lacks progresses. -/
+theorem progresses_case {ctx rc : Ctx Sig} {next : Supply} {X : Ctx Sig} {k : Constraint Sig}
+    (hk : k ∈ X) (hn : k.isNode = false) (hnot : k ∉ rc) :
+    progresses ctx [next.case X ctx] rc = true := by
+  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
+    List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+  exact ⟨k, hk, by simp [hn, hnot]⟩
+
+/-- Cases each of which progresses progress, whichever of them the pruning keeps. -/
+theorem progresses_filter {ctx rc : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : ∀ c ∈ cases, progresses ctx [c] rc = true) (p : Supply × Ctx Sig → Bool) :
+    cases.filter p = [] ∨ progresses ctx (cases.filter p) rc = true := by
+  cases hf : cases.filter p with
+  | nil => exact .inl rfl
+  | cons c cs =>
+      right
+      have hc : c ∈ cases := List.mem_of_mem_filter (hf ▸ List.mem_cons_self)
+      have := h c hc
+      simp only [progresses, List.any_cons, List.any_nil, Bool.or_false] at this ⊢
+      rw [this, Bool.true_or]
+
+/-- **The search accepts a move the checker accepts with progress in every case.** -/
+theorem searchAccept_of_progress {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (hr : ∀ s A, r ≠ .solveAction s A) (hc : checkReductionFrom registry refs next ctx r = some cases)
+    (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
+    (searchAccept registry refs D next ctx r).isSome = true :=
+  searchAccept_isSome (cases := cases.filter fun br => !prunedCase registry br.2)
+    (prunedCasesR_of_prunedCases hr (by simp [prunedCases, hc])) (progresses_filter hp _)
+
+/-- A constraint at the supply's next slot is none of a context's expansion the supply bounds. -/
+theorem not_mem_readCtx_of_slot {next : Supply} {ctx : Ctx Sig} (hb : next.Bounds ctx)
+    {k : Constraint Sig} (hk : (⟨next.slot⟩ : TimeMetaId) ∈ k.timeMetas) : k ∉ readCtx ctx :=
+  fun hm => Nat.lt_irrefl _ (hb.slot_lt_expand hm hk)
+
+/-- An atom that mentions the bound slot mentions the slot it is renamed to. -/
+theorem mem_timeMetas_renameSlot {b : Bool} {a : FormulaAtom Sig} {i p : TimeMetaId}
+    (h : i ∈ (NNFFormula.atom b a).timeMetas) :
+    p ∈ (NNFFormula.atom b (a.renameSlot i p)).timeMetas := by
+  cases b <;> cases a <;>
+    simp only [NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+      TraceFormula.timeMetas, FormulaAtom.renameSlot, List.mem_cons, List.not_mem_nil,
+      or_false] at h ⊢ <;>
+    (rcases h with rfl | rfl <;> simp)
+
+/-- **A formula the leaf has not opened, and the path has not, whose opening progresses, has a
+move**: its opening (`formulaMove?`), among the chases, which the checker accepts on a formula
+of the leaf and whose case adds a part the leaf lacks, or an atom at the supply's next slot, new
+to a context the supply bounds. -/
+theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hb : l.next.Bounds l.ctx)
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
+    (hm : l.memo.opened.contains φ = false) (hp : opensWithProgress φ = true) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  obtain ⟨hmem, hop⟩ := formulaFailure_unopened (leafFailure_eq_formula hf)
+  have hin : Constraint.formula φ ∈ l.ctx := by
+    rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
+    · exact h
+    · simp [opensWithProgress] at hp
+  have hcontains : l.ctx.contains (Constraint.formula φ) = true := List.contains_iff_mem.mpr hin
+  -- the move, the chase it is, and that the search accepts it
+  suffices ∃ r, formulaMove? (readCtx l.ctx) l.memo φ = some (some r) ∧
+      (∀ s A, r ≠ .solveAction s A) ∧ r.dataConstructorOnly = true ∧
+      (searchAccept registry refs D l.next l.ctx r).isSome = true by
+    obtain ⟨r, hr, hsa, hd, ha⟩ := this
+    exact acceptedMoves_ne_nil_of_chase
+      (mem_chaseMoves_of_mem_formulaMoves (mem_formulaMoves hmem hr)) hd ha
+  have hnew : ∀ {k : Constraint Sig}, (⟨l.next.slot⟩ : TimeMetaId) ∈ k.timeMetas →
+      k ∉ readCtx l.ctx := fun hk => not_mem_readCtx_of_slot hb hk
+  have hm' : φ ∉ l.memo.opened := by simpa using hm
+  cases φ with
+  | and a b =>
+      refine ⟨.decomposeFormula (.and a b), by simp [formulaMove?, hm'], fun _ _ => nofun, rfl, ?_⟩
+      have hc : checkReductionFrom registry refs l.next l.ctx (.decomposeFormula (.and a b)) =
+          some [l.next.case [.formula a, .formula b] l.ctx] := by
+        simp [checkReductionFrom, checkDecomposeFormula, hin]
+      refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+      rw [List.mem_singleton.mp hc']
+      simp only [openedIn, Bool.and_eq_false_iff] at hop
+      rcases hop with ha | hb'
+      · exact progresses_case (k := .formula a) (by simp) rfl (by simpa using ha)
+      · exact progresses_case (k := .formula b) (by simp) rfl (by simpa using hb')
+  | or a b =>
+      refine ⟨.decomposeFormula (.or a b), by simp [formulaMove?, hm'], fun _ _ => nofun, rfl, ?_⟩
+      have hc : checkReductionFrom registry refs l.next l.ctx (.decomposeFormula (.or a b)) =
+          some [l.next.case [.formula a] l.ctx, l.next.case [.formula b] l.ctx] := by
+        simp [checkReductionFrom, checkDecomposeFormula, hin]
+      refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+      simp only [openedIn, Bool.or_eq_false_iff] at hop
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
+      rcases hc' with rfl | rfl
+      · exact progresses_case (k := .formula a) (by simp) rfl (by simpa using hop.1)
+      · exact progresses_case (k := .formula b) (by simp) rfl (by simpa using hop.2)
+  | exT i body =>
+      obtain ⟨atoms, hatoms, hany⟩ : ∃ atoms, conjSignedAtoms body = some atoms ∧
+          (atoms.any fun sa => (NNFFormula.atom sa.1 sa.2).timeMetas.contains i) = true := by
+        cases h : conjSignedAtoms body <;> simp_all [opensWithProgress]
+      by_cases hact : ∃ A, body = .atom true (.action A i)
+      · obtain ⟨A, rfl⟩ := hact
+        -- the context observes `A` nowhere: an observation would open the existential
+        have hobs : ∀ A' s, Constraint.formula (.atom true (.action A' s)) ∈ readCtx l.ctx →
+            A' ≠ A := by
+          rintro A' s hc rfl
+          have hs : s ∈ ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups :=
+            List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨_, hc, by
+              simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+                FormulaAtom.toTrace, TraceFormula.timeMetas]⟩)
+          simp only [openedIn, conjSignedAtoms, FormulaAtom.renameSlot, ite_true,
+            List.all_cons, List.all_nil, Bool.and_true, List.any_eq_false] at hop
+          exact hop s hs (List.contains_iff_mem.mpr hc)
+        refine ⟨.openExistsAction (.exT i (.atom true (.action A i))), ?_, fun _ _ => nofun, rfl,
+          ?_⟩
+        · simp only [formulaMove?, readCtx_readCtx']
+          simp only [ite_true, Option.some.injEq, ite_eq_right_iff, reduceCtorEq, imp_false,
+            Bool.or_eq_true, not_or, List.contains_iff_mem, List.any_eq_true, not_exists,
+            not_and, Bool.not_eq_true]
+          refine ⟨hm', fun c hc => ?_⟩
+          split
+          · rename_i A' s
+            simpa using hobs A' s hc
+          · rfl
+        · have hc : checkReductionFrom registry refs l.next l.ctx
+              (.openExistsAction (.exT i (.atom true (.action A i)))) =
+              some [l.next.case [Constraint.observed A ⟨l.next.slot⟩] l.ctx] := by
+            simp [checkReductionFrom, checkOpenExistsAction, hin]
+          refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+          rw [List.mem_singleton.mp hc']
+          exact progresses_case (List.mem_singleton_self _) rfl (hnew (by
+            simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
+              NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]))
+      · refine ⟨.openExistsFormula (.exT i body), ?_, fun _ _ => nofun, rfl, ?_⟩
+        · cases body
+          case atom b a =>
+            cases b <;> cases a
+            case true.action A j =>
+              have hj : ¬ j = i := fun h => hact ⟨A, by rw [h]⟩
+              simp [formulaMove?, hm', hj]
+            all_goals simp [formulaMove?, hm']
+          all_goals simp [formulaMove?, hm']
+        · have hc : checkReductionFrom registry refs l.next l.ctx (.openExistsFormula (.exT i body)) =
+              some [l.next.case (atoms.map fun sa =>
+                Constraint.formula (.atom sa.1 (sa.2.renameSlot i ⟨l.next.slot⟩))) l.ctx] := by
+            simp [checkReductionFrom, checkOpenExistsFormula, hin, hatoms]
+          refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+          rw [List.mem_singleton.mp hc']
+          obtain ⟨sa, hsa, hi⟩ := List.any_eq_true.mp hany
+          exact progresses_case (List.mem_map_of_mem hsa) rfl
+            (hnew (mem_timeMetas_renameSlot (List.contains_iff_mem.mp hi)))
+  | _ => simp [opensWithProgress] at hp
 
 end FormulaMoves
 

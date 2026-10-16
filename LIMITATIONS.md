@@ -2608,7 +2608,7 @@ stuck there.
 | `inexact` | never: every case the certificate records is an exact source's |
 | `openChainAt` | a move: the chain's next step |
 | `falsum` | never: `⊥` has no move and no closer |
-| `unopened` | a move: the formula's opening |
+| `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |
 | `unsplit` | a move: the eager split |
 | `unmerged` | a move: the eager merge |

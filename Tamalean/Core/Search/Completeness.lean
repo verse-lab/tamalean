@@ -1401,15 +1401,30 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   it.  Discharged by a closer for `⊥`. -/
   falsum : ∀ l, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.formula (.unopened .ff))))
-  /-- TODO (completeness gap): **a conjunction, a disjunction or an existential not opened has a
-  move**: `decomposeFormula`, `openExistsAction`, `openExistsFormula` or `openExistsMsg`
-  (`formulaMoves`, among the chases; `deferSplit` only reorders), which the checker accepts when
-  the formula is in the context; `openExistsMsg` is refused where its substitution would be
-  captured, believed never on a search leaf.  No model is known where it fails.  Discharged by
-  the moves' acceptance with progress. -/
+  /-- TODO (completeness gap): **a formula not opened has a move, where the path's bookkeeping
+  records it as opened, or its opening may not progress**.  A conjunction, a disjunction, or an
+  existential of a time point over a conjunction of atoms one of which mentions the bound slot
+  (`FormulaMoves.opensWithProgress`), which the path has not opened, has its opening
+  (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`).  What is left:
+  * a formula the path's bookkeeping records as opened (`Memo.opened`), whose opening the search
+    then withholds (`formulaMove?`), though the leaf has not opened it.  The cases of every
+    reduction keep the context's constraints but those of a substitution, a rewriting, a
+    solution in a group and the variants of a definition or a sort condition, which the search
+    takes in the scope only from the tiers of their own (`substitutionMove?`, off without eager
+    substitution, `normalizationMove?`, after one of them); and an opening whose instance the
+    check does not read (below);
+  * an existential of a message, or of a time point over another body: the checker refuses to
+    open it where the substitution would be captured, by a binder inside it of the supply's next
+    name, and its instance is one the context may have where the bound variable does not occur
+    in the body; the check reads an existential of a message as opened only at a metavariable
+    below the context's ceiling, of which a context without metavariables has none.
+  No model is known where it fails.  Discharged by an invariant of the search's paths (a formula
+  the bookkeeping records as opened is opened at the leaf), and a proof that a reached context's
+  binders occur in their bodies and are below its supply. -/
   unopened : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))) →
-    φ ≠ .ff → HasMove registry refs D l
+    φ ≠ .ff → (l.memo.opened.contains φ = true ∨ FormulaMoves.opensWithProgress φ = false) →
+    HasMove registry refs D l
   /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
   search's saturation finds none**.  Where the search's saturation finds an instance on the leaf
   (`saturationMove?`, with the path's bookkeeping and `reuseChainBound`), the search takes it
@@ -1558,7 +1573,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               by_cases hφ : φ = .ff
               · subst hφ
                 exact absurd hf (goal.falsum l ho)
-              · exact goal.unopened l φ ho hf hφ
+              · cases hm : l.memo.opened.contains φ
+                · cases hp : FormulaMoves.opensWithProgress φ
+                  · exact goal.unopened l φ ho hf hφ (.inr hp)
+                  · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hm hp
+                · exact goal.unopened l φ ho hf hφ (.inl hm)
           | uninstantiated r =>
               cases hs : saturationMove? registry l.ctx l.memo (next := l.next) with
               | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
