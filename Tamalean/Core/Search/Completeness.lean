@@ -91,9 +91,13 @@ that each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
-expansion, which is the construction on the leaf.  That every leaf the search reaches is a
-context the checker reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the
-invariant covers it.  And, in `Driver.lean`, that the leaves the search fails with are leaves of
+expansion, which is the construction on the leaf.  That the trace it builds meets the built-in
+criteria, from any leaf (`SolvedForm.nonRedundantB_of_buildRealized`, in `SolvedForm.lean`): the
+construction keeps them by design, where a step would break them it reuses the step that
+concluded the fact, puts a `coerce` in its place or leaves it out (`SolvedForm.admission`), an
+invariant its state carries with its proof (`SolvedForm.Built.Sound`).  That every leaf the
+search reaches is a context the checker reaches (`SearchReachable.reached`, in
+`ReachedSound.lean`), so that the invariant covers it.  And, in `Driver.lean`, that the leaves the search fails with are leaves of
 `SearchReachable`, at which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
@@ -172,7 +176,7 @@ theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData S
     (ctx : Ctx Sig) (cert : Certificate Sig) :
     constructFrom registry D (readCtx ctx) (cert.withNodes ctx) =
       constructFrom registry D ctx cert := by
-  simp only [constructFrom, Certificate.withNodes_readCtx, readCtx_readCtx]
+  simp only [constructFrom, constructSound, Certificate.withNodes_readCtx, readCtx_readCtx]
 
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
 trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
@@ -637,8 +641,10 @@ def BuiltFromSolved (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀`
 with the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds
-from a solved leaf, on that trace: the checks `Builtin.realized_of_realizesB` composes, and the
-realization's split by the kind of constraint.  Each is a gap, to be proved and removed. -/
+from a solved leaf, on that trace: the checks `Builtin.realized_of_realizesB` composes but the
+built-in criteria, which the construction keeps by design, from any leaf
+(`SolvedForm.nonRedundantB_of_buildRealized`), and the realization's split by the kind of
+constraint.  Each is a gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the built trace replays** (`Witness.replayD`).  The
@@ -654,19 +660,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   model is known where it fails.  Discharged by an invariant of the construction. -/
   freshUnique : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     freshUniqueB (labelsD registry w) = true
-  /-- TODO (completeness gap): **the built-in criteria keep the built trace**
-  (`Witness.nonRedundantB`).  The solved check's conditions on pairing, the merges and
-  deconstruction before construction are about the leaf's constraints, among them the steps
-  the source cases record of their derivations (`StepRecordingSources`, in the scope): the `KD`
-  an extraction's steps conclude and the node of a construction.  A lift's steps (a pair's
-  projections) are not recorded: which it takes depends on the instance.  No model is known
-  where it fails (MinimalPSK's nonce secrecy without its escape and the negation of
-  `executable` did while a case recorded its derivation as state facts only, so that the
-  attacker decrypted the initiator's message and built it again for the responder:
-  `Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a construction that keeps the
-  criteria by design: it reuses, coerces, leaves out or refuses a step they do not keep. -/
-  nonRedundant : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    nonRedundantB registry D w = true
   /-- TODO (completeness gap): **the realization's providers are a provider assignment of the
   built trace** (`providersB`).  The construction picks them greedily (`SolvedForm.providersD`),
   the leaf's edges first.  No model is known where it fails.  Discharged by a proof that the
@@ -738,7 +731,8 @@ that realizes the leaf (`Builtin.realized_of_realizesB`).
 Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gaps of the construction (`ConstructionGaps`) and of the evaluator
 (`EvaluatorGap`); that the construction runs on a solved leaf is proved
-(`SolvedForm.built_of_leafFailure`). -/
+(`SolvedForm.built_of_leafFailure`), and so is that its trace meets the built-in criteria
+(`SolvedForm.nonRedundantB_of_buildRealized`). -/
 theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -761,7 +755,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hc := S.model.criteria
   have hreplay := cons.replays l w rz hB
   have hfresh := cons.freshUnique l w rz hB
-  have hn := cons.nonRedundant l w rz hB
+  have hn : nonRedundantB registry D w = true := nonRedundantB_of_buildRealized hbr
   have hreal : realizesB registry w rz.tv rz.iv rz.π l.ctx = true :=
     List.all_eq_true.mpr fun c hc => by
       cases c with
