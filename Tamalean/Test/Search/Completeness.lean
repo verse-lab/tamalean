@@ -274,6 +274,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances'
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK

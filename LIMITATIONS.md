@@ -2552,13 +2552,15 @@ normal-form condition without a table of variants, `Reached.noNormalForm`).
 Two instances of one rule at one class of slots whose parameters the check
 does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
-`Tamalean/Core/Search/GraphProgress.lean`). No model in the scope is known
-where any of them fails.
+`Tamalean/Core/Search/GraphProgress.lean`); under the open comparison
+(`GTheory.openSubst`), a negated equation the check finds `equated` is proved
+closed by `openContra` (`leafFailure_ne_disequation`). The rows below say
+what is left. No model in the scope is known where any of them fails.
 
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move: the decomposition on the substituted sides |
-| `disequation` | closed by `openContra` |
+| `disequation` | never, under a carrier without the open comparison: no closer reads a negated equation after the definitions |
 | `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never: a fact at a step's slot is one of its node's, or a copy of one along an equation |

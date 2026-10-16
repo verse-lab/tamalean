@@ -119,7 +119,9 @@ sorts, classes and instances, the steps' instances and observed actions relate t
 patterns to that step's values.  That every leaf the search reaches is a context the checker
 reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the invariant covers it.
 In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
-at one class whose parameters are not `equated` have a move, the eager `nodeEq`.
+at one class whose parameters are not `equated` have a move, the eager `nodeEq`; and, under the
+open comparison, a negated equation whose sides the check finds `equated` is closed by
+`openContra`.
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1238,13 +1240,17 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a negated equation whose sides are equal after the definitions
-  is closed** by `openContra`, which compares them as the check does (`equated`), where the
-  carrier has the open comparison (`GTheory.openSubst`).  No model is known where it fails.  Discharged by a proof that the two read the same
-  definitions. -/
-  disequation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.equations (.disequation a b))) →
-    openContra registry (readCtx l.ctx) = true
+  /-- TODO (completeness gap): **no open leaf has a negated equation whose sides are equal after
+  the definitions, under a carrier without the open comparison** (`GTheory.openSubst`).  Under
+  the gate `openContra` closes it, comparing the sides after the definitions the check reads
+  (proved: `SolvedForm.leafFailure_ne_disequation`).  Without it no closer reads a negated
+  equation after the definitions (the syntactic one needs the equation itself in the leaf), and
+  no move answers it.  No model in the scope is known to reach it: every carrier the frontend
+  builds has the gate, its equations being fresh-free.  Discharged by the gate as a condition of
+  the scope's carrier, or by a closer of sides that are one term after the definitions. -/
+  disequation : registry.theory.openSubst = false →
+    ∀ l a b, OpenReachable registry refs D ctx₀ l →
+      leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.disequation a b)))
   /-- TODO (completeness gap): **a sort condition whose term is not of its sort is closed**: by
   `sortedClash` (an application at an argument-wise head is no name) or `sortConflict` (a
   variable sorted both fresh and public, a closed term sorted as the other kind of name); the
@@ -1462,7 +1468,9 @@ The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), gro
 each case is a gap of the group's structure, read at a leaf at which the invariant holds
 (`OpenReachable`, from the scope).  A failure a closer answers contradicts the leaf being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
-(`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`), and their gap is removed.
+(`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); under the open comparison, a negated
+equation the check finds `equated` is closed (`SolvedForm.leafFailure_ne_disequation`).  The
+first gap is removed; the second is narrowed to what is left.
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
@@ -1487,7 +1495,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | equations f =>
       cases f with
       | equation a b => exact eqs.equation l a b ho hf
-      | disequation a b => exact closed (leafCloses_of_openContra (eqs.disequation l a b ho hf))
+      | disequation a b =>
+          cases hgate : registry.theory.openSubst
+          · exact absurd hf (eqs.disequation hgate l a b ho)
+          · exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) hgate a b)
       | sort c => exact closed (eqs.sort l c ho hf)
       | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>

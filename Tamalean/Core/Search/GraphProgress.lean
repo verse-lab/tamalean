@@ -18,6 +18,9 @@ the earlier ones passed.
   equation of the two patterns, which the leaf does not have (the condition on equations, which
   the leaf passed, would find it `equated`), so the search takes it, or an earlier collision move;
   none of these supplies data that `acceptedMoves` filters out.
+* **A negated equation whose sides the check finds `equated`** is closed by `openContra`, which
+  compares them after the same definitions, where the carrier has the open comparison
+  (`leafFailure_ne_disequation`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -811,5 +814,83 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
         (by rw [readCtx_idem]; exact hcls.symm)
       exact acceptedMoves_ne_nil_of_nodes hopen heq hpair (hnp (Ne.symm hst) hNb hNa) hRab.symm
         hxb' hne'
+
+/-! ## A negated equation whose sides are equated -/
+
+/-- A negated equation is reported by the condition on equations only. -/
+theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {a b : Sig.GTermPattern}
+    (h : firstFailure registry D lemmas ctx cert next = some (.equations (.disequation a b))) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+      some (.equations (.disequation a b)) := by
+  rcases firstFailure_eq_some h with h | ⟨-, h | ⟨-, h | ⟨-, h | ⟨-, h | ⟨-, h | h⟩⟩⟩⟩⟩
+  · exact h
+  · rcases classFailure_eq_some h with ⟨_, _, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
+  · obtain ⟨_, _, h⟩ := layoutFailure_eq_some h; cases h
+  · rcases instanceFailure_eq_some h with ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+  · obtain ⟨_, h⟩ := supplyFailure_eq_some h; cases h
+  · obtain ⟨_, h⟩ := actionFailure_eq_some h; cases h
+  · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
+
+/-- The sides of an equation `equated` reads as one are equal open terms after the definitions. -/
+theorem openEq_of_equated {registry : GRuleRegistry Sig}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {k : Nat} {a b : Sig.GTermPattern}
+    (h : equated registry defs k a b = true) :
+    openEq registry.theory (resolveN defs k a) (resolveN defs k b) = true := by
+  unfold equated at h
+  simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
+  rcases h with h | ⟨-, h⟩
+  · rw [h]
+    simp [openEq]
+  · exact h
+
+/-- **A negated equation whose sides the check finds `equated` is closed by `openContra`**, which
+compares them after the same definitions, where the carrier has the open comparison. -/
+theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {a b : Sig.GTermPattern}
+    (h : equationFailure registry (View.of registry ctx cert) ctx =
+      some (.equations (.disequation a b)))
+    (hgate : registry.theory.openSubst = true) : openContra registry ctx = true := by
+  unfold equationFailure at h
+  obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
+  cases hgf
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  split at hcf
+  · split at hcf <;> cases hcf
+  · rename_i l r
+    split at hcf
+    · rename_i heq
+      cases hcf
+      have hneq : (a, b) ∈ negEqs ctx := List.mem_filterMap.mpr ⟨_, hc, rfl⟩
+      unfold openContra
+      simp only [openCandidates, hgate, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
+        Bool.not_eq_true', List.isEmpty_eq_false_iff]
+      refine ⟨.inr (List.ne_nil_of_mem hneq), ?_⟩
+      unfold openContraWith
+      simp only [Bool.or_eq_true, List.any_eq_true]
+      exact .inr ⟨(a, b), hneq, openEq_of_equated heq⟩
+    · cases hcf
+  · split at hcf <;> cases hcf
+  · dsimp only at hcf
+    split at hcf <;> cases hcf
+  · cases hcf
+
+/-- **No open leaf has a negated equation whose sides the check finds `equated`**, where the
+carrier has the open comparison: `openContra`, which the leaf test runs on the expansion, closes
+it (`openContra_of_disequation`). -/
+theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} (hopen : leafCloses registry l.ctx = false)
+    (hgate : registry.theory.openSubst = true) (a b : Sig.GTermPattern) :
+    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.disequation a b))) := by
+  intro hf
+  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+  have ho := openContra_of_disequation (equationFailure_of_disequation hff) hgate
+  have : leafCloses registry l.ctx = true := by
+    unfold leafCloses
+    simp [ho]
+  rw [hopen] at this
+  cases this
 
 end Tamalean.Core.Refutation.SolvedForm
