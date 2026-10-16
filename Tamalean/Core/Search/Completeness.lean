@@ -1316,11 +1316,13 @@ theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
   simp only [pathB, h, Bool.true_or]
 
 /-- **The trace built from a solved leaf realizes the leaf** under the realization the
-construction records (`Witness.realizesB`): its steps, observed actions and sort conditions, and
-the facts of its edges, are proved (`BuiltFromSolved.holdsB`, `BuiltFromSolved.edge_facts`), and
-so is that its formulas are found true where they hold (`BuiltFromSolved.formulas`); the rest are
-the gaps of the construction (`ConstructionGaps`), and the leaf has no loose step and no
-normal-form condition (`Invariant`).  On a model and a seed of the scope, whatever the
+construction records (`Witness.realizesB`): its steps, observed actions, facts in a state and
+sort conditions are proved (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`), so are its
+edges and the chains that have ended where some assignment names the edges' providers
+(`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain_of_edge`), and that its formulas
+are found true where they hold (`BuiltFromSolved.formulas`); the rest are the gaps of the
+construction (`ConstructionGaps`), and the leaf has no loose step and no normal-form condition
+(`Invariant`).  On a model and a seed of the scope, whatever the
 criteria. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
