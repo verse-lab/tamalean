@@ -153,10 +153,46 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axio
 #print axioms leafFailure_ne_reducible
 
 /--
+info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.edgesUnified
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.actionsUnified' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.actionsUnified
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.invariant
+
+/--
 info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TableScope.reached
+
+/--
+info: 'Tamalean.Core.Refutation.Search.eval_resolveN_of_unifies' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms eval_resolveN_of_unifies
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
 
 /-! ## MinimalPSK is in the scope -/
 
@@ -322,10 +358,6 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
   let marked ← fields.filterM fun f => do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
-
-/-- info: (2, 2) -/
-#guard_msgs in
-#eval markedFields ``OpenConjuncts
 
 /-- info: (7, 7) -/
 #guard_msgs in

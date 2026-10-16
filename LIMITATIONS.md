@@ -2440,13 +2440,28 @@ alike); every universal is guarded by actions other than `KU` and `Fresh`, or
 states an adjacency (`Reached.guardedUniversals`: the instances, openings and
 substitutions of formulas are all capture-checked and keep what the check reads
 of a universal, a rewriting keeps the metavariables of a pattern in a context
-without destructors, and the slot `kuFact` binds is new). The others are
-hypotheses (`OpenConjuncts`):
-
-| Hypothesis | The conjunct | Where it fails today |
-|---|---|---|
-| `actionsObserved` | every node's actions are observed at its class, equal modulo the theory | no model known; not syntactic: `kdBeforeKu` adds a `coerce` node whose `KU` action equals the logged one only after the context's definitions (a branch the search takes), and preservation needs a theory of the resolution after definitions (`resolveN`: its fixed point within its fuel, refinement by added definitions, substitution), which the library lacks |
-| `edgesJoin` | every edge joins two facts equal modulo the theory | false as stated, also on contexts no closer closes: where the context defines `?x` as `f(?w)`, `solvePremise` at a premise `F(?x)` by a rule concluding `F(f(z))` records `f(?z') = ?x`, which the definitions do not take, and joins `F(f(?z'))` with `F(f(?w))`; the context is consistent and the search's next move decomposes the equation. To restate for leaves whose equations are equal after the definitions, with the theory of `resolveN` above |
+without destructors, and the slot `kuFact` binds is new); every edge joins two
+facts, and every node's action is observed at the node's slot as an action,
+that every solution of the context's equations makes one (`Reached.edgesUnified`,
+`Reached.actionsUnified`). The last two are stated over the solutions of the
+equations, and not after the context's definitions: those change as the context
+grows, and an edge's two facts need not be equal after them on a context no
+closer closes (where the context defines `?x` as `f(?w)`, `solvePremise` at a
+premise `F(?x)` by a rule concluding `F(f(z))` records `f(?z') = ?x`, which the
+definitions do not take, and joins `F(f(?z'))` with `F(f(?w))`, until the
+search decomposes the equation). Every solution solves `f(?z') = ?x` and
+`?x = f(?w)`, so it makes the two facts one; a solution does not see the
+context's definitions, whatever they are; and at a leaf that passes the solved
+check's condition on equations, the resolution by the definitions is a solution,
+so that the two facts of every edge, and every action and its observation, have
+one value after the definitions, as the construction reads them
+(`SolvedForm.edgesJoin_of_edgesUnified`,
+`SolvedForm.actionsObserved_of_actionsUnified`). Values are compared, not
+patterns: the concrete `h(a)` and the application of `h` to the concrete `a` are
+one value, which a rewriting into a term of the same value turns one into the
+other. Every conjunct is proved, at every context the checker reaches
+(`Reached.invariant`), and at the leaves of a source table of the scope, which
+are such contexts.
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
