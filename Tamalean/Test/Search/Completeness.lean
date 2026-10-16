@@ -433,6 +433,14 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providers' depends on axi
 #print axioms BuiltFromSolved.providers
 
 /--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.holdsB_chain_of_edge
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
