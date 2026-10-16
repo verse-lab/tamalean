@@ -2593,7 +2593,6 @@ say what is left. No model in the scope is known where any of them fails.
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move: the decomposition on the substituted sides |
-| `disequation` | never: `openContra` closes it under every carrier (`leafFailure_ne_disequation`) |
 | `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |

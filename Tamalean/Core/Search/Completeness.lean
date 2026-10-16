@@ -1250,12 +1250,6 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **no open leaf has a negated equation whose sides are equal after
-  the definitions**.  `openContra` closes it, comparing the sides after the definitions the check
-  reads (proved: `SolvedForm.leafFailure_ne_disequation`), under every carrier, which has the open
-  comparison's law (`GTheory.freshSubstStable`).  Discharged by that theorem. -/
-  disequation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.disequation a b)))
   /-- TODO (completeness gap): **a sort condition whose term is not of its sort is closed**: by
   `sortedClash` (an application at an argument-wise head is no name) or `sortConflict` (a
   variable sorted both fresh and public, a closed term sorted as the other kind of name); the
@@ -1547,9 +1541,9 @@ Some cases are proved (`GraphProgress.lean`): two instances of one rule at one c
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
 or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; and a constraint the
 check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`).  The
-first gap is removed; the others are narrowed to what is left.  Others in `AttackerMoves.lean`: an
-open chain, an occurrence no step supplies, and a `KD`
-or a `KU` nothing explains have a move wherever the search does not withhold it
+first two gaps are removed; the others are narrowed to what is left.  Others in
+`AttackerMoves.lean`: an open chain, an occurrence no step supplies, and a `KD` or a `KU` nothing
+explains have a move wherever the search does not withhold it
 (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`, `…_of_unsupplied`, `…_of_unexplainedKD`,
 `…_of_unexplained`), and nothing else is reported unexplained
 (`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.
@@ -1577,7 +1571,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | equations f =>
       cases f with
       | equation a b => exact eqs.equation l a b ho hf
-      | disequation a b => exact absurd hf (eqs.disequation l a b ho)
+      | disequation a b =>
+          exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c => exact closed (eqs.sort l c ho hf)
       | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>
