@@ -2589,9 +2589,7 @@ and a constraint the check finds at no step's instance is proved to be one of
 the leaf itself, not of a node's record (`mem_of_notOfStep`). A fact solved only by a source case without a derivation is
 proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
 recovered from its path, whose explanations are cases of the model's sources,
-which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: the search takes every
-move it ranks, whose data apply no destructor (`acceptedMoves_eq_rankedMoves`),
-so that a move a tier proposes and the search accepts is a move; an undecided
+which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: an undecided
 negated ordering has its split (`acceptedMoves_ne_nil_of_notBefore`), and an
 action at a slot whose class has no step its origin where the data has no
 source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), in

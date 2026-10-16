@@ -39,6 +39,7 @@ A context's expansion has its definitions (`ctxDefs_expand`).
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open AttackerMoves FormulaMoves
 
 variable {Sig : GProtocolSignature}
 
@@ -84,19 +85,6 @@ theorem resolveN_func_map (defs : List (TermMetaId × Sig.GTermPattern))
 
 /-! ## Comparing open terms does not depend on the offset of the encoding -/
 
-/-- **Encoding a pattern is evaluating it** under the valuation that gives `?i` the fresh name
-`~(off + i)`. -/
-theorem eval_encodingNames (off : Nat) :
-    ∀ p : Sig.GTermPattern, p.eval (fun m => .fresh (off + m.val)) = p.encodeMetas off := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id => simp [GTermPattern.encodeMetas]
-  | concrete t => simp [GTermPattern.encodeMetas]
-  | func f args ih =>
-      simp only [GTermPattern.eval_func, GTermPattern.encodeMetas_func]
-      congr 1
-      exact List.map_congr_left ih
-
 /-- **Two patterns whose encodings at an offset above their fresh names have one normal form
 have one at every valuation**, under the open-comparison law: putting the valuation in for the
 encoding's names keeps the two normal forms equal.  `openEq_sound` is this at the offset `openEq`
@@ -123,11 +111,11 @@ theorem openEq_iff_offset (T : GTheory Sig) {p q : Sig.GTermPattern} {off : Nat}
   · intro h
     have := normEval_of_normEncode T (Nat.le_max_left _ _) (Nat.le_max_right _ _) h
       fun m => .fresh (off + m.val)
-    rwa [eval_encodingNames, eval_encodingNames] at this
+    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
   · intro h
     have := normEval_of_normEncode T hp hq h
       fun m => .fresh (max p.freshCeil q.freshCeil + m.val)
-    rwa [eval_encodingNames, eval_encodingNames] at this
+    rwa [← SolvedForm.encodeMetas_eq_eval, ← SolvedForm.encodeMetas_eq_eval] at this
 
 /-! ## `equated` is a congruence at a head the carrier normalizes argument-wise -/
 
@@ -239,11 +227,6 @@ def EquationUnanswered (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Su
         Constraint.eqTerm (resolvedIn registry ctx p) (.metaVar m) ∈ readCtx ctx ∧
         occursPair registry.theory.argwise (resolvedIn registry ctx p) (.metaVar m) = false))
 
-/-- An equation of a context is among the pairs its definitions are read from. -/
-theorem mem_ctxEqPairs {T : GTheory Sig} {ctx : Ctx Sig} {a b : Sig.GTermPattern}
-    (h : Constraint.eqTerm a b ∈ ctx) : (a, b) ∈ ctxEqPairs T ctx :=
-  List.mem_flatMap.mpr ⟨_, h, List.mem_cons_self ..⟩
-
 /-- **Two sides of an equation of the leaf whose heads clash close it** (`sortedClash`). -/
 theorem leafCloses_of_headsClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
@@ -251,7 +234,8 @@ theorem leafCloses_of_headsClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     leafCloses registry ctx = true := by
   have hs : sortedClash registry (readCtx ctx) = true := by
     unfold sortedClash sortedClashWith
-    refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨(p, q), mem_ctxEqPairs hp, ?_⟩))
+    refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr
+      ⟨(p, q), mem_ctxEqPairs_of_mem _ hp, ?_⟩))
     exact h
   unfold leafCloses
   simp [hs]
@@ -268,7 +252,7 @@ theorem leafCloses_of_occursPair {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     generalize hF : List.filter _ (ctxEqPairs registry.theory (readCtx ctx)) = F
     have hpair : (a, b) ∈ F := by
       rw [← hF]
-      refine List.mem_filter.mpr ⟨mem_ctxEqPairs hab, ?_⟩
+      refine List.mem_filter.mpr ⟨mem_ctxEqPairs_of_mem _ hab, ?_⟩
       rcases hv with ⟨m, rfl⟩ | ⟨m, rfl⟩
       · rfl
       · cases a <;> rfl
@@ -412,15 +396,10 @@ theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig}
     ∀ k ∈ new, k ∈ readCtx ctx := by
   intro k hk
   by_contra hkr
-  have hprog : progresses ctx [next.case new ctx] (readCtx ctx) = true := by
-    simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel, List.take_left',
-      List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-    exact ⟨k, hk, by simp [hn k hk, hkr]⟩
-  rw [acceptedMoves_eq_rankedMoves] at hm
-  refine rankedMoves_ne_nil_of_completion hr ?_ hm
-  refine acceptR_isSome (cases := [next.case new ctx].filter fun br => !prunedCase registry br.2)
-    (by simp only [prunedCasesR, checkReductionFromR, checkReductionFrom, hc, Option.map_some])
-    (progresses_filter (fun c hc' => by rw [List.mem_singleton.mp hc']; exact hprog) _)
+  obtain ⟨m, ha⟩ := accept_of_progress (registry := registry) (refs := refs) (D := D)
+    (r := .decomposeTermEq p q) (cases := [next.case new ctx]) hc
+    (List.forall_mem_singleton.mpr (progresses_case hk (hn k hk) hkr))
+  exact AttackerMoves.acceptedMoves_ne_nil_of_completion hr ha hm
 
 /-- A list a function maps to itself has each of its members fixed by it. -/
 theorem eq_of_map_eq_self {α : Type} {g : α → α} :

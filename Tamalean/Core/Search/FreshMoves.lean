@@ -18,6 +18,7 @@ under a pattern the search does not restate (`UnrestatedFresh`).
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open AttackerMoves FormulaMoves
 
 variable {Sig : GProtocolSignature}
 
@@ -40,17 +41,6 @@ theorem resolveN_metaVar_step {defs : List (TermMetaId × Sig.GTermPattern)}
   rw [resolveN_eq_substIter_length hac, resolveN_eq_substIter_length hac,
     ← substIter_of_fixed (substIter_fixed hac (.metaVar a)) (defs.length + 1) (Nat.le_succ _)]
   rfl
-
-/-- **An eager collision the search takes is a move**: where no earlier tier offers one, the
-collision tier offers the first it takes. -/
-theorem rankedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
-    (hr : r ∈ collisionMoves registry ctx next D.eagerSubstitution)
-    (hc : collisionCases registry refs D next ctx r (readCtx ctx) = some cs) :
-    rankedMoves registry refs D ctx memo next ≠ [] := fun h => by
-  rw [(rankedMoves_eq_nil h).1 r hr] at hc
-  cases hc
 
 /-- A constraint other than a node, in front of a context, is in front of its expansion. -/
 theorem readCtx_cons {ctx : Ctx Sig} {c : Constraint Sig} (hn : c.isNode = false)
@@ -121,11 +111,11 @@ theorem collisionCases_splitEq {registry : GRuleRegistry Sig}
       progresses ctx [c] (readCtx ctx) = true := by
     intro c hcm
     rcases List.mem_cons.mp hcm with rfl | hcm
-    · refine progresses_of_mem (k := Constraint.frPremise (.metaVar b) u) ?_ rfl hb
+    · refine progresses_case (k := Constraint.frPremise (.metaVar b) u) ?_ rfl hb
       refine List.mem_cons_of_mem _ (List.mem_filterMap.mpr ⟨_, ha, ?_⟩)
       simp [copyWith, metaSubst1]
     · rw [List.mem_singleton.mp hcm]
-      refine progresses_single rfl fun hin => ?_
+      refine progresses_cons rfl fun hin => ?_
       have := leafCloses_of_openContra (registry := registry) (ctx := ctx)
         (hneg _ (fun _ h => h) rfl hin)
       rw [hopen] at this
@@ -194,7 +184,7 @@ theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
       fun p => Constraint.eqIdx p.1 p.2) ctx], progresses ctx [c] (readCtx ctx) = true := by
     intro c hcm
     rw [List.mem_singleton.mp hcm]
-    refine progresses_of_mem (k := Constraint.eqIdx x y)
+    refine progresses_case (k := Constraint.eqIdx x y)
       (List.mem_map.mpr ⟨(x, y), hmem, rfl⟩) (isNode_eqIdx x y) fun hin => hcls ?_
     have := classRep_eq_of_eqIdx hin
     rcases hxyp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -238,7 +228,7 @@ theorem mem_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {p₁ p�
         rw [hL, List.mem_singleton] at hf₁ hf₂
         exact hst (Prod.mk.inj (hf₁.trans hf₂.symm)).2
   unfold pendingFresh
-  simp only [SolvedForm.readCtx_readCtx, hlen, ↓reduceIte]
+  simp only [SolvedForm.readCtx_idem, hlen, ↓reduceIte]
   refine ⟨?members, ?hmem, ?hall⟩
   case hmem =>
     refine List.mem_filterMap.mpr ⟨_, List.mem_eraseDups.mpr (List.mem_map.mpr
@@ -315,7 +305,7 @@ theorem frPremise_of_resolved {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     (hs : registry.theory.constructorStructural = true)
     (hopen : leafCloses registry l.ctx = false)
-    (hm : rankedMoves registry refs D l.ctx l.memo l.next = [])
+    (hm : acceptedMoves registry refs D l.ctx l.memo l.next = [])
     {n : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (n, members) ∈ pendingFresh registry (readCtx l.ctx))
     (hmem : ∀ p u, Constraint.frPremise p u ∈ readCtx l.ctx →
@@ -356,7 +346,7 @@ theorem frPremise_of_resolved {registry : GRuleRegistry Sig}
                     (sub := D.eagerSubstitution) hs hp).2 a b u (hmem _ _ hfp hres) hσ hab hb
                   obtain ⟨cs, hc⟩ := collisionCases_splitEq (refs := refs) (D := D)
                     (next := l.next) hopen hab hσ hfp hb
-                  exact rankedMoves_ne_nil_of_collision hsplit hc hm
+                  exact SolvedForm.acceptedMoves_ne_nil_of_collision hsplit hc hm
                 refine ih _ u hb ?_ ?_
                 · rw [← hres, resolveN_metaVar_step (ctxDefs_acyclic _ _) a, hσ]
                 · rw [← hk]

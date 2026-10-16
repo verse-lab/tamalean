@@ -161,12 +161,12 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_inexact' depends on axioms
 #print axioms leafFailure_ne_inexact
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms acceptedMoves_eq_rankedMoves
+#print axioms acceptedMoves_ne_nil_of_eager
 
 /--
 info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_notBefore' depends on axioms: [propext,
