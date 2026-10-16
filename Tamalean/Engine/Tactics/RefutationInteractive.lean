@@ -1418,14 +1418,35 @@ private def witnessE (sc : SymCtx) (w : Search.WitnessD) : MetaM Expr := do
   return listE (mkApp (mkConst ``Witness.StepD) sc.sig) steps
 
 /-- What a trace built from a leaf must be (`Search.Wanted`), as a term: the formula it must
-satisfy, whether it must pass the redundancy criteria, and what it is called; `none` when the
-search is asked for no trace. -/
+satisfy, whether it must pass the built-in redundancy criteria, and what it is called; `none`
+when the search is asked for no trace. -/
 private def wantedE (sig : Expr) (want? : Option (Expr × Bool × String)) : MetaM Expr := do
   match want? with
   | none => mkAppOptM ``Option.none #[some (mkApp (mkConst ``Search.Wanted) sig)]
-  | some (ψ, nonRedundant, noun) =>
+  | some (ψ, builtinCriteria, noun) =>
       mkAppM ``Option.some
-        #[mkAppN (mkConst ``Search.Wanted.mk) #[sig, ψ, toExpr nonRedundant, mkStrLit noun]]
+        #[mkAppN (mkConst ``Search.Wanted.mk) #[sig, ψ, toExpr builtinCriteria, mkStrLit noun]]
+
+/-- **What the statement an attack refutes is over**: what the kernel checks of the trace before
+the attack is reported (`Search.Wanted.accepts`), and what the report concludes. -/
+inductive AttackOver where
+  /-- Every trace (a lemma over every trace, entered through the bridge): the witness check, and
+  the lemma is false. -/
+  | everyTrace
+  /-- The traces the built-in criteria keep, which `Witness.nonRedundantB` decides: the witness
+  check and that check, and the lemma is false over them (`Witness.not_holdsNonRedundant_of_check`,
+  the strong form). -/
+  | builtinCriteria
+  /-- The traces other criteria keep, which `Witness.nonRedundantB` does not decide (`why`), the
+  lemma's formula bridgeable: the witness check alone, and the lemma is false over them by the
+  bridge (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`, the general form). -/
+  | bridge (why : String)
+
+/-- The Boolean the kernel evaluates on a trace before the attack is reported includes
+`Witness.nonRedundantB`. -/
+private def AttackOver.builtinCriteria? : AttackOver → Bool
+  | .builtinCriteria => true
+  | _ => false
 
 /-- A trace the search returns, rebuilt as a literal term for the kernel to check; `tacticName`
 names the tactic in errors. -/
@@ -1545,16 +1566,20 @@ certificate.
 No trace is built there, and when the leaf a report is about is solved, or one the search is
 stuck at, the report adds the note that says so and points to `certify` (`Search.noTraceNote`).
 
-**An attack.**  `attack?` is the negation of the lemma's formula, and whether the statement is
-over non-redundant traces, when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
+**An attack.**  `attack?` is the negation of the lemma's formula, and what the statement is over
+(`AttackOver`), when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
 When the search fails, it builds a trace from each of its open leaves in turn
 (`Search.certifyData`) and returns the first on which the Boolean below, compiled, is true
-(`Search.Wanted.accepts`).  The kernel then evaluates the same Boolean on the trace, rebuilt as a literal term (`Witness.check`, and
-`Witness.nonRedundantB` for a statement over non-redundant traces), and only a trace the kernel
-accepts is reported as an attack.  The goal cannot be proved either way: the report is an error. -/
+(`Search.Wanted.accepts`).  The kernel then evaluates the same Boolean on the trace, rebuilt as a
+literal term (`Witness.check`, and `Witness.nonRedundantB` for a statement over the traces the
+built-in criteria keep, which it decides), and only a trace the kernel accepts is reported as an
+attack: over other criteria the bridge takes it to the traces they keep.  The goal cannot be
+proved either way: the report is an error.  `noAttackNote` is what a report adds when the leaf it
+reports is solved, or one the search is stuck at, and no trace was asked for. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (refsStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
-    (attack? : Option (Expr × Bool) := none) (overEveryTrace : Bool := false) :
+    (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
+    (noAttackNote : List String := []) :
     TacticM Unit := do
   let g ← getMainGoal
   let (plan, table?) ← g.withContext (α := Search.LeafPlanData × Option (Expr × Expr)) do
@@ -1576,8 +1601,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
-    let want ← wantedE sig (attack?.map fun (ψ, nonRedundant) => (ψ, nonRedundant, "attack"))
-    let probablyFalse := if overEveryTrace then [Search.noTraceNote] else []
+    let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
+    let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
     -- the plan comes with an explicit leaf for every case, hinted
     let answer ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
         (← mkAppM ``Search.certifyData
@@ -1585,12 +1610,12 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let d ← match answer with
       | .plan d => pure d
       | .trace w text =>
-          let some (ψ, nonRedundant) := attack?
+          let some (ψ, over) := attack?
             | throwError "{tacticName}: the search returned a trace that was not asked for"
           let wE ← witnessE (← mkSymCtx tacticName sig registry) w
           -- the kernel evaluates the check: only a trace it accepts is reported as an attack
           let chk := witnessCheckE sig registry ψ wE
-          let chk := if nonRedundant then
+          let chk := if over.builtinCriteria? then
               mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
             else chk
           let (ok, ms) ← kernelAccepts chk
@@ -1602,17 +1627,24 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
             logInfo s!"{tacticName}: attack of {w.length} steps, checked by the kernel in {ms} ms"
           let trace := s!"attack trace ({w.length} steps; ~n is a fresh name, $c a public \
             name):\n{text}"
-          -- a statement over non-redundant traces is refuted by a trace the criteria keep: the
-          -- check is of the built-in criteria, which are the model's in the common case
-          if nonRedundant then
-            throwError "{tacticName}: the search found an attack, and the kernel checked that \
-              it is a trace of the model that violates the lemma's formula and passes the \
-              built-in redundancy criteria (`Witness.nonRedundantB`).  The lemma, which is \
-              stated over non-redundant traces, is false if these are the model's criteria: \
-              they are unless the model has an equational builtin or criteria of its own\n\
-              {trace}"
-          throwError "{tacticName}: the lemma is false: the search found an attack, and the \
-            kernel checked that it is a trace of the model that violates the lemma\n{trace}"
+          match over with
+          | .everyTrace =>
+              throwError "{tacticName}: the lemma is false: the search found an attack, and the \
+                kernel checked that it is a trace of the model that violates the lemma\n{trace}"
+          | .builtinCriteria =>
+              -- the strong form: the trace is one the criteria keep, which the check decides
+              throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
+                found an attack, and the kernel checked that it is a trace of the model that \
+                violates the lemma's formula and passes the model's redundancy criteria, the \
+                built-in ones, which `Witness.nonRedundantB` decides\n{trace}"
+          | .bridge why =>
+              -- the general form: the bridge takes the trace to the traces the criteria keep
+              throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
+                found an attack, and the kernel checked that it is a trace of the model that \
+                violates the lemma's formula.  The kernel's check of a trace does not decide \
+                these criteria ({why}), and need not: the formula is bridgeable, so the \
+                trace's redundancy elimination is a trace they keep that violates it too \
+                (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`)\n{trace}"
       | .failure msg =>
           let note ← sourcesNote registry refsExpr refsStx? msg
           throwError "{tacticName}: {msg}\n{note}{failureHint}"
@@ -1684,11 +1716,14 @@ first of its open leaves whose trace passes the witness check, compiled (`Search
 (`Search.certifyData`).  The goal is closed as `witness` closes it (`closeWithWitness`), so the
 kernel evaluates the check, and the search leaves nothing in the proof.
 
-A goal over non-redundant traces needs more than a trace: the criteria must keep it.  The search
-asks its leaves for such a trace, and the goal is closed with the proof that the criteria keep it
-(`Witness.Tactic.nonRedundantProof`, `closeWithNonRedundantWitness`), in which the kernel also
-evaluates the criteria on the witness.  That proof exists for the built-in criteria without
-normal construction; for other criteria the goal is refused before the search.
+A goal over non-redundant traces needs more than a trace: the criteria must keep it, or the
+bridge must take it to them (`Witness.Tactic.keptBy`).  Over the built-in criteria without normal
+construction, which `Witness.nonRedundantB` decides, the search asks its leaves for a trace they
+keep, and the goal is closed with the proof that they keep it
+(`Witness.Tactic.builtinKeeps?`, `closeWithNonRedundantWitness`), in which the kernel also
+evaluates the criteria on the witness.  Over other criteria, where the formula is bridgeable, any
+trace of the model will do, and the goal is closed through the bridge
+(`closeWithBridgedWitness`); where it is not, the goal is refused before the search.
 
 When the search succeeds, no non-redundant trace proves the goal: a goal over non-redundant
 traces is false.  For a goal over every trace, where the bridge applies to the formula, no trace
@@ -1717,11 +1752,17 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
   let R ← match goal.criteria?, ← modelCriteria? goal.registry with
     | some R, _ | none, some R => pure R
     | none, none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some goal.registry]
-  -- a goal over non-redundant traces also takes the proof that its criteria keep the trace:
-  -- without one the goal is refused here
-  let keeps? : Option (Expr → Expr) ← match goal.criteria? with
-    | some R => pure (some (← Witness.Tactic.nonRedundantProof sig goal.registry R))
+  -- a goal over non-redundant traces also takes the proof that its criteria keep the trace,
+  -- where `Witness.nonRedundantB` decides them, or else the bridge, where the formula is
+  -- bridgeable: without either the goal is refused here
+  let keptBy? : Option Witness.Tactic.KeptBy ← match goal.criteria? with
+    | some R => pure (some (← Witness.Tactic.keptBy sig goal.registry R
+        (if goal.attack then goal.formula.appArg! else goal.formula)))
     | none => pure none
+  -- the trace must pass `Witness.nonRedundantB` only where that check decides the criteria
+  let builtinCriteria := match keptBy? with
+    | some (.criteria _) => true
+    | _ => false
   let lemmaTy ← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[goal.registry, R, lemmaφ]
   let saved ← saveState
   -- `none`: the search proved the lemma
@@ -1738,7 +1779,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
           let lemmasExpr ← elabLemmas registry lemmasStx?
           let D ← searchCriteria
           let raise := toExpr s!"`certify {fuel * 2}`"
-          let want ← wantedE sig (some (goal.formula, goal.criteria?.isSome, noun))
+          let want ← wantedE sig (some (goal.formula, builtinCriteria, noun))
           -- only whether the search finds a plan matters: none is checked
           match ← evalCertify
               (← mkAppM ``Search.certifyData
@@ -1819,14 +1860,16 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
   | some (.ok (w, steps, text)) =>
       if tamalean.certifyStats.get (← getOptions) then
         let chk := witnessCheckE sig goal.registry goal.formula w
-        let chk ← if goal.criteria?.isSome then
+        let chk ← if builtinCriteria then
             pure (mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB)
               #[sig, goal.registry, ← criteriaData R, w]))
           else pure chk
         let (_, ms) ← kernelAccepts chk
         logInfo s!"certify: {noun} of {steps} steps, checked by the kernel in {ms} ms\n{text}"
-      match keeps? with
-      | some keeps => Witness.Tactic.closeWithNonRedundantWitness g goal sig R w (keeps w)
+      match keptBy? with
+      | some (.criteria keeps) =>
+          Witness.Tactic.closeWithNonRedundantWitness g goal sig R w (keeps w)
+      | some (.bridge hb) => Witness.Tactic.closeWithBridgedWitness g goal sig R w hb
       | none => Witness.Tactic.closeWithWitness g goal sig w
       replaceMainGoal []
 
@@ -1845,9 +1888,15 @@ names (`closeWithLeafPlan`).
 
 When the search fails, a trace is built from its open leaves, and one the kernel accepts as an
 attack is reported (`certifyCurrentLeafCore`).  An exists-trace goal, and the negation of a
-lemma, are proved by such a trace (`certifyWitnessCore`).  For a statement over the
-non-redundant traces of a model over multiset union no trace is built or reported: the check of
-a trace's criteria does not decide union elements (`Witness.Tactic.nonRedundantProof`). -/
+lemma, are proved by such a trace (`certifyWitnessCore`).  What the kernel checks of the trace
+is what the statement is over (`AttackOver`): a lemma over every trace, entered through the
+bridge, takes the witness check alone; a statement over the traces the built-in criteria keep
+takes that check and the criteria, which `Witness.nonRedundantB` decides
+(`Witness.Tactic.builtinKeeps?`), and the lemma is false over them whatever its formula; a
+statement over other criteria (normal construction for Diffie–Hellman and xor, union elements
+for multiset, a model's own) takes the witness check alone, and the lemma is false over them by
+the bridge, where its formula is bridgeable.  Where it is not, no trace is built, and the report
+says why. -/
 def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   let t ← (← getMainGoal).getType
@@ -1858,21 +1907,36 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   if let some goal ← Witness.Tactic.nonRedundantGoal? t then
     certifyWitnessCore goal refsStx? fuel lemmasStx?
     return
-  -- what an attack on the lemma must satisfy: its negation, and the criteria when the statement
-  -- is over non-redundant traces
-  let negE : Expr → Expr → MetaM (Option Expr) := fun registry φ => do
+  -- what an attack on the lemma must satisfy: its negation, and the criteria where the statement
+  -- is over the traces the built-in criteria keep, which `Witness.nonRedundantB` decides
+  let negE : Expr → Expr → MetaM (Option (Expr × Expr)) := fun registry φ => do
     let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
-    let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig (← instantiateMVars φ)
-    return if ψ.hasFVar || ψ.hasExprMVar then none else some ψ
-  let attack? : Option (Expr × Bool) ← match ← readStatement t with
+    let φ ← instantiateMVars φ
+    let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig φ
+    return if ψ.hasFVar || ψ.hasExprMVar then none else some (sig, ψ)
+  -- where no trace is asked for over other criteria, why, for a report at a solved leaf
+  let mut noAttackNote : List String := []
+  let attack? : Option (Expr × AttackOver) ← match ← readStatement t with
     | .holds (some registry) φ | .holdsNormalized registry φ =>
-        pure ((← negE registry φ).map fun ψ => (ψ, false))
+        pure ((← negE registry φ).map fun (_, ψ) => (ψ, .everyTrace))
     | .holdsNonRedundant registry R φ =>
-        -- an attack over non-redundant traces is a trace that passes `Witness.nonRedundantB`,
-        -- which does not decide union elements: for criteria that include them (a model over
-        -- multiset union) no trace is built, and the search's own report is given
-        if (← whnfI R).isAppOf `Tamalean.Core.Builtin.unionCriteria then pure none
-        else pure ((← negE registry φ).map fun ψ => (ψ, true))
+        match ← negE registry φ with
+        | none => pure none
+        | some (sig, ψ) =>
+            -- over the built-in criteria the trace must pass `Witness.nonRedundantB`, which
+            -- decides them; over others (normal construction, union elements, a model's own) it
+            -- need not, and the bridge takes it to them, where the formula is bridgeable
+            match ← Witness.Tactic.builtinKeeps? sig registry R with
+            | .ok _ => pure (some (ψ, .builtinCriteria))
+            | .error why =>
+                match ← bridgeableProof? (← instantiateMVars φ) with
+                | .ok _ => pure (some (ψ, .bridge why))
+                | .error whyBridge =>
+                    noAttackNote := [s!"no attack is built: the kernel's check of a trace does \
+                      not decide these criteria ({why}), and the bridge, which would take a \
+                      trace of the model to the traces they keep, does not apply \
+                      ({whyBridge})"]
+                    pure none
     | _ => pure none
   -- a lemma the bridge does not take to non-redundant traces is refused here
   enterSeed "certify"
@@ -1881,7 +1945,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    refsStx? fuel lemmasStx? (attack? := attack?)
+    refsStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
 
 /-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -2020,9 +2084,12 @@ reports one the kernel accepts as an attack.  An exists-trace goal, or the negat
 is proved by such a trace, which the kernel checks as it checks the trace of `witness w`; such a
 goal may mention `KU`.  Over non-redundant traces (`ModuloTheory.SatNonRedundant registry φ`,
 `¬ ModuloTheory.HoldsNonRedundant registry φ`) the kernel also evaluates the built-in criteria on
-the trace.  The sources need a certificate over every trace (`CertifiedSources`) or over the
-traces the criteria keep (`CertifiedSourcesOn`); without `using` they are the registry's
-`DefaultSourcesUnderCriteria`, if it has any, then its `DefaultSources`. -/
+the trace, where they are the model's; over other criteria (an equational builtin's, a model's
+own) the trace is taken to the traces they keep through the bridge, where the formula is
+bridgeable, and such a goal is refused where it is not.  The sources need a certificate over
+every trace (`CertifiedSources`) or over the traces the criteria keep (`CertifiedSourcesOn`);
+without `using` they are the registry's `DefaultSourcesUnderCriteria`, if it has any, then its
+`DefaultSources`. -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 

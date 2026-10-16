@@ -1237,24 +1237,31 @@ def renderTrace (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : List Str
 structure Wanted (Sig : GProtocolSignature) where
   /-- The formula it must satisfy: the lemma's negation, or an exists-trace lemma's formula. -/
   formula : TraceFormula Sig
-  /-- It must pass the redundancy criteria (`Witness.nonRedundantB`): the statement is over
-  non-redundant traces. -/
-  nonRedundant : Bool
+  /-- It must pass the redundancy criteria (`Witness.nonRedundantB`): the statement is over the
+  traces the built-in criteria keep, which that check decides entirely.  Over every trace, or
+  over criteria it does not decide (normal deduction and normal construction for Diffie–Hellman
+  and xor, commutative deconstruction, union elements for multiset, a model's own), this is
+  `false`: the trace need only pass the witness check, and the tactic concludes over the
+  non-redundant traces by the bridge, where it applies
+  (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`). -/
+  builtinCriteria : Bool
   /-- What it is called: an `attack`, or a `witness`. -/
   noun : String
 
 /-- **What the kernel evaluates on a trace before `certify` reports it** (`want` an attack):
-`Witness.check` against the formula and, when the statement is over non-redundant traces,
-`Witness.nonRedundantB` with the criteria's data `D`, the conjunction `certifyCurrentLeafCore`
-hands the kernel, as this expression. -/
+`Witness.check` against the formula and, when the statement is over the traces the built-in
+criteria keep, `Witness.nonRedundantB` with the criteria's data `D`, which decides them, the
+conjunction `certifyCurrentLeafCore` hands the kernel, as this expression; `Witness.check` alone
+otherwise, over every trace or over criteria `Witness.nonRedundantB` does not decide. -/
 def Wanted.accepts (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (want : Wanted Sig)
     (w : List (StepD Sig)) : Bool :=
-  if want.nonRedundant then check registry want.formula w && nonRedundantB registry D w
+  if want.builtinCriteria then check registry want.formula w && nonRedundantB registry D w
   else check registry want.formula w
 
 /-- **The trace of a leaf**, built and checked: the witness `SolvedForm.build` gives, if the
 Boolean the kernel evaluates on it afterwards is true (`Wanted.accepts`: the witness check, and
-the criteria when the statement is over non-redundant traces); or why the leaf gives none: the
+the criteria when the statement is over the traces the built-in criteria keep); or why the leaf
+gives none: the
 first constraint the construction cannot meet, or, where that Boolean is false, the step of the
 trace that cannot fire, the part of the formula that fails, or the redundant step
 (`diagnose`, `redundancy?`, which only word the message). -/
@@ -1269,7 +1276,7 @@ def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
         let why := diagnose registry want.formula w
         if !why.isEmpty then .error s!"the trace built from this leaf is no {want.noun}: {why}"
         else
-          match if want.nonRedundant then redundancy? registry D w else none with
+          match if want.builtinCriteria then redundancy? registry D w else none with
           | some why => .error s!"the trace built from this leaf is redundant: {why}"
           | none => .error s!"the trace built from this leaf is no {want.noun}: the witness \
               check rejects it"

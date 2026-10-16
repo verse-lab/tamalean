@@ -174,8 +174,10 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.TraceFormula.sat_withDestructorConstructions_of_sat, .theorem),
     (`Tamalean.Core.TraceFormula.toNNF_evalT, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
+    (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable, .theorem),
     (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
     (`Tamalean.Core.Witness.satNonRedundant_of_check, .theorem),
+    (`Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable, .theorem),
     (`Tamalean.Core.Witness.sat_of_check, .theorem)]
 
 /-- The modules whose code names the proof library's constants by literal. -/

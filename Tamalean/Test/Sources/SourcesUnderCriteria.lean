@@ -389,11 +389,9 @@ private abbrev neverSent : TraceFormula S :=
   .allT ⟨0⟩ (.imp (.action (.K (.func .h [.concrete (.const "c")])) ⟨0⟩) .ff)
 
 /--
-error: certify: the search found an attack, and the kernel checked that it is a trace of the model
-that violates the lemma's formula and passes the built-in redundancy criteria
-(`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if
-these are the model's criteria: they are unless the model has an equational builtin or criteria of
-its own
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the
+kernel checked that it is a trace of the model that violates the lemma's formula and passes the
+model's redundancy criteria, the built-in ones, which `Witness.nonRedundantB` decides
 attack trace (3 steps; ~n is a fresh name, $c a public name):
   0. pub: [] --[KU($c)]-> [KU($c)]
   1. ku_h: [KU($c)] --[KU(h($c))]-> [KU(h($c))]
@@ -414,11 +412,9 @@ theorem sends_hc : ModuloTheory.SatNonRedundant registry
 end Registered
 
 /--
-error: certify: the search found an attack, and the kernel checked that it is a trace of the model
-that violates the lemma's formula and passes the built-in redundancy criteria
-(`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if
-these are the model's criteria: they are unless the model has an equational builtin or criteria of
-its own
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the
+kernel checked that it is a trace of the model that violates the lemma's formula and passes the
+model's redundancy criteria, the built-in ones, which `Witness.nonRedundantB` decides
 attack trace (3 steps; ~n is a fresh name, $c a public name):
   0. pub: [] --[KU($c)]-> [KU($c)]
   1. ku_h: [KU($c)] --[KU(h($c))]-> [KU(h($c))]

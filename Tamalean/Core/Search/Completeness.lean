@@ -1648,13 +1648,18 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
 
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search
 answers `certify` when asked for an attack on the lemma `φ` (`certifyData`, with a trace of `φ`'s
-negation wanted, over non-redundant traces where `nonRedundant`) is
+negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 
 * a plan, `leafPlanData`'s of the plan the search found, with an explicit leaf for every case and
   every leaf hinted, which the tactic hands the kernel's plan checker;
 * or a trace, encoded, on which the Boolean the kernel evaluates before the tactic reports it is
   true (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
-  where `nonRedundant`), so that the lemma is false (`Witness.not_holdsNonRedundant_of_check`);
+  where `builtinCriteria`), so that the lemma is false: over every trace
+  (`Witness.not_holds_of_check`), over the traces the built-in criteria keep where
+  `builtinCriteria` (`Witness.not_holdsNonRedundant_of_check`, the strong form), and over the
+  traces any criteria keep where its formula is bridgeable
+  (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`, the general form, which the tactic
+  takes over criteria `Witness.nonRedundantB` does not decide);
 * or a failure, and then only where the search failed at leaves, one at least, at every one of
   which it stopped for want of fuel (`OutOfFuel`).
 
@@ -1679,22 +1684,22 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
     (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
-    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (nonRedundant : Bool)
+    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
     (∃ p d, synthPlanE registry refs D fuel ctx₀ = .ok p ∧
         leafPlanData registry refs D ctx₀ p = .ok d ∧
-        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
           probablyFalse = .plan d) ∨
       (∃ w d text, encodeWitness w = some d ∧
-        Wanted.accepts registry D ⟨φ.neg, nonRedundant, noun⟩ w = true ∧
-        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+        Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
           probablyFalse = .trace d text) ∨
       (∃ ls msg, synthPlanE registry refs D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
         (∀ l ∈ ls, OutOfFuel registry refs D l) ∧
-        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, nonRedundant, noun⟩)
+        certifyData registry refs D seeded fuel ctx₀ raise (some ⟨φ.neg, builtinCriteria, noun⟩)
           probablyFalse = .failure msg) := by
   cases hc : certifyData registry refs D seeded fuel ctx₀ raise
-      (some ⟨φ.neg, nonRedundant, noun⟩) probablyFalse with
+      (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse with
   | plan d =>
       obtain ⟨p, hp, hd⟩ := certifyData_plan hc
       exact .inl ⟨p, d, hp, hd, rfl⟩
@@ -1712,9 +1717,9 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
         rcases hall l hl with hfuel | ⟨w, rz, hb, -, hck, -⟩
         · exact hfuel
         · -- a leaf that gives an attack: the answer is a trace
-          have ha : Wanted.accepts registry D ⟨φ.neg, nonRedundant, noun⟩ w = true := by
+          have ha : Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true := by
             simp only [Bool.and_eq_true] at hck
-            cases nonRedundant <;> simp [Wanted.accepts, hck.1, hck.2]
+            cases builtinCriteria <;> simp [Wanted.accepts, hck.1, hck.2]
           obtain ⟨_, _, _, -, -, ht⟩ := certifyData_trace (lemmas := seeded) (raise := raise)
             (probablyFalse := probablyFalse) hls hl hb ha
           rw [hc] at ht

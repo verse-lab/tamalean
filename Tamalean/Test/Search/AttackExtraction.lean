@@ -47,7 +47,7 @@ lemma mentions `KU`, so `certify` takes it stated over non-redundant traces (it 
 over every trace, which the bridge does not take there; its negation is proved below). -/
 
 /--
-error: certify: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the built-in redundancy criteria (`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if these are the model's criteria: they are unless the model has an equational builtin or criteria of its own
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the model's redundancy criteria, the built-in ones, which `Witness.nonRedundantB` decides
 attack trace (2 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   1. gen_fresh: [Fr(~0)] --[KU(~0)]-> [KU(~0)]
@@ -73,7 +73,7 @@ example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @
   certify
 
 /--
-error: certify: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the built-in redundancy criteria (`Witness.nonRedundantB`).  The lemma, which is stated over non-redundant traces, is false if these are the model's criteria: they are unless the model has an equational builtin or criteria of its own
+error: certify: the lemma is false over non-redundant traces: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma's formula and passes the model's redundancy criteria, the built-in ones, which `Witness.nonRedundantB` decides
 attack trace (6 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
   1. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]

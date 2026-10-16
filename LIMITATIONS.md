@@ -2190,10 +2190,13 @@ Limitations:
   each open leaf in turn, in the order in which a failure is reported
   (`SolvedForm.build`, `Tamalean/Engine/Search/SolvedForm.lean`), and reports
   the first as an attack once the kernel has run the witness check on it
-  (`Witness.check`, as `witness` does; for a lemma stated over non-redundant
-  traces also `Witness.nonRedundantB`, the built-in redundancy criteria decided
-  on the witness and proved sound for them). Only a trace the kernel accepts is
-  called an attack. The construction is untrusted, and what is proved about
+  (`Witness.check`, as `witness` does; for a lemma stated over the traces the
+  built-in criteria keep also `Witness.nonRedundantB`, those criteria decided
+  on the witness and proved sound for them; for a lemma stated over the traces
+  other criteria keep, which that check does not decide, the witness check
+  alone, and the bridge of §8 takes the attack to them where the formula is
+  bridgeable, no trace being built where it is not). Only a trace the kernel
+  accepts is called an attack. The construction is untrusted, and what is proved about
   it is an invariant its state carries with its proof (`SolvedForm.Built.Sound`,
   `sound_of_build`): its trace replays, generates each fresh name once, and
   meets the built-in criteria, which it keeps by design (where a step would
@@ -2313,15 +2316,19 @@ Limitations:
   non-redundant traces (`SatNonRedundant`, `¬ HoldsNonRedundant`), where the
   kernel also
   evaluates the built-in criteria on the trace (`Witness.nonRedundantB`). That
-  covers the built-in criteria without normal construction: for a model over
+  covers the built-in criteria without normal construction. For a model over
   Diffie-Hellman or xor, for a model over multiset union, whose criteria
   include union elements (§8), which that check does not decide, and for
-  criteria of a model's own, `certify` refuses such a goal, and `witness`
-  takes none of them. For a lemma stated over the non-redundant traces of a
-  multiset model `certify` also builds no attack when its search fails. There
-  such a statement is proved in Lean, with the criterion decided on the trace
-  by evaluation (`Witness.not_holdsNonRedundant_of_check`, as in
-  `Tamalean/Test/Redundancy/UnionElements.lean`).
+  criteria of a model's own, `certify` takes such a goal through the bridge
+  of §8 where its formula is bridgeable: the kernel checks the trace alone,
+  and the bridge takes it to the traces the criteria keep
+  (`Witness.satNonRedundant_of_check_of_bridgeable`,
+  `Witness.not_holdsNonRedundant_of_check_of_bridgeable`); where it is not
+  (it mentions `KU`, say), `certify` refuses the goal, and for a lemma so
+  stated it builds no attack when its search fails. `witness` takes none of
+  these goals. There such a statement is proved in Lean, with the criterion
+  decided on the trace by evaluation (`Witness.not_holdsNonRedundant_of_check`,
+  as in `Tamalean/Test/Redundancy/UnionElements.lean`).
   `witness w` checks a trace the user writes out. The evaluator decides guarded
   formulas: a message quantifier needs a guard (an action, or an equation whose
   other side is fixed further out, or has its variables guarded in turn) in
@@ -2382,8 +2389,10 @@ never-stuck statement it states what `certify` gets
 asked for an attack, is the plan the search found, converted and encoded
 (`leafPlanData`), or a trace on which the Boolean the kernel evaluates
 before an attack is reported is true (`Search.Wanted.accepts`: the witness
-check against the lemma's negation, and the built-in criteria over
-non-redundant traces), or a failure only where every leaf the search failed
+check against the lemma's negation, and the built-in criteria where the
+statement is over the traces they keep; the witness check alone over every
+trace and over criteria `Witness.nonRedundantB` does not decide, the tactic
+then taking the bridge), or a failure only where every leaf the search failed
 with ran out of fuel; with no gap more. What `certify` takes of the search
 is proved (`Tamalean/Core/Search/CertifyData.lean`): every plan the search
 returns is one it keeps (`synthPlanE_kept`): its judgement (`planChecksR`)
