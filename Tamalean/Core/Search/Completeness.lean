@@ -2,7 +2,7 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.PathReplays
-import Tamalean.Core.Search.FreshMoves
+import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -148,14 +148,16 @@ the generators of the eager moves on the leaf's expansion as the search does, an
 accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
 pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
 `Resolution.lean`); and so has a pending ordering, but one the checker reads otherwise than the
-search means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort condition the leaf
-does not meet is closed (`leafCloses_of_sort`): it is one the leaf records, since every node's
-side conditions are (`sort_of_firstFailure`), and the search's closers judge its term after the
-same definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a
-move, under a structural carrier, where the leaf records no consumption of it under a pattern the
-search does not restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).
-And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
-which it has no move or a move that costs fuel, and that a failure has one
+search means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort condition the leaf does not meet is
+closed (`leafCloses_of_sort`): it is one the leaf records, since every node's side conditions
+are (`sort_of_firstFailure`), and the search's closers judge its term after the same
+definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move,
+under a structural carrier, where the leaf records no consumption
+of it under a pattern the search does not restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).
+That an equation the leaf does not satisfy has a move, the decomposition of the smallest that
+fails, unless one is of a shape the search does not answer (`not_equation_of_noMove`,
+`EquationMoves.lean`).  And, in `Driver.lean`, that the leaves the search fails with are leaves of
+`SearchReachable`, at which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
 (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
 
@@ -2251,6 +2253,48 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
     (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp).1
     hc hm
 
+/-! ## An equation the leaf does not satisfy -/
+
+/-- **An equation the check finds unsatisfied is one of the leaf's expansion**, whose sides
+differ after the definitions as the search reads them (`equated`). -/
+theorem equation_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {a b : Sig.GTermPattern}
+    (h : firstFailure registry D lemmas ctx cert next = some (.equations (.equation a b))) :
+    Constraint.eqTerm a b ∈ readCtx ctx ∧
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) a b = false := by
+  have h : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) = some (.equations (.equation a b)) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    · exact h
+    all_goals failure_of_other_condition h
+  simp only [equationFailure, Option.map_eq_some_iff] at h
+  obtain ⟨e, he, hee⟩ := h
+  cases hee
+  obtain ⟨d, hd, hdv⟩ := List.exists_of_findSome?_eq_some he
+  cases d with
+  | formula φ =>
+      cases φ with
+      | atom bo fa =>
+          cases bo <;> cases fa <;> (try simp only at hdv)
+          all_goals first
+            | (split at hdv
+               · cases hdv
+               · rename_i hne
+                 cases hdv
+                 exact ⟨hd, by simpa [View.of] using hne⟩)
+            | (split at hdv <;> cases hdv)
+            | cases hdv
+      | _ => cases hdv
+  | termCondition cond =>
+      simp only at hdv
+      split at hdv <;> cases hdv
+  | irreducible q =>
+      simp only at hdv
+      split at hdv <;> cases hdv
+  | _ => cases hdv
+
 /-! ## A negated ordering left undecided, and an action at a slot without a step -/
 
 /-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
@@ -2414,16 +2458,22 @@ theorem ruleAt_not_mem_of_stepAt {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
 structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an equation whose sides differ after the definitions has a
-  move**: its decomposition on the substituted sides (`decomposeTermEq`, from
-  `resolvedEquationMoves`, tried where nothing else is accepted), which the checker accepts at
-  two applications of one argument-wise head, or at a metavariable; two heads that clash are
-  closed (`sortedClash`).  A side that is a closed compound term matches neither shape.  No model
-  is known in the scope where it fails (a lemma that applies a destructor, outside it, does).
-  Discharged by the decomposition's acceptance with progress, where the leaf has no destructor. -/
+  /-- TODO (completeness gap): **an equation the search does not answer has a move**
+  (`EquationUnanswered`).  Every other equation whose sides differ after the definitions has one
+  (`not_equation_of_noMove`): the search proposes its decomposition (`decomposeTermEq`, from
+  `resolvedEquationMoves`), whose case adds the equations of the arguments of two applications
+  of one argument-wise head, or the equation of a side that is a metavariable after the
+  definitions with the other side as resolved; where the leaf has those already, one argument
+  equation fails and is smaller, and two heads that clash close the leaf (`sortedClash`), as does
+  a metavariable below argument-wise heads in the other side (`occursClash`).  Left: an equation
+  the checker does not decompose whose heads do not clash as `sortedClash` reads them (two
+  applications of one head at which the carrier is not argument-wise, or a closed compound
+  term), and a metavariable's whose resolved equation the leaf has already, which its
+  definitions do not read.  No model is known in the scope where it fails (a lemma that applies a
+  destructor, outside it, does).  Discharged by a move or a closer for each. -/
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
-    HasMove registry refs D l
+    EquationUnanswered registry l.ctx l.next → HasMove registry refs D l
 
 /-- **The gaps on the constraint graph** (`SolvedForm.GraphFailure`), for the search from `ctx₀`
 with the seeded lemmas `lemmas`. -/
@@ -2700,7 +2750,9 @@ criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`
 eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
 ordering the checker reads as the search means it (`hasMove_of_unordered`); a sort condition
 the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
-take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`).  A failure a closer answers contradicts the leaf being
+take has a move, where the search restates every consumption
+of it (`hasMove_of_freshTwice`); and an equation the leaf does not satisfy has one where the
+search answers every equation (`not_equation_of_noMove`).  A failure a closer answers contradicts the leaf being
 open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
@@ -2740,7 +2792,13 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   cases f with
   | equations f =>
       cases f with
-      | equation a b => exact eqs.equation l a b ho hf
+      | equation a b =>
+          by_cases hu : EquationUnanswered registry l.ctx l.next
+          · exact eqs.equation l a b ho hf hu
+          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+            obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
+            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) hu _ a b hab
+              hne le_rfl
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c =>

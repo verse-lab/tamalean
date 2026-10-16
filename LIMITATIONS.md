@@ -2613,12 +2613,19 @@ constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
 eager `freshUnique`, where the search restates every consumption of it
 recorded under a metavariable the definitions rename
-(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`). The rows below say what is left. No model in the scope is known where any of them
+(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`). An equation
+the leaf does not satisfy has a move, the decomposition of the smallest that
+fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
+where the search has no move, the case of a decomposition adds nothing the leaf
+lacks, so the leaf has the argument equations, one of which fails and is
+smaller; heads that clash close the leaf (`sortedClash`), and so does a
+metavariable below argument-wise heads (`occursClash`). The rows below say
+what is left. No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `equation` | a move: the decomposition on the substituted sides |
+| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |

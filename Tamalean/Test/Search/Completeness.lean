@@ -221,6 +221,12 @@ info: 'Tamalean.Core.Refutation.Search.hasMove_of_freshTwice' depends on axioms:
 #print axioms hasMove_of_freshTwice
 
 /--
+info: 'Tamalean.Core.Refutation.Search.not_equation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms not_equation_of_noMove
+
+/--
 info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
