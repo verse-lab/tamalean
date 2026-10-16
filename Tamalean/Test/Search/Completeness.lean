@@ -484,6 +484,18 @@ info: 'Tamalean.Core.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms:
 #guard_msgs in
 #print axioms chainWaitsAt?_eq_none
 
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.providersB_providersD' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.providersB_providersD
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providersB' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.providersB
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK

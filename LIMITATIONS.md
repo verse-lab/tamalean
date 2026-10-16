@@ -2579,7 +2579,7 @@ for the last row):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `providers` | the greedy providers are a provider assignment of it | no model known |
+| `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it is proved, `BuiltFromSolved.providersB`: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
 | `formulas` | the witness evaluator finds the leaf's formulas other than its observed actions true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `placed` | every slot of the leaf's steps, facts and observed actions has a time point: the construction places each class at its own step, or, without a step, at one that logs its actions and concludes what it records | no model known |
 | `states` | the leaf's facts in a state at a class without a node hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
