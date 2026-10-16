@@ -2598,7 +2598,7 @@ stuck there.
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `notBefore` | a move for an undecided negated ordering: its split |
-| `unsupplied` | a move: a chase of the occurrence, chased once on a path |
+| `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone; an open position not of the first node at its slot (elsewhere the chase is proved) |
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |

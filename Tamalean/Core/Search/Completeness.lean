@@ -1313,17 +1313,28 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
 facts and formulas, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an occurrence no step supplies has a chase**: `solvePremise` at
-  a node's premise, or `producer`, `producerAt` (`producerMoves`, `producerAtMoves`); past
-  `chaseBound` the chase is deferred, not withheld.  What still withholds one: an occurrence is
-  chased once on a path (`producerAtMoves`), and two consumers of one linear fact, recorded
-  loosely, that one step concludes are not identified (`sharedSupplier`).  No model is known in
-  the scope where it fails.  Discharged by the chases' acceptance with progress, and an
-  identification of two consumers of one linear conclusion, as `edgeUnique` does for the
-  premises of nodes. -/
+  /-- TODO (completeness gap): **an occurrence no step supplies whose chase the search withholds
+  has a move** (`AttackerMoves.SupplyWithheld`).  Everywhere else the move is proved, on the
+  scope's structural carrier (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`): where the
+  path chased the fact, the chase of the occurrence (`producerAtMoves`, which reads the
+  occurrences the check reads); else the chase of the fact at the occurrence the search tracks
+  (`producerMoves`, or `lastResortMoves` for a last-resort schema; past `chaseBound` and
+  `lastResortBound` deferred, not withheld); each accepted with progress, its every case adding
+  a step or a fact at a new slot.  What is left: an occurrence chased once on a path, which the
+  search does not chase again (two consumers of one linear fact, recorded loosely, that one step
+  concludes are such a case: `sharedSupplier`), or one of a fact whose schema is a last resort,
+  which is not chased occurrence by occurrence; a fact the path did not chase that the search
+  does not track (`openPremises`: an edge solves its occurrences as the search reads them, or it
+  is a copy under the renaming the merges give), or whose last-resort schema no refinement
+  engages for; a case of the fact's source refinement that adds equations alone
+  (`AttackerMoves.SourcesAddSlots`); and an open position not of the first node at its slot,
+  which `solvePremise` reads (`AttackerMoves.PositionsAtHead`).  No model is known in the scope
+  where it fails.  Discharged by an identification of two consumers of one linear conclusion, as
+  `edgeUnique` does for the premises of nodes, and proofs that the search tracks what the check
+  counts, that an exact source's case adds a step or a fact, and that a slot has one node. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
-    HasMove registry refs D l
+    AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
   move**: the eager collision `freshUnique` (`collisionMoves`, before any other move), which the
   checker accepts when two slots consume `Fr n`.  (One step that takes a name twice is closed,
@@ -1569,7 +1580,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | premise f =>
           cases f with
-          | unsupplied F s => exact goal.unsupplied l F s ho hf
+          | unsupplied F s =>
+              by_cases hw : AttackerMoves.SupplyWithheld registry refs l F s
+              · exact goal.unsupplied l F s ho hf hw
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
+                  hf hw
           | freshTwice n s t => exact goal.freshTwice l n s t ho hf
       | action f =>
           cases f with
