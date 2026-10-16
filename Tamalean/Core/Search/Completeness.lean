@@ -1410,16 +1410,22 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   unopened : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))) →
     φ ≠ .ff → HasMove registry refs D l
-  /-- TODO (completeness gap): **a guarded universal with a new instance has a move**: the
-  pending instance (`saturationMove?`), which the search takes before the chases.  The check asks
-  `saturationMove?` on the leaf without its seeded lemmas, its expansion and an empty
-  bookkeeping, the search on the leaf with its own; and `reuseChainBound` withholds an instance
-  matched on what earlier instances added.  No model is known where it fails (the bound needs a
-  lemma that feeds itself).  Discharged by a proof that the two calls agree on a search leaf, and
-  a deferral past the bound. -/
+  /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
+  search's saturation finds none**.  Where the search's saturation finds an instance on the leaf
+  (`saturationMove?`, with the path's bookkeeping and `reuseChainBound`), the search takes it
+  (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`: every tier before it offers a move whose
+  data apply no destructor, and the checker accepts the instance).  The check asks
+  `saturationMove?` on the leaf's expansion without its seeded lemmas, with an empty bookkeeping
+  and without the bound, so what is left is where the two calls disagree: `reuseChainBound`
+  withholds an instance matched on what earlier instances added (a lemma that feeds itself); the
+  path took the instance already (`Memo.applied`), at a context where its residual, which drops
+  the disjuncts the context refutes, was another; or a seeded lemma, which the check leaves out
+  of the formulas it reads, changes what the search reads.  No model is known where it fails.
+  Discharged by a deferral past the bound, a change of the search, and a proof that the two calls
+  agree otherwise. -/
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
-    HasMove registry refs D l
+    saturationMove? registry l.ctx l.memo (next := l.next) = none → HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -1553,7 +1559,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · subst hφ
                 exact absurd hf (goal.falsum l ho)
               · exact goal.unopened l φ ho hf hφ
-          | uninstantiated r => exact goal.uninstantiated l r ho hf
+          | uninstantiated r =>
+              cases hs : saturationMove? registry l.ctx l.memo (next := l.next) with
+              | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
+              | none => exact goal.uninstantiated l r ho hf hs
           | unrecordedGuard φ =>
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>

@@ -199,6 +199,14 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends o
 #print axioms leafFailure_ne_unrecordedGuard
 
 /--
+info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_saturation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms FormulaMoves.acceptedMoves_ne_nil_of_saturation
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
