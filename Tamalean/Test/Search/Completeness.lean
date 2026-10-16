@@ -350,6 +350,14 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_uns
 #guard_msgs in
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsupplied
 
+/--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK

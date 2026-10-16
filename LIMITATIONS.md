@@ -2603,7 +2603,7 @@ stuck there.
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
 | `negatedLogged` | a move or a closer, at a slot without a node of its own (no closer reads the slot's class: fails today, above), or under a carrier without the open comparison |
-| `unexplainedKD` | a move for a `KD` in a state: the search proposes no chase of it |
+| `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone; an open position not of the first node at its slot (elsewhere the chase is proved) |
 | `unexplained` | a chase of a `KU`, which `rawChaseBound` withholds |
 | `inexact` | never: every case the certificate records is an exact source's |
 | `openChainAt` | a move where the search withholds the chain's next step: it reads the chain as waiting at a variable where the check does not, `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step) |
