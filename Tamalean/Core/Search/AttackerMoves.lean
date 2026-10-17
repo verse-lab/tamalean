@@ -2269,6 +2269,35 @@ theorem progresses_of_mem_node {ctx rc : Ctx Sig} {next : Supply} {k : Constrain
     List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
   exact ⟨k, hk, by simp [hkn, hn]⟩
 
+/-- **The cases of the origin of an action at a slot without a node are the rules'**: the checker
+reads them off the rules where the context has no node at the slot. -/
+theorem checkSolveActionReduction_of_hasRuleAt {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false) :
+    checkSolveActionReduction registry next ctx s A =
+      some (actionOriginBranches registry next ctx A s) := by
+  unfold checkSolveActionReduction
+  rw [show ctx.expand.contains (Constraint.observed A s) = true from
+    List.contains_iff_mem.mpr hobs, nodesAt_eq_nil_of_hasRuleAt hr]
+  rfl
+
+/-- **The rules' cases of the origin of an action at a slot without a node progress**: each adds a
+node at the slot, which the context lacks. -/
+theorem actionOriginBranches_progress {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    (hr : hasRuleAt (readCtx ctx) s = false) :
+    ∀ c ∈ actionOriginBranches registry next ctx A s, progresses ctx [c] (readCtx ctx) = true := by
+  intro c hc
+  unfold actionOriginBranches at hc
+  obtain ⟨lr, -, hc⟩ := List.mem_flatMap.mp hc
+  obtain ⟨ap, -, hc⟩ := List.mem_filterMap.mp hc
+  split at hc
+  · cases hc
+  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
+    refine progresses_of_mem_node (k := .node s (Node.ofSubst lr (u.1.toSubstOffset
+      (max (metaCeil A.metas) next.term)))) ?_ rfl (node_not_mem_of_hasRuleAt hr _)
+    simp [withExploit, unifiedRuleBody, matchedRuleBody]
+
 /-- **The origin of an action at a slot without a node is accepted**, without a source table:
 every case adds a node at the slot, which the context lacks. -/
 theorem accept_solveAction {registry : GRuleRegistry Sig}
@@ -2277,26 +2306,13 @@ theorem accept_solveAction {registry : GRuleRegistry Sig}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
     (htab : D.table = []) :
     ∃ m, searchAccept registry refs D next ctx (.solveAction s A) = some m := by
-  have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
-  refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_ ?_
-  · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
-      checkSolveActionReduction registry next ctx s A) = _
-    rw [htab]
-    simp only [tableSolveActionCases?, Option.orElse_none]
-    unfold checkSolveActionReduction
-    rw [show ctx.expand.contains (Constraint.observed A s) = true from
-      List.contains_iff_mem.mpr hobs, hnodes]
-    rfl
-  · intro c hc
-    unfold actionOriginBranches at hc
-    obtain ⟨lr, -, hc⟩ := List.mem_flatMap.mp hc
-    obtain ⟨ap, -, hc⟩ := List.mem_filterMap.mp hc
-    split at hc
-    · cases hc
-    · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
-      refine progresses_of_mem_node (k := .node s (Node.ofSubst lr (u.1.toSubstOffset
-        (max (metaCeil A.metas) next.term)))) ?_ rfl (node_not_mem_of_hasRuleAt hr _)
-      simp [withExploit, unifiedRuleBody, matchedRuleBody]
+  refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_
+    (actionOriginBranches_progress hr)
+  show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
+    checkSolveActionReduction registry next ctx s A) = _
+  rw [htab]
+  simp only [tableSolveActionCases?, Option.orElse_none]
+  exact checkSolveActionReduction_of_hasRuleAt hobs hr
 
 /-- **The fact a logged `KU` comes from is accepted**: its case places the `KU` in a state at a new
 slot, where every rule logging `KU` concludes it. -/

@@ -538,25 +538,13 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
   cases ht : tableSolveActionCases? registry D.table next ctx s A with
   | none =>
-      refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_ ?_
-      · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
-          checkSolveActionReduction registry next ctx s A) = _
-        rw [ht]
-        simp only [Option.orElse_none]
-        unfold checkSolveActionReduction
-        rw [show ctx.expand.contains (Constraint.observed A s) = true from
-          List.contains_iff_mem.mpr hobs, hnodes]
-        rfl
-      · intro c hc
-        unfold actionOriginBranches at hc
-        obtain ⟨lr, -, hc⟩ := List.mem_flatMap.mp hc
-        obtain ⟨ap, -, hc⟩ := List.mem_filterMap.mp hc
-        split at hc
-        · cases hc
-        · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
-          refine progresses_of_mem_node (k := .node s (Node.ofSubst lr (u.1.toSubstOffset
-            (max (metaCeil A.metas) next.term)))) ?_ rfl (node_not_mem_of_hasRuleAt hr _)
-          simp [withExploit, unifiedRuleBody, matchedRuleBody]
+      refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_
+        (actionOriginBranches_progress hr)
+      show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
+        checkSolveActionReduction registry next ctx s A) = _
+      rw [ht]
+      simp only [Option.orElse_none]
+      exact checkSolveActionReduction_of_hasRuleAt hobs hr
   | some cs =>
       refine accept_of_progress (cases := cs) ?_ ?_
       · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
