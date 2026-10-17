@@ -12,6 +12,7 @@ import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.ProvidersSound
+import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
@@ -153,7 +154,12 @@ chain holds along its unfoldings.  That the realization check
 finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolved.formulas`):
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
-(`Reached.decidedFormulas`, in `Invariant/DecidedFormulas.lean`).  That a realization of such a
+(`Reached.decidedFormulas`, in `Invariant/DecidedFormulas.lean`).  That the formulas of a solved
+leaf hold on the built trace, but for the seeded lemmas, the universals and the kinds left
+(`SolvedForm.FormulaLeft`): its connectives and existentials from the parts and instances the
+check finds in it, its orderings and time equalities from the construction's time points, a
+negated ordering from the check's condition on the layout and the closer `orderClash`
+(`BuiltFromSolved.evalT_formulas`, from `FormulasHold.lean`).  That a realization of such a
 context realizes the seed (`Reached.holds_seed`, in `Invariant/SeedRealized.lean`): every case
 of a reduction keeps its context, so that the built trace satisfies the lemma's negation where a
 trace that realizes the seed does (`BuiltFromSolved.violates`).  That every leaf the search
@@ -1357,6 +1363,43 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
   rw [hv]
   simp
 
+/-- **A leaf the search leaves open has no negated ordering its orderings refute**: the closer
+`orderClash`, which the search's leaf test runs (`leafCloses`), does not close it. -/
+theorem OpenReachable.orderClash_eq_false {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l) :
+    orderClash (readCtx l.ctx) = false := by
+  have h := ho.isOpen
+  cases hc : orderClash (readCtx l.ctx)
+  · rfl
+  · simp [searchCloses, leafCloses, hc] at h
+
+/-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
+seeded lemmas the leaf has, its universals and the formulas left (`SolvedForm.FormulaLeft`) do
+(`SolvedForm.SolvedBuilt.evalT_formulas`): the leaf passes the check's conditions on formulas and
+on the layout (`SolvedForm.formulas_of_leafFailure`), the search does not close it by
+`orderClash` (`OpenReachable.orderClash_eq_false`), and every slot of its steps, facts and observed
+actions has a time point (`BuiltFromSolved.placed`). -/
+theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
+    (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
+      ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
+    (huniv : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
+      isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
+    (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
+      FormulaLeft l.ctx (rz.times.map Prod.fst) ψ →
+      ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
+    ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx →
+      ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
+  have hplaced := hB.placed
+  have hclash := hB.1.orderClash_eq_false
+  obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
+  obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
+  exact h.evalT_formulas hform hlay hclash hplaced hlem huniv hleft
+
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀` with
 the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds from a
 solved leaf, on that trace.  The construction keeps three of the five checks
@@ -1372,12 +1415,15 @@ are one (`BuiltFromSolved.edge_facts`), and that the realization check finds a f
 true where it holds (`BuiltFromSolved.formulas`), and that the facts in a state at a class without
 a node are in the state there (`BuiltFromSolved.states`: the construction places such a class
 only where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: the construction
-records a time point only where it keeps the context's orderings).  So what is left of it is that
-the leaf's edges name an assignment's providers (`edgeProviders`), that the formulas other than
-equations hold (`formulasHold`: the equations are proved, `BuiltFromSolved.holdsB_equation`), and
-the chains that were neither ended nor unfolded (`chainsWaiting`: one that has ended holds with its
-edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was unfolded along the unfoldings,
-`BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and removed. -/
+records a time point only where it keeps the context's orderings), and that the leaf's formulas
+hold where its seeded lemmas, its universals and the formulas left do
+(`BuiltFromSolved.evalT_formulas`).  So what is left of it is that the leaf's edges name an
+assignment's providers (`edgeProviders`), that the seeded lemmas hold (`seededLemmas`), and so do
+the universals (`universalsHold`) and the other formulas whose truth is not proved
+(`formulasLeft`), and the chains that were neither ended nor unfolded (`chainsWaiting`: one that
+has ended holds with its edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was unfolded
+along the unfoldings, `BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and
+removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
@@ -1399,26 +1445,69 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∃ π₀, Providers (traceOfD registry w) π₀ ∧
       ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
         t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)
-  /-- TODO (completeness gap): **the leaf's formulas other than its observed actions and its
-  equations hold on the built trace** under the realization (`NNFFormula.evalT`).  That the
-  realization check then finds them true is proved (`BuiltFromSolved.formulas`): the witness
-  evaluator decides every formula of a leaf the search reaches, the scope asking the seed's
-  quantifiers to have the guards it reads (`SeedScope.guardedExistentials`,
-  `SeedScope.decidedUniversals`) and the reductions keeping them (`Reached.decidedFormulas`), and
-  the constraint evaluator a statement that no step lies between two slots by its shape.  Outside
-  the scope the evaluator does not decide them:
-  `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, whose one leaf is solved and keeps
-  `∃y. ¬ Other(y) @ #i` (`TimeEq` in `Tamalean/Test/Semantics/GuardedEqualities.lean`).  The
-  equations hold (proved: `BuiltFromSolved.holdsB_equation`).  What is left is the truth of the
-  others, from the conditions of the solved check and the construction's valuation and layout: the
-  disequations, orderings and negated actions, the conjunctions, disjunctions and existentials from
-  the parts and instances the leaf records, the universals from their saturation and the actions
-  of the steps the construction adds, and the seeded lemmas, which the check exempts and which hold
-  on the model's traces where the lemmas are proved.  No model in the scope is known where it
-  fails.  Discharged by those proofs. -/
-  formulasHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ ψ, Constraint.formula ψ ∈ l.ctx → placesAtSlots (.formula ψ) = false →
-      (∀ a b, ψ ≠ .atom true (.mEq a b)) →
+  /-- TODO (completeness gap): **the seeded lemmas the leaf has hold on the built trace** under
+  the realization (`NNFFormula.evalT`).  The solved check exempts them (`formulaFailure`), so
+  nothing the leaf records says that they hold.  Every other formula of the leaf holds where the
+  universals and the formulas left do (proved: `BuiltFromSolved.evalT_formulas`).  What is left
+  is a precondition the statements do not have: that the lemmas the tactic seeds hold on every
+  valid trace.  The built trace is valid (`SolvedForm.sound_of_buildRealized`), so with that
+  precondition this field is a one-line consequence.  It fails only where a seeded lemma is
+  false.  Discharged by that precondition. -/
+  seededLemmas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
+      ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
+  /-- TODO (completeness gap): **the leaf's universals hold on the built trace** under the
+  realization, those that are no seeded lemma.  The solved check finds no guarded universal with
+  a new instance at a match of its guards against the leaf's observations (`saturationMove?`)
+  and none guarded by `KU` or `Fresh` (proved: `leafFailure_ne_unrecordedGuard`), and reads a
+  statement that no step lies between two slots in its layout.  It fails today in the scope:
+  with the rules `P: [ ] --[ Pa('c') ]-> [ S('c') ]` and `Q: [ S(n) ] --[ E(n) ]-> [ ]`, the
+  search on `All n #i #j #a #b. E(n) @ #i & E(n) @ #j & Pa(n) @ #a & Pa(n) @ #b ==> #a = #b |
+  (Ex #p. Pa(n) @ #p & not(#p = #a) & not(#p = #b))` reaches a solved leaf with five steps of
+  `P` and the universal `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, where `?0 = 'c'`.  The
+  saturation binds the guard's free `?0` to itself, which does not match the observation
+  `Pa('c')` of the three steps of `P` chased for `S`, so the check finds the universal
+  saturated, and the built trace falsifies it at those steps (`SolvedUniversal` in
+  `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the search: bind a
+  free variable of a guard to what the context's definitions resolve it to (`resolveN`), as the
+  observations are matched after them (`reuseObs`); the checker still decides every instance.
+  What is left after it is that every action of the built trace that a guard matches is such an
+  observation, of a step of a class (whose actions the leaf observes at its slot,
+  `Reached.actionsUnified`) or of a step the construction adds (only an `isend`, whose `K` a
+  guard of the scope can match, for an `In` premise the trace lacks); and that the construction
+  leaves no step between two slots the leaf says are adjacent.  Discharged by the fix and those
+  proofs. -/
+  universalsHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
+      isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
+  /-- TODO (completeness gap): **the leaf's formulas other than universals whose truth on the
+  built trace is not proved hold** under the realization (`SolvedForm.FormulaLeft`).  Every
+  other formula of the leaf that is no seeded lemma and no universal holds (proved:
+  `SolvedForm.SolvedBuilt.evalT_formulas`): `⊤`, the observed actions, equations and time
+  equalities, an ordering whose slots have time points (the construction keeps the leaf's
+  orderings), a negated ordering (the check's condition on the layout, and the closer
+  `orderClash`), and the conjunctions, disjunctions and existentials the check finds opened, at
+  an instance that captures no variable.  What is left:
+  * the disequations, negated time equalities and negated actions: the check finds the sides
+    not `equated`, the slots in two classes, the action not logged at the slot's class; left is
+    that the construction's valuation gives two open terms that differ two values, that the
+    construction gives two classes two time points, and what the step at a class's time point
+    logs besides the class's actions;
+  * an ordering one slot of which has no time point: the construction checks only the slots of
+    steps, facts and observed actions for one (`SolvedForm.Built.unplaced`);
+  * an existential the leaf has opened only at instances that capture a variable, which the
+    check's reading (`openedIn`) does not exclude.
+  It fails today in the scope for a disequation: where the rules mention the public names `A` to
+  `Z` and `A1`, every name the construction tries for one public variable, and `P0`, the
+  valuation gives the public variable `?0` the name `P0` (`openNames` falls back to `P` and the
+  variable's number without testing it), so a leaf's `?0 ≠ 'P0'` is false on the built trace
+  (`SolvedNames` in `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the
+  construction: draw as many candidate names as there are public variables and names used
+  (`publicNames`), so that every public variable gets one the leaf and the rules do not use.  No other model in the scope is known where it fails.  Discharged by the fix and
+  those proofs. -/
+  formulasLeft : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
+      FormulaLeft l.ctx (rz.times.map Prod.fst) ψ →
         ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
   ended nor unfolded** under the realization: a path of deconstruction steps from the chain's
@@ -1842,14 +1931,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   exact List.all_eq_true.mpr fun c hc => by
     cases c with
     | formula ψ =>
-        cases hk : placesAtSlots (.formula ψ)
-        · by_cases heq : ∃ a b, ψ = .atom true (.mEq a b)
-          · obtain ⟨a, b, rfl⟩ := heq
-            exact hB.holdsB_equation hT hc
-          · exact hB.formulas S hc
-              (cons.formulasHold l w rz hB ψ hc hk fun a b e => heq ⟨a, b, e⟩)
-        · exact hB.holdsB hT hB.placed hc (.inl hk) (fun _ _ => nofun)
-            (fun _ _ => nofun)
+        exact hB.formulas S hc (hB.evalT_formulas hT (cons.seededLemmas l w rz hB)
+          (cons.universalsHold l w rz hB) (cons.formulasLeft l w rz hB) ψ
+          (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>
         exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)

@@ -1,0 +1,16 @@
+/* The construction's public names: the action of `Pub` mentions `A` to `Z` and `A1`, every name
+   the construction tries for one public variable, and `P0` to `P3`. */
+theory SolvedNames
+begin
+
+rule Pub:
+  [ ]
+  --[ Got($x), Cs('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
+       'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'A1', 'P0', 'P1', 'P2', 'P3') ]->
+  [ ]
+
+/* false: x is any public name */
+lemma only_p:
+  "All x #i. Got(x) @ i ==> x = 'P0' | x = 'P1' | x = 'P2' | x = 'P3'"
+
+end

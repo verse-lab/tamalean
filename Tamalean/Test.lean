@@ -62,6 +62,7 @@ import Tamalean.Test.Search.RefutationSearch
 import Tamalean.Test.Search.ReportedTraces
 import Tamalean.Test.Search.SolvedCheck
 import Tamalean.Test.Search.SolvedCheckHarness
+import Tamalean.Test.Search.SolvedFormulas
 import Tamalean.Test.Semantics.CollapseCounterexample
 import Tamalean.Test.Semantics.ConstraintEval
 import Tamalean.Test.Semantics.DHNormalization

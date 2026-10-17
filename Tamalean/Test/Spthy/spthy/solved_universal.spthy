@@ -1,0 +1,17 @@
+/* A universal whose guard's variable a definition fixes: the leaf observes `Pa('c')` at the steps
+   chased for `S`, and the negation's universal is guarded by `Pa(n)` with `n = 'c'`. */
+theory SolvedUniversal
+begin
+
+rule P:
+  [ ] --[ Pa('c') ]-> [ S('c') ]
+
+rule Q:
+  [ S(n) ] --[ E(n) ]-> [ ]
+
+/* false: two steps of P and one of Q */
+lemma third_producer:
+  "All n #i #j #a #b. E(n) @ i & E(n) @ j & Pa(n) @ a & Pa(n) @ b
+     ==> #a = #b | (Ex #p. Pa(n) @ p & not(#p = #a) & not(#p = #b))"
+
+end
