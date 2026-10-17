@@ -42,9 +42,10 @@ where one rule is recorded at a slot (`positionsAtHead_of_leafCloses`).  The cha
 where every source case adds a fact or a step (`SourcesAddSlots`), as the scope's sources do.
 
 **A `KD` nothing explains** (`acceptedMoves_ne_nil_of_unexplainedKD`): its chase by its source
-refinement, or, where none engages, the solution of its open position by a chain; withheld where
-it is in a state at no open position of a node, a recorded conclusion settles it as the search
-reads it, the path chased it, or the search does not track it (`KDWithheld`).
+refinement, or, where none engages, the solution of its open position by a chain, whatever its
+schema; withheld where it is in a state at no open position of a node, a recorded conclusion
+settles it as the search reads it, the path chased it, or the search does not track it
+(`KDWithheld`).
 
 **A `KU` nothing explains** (`acceptedMoves_ne_nil_of_unexplained`): the chase of the `KU`, or of
 the `In` it is needed for, that the leaf places in a state, by its source refinement or its
@@ -1914,26 +1915,26 @@ theorem mem_rawAttackerMoves {registry : GRuleRegistry Sig}
   refine List.mem_filterMap.mpr ⟨_, hF, ?_⟩
   simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr]
 
-/-- **The search withholds a chase of the `KD t` nothing explains at `#s`**, at the leaf `l`: the
-leaf does not place it in a state at `#s` (it is a premise of a step the certificate has and the
-leaf does not record); a recorded conclusion settles it as the search reads it (`kdConcludedIn`,
-after the definitions); the path chased it already; the search does not track it
-(`openPremises`); no source refinement engages for it, and its schema is a last resort, or the
-occurrence the search tracks is at no open position of a node (a `KD` in a state, which the
-search solves only at a node's premise, by a chain: `rawAttackerMove?`).
+/-- **The search withholds a chase of the `KD t` nothing explains**, at the leaf `l`: a recorded
+conclusion settles it as the search reads it (`kdConcludedIn`, after the definitions); the path
+chased it already; the search does not track it (`openPremises`); or no source refinement
+engages for it and every occurrence the search tracks is at no open position of a node (a `KD` in
+a state, which the search solves only at a node's premise, by a chain: `rawAttackerMove?`).
 
-That the chase progresses, every case of the `KD`'s source refinement adding a fact or a step
+Where the `KD`'s schema is a last resort and no refinement engages, the search still solves an
+open position by a chain: the gate of an attacker fact without a refinement is the raw moves'
+(`premiseGate_KD`), whatever its schema asks.  Where the leaf does not place the `KD` in a state
+at the slot the check reports, the search chases the occurrence it tracks all the same.  That
+the chase progresses, every case of the `KD`'s source refinement adding a fact or a step
 (`SourcesAddSlots`), the sources of the scope give (`sourcesAddSlots_of_scope`). -/
 def KDWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
-  Constraint.factInState (.KD t) s ∉ readCtx l.ctx ∨
-    kdConcludedIn registry (readCtx l.ctx) t = true ∨
+    (l : OpenLeaf Sig) (t : Sig.GTermPattern) : Prop :=
+  kdConcludedIn registry (readCtx l.ctx) t = true ∨
     l.memo.chased.contains (.KD t) = true ∨
     (¬ ∃ s', (GFactPattern.KD t, s') ∈ openPremises registry l.ctx) ∨
     (hasRefinement registry refs l.ctx (.KD t) l.next = false ∧
-      (chasedLast refs (.KD t) = true ∨
-        ∀ s', (GFactPattern.KD t, s') ∈ openPremises registry l.ctx →
-        openPosition? l.ctx (.KD t) s' = none))
+      ∀ s', (GFactPattern.KD t, s') ∈ openPremises registry l.ctx →
+        openPosition? l.ctx (.KD t) s' = none)
 
 /-- **A `KD` nothing explains has a move, unless the search withholds its chase** (`KDWithheld`),
 from a supply that bounds the leaf, at a leaf the leaf test leaves open, where every case of the
@@ -1943,14 +1944,14 @@ engages, the solution of its open position by a chain (`rawAttackerMoves`); past
 deferred.  Each is accepted with progress. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
+    {t : Sig.GTermPattern} (hb : l.next.Bounds l.ctx)
     (hcl : leafCloses registry l.ctx = false)
     (hsrc : SourcesAddSlots registry refs l.next l.ctx (.KD t))
-    (hw : ¬ KDWithheld registry refs l t s) :
+    (hw : ¬ KDWithheld registry refs l t) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   simp only [KDWithheld, not_or, not_and, not_forall, not_not, Bool.not_eq_true,
     exists_prop] at hw
-  obtain ⟨-, hk, hc, ⟨s', hs'⟩, hraw⟩ := hw
+  obtain ⟨hk, hc, ⟨s', hs'⟩, hraw⟩ := hw
   have hpos := positionsAtHead_of_leafCloses hcl
   have hF' := mem_factInState_of_openPremises hs'
   have hk' : kdConcludedIn registry (readCtx (readCtx l.ctx)) t = false := by
@@ -1959,7 +1960,7 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
   have hFr : ∀ u, GFactPattern.KD t ≠ .Fr u := fun _ h => nomatch h
   cases hr : hasRefinement registry refs l.ctx (.KD t) l.next
   · -- no refinement engages: the solution of its open position, by a chain
-    obtain ⟨hlast, s'', hs'', hopen⟩ := hraw hr
+    obtain ⟨s'', hs'', hopen⟩ := hraw hr
     obtain ⟨k, hkpos⟩ := Option.ne_none_iff_exists'.mp hopen
     have hmove : rawAttackerMove? registry refs D l.ctx (.KD t) s'' =
         some (.solvePremise s'' k) := by

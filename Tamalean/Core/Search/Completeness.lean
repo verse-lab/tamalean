@@ -3756,23 +3756,22 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   search withholds, has a move** (`AttackerMoves.KDWithheld`).  Everywhere else the move is
   proved (`AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD`): the chase by its source
   refinement (`producerMoves`, or `lastResortMoves` for a last-resort schema), or, where none
-  engages, the solution of its open position by a chain (`rawAttackerMoves`); past the bounds
-  deferred; each accepted with progress.  What is left: a `KD` in a state at no open position of
-  a node that no source refinement abstracts: the checker accepts `producer` and `producerAt` on
-  it, whose cases by the rules are a node of `irecv` or of a deconstruction rule, whose `KD`
-  premise `solvePremise` solves by a chain, and the search does not propose them (a source case
-  with a `KD` ingredient leaves one: the derived sources' case `coerce` of a `KU` has one,
-  `DerivedSources.derivedAlternatives`); one of a last-resort schema no refinement engages for;
-  one a recorded conclusion settles as the search reads it (`kdConcludedIn`), or that the path
-  chased already, where the check finds no step or case that explains it; one the search does
-  not track (`openPremises`); and one at a step of the certificate that the leaf does not place in
-  a state.  (Every case of the scope's sources adds a fact or a step, so the chase progresses:
-  `sourcesAddSlots_of_scope`.)  Discharged by that chase of a `KD` in a state, and proofs that
-  the search's readers of a `KD` agree with the check's. -/
+  engages, whatever its schema, the solution of its open position by a chain
+  (`rawAttackerMoves`); past the bounds deferred; each accepted with progress, every case of the
+  scope's sources adding a fact or a step (`sourcesAddSlots_of_scope`).  What is left: a `KD` in a
+  state at no open position of a node that no source refinement abstracts: the checker accepts
+  `producer` and `producerAt` on it, whose cases by the rules are a node of `irecv` or of a
+  deconstruction rule, whose `KD` premise `solvePremise` solves by a chain, and the search does
+  not propose them (a source case with a `KD` ingredient leaves one: the derived sources' case
+  `coerce` of a `KU` has one, `DerivedSources.derivedAlternatives`); one a recorded conclusion
+  settles as the search reads it (`kdConcludedIn`), or that the path chased already, where the
+  check finds no step or case that explains it; and one the search does not track
+  (`openPremises`).  Discharged by that chase of a `KD` in a state, a change of the search, and
+  proofs that the search's readers of a `KD` agree with the check's. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
-    AttackerMoves.KDWithheld registry refs l t s → HasMove registry refs D l
+    AttackerMoves.KDWithheld registry refs l t → HasMove registry refs D l
   /-- TODO (completeness gap): **a `KU` the leaf needs that nothing explains, for which the
   search withholds every move, has one** (`AttackerMoves.KUWithheld`).  The check reports
   nothing else unexplained but a `KD` (`unexplainedKD`; proved:
@@ -4044,7 +4043,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | unexplained F s =>
               cases F with
               | KD t =>
-                  by_cases hw : AttackerMoves.KDWithheld registry refs l t s
+                  by_cases hw : AttackerMoves.KDWithheld registry refs l t
                   · exact goal.unexplainedKD l t s ho hf hw
                   · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD hl.bounds
                       (leafCloses_eq_false hopen) (hsrc (.KD t)) hw
