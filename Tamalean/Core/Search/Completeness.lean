@@ -1536,11 +1536,20 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     `KU` and no `K` (`GProtocolRule.actionsProtocolOnly`) and the attacker's rules log one action
     each, so only a registry with an attacker rule of its own has one;
   * the negated time equalities: the check finds the slots in two classes, and left is that the
-    construction gives two classes two time points;
+    construction gives two classes two time points, which its state does not record
+    (`SolvedForm.Built.Sound`: a time point of a class with one step tests only the step's rule
+    and parameters, so two classes with one instance may share it).  The change would be in the
+    construction: record with each class the classes the leaf separates from it by a negated
+    time equality, as it records those ordered before it (`SolvedForm.Group.before`), and record
+    a time point only where no class so separated has it, a condition its state keeps, as it
+    keeps the orderings (`SolvedForm.Built.Sound.ordered`);
   * an ordering one slot of which has no time point: the construction checks only the slots of
-    steps, facts and observed actions for one (`SolvedForm.Built.unplaced`);
+    steps, facts and observed actions for one (`SolvedForm.Built.unplaced`).  The change would
+    be there: check every slot of the leaf, the classes of slots only ordered getting a cut;
   * an existential the leaf has opened only at instances that capture a variable, which the
-    check's reading (`openedIn`) does not exclude.
+    check's reading (`openedIn`) does not exclude.  The change would be in the check: read an
+    existential as opened only at an instance that captures no variable (`captureFree`), which
+    every opening the checker accepts adds (`checkOpenExistsMsg`, `openExistsGeneral`).
   It fails today in the scope for a disequation: where the rules mention the public names `A` to
   `Z` and `A1`, every name the construction tries for one public variable, and `P0`, the
   valuation gives the public variable `?0` the name `P0` (`openNames` falls back to `P` and the
