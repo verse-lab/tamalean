@@ -34,19 +34,20 @@ the solution of its receiving step's `Out` premise, or its next step; withheld a
 chain as waiting as the check reads it as settled (`chainWaitsAt?_eq_none`, in
 `ProgressMoves.lean`).
 
-**An occurrence no step supplies** (`acceptedMoves_ne_nil_of_unsupplied`): the chase of the
-occurrence, where the path chased its fact, or of the fact at the occurrence the search tracks,
-where no fact a step concludes has a last-resort schema (`noStepFactLastResortB`); withheld where
-the path chased the occurrence or the search does not track the fact (`SupplyWithheld`).  An open
-position is the first node's at a leaf the leaf test leaves open, where one rule is recorded at a
-slot (`positionsAtHead_of_leafCloses`).  The chases progress where every source case adds a fact
-or a step (`SourcesAddSlots`), as the scope's sources do.
+**An occurrence no step supplies** (`acceptedMoves_ne_nil_of_unsupplied`): the move is the chase
+of the occurrence, where the path chased its fact, or the chase of the fact at the occurrence that
+the search tracks.  No protocol fact and no output has a last-resort schema
+(`noStepFactLastResortB`).  The search withholds the move where the path chased the occurrence, or
+where the search does not track the fact (`SupplyWithheld`).  An open position belongs to the
+first node at its slot, at a leaf that the leaf test leaves open, because one rule is recorded at
+a slot (`positionsAtHead_of_leafCloses`).  The chases progress where every source case adds a fact
+or a step (`SourcesAddSlots`); the sources of the scope have this property.
 
-**A `KD` nothing explains** (`acceptedMoves_ne_nil_of_unexplainedKD`): its chase by its source
-refinement, or, where none engages, the solution of its open position by a chain, whatever its
-schema; withheld where it is in a state at no open position of a node, a recorded conclusion
-settles it as the search reads it, the path chased it, or the search does not track it
-(`KDWithheld`).
+**A `KD` nothing explains** (`acceptedMoves_ne_nil_of_unexplainedKD`): the move is its chase by
+its source refinement, or, where none engages, the solution of its open position by a chain,
+whatever its schema.  The search withholds the move where the `KD` is in a state at no open
+position of a node, where a recorded conclusion settles it as the search reads it, where the path
+chased it, or where the search does not track it (`KDWithheld`).
 
 **A `KU` nothing explains** (`acceptedMoves_ne_nil_of_unexplained`): the chase of the `KU`, or of
 the `In` it is needed for, that the leaf places in a state, by its source refinement or its
@@ -1176,9 +1177,9 @@ theorem ltIdx_timeMetas (s t : TimeMetaId) :
 
 /-- **Every case the sources give the chase of `F` adds a fact or a step at a new slot**: an
 ingredient, a recorded conclusion, or the step that builds the fact, so that it progresses.  A
-case that adds equations alone, which the context may have already, need not.  The sources of the
-scope add a fact or a step in every case: each records a derivation and its attacker steps
-(`sourcesAddSlots_of_scope`, in `Completeness.lean`). -/
+case that adds equations alone, which the context may have already, need not.  Every case of the
+sources of the scope adds a fact or a step, because the case records a derivation and the attacker
+steps of the derivation (`sourcesAddSlots_of_scope`, in `Completeness.lean`). -/
 def SourcesAddSlots (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) : Prop :=
   ∀ refined, (registry.resolveSources refs F).refined = some refined →
@@ -1706,18 +1707,19 @@ theorem notSent_premiseMove {registry : GRuleRegistry Sig}
       | _ => rfl
     · rfl
 
-/-- **No fact a step concludes has a last-resort schema**: no schema of `refs` that matches a
-protocol fact or an output asks to be chased last (`SourceRefinement.lastResort`).  The search
-chases such a fact occurrence by occurrence (`producerAtMoves`), which it does not do through a
-last-resort schema, and the check counts its occurrences one by one.  The frontend's last-resort
-schemas are of `KU` (`compoundKUSchemas`).  Decided once per model; the scope asks it
-(`ModelScope.lastResort`). -/
+/-- **No protocol fact and no output has a last-resort schema**: no schema of `refs` whose pattern
+is a protocol fact or an output is marked to be chased last (`SourceRefinement.lastResort`).  The
+check counts the occurrences of such a fact one by one.  The search chases them one by one too
+(`producerAtMoves`), but not through a last-resort schema.  The last-resort schemas of the
+frontend have a `KU` pattern (`compoundKUSchemas`).  The test is decided once per model, and the
+scope asks it (`ModelScope.lastResort`). -/
 def noStepFactLastResortB {registry : GRuleRegistry Sig}
     (refs : List (SourceRefinement registry)) : Bool :=
   refs.all fun r => !r.lastResort || !stepConcluded r.pattern
 
-/-- **A fact a step concludes is chased first**, where no such fact has a last-resort schema: the
-schema that resolves it matches it, so it is of a protocol fact or an output too. -/
+/-- **The schema of a protocol fact or an output is not a last resort**, where no such fact has a
+last-resort schema: the schema that resolves the fact matches it, so the schema's pattern is a
+protocol fact or an output too. -/
 theorem chasedLast_of_stepConcluded {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} (h : noStepFactLastResortB refs = true)
     {F : GFactPattern Sig} (hF : stepConcluded F = true) : chasedLast refs F = false := by
@@ -1736,31 +1738,34 @@ theorem chasedLast_of_stepConcluded {registry : GRuleRegistry Sig}
   · rfl
 
 /-- **The search withholds the chase of the occurrence `F` at `#s` that no step supplies**, at
-the leaf `l`:
+the leaf `l`, in one of two cases:
 
-* the path chased `F`, and this occurrence too (`Memo.chasedAt`: an occurrence is chased once on
-  a path, `producerAtMoves`);
-* or the path did not chase `F`, and the search does not track it (`openPremises`: an edge
-  solves its occurrences as the search reads them, or it is a copy of another fact under the
-  renaming the merges give).
+* the path chased `F`, and the path chased this occurrence too (`Memo.chasedAt`: the search
+  chases an occurrence once on a path, `producerAtMoves`);
+* the path did not chase `F`, and the search does not track `F` (`openPremises`): an edge solves
+  every occurrence of `F` as the search reads the edges, or `F` is a copy of another fact under
+  the renaming given by the merges.
 
-`F`, a protocol fact or an output, has no last-resort schema in the scope
-(`noStepFactLastResortB`), whose occurrences the search would not chase one by one; and that the
-chase progresses, every case of `F`'s source refinement adding a fact or a step
-(`SourcesAddSlots`), the sources of the scope give (`sourcesAddSlots_of_scope`). -/
+Two other conditions come from the scope.  `F` is a protocol fact or an output, which has no
+last-resort schema in the scope (`noStepFactLastResortB`).  Every case of the source refinement of
+`F` adds a fact or a step, so the chase progresses (`SourcesAddSlots`,
+`sourcesAddSlots_of_scope`). -/
 def SupplyWithheld (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) (F : GFactPattern Sig)
     (s : TimeMetaId) : Prop :=
   (l.memo.chased.contains F = true ∧ l.memo.chasedAt.contains (F, s) = true) ∨
     (l.memo.chased.contains F = false ∧ ¬ ∃ s', (F, s') ∈ openPremises registry l.ctx)
 
 /-- **An occurrence no step supplies has a move, unless the search withholds its chase**
-(`SupplyWithheld`), on a structural carrier, from a supply that bounds the leaf, at a leaf the
-leaf test leaves open (so that an open position is the first node's:
-`positionsAtHead_of_leafCloses`), where no fact a step concludes has a last-resort schema
-(`noStepFactLastResortB`) and every case of the fact's source refinement adds a fact or a step
-(`SourcesAddSlots`): the chase of the occurrence, of a fact the path chased (`producerAtMoves`);
-or the chase of the fact, which the path did not chase, at the occurrence the search tracks
-(`producerMoves`, or past the chase bound the deferred chases).  Each is accepted with
+(`SupplyWithheld`).  The assumptions:
+* the carrier is structural, and the supply bounds the leaf;
+* the leaf test leaves the leaf open, so that an open position belongs to the first node at its
+  slot (`positionsAtHead_of_leafCloses`);
+* no protocol fact and no output has a last-resort schema (`noStepFactLastResortB`);
+* every case of the source refinement of the fact adds a fact or a step (`SourcesAddSlots`).
+
+Where the path chased the fact, the move is the chase of the occurrence (`producerAtMoves`).
+Otherwise the move is the chase of the fact at the occurrence that the search tracks
+(`producerMoves`, or the deferred chases past the chase bound).  The search accepts each, with
 progress. -/
 theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
@@ -1898,18 +1903,21 @@ theorem mem_rawAttackerMoves {registry : GRuleRegistry Sig}
   refine List.mem_filterMap.mpr ⟨_, hF, ?_⟩
   simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr]
 
-/-- **The search withholds a chase of the `KD t` nothing explains**, at the leaf `l`: a recorded
-conclusion settles it as the search reads it (`kdConcludedIn`, after the definitions); the path
-chased it already; the search does not track it (`openPremises`); or no source refinement
-engages for it and every occurrence the search tracks is at no open position of a node (a `KD` in
-a state, which the search solves only at a node's premise, by a chain: `rawAttackerMove?`).
+/-- **The search withholds a chase of the `KD t` that nothing explains**, at the leaf `l`, in one
+of four cases:
 
-Where the `KD`'s schema is a last resort and no refinement engages, the search still solves an
-open position by a chain: the gate of an attacker fact without a refinement is the raw moves'
-(`premiseGate_KD`), whatever its schema asks.  Where the leaf does not place the `KD` in a state
-at the slot the check reports, the search chases the occurrence it tracks all the same.  That
-the chase progresses, every case of the `KD`'s source refinement adding a fact or a step
-(`SourcesAddSlots`), the sources of the scope give (`sourcesAddSlots_of_scope`). -/
+* a recorded conclusion settles the `KD` as the search reads it (`kdConcludedIn`, after the
+  definitions);
+* the path chased the `KD` already;
+* the search does not track the `KD` (`openPremises`);
+* no source refinement engages for the `KD`, and no occurrence tracked by the search is at an
+  open position of a node.  Such an occurrence is a `KD` in a state, and the search solves a `KD`
+  only at a premise of a node, by a chain (`rawAttackerMove?`).
+
+The schema of the `KD` does not matter: where no refinement engages, the gate of an attacker fact
+is the gate of the raw moves, also for a last-resort schema (`premiseGate_KD`).  The slot of the
+failure does not matter either: the search chases the occurrence that it tracks.  The sources of
+the scope make the chase progress (`SourcesAddSlots`, `sourcesAddSlots_of_scope`). -/
 def KDWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (l : OpenLeaf Sig) (t : Sig.GTermPattern) : Prop :=
   kdConcludedIn registry (readCtx l.ctx) t = true ∨
@@ -1919,12 +1927,13 @@ def KDWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
       ∀ s', (GFactPattern.KD t, s') ∈ openPremises registry l.ctx →
         openPosition? l.ctx (.KD t) s' = none)
 
-/-- **A `KD` nothing explains has a move, unless the search withholds its chase** (`KDWithheld`),
-from a supply that bounds the leaf, at a leaf the leaf test leaves open, where every case of the
-`KD`'s source refinement adds a fact or a step (`SourcesAddSlots`): its chase by its source
-refinement (`producerMoves`, or `lastResortMoves` for a last-resort schema), or, where none
-engages, the solution of its open position by a chain (`rawAttackerMoves`); past the bounds
-deferred.  Each is accepted with progress. -/
+/-- **A `KD` that nothing explains has a move, unless the search withholds its chase**
+(`KDWithheld`).  The assumptions: the supply bounds the leaf, the leaf test leaves the leaf open,
+and every case of the source refinement of the `KD` adds a fact or a step (`SourcesAddSlots`).
+Where a refinement engages, the move is the chase by the refinement (`producerMoves`, or
+`lastResortMoves` for a last-resort schema).  Where none engages, the move is the solution of the
+open position by a chain (`rawAttackerMoves`).  Past the bounds, the search defers the move.  The
+search accepts each, with progress. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {t : Sig.GTermPattern} (hb : l.next.Bounds l.ctx)
@@ -2269,8 +2278,8 @@ theorem progresses_of_mem_node {ctx rc : Ctx Sig} {next : Supply} {k : Constrain
     List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
   exact ⟨k, hk, by simp [hkn, hn]⟩
 
-/-- **The cases of the origin of an action at a slot without a node are the rules'**: the checker
-reads them off the rules where the context has no node at the slot. -/
+/-- **The checker takes the cases of the rules for the origin of an action at a slot without a
+node**. -/
 theorem checkSolveActionReduction_of_hasRuleAt {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false) :
@@ -2281,8 +2290,8 @@ theorem checkSolveActionReduction_of_hasRuleAt {registry : GRuleRegistry Sig} {n
     List.contains_iff_mem.mpr hobs, nodesAt_eq_nil_of_hasRuleAt hr]
   rfl
 
-/-- **The rules' cases of the origin of an action at a slot without a node progress**: each adds a
-node at the slot, which the context lacks. -/
+/-- **Every case of the rules for the origin of an action at a slot without a node progresses**:
+the case adds a node at the slot, and the context contains no node there. -/
 theorem actionOriginBranches_progress {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hr : hasRuleAt (readCtx ctx) s = false) :

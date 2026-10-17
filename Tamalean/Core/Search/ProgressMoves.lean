@@ -463,10 +463,11 @@ theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
 
 /-! ## An action at a slot without a step -/
 
-/-- **Every case of a source table's entry records a step at its goal's slot**: a node there,
-where the goal is an action logged at a slot (`SourceEntry.goalAction?`), as every case of one of
-Tamarin's precomputed sources solves its goal by a rule there.  Decided once per entry; the scope
-asks it of every entry of the table (`SourceEntry.inScopeB`). -/
+/-- **Every case of an entry of a source table has a step at the slot of the entry's goal**: the
+goal is an action at a slot (`SourceEntry.goalAction?`), and every case contains a node at that
+slot.  Each case of a precomputed source of Tamarin has this property, because Tamarin solves the
+goal by a rule at that slot.  The test is decided once per entry, and the scope asks it of every
+entry of the table (`SourceEntry.inScopeB`). -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStepB (e : SourceEntry Sig) :
     Bool :=
   match e.goalAction? with
@@ -475,10 +476,13 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStepB (e : So
       | _ => false
   | none => true
 
-/-- **A case of an entry at an action goal adds a node at the goal's slot**, where every case of
-the entry records a step at its goal's slot and the goal has no constraint but formulas: that
-node, renamed to the use's slot, is no constraint of the goal's, which `SourceEntry.caseAt` leaves
-out. -/
+/-- **A case of an entry at an action goal adds a node at the slot of the goal**.  Two
+assumptions are used:
+* every case of the entry contains a node at the slot of the entry's goal;
+* the goal contains formulas only.
+
+The renaming at the use moves that node to the slot of the use.  `SourceEntry.caseAt` removes only
+the constraints of the goal, which are formulas, so the case keeps the node. -/
 theorem node_mem_caseAt {e : SourceEntry Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : e.useAt? A s = some u)
     (hgoal : e.goal.formulasOnlyB = true) (hstep : e.recordsGoalStepB = true)
@@ -525,10 +529,11 @@ theorem node_mem_caseAt {e : SourceEntry Sig} {A : GActionPattern Sig} {s : Time
     | _ => simp at hcs
   · cases hu
 
-/-- **The origin of an action at a slot without a node is accepted**, with a source table each of
-whose entries records a step at its goal's slot in every case and has a goal of formulas: where
-an entry applies, each of its cases adds a node at the slot, which the context lacks
-(`node_mem_caseAt`); where none does, the rules' cases do (`accept_solveAction`'s). -/
+/-- **The search accepts the origin of an action at a slot without a node**, where every entry of
+the source table has a goal of formulas and has a node at the goal's slot in every case.  Where an
+entry applies, each case of the entry adds a node at the slot (`node_mem_caseAt`), and the context
+contains no node there.  Where no entry applies, the checker takes the cases of the rules, and
+each of them adds a node at the slot too (`actionOriginBranches_progress`). -/
 theorem accept_solveAction_table {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
@@ -569,11 +574,10 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
             exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
           · cases hcs
 
-/-- **An action observed at a slot without a step, other than a `KU` and a `K`, has a move**: its
-origin, `solveAction`, which the chases propose (`actionOriginMoves`, `kuDiscipline`) and whose
-every case adds a node at the slot, by the rules or, where an entry of the source table applies,
-by the entry, each of whose cases records a step at its goal's slot (`accept_solveAction_table`).
--/
+/-- **An action observed at a slot without a step, other than a `KU` and a `K`, has a move**: the
+move is the origin of the action, `solveAction`, which the chases propose (`actionOriginMoves`,
+`kuDiscipline`).  Every case of the origin adds a node at the slot: a case of the rules, or a case
+of an entry of the source table, where an entry applies (`accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}

@@ -433,10 +433,10 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
 /-- **An entry of a source table of the scope**: its goal is as the scope asks a seed to be, with
 no constraint but formulas, no destructor, and its universals decided (`SeedScope`), and the data
 of its plan's reductions apply no destructor (`LeafPlan.dataConstructorOnly`), so that the
-completeness statements are about its leaves (`checkLeafPlan_reached`); and each of its cases
-records a step at its goal's slot (`SourceEntry.recordsGoalStepB`), as each case of one of
-Tamarin's precomputed sources solves its goal, so that a case of the table at an action goal adds
-the step the goal lacks (`accept_solveAction_table`).  Decided once per entry. -/
+completeness statements are about its leaves (`checkLeafPlan_reached`).  Each case of the entry
+also contains a node at the slot of the goal (`SourceEntry.recordsGoalStepB`), as each case of a
+precomputed source of Tamarin does.  So a case of the table at an action goal adds the step that
+the goal lacks (`accept_solveAction_table`).  The test is decided once per entry. -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
   e.goal.formulasOnlyB && e.goal.constructorOnlyB && e.goal.guardedUniversalsB &&
     e.plan.dataConstructorOnly && e.recordsGoalStepB
@@ -449,8 +449,8 @@ data without a table (as a table is computed: with its criteria's own data,
 registry; and each entry is in the scope (`SourceEntry.inScopeB`).  So an entry's leaves are
 contexts the checker reaches from its goal (`TableScope.reached`), and the invariant's conjuncts
 hold there, in the forms a case renames into a using context (`TableScope.noRule`, …,
-`TableScope.unified`); and each case of an entry at an action goal adds the step there
-(`TableScope.recordsGoalStepB`).  The goal's having no constraint but formulas is also what a
+`TableScope.unified`).  Each case of an entry at an action goal adds a step at the slot of the
+goal (`TableScope.recordsGoalStepB`).  The goal's having no constraint but formulas is also what a
 case needs where it leaves out the goal's constraints, which the using context may have only in
 its expansion: a sort condition the context has only as a step that consumes `Fr` would leave a
 node's side condition unrecorded.  So no table `source_table` emits is in the scope: each has
@@ -498,7 +498,7 @@ theorem TableScope.goal_guardedUniversalsB (ht : TableScope registry table) {e :
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.2
 
-/-- Every case of an entry of a table of the scope records a step at its goal's slot. -/
+/-- Every case of an entry of a table of the scope contains a node at the slot of the goal. -/
 theorem TableScope.recordsGoalStepB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.recordsGoalStepB = true := by
   have := ht.entries e he
@@ -664,10 +664,10 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
-  /-- No fact a step concludes, a protocol fact or an output, has a last-resort schema
-  (`AttackerMoves.noStepFactLastResortB`): the search chases such a fact occurrence by
-  occurrence, as the check counts it, which it does not do through a last-resort schema.  The
-  frontend's last-resort schemas are of `KU` (`compoundKUSchemas`). -/
+  /-- No protocol fact and no output has a last-resort schema
+  (`AttackerMoves.noStepFactLastResortB`).  The check counts the occurrences of such a fact one by
+  one, and the search chases them one by one, but not through a last-resort schema.  The
+  last-resort schemas of the frontend have a `KU` pattern (`compoundKUSchemas`). -/
   lastResort : AttackerMoves.noStepFactLastResortB refs = true
   /-- The source table's entries are checked plans of the scope, so that its leaves keep the
   invariant, and each of their cases records a step at the goal's slot (`TableScope`). -/
@@ -731,9 +731,9 @@ structure Scope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
   criteria : CriteriaScope registry D heads fresh order
 
 /-- **On the sources of the scope, every case of a chase adds a fact or a step**
-(`AttackerMoves.SourcesAddSlots`), so that the chase progresses: every case records a derivation
-(`ExactSources`) and the attacker steps of it (`StepRecordingSources`), so an extraction and a
-lift add their first ingredient and a construction the node of its step
+(`AttackerMoves.SourcesAddSlots`), so that the chase progresses.  Every case records a derivation
+(`ExactSources`) and the attacker steps of the derivation (`StepRecordingSources`).  So an
+extraction or a lift adds its first ingredient, and a construction adds the node of its step
 (`FactSourceCase.addsSlot_of_recordsSteps`). -/
 theorem sourcesAddSlots_of_scope {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} (hx : ExactSources refs)
@@ -3700,25 +3700,31 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **an occurrence no step supplies whose chase the search withholds
   has a move** (`AttackerMoves.SupplyWithheld`).  Everywhere else the move is proved, on the
-  scope's structural carrier (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`): where the
-  path chased the fact, the chase of the occurrence (`producerAtMoves`, which reads the
-  occurrences the check reads); else the chase of the fact at the occurrence the search tracks
-  (`producerMoves`; past `chaseBound` deferred, not withheld); each accepted with progress, its
-  every case adding a step or a fact at a new slot, as every case of the scope's sources does
-  (`sourcesAddSlots_of_scope`).  The fact, a protocol fact or an output, has no last-resort
-  schema in the scope (`ModelScope.lastResort`), which the search would not chase occurrence by
-  occurrence.  What is left: an occurrence chased once on a path, which the search does not chase
-  again (two consumers of one linear fact, recorded loosely, that one step concludes are such a
-  case: `sharedSupplier`; so are two premises of one node with one linear fact, the second of
-  which `solvePremise` does not get to, `Memo.chasedAt` being kept by fact and slot); and a fact
-  the path did not chase that the search does not track (`openPremises`: an edge solves its
-  occurrences as the search reads them, or it is a copy under the renaming the merges give).
-  (An open position, which `solvePremise` reads at the first node of its slot, is that node's at
-  a leaf the leaf test leaves open: two rules at one slot close it,
+  structural carrier of the scope (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`).  Where
+  the path chased the fact, the move is the chase of the occurrence (`producerAtMoves`, which reads
+  the occurrences that the check reads).  Otherwise the move is the chase of the fact at the
+  occurrence that the search tracks (`producerMoves`; past `chaseBound` the search defers the
+  chase and does not withhold it).  The search accepts each move with progress: every case of the
+  sources of the scope adds a step or a fact at a new slot (`sourcesAddSlots_of_scope`).  The fact
+  is a protocol fact or an output, and no such fact has a last-resort schema in the scope
+  (`ModelScope.lastResort`).
+
+  What is left:
+  * an occurrence that the path chased once, which the search does not chase again.  Two
+    consumers of one linear fact, recorded loosely, with one step that concludes the fact are
+    such a case (`sharedSupplier`).  Two premises of one node with one linear fact are another:
+    `solvePremise` solves the first, and `Memo.chasedAt`, which is kept by fact and slot, blocks
+    the second;
+  * a fact that the path did not chase and that the search does not track (`openPremises`): an
+    edge solves every occurrence of the fact as the search reads the edges, or the fact is a copy
+    under the renaming given by the merges.
+
+  (An open position, which `solvePremise` reads at the first node of its slot, belongs to that
+  node at a leaf that the leaf test leaves open: two rules at one slot close the leaf,
   `AttackerMoves.positionsAtHead_of_leafCloses`.)  No model is known in the scope where it fails.
   Discharged by an identification of two consumers of one linear conclusion, as `edgeUnique` does
-  for the premises of nodes, a change of the search, and proofs that the search tracks what the
-  check counts. -/
+  for the premises of nodes, by a change of the search, and by proofs that the search tracks what
+  the check counts. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
     AttackerMoves.SupplyWithheld registry l F s → HasMove registry refs D l
@@ -3768,20 +3774,29 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains, whose chase the
   search withholds, has a move** (`AttackerMoves.KDWithheld`).  Everywhere else the move is
-  proved (`AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD`): the chase by its source
-  refinement (`producerMoves`, or `lastResortMoves` for a last-resort schema), or, where none
-  engages, whatever its schema, the solution of its open position by a chain
-  (`rawAttackerMoves`); past the bounds deferred; each accepted with progress, every case of the
-  scope's sources adding a fact or a step (`sourcesAddSlots_of_scope`).  What is left: a `KD` in a
-  state at no open position of a node that no source refinement abstracts: the checker accepts
-  `producer` and `producerAt` on it, whose cases by the rules are a node of `irecv` or of a
-  deconstruction rule, whose `KD` premise `solvePremise` solves by a chain, and the search does
-  not propose them (a source case with a `KD` ingredient leaves one: the derived sources' case
-  `coerce` of a `KU` has one, `DerivedSources.derivedAlternatives`); one a recorded conclusion
-  settles as the search reads it (`kdConcludedIn`), or that the path chased already, where the
-  check finds no step or case that explains it; and one the search does not track
-  (`openPremises`).  Discharged by that chase of a `KD` in a state, a change of the search, and
-  proofs that the search's readers of a `KD` agree with the check's. -/
+  proved (`AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD`).  Where a source refinement
+  engages, the move is the chase by the refinement (`producerMoves`, or `lastResortMoves` for a
+  last-resort schema).  Where none engages, whatever the schema, the move is the solution of the
+  open position by a chain (`rawAttackerMoves`).  Past the bounds the search defers the move.  The
+  search accepts each move with progress: every case of the sources of the scope adds a fact or a
+  step (`sourcesAddSlots_of_scope`).
+
+  What is left:
+  * a `KD` in a state at no open position of a node, which no source refinement abstracts.  The
+    checker accepts `producer` and `producerAt` on it, whose cases by the rules are a node of
+    `irecv` or of a deconstruction rule, but the search does not propose them.  The search tracks
+    one occurrence per fact (`openPremises`), so a copy of the `KD` in front of the context, which
+    `kdBeforeKu` adds at the slot of a `KU`, can hide a premise of a node with the same `KD` and an
+    open position;
+  * a `KD` that a recorded conclusion settles as the search reads it (`kdConcludedIn`), where the
+    check finds no step or case that explains it.  The check reads the conclusions of the first
+    step of each class only (`View.concluded`), and two instances of one class are one only up
+    to `equated`, which compares modulo the theory;
+  * a `KD` that the path chased already, and a `KD` that the search does not track
+    (`openPremises`).
+
+  Discharged by the chase of a `KD` in a state, a change of the search, and proofs that the
+  readers of a `KD` in the search agree with the reader in the check. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
