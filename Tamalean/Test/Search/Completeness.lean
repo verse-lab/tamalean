@@ -478,6 +478,12 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_une
 #guard_msgs in
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplained
 
+/--
+info: 'Tamalean.Core.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms chainWaitsAt?_eq_none
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK

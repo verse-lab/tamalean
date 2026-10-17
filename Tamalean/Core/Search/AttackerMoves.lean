@@ -28,9 +28,11 @@ it adds more than equations (`SourcesAddSlots`), and the solution of an open pos
 provider's edge or a chain from a new step (`accept_producer`, `accept_producerAt`,
 `accept_solvePremise`).
 
-**An open chain** (`acceptedMoves_ne_nil_of_openChainAt`): the solution of its receiving step's
-`Out` premise, or its next step; withheld where the search reads the chain as waiting, at
-`chainDepthBound`, or where the checker refuses the step (`ChainWithheld`).
+**An open chain** (`acceptedMoves_ne_nil_of_openChainAt`) the search does not read as waiting:
+the solution of its receiving step's `Out` premise, or its next step; withheld at
+`chainDepthBound`, or where the checker refuses the step (`ChainWithheld`).  The search reads a
+chain as waiting as the check reads it as settled (`chainWaitsAt?_eq_none`, in
+`ProgressMoves.lean`).
 
 **An occurrence no step supplies** (`acceptedMoves_ne_nil_of_unsupplied`): the chase of the
 occurrence, where the path chased its fact, or of the fact at the occurrence the search tracks;
@@ -908,16 +910,15 @@ def ChainAtKD (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : N
     ((nodesAt ctx t).head?).bind (·.premise? l) = some (.KD u)
 
 /-- **The search withholds the next step of the chain** from conclusion `k` of `#s` to premise `l`
-of `#t`: its receiving step's `Out` premise is solved, and the search reads the chain as waiting
-at a message variable (`chainWaitsAt?`), or the chains toward its end took `chainDepthBound`
-steps of deconstruction rules that are no destructor rules (`chainDepth`), or the checker refuses
-the step, the first nodes at its slots not carrying `KD` at its positions (`ChainAtKD`). -/
+of `#t`, which it does not read as waiting at a message variable: its receiving step's `Out`
+premise is solved, and the chains toward its end took `chainDepthBound` steps of deconstruction
+rules that are no destructor rules (`chainDepth`), or the checker refuses the step, the first
+nodes at its slots not carrying `KD` at its positions (`ChainAtKD`).  (A chain the search reads
+as waiting, `chainWaitsAt?`, the check reads as settled: `chainWaitsAt?_eq_none`.) -/
 def ChainWithheld (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
     (t : TimeMetaId) (l : Nat) : Prop :=
   chainOut? ctx s = none ∧
-    ((chainWaitsAt? registry ctx s k).isSome = true ∨
-      chainDepthBound ≤ chainDepth registry ctx t l ∨
-      ¬ ChainAtKD ctx s k t l)
+    (chainDepthBound ≤ chainDepth registry ctx t l ∨ ¬ ChainAtKD ctx s k t l)
 
 /-- A chain not unfolded is among the open chains. -/
 theorem mem_openChains {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
@@ -1071,15 +1072,16 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
         · cases h2
       · cases h2
 
-/-- **An open chain has a move, unless the search withholds its next step**
-(`ChainWithheld`): the solution of its receiving step's `Out` premise, or its next step, among
-the chases (`chainMoves`), which the search accepts. -/
+/-- **An open chain the search does not read as waiting has a move, unless the search withholds
+its next step** (`ChainWithheld`): the solution of its receiving step's `Out` premise, or its next
+step, among the chases (`chainMoves`), which the search accepts. -/
 theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {i : Nat}
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))))
+    (hwait : chainWaitsAt? registry l.ctx s k = none)
     (hw : ¬ ChainWithheld registry l.ctx s k t i) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
@@ -1098,11 +1100,11 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
         (mem_chaseMoves_of_mem_chainMoves (solvePremise_mem_chainMoves hopen (by simp [hout]))) hm
   | none =>
       simp only [ChainWithheld, hout, true_and, not_or, not_not] at hw
-      obtain ⟨hwait, hdepth, hkd⟩ := hw
+      obtain ⟨hdepth, hkd⟩ := hw
       obtain ⟨m, hm⟩ := accept_chainStep (registry := registry) (refs := refs) (D := D)
         (next := l.next) hraw hunf hkd
       exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_chainMoves
-        (chainStep_mem_chainMoves hopen hout (by simpa using hwait) hdepth)) hm
+        (chainStep_mem_chainMoves hopen hout (by simp [hwait]) hdepth)) hm
 
 /-! ## The expansion of an expansion -/
 

@@ -541,16 +541,6 @@ def publicNames (n : Nat) : List String :=
   ((List.range 26).map fun k => (Char.ofNat (65 + k)).toString)
     ++ (List.range n).map fun k => s!"A{k + 1}"
 
-/-- **The variables a leaf sorts public**: the metavariables its definitions `defs` leave open
-that a condition `isConst` of the context is on, in order. -/
-def publicVars (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) :
-    List Nat :=
-  (ctx.filterMap fun c => match c with
-    | .termCondition (.isConst p) => match resolveN defs n p with
-        | .metaVar m => some m.val
-        | _ => none
-    | _ => none).eraseDups.mergeSort
-
 /-- **The names of the variables a leaf's definitions leave open**: a public name if the context
 sorts the variable public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is
 `~(b + m)`, with `b` above every fresh name of the context and the rules; the public names are

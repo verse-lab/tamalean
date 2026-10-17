@@ -131,7 +131,8 @@ progresses, and the closing of a `⊥`, are moves the search takes (`FormulaMove
 In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
-chain's next step.
+chain's next step; in `ProgressMoves.lean`, that the search reads a chain as waiting where the
+check reads it as settled, at the step of the class of its start (`chainWaitsAt?_eq_none`).
 That the path of every leaf the search reaches replays, so that the check recovers its
 certificate (`SearchReachable.certificate`, in `PathReplays.lean`), whose every explanation
 records a derivation where the sources are exact, as the scope asks
@@ -3047,18 +3048,17 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   the receiving step the chain starts at, while no edge solves it, or else the chain's next step
   (`chainStep`), both from `chainMoves`, first among the chases, and accepted with progress (an
   edge into the open premise; the edge that ends the chain, or the edge into a new step and the
-  chain from it, which the context does not both have, the chain being open).  What is left,
-  with the receiving step's premise solved: the search reads the chain as waiting at a message
-  variable where the check does not (`chainWaitsAt?` reads the first node at `#s` and the
-  context's sort conditions, the check the first step of the class of `#s` and the variables
-  the leaf sorts); `chainDepthBound`, which counts only the steps of deconstruction rules that
-  are no destructor rules, which no model the frontend generates in the scope has, but which the
-  scope does not exclude; and the first nodes at the chain's two slots not carrying `KD` at its
-  positions, so that the checker refuses the step: a chain is added only between such positions
-  (`kdPremiseBranch`, `chainStepAtBranches`), but no conjunct of the invariant says that the
-  first nodes at its slots stay those.  No model is known where it fails.  Discharged by that
-  conjunct, a proof that the two readers of a waiting chain agree, and a condition of the scope
-  on deconstruction rules (or a deferral past the bound). -/
+  chain from it, which the context does not both have, the chain being open).  The search reads
+  a chain as waiting at a message variable as the check reads it as settled, at the step of the
+  class of its start and with the variables the leaf sorts (proved: `chainWaitsAt?_eq_none`).
+  What is left, with the receiving step's premise solved: `chainDepthBound`, which counts only
+  the steps of deconstruction rules that are no destructor rules, which no model the frontend
+  generates in the scope has, but which the scope does not exclude; and the first nodes at the
+  chain's two slots not carrying `KD` at its positions, so that the checker refuses the step: a
+  chain is added only between such positions (`kdPremiseBranch`, `chainStepAtBranches`), but no
+  conjunct of the invariant says that the first nodes at its slots stay those.  No model is known
+  where it fails.  Discharged by that conjunct, and a condition of the scope on deconstruction
+  rules (or a deferral past the bound). -/
   openChainAt : ∀ l s k t i, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
@@ -3161,7 +3161,8 @@ first two gaps are removed; the others are narrowed to what is left.  Others in
 explains have a move wherever the search does not withhold it
 (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`, `…_of_unsupplied`, `…_of_unexplainedKD`,
 `…_of_unexplained`), and nothing else is reported unexplained
-(`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.
+(`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.  A chain
+the check reports open the search does not read as waiting (`chainWaitsAt?_eq_none`).
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
@@ -3279,7 +3280,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | openChainAt s k t i =>
               by_cases hw : AttackerMoves.ChainWithheld registry l.ctx s k t i
               · exact goal.openChainAt l s k t i ho hf hw
-              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf hw
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf (chainWaitsAt?_eq_none hf)
+                  hw
       | formula f =>
           cases f with
           | unopened φ =>

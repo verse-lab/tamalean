@@ -2083,15 +2083,38 @@ def openChains (ctx : Ctx Sig) : List (TimeMetaId × Nat × TimeMetaId × Nat) :
     | .chain s k t l => if chainUnfolded ctx s k t l then none else some (s, k, t, l)
     | _ => none
 
-/-- **The start of a chain**: the term of the `KD` conclusion `k` of the first node at `#s`. -/
+/-- **The step of the class of `#s`**, as the solved check reads a leaf's steps
+(`SolvedForm.View.stepAt`): the first node of the context, in its order, at a slot of the class of
+`#s` under the expansion's equations of slots, with its slot. -/
+def classNode? (ctx : Ctx Sig) (s : TimeMetaId) : Option (TimeMetaId × Node Sig) :=
+  let cls := slotClasses (readCtx ctx)
+  (ctx.filterMap fun c => match c with
+    | .node t n => some (t, n)
+    | _ => none).find? fun x => classRep cls x.1.val == classRep cls s.val
+
+/-- **The variables a leaf sorts public**: the metavariables its definitions `defs` leave open
+that a condition `isConst` of the context is on, in order. -/
+def publicVars (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) :
+    List Nat :=
+  (ctx.filterMap fun c => match c with
+    | .termCondition (.isConst p) => match resolveN defs n p with
+        | .metaVar m => some m.val
+        | _ => none
+    | _ => none).eraseDups.mergeSort
+
+/-- **The start of a chain**: the term of the `KD` conclusion `k` of the step of the class of
+`#s` (`classNode?`). -/
 def chainStart? (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Option Sig.GTermPattern :=
-  match ((nodesAt ctx s).head?).bind (·.conclusion? k) with
+  match (classNode? ctx s).bind (·.2.conclusion? k) with
   | some (.KD a) => some a
   | _ => none
 
 /-- **The message variable a chain waits at**: its start, after the context's definitions, when
-that is a metavariable the context sorts neither fresh nor public.  Tamarin does not extend such
-a chain, nor count it as an open goal: it waits until the variable has a value (`openGoals`). -/
+that is a metavariable the context sorts neither fresh nor public (`freshMetasR`, `publicVars`).
+Tamarin does not extend such a chain, nor count it as an open goal: it waits until the variable
+has a value (`openGoals`).  The search reads it as the solved check reads a chain
+(`SolvedForm.chainSettled`): at the step of the class of the chain's start, and with the sorts
+the check reads. -/
 def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) :
     Option TermMetaId :=
   match chainStart? ctx s k with
@@ -2101,11 +2124,8 @@ def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId
       let n := defs.length + 1
       match resolveN defs n a with
       | .metaVar m =>
-          let sorted := rc.any fun c => match c with
-            | .termCondition (.isFresh p) | .termCondition (.isConst p) =>
-                resolveN defs n p == .metaVar m
-            | _ => false
-          if sorted then none else some m
+          if (freshMetasR defs n rc).contains m || (publicVars defs n rc).contains m.val then none
+          else some m
       | _ => none
   | none => none
 
