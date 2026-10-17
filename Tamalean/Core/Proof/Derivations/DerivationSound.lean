@@ -1895,7 +1895,8 @@ context it adds (`FactSourceCase.added`):
   a pair's projections, are not recorded: which it takes depends on the instance;
 * a construction of `KU(f(args))` records its step (`built`): the node of `ku_f` at the
   arguments, which logs the query's `KU`;
-* a lift records nothing: its steps depend on the instance;
+* a lift, from its first ingredient, the `KD` it lifts (`DerivationShape.run` reads it there),
+  records nothing: its steps depend on the instance;
 * an extraction modulo the equations records nothing it could: the terms its path passes through
   are no arguments of one another;
 * a case without a derivation has no steps to record.
@@ -1904,7 +1905,8 @@ A case records no building step but a construction's (`built` is `none` otherwis
 construction's is a node of `ku_f`, which the registry has for every constructor `f`.  So the
 merges and the ordering of deconstruction before construction, which read recorded conclusions,
 logged `KU` and the steps at the slots, see the steps of the derivation as the steps of the
-leaf. -/
+leaf.  And a case with a derivation adds a fact or a step: an extraction and a lift their first
+ingredient, a construction its step (`FactSourceCase.addsSlot_of_recordsSteps`). -/
 def FactSourceCase.RecordsSteps (F : GFactPattern Sig) (c : FactSourceCase Sig) : Prop :=
   match c.derivation, c.ingredientFacts, F with
   | some (.extract path), .Out o :: _, _ =>
@@ -1913,9 +1915,32 @@ def FactSourceCase.RecordsSteps (F : GFactPattern Sig) (c : FactSourceCase Sig) 
       (∀ G ∈ pathSteps o path, G ∈ c.concluded) ∧ c.built = none
   | some .construct, _, .KU (.func f args) =>
       c.built = some ⟨AttackerRules.kuApplyLawful Sig f, args⟩
-  | some .lift, _, _ => c.built = none
+  | some .lift, _ :: _, _ => c.built = none
   | none, _, _ => c.built = none
   | _, _, _ => False
+
+/-- **A case that records a derivation and its attacker steps adds a fact or a step** to the
+context (`FactSourceCase.added`): an extraction and a lift their first ingredient, the output or
+the `KD`, at a slot of its own, and a construction the node of its step. -/
+theorem FactSourceCase.addsSlot_of_recordsSteps {F : GFactPattern Sig} {c : FactSourceCase Sig}
+    (hd : c.derivation.isSome = true) (hr : c.RecordsSteps F) :
+    c.ingredientFacts ≠ [] ∨ c.concluded ≠ [] ∨ c.built.isSome = true := by
+  obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp hd
+  cases hi : c.ingredientFacts with
+  | cons _ _ => exact .inl (List.cons_ne_nil _ _)
+  | nil =>
+      refine .inr (.inr ?_)
+      unfold FactSourceCase.RecordsSteps at hr
+      rw [hd, hi] at hr
+      cases d with
+      | construct =>
+          cases F with
+          | KU t =>
+              cases t with
+              | func f args => simp [hr]
+              | _ => exact hr.elim
+          | _ => exact hr.elim
+      | _ => exact hr.elim
 
 /-- **A refined source query records its steps**: every case it returns, from any supply, records
 the attacker steps of its derivation (`FactSourceCase.RecordsSteps`). -/

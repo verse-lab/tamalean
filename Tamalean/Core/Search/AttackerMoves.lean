@@ -36,9 +36,10 @@ chain as waiting as the check reads it as settled (`chainWaitsAt?_eq_none`, in
 
 **An occurrence no step supplies** (`acceptedMoves_ne_nil_of_unsupplied`): the chase of the
 occurrence, where the path chased its fact, or of the fact at the occurrence the search tracks;
-withheld where the path chased the occurrence, the search does not track the fact, or a source
-case adds equations alone (`SupplyWithheld`).  An open position is the first node's at a leaf the
-leaf test leaves open, where one rule is recorded at a slot (`positionsAtHead_of_leafCloses`).
+withheld where the path chased the occurrence or the search does not track the fact
+(`SupplyWithheld`).  An open position is the first node's at a leaf the leaf test leaves open,
+where one rule is recorded at a slot (`positionsAtHead_of_leafCloses`).  The chases progress
+where every source case adds a fact or a step (`SourcesAddSlots`), as the scope's sources do.
 
 **A `KD` nothing explains** (`acceptedMoves_ne_nil_of_unexplainedKD`): its chase by its source
 refinement, or, where none engages, the solution of its open position by a chain; withheld where
@@ -1173,7 +1174,9 @@ theorem ltIdx_timeMetas (s t : TimeMetaId) :
 
 /-- **Every case the sources give the chase of `F` adds a fact or a step at a new slot**: an
 ingredient, a recorded conclusion, or the step that builds the fact, so that it progresses.  A
-case that adds equations alone, which the context may have already, need not. -/
+case that adds equations alone, which the context may have already, need not.  The sources of the
+scope add a fact or a step in every case: each records a derivation and its attacker steps
+(`sourcesAddSlots_of_scope`, in `Completeness.lean`). -/
 def SourcesAddSlots (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) : Prop :=
   ∀ refined, (registry.resolveSources refs F).refined = some refined →
@@ -1734,25 +1737,26 @@ the leaf `l`:
   one by one;
 * the path did not chase `F`, and the search does not track it (`openPremises`: an edge solves
   its occurrences as the search reads them, or it is a copy of another fact under the renaming
-  the merges give), or its schema is a last resort that no refinement engages for;
-* or the chase makes no progress: a case of `F`'s source refinement adds no fact and no step
-  (`SourcesAddSlots`). -/
+  the merges give), or its schema is a last resort that no refinement engages for.
+
+That the chase progresses, every case of `F`'s source refinement adding a fact or a step
+(`SourcesAddSlots`), the sources of the scope give (`sourcesAddSlots_of_scope`). -/
 def SupplyWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (l : OpenLeaf Sig) (F : GFactPattern Sig) (s : TimeMetaId) : Prop :=
   (l.memo.chased.contains F = true ∧
       (chasedLast refs F = true ∨ l.memo.chasedAt.contains (F, s) = true)) ∨
     (l.memo.chased.contains F = false ∧ ((¬ ∃ s', (F, s') ∈ openPremises registry l.ctx) ∨
-      (chasedLast refs F = true ∧ hasRefinement registry refs l.ctx F l.next = false))) ∨
-    ¬ SourcesAddSlots registry refs l.next l.ctx F
+      (chasedLast refs F = true ∧ hasRefinement registry refs l.ctx F l.next = false)))
 
 /-- **An occurrence no step supplies has a move, unless the search withholds its chase**
 (`SupplyWithheld`), on a structural carrier, from a supply that bounds the leaf, at a leaf the
 leaf test leaves open (so that an open position is the first node's:
-`positionsAtHead_of_leafCloses`): the chase of
-the occurrence, of a fact the path chased (`producerAtMoves`); or the chase of the fact, which
-the path did not chase, at the occurrence the search tracks (`producerMoves`, or past the chase
-bound the deferred chases), or of its last-resort schema (`lastResortMoves`, or past the
-last-resort bound the deferred chases).  Each is accepted with progress. -/
+`positionsAtHead_of_leafCloses`), where every case of the fact's source refinement adds a fact or
+a step (`SourcesAddSlots`): the chase of the occurrence, of a fact the path chased
+(`producerAtMoves`); or the chase of the fact, which the path did not chase, at the occurrence the
+search tracks (`producerMoves`, or past the chase bound the deferred chases), or of its
+last-resort schema (`lastResortMoves`, or past the last-resort bound the deferred chases).  Each
+is accepted with progress. -/
 theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
@@ -1760,12 +1764,13 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s)))))
+    (hsrc : SourcesAddSlots registry refs l.next l.ctx F)
     (hw : ¬ SupplyWithheld registry refs l F s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   obtain ⟨hsc, hF⟩ := of_mem_unsuppliedOccurrences hmem
   simp only [SupplyWithheld, not_or, not_and, not_not, Bool.not_eq_true] at hw
-  obtain ⟨hA, hB, hsrc⟩ := hw
+  obtain ⟨hA, hB⟩ := hw
   have hpos := positionsAtHead_of_leafCloses hcl
   have hFr : ∀ u, F ≠ .Fr u := by
     intro u h; subst h; simp [stepConcluded] at hsc
@@ -1915,8 +1920,10 @@ leaf does not record); a recorded conclusion settles it as the search reads it (
 after the definitions); the path chased it already; the search does not track it
 (`openPremises`); no source refinement engages for it, and its schema is a last resort, or the
 occurrence the search tracks is at no open position of a node (a `KD` in a state, which the
-search solves only at a node's premise, by a chain: `rawAttackerMove?`); or the chase makes no
-progress (`SourcesAddSlots`). -/
+search solves only at a node's premise, by a chain: `rawAttackerMove?`).
+
+That the chase progresses, every case of the `KD`'s source refinement adding a fact or a step
+(`SourcesAddSlots`), the sources of the scope give (`sourcesAddSlots_of_scope`). -/
 def KDWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (l : OpenLeaf Sig) (t : Sig.GTermPattern) (s : TimeMetaId) : Prop :=
   Constraint.factInState (.KD t) s ∉ readCtx l.ctx ∨
@@ -1926,22 +1933,24 @@ def KDWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
     (hasRefinement registry refs l.ctx (.KD t) l.next = false ∧
       (chasedLast refs (.KD t) = true ∨
         ∀ s', (GFactPattern.KD t, s') ∈ openPremises registry l.ctx →
-        openPosition? l.ctx (.KD t) s' = none)) ∨
-    ¬ SourcesAddSlots registry refs l.next l.ctx (.KD t)
+        openPosition? l.ctx (.KD t) s' = none))
 
 /-- **A `KD` nothing explains has a move, unless the search withholds its chase** (`KDWithheld`),
-from a supply that bounds the leaf, at a leaf the leaf test leaves open: its chase by its source
+from a supply that bounds the leaf, at a leaf the leaf test leaves open, where every case of the
+`KD`'s source refinement adds a fact or a step (`SourcesAddSlots`): its chase by its source
 refinement (`producerMoves`, or `lastResortMoves` for a last-resort schema), or, where none
 engages, the solution of its open position by a chain (`rawAttackerMoves`); past the bounds
 deferred.  Each is accepted with progress. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
-    (hcl : leafCloses registry l.ctx = false) (hw : ¬ KDWithheld registry refs l t s) :
+    (hcl : leafCloses registry l.ctx = false)
+    (hsrc : SourcesAddSlots registry refs l.next l.ctx (.KD t))
+    (hw : ¬ KDWithheld registry refs l t s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   simp only [KDWithheld, not_or, not_and, not_forall, not_not, Bool.not_eq_true,
     exists_prop] at hw
-  obtain ⟨-, hk, hc, ⟨s', hs'⟩, hraw, hsrc⟩ := hw
+  obtain ⟨-, hk, hc, ⟨s', hs'⟩, hraw⟩ := hw
   have hpos := positionsAtHead_of_leafCloses hcl
   have hF' := mem_factInState_of_openPremises hs'
   have hk' : kdConcludedIn registry (readCtx (readCtx l.ctx)) t = false := by

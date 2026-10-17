@@ -724,6 +724,22 @@ structure Scope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     extends AnyCriteriaScope registry refs D ctx₀ where
   criteria : CriteriaScope registry D heads fresh order
 
+/-- **On the sources of the scope, every case of a chase adds a fact or a step**
+(`AttackerMoves.SourcesAddSlots`), so that the chase progresses: every case records a derivation
+(`ExactSources`) and the attacker steps of it (`StepRecordingSources`), so an extraction and a
+lift add their first ingredient and a construction the node of its step
+(`FactSourceCase.addsSlot_of_recordsSteps`). -/
+theorem sourcesAddSlots_of_scope {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} (hx : ExactSources refs)
+    (hr : StepRecordingSources refs) (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig) :
+    AttackerMoves.SourcesAddSlots registry refs next ctx F := by
+  intro refined hrefined cases hcases c hc
+  obtain ⟨d, hd, -⟩ := registry.resolveSources_exact hx.exact F refined hrefined next
+    ctx.sourceView cases hcases c hc
+  exact c.addsSlot_of_recordsSteps (by simp [hd])
+    (registry.resolveSources_recordsSteps hr.recorded F refined hrefined next ctx.sourceView
+      cases hcases c hc)
+
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
 `Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
@@ -3678,19 +3694,18 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   occurrences the check reads); else the chase of the fact at the occurrence the search tracks
   (`producerMoves`, or `lastResortMoves` for a last-resort schema; past `chaseBound` and
   `lastResortBound` deferred, not withheld); each accepted with progress, its every case adding
-  a step or a fact at a new slot.  What is left: an occurrence chased once on a path, which the
+  a step or a fact at a new slot, as every case of the scope's sources does
+  (`sourcesAddSlots_of_scope`).  What is left: an occurrence chased once on a path, which the
   search does not chase again (two consumers of one linear fact, recorded loosely, that one step
   concludes are such a case: `sharedSupplier`), or one of a fact whose schema is a last resort,
-  which is not chased occurrence by occurrence; a fact the path did not chase that the search
+  which is not chased occurrence by occurrence; and a fact the path did not chase that the search
   does not track (`openPremises`: an edge solves its occurrences as the search reads them, or it
   is a copy under the renaming the merges give), or whose last-resort schema no refinement
-  engages for; and a case of the fact's source refinement that adds equations alone
-  (`AttackerMoves.SourcesAddSlots`).  (An open position, which `solvePremise` reads at the first
-  node of its slot, is that node's at a leaf the leaf test leaves open: two rules at one slot
-  close it, `AttackerMoves.positionsAtHead_of_leafCloses`.)  No model is known in the scope where
-  it fails.  Discharged by an identification of two consumers of one linear conclusion, as
-  `edgeUnique` does for the premises of nodes, and proofs that the search tracks what the check
-  counts and that an exact source's case adds a step or a fact. -/
+  engages for.  (An open position, which `solvePremise` reads at the first node of its slot, is
+  that node's at a leaf the leaf test leaves open: two rules at one slot close it,
+  `AttackerMoves.positionsAtHead_of_leafCloses`.)  No model is known in the scope where it fails.
+  Discharged by an identification of two consumers of one linear conclusion, as `edgeUnique` does
+  for the premises of nodes, and proofs that the search tracks what the check counts. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
     AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
@@ -3750,10 +3765,10 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   `DerivedSources.derivedAlternatives`); one of a last-resort schema no refinement engages for;
   one a recorded conclusion settles as the search reads it (`kdConcludedIn`), or that the path
   chased already, where the check finds no step or case that explains it; one the search does
-  not track (`openPremises`); one at a step of the certificate that the leaf does not place in a
-  state; and a source case of equations alone (`AttackerMoves.SourcesAddSlots`).  Discharged by
-  that chase of a `KD` in a state, and proofs that the search's readers of a `KD` agree with the
-  check's. -/
+  not track (`openPremises`); and one at a step of the certificate that the leaf does not place in
+  a state.  (Every case of the scope's sources adds a fact or a step, so the chase progresses:
+  `sourcesAddSlots_of_scope`.)  Discharged by that chase of a `KD` in a state, and proofs that
+  the search's readers of a `KD` agree with the check's. -/
   unexplainedKD : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))) →
@@ -3946,6 +3961,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   have hkuLogged : registry.kuLoggedB = true := by
     obtain ⟨hr, -⟩ := Option.isSome_iff_exists.mp S.criteria.kdBeforeKu.1
     exact kuLoggedB_of_deconstructionFirst hr
+  -- every case of the sources adds a fact or a step: a chase progresses
+  have hsrc : ∀ F, AttackerMoves.SourcesAddSlots registry refs l.next l.ctx F :=
+    sourcesAddSlots_of_scope S.model.sources.1 S.model.sources.2.1 l.next l.ctx
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h
@@ -3989,7 +4007,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               by_cases hw : AttackerMoves.SupplyWithheld registry refs l F s
               · exact goal.unsupplied l F s ho hf hw
               · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
-                  (leafCloses_eq_false hopen) hf hw
+                  (leafCloses_eq_false hopen) hf (hsrc F) hw
           | freshTwice n s t =>
               by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
                   UnrestatedFresh registry l.ctx n
@@ -4029,7 +4047,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   by_cases hw : AttackerMoves.KDWithheld registry refs l t s
                   · exact goal.unexplainedKD l t s ho hf hw
                   · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD hl.bounds
-                      (leafCloses_eq_false hopen) hw
+                      (leafCloses_eq_false hopen) (hsrc (.KD t)) hw
               | KU t =>
                   by_cases hw : AttackerMoves.KUWithheld registry refs D l t s
                   · exact goal.unexplained l t s ho hf hw

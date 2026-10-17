@@ -543,6 +543,12 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_une
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD
 
 /--
+info: 'Tamalean.Core.Refutation.Search.sourcesAddSlots_of_scope' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms sourcesAddSlots_of_scope
+
+/--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
