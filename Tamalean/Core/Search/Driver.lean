@@ -10,7 +10,10 @@ context it takes the search's step (`searchStep`), which is the step `SearchReac
 
 * **the leaves it fails with are leaves of `SearchReachable`**, and it stopped at each because it
   has no move there, or because its move costs fuel and none was left, which the leaf's flag
-  `fuelOut` says (`synthPlanE_leaves`); and a failure has a leaf.  With the two statements of
+  `fuelOut` says (`synthPlanE_leaves`); and a failure has a leaf.  No bound of the search makes it
+  stop with a move left: past each it defers the move to a later tier (`deferredMoves`,
+  `backstopMoves`), and every case of a step is explored (`goGreedyCases_length`), past the leaf
+  budget with no fuel, so that a leaf with a move left is one out of fuel.  With the two statements of
   `Completeness.lean` this says where `certify`'s search ends (`synthPlanE_never_stuck`, there);
 * **with more fuel it gives the same answer, unless it ran out of fuel** (`synthPlanE_more_fuel`):
   a plan it finds it finds with more (`synthPlanE_fuel_le`), and so does a failure at leaves

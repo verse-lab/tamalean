@@ -2437,7 +2437,11 @@ lemma is false over the traces they keep whatever its formula
 states that the search `certify` runs is never stuck
 (`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
 leaf at least, and at each it has a move that costs fuel, or the leaf gives
-an attack. The search is a total function, structural on its fuel and on its
+an attack. No bound of the search withholds a move (§3.2): past each, the
+move is deferred to a later tier (`deferredMoves`, `backstopMoves`), and
+every case of a step is explored, past the leaf budget with no fuel
+(`goGreedyCases_length`), so that the gaps below are where the search has no
+move at all. The search is a total function, structural on its fuel and on its
 run of steps that cost none (at most `freeRunBound` in a row), and the leaves
 it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in
 `Tamalean/Core/Search/Driver.lean`, proved); with more fuel it gives the

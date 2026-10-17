@@ -4351,7 +4351,9 @@ Proved from the leaves the search fails with, which are leaves of its model at w
 move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
 without a move is solved (`SearchReachable.move_of_unsolved`, and its path replays, so that the
 check runs, `SearchReachable.certificate`), and a solved leaf yields an attack
-(`SearchReachable.attack_of_solved`). -/
+(`SearchReachable.attack_of_solved`).  No bound of the search withholds a move (past each the move
+is deferred to a later tier), so the gaps are where the search has no move at all, not where a
+bound stopped it. -/
 theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
