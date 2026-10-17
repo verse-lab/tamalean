@@ -1,5 +1,5 @@
 import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Core.Proof.Constraints.SlotClassesSound
 
 /-!
 # Equalities between open terms: the proofs
@@ -317,8 +317,8 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
         simpa [TimeValuation.set] using hobs
       · simp at hdA
     · simp at hco
-  · -- an action and its negation at one slot
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hpair
+  · -- an action and its negation at two slots of one class: one time point
+    simp only [Bool.and_eq_true] at hpair
     obtain ⟨hslot, hact⟩ := hpair
     simp only [obsActions, List.mem_filterMap] at ho
     obtain ⟨c, hc, hco⟩ := ho
@@ -330,12 +330,11 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
       split at hdB
       · rename_i B s'
         cases hdB
-        simp only at hslot
-        subst hslot
+        have hst := sameSlot_sound registry henv hslot
         have hpos := henv _ hc
         have hneg := henv _ hd
         simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hpos hneg
-        rw [← actOpenEq_sound registry.theory hs tv hdefs hact] at hneg
+        rw [← actOpenEq_sound registry.theory hs tv hdefs hact, ← hst] at hneg
         exact hneg hpos
       · simp at hdB
     · simp at hco

@@ -2582,15 +2582,13 @@ does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
 `Tamalean/Core/Search/GraphProgress.lean`); under the open comparison
 (`GTheory.openSubst`), a negated equation the check finds `equated`, and a
-negated action at a slot with a node of its own, are proved closed by
-`openContra` (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`);
-and a constraint the check finds at no step's instance is proved to be one
-of the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows
-below say what is left. No model in the scope is known where any of them
-fails, but `negatedLogged`: MinimalPSK with `All A B s #i. Secret(A, B, s) @
-#i ==> (All #j. #j = #i ==> Honest(A) @ #j)` reaches `¬ Honest(A) @ #j` at a
-slot without a node, `#j = #i`, against the step at `#i`, and `certify` is
-stuck there.
+negated action that its slot's class logs, in a class with a node or an
+observed action, are proved closed by `openContra`, which takes two slots of
+one class of the context's time-point equalities for one time point
+(`leafFailure_ne_disequation`, `openContra_of_negatedLogged`); and a
+constraint the check finds at no step's instance is proved to be one of the
+leaf itself, not of a node's record (`mem_of_notOfStep`). The rows below say
+what is left. No model in the scope is known where any of them fails.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2604,7 +2602,7 @@ stuck there.
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
-| `negatedLogged` | a move or a closer, at a slot without a node of its own (no closer reads the slot's class: fails today, above), or under a carrier without the open comparison |
+| `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, or under a carrier without the open comparison |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |
 | `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not; a source case of equations alone; a rule at a logged `KU`'s slot as the search reads it, its fact taken already, `kuConcludedB` false (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; nothing but a `KU` or a `KD` is reported unexplained) |
 | `inexact` | never: every case the certificate records is an exact source's |

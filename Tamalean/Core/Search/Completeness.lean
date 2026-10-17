@@ -123,8 +123,9 @@ reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the invaria
 In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
 at one class whose parameters are not `equated` have a move, the eager `nodeEq`; and, under the
 open comparison, a negated equation whose sides the check finds `equated`, and a negated action
-at a slot with a node of its own whose step logs it, are closed by `openContra`; a constraint
-the check finds at no step's instance is one of the leaf itself, not of a node's record.
+that its slot's class logs, in a class with a node or an observed action, are closed by
+`openContra`; a constraint the check finds at no step's instance is one of the leaf itself, not
+of a node's record.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf and its path have not opened where it
 progresses, and the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`).
@@ -1360,24 +1361,20 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.action (.actionWithoutStep A s)))) →
     HasMove registry refs D l
-  /-- TODO (completeness gap): **a negated action at a slot without a node of its own, or under a
-  carrier without the open comparison, is closed or has a move**.  At a slot with a node of its
-  own, under the gate (`GTheory.openSubst`), the leaf is closed (proved:
-  `SolvedForm.openContra_of_negatedLogged`): the node's instance is its class's, parameter by
-  parameter, so the node logs the action, which is observed at the slot, and `openContra`
-  compares the two there.  What is left: a slot without a node, whose class's step logs the
-  action, or which observes it at another slot of the class: `openContra` reads one slot, the
-  check the class, and no move identifies the two.  It fails today: MinimalPSK with `All A B s
-  #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j)` reaches `¬ Honest(A) @ #j`,
-  `#j = #i`, against the step at `#i`, which logs `Honest(A)`, and `certify` is stuck there
-  (`Tamalean/Test/Semantics/GuardedEqualities.lean`).  Then a slot whose class has neither a step
-  nor a logged action, which no model is known to reach; and a carrier without the gate, where no
-  closer compares the actions after the definitions.  Discharged by a closer that reads the
-  slot's class (or a move that substitutes the equality of two slots, as Tamarin does), a move or
-  a closer for a class with neither, and the gate as a condition of the scope's carrier. -/
+  /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
+  observed action, or under a carrier without the open comparison, is closed or has a move**.  In
+  a class with a node or an observed action, under the gate (`GTheory.openSubst`), the leaf is
+  closed (proved: `SolvedForm.openContra_of_negatedLogged`): the class's step is a node of the
+  leaf, whose action is observed at its slot, or the leaf observes the action in the class, and
+  `openContra` compares the two at two slots of one class.  What is left: a class with neither,
+  which no model is known to reach; and a carrier without the gate, where no closer compares the
+  actions after the definitions.  Discharged by a move or a closer for a class with neither, and
+  the gate as a condition of the scope's carrier. -/
   negatedLogged : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
-    (registry.theory.openSubst = true → ∀ N, Constraint.node s N ∉ l.ctx) →
+    (registry.theory.openSubst = true →
+      (∀ t N, Constraint.node t N ∈ l.ctx → sameSlot l.ctx t s = false) ∧
+        ∀ B t, Constraint.observed B t ∈ readCtx l.ctx → sameSlot l.ctx t s = false) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains, whose chase the
   search withholds, has a move** (`AttackerMoves.KDWithheld`).  Everywhere else the move is
@@ -1557,7 +1554,8 @@ each case is a gap of the group's structure, read at a leaf at which the invaria
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); under the open comparison, a negated
 equation the check finds `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated
-action at a slot with a node (`SolvedForm.openContra_of_negatedLogged`), are closed; and a
+action in a class with a node or an observed action (`SolvedForm.openContra_of_negatedLogged`),
+are closed; and a
 constraint the check finds at no step's instance is one of the leaf itself
 (`SolvedForm.mem_of_notOfStep`).  The first gap is removed; the others are narrowed to what is
 left.  Others in `AttackerMoves.lean`: an open chain, an occurrence no step supplies, and a `KD`
@@ -1618,12 +1616,14 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | actionWithoutStep A s => exact goal.actionWithoutStep l A s ho hf
           | negatedLogged A s =>
               by_cases hgate : registry.theory.openSubst = true
-              · by_cases hN : ∃ N, Constraint.node s N ∈ l.ctx
-                · obtain ⟨N, hN⟩ := hN
-                  exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
+              · by_cases hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
+                    ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true
+                · exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
                     S.model.theory.1 hgate ho.invariant.noDestructor ho.invariant.actionsUnified hf
-                    hN))
-                · exact goal.negatedLogged l A s ho hf fun _ N hN' => hN ⟨N, hN'⟩
+                    hcls))
+                · refine goal.negatedLogged l A s ho hf fun _ => ⟨fun t N hN => ?_, fun B t hB => ?_⟩
+                  · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
+                  · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
               · exact goal.negatedLogged l A s ho hf fun h => absurd h hgate
       | attacker f =>
           cases f with

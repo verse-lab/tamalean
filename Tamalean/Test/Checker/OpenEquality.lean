@@ -108,4 +108,49 @@ example : openContra freeReg
       = false := by
   decide
 
+/-! ## An action and its negation at two slots of one class
+
+The time point of an action is its slot's class of the context's time-point equalities: `Run(x)`
+at `#0` and `¬Run(x)` at `#1` contradict each other where the context equates `#1` with `#0`,
+directly or through other slots (`sameSlot`), and not otherwise. -/
+
+private def runAt (t : P) (i : Nat) : Constraint sig := .observed (run t) ⟨i⟩
+
+private def notRunAt (t : P) (i : Nat) : Constraint sig :=
+  .formula (.atom false (.action (run t) ⟨i⟩))
+
+private def teq (i j : Nat) : Constraint sig := .formula (.atom true (.tEq ⟨i⟩ ⟨j⟩))
+
+/-- `Run(x) @ #0`, `#1 = #0`, `¬Run(x) @ #1`. -/
+def classCtx : Ctx sig := [runAt (mv 0) 0, teq 1 0, notRunAt (mv 0) 1]
+
+example : openContra freeReg classCtx = true := by decide
+
+/-- Through a third slot, in either orientation: `#1 = #2`, `#0 = #2`. -/
+example : openContra freeReg
+    [runAt (mv 0) 0, teq 1 2, teq 0 2, notRunAt (mv 0) 1] = true := by decide
+
+/-- After the definitions and modulo the theory, as at one slot: `X = g ∪ x`, `Run(X ∪ y)` at
+`#0`, `¬Run((g ∪ y) ∪ x)` at `#1 = #0`. -/
+example : openContra acReg
+    [Constraint.eqTerm (mv 2) (un g (mv 0)), runAt (un (mv 2) (mv 1)) 0, teq 1 0,
+      notRunAt (un (un g (mv 1)) (mv 0)) 1] = true := by decide
+
+/-- Two slots the context does not equate are two time points. -/
+example : openContra freeReg [runAt (mv 0) 0, notRunAt (mv 0) 1] = false := by decide
+
+/-- A negated equality is no equality of the slots. -/
+example : openContra freeReg
+    [runAt (mv 0) 0, .formula (.atom false (.tEq ⟨1⟩ ⟨0⟩)), notRunAt (mv 0) 1] = false := by
+  decide
+
+/-- One class, but two actions. -/
+example : openContra freeReg [runAt (mv 0) 0, teq 1 0, notRunAt (mv 1) 1] = false := by decide
+
+/-- The kernel's evaluation agrees, and no trace realizes the context (`openContra_sound`). -/
+example : openContra freeReg classCtx = true := by decide +kernel
+
+example (dt : GDetailedTrace sig) : ¬ CtxRealized freeReg dt classCtx :=
+  openContra_sound freeReg classCtx (by decide +kernel)
+
 end Tamalean.Test.Checker.OpenEquality

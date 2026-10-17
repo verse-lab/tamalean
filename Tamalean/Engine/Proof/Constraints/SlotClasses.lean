@@ -29,8 +29,9 @@ one pass over the context.  The construction of a trace from an open leaf lays o
 classes (`SolvedForm.lean`).
 
 The closers are the search's judgement that a leaf is closed: the kernel does not evaluate them,
-and a leaf they close is closed in Lean's context.  The proofs about the classes, which the
-merge of two nodes reads, are in `SlotClassesSound.lean`.
+and a leaf they close is closed in Lean's context.  The classes themselves the kernel does read:
+the merge of two nodes, edge uniqueness and the open-equality closer take two slots of one class
+for one time point (`sameSlot`).  The proofs about the classes are in `SlotClassesSound.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -60,6 +61,10 @@ def slotClasses (ctx : Ctx Sig) : List (Nat × Nat) :=
   ctx.foldl (fun cls c => match c with
     | .formula (.atom true (.tEq s t)) => mergeClass cls s.val t.val
     | _ => cls) []
+
+/-- The two slots are one, or two of one class of the context's slot equations. -/
+def sameSlot (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
+  decide (s = t) || (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val)
 
 /-- The context's orderings `#a < #b`, between the classes of their slots. -/
 def classOrderings (ctx : Ctx Sig) : List (Nat × Nat) :=

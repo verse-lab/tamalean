@@ -164,12 +164,13 @@ def closerOrder : List SearchCloser :=
     .cyclic, .slotEq, .adjacent, .occurs, .irreducible]
 
 /-- **`openContra` read syntactically**: its three shapes (an observed action against a
-time-universal negative action, an action and its negation at one slot, a negated equation),
-with the patterns compared for syntactic equality after the context's definitions are substituted,
-in place of the comparison modulo the theory.  On the realized leaf such a contradiction is one of
-congruence: the definitions come from equations split along argument-wise heads, which the
-realization keeps as constructor trees, so `grind` gets them by injectivity, and equal patterns
-realize as equal terms.  What `openContra` finds only modulo the theory (`(g^x)^y` against
+time-universal negative action, an action and its negation at two slots of one class of the
+context's time-point equalities, a negated equation), with the patterns compared for syntactic
+equality after the context's definitions are substituted, in place of the comparison modulo the
+theory.  On the realized leaf such a contradiction is one of congruence: the definitions come
+from equations split along argument-wise heads, which the realization keeps as constructor
+trees, so `grind` gets them by injectivity, equal patterns realize as equal terms, and the
+time-point equalities are hypotheses.  What `openContra` finds only modulo the theory (`(g^x)^y` against
 `(g^y)^x`) this does not. -/
 def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let ctx := readCtx ctx
@@ -177,7 +178,7 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let univ := univNegActions ctx
   let negs := negActions ctx
   let neqs := negEqs ctx
-  openCandidates obs univ negs neqs &&
+  openCandidates (sameSlot ctx) obs univ negs neqs &&
     let defs := ctxDefs registry.theory ctx
     let n := defs.length + 1
     let eq := fun (p q : Sig.GTermPattern) => decide (resolveN defs n p = resolveN defs n q)
@@ -187,7 +188,7 @@ def openContraSyn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
           decide (x = y) && as.length == bs.length && (as.zip bs).all fun ab => eq ab.1 ab.2
       | _, _ => false
     (obs.any fun o => univ.any fun Aneg => actEq o.1 Aneg)
-      || (obs.any fun o => negs.any fun ng => decide (o.2 = ng.2) && actEq o.1 ng.1)
+      || (obs.any fun o => negs.any fun ng => sameSlot ctx o.2 ng.2 && actEq o.1 ng.1)
       || (neqs.any fun ab => eq ab.1 ab.2)
 
 /-- **Whether Lean's automation closes what the closer closes on `ctx`**, on the realized leaf,

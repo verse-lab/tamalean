@@ -1,4 +1,4 @@
-import Tamalean.Engine.Proof.Constraints.Constraint
+import Tamalean.Engine.Proof.Constraints.SlotClasses
 
 /-!
 # Closing a branch on an equality between *open* terms, modulo the theory
@@ -16,8 +16,10 @@ The DH agreement lemmas need both: Alice's `Commit` key and Bob's `Running` key 
 
 `openContra` does both, then looks for three of the contradiction shapes that the syntactic
 closer recognizes only up to syntactic equality: an observed action against a
-time-universal negative action, an action and its negation at one slot, and a negated
-equation between equal terms.  (The message-universal negative and the or-shaped escape
+time-universal negative action, an action and its negation at one time point, and a negated
+equation between equal terms.  The time point of an action is its slot's class of the context's
+time-point equalities (`sameSlot`), as the solved check reads it: Tamarin substitutes a
+time-point equality away, so `A @ #i`, `#j = #i` and `¬A @ #j` are its `A @ #i` and `¬A @ #i`.  (The message-universal negative and the or-shaped escape
 are not covered yet; no negated DH or xor lemma produces them.)
 
 * **Equations.**  Each positive equation of the context is split along the heads at which
@@ -205,35 +207,39 @@ def sameHead : GActionPattern Sig → GActionPattern Sig → Bool
 definitions `defs` (`n` rounds):
 
 * an observed action against a time-universal negative action,
-* an action and its negation at one slot,
+* an action and its negation at two slots `same` takes for one time point,
 * a negated equation between equal terms. -/
 def openContraWith (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (same : TimeMetaId → TimeMetaId → Bool)
     (obs : List (GActionPattern Sig × TimeMetaId)) (univ : List (GActionPattern Sig))
     (negs : List (GActionPattern Sig × TimeMetaId))
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) : Bool :=
   (obs.any fun o => univ.any fun Aneg => actOpenEq T defs n o.1 Aneg)
-  || (obs.any fun o => negs.any fun ng => decide (o.2 = ng.2) && actOpenEq T defs n o.1 ng.1)
+  || (obs.any fun o => negs.any fun ng => same o.2 ng.2 && actOpenEq T defs n o.1 ng.1)
   || (neqs.any fun ab => openEq T (resolveN defs n ab.1) (resolveN defs n ab.2))
 
-/-- Whether any pair could close: a same-headed observed/negative action pair, or a
-negated equation.  Cheap, and false at most search nodes. -/
-def openCandidates (obs : List (GActionPattern Sig × TimeMetaId))
+/-- Whether any pair could close: a same-headed observed/negative action pair (at two slots
+`same` takes for one time point, for a negated action), or a negated equation.  Cheap, and false
+at most search nodes. -/
+def openCandidates (same : TimeMetaId → TimeMetaId → Bool)
+    (obs : List (GActionPattern Sig × TimeMetaId))
     (univ : List (GActionPattern Sig)) (negs : List (GActionPattern Sig × TimeMetaId))
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) : Bool :=
   (obs.any fun o => univ.any (sameHead o.1))
-  || (obs.any fun o => negs.any fun ng => decide (o.2 = ng.2) && sameHead o.1 ng.1)
+  || (obs.any fun o => negs.any fun ng => sameHead o.1 ng.1 && same o.2 ng.2)
   || !neqs.isEmpty
 
 /-- **The open-equality leaf closer.**  Gated on the carrier's open-comparison law; the
 definitions are those the context's own equations supply, substituted until nothing
-changes (at most one round more than there are definitions). -/
+changes (at most one round more than there are definitions); two slots are one time point
+where they are one class of the context's time-point equalities (`sameSlot`). -/
 def openContra (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let obs := obsActions ctx
   let univ := univNegActions ctx
   let negs := negActions ctx
   let neqs := negEqs ctx
-  openCandidates obs univ negs neqs && registry.theory.openSubst &&
+  openCandidates (sameSlot ctx) obs univ negs neqs && registry.theory.openSubst &&
     let defs := ctxDefs registry.theory ctx
-    openContraWith registry.theory defs (defs.length + 1) obs univ negs neqs
+    openContraWith registry.theory defs (defs.length + 1) (sameSlot ctx) obs univ negs neqs
 
 end Tamalean.Core.Refutation.Checker
