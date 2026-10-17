@@ -2486,9 +2486,10 @@ being their rules' symbols), and a source table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
-destructor, its universals decided), its plan's data apply no destructor, and
-each of its cases contains a node at the slot of its goal, as each case of a
-precomputed source of Tamarin does (`TableScope`). The entries' leaves are then contexts the checker reaches from
+destructor, its universals decided; every binder of its formulas occurs in its
+body), its plan's data apply no destructor, and each of its cases contains a
+node at the slot of its goal, as each case of a precomputed source of Tamarin
+does (`TableScope`). The entries' leaves are then contexts the checker reaches from
 their goals, at which the invariant below holds, as a case of the table needs.
 No table `source_table` emits is in the scope: each has the entry of a fresh
 name, whose goal sorts it fresh, and a case leaves that sort condition out where
@@ -2501,8 +2502,11 @@ and its existentials and universals are guarded as the witness evaluator decides
 them (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`: the evaluator's own
 positive and negative guards, an action in which the variable occurs at an
 argument-wise position, an equation whose other side is fixed further out, or one
-through a variable bound inside it); with the universals, Tamarin's guardedness,
-read on the seed. The source table's goals are asked the last two too. The criteria (`CriteriaScope`): the four
+through a variable bound inside it), and every binder of its formulas occurs in
+its body (`Ctx.bindersOccurB`, as in a guarded formula, whose bound variables
+occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside); with the
+universals, Tamarin's guardedness, read on the seed. The scope asks the same
+guards of the source table's goals. The criteria (`CriteriaScope`): the four
 built-in ones with their forbidden patterns, as the data the search runs with.
 MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
@@ -2561,13 +2565,18 @@ patterns: the concrete `h(a)` and the application of `h` to the concrete `a` are
 one value, which a rewriting into a term of the same value turns one into the
 other. Every conjunct is proved, at every context the checker reaches
 (`Reached.invariant`), and at the leaves of a source table of the scope, which
-are such contexts. Two more facts are proved over `Reached` the same way:
+are such contexts. Three more facts are proved over `Reached` the same way:
 every formula is one the witness evaluator decides, or a statement that no step
 lies between two slots (`Reached.decidedFormulas`: the openings, instances and
 substitutions keep what the evaluator reads of a quantifier, its guards' positions
-and the variables of their other sides), and a realization of a reached context
+and the variables of their other sides); a realization of a reached context
 realizes the seed (`Reached.holds_seed`: every case puts constraints in front of
-its context, or says what it says).
+its context, or says what it says); and every binder of a formula of a reached
+context occurs in its body (`Reached.bindersOccur`, in
+`Core/Search/Invariant/BindersOccur.lean`: the instances, openings and
+substitutions are capture-checked and keep the bound variables of every atom,
+a rewriting keeps the metavariables of a pattern, and the bound slot of the
+statement `kuFact` adds occurs in its body).
 
 **The construction** (`SolvedForm.lean`) carries an invariant of its state with
 its proof (`SolvedForm.Built.Sound`): the trace it builds, from any leaf,
@@ -2620,7 +2629,16 @@ so is a universal guarded by `KU` or `Fresh` (`leafFailure_ne_unrecordedGuard`:
 every universal of a reached context is one the check decides,
 `Reached.guardedUniversals`), and a `⊥` has a move, its instance with no
 binding, which the checker accepts with no case
-(`acceptedMoves_ne_nil_of_falsum`).
+(`acceptedMoves_ne_nil_of_falsum`). A formula the leaf has not opened is proved
+to have a move, its opening: a conjunction, a disjunction and `∃#i` over atoms
+one of which is at `#i`, which the search reads as the check does
+(`acceptedMoves_ne_nil_of_unopened`); and every other existential
+(`acceptedMoves_ne_nil_of_unopened_msg`, in
+`Tamalean/Core/Search/OpeningMoves.lean`). The search takes no move that
+rewrites the context in the scope, so an instance its path added stays in the
+leaf, where the check reads the existential as opened; and every binder of a
+context the checker reaches occurs in its body (`Reached.bindersOccur`), so
+the opening is capture-free and its instance mentions the supply's next name.
 Two instances of one rule at one class of slots whose parameters the check
 does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
@@ -2693,7 +2711,6 @@ fails.
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
 | `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have); a source case of equations alone (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained) |
 | `openChainAt` | a move where the search withholds the chain's next step: `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
-| `unopened` | a move for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the leaf has not opened, proved: `acceptedMoves_ne_nil_of_unopened`; the search reads such a formula as opened as the check does, not by its path's bookkeeping) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, or a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): the `KD` only in a state, or concluded by a step whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`) |
 | `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it) |

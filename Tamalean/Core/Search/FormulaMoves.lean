@@ -28,7 +28,8 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `Go
   chases (the search reads such a formula as opened as the check does, `openedIn`, whatever the
   path's bookkeeping says), the checker accepts it on a formula of the leaf, and its case adds a
   part the leaf lacks, or an atom at the supply's next slot, new to a context the supply
-  bounds.
+  bounds.  Every other existential has its opening too, in the scope
+  (`acceptedMoves_ne_nil_of_unopened_msg`, in `OpeningMoves.lean`).
 * **`⊥` has a move** (`FormulaMoves.acceptedMoves_ne_nil_of_falsum`): its instance with no
   binding, first among the chases, which the checker accepts with no case.
 -/

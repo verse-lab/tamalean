@@ -347,6 +347,40 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_fals
 #print axioms FormulaMoves.acceptedMoves_ne_nil_of_falsum
 
 /--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unopened_msg' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_unopened_msg
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.opened' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.opened
+
+/--
+info: 'Tamalean.Core.Refutation.Search.OpeningMoves.rewritesCtx_of_mem_rankedMoves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms OpeningMoves.rewritesCtx_of_mem_rankedMoves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.bindersOccur' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.bindersOccur
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.bindersIn' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.bindersIn
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -670,7 +704,8 @@ current refutation goal (`SeedScope`): it records every step as a node (`Ctx.noR
 constraint but formulas (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
 its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
-(`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`). -/
+(`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); and every binder
+of its formulas occurs in its body (`Ctx.bindersOccurB`). -/
 elab "seed_in_scope" : tactic => do
   let g ← getMainGoal
   g.withContext do
@@ -682,10 +717,12 @@ elab "seed_in_scope" : tactic => do
     let theory ← mkAppM ``GRuleRegistry.theory #[registry]
     let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
     let universals ← kernelWhnf (← mkAppM ``Ctx.decidedUniversalsB #[theory, ctx])
+    let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
     throwError m!"noRule: {noRule}, formulas: {formulas}, noDestructor: {noDestructor}, \
-      guarded: {guarded}, existentials: {existentials}, universals: {universals}"
+      guarded: {guarded}, existentials: {existentials}, universals: {universals}, \
+      binders: {binders}"
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
   refute_enter
@@ -712,7 +749,7 @@ example : FstLemma.registry.constructorOnlyB = true ∧
 observation, which a later definition makes `fst(⟨?1, ?2⟩)`, a term that is no normal form, and on
 which `certify` gets stuck. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
@@ -721,7 +758,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
@@ -731,7 +768,7 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
@@ -755,7 +792,7 @@ end
 has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
 not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
@@ -765,7 +802,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
 by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma with an attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
@@ -774,7 +811,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 
 /-! So is a time point that only an equality with one bound further out guards. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
@@ -796,7 +833,8 @@ private def falsumSeed : Ctx FstLemma.protocolSig :=
     (.and (.atom true (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)) .ff)))]
 
 #guard falsumSeed.noRuleB && falsumSeed.formulasOnlyB && falsumSeed.constructorOnlyB &&
-  falsumSeed.guardedUniversalsB && falsumSeed.guardedExistentialsB FstLemma.registry.theory
+  falsumSeed.guardedUniversalsB && falsumSeed.guardedExistentialsB FstLemma.registry.theory &&
+  falsumSeed.bindersOccurB
 
 /-- The search's state after its first `n` steps from a context, down the first case of each. -/
 private def walk : Nat → Supply → Ctx FstLemma.protocolSig → Memo FstLemma.protocolSig →
@@ -857,7 +895,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (9, 9) -/
+/-- info: (8, 8) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 

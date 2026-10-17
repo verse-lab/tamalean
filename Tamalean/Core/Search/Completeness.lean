@@ -14,6 +14,7 @@ import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 
@@ -68,12 +69,13 @@ table of checked plans whose goals are as a seed is and whose cases record a ste
 slot (`TableScope`), and symbol tables with every fact and action symbol (`TablesComplete`,
 `ModelScope`).  The seed, the context the search starts from: it records
 every step as a node, has no constraint but formulas, applies no destructor, its universals are
-guarded by actions other than `KU` and `Fresh`, and its existentials and universals are guarded as
-the witness evaluator reads them (`SeedScope`): with the universals, Tamarin's guardedness, read on
-the seed.  The model and the seed are the scope over any criteria (`AnyCriteriaScope`), on which the
-invariant and the general form of the attack hold; the criteria: the four built-in ones with their
-forbidden patterns (`CriteriaScope`), which the strong form and the statements built on it read.  A
-later theory relaxes a field of the carrier, and adds its own.
+guarded by actions other than `KU` and `Fresh`, its existentials and universals are guarded as the
+witness evaluator reads them, and every binder of its formulas occurs in its body (`SeedScope`):
+with the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope
+over any criteria (`AnyCriteriaScope`), on which the invariant and the general form of the attack
+hold; the criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which
+the strong form and the statements built on it read.  A later theory relaxes a field of the
+carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
@@ -153,7 +155,11 @@ in a class with a node or an observed action, are closed by `openContra`; a cons
 finds at no step's instance is one of the leaf itself, not of a node's record.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
-the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`).
+the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
+every other existential the leaf has not opened (`OpeningMoves.lean`): the search rewrites no
+context in the scope, so what its path opened stays opened, and the binders of a context the
+checker reaches occur in their bodies (`Reached.bindersOccur`), so the opening is capture-free
+and adds an instance at the supply's next name.
 In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
@@ -449,7 +455,8 @@ on its plan from its goal (`checkLeafPlan`, the first part of the entry's certif
 `SourceEntry.CheckedOn.checks`, which `source_table` emits), with no sources and with criteria
 data without a table (as a table is computed: with its criteria's own data,
 `RedundancyCriteria.checkerData`, or the data of no criteria), under any evidence of the
-registry; and each entry is in the scope (`SourceEntry.inScopeB`).  So an entry's leaves are
+registry; each entry is in the scope (`SourceEntry.inScopeB`); and every binder of each entry's
+goal occurs in its body (`Ctx.bindersOccurB`).  So an entry's leaves are
 contexts the checker reaches from its goal (`TableScope.reached`), and the invariant's conjuncts
 hold there, in the forms a case renames into a using context (`TableScope.noRule`, …,
 `TableScope.unified`).  Each case of an entry at an action goal adds a step at the slot of the
@@ -469,6 +476,9 @@ structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry S
   the scope asks of a seed (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`). -/
   decided : ∀ e ∈ table, e.goal.guardedExistentialsB registry.theory = true ∧
     e.goal.decidedUniversalsB registry.theory = true
+  /-- Every binder of each entry's goal occurs in its body (`Ctx.bindersOccurB`), as a seed's
+  does. -/
+  binders : ∀ e ∈ table, e.goal.bindersOccurB = true
 
 /-- An open leaf of an entry is one of the leaves the plan checker returns for it. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_cases
@@ -627,9 +637,20 @@ theorem TableScope.chainStarts (ht : TableScope registry table)
   exact hr.chainStarts hv hg (chainStarts_of_formulasOnlyB (ht.goal_formulasOnlyB he))
     (by rw [hD]; exact fun _ h => nomatch h)
 
+/-- Every binder of a leaf of a table of the scope occurs in its body (`Reached.bindersOccur`). -/
+theorem TableScope.bindersOccur (ht : TableScope registry table)
+    (hT : registry.theory.constructorStructural = true)
+    (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
+    (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
+    TableBinders table := fun e he leaf hl => by
+  obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
+  exact hr.bindersOccur hT hv (ht.binders e he) (by rw [hD]; exact fun _ h => nomatch h)
+    (ht.reached_noDestructor hreg hv hg he hD)
+
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry [] :=
-  ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+  ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
+    fun _ h => (nomatch h)⟩
 
 end TableScope
 
@@ -711,6 +732,10 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   evaluator decides every formula of the seed, and, the reductions keeping that, of every leaf
   (`Reached.decidedFormulas`). -/
   decidedUniversals : ctx₀.decidedUniversalsB registry.theory = true
+  /-- Every binder of its formulas occurs in the binder's body (`Ctx.bindersOccurB`), as in a
+  guarded formula, whose bound variables occur in its guards.  The negation `∃x. ⊥` of the lemma
+  `All x. T` is outside. -/
+  bindersOccur : ctx₀.bindersOccurB = true
 
 /-- **The scope over any criteria**: a model (`ModelScope`) and a seed (`SeedScope`), with no
 condition on the criteria whose data `D` the search runs with.  The invariant holds on it
@@ -815,6 +840,19 @@ theorem Reached.holds_seed_of_scope {registry : GRuleRegistry Sig} [RegistryEvid
   h.holds_seed M.theory.2.1 M.theory.2.2
     (M.table.guarded M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
     (fun _ hc => guardedIn_iff.mpr (hc.invariant S).guardedUniversals) hall
+
+/-- **Every binder of a context the checker reaches occurs in its body**, on a model and a seed
+of the scope, whatever the criteria (`Reached.bindersOccur`): the seed's binders occur, and so
+do those of the source table's leaves (`TableScope.bindersOccur`). -/
+theorem Reached.bindersIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (S : AnyCriteriaScope registry refs D ctx₀)
+    (h : Reached registry refs D ctx₀ ctx) : BindersIn ctx :=
+  have M := S.model
+  h.bindersOccur M.theory.1 M.theory.2.1 S.seed.bindersOccur
+    (M.table.bindersOccur M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
+    fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2
+      (M.table.noDestructor M.rules M.theory.2.1 M.theory.2.2) S.seed.noDestructor
 
 /-! ## The leaves the statements are about -/
 
@@ -3926,26 +3964,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
     AttackerMoves.ChainWithheld registry l.ctx s k t i → HasMove registry refs D l
-  /-- TODO (completeness gap): **a formula not opened, whose opening may not progress, has a
-  move**.  A conjunction, a disjunction, or an existential of a time point over a conjunction of
-  atoms one of which mentions the bound slot (`opensWithProgress`), which the leaf has not
-  opened, has its opening (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`): the search reads
-  such a formula as opened only where the leaf has opened it as the check reads it (`openedIn`,
-  in `formulaMove?`), whatever the path's bookkeeping (`Memo.opened`) says, which a
-  substitution, a rewriting, a solution in a group or the variants of a definition can leave
-  behind the leaf.  What is left: an existential of a message, or of a time point over another
-  body: the checker refuses to open it where the substitution would be captured, by a binder
-  inside it of the supply's next name, and its instance is one the context may have where the
-  bound variable does not occur in the body; the check reads an existential of a message as
-  opened only at a metavariable below the context's ceiling, of which a context without
-  metavariables has none, and the search reads it opened where the path opened it.  No model is
-  known where it fails.  Discharged by a proof that a reached context's binders occur in their
-  bodies and are below its supply, and an invariant of the search's paths (an existential of a
-  message the bookkeeping records as opened is opened at the leaf). -/
-  unopened : ∀ l φ, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))) →
-    φ ≠ .ff → opensWithProgress φ = false →
-    HasMove registry refs D l
   /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
   search's saturation finds none**.  Where the search's saturation step finds an instance on the
   leaf (`saturationStep?`), the search takes it (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`:
@@ -4036,7 +4054,9 @@ search restates every consumption of it (`hasMove_of_freshTwice`); and an equati
 not satisfy has one where the search answers every equation (`not_equation_of_noMove`); and an
 action observed at a step that no instance logs has its origin, where the search answers it
 (`hasMove_of_foreignAction`); and two rules at one class of slots have `nodeEq`
-(`hasMove_of_twoRules`).  A failure a closer answers contradicts the leaf being open.
+(`hasMove_of_twoRules`); and a formula the leaf has not opened has its opening
+(`FormulaMoves.acceptedMoves_ne_nil_of_unopened`, `acceptedMoves_ne_nil_of_unopened_msg`).
+A failure a closer answers contradicts the leaf being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
@@ -4179,7 +4199,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · subst hφ
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
-                · exact goal.unopened l φ ho hf hφ hp
+                · exact acceptedMoves_ne_nil_of_unopened_msg S.criteria.noEagerSubstitution
+                    S.model.theory.2.2 S.model.theory.2.1
+                    (S.model.table.bindersOccur S.model.theory.1 S.model.rules S.model.theory.2.1
+                      S.model.theory.2.2)
+                    (fun _ h => h.bindersIn S.toAnyCriteriaScope) hl hf hφ hp
                 · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
           | uninstantiated r =>
               cases hs : saturationStep? registry l.ctx l.memo l.next with
