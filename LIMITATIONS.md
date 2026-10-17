@@ -1912,7 +1912,8 @@ Limitations:
   from the leaf's path and validated against the context). The context is read
   as it is: two instances of one rule at one step are one where their
   parameters are equal after the definitions, modulo the theory, as the
-  search equates two nodes (`nodeEq`).
+  search equates two nodes (`nodeEq`), and the construction takes two steps
+  whose values have one normal form for one step (`SolvedForm.sameStep`).
   It is meant to say that the leaf describes a non-redundant trace that the
   trace's construction builds. **That is not proved outright**: the check is
   the definition on which a solved-form theorem (a solved leaf has a valid

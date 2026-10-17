@@ -328,10 +328,10 @@ theorem eval_eq_of_actionArgEquations {A B : GActionPattern Sig}
 section Classes
 
 /-- What the fold of `dedupSteps` keeps is what it started with, or a step it read. -/
-theorem mem_foldl_keepFirst :
+theorem mem_foldl_keepFirst {T : GTheory Sig} :
     ∀ (l acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
       (y : Nat × GLawfulProtocolRule Sig × StepD Sig),
-      y ∈ l.foldl keepFirst acc → y ∈ acc ∨ y ∈ l
+      y ∈ l.foldl (keepFirst T) acc → y ∈ acc ∨ y ∈ l
   | [], _, _, h => .inl h
   | a :: l, acc, y, h => by
       rw [List.foldl_cons] at h
@@ -345,9 +345,9 @@ theorem mem_foldl_keepFirst :
       · exact .inr (List.mem_cons_of_mem _ h)
 
 /-- The fold of `dedupSteps` keeps what it kept. -/
-theorem mem_foldl_keepFirst_of_mem :
+theorem mem_foldl_keepFirst_of_mem {T : GTheory Sig} :
     ∀ (l acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
-      (y : Nat × GLawfulProtocolRule Sig × StepD Sig), y ∈ acc → y ∈ l.foldl keepFirst acc
+      (y : Nat × GLawfulProtocolRule Sig × StepD Sig), y ∈ acc → y ∈ l.foldl (keepFirst T) acc
   | [], _, _, h => h
   | a :: l, acc, y, h => by
       rw [List.foldl_cons]
@@ -357,15 +357,15 @@ theorem mem_foldl_keepFirst_of_mem :
       · exact h
       · exact List.mem_append_left _ h
 
-theorem sameStep_self (lr : GLawfulProtocolRule Sig) (a : StepD Sig) :
-    sameStep lr a a = true := by
+theorem sameStep_self (T : GTheory Sig) (lr : GLawfulProtocolRule Sig) (a : StepD Sig) :
+    sameStep T lr a a = true := by
   simp [sameStep]
 
 /-- **Every step of a class is one instance with a step `dedupSteps` keeps**, of its rule. -/
-theorem exists_mem_foldl_keepFirst :
+theorem exists_mem_foldl_keepFirst {T : GTheory Sig} :
     ∀ (l acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
       (x : Nat × GLawfulProtocolRule Sig × StepD Sig), x ∈ l →
-      ∃ y ∈ l.foldl keepFirst acc, y.2.1 = x.2.1 ∧ sameStep x.2.1 y.2.2 x.2.2 = true
+      ∃ y ∈ l.foldl (keepFirst T) acc, y.2.1 = x.2.1 ∧ sameStep T x.2.1 y.2.2 x.2.2 = true
   | [], _, _, h => absurd h List.not_mem_nil
   | a :: l, acc, x, h => by
       rw [List.foldl_cons]
@@ -377,16 +377,18 @@ theorem exists_mem_foldl_keepFirst :
           simp only [Bool.and_eq_true, decide_eq_true_eq] at hyx
           exact ⟨y, mem_foldl_keepFirst_of_mem l acc y hy, hyx.1, hyx.2⟩
         · exact ⟨x, mem_foldl_keepFirst_of_mem l _ x
-            (List.mem_append_right _ (List.mem_singleton_self _)), rfl, sameStep_self _ _⟩
+            (List.mem_append_right _ (List.mem_singleton_self _)), rfl, sameStep_self _ _ _⟩
       · exact exists_mem_foldl_keepFirst l _ x h
 
-theorem mem_of_mem_dedupSteps {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
-    {y : Nat × GLawfulProtocolRule Sig × StepD Sig} (h : y ∈ dedupSteps mine) : y ∈ mine :=
+theorem mem_of_mem_dedupSteps {T : GTheory Sig}
+    {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
+    {y : Nat × GLawfulProtocolRule Sig × StepD Sig} (h : y ∈ dedupSteps T mine) : y ∈ mine :=
   (mem_foldl_keepFirst mine [] y h).elim (fun h => absurd h List.not_mem_nil) id
 
-theorem exists_mem_dedupSteps {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
+theorem exists_mem_dedupSteps {T : GTheory Sig}
+    {mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)}
     {x : Nat × GLawfulProtocolRule Sig × StepD Sig} (h : x ∈ mine) :
-    ∃ y ∈ dedupSteps mine, y.2.1 = x.2.1 ∧ sameStep x.2.1 y.2.2 x.2.2 = true :=
+    ∃ y ∈ dedupSteps T mine, y.2.1 = x.2.1 ∧ sameStep T x.2.1 y.2.2 x.2.2 = true :=
   exists_mem_foldl_keepFirst mine [] x h
 
 /-- What `mapExcept` returns is what `f` returns on each element, one for one. -/
@@ -873,7 +875,8 @@ theorem step {k : Nat} {R : GLawfulProtocolRule Sig} {t : TimeMetaId}
   obtain ⟨r, -, rfl⟩ := List.mem_map.mp hg
   have hgn : (Group.of registry.theory (readCtx X) (slotClasses (readCtx X))
       (valuation registry (readCtx X)) nodes r).nodes =
-        dedupSteps (nodes.filter fun x => classRep (slotClasses (readCtx X)) x.1 == r) := rfl
+        dedupSteps registry.theory
+          (nodes.filter fun x => classRep (slotClasses (readCtx X)) x.1 == r) := rfl
   have hr : r = classRep (slotClasses (readCtx X)) t.val := hgrep
   subst hr
   -- the `ruleAt` is a step of the class
@@ -1088,7 +1091,7 @@ theorem group_nodes_nil {t : TimeMetaId} (hnone : (leafView registry X cert).ste
     (Group.of registry.theory (readCtx X) (slotClasses (readCtx X))
       (valuation registry (readCtx X)) nodes
       (classRep (slotClasses (readCtx X)) t.val)).nodes = [] := by
-  show dedupSteps _ = []
+  show dedupSteps _ _ = []
   rw [List.filter_eq_nil_iff.mpr fun x hx => ?_]
   · rfl
   obtain ⟨⟨lr, s'⟩, -, hfx⟩ := (mapExcept_ok hm).2 _ hx
