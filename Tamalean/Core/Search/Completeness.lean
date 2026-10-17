@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.InstanceProgress
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
@@ -136,7 +137,11 @@ concludes what it records, where the state has the facts the class places there
 before (`SolvedForm.orderedB`), both carried by its state; it reads a solved leaf as the check does
 (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on equations and
 sorts, classes and instances, the steps' instances and observed actions relate the leaf's
-patterns to that step's values.  That the realization's providers are a provider assignment of
+patterns to that step's values.  That the construction's order of preference, the layout's
+depth-first order, lays out the class of each ordering's earlier slot before its later one's on a
+leaf the search reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle
+of orderings, which `cyclicOrder` would close, and without one the order follows every ordering
+(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  That the realization's providers are a provider assignment of
 the trace, which names every edge's provider, where some assignment names the providers of the
 leaf's edges (`BuiltFromSolved.providers`, from `ProvidersSound.lean`): the greedy choice the
 construction makes after the edges keeps an assignment it can be completed to.  That a chain
@@ -1133,6 +1138,55 @@ theorem BuiltFromSolved.edge_lt {registry : GRuleRegistry Sig}
       simp [Constraint.ltIdx, constraintSlots]⟩)
   refine h.sound.ordered _ hs _ ht _ (List.mem_map_of_mem hr) rfl ?_
   exact List.mem_filterMap.mpr ⟨_, hlt, by simp [Constraint.ltIdx]⟩
+
+/-- **The classes the construction lays out are those of the context it reads** (`groups`), in
+the order of their least slots. -/
+theorem groups_reps {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {tv : Sig.TermValuation} {gs : List (Group Sig)} (h : groups registry ctx cert tv = .ok gs) :
+    gs.map (·.rep) = classReps ctx (slotClasses ctx) := by
+  obtain ⟨nodes, -, rfl⟩ := groups_eq h
+  rw [List.map_map]
+  exact (List.map_congr_left fun _ _ => rfl).trans (List.map_id _)
+
+/-- **The layout lays out the class of each ordering's earlier slot before its later one's**, on
+a leaf the search reaches and leaves open: the leaf has no cycle of orderings, which `cyclicOrder`
+would close, so the depth-first order of the classes of its expansion follows every ordering of
+the expansion (`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  This is the order of
+preference in which the construction assembles the classes (`SolvedForm.schedule`), over the
+classes it groups (`groups_reps`), on a solved leaf, which it reads as the check does
+(`SolvedForm.instanceEquations_eq_nil`). -/
+theorem OpenReachable.layoutOrder_lt {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l) {a b : TimeMetaId}
+    (hab : Constraint.ltIdx a b ∈ readCtx l.ctx) :
+    (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
+        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) a.val) <
+      (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
+        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) b.val) := by
+  have hc : cyclicOrder (readCtx l.ctx) = false := by
+    have h := ho.isOpen
+    simp only [searchCloses, Bool.or_eq_false_iff] at h
+    revert h
+    simp only [leafCloses]
+    cases cyclicOrder (readCtx l.ctx) <;> simp
+  refine layoutOrder_follows hc ?_
+  unfold classEdges classOrderings
+  exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hab, rfl⟩)
+
+/-- **The layout lays out the class of an edge's source before its target's**, on a leaf the
+search reaches and leaves open: the leaf's expansion orders the two slots of an edge, whose source
+is a node (`Reached.edgesUnified`, `ltIdx_mem_expand_of_edge`), and the layout follows every
+ordering (`OpenReachable.layoutOrder_lt`). -/
+theorem OpenReachable.layoutOrder_edge {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l)
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat} (he : Constraint.edge s k t i ∈ l.ctx) :
+    (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
+        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) s.val) <
+      (layoutOrder (classReps (readCtx l.ctx) (slotClasses (readCtx l.ctx)))
+        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses (readCtx l.ctx)) t.val) := by
+  obtain ⟨n, -, -, -, hn, -⟩ := ho.invariant.edgesUnified s k t i he
+  exact ho.layoutOrder_lt (ltIdx_mem_expand_of_edge he hn)
 
 /-- **The realization's providers are a provider assignment of the built trace**
 (`providersB`), **and name the provider of every edge of the leaf**, where the slots of the

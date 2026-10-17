@@ -2631,7 +2631,13 @@ of each of its edges are one on the trace (`BuiltFromSolved.edge_facts`, from
 `SolvedForm.edgesJoin_of_edgesUnified`), the source's time point before the
 target's (`BuiltFromSolved.edge_lt`): the construction records a time point
 only where it keeps the leaf's orderings with those recorded before
-(`SolvedForm.orderedB`, carried by its state).
+(`SolvedForm.orderedB`, carried by its state). The construction assembles the
+classes in the layout's depth-first order of preference, which lays out the class
+of each ordering's earlier slot before its later one's on a leaf the search
+reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no
+cycle of orderings, which `cyclicOrder` would close, and without one the order
+follows every ordering (`SolvedForm.layoutOrder_follows`,
+`Tamalean/Core/Search/LayoutSound.lean`).
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):

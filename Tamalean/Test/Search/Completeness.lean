@@ -499,6 +499,22 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_lt' depends on axiom
 #print axioms BuiltFromSolved.edge_lt
 
 /--
+info: 'Tamalean.Core.Refutation.Search.OpenReachable.layoutOrder_lt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms OpenReachable.layoutOrder_lt
+
+/--
+info: 'Tamalean.Core.Refutation.Search.OpenReachable.layoutOrder_edge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms OpenReachable.layoutOrder_edge
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providers' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

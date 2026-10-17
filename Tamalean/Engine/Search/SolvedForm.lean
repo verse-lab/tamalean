@@ -745,7 +745,8 @@ def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat
 
 /-- **The layout's order of preference**: the classes depth-first from those nothing comes
 after, least slot first, each after the classes the context orders before it.  A linear extension
-of the orderings when they have no cycle. -/
+of the orderings when they have no cycle (`layoutOrder_follows`, in
+`Tamalean/Core/Search/LayoutSound.lean`). -/
 def layoutOrder (reps : List Nat) (edges : List (Nat × Nat)) : List Nat :=
   let sinks := reps.filter fun r => !edges.any (·.1 == r)
   (sinks ++ reps).foldl (fun order r => visit edges (reps.length + 1) r order) []
