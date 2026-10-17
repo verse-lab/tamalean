@@ -2534,7 +2534,10 @@ of a universal, a rewriting keeps the metavariables of a pattern in a context
 without destructors, and the slot `kuFact` binds is new); every edge joins two
 facts, and every node's action is observed at the node's slot as an action,
 that every solution of the context's equations makes one (`Reached.edgesUnified`,
-`Reached.actionsUnified`). The last two are stated over the solutions of the
+`Reached.actionsUnified`); every chain starts at the slot of a node of `irecv`
+or of a deconstruction rule (`Reached.chainStarts`: only the case of
+`solvePremise` on a `KD` premise and the unfolding of a chain add a chain, each
+with that node). The edges and the actions are stated over the solutions of the
 equations, and not after the context's definitions: those change as the context
 grows, and an edge's two facts need not be equal after them on a context no
 closer closes (where the context defines `?x` as `f(?w)`, `solvePremise` at a
@@ -2598,7 +2601,7 @@ for the last row):
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it that names every edge's provider is proved, `BuiltFromSolved.providers`, and so, with the order of its time points, `BuiltFromSolved.edge_lt`, that the trace realizes the edges: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
 | `formulasHold` | the leaf's formulas other than its observed actions and equations hold on it (that the witness evaluator decides them and so finds them true is proved, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`, and that its equations hold, `BuiltFromSolved.holdsB_equation`) | no model in the scope known. Outside the scope the evaluator does not decide them: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
-| `chainsOpen` | the leaf's chains that have not ended hold on it: a path of deconstruction steps (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; an unfolded one needs that the edge from its start goes into the `KD` premise of a deconstruction step, an invariant not proved yet; one that waits at a message variable is not followed by the construction's derivations) | no model known |
+| `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction derives by the source cases' derivations, not along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
 | `seedNegation` | a trace that realizes the seed satisfies the lemma's negation, as the witness evaluator finds: the statements do not relate the seed to the lemma, which the tactic builds it from (that the built trace realizes the seed, as it realizes the leaf, is proved, `Reached.holds_seed`, and so that it passes the check, `BuiltFromSolved.violates`) | no model in the scope known; outside it, as `formulasHold` |
 
 An open leaf that fails the solved check, by the group of its failure

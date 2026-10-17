@@ -341,6 +341,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.actionsUnified' depends on axioms
 #print axioms Reached.actionsUnified
 
 /--
+info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.chainStarts
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -439,6 +445,22 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' dep
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.holdsB_chain_of_edge
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.deconKdAt?_of_unfolding' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.deconKdAt?_of_unfolding
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.holdsB_chain
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB' depends on axioms: [propext, Classical.choice, Quot.sound]
