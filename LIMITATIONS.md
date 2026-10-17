@@ -353,7 +353,8 @@ modulo AC; `MatchModulo.lean`), and the checker re-checks every instance the
 search proposes. Like Tamarin's matching on normal forms, the matcher never
 binds a variable to a unit and never undoes a cancellation. Unlike Maude, it
 gives up (proposes no instance) on an AC pattern that repeats an unbound
-variable (`x * x`), and on one whose `k` unbound variables would share the
+variable (`x * x`), and, but in the search's last tier (`backstopMoves`), where
+no other tier offers a move, on one whose `k` unbound variables would share the
 subject's `r` remaining elements in more than `dealCap` ways (`k ^ r`). It
 matches a commutative but non-associative symbol positionally. Each of these
 only costs an instance the search does not take, never soundness.

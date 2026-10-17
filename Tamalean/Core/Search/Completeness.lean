@@ -4042,11 +4042,13 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   rewriting lost, is taken again.  The check asks it on the leaf's expansion without its seeded
   lemmas and without `reuseChainBound`, so what is left is where the two calls still disagree: a
   seeded lemma, which the check leaves out of the formulas it reads, changes what the search reads
-  (a residual that is a seeded lemma).  No model is known where it fails.  Discharged by a proof
+  (a residual that is a seeded lemma).  (The search's last tier also matches modulo AC past
+  `dealCap`, and the check does not, which a carrier of the scope, without AC symbols, does not
+  read.)  No model is known where it fails.  Discharged by a proof
   that a seeded lemma changes nothing the saturation reads but its own instances. -/
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
-    saturationMove? registry l.ctx l.memo.unbooked false l.next = none →
+    saturationMove? registry l.ctx l.memo.unbooked false l.next false = none →
     HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the

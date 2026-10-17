@@ -420,8 +420,8 @@ theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
 /-- The saturation move supplies no data that apply a destructor: it tests an instance's
 bindings. -/
 theorem dco_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {r : Reduction Sig}
-    (h : saturationMove? registry ctx memo chainBound next = some r) :
+    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
+    (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     r.dataConstructorOnly = true := by
   unfold saturationMove? at h
   dsimp only at h
@@ -440,8 +440,8 @@ theorem dco_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 `In` are taken where it does, and an instance where it is useful, which asks the checker. -/
 theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
-    {chainBound : Bool} {next : Supply} {r : Reduction Sig}
-    (h : saturationMove? registry ctx memo chainBound next = some r) :
+    {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
+    (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     (checkReductionFrom registry refs next ctx r).isSome = true := by
   unfold saturationMove? at h
   dsimp only at h
@@ -495,9 +495,9 @@ the call without the path's instances and loggings (`Memo.unbooked`). -/
 theorem saturationMove?_unbooked_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool}
     (h : saturationStep? registry ctx memo next chainBound = none) :
-    saturationMove? registry ctx memo.unbooked chainBound next = none := by
+    saturationMove? registry ctx memo.unbooked chainBound next chainBound = none := by
   unfold saturationStep? at h
-  cases h₁ : saturationMove? registry ctx memo chainBound next with
+  cases h₁ : saturationMove? registry ctx memo chainBound next chainBound with
   | some r => rw [h₁] at h; cases h
   | none => rw [h₁] at h; exact h
 

@@ -1384,18 +1384,18 @@ equal a syntactic one modulo the theory.  Once one side of `#i = #j` is fixed, t
 bound to the same slot.  An equation both sides of which are fixed is left to the checker, which
 drops the negated guard only when the context proves the equation (`refutedIn`).  The matchers
 are enumerated in order, so the caller backtracks over them; like the action guards' matching
-modulo the theory, this one can miss matchers (`matchModAC`), never admit one the checker would
-not accept. -/
+modulo the theory, this one can miss matchers (`matchModAC`, `capped` as there), never admit one
+the checker would not accept. -/
 def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
-    (xs : List TermMetaId) (is : List TimeMetaId) :
+    (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool := true) :
     List (FormulaAtom Sig) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
       List (Bindings Sig × List (TimeMetaId × TimeMetaId))
   | [], σ, ρ => [(σ, ρ)]
   | .mEq s t :: es, σ, ρ =>
       let unfixed := fun (p : Sig.GTermPattern) =>
         p.metas.any fun y => xs.contains y && (σ.lookup y).isNone
-      if !unfixed s && !unfixed t then matchEqGuards T acs modE defs n xs is es σ ρ
+      if !unfixed s && !unfixed t then matchEqGuards T acs modE defs n xs is capped es σ ρ
       else if unfixed s && unfixed t then []
       else
         let (pat, fixed) := if unfixed s then (s, t) else (t, s)
@@ -1406,17 +1406,19 @@ def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool
           if !modE then [] else
           let vars := xs.filter fun x => (σ.lookup x).isNone
           let p := normPat T (resolveN defs n (pat.subst σ.toSubst))
-          (matchModAC acs.get vars (fun p q => decide (p = q) || openEq T p q) (patSize p) p
-            (normPat T (resolveN defs n q)) σ).filter fun σ' =>
+          (matchModAC acs.get vars (fun p q => decide (p = q) || openEq T p q) capped (patSize p)
+            p (normPat T (resolveN defs n q)) σ).filter fun σ' =>
               !syn.any (sameBindingsModE T defs n · σ')
-        (syn ++ viaE).flatMap fun σ' => matchEqGuards T acs modE defs n xs is es σ' ρ
+        (syn ++ viaE).flatMap fun σ' => matchEqGuards T acs modE defs n xs is capped es σ' ρ
   | .tEq i j :: es, σ, ρ =>
       let fixed := fun (k : TimeMetaId) => !is.contains k || ρ.any (·.1 == k)
-      if fixed i && fixed j then matchEqGuards T acs modE defs n xs is es σ ρ
-      else if fixed i then matchEqGuards T acs modE defs n xs is es σ ((j, lookupSlot ρ i) :: ρ)
-      else if fixed j then matchEqGuards T acs modE defs n xs is es σ ((i, lookupSlot ρ j) :: ρ)
+      if fixed i && fixed j then matchEqGuards T acs modE defs n xs is capped es σ ρ
+      else if fixed i then
+        matchEqGuards T acs modE defs n xs is capped es σ ((j, lookupSlot ρ i) :: ρ)
+      else if fixed j then
+        matchEqGuards T acs modE defs n xs is capped es σ ((i, lookupSlot ρ j) :: ρ)
       else []
-  | _ :: es, σ, ρ => matchEqGuards T acs modE defs n xs is es σ ρ
+  | _ :: es, σ, ρ => matchEqGuards T acs modE defs n xs is capped es σ ρ
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
 an instance with one says nothing new. -/
@@ -1475,9 +1477,11 @@ def freeSaturation : Nat := 16
 context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
 instances leave.  With `chainBound := false` the instances past `reuseChainBound` are candidates
-too (the search's last tier, `backstopMoves`).  `next` is the supply of `ctx`. -/
+too, and with `capped := false` a guard is matched modulo AC past `dealCap` too (the search's last
+tier, `backstopMoves`).  `next` is the supply of `ctx`. -/
 def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
-    (chainBound : Bool := true) (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig) :=
+    (chainBound : Bool := true) (next : Supply := Supply.ofCtx ctx) (capped : Bool := true) :
+    Option (Reduction Sig) :=
   -- the context as it is read; the checker's moves are computed on the context as it is
   let rc := readCtx ctx
   let clauses := (formulaList rc).filterMap fun φ => (guardedOf φ).map (φ, ·)
@@ -1510,9 +1514,9 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           memo.applied.any fun (φ', σ', ρ') =>
             decide (φ' = φ ∧ ρ' = ρ)
               && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
-        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ)
+        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ capped)
           (sameBindingsModE T defs n) (fun σ ρ virt =>
-          (matchEqGuards T acs modE defs n g.xs g.is g.eqs σ ρ).findSome? fun (σ, ρ) =>
+          (matchEqGuards T acs modE defs n g.xs g.is capped g.eqs σ ρ).findSome? fun (σ, ρ) =>
           match virt with
           | .ku t s :: _ =>
               if memo.kuLogged.contains (t, s) then none
@@ -1544,12 +1548,12 @@ def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
 taken (`saturationMove?`), or, where there is none, the one the solved check reads, with no
 instance or logging taken (`Memo.unbooked`): an instance the path took at a context where its
 residual was another, or a logging a rewriting of the context has lost, is taken again.  Both
-honour `reuseChainBound` (the saturation tier), unless `chainBound` is false (the last tier,
-`backstopMoves`). -/
+honour `reuseChainBound` and `dealCap` (the saturation tier), unless `chainBound` is false
+(the last tier, `backstopMoves`, which matches without the cap too). -/
 def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) (chainBound : Bool := true) : Option (Reduction Sig) :=
-  (saturationMove? registry ctx memo chainBound next).orElse fun _ =>
-    saturationMove? registry ctx memo.unbooked chainBound next
+  (saturationMove? registry ctx memo chainBound next chainBound).orElse fun _ =>
+    saturationMove? registry ctx memo.unbooked chainBound next chainBound
 
 /-- A branch closes within `k` steps of opening its head formula's existentials and
 conjunctions: the lookahead that decides whether an instance's disjunction is split at once.
@@ -3562,8 +3566,9 @@ def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     ++ producerAtMoves registry refs ctx memo
 
 /-- **The moves the loop backstops deferred**, the search's last tier: where no other tier offers
-a move, the instance of a guarded universal past `reuseChainBound` (`saturationStep?` with
-`chainBound := false`, taken alone, as the saturation tier takes one), else the next step of a
+a move, the instance of a guarded universal past `reuseChainBound`, or whose guard matches modulo
+AC only past `dealCap` (`saturationStep?` with `chainBound := false`, taken alone, as the
+saturation tier takes one), else the next step of a
 chain past `chainDepthBound` (`chainMoves` with `backstops := false`), else the chase of a protocol
 state fact past `protoChaseBound` (`producerMoves` and `lastResortMoves` with `backstops := false`),
 else the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`, likewise): the first

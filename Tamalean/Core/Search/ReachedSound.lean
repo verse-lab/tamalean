@@ -109,8 +109,8 @@ theorem findGuardMatch_eq_some {α : Type}
 /-- The saturation move is no `solveAction`: an instance of a universal, or the logging of a
 `KU` or the sending of an `In` a match needs. -/
 theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {r : Reduction Sig}
-    (h : saturationMove? registry ctx memo chainBound next = some r) :
+    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
+    (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     ∀ s A, r ≠ .solveAction s A := by
   intro s A hr
   subst hr
@@ -130,7 +130,7 @@ theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : 
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     ∀ s A, r ≠ .solveAction s A := by
   unfold saturationStep? at h
-  cases h₁ : saturationMove? registry ctx memo chainBound next with
+  cases h₁ : saturationMove? registry ctx memo chainBound next chainBound with
   | some r' =>
       rw [h₁] at h
       cases h

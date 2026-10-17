@@ -151,10 +151,10 @@ example : checkReduction baseRegistry [] ctxE (.instantiate (seed fEq) σE ρ2) 
 
 /-- Syntactically the equality has no matcher, and modulo the theory it has exactly this one. -/
 example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) false [] 1
-    [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
+    [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] true [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
     [(⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))] ρ2).isEmpty = true := by decide
 example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) true [] 1
-    [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
+    [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] true [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
     [(⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))] ρ2) = [(σE, ρ2)] := by decide
 
 end Matching
