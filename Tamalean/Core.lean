@@ -62,6 +62,7 @@ import Tamalean.Core.Search.ProgressMoves
 import Tamalean.Core.Search.Resolution
 import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.OrderMoves
+import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Search.Invariant.NoNormalForm

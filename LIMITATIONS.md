@@ -2610,7 +2610,10 @@ condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
 instance included, since every node's are (`sort_of_firstFailure`, from
 `Reached.sidesRecorded`), and a structural carrier, argument-wise at every
 constructor, judges its term without destructors after the same definitions
-(`not_sortUndecided`). The rows below say what is left. No model in the scope is known where any of them
+(`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
+eager `freshUnique`, where the search restates every consumption of it
+recorded under a metavariable the definitions rename
+(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`). The rows below say what is left. No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
@@ -2619,7 +2622,7 @@ fails.
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |
-| `freshTwice` | a move: the eager `freshUnique`, for two classes |
+| `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin, by the source table where the data has one (proved without one) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |

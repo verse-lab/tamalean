@@ -2,7 +2,7 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.PathReplays
-import Tamalean.Core.Search.OrderMoves
+import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -151,7 +151,9 @@ pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, 
 search means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort condition the leaf
 does not meet is closed (`leafCloses_of_sort`): it is one the leaf records, since every node's
 side conditions are (`sort_of_firstFailure`), and the search's closers judge its term after the
-same definitions (`not_sortUndecided`).
+same definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a
+move, under a structural carrier, where the leaf records no consumption of it under a pattern the
+search does not restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).
 And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
 which it has no move or a move that costs fuel, and that a failure has one
 (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
@@ -1101,12 +1103,6 @@ theorem leafCloses_eq_false {registry : GRuleRegistry Sig}
     leafCloses registry ctx = false := by
   simp only [searchCloses, Bool.or_eq_false_iff] at h
   exact h.1.1
-
-/-- The leaf test reads `openContra` on the context's expansion. -/
-theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : openContra registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
-  unfold leafCloses
-  simp [h]
 
 /-! ## No open leaf has a normal-form condition without a table of variants -/
 
@@ -2071,6 +2067,190 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
         simp only [hm] at this
         cases this
 
+/-! ## A fresh name two steps take -/
+
+/-- **The steps the check keeps, one for each class of slots** (`View.distinctSteps`), are of
+classes each once. -/
+theorem View.distinctSteps_classes {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} :
+    ((View.of registry ctx cert).distinctSteps.map
+      fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
+  -- the fold's state: the class of each entry is its slot's, each class once
+  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig))
+      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig)),
+      (∀ x ∈ l, x.1 = classRep (slotClasses ctx) x.2.2.1.val) →
+      (∀ y ∈ acc, y.1 = classRep (slotClasses ctx) y.2.1.val) → (acc.map (·.1)).Nodup →
+      let r := l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+          SolvedForm.Node Sig)) x =>
+        match x with
+        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc
+      (∀ y ∈ r, y.1 = classRep (slotClasses ctx) y.2.1.val) ∧ (r.map (·.1)).Nodup := by
+    intro l
+    induction l with
+    | nil => exact fun _ _ h₁ h₂ => ⟨h₁, h₂⟩
+    | cons x l ih =>
+        intro acc hl hacc hnd
+        rw [List.foldl_cons]
+        obtain ⟨r, R, s, n⟩ := x
+        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_ ?_
+        · dsimp only
+          split
+          · exact hacc
+          · intro y hy
+            rcases List.mem_append.mp hy with hy | hy
+            · exact hacc y hy
+            · rw [List.mem_singleton] at hy
+              subst hy
+              exact hl _ List.mem_cons_self
+        · dsimp only
+          split
+          · exact hnd
+          · rename_i hany
+            rw [List.map_append, List.nodup_append]
+            refine ⟨hnd, List.nodup_singleton _, fun a ha b hb => ?_⟩
+            rw [List.map_singleton, List.mem_singleton] at hb
+            subst hb
+            obtain ⟨y, hy, rfl⟩ := List.mem_map.mp ha
+            intro he
+            exact hany (List.any_eq_true.mpr ⟨y, hy, by simp [he]⟩)
+  obtain ⟨hcl, hnd⟩ := key (View.of registry ctx cert).steps [] (fun x hx => by
+      simp only [View.of, List.mem_map] at hx
+      obtain ⟨_, -, rfl⟩ := hx
+      rfl) nofun List.nodup_nil
+  have nodup_classes : ∀ L : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+      SolvedForm.Node Sig), (∀ y ∈ L, y.1 = classRep (slotClasses ctx) y.2.1.val) →
+      (L.map (·.1)).Nodup →
+      ((L.map (·.2)).map fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
+    intro L hL hnd
+    have : ((L.map (·.2)).map fun e => classRep (slotClasses ctx) e.1.val) = L.map (·.1) := by
+      simp only [List.map_map]
+      exact List.map_congr_left fun y hy => (hL y hy).symm
+    rw [this]
+    exact hnd
+  unfold View.distinctSteps
+  exact nodup_classes _ hcl hnd
+
+/-- **Two steps of the check that take one fresh name, or generate it, are of two classes**: the
+check keeps one step for each class (`View.distinctSteps_classes`), and compares the names of
+two of them. -/
+theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next =
+      some (.goal (.premise (.freshTwice n s t)))) :
+    classRep (slotClasses (readCtx ctx)) s.val ≠ classRep (slotClasses (readCtx ctx)) t.val := by
+  have h : supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) ctx = some (.goal (.premise (.freshTwice n s t))) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  unfold supplyFailure at h
+  obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
+  cases heq
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨_, -, hf⟩ := Option.map_eq_some_iff.mp hg
+    cases hf
+  dsimp only at hg
+  obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  dsimp only at hcf
+  split at hcf
+  swap
+  · cases hcf
+  rename_i hne
+  cases hcf
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hne
+  -- an entry of either list is at the slot of a step the check keeps
+  have hslot : ∀ z u, (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).taken ∨
+      (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap
+        (fun x => match x with
+          | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+              ((View.of registry (readCtx ctx) (cert.withNodes ctx)).conclusions R n).filterMap
+                fun F => match F with
+                  | .Fr t => some (t, s)
+                  | _ => none) →
+      ∃ e ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps, e.1 = u := by
+    intro z u hzu
+    rcases hzu with hzu | hzu
+    · unfold View.taken at hzu
+      obtain ⟨⟨s', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+      cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+      exact ⟨_, he, hF.2⟩
+    · obtain ⟨⟨s', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      dsimp only at hz
+      split at hz
+      · cases hz
+      · obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+        cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+        exact ⟨_, he, hF.2⟩
+  have hboth : ∃ e₁ ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps,
+      e₁.1 = s ∧
+      ∃ e₂ ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps, e₂.1 = t := by
+    rcases List.mem_append.mp hp with hp | hp
+    · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨e₁, he₁, rfl⟩ := hslot _ _ (.inl h₁)
+      obtain ⟨e₂, he₂, rfl⟩ := hslot _ _ (.inl h₂)
+      exact ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩
+    · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨e₁, he₁, rfl⟩ := hslot _ _ (.inr h₁)
+      obtain ⟨e₂, he₂, rfl⟩ := hslot _ _ (.inr h₂)
+      exact ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩
+  obtain ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩ := hboth
+  intro hcls
+  exact hne.2 (congrArg (·.1) (List.inj_on_of_nodup_map View.distinctSteps_classes he₁ he₂ hcls))
+
+/-- **A fresh name that nodes of two classes take has a move**, under a structural carrier, where
+the leaf records no consumption of it under a pattern the search does not restate: the leaf then
+records the name, as it resolves, at both slots (`frPremise_of_resolved`), and the search takes
+`freshUnique` on it (`collisionCases_freshUnique`). -/
+theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (hs : registry.theory.constructorStructural = true) (hfr : registry.frFromFreshB = true)
+    (hopen : leafCloses registry l.ctx = false)
+    (hcls : classRep (slotClasses (readCtx l.ctx)) s.val ≠
+      classRep (slotClasses (readCtx l.ctx)) t.val)
+    (hns : TakesAt registry l.ctx n s) (hnt : TakesAt registry l.ctx n t)
+    (hun : ¬UnrestatedFresh registry l.ctx n) : HasMove registry refs D l := by
+  unfold HasMove
+  rw [acceptedMoves_eq_rankedMoves]
+  intro hm
+  have hst : s ≠ t := fun h => hcls (by rw [h])
+  -- the consumptions the two nodes record
+  have hcons : ∀ u, TakesAt registry l.ctx n u → ∃ p, Constraint.frPremise p u ∈ readCtx l.ctx ∧
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n := by
+    rintro u ⟨nu, hnu, hn⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hn
+    refine ⟨p, mem_readCtx_of_record hnu ?_, rfl⟩
+    obtain ⟨F, hF, hFp⟩ := List.mem_filterMap.mp hp
+    cases F <;> simp only [Option.some.injEq, reduceCtorEq] at hFp
+    subst hFp
+    refine List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_flatMap.mpr
+      ⟨_, List.mem_map.mpr ⟨_, hF, rfl⟩, ?_⟩))
+    simp [Node.recordPremise, GFactPattern.subst]
+  obtain ⟨ps, hps, hrs⟩ := hcons s hns
+  obtain ⟨pt, hpt, hrt⟩ := hcons t hnt
+  -- the two slots are apart, so the name is pending
+  have hapart : ∀ x y, Constraint.formula (.atom true (.tEq x y)) ∈ readCtx l.ctx →
+      classRep (slotClasses (readCtx l.ctx)) x.val =
+        classRep (slotClasses (readCtx l.ctx)) y.val := fun _ _ h => classRep_eq_of_tEq h
+  obtain ⟨members, hp, hmem⟩ := mem_pendingFresh (registry := registry) hps hpt
+    (hrs.trans hrt.symm) hst (fun h => hcls (hapart _ _ h))
+    (fun h => hcls (hapart _ _ h).symm)
+  rw [hrs] at hp hmem
+  -- the leaf records the name, as it resolves, at both slots
+  have hfix := frPremise_of_resolved hs hopen hm hp hmem hun
+    (ctxDefs registry.theory (readCtx l.ctx)).length
+  have hs' := hfix ps s hps hrs
+    (by rw [← resolveN_eq_substIter_length (ctxDefs_acyclic _ _)]; exact hrs)
+  have ht' := hfix pt t hpt hrt
+    (by rw [← resolveN_eq_substIter_length (ctxDefs_acyclic _ _)]; exact hrt)
+  obtain ⟨cs, hc⟩ := collisionCases_freshUnique (refs := refs) (D := D) (next := l.next) hfr
+    hs' ht' hst hcls
+  exact rankedMoves_ne_nil_of_collision
+    (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp).1
+    hc hm
+
 /-! ## A negated ordering left undecided, and an action at a slot without a step -/
 
 /-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
@@ -2303,12 +2483,21 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
     AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
-  move**: the eager collision `freshUnique` (`collisionMoves`, before any other move), which the
-  checker accepts when two slots consume `Fr n`.  (One step that takes a name twice is closed,
-  `freshTwiceClash`, which the check does not test.)  No model is known where it fails.
-  Discharged by the collision's acceptance with progress. -/
+  move, where a step is no node taking it, or the leaf records a consumption of it under a
+  pattern the search does not restate**.  Where nodes of two classes take it, the eager
+  `freshUnique` identifies them, under a structural carrier (`hasMove_of_freshTwice`): the
+  checker reads the consumptions recorded under the name, and the search restates one recorded
+  under a metavariable the definitions rename (`splitEq`), which it takes where the case
+  `?a ≠ ?b` closes, by `openContra`.  Every step of the check is a node, so a step that is no
+  node taking the name is one of two `fr` steps that generate it, which no move identifies.
+  Left: those, and a consumption under a metavariable defined as a term (`UnrestatedFresh`).
+  No model is known where it fails.  Discharged by a move for each of those, or invariants of the contexts
+  the search reaches that exclude them. -/
   freshTwice : ∀ l n s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.freshTwice n s t)))) →
+    leafFailure registry refs D lemmas l =
+      .ok (some (.goal (.premise (.freshTwice n s t)))) →
+    (¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+      UnrestatedFresh registry l.ctx n) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
   has a move**: `solveAction` at its slot (`stepActionMoves`, tried where nothing else is
@@ -2510,7 +2699,8 @@ derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
 criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
 eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
 ordering the checker reads as the search means it (`hasMove_of_unordered`); a sort condition
-the leaf does not meet is closed (`leafCloses_of_sort`).  A failure a closer answers contradicts the leaf being
+the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
+take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`).  A failure a closer answers contradicts the leaf being
 open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
@@ -2579,7 +2769,16 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · exact goal.unsupplied l F s ho hf hw
               · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
                   (leafCloses_eq_false hopen) hf hw
-          | freshTwice n s t => exact goal.freshTwice l n s t ho hf
+          | freshTwice n s t =>
+              by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+                  UnrestatedFresh registry l.ctx n
+              · exact goal.freshTwice l n s t ho hf hres
+              · simp only [not_or] at hres
+                obtain ⟨h₁, h₂, h₄⟩ := hres
+                obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+                exact hasMove_of_freshTwice S.model.theory.1 S.model.frFromFresh
+                  (leafCloses_eq_false hopen) (freshTwice_classes hff)
+                  (Classical.not_not.mp h₁) (Classical.not_not.mp h₂) h₄
       | action f =>
           cases f with
           | foreignAction A s => exact goal.foreignAction l A s ho hf

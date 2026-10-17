@@ -713,6 +713,12 @@ theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
     acceptedMoves registry refs D ctx memo next = rankedMoves registry refs D ctx memo next :=
   List.filter_eq_self.mpr fun _ hm => dc_of_mem_rankedMoves hm
 
+/-- The leaf test reads `openContra` on the context's expansion. -/
+theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : openContra registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
+  unfold leafCloses
+  simp [h]
+
 /-! ## The tiers of `rankedMoves` -/
 
 /-- **The search accepts the move `r`** at `ctx`, whose expansion is `rc` and supply `next`: the
