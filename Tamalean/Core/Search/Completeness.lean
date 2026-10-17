@@ -1,6 +1,7 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.Invariant.ConsumptionsTied
 import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
@@ -88,11 +89,14 @@ its own, proved by induction over `Reached`, one lemma per checker, from the sco
 every node's side conditions recorded (`Reached.sidesRecorded`), every universal one the check
 decides (`Reached.guardedUniversals`), every edge between facts, and every node's action and its
 observation at the node's slot, that every solution of the equations makes one
-(`Reached.edgesUnified`, `Reached.actionsUnified`), and every chain from a step of `irecv` or of
-a deconstruction rule (`Reached.chainStarts`).  The edges and the actions are stated over the
-solutions of the equations, not after the context's definitions, which change as the context
-grows; at a solved leaf they give the forms the construction reads
-(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).  Every conjunct is proved: the invariant holds
+(`Reached.edgesUnified`, `Reached.actionsUnified`), every chain from a step of `irecv` or of a
+deconstruction rule (`Reached.chainStarts`), and every premise the context records loosely, a
+premise of a node at its slot that every solution makes one with it
+(`Reached.consumptionsTied`).  The edges, the actions and the premises recorded loosely are
+stated over the solutions of the equations, not after the context's definitions, which change as
+the context grows; at a solved leaf they give the forms the construction reads
+(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).  Every
+conjunct is proved: the invariant holds
 at every context the checker reaches (`Reached.invariant`).  The source table's leaves are such
 contexts, reached from the entries' goals (`TableScope.reached`), so the invariant holds there
 too, which a case of the table renames into the using context.
@@ -339,11 +343,12 @@ check rests on.  With it, a leaf records every step as a node of a rule of the r
 the node's instance, observes every action a step logs at its slot, and records every side
 condition, so the check does not test those; its universals are those the check decides; its
 patterns are normal forms; its edges join facts that every solution of its equations makes one;
-its chains start at steps of `irecv` or of a deconstruction rule.  The edges and the actions are
-stated over every solution of the equations (`Unifies`), and not after
-the context's definitions, which change as the context grows: at a leaf that passes the check's
-condition on equations they give that edges join and actions are observed after the definitions,
-as the construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
+its chains start at steps of `irecv` or of a deconstruction rule; and every premise it records
+loosely is a premise of a node at its slot.  The edges, the actions and the premises recorded
+loosely are stated over every solution of the equations (`Unifies`), and not after the context's
+definitions, which change as the context grows: at a leaf that passes the check's condition on
+equations they give that edges join and actions are observed after the definitions, as the
+construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
 `SolvedForm.actionsObserved_of_actionsUnified`). -/
 structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   noRule : NoRule ctx
@@ -355,6 +360,7 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   edgesUnified : EdgesUnified ctx
   noNormalForm : registry.theory.variants = [] → NoNormalFormCondition ctx
   chainStarts : ChainStarts ctx
+  consumptionsTied : ConsumptionsTied ctx
 
 /-! ## The scope -/
 
@@ -647,6 +653,18 @@ theorem TableScope.bindersOccur (ht : TableScope registry table)
   exact hr.bindersOccur hT hv (ht.binders e he) (by rw [hD]; exact fun _ h => nomatch h)
     (ht.reached_noDestructor hreg hv hg he hD)
 
+/-- Every leaf of a table of the scope keeps the conjunct on premises recorded loosely, and the
+goals have no constraint but formulas (`Reached.consumptionsTied`). -/
+theorem TableScope.tied (ht : TableScope registry table)
+    (hT : registry.theory.constructorStructural = true)
+    (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
+    (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
+    TableTied table := fun e he => by
+  refine ⟨ht.goal_formulasOnlyB he, fun leaf hl => ?_⟩
+  obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
+  exact hr.consumptionsTied hT hv hg (consumptionsTied_of_formulasOnlyB (ht.goal_formulasOnlyB he))
+    (by rw [hD]; exact fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
+
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry [] :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
@@ -778,8 +796,9 @@ theorem sourcesAddSlots_of_scope {registry : GRuleRegistry Sig}
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
 `Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
 `Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
-`Reached.actionsUnified`, `Reached.chainStarts`), with the source table's leaves keeping it
-because they are contexts the checker reaches from their goals (`TableScope.reached`). -/
+`Reached.actionsUnified`, `Reached.chainStarts`, `Reached.consumptionsTied`), with the source
+table's leaves keeping it because they are contexts the checker reaches from their goals
+(`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (S : AnyCriteriaScope registry refs D ctx₀)
@@ -808,7 +827,10 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
       (M.table.noNormalForm M.theory.2.1)
     chainStarts := h.chainStarts M.theory.2.1 M.theory.2.2
       (chainStarts_of_formulasOnlyB S.seed.formulas)
-      (M.table.chainStarts M.theory.2.1 M.theory.2.2) }
+      (M.table.chainStarts M.theory.2.1 M.theory.2.2)
+    consumptionsTied := h.consumptionsTied M.theory.1 M.theory.2.1 M.theory.2.2
+      (consumptionsTied_of_formulasOnlyB S.seed.formulas)
+      (M.table.tied M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd }
 
 /-- **Every formula of a context the checker reaches is one the evaluators decide**, on a model
 and a seed of the scope, whatever the criteria (`Reached.decidedFormulas`): the seed's

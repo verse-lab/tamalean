@@ -2547,7 +2547,11 @@ that every solution of the context's equations makes one (`Reached.edgesUnified`
 `Reached.actionsUnified`); every chain starts at the slot of a node of `irecv`
 or of a deconstruction rule (`Reached.chainStarts`: only the case of
 `solvePremise` on a `KD` premise and the unfolding of a chain add a chain, each
-with that node). The edges and the actions are stated over the solutions of the
+with that node); every premise recorded loosely, a copy that `splitEq` or
+`splitAtoms` makes along the equations it adds, is a premise of a node at its
+slot that every solution makes one with it (`Reached.consumptionsTied`). The
+edges, the actions and the premises recorded loosely are stated over the
+solutions of the
 equations, and not after the context's definitions: those change as the context
 grows, and an edge's two facts need not be equal after them on a context no
 closer closes (where the context defines `?x` as `f(?w)`, `solvePremise` at a

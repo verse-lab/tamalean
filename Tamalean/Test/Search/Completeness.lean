@@ -407,6 +407,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [
 #print axioms Reached.chainStarts
 
 /--
+info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.consumptionsTied
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
