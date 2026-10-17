@@ -50,7 +50,8 @@ class are one where their parameters are `equated` (`Search.equated`: one term a
 definitions, or equal modulo the theory then), and a leaf whose instances are not is not
 solved.  The construction adds the equations between the instances of one step that are not
 `equated` to what it reads (`instanceEquations`), so none on a leaf that passes the condition
-on classes and instances.
+on classes and instances, and takes two steps whose values have one normal form for one step
+(`sameStep`): two instances `equated` modulo the theory are one step of its trace too.
 
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
