@@ -1416,6 +1416,20 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
   exact h.evalT_formulas hform hlay hclash hopen hu hplaced hlem huniv hleft
 
+/-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
+each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
+trace holds on it (`ConstructionGaps.seededLemmas`). -/
+theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
+    registry.ValidTrace (traceOfD registry w) := by
+  obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hB.2.2
+  have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
+  have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
+  exact ⟨traces_of_replayD hreplay,
+    freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩
+
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀` with
 the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds from a
 solved leaf, on that trace.  The construction keeps three of the five checks
@@ -1466,9 +1480,12 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   nothing the leaf records says that they hold.  Every other formula of the leaf holds where the
   universals and the formulas left do (proved: `BuiltFromSolved.evalT_formulas`).  What is left
   is a precondition the statements do not have: that the lemmas the tactic seeds hold on every
-  valid trace.  The built trace is valid (`SolvedForm.sound_of_buildRealized`), so with that
-  precondition this field is a one-line consequence.  It fails only where a seeded lemma is
-  false.  Discharged by that precondition. -/
+  valid trace, `∀ ψ ∈ lemmas, ∀ dt, registry.ValidTrace dt → ∀ tv iv, ψ.evalT registry.theory dt
+  tv iv`.  The built trace is valid (proved: `BuiltFromSolved.validTrace`), so with that
+  precondition this field is the one line `fun _ _ rz hB ψ hψ _ => pre ψ hψ _ hB.validTrace rz.tv
+  rz.iv`.  (For the strong form, a lemma proved over the traces the built-in criteria keep would
+  do, which the built trace meets by design.)  It fails only where a seeded lemma is false.
+  Discharged by that precondition. -/
   seededLemmas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv

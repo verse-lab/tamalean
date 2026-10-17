@@ -715,6 +715,12 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction' depends 
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction
 
 /--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.validTrace
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.evalT_formulas' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
