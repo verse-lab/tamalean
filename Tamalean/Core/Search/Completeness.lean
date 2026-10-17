@@ -3113,31 +3113,39 @@ theorem equationFailure_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData
       obtain ⟨e, rfl⟩ := SolvedForm.equationFailure_eq_some hE
       exact absurd h.symm (hf e)
 
-/-- **An action observed at a step that the search does not answer**: an attacker's rule at the
-slot one of whose actions does not clash with it, whose origin the search withholds; no rule at
-the slot itself, and a `KU`, a `K` or a source table, where the search's chase of its origin is
-not shown accepted; or no step in the class at all, where the check fails a `KU` or a `K` that
-another action at the class differs from. -/
-def ForeignUnanswered (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (A : GActionPattern Sig) (s : TimeMetaId) : Prop :=
+/-- **An action observed at a step that the search does not answer**, in one of three cases:
+* an attacker's rule is at the slot, one of the rule's actions does not clash with the action,
+  and the search withholds the origin of the action;
+* no rule is at the slot, and the action is a `KU` or a `K`, for which the search does not
+  propose the origin that is shown accepted;
+* no step is in the class of the slot, and the check fails a `KU` or a `K` that differs from
+  another action at the class.
+
+A source table does not leave the action unanswered: at a slot without a rule, the origin of the
+action takes the cases of an entry, each of which adds a step at the slot, as the scope asks
+(`accept_solveAction_table`). -/
+def ForeignUnanswered (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (A : GActionPattern Sig)
+    (s : TimeMetaId) : Prop :=
   (∃ R, ruleAtSlot? (readCtx ctx) s = some R ∧ R.role = .attacker ∧
       R.rule.actions.any (fun ap => !registry.theory.clashAction ap A) = true) ∨
-    ((∀ R, Constraint.ruleAt R s ∉ readCtx ctx) ∧
-      ((∃ t, A = .KU t) ∨ (∃ t, A = .K t) ∨ D.table ≠ [])) ∨
+    ((∀ R, Constraint.ruleAt R s ∉ readCtx ctx) ∧ ((∃ t, A = .KU t) ∨ (∃ t, A = .K t))) ∨
     (∀ t n, Constraint.node t n ∈ ctx →
       classRep (slotClasses (readCtx ctx)) t.val ≠ classRep (slotClasses (readCtx ctx)) s.val)
 
 /-- **An action observed at a step, none of whose instances logs it, has a move**, unless the
-search does not answer it (`ForeignUnanswered`): at a slot with a node, the action is foreign for
-the search too, its origin is proposed, and each of the checker's cases adds an equation the
-leaf lacks; at a slot without a rule, its origin is a chase. -/
+search does not answer it (`ForeignUnanswered`), where every entry of the source table has a goal
+of formulas and records a step at its goal's slot in every case.  At a slot with a node, the
+search reads the action as foreign too, the search proposes its origin, and each of the
+checker's cases adds an equation that the leaf lacks.  At a slot without a rule, the origin of
+the action is a chase, by the rules or by an entry of the table. -/
 theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {A : GActionPattern Sig} {s : TimeMetaId} (hnr : NoRule l.ctx)
+    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
     (hff : firstFailure registry D lemmas l.ctx cert l.next =
       some (.goal (.action (.foreignAction A s))))
-    (hu : ¬ForeignUnanswered registry D l.ctx A s) : HasMove registry refs D l := by
+    (hu : ¬ForeignUnanswered registry l.ctx A s) : HasMove registry refs D l := by
   intro hm
   have he := equationFailure_eq_none hff fun _ => nofun
   have ha : actionFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
@@ -3311,11 +3319,8 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
       · -- no rule at the slot: its origin is a chase
         replace hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R h => hr ⟨R, h⟩
         have hku : ∀ t, A ≠ .KU t := fun t h => hu (.inr (.inl ⟨hr, .inl ⟨t, h⟩⟩))
-        have hk : ∀ t, A ≠ .K t := fun t h => hu (.inr (.inl ⟨hr, .inr (.inl ⟨t, h⟩)⟩))
-        have htable : D.table = [] := Classical.byContradiction fun h =>
-          hu (.inr (.inl ⟨hr, .inr (.inr h)⟩))
-        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr
-          (fun e he => by rw [htable] at he; cases he) hm
+        have hk : ∀ t, A ≠ .K t := fun t h => hu (.inr (.inl ⟨hr, .inr ⟨t, h⟩⟩))
+        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr htable hm
     · -- no step in the class: the class has no node
       rename_i hst
       have hs' : s' = s := by
@@ -3740,14 +3745,15 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   theory (`sameActionIn`, `logsAction`), proposes its origin (`solveAction`, from
   `stepActionMoves`), and each of the checker's cases, which equate it with one of the node's
   actions, adds an equation the leaf lacks; at a slot without a rule, its origin is a chase
-  (`hasMove_of_foreignAction`).  Unanswered: an attacker's rule at the slot that could log the
-  action (the search withholds its origin), a `KU`, a `K` or a source table at a slot without a
-  rule, and a `KU` or a `K` at a class without a step that another action there differs from.
-  No model is known where it fails.  Discharged by a move for each of those, or invariants of the
-  contexts the search reaches that exclude them. -/
+  (`hasMove_of_foreignAction`), by the rules or by an entry of the source table, which the scope
+  asks to record a step at its goal's slot.  Unanswered: an attacker's rule at the slot that could
+  log the action (the search withholds its origin), a `KU` or a `K` at a slot without a rule, and
+  a `KU` or a `K` at a class without a step that another action there differs from.  No model is
+  known where it fails.  Discharged by a move for each of those, or invariants of the contexts the
+  search reaches that exclude them. -/
   foreignAction : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
-    ForeignUnanswered registry D l.ctx A s → HasMove registry refs D l
+    ForeignUnanswered registry l.ctx A s → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
   observed action is closed or has a move**.  In a class with a node or an observed action the
   leaf is closed (proved: `SolvedForm.openContra_of_negatedLogged`): the class's step is a node of
@@ -4028,10 +4034,12 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | action f =>
           cases f with
           | foreignAction A s =>
-              by_cases hu : ForeignUnanswered registry D l.ctx A s
+              by_cases hu : ForeignUnanswered registry l.ctx A s
               · exact goal.foreignAction l A s ho hf hu
               · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-                exact hasMove_of_foreignAction ho.invariant.noRule hff hu
+                exact hasMove_of_foreignAction ho.invariant.noRule
+                  (fun e he => ⟨S.model.table.goal_formulasOnlyB he,
+                    S.model.table.recordsGoalStepB he⟩) hff hu
           | actionWithoutStep A s =>
               obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
               obtain ⟨hobs, hku, hk, hstep⟩ := actionWithoutStep_of_firstFailure hff
