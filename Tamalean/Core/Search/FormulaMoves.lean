@@ -471,8 +471,9 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
 /-- The saturation step supplies no data that apply a destructor: neither of its two calls of
 the saturation move does. -/
 theorem dco_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : saturationStep? registry ctx memo next = some r) : r.dataConstructorOnly = true := by
+    {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next chainBound = some r) :
+    r.dataConstructorOnly = true := by
   unfold saturationStep? at h
   rcases orElse_some h with h | h
   · exact dco_of_saturationMove? h
@@ -481,7 +482,8 @@ theorem dco_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **The checker accepts the saturation step**, either call's move. -/
 theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
-    {next : Supply} {r : Reduction Sig} (h : saturationStep? registry ctx memo next = some r) :
+    {next : Supply} {chainBound : Bool} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next chainBound = some r) :
     (checkReductionFrom registry refs next ctx r).isSome = true := by
   unfold saturationStep? at h
   rcases orElse_some h with h | h
@@ -491,10 +493,11 @@ theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry S
 /-- **The saturation step finds nothing only where the call the check reads finds nothing**:
 the call without the path's instances and loggings (`Memo.unbooked`). -/
 theorem saturationMove?_unbooked_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (h : saturationStep? registry ctx memo next = none) :
-    saturationMove? registry ctx memo.unbooked (next := next) = none := by
+    {memo : Memo Sig} {next : Supply} {chainBound : Bool}
+    (h : saturationStep? registry ctx memo next chainBound = none) :
+    saturationMove? registry ctx memo.unbooked chainBound next = none := by
   unfold saturationStep? at h
-  cases h₁ : saturationMove? registry ctx memo (next := next) with
+  cases h₁ : saturationMove? registry ctx memo chainBound next with
   | some r => rw [h₁] at h; cases h
   | none => rw [h₁] at h; exact h
 

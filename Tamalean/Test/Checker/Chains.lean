@@ -78,8 +78,8 @@ What is checked here, by the kernel:
   the same verdicts and larger plans.  `chain_origin` has default sources and no table: `got_origin`
   is proved with its tables registered by hand too;
 * **the depth of a chain**: the search bounds the steps of a theory's deconstruction rules that
-  it takes of the chains toward one premise, and no step of a destructor rule
-  (`Search.chainDepthBound`).  Which rules are destructor rules, on each kind of model, and the
+  it takes of the chains toward one premise before it defers a chain's next step to its last
+  tier, and counts no step of a destructor rule (`Search.chainDepthBound`).  Which rules are destructor rules, on each kind of model, and the
   count on chains of both kinds of step; and `certify` on `chain_nested.spthy`, whose outputs
   hold a message below an encryption by the model's own equation and five pairs: it proves
   `secret` and finds the attack on `leaked_secret`, through chains of six steps;
@@ -1047,11 +1047,13 @@ end Deep
 
 /-! ## The depth of a chain
 
-The search stops unfolding the chains toward a premise once they took `Search.chainDepthBound`
-steps of a theory's deconstruction rules (`Search.chainDepth`), which can go on without end.  It
-counts no step of a destructor rule (`Search.destructorRule`): such a step concludes a proper
-part of the term it reads, so a chain of them ends by itself, however deep a message nests its
-parts.  The report of a search that the bound stops is pinned in `Test/Search/DeadEnds.lean`. -/
+The search defers the next step of the chains toward a premise to its last tier, where it
+accepts no other move, once they took `Search.chainDepthBound` steps of a theory's
+deconstruction rules (`Search.chainDepth`), which can go on without end, so that the fuel ends
+such a chain.  It counts no step of a destructor rule (`Search.destructorRule`): such a step
+concludes a proper part of the term it reads, so a chain of them ends by itself, however deep a
+message nests its parts.  The report of a search whose chains go past the bound is pinned in
+`Test/Search/DeadEnds.lean`. -/
 
 tamarin_theory_file "../Spthy/spthy/chain_nested.spthy"
 

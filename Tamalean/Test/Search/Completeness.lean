@@ -682,6 +682,22 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.violates' depends on axio
 #guard_msgs in
 #print axioms BuiltFromSolved.violates
 
+/--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_backstop' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.acceptedMoves_ne_nil_of_backstop
+
+/--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK

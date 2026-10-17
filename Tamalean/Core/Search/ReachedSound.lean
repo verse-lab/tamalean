@@ -126,11 +126,11 @@ theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : 
 
 /-- The saturation step is no `solveAction`: one of the two calls of the saturation move. -/
 theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : saturationStep? registry ctx memo next = some r) :
+    {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next chainBound = some r) :
     ∀ s A, r ≠ .solveAction s A := by
   unfold saturationStep? at h
-  cases h₁ : saturationMove? registry ctx memo (next := next) with
+  cases h₁ : saturationMove? registry ctx memo chainBound next with
   | some r' =>
       rw [h₁] at h
       cases h
@@ -276,6 +276,27 @@ theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
     · cases hr
   · cases hr
 
+/-- The moves the loop backstops deferred are checked, with the cases `accept` keeps, and an
+instance with the cases the saturation tier keeps. -/
+theorem mem_backstopMoves_accept {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ backstopMoves registry refs D ctx memo next fun r =>
+      match prunedCasesR registry refs D next ctx r with
+      | some [] => some (r, [])
+      | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
+      | none => none) :
+    prunedCasesR registry refs D next ctx m.1 = some m.2 := by
+  unfold backstopMoves at h
+  split at h
+  · rename_i m' hm'
+    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
+    obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
+    rw [List.mem_singleton.mp h]
+    exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr) hcs
+  repeat' split at h
+  all_goals exact mem_filterMap_accept h
+
 /-- The moves the bounds deferred are checked, with the cases `accept` keeps. -/
 theorem mem_deferredMoves_accept {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
@@ -287,8 +308,13 @@ theorem mem_deferredMoves_accept {registry : GRuleRegistry Sig}
       | none => none) :
     prunedCasesR registry refs D next ctx m.1 = some m.2 := by
   unfold deferredMoves at h
-  repeat' split at h
-  all_goals exact mem_filterMap_accept h
+  split at h
+  · split at h
+    · split at h
+      · exact mem_backstopMoves_accept h
+      · exact mem_filterMap_accept h
+    · exact mem_filterMap_accept h
+  · exact mem_filterMap_accept h
 
 /-- An eager collision the search takes is checked, with the cases it keeps. -/
 theorem collisionCases_pruned {registry : GRuleRegistry Sig}
