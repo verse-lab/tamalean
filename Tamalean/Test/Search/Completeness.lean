@@ -233,6 +233,12 @@ info: 'Tamalean.Core.Refutation.Search.hasMove_of_foreignAction' depends on axio
 #print axioms hasMove_of_foreignAction
 
 /--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_twoRules' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_twoRules
+
+/--
 info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -487,10 +493,10 @@ private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry 
 private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
-groups, argument-wise at every constructor, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
-constructor, exact sources that record the attacker steps of their derivations and keep a
-context without destructors (the instances the frontend registers), no source table, and symbol
-tables with every fact and action symbol. -/
+groups, argument-wise at every constructor, rules without destructors whose side conditions are on
+variables, the attacker's rules and the construction rule of every constructor, exact sources that
+record the attacker steps of their derivations and keep a context without destructors (the instances
+the frontend registers), no source table, and symbol tables with every fact and action symbol. -/
 example : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
@@ -703,7 +709,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EquationMoves
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``GraphMoves
 

@@ -2288,17 +2288,16 @@ Limitations:
   that the search is stuck there. The closer finds a cycle among the orderings and
   equalities of time points, a negated equality of two time points the context
   identifies, a slot between two with no step between them, and an equation
-  that fails the occurs check. Three contradictions it does not find are now
+  that fails the occurs check. Four contradictions it does not find are now
   reached by a move (above): negated orderings and equalities that together
   leave two time points no order (the negated ordering is split, and each case
   closes); two equations that define one metavariable as two terms, one
   strictly inside the other (the second is decomposed on its substituted
-  sides, and the occurs check closes the result); and an action a step cannot
-  have logged. What still has neither a closer nor a move that ends (the
-  solved check's failing condition in brackets):
-  - two rules at two slots that the context's equalities identify through a
-    third slot only: the rule-mismatch closer reads one equality (classes and
-    instances; stuck);
+  sides, and the occurs check closes the result); an action a step cannot
+  have logged; and two rules at two slots that the context's equalities
+  identify through a third slot only (`nodeEq`, which the checker accepts with
+  no case). What still has neither a closer nor a move that ends (the solved
+  check's failing condition in brackets):
   - a `KD` of a message variable that nothing constrains, a name of the
     attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
     forbids the chain from a message variable. Where a step of the leaf
@@ -2622,14 +2621,18 @@ smaller; heads that clash close the leaf (`sortedClash`), and so does a
 metavariable below argument-wise heads (`occursClash`). An action observed at a
 step that no instance of its class logs has a move, its origin, which the search
 reads as foreign as the check does, modulo the theory, and each of whose cases
-adds an equation the leaf lacks (`hasMove_of_foreignAction`). The rows below say
+adds an equation the leaf lacks (`hasMove_of_foreignAction`). Two rules at one
+class of slots have a move: at one slot the closer closes the leaf, at two the
+search takes `nodeEq`, which the checker accepts with no case
+(`hasMove_of_twoRules`; the search proposes `nodeEq` for two nodes of different
+rules too, which the closers, reading one slot or one equality of slots, miss
+where a third slot identifies the two). The rows below say
 what is left. No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
-| `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |

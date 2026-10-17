@@ -2852,16 +2852,17 @@ def identifiedInstances (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
         if s.val < t.val && classRep cls s.val == classRep cls t.val then some (s, t) else none
 
 /-- `nodeEq s t`, when the nodes the context `ctx` records at `s` and at `t` (`nodePairs`) have
-one rule, and their equations parameter by parameter (`Node.paramEquations`) include one the
-context does not have yet (`equated`, under the definitions `defs` of its expansion).  Two nodes
-with two rules are left to the closers. -/
+two rules, which the checker closes with no case (a step fires one rule), or have one rule and
+their equations parameter by parameter (`Node.paramEquations`) include one the context does not
+have yet (`equated`, under the definitions `defs` of its expansion).  The closers read two rules
+at one slot, or at the two slots of one equality, and not at two slots a third identifies. -/
 def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
     Option (Reduction Sig) :=
   match nodePairs ctx s t with
   | [] => none
   | ps =>
-      if ps.all (fun p => decide (p.1.rule = p.2.rule)) &&
+      if !ps.all (fun p => decide (p.1.rule = p.2.rule)) ||
           ps.any fun p => (p.1.paramEquations p.2).any fun (a, b) =>
             !equated registry defs (defs.length + 1) a b
       then some (.nodeEq s t) else none
@@ -2906,8 +2907,8 @@ constructor-structural carrier, where the checker compares the recorded patterns
 `splitEq a b` for a premise recorded under `?a` that the context's definitions define as `?b`,
 and that is not yet restated under `?b` (one definition at a time, so that the equation the
 split adds is one the context has).  Then the collisions through a linear lineage
-(`chainUniqueMoves`, `consumerCollideMoves`).  Then `nodeEq` on two nodes of one step
-(`nodeEqMoves`).
+(`chainUniqueMoves`, `consumerCollideMoves`).  Then `nodeEq` on two nodes of one step, which
+closes the branch where their rules differ (`nodeEqMoves`).
 Last, edge uniqueness (`edgeUniqueMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=

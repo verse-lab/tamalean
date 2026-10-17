@@ -178,7 +178,8 @@ theorem dc_of_rawAttackerMove? {registry : GRuleRegistry Sig}
 
 theorem dc_of_tableKuLog? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} {slot : TimeMetaId} {r : Reduction Sig}
-    (h : tableKuLog? registry D next ctx t slot = some (some r)) : r.dataConstructorOnly = true := by
+    (h : tableKuLog? registry D next ctx t slot = some (some r)) :
+    r.dataConstructorOnly = true := by
   unfold tableKuLog? at h
   dsimp only at h
   repeat' split at h

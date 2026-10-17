@@ -420,12 +420,11 @@ theorem ruleAt_mem_flatMap_expandOne {X : Ctx Sig} {s : TimeMetaId} {n : Checker
     (h : Constraint.node s n ∈ X) : Constraint.ruleAt n.rule s ∈ X.flatMap Constraint.expandOne :=
   List.mem_flatMap.mpr ⟨_, h, by simp [Constraint.expandOne, Node.record]⟩
 
-/-- **`nodeEqMove?` proposes `nodeEq`** on two slots whose pairs of nodes have one rule each, where
-a pair has patterns at a parameter that the definitions do not equate. -/
+/-- **`nodeEqMove?` proposes `nodeEq`** on two slots where a pair of nodes has patterns at a
+parameter that the definitions do not equate. -/
 theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {defs : List (TermMetaId × Sig.GTermPattern)} {s t : TimeMetaId} {a b : Checker.Node Sig}
-    {x : TermMetaId} (hab : (a, b) ∈ nodePairs ctx s t)
-    (hrule : ∀ p ∈ nodePairs ctx s t, p.1.rule = p.2.rule) (hx : x ∈ a.rule.rule.params)
+    {x : TermMetaId} (hab : (a, b) ∈ nodePairs ctx s t) (hx : x ∈ a.rule.rule.params)
     (hne : equated registry defs (defs.length + 1) (a.σ x) (b.σ x) = false) :
     nodeEqMove? registry ctx defs s t = some (.nodeEq s t) := by
   have hdiff : a.σ x ≠ b.σ x := fun h => by
@@ -435,11 +434,11 @@ theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   cases hps : nodePairs ctx s t with
   | nil => rw [hps] at hab; cases hab
   | cons p ps =>
-      rw [hps] at hab hrule
+      rw [hps] at hab
       dsimp only
       rw [ite_eq_left]
-      rw [Bool.and_eq_true, List.all_eq_true, List.any_eq_true]
-      refine ⟨fun q hq => decide_eq_true (hrule q hq), (a, b), hab, ?_⟩
+      rw [Bool.or_eq_true, List.any_eq_true]
+      refine Or.inr ⟨(a, b), hab, ?_⟩
       rw [List.any_eq_true]
       refine ⟨(a.σ x, b.σ x), List.mem_filterMap.mpr ⟨x, hx, by simp [hdiff]⟩, ?_⟩
       simp [hne]
@@ -678,7 +677,7 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig}
     rw [show (View.of registry (readCtx l.ctx) cert).defs =
       ctxDefs registry.theory (readCtx l.ctx) from rfl, hne] at this
     cases this
-  have hmove := nodeEqMove?_eq_some hab hrule hx hne
+  have hmove := nodeEqMove?_eq_some hab hx hne
   have hmem := nodeEq_mem_nodeEqMoves hpair hmove
   obtain ⟨cases, hc⟩ := collisionCases_nodeEq (refs := refs) (D := D) (next := l.next) hcls hab
     hrule hx hdiff hnew
