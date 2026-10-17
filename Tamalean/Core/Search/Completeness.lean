@@ -3701,7 +3701,8 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   /-- TODO (completeness gap): **an occurrence no step supplies whose chase the search withholds
   has a move** (`AttackerMoves.SupplyWithheld`).  Everywhere else the move is proved, on the
   structural carrier of the scope (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`).  Where
-  the path chased the fact, the move is the chase of the occurrence (`producerAtMoves`, which reads
+  the path chased the fact, the move is the solution of an open premise position at the slot, for
+  a fact solved by position, or else the chase of the occurrence (`producerAtMoves`, which reads
   the occurrences that the check reads).  Otherwise the move is the chase of the fact at the
   occurrence that the search tracks (`producerMoves`; past `chaseBound` the search defers the
   chase and does not withhold it).  The search accepts each move with progress: every case of the
@@ -3710,11 +3711,12 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   (`ModelScope.lastResort`).
 
   What is left:
-  * an occurrence that the path chased once, which the search does not chase again.  Two
-    consumers of one linear fact, recorded loosely, with one step that concludes the fact are
-    such a case (`sharedSupplier`).  Two premises of one node with one linear fact are another:
-    `solvePremise` solves the first, and `Memo.chasedAt`, which is kept by fact and slot, blocks
-    the second;
+  * an occurrence that the path chased once, at which the search has no open premise position
+    to solve, and which the search does not chase again.  Two consumers of one linear fact,
+    recorded loosely, with one step that concludes the fact are such a case (`sharedSupplier`).
+    So is a premise of a node with a linear protocol fact that a source schema matches: the
+    search chases it by `producerAt`, which adds no edge, and the check counts the position by
+    its edges (the sources of the frontend have no schema of a protocol fact);
   * a fact that the path did not chase and that the search does not track (`openPremises`): an
     edge solves every occurrence of the fact as the search reads the edges, or the fact is a copy
     under the renaming given by the merges.
@@ -3727,7 +3729,7 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   the check counts. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
-    AttackerMoves.SupplyWithheld registry l F s → HasMove registry refs D l
+    AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
   move, where a step is no node taking it, or the leaf records a consumption of it under a
   pattern the search does not restate**.  Where nodes of two classes take it, the eager
@@ -4032,7 +4034,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | premise f =>
           cases f with
           | unsupplied F s =>
-              by_cases hw : AttackerMoves.SupplyWithheld registry l F s
+              by_cases hw : AttackerMoves.SupplyWithheld registry refs l F s
               · exact goal.unsupplied l F s ho hf hw
               · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
                   (leafCloses_eq_false hopen) hf S.model.lastResort (hsrc F) hw

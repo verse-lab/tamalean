@@ -447,8 +447,9 @@ structure Memo (Sig : GProtocolSignature) where
   (`rawChaseBound`). -/
   rawChases : Nat := 0
   /-- The occurrences `F` at `#s` whose producer this path chased: by `producer F`, at the
-  frontmost occurrence of `F`, or by `producerAt F s`.  An occurrence is chased once per path
-  (`producerAtMoves`). -/
+  frontmost occurrence of `F`, by `producerAt F s`, or by `solvePremise` at a position of the
+  node at `#s`.  An occurrence is chased once per path, but an open premise position is solved
+  whatever this records (`producerAtMoves`). -/
   chasedAt : List (GFactPattern Sig × TimeMetaId) := []
   /-- The equations `l = r` whose side `l` this path split on its variants
   (`variantEquationMoves`): one split per side and path. -/
@@ -3363,7 +3364,8 @@ which Tamarin's constraint solving does:
 * **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
   fact pattern once, at its frontmost occurrence.  Tamarin solves every premise of every node.
   Each occurrence is chased once per path: one that a chase left without a supplier is not
-  chased again.
+  chased again.  An open premise position of a node is solved in any case, as Tamarin solves
+  it.
 
 They are proposed only at a node where no other move is accepted (`acceptedMoves`), in this
 order, so a search that succeeds without them takes the steps it took before they existed. -/
@@ -3527,6 +3529,14 @@ are not chased through a last-resort schema, and **an occurrence is chased once 
 this path has chased already (`Memo.chasedAt`: by `producer`, at the frontmost occurrence, or
 here) is not chased again.
 
+**A premise position is solved once per path**, whether or not the path chased its occurrence.
+A protocol fact that the search solves by position (`positional`) is chased at an open position
+of a node (`openPosition?`), by `solvePremise`, and the case's edge closes the position.  So a
+node with two premises of one linear fact, `[St(x), St(x)]`, gets both positions solved: the
+bookkeeping keeps the occurrence by fact and slot, and the solution of the first position does
+not withhold the second.  The solved check counts each position without an edge as unsupplied
+(`unsuppliedOccurrences`, by edges), so the search reads what the check reads.
+
 A chase gives an occurrence a producer in each of its source cases.  An occurrence that still
 has no supplier after it lacks something else, which another chase, adding the same cases at
 fresh names, does not give it either: a path that chased it again would do so until the fuel
@@ -3544,10 +3554,10 @@ def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   if memo.chased.isEmpty then [] else
   (unsuppliedOccurrences registry ctx).filterMap fun (F, s) =>
-    if memo.chased.contains F && !chasedLast refs F && !memo.chasedAt.contains (F, s) then
-      some (match (if positional refs F then openPosition? ctx F s else none) with
-        | some l => .solvePremise s l
-        | none => .producerAt F s)
+    if memo.chased.contains F && !chasedLast refs F then
+      match (if positional refs F then openPosition? ctx F s else none) with
+      | some l => some (.solvePremise s l)
+      | none => if memo.chasedAt.contains (F, s) then none else some (.producerAt F s)
     else none
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the

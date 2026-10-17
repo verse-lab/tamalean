@@ -16,7 +16,8 @@ each, a lemma on a small model whose search needs it, and the move on a small co
 * **an occurrence of a fact that no step supplies** (`solvePremise` at a second premise
   position, `producerAt` for a fact a node does not have as a premise): two steps consume one
   linear fact pattern, and the search chases a pattern once.  `Twice`'s lemma is false, and its
-  attack has two producers;
+  attack has two producers.  One step with two premises of one linear fact gets both positions
+  solved: `TwoPremises`'s lemma holds, and `TwoSuppliers`'s is false;
 * **a negated ordering the context leaves open** (`splitNotBefore`): the trace's layout reads
   the orderings, and no negated one.  On `Apart` one lemma is false, with an attack in the
   order the split gives, and one holds, by the split;
@@ -69,6 +70,39 @@ tamarin_theory Quiet
 rule R:
   [ Fr(~n), In(x) ]
   --[ Act(~n) ]->
+  [ ]
+end
+
+/-! A rule with two premises of one linear fact, and one `St` per fresh name: no `Use` step can
+fire. -/
+tamarin_theory TwoPremises
+rule Init:
+  [ Fr(~x) ]
+  --[ Gen(~x) ]->
+  [ St(~x) ]
+rule Use:
+  [ St(x), St(x) ]
+  --[ Done(x) ]->
+  [ ]
+end
+
+/-! The same `Use` rule, with its two `St` premises supplied by steps of two different rules. -/
+tamarin_theory TwoSuppliers
+rule Init:
+  [ Fr(~x) ]
+  --[ Gen(~x) ]->
+  [ A(~x), B(~x) ]
+rule RA:
+  [ A(x) ]
+  --[ ]->
+  [ St(x) ]
+rule RB:
+  [ B(x) ]
+  --[ ]->
+  [ St(x) ]
+rule Use:
+  [ St(x), St(x) ]
+  --[ Done(x) ]->
   [ ]
 end
 
@@ -224,6 +258,48 @@ private def proposedSlots (memo : Memo S) : List Nat :=
 #guard !({} : Memo S).freeStep registry twoUses (.producerAt (st 0) ⟨0⟩)
 
 end Tamalean.Test.Search.LeafMoves.Twice
+
+/-! ## Two premises of one linear fact at one node
+
+`Use` has the premise `St(x)` twice.  The search solves the first position by an edge
+(`solvePremise`), and the solved check counts the second position, which has no edge yet, as an
+occurrence that no step supplies.  The path's bookkeeping keeps the occurrence by fact and slot
+(`Memo.chasedAt`), but an open premise position is solved all the same (`producerAtMoves`), as
+the check reads it.  Before, the search stopped at that leaf on every lemma below. -/
+
+namespace Tamalean.Test.Search.LeafMoves.TwoPremises
+
+/-- **No `Use` step fires**: each fresh name has one `St`, and `Use` consumes two.  True. -/
+theorem done_never : tamarinProperty All x #i. Done(x) @ #i ==> not (x = x) := by
+  certify
+
+end Tamalean.Test.Search.LeafMoves.TwoPremises
+
+namespace Tamalean.Test.Search.LeafMoves.TwoSuppliers
+
+/-- **A `Use` step fires**, after `RA` and `RB` each conclude one `St`: `certify` finds the attack
+on the lemma that says it does not. -/
+theorem done_once : ¬ (tamarinProperty All x #i. Done(x) @ #i ==> not (x = x)) := by
+  certify
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (5 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. Init: [Fr(~0)] --[Gen(~0)]-> [A(~0), B(~0)]
+  2. RA: [A(~0)] --[]-> [St(~0)]
+  3. RB: [B(~0)] --[]-> [St(~0)]
+  4. Use: [St(~0), St(~0)] --[Done(~0)]-> []
+-/
+#guard_msgs in
+example : tamarinProperty All x #i. Done(x) @ #i ==> not (x = x) := by
+  certify
+
+/-- **Every `Use` step has a fresh name generated before it**: true, and it needs one premise. -/
+theorem done_gen : tamarinProperty All x #i. Done(x) @ #i ==> Ex #j. Gen(x) @ #j := by
+  certify
+
+end Tamalean.Test.Search.LeafMoves.TwoSuppliers
 
 /-! ## A negated ordering the context leaves open -/
 

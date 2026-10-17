@@ -1671,26 +1671,37 @@ theorem producer_mem_lastResortMoves {registry : GRuleRegistry Sig}
   exact List.mem_map.mpr ⟨(F, s), List.mem_filter.mpr ⟨hF, by simp [hl, hg]⟩, rfl⟩
 
 /-- **The search proposes the chase of an occurrence no step supplies of a fact the path chased**,
-where it did not chase the occurrence and the fact's schema is no last resort. -/
+where the fact's schema is no last resort: `solvePremise` at an open position of the node at the
+occurrence's slot, for a fact the search solves by position, whether or not the path chased the
+occurrence; otherwise `producerAt`, where the path did not chase the occurrence. -/
 theorem mem_producerAtMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
     {F : GFactPattern Sig} {s : TimeMetaId} (h : (F, s) ∈ unsuppliedOccurrences registry ctx ctx)
-    (hc : memo.chased.contains F = true) (hl : chasedLast refs F = false)
-    (ha : memo.chasedAt.contains (F, s) = false) :
-    (match (if positional refs F then openPosition? ctx F s else none) with
-      | some l => Reduction.solvePremise s l
-      | none => .producerAt F s) ∈ completionMoves registry refs ctx memo := by
-  unfold completionMoves
-  refine List.mem_append_right _ ?_
-  unfold producerAtMoves
-  have hne : memo.chased.isEmpty = false := by
-    cases hm : memo.chased with
-    | nil => rw [hm] at hc; cases hc
-    | cons _ _ => rfl
-  rw [hne]
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  exact List.mem_filterMap.mpr ⟨(F, s), h, by
-    simp only [hc, hl, ha, Bool.not_false, Bool.and_self, ↓reduceIte]; rfl⟩
+    (hc : memo.chased.contains F = true) (hl : chasedLast refs F = false) :
+    (∀ k, (if positional refs F then openPosition? ctx F s else none) = some k →
+        Reduction.solvePremise s k ∈ completionMoves registry refs ctx memo) ∧
+      ((if positional refs F then openPosition? ctx F s else none) = none →
+        memo.chasedAt.contains (F, s) = false →
+        Reduction.producerAt F s ∈ completionMoves registry refs ctx memo) := by
+  have key : ∀ r, ((if memo.chased.contains F && !chasedLast refs F then
+        match (if positional refs F then openPosition? ctx F s else none) with
+        | some l => some (Reduction.solvePremise s l)
+        | none => if memo.chasedAt.contains (F, s) then none else some (.producerAt F s)
+      else none) = some r) → r ∈ completionMoves registry refs ctx memo := by
+    intro r hr
+    unfold completionMoves
+    refine List.mem_append_right _ ?_
+    unfold producerAtMoves
+    have hne : memo.chased.isEmpty = false := by
+      cases hm : memo.chased with
+      | nil => rw [hm] at hc; cases hc
+      | cons _ _ => rfl
+    rw [hne]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    exact List.mem_filterMap.mpr ⟨(F, s), h, hr⟩
+  refine ⟨fun k hk => key _ ?_, fun hk ha => key _ ?_⟩
+  · simp only [hc, hl, Bool.not_false, Bool.and_self, ↓reduceIte, hk]
+  · simp only [hc, hl, Bool.not_false, Bool.and_self, ↓reduceIte, hk, ha, Bool.false_eq_true]
 /-! ## An occurrence no step supplies -/
 
 /-- The search's move for a tracked fact other than an `In` is not one a sending step solved. -/
@@ -1740,8 +1751,10 @@ theorem chasedLast_of_stepConcluded {registry : GRuleRegistry Sig}
 /-- **The search withholds the chase of the occurrence `F` at `#s` that no step supplies**, at
 the leaf `l`, in one of two cases:
 
-* the path chased `F`, and the path chased this occurrence too (`Memo.chasedAt`: the search
-  chases an occurrence once on a path, `producerAtMoves`);
+* the path chased `F`, the path chased this occurrence too (`Memo.chasedAt`: the search chases
+  an occurrence once on a path, `producerAtMoves`), and the search has no open position to solve
+  there: `F` is not solved by position (`positional`), or no premise position of the node at
+  `#s` with the fact `F` is open (`openPosition?`);
 * the path did not chase `F`, and the search does not track `F` (`openPremises`): an edge solves
   every occurrence of `F` as the search reads the edges, or `F` is a copy of another fact under
   the renaming given by the merges.
@@ -1750,9 +1763,11 @@ Two other conditions come from the scope.  `F` is a protocol fact or an output, 
 last-resort schema in the scope (`noStepFactLastResortB`).  Every case of the source refinement of
 `F` adds a fact or a step, so the chase progresses (`SourcesAddSlots`,
 `sourcesAddSlots_of_scope`). -/
-def SupplyWithheld (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) (F : GFactPattern Sig)
-    (s : TimeMetaId) : Prop :=
-  (l.memo.chased.contains F = true ∧ l.memo.chasedAt.contains (F, s) = true) ∨
+def SupplyWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (l : OpenLeaf Sig) (F : GFactPattern Sig) (s : TimeMetaId) : Prop :=
+  (l.memo.chased.contains F = true ∧
+      (if positional refs F then openPosition? l.ctx F s else none) = none ∧
+      l.memo.chasedAt.contains (F, s) = true) ∨
     (l.memo.chased.contains F = false ∧ ¬ ∃ s', (F, s') ∈ openPremises registry l.ctx)
 
 /-- **An occurrence no step supplies has a move, unless the search withholds its chase**
@@ -1763,7 +1778,8 @@ def SupplyWithheld (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) (F : GFactP
 * no protocol fact and no output has a last-resort schema (`noStepFactLastResortB`);
 * every case of the source refinement of the fact adds a fact or a step (`SourcesAddSlots`).
 
-Where the path chased the fact, the move is the chase of the occurrence (`producerAtMoves`).
+Where the path chased the fact, the move is the solution of an open premise position at the
+slot, for a fact solved by position, or else the chase of the occurrence (`producerAtMoves`).
 Otherwise the move is the chase of the fact at the occurrence that the search tracks
 (`producerMoves`, or the deferred chases past the chase bound).  The search accepts each, with
 progress. -/
@@ -1776,7 +1792,7 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
       .ok (some (.goal (.premise (.unsupplied F s)))))
     (hlast : noStepFactLastResortB refs = true)
     (hsrc : SourcesAddSlots registry refs l.next l.ctx F)
-    (hw : ¬ SupplyWithheld registry l F s) :
+    (hw : ¬ SupplyWithheld registry refs l F s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   obtain ⟨hsc, hF⟩ := of_mem_unsuppliedOccurrences hmem
@@ -1804,19 +1820,19 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
         (next := l.next) (bounded := false) hT hsc hc hl (fun h => nomatch h)
       exact acceptedMoves_ne_nil_of_deferred
         (.inl ⟨premiseMove_mem_producerMoves hs' hg hFr, hnot⟩) hm
-  · -- the path chased `F`: the occurrence, by `producerAtMoves`
-    have hr := mem_producerAtMoves (refs := refs) (memo := l.memo) hmem hc hl (hA hc)
-    revert hr
-    split
-    · rename_i k hk
-      split at hk
-      · intro hr
-        obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hb (hpos F s k hk)
-        exact acceptedMoves_ne_nil_of_completion hr hm
-      · cases hk
-    · intro hr
-      obtain ⟨m, hm⟩ := accept_producerAt (D := D) hb hsrc hF
-      exact acceptedMoves_ne_nil_of_completion hr hm
+  · -- the path chased `F`: an open position, or the occurrence, by `producerAtMoves`
+    obtain ⟨hsolve, hat⟩ := mem_producerAtMoves (refs := refs) (memo := l.memo) hmem hc hl
+    cases hk : (if positional refs F then openPosition? l.ctx F s else none) with
+    | some k =>
+        have hk' : openPosition? l.ctx F s = some k := by
+          split at hk
+          · exact hk
+          · cases hk
+        obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hb (hpos F s k hk')
+        exact acceptedMoves_ne_nil_of_completion (hsolve k hk) hm
+    | none =>
+        obtain ⟨m, hm⟩ := accept_producerAt (D := D) hb hsrc hF
+        exact acceptedMoves_ne_nil_of_completion (hat hk (hA hc hk)) hm
 
 /-! ## A `KD` nothing explains -/
 
