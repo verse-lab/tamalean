@@ -62,10 +62,11 @@ model or on the seed (the sources' by instances, as `ExactSources` is).  The mod
 without an equational builtin (structural, argument-wise at every constructor, no table of variants,
 no group), rules that apply no destructor and whose side conditions are sort conditions on
 variables, the attacker's rules the checker and the source cases build nodes of, sources that record
-derivations and the attacker steps of them (a construction's step as a node) and keep a context
-without destructors, a source table of checked plans whose goals are as a seed is and whose cases
-record a step at their goal's slot (`TableScope`), and symbol tables with every fact and action
-symbol (`TablesComplete`, `ModelScope`).  The seed, the context the search starts from: it records
+derivations and the attacker steps of them (a construction's step as a node), keep a context
+without destructors and have no last-resort schema of a protocol fact or an output, a source
+table of checked plans whose goals are as a seed is and whose cases record a step at their goal's
+slot (`TableScope`), and symbol tables with every fact and action symbol (`TablesComplete`,
+`ModelScope`).  The seed, the context the search starts from: it records
 every step as a node, has no constraint but formulas, applies no destructor, its universals are
 guarded by actions other than `KU` and `Fresh`, and its existentials and universals are guarded as
 the witness evaluator reads them (`SeedScope`): with the universals, Tamarin's guardedness, read on
@@ -663,6 +664,11 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   of their derivations, a construction's step as a node of `ku_f` (`StepRecordingSources`), and
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
+  /-- No fact a step concludes, a protocol fact or an output, has a last-resort schema
+  (`AttackerMoves.noStepFactLastResortB`): the search chases such a fact occurrence by
+  occurrence, as the check counts it, which it does not do through a last-resort schema.  The
+  frontend's last-resort schemas are of `KU` (`compoundKUSchemas`). -/
+  lastResort : AttackerMoves.noStepFactLastResortB refs = true
   /-- The source table's entries are checked plans of the scope, so that its leaves keep the
   invariant, and each of their cases records a step at the goal's slot (`TableScope`). -/
   table : TableScope registry D.table
@@ -3692,23 +3698,25 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   scope's structural carrier (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`): where the
   path chased the fact, the chase of the occurrence (`producerAtMoves`, which reads the
   occurrences the check reads); else the chase of the fact at the occurrence the search tracks
-  (`producerMoves`, or `lastResortMoves` for a last-resort schema; past `chaseBound` and
-  `lastResortBound` deferred, not withheld); each accepted with progress, its every case adding
-  a step or a fact at a new slot, as every case of the scope's sources does
-  (`sourcesAddSlots_of_scope`).  What is left: an occurrence chased once on a path, which the
-  search does not chase again (two consumers of one linear fact, recorded loosely, that one step
-  concludes are such a case: `sharedSupplier`), or one of a fact whose schema is a last resort,
-  which is not chased occurrence by occurrence; and a fact the path did not chase that the search
-  does not track (`openPremises`: an edge solves its occurrences as the search reads them, or it
-  is a copy under the renaming the merges give), or whose last-resort schema no refinement
-  engages for.  (An open position, which `solvePremise` reads at the first node of its slot, is
-  that node's at a leaf the leaf test leaves open: two rules at one slot close it,
+  (`producerMoves`; past `chaseBound` deferred, not withheld); each accepted with progress, its
+  every case adding a step or a fact at a new slot, as every case of the scope's sources does
+  (`sourcesAddSlots_of_scope`).  The fact, a protocol fact or an output, has no last-resort
+  schema in the scope (`ModelScope.lastResort`), which the search would not chase occurrence by
+  occurrence.  What is left: an occurrence chased once on a path, which the search does not chase
+  again (two consumers of one linear fact, recorded loosely, that one step concludes are such a
+  case: `sharedSupplier`; so are two premises of one node with one linear fact, the second of
+  which `solvePremise` does not get to, `Memo.chasedAt` being kept by fact and slot); and a fact
+  the path did not chase that the search does not track (`openPremises`: an edge solves its
+  occurrences as the search reads them, or it is a copy under the renaming the merges give).
+  (An open position, which `solvePremise` reads at the first node of its slot, is that node's at
+  a leaf the leaf test leaves open: two rules at one slot close it,
   `AttackerMoves.positionsAtHead_of_leafCloses`.)  No model is known in the scope where it fails.
   Discharged by an identification of two consumers of one linear conclusion, as `edgeUnique` does
-  for the premises of nodes, and proofs that the search tracks what the check counts. -/
+  for the premises of nodes, a change of the search, and proofs that the search tracks what the
+  check counts. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
-    AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
+    AttackerMoves.SupplyWithheld registry l F s → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
   move, where a step is no node taking it, or the leaf records a consumption of it under a
   pattern the search does not restate**.  Where nodes of two classes take it, the eager
@@ -4003,10 +4011,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | premise f =>
           cases f with
           | unsupplied F s =>
-              by_cases hw : AttackerMoves.SupplyWithheld registry refs l F s
+              by_cases hw : AttackerMoves.SupplyWithheld registry l F s
               · exact goal.unsupplied l F s ho hf hw
               · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
-                  (leafCloses_eq_false hopen) hf (hsrc F) hw
+                  (leafCloses_eq_false hopen) hf S.model.lastResort (hsrc F) hw
           | freshTwice n s t =>
               by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
                   UnrestatedFresh registry l.ctx n

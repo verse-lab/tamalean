@@ -35,11 +35,12 @@ chain as waiting as the check reads it as settled (`chainWaitsAt?_eq_none`, in
 `ProgressMoves.lean`).
 
 **An occurrence no step supplies** (`acceptedMoves_ne_nil_of_unsupplied`): the chase of the
-occurrence, where the path chased its fact, or of the fact at the occurrence the search tracks;
-withheld where the path chased the occurrence or the search does not track the fact
-(`SupplyWithheld`).  An open position is the first node's at a leaf the leaf test leaves open,
-where one rule is recorded at a slot (`positionsAtHead_of_leafCloses`).  The chases progress
-where every source case adds a fact or a step (`SourcesAddSlots`), as the scope's sources do.
+occurrence, where the path chased its fact, or of the fact at the occurrence the search tracks,
+where no fact a step concludes has a last-resort schema (`noStepFactLastResortB`); withheld where
+the path chased the occurrence or the search does not track the fact (`SupplyWithheld`).  An open
+position is the first node's at a leaf the leaf test leaves open, where one rule is recorded at a
+slot (`positionsAtHead_of_leafCloses`).  The chases progress where every source case adds a fact
+or a step (`SourcesAddSlots`), as the scope's sources do.
 
 **A `KD` nothing explains** (`acceptedMoves_ne_nil_of_unexplainedKD`): its chase by its source
 refinement, or, where none engages, the solution of its open position by a chain, whatever its
@@ -1598,31 +1599,6 @@ theorem premiseGate_stepConcluded {registry : GRuleRegistry Sig}
       cases bounded <;> simp_all [isAttackerFact]
   | _ => simp [stepConcluded] at hF
 
-/-- **The gate of a last-resort fact a step concludes**, under a structural carrier, that the path
-has not chased, below the bounds, where a refinement engages. -/
-theorem lastResortGate_stepConcluded {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {F : GFactPattern Sig} {next : Supply} {bounded : Bool}
-    (hT : registry.theory.constructorStructural = true) (hF : stepConcluded F = true)
-    (hc : memo.chased.contains F = false)
-    (hb : bounded = true → memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
-      chaseBound ∧ memo.lastResortChases < lastResortBound)
-    (hr : hasRefinement registry refs ctx F next = true) :
-    lastResortGate registry refs D ctx memo (lastResortWorth registry ctx) F next bounded =
-      .chase := by
-  rw [← hasRefinement_readCtx] at hr
-  unfold lastResortGate Memo.chaseGate lastResortWorth
-  cases F with
-  | ProtoFact f as =>
-      cases bounded
-      · simp_all
-      · have := hb rfl; simp_all [Nat.not_le.mpr this.2]
-  | Out t =>
-      cases bounded
-      · simp_all
-      · have := hb rfl; simp_all [Nat.not_le.mpr this.2]
-  | _ => simp [stepConcluded] at hF
-
 /-! ## The tiers that chase a fact -/
 
 /-- **The search proposes the chase of a tracked fact its gate lets through.** -/
@@ -1730,34 +1706,62 @@ theorem notSent_premiseMove {registry : GRuleRegistry Sig}
       | _ => rfl
     · rfl
 
+/-- **No fact a step concludes has a last-resort schema**: no schema of `refs` that matches a
+protocol fact or an output asks to be chased last (`SourceRefinement.lastResort`).  The search
+chases such a fact occurrence by occurrence (`producerAtMoves`), which it does not do through a
+last-resort schema, and the check counts its occurrences one by one.  The frontend's last-resort
+schemas are of `KU` (`compoundKUSchemas`).  Decided once per model; the scope asks it
+(`ModelScope.lastResort`). -/
+def noStepFactLastResortB {registry : GRuleRegistry Sig}
+    (refs : List (SourceRefinement registry)) : Bool :=
+  refs.all fun r => !r.lastResort || !stepConcluded r.pattern
+
+/-- **A fact a step concludes is chased first**, where no such fact has a last-resort schema: the
+schema that resolves it matches it, so it is of a protocol fact or an output too. -/
+theorem chasedLast_of_stepConcluded {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} (h : noStepFactLastResortB refs = true)
+    {F : GFactPattern Sig} (hF : stepConcluded F = true) : chasedLast refs F = false := by
+  unfold chasedLast
+  split
+  · rename_i r hr
+    have hm := List.find?_some hr
+    have hr' := List.all_eq_true.mp h r (List.mem_of_find?_eq_some hr)
+    cases hl : r.lastResort
+    · rfl
+    · exfalso
+      simp only [hl, Bool.not_true, Bool.false_or, Bool.not_eq_eq_eq_not] at hr'
+      obtain ⟨σ, hσ⟩ := Option.isSome_iff_exists.mp hm
+      revert hr' hσ hF
+      cases r.pattern <;> cases F <;> simp [matchFactPat, stepConcluded]
+  · rfl
+
 /-- **The search withholds the chase of the occurrence `F` at `#s` that no step supplies**, at
 the leaf `l`:
 
 * the path chased `F`, and this occurrence too (`Memo.chasedAt`: an occurrence is chased once on
-  a path, `producerAtMoves`), or `F`'s schema is a last resort, whose occurrences are not chased
-  one by one;
-* the path did not chase `F`, and the search does not track it (`openPremises`: an edge solves
-  its occurrences as the search reads them, or it is a copy of another fact under the renaming
-  the merges give), or its schema is a last resort that no refinement engages for.
+  a path, `producerAtMoves`);
+* or the path did not chase `F`, and the search does not track it (`openPremises`: an edge
+  solves its occurrences as the search reads them, or it is a copy of another fact under the
+  renaming the merges give).
 
-That the chase progresses, every case of `F`'s source refinement adding a fact or a step
+`F`, a protocol fact or an output, has no last-resort schema in the scope
+(`noStepFactLastResortB`), whose occurrences the search would not chase one by one; and that the
+chase progresses, every case of `F`'s source refinement adding a fact or a step
 (`SourcesAddSlots`), the sources of the scope give (`sourcesAddSlots_of_scope`). -/
-def SupplyWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (l : OpenLeaf Sig) (F : GFactPattern Sig) (s : TimeMetaId) : Prop :=
-  (l.memo.chased.contains F = true ∧
-      (chasedLast refs F = true ∨ l.memo.chasedAt.contains (F, s) = true)) ∨
-    (l.memo.chased.contains F = false ∧ ((¬ ∃ s', (F, s') ∈ openPremises registry l.ctx) ∨
-      (chasedLast refs F = true ∧ hasRefinement registry refs l.ctx F l.next = false)))
+def SupplyWithheld (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) (F : GFactPattern Sig)
+    (s : TimeMetaId) : Prop :=
+  (l.memo.chased.contains F = true ∧ l.memo.chasedAt.contains (F, s) = true) ∨
+    (l.memo.chased.contains F = false ∧ ¬ ∃ s', (F, s') ∈ openPremises registry l.ctx)
 
 /-- **An occurrence no step supplies has a move, unless the search withholds its chase**
 (`SupplyWithheld`), on a structural carrier, from a supply that bounds the leaf, at a leaf the
 leaf test leaves open (so that an open position is the first node's:
-`positionsAtHead_of_leafCloses`), where every case of the fact's source refinement adds a fact or
-a step (`SourcesAddSlots`): the chase of the occurrence, of a fact the path chased
-(`producerAtMoves`); or the chase of the fact, which the path did not chase, at the occurrence the
-search tracks (`producerMoves`, or past the chase bound the deferred chases), or of its
-last-resort schema (`lastResortMoves`, or past the last-resort bound the deferred chases).  Each
-is accepted with progress. -/
+`positionsAtHead_of_leafCloses`), where no fact a step concludes has a last-resort schema
+(`noStepFactLastResortB`) and every case of the fact's source refinement adds a fact or a step
+(`SourcesAddSlots`): the chase of the occurrence, of a fact the path chased (`producerAtMoves`);
+or the chase of the fact, which the path did not chase, at the occurrence the search tracks
+(`producerMoves`, or past the chase bound the deferred chases).  Each is accepted with
+progress. -/
 theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
@@ -1765,11 +1769,13 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s)))))
+    (hlast : noStepFactLastResortB refs = true)
     (hsrc : SourcesAddSlots registry refs l.next l.ctx F)
-    (hw : ¬ SupplyWithheld registry refs l F s) :
+    (hw : ¬ SupplyWithheld registry l F s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   obtain ⟨hsc, hF⟩ := of_mem_unsuppliedOccurrences hmem
+  have hl : chasedLast refs F = false := chasedLast_of_stepConcluded hlast hsc
   simp only [SupplyWithheld, not_or, not_and, not_not, Bool.not_eq_true] at hw
   obtain ⟨hA, hB⟩ := hw
   have hpos := positionsAtHead_of_leafCloses hcl
@@ -1779,45 +1785,22 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     intro u h; subst h; simp [stepConcluded] at hsc
   cases hc : l.memo.chased.contains F
   · -- the path did not chase `F`: the occurrence the search tracks
-    obtain ⟨htr, hlr⟩ := hB hc
-    obtain ⟨s', hs'⟩ := htr
+    obtain ⟨s', hs'⟩ := hB hc
     have hF' := mem_factInState_of_openPremises hs'
-    cases hl : chasedLast refs F
-    · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos hsrc hF'
-      by_cases hcount : l.memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
-          chaseBound
-      · have hg := premiseGate_stepConcluded (refs := refs) (D := D) (ctx := readCtx l.ctx)
-          (next := l.next) (bounded := true) hT hsc hc hl (fun _ => hcount)
-        have hnot := notSent_premiseMove (memo := l.memo) (refs := refs) (ctx := l.ctx)
-          (s := s') hIn
-        exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_producerMoves
-          (premiseMove_mem_producerMoves hs' hg hFr) hnot) hm
-      · have hg := premiseGate_stepConcluded (refs := refs) (D := D) (ctx := readCtx l.ctx)
-          (next := l.next) (bounded := false) hT hsc hc hl (fun h => nomatch h)
-        have hnot := notSent_premiseMove (memo := l.memo) (refs := refs) (ctx := l.ctx)
-          (s := s') hIn
-        exact acceptedMoves_ne_nil_of_deferred
-          (.inl ⟨premiseMove_mem_producerMoves hs' hg hFr, hnot⟩) hm
-    · have hr : hasRefinement registry refs l.ctx F l.next = true := by
-        cases h : hasRefinement registry refs l.ctx F l.next
-        · exact absurd h (hlr hl)
-        · rfl
-      have hr' : hasRefinement registry refs (readCtx l.ctx) F l.next = true := by
-        rw [hasRefinement_readCtx]; exact hr
-      obtain ⟨m, hm⟩ := accept_producer (D := D) hb hsrc hF'
-      by_cases hbound : l.memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
-          chaseBound ∧ l.memo.lastResortChases < lastResortBound
-      · have hg := lastResortGate_stepConcluded (refs := refs) (D := D) (ctx := readCtx l.ctx)
-          (memo := l.memo) (next := l.next) (bounded := true) hT hsc hc (fun _ => hbound) hr'
-        exact acceptedMoves_ne_nil_of_lastResort
-          (producer_mem_lastResortMoves hs' hl (fun _ => hbound.2) hg) hm
-      · have hg := lastResortGate_stepConcluded (refs := refs) (D := D) (ctx := readCtx l.ctx)
-          (memo := l.memo) (next := l.next) (bounded := false) hT hsc hc (fun h => nomatch h) hr'
-        exact acceptedMoves_ne_nil_of_deferred
-          (.inr (.inl (producer_mem_lastResortMoves hs' hl (fun h => nomatch h) hg))) hm
+    obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos hsrc hF'
+    have hnot := notSent_premiseMove (memo := l.memo) (refs := refs) (ctx := l.ctx) (s := s') hIn
+    by_cases hcount : l.memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
+        chaseBound
+    · have hg := premiseGate_stepConcluded (refs := refs) (D := D) (ctx := readCtx l.ctx)
+        (next := l.next) (bounded := true) hT hsc hc hl (fun _ => hcount)
+      exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_producerMoves
+        (premiseMove_mem_producerMoves hs' hg hFr) hnot) hm
+    · have hg := premiseGate_stepConcluded (refs := refs) (D := D) (ctx := readCtx l.ctx)
+        (next := l.next) (bounded := false) hT hsc hc hl (fun h => nomatch h)
+      exact acceptedMoves_ne_nil_of_deferred
+        (.inl ⟨premiseMove_mem_producerMoves hs' hg hFr, hnot⟩) hm
   · -- the path chased `F`: the occurrence, by `producerAtMoves`
-    obtain ⟨hl, ha⟩ := hA hc
-    have hr := mem_producerAtMoves (refs := refs) (memo := l.memo) hmem hc hl ha
+    have hr := mem_producerAtMoves (refs := refs) (memo := l.memo) hmem hc hl (hA hc)
     revert hr
     split
     · rename_i k hk

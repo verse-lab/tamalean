@@ -2474,7 +2474,9 @@ only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
 (`kuConcludedB`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`), symbol tables, harvested from the rules, with every
+`DestructorFreeSources`), with no last-resort schema of a protocol fact or an
+output (`noStepFactLastResortB`: the search chases those occurrence by
+occurrence, as the check counts them), symbol tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
 being their rules' symbols), and a source table of checked plans: each entry's
@@ -2674,7 +2676,7 @@ fails.
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
-| `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for (elsewhere the chase is proved, every case of the scope's sources adding a fact or a step: `sourcesAddSlots_of_scope`) |
+| `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path (two consumers of one linear fact recorded loosely; two premises of one node with one linear fact); a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming) (elsewhere the chase is proved, every case of the scope's sources adding a fact or a step: `sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
 | `foreignAction` | a move for an action the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step); every other is proved to have one, its origin |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
