@@ -508,6 +508,7 @@ example : ModelScope registry refs D where
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
+  kuConcluded := by decide +kernel
   frFromFresh := by decide +kernel
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel

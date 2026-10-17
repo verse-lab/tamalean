@@ -594,6 +594,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   attacker : registry.attackerRulesB = true
   /-- Only `isend` concludes `In`. -/
   inFromSend : registry.inOnlyFromSendB = true
+  /-- Every rule that logs a `KU` concludes it, as the attacker's rules do, so that a logged `KU`
+  is in a state right after its step (`kuFact`). -/
+  kuConcluded : registry.kuConcludedB = true
   /-- Only `fr` concludes `Fr` or logs `Fresh`. -/
   frFromFresh : registry.frFromFreshB = true
   /-- The sources record a derivation in every case (`ExactSources`), record the attacker steps
@@ -3022,22 +3025,29 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   engages for, by the rules (`rawAttackerMoves`), past `chaseBound` and `lastResortBound`
   deferred; where it logs the `KU` at a slot without a step, its origin, the fact it comes from
   (`kuFact`) or, where the criteria forbid deconstructing it, the rules (`solveAction`); where it
-  logs the `K` of a sending step there, its origin; each accepted with progress.  What is left
-  (`AttackerMoves.FactWithheld`, `AttackerMoves.KUOriginWithheld`,
-  `AttackerMoves.KOriginWithheld`): `rawChaseBound`, which withholds the chase of a `KU` by the
-  rules, past the other bounds too; a source table, whose entries the chase and the origin take
-  instead; a fact the path chased, or that the search does not track; a `KU` the criteria split
-  or merge away, whose arguments' `KU`, or the older logging, stand for it; an `In` a sending step
-  sent already; a last-resort schema no refinement engages for, or that leaves the `KU` as
-  trivial; a `KU` the search reads as trivial or concluded (a message variable nothing
-  constrains, a public name, an application the criteria split, a term a recorded conclusion
-  has) where the check does not; a source case of equations alone; a rule recorded at the slot
-  of a logged `KU` as the search reads
-  it, its fact taken already (`Memo.kuFacts`), and a registry with a rule that logs a `KU` it
-  does not conclude (`kuConcludedB`); and a `KU` at a premise of a step the certificate has and
-  the leaf does not place in a state.  No model is known in the scope where it fails.
-  Discharged by deferring past `rawChaseBound` too, and proofs that the search's readers of a
-  `KU` agree with the check's. -/
+  logs the `K` of a sending step there, its origin; each accepted with progress.  The search
+  reads a logged `KU` as the check does where they are one reading: a rule recorded at its slot
+  is a node there, whose step the check reads in the slot's class, so that it reports no logging
+  there (`ruleAt_not_mem_of_stepAt`); the fact a logged `KU` comes from is taken where the leaf
+  lacks it, not where the path took it once (`originMove?`); and every rule that logs a `KU`
+  concludes it (`ModelScope.kuConcluded`).  What is left (`AttackerMoves.FactWithheld`,
+  `AttackerMoves.KUOriginWithheld`, `AttackerMoves.KOriginWithheld`): `rawChaseBound`, which
+  withholds the chase of a `KU` by the rules, past the other bounds too; a source table, whose
+  entries the chase and the origin take instead; a fact the path chased, or that the search does
+  not track; a `KU` the criteria split or merge away, whose arguments' `KU`, or the older
+  logging, stand for it; an `In` a sending step sent already; a last-resort schema no refinement
+  engages for, or that leaves the `KU` as trivial; a `KU` the search reads as trivial or
+  concluded where the check does not: a message variable a step takes as a fresh name that the
+  leaf does not sort fresh, an application the criteria split whose arguments' `KU` the check
+  does not find settled (or whose construction rule the registry lacks), a term a recorded
+  conclusion has that the check reads at no step of its class nor in a source case it records;
+  a source case of equations alone; and a `KU` at a premise of a step the certificate has and
+  the leaf does not place in a state.  The search reads the sorts and the recorded conclusions of
+  the context, the check the steps' instances, the fresh names they take and the certificate's
+  explanations, which the search, on a context, does not have: aligning those readers asks the
+  certificate of the search, or invariants that make the two agree.  No model is known in the
+  scope where it fails.  Discharged by deferring past `rawChaseBound` too, and proofs that the
+  search's readers of a `KU`'s triviality agree with the check's. -/
   unexplained : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
@@ -3272,7 +3282,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   by_cases hw : AttackerMoves.KUWithheld registry refs D l t s
                   · exact goal.unexplained l t s ho hf hw
                   · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplained S.model.theory.2.1
-                      hl.bounds (leafCloses_eq_false hopen) hw
+                      hl.bounds (leafCloses_eq_false hopen) S.model.kuConcluded hw
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h

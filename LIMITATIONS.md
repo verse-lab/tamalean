@@ -2467,8 +2467,9 @@ their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
 (`fr`, `isend`, `irecv`, `coerce`) and the construction rule `ku_f` of every
-constructor, whose node a source case records, only `isend` concluding `In`
-and only `fr` concluding `Fr`, sources that record a derivation in every case,
+constructor, whose node a source case records, only `isend` concluding `In`,
+only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
+(`kuConcludedB`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
 `DestructorFreeSources`), symbol tables, harvested from the rules, with every
@@ -2660,7 +2661,7 @@ fails.
 | `actionWithoutStep` | a move: the action's origin, by the source table where the data has one (proved without one) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |
-| `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not; a source case of equations alone; a rule at a logged `KU`'s slot as the search reads it, its fact taken already, `kuConcludedB` false (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; nothing but a `KU` or a `KD` is reported unexplained) |
+| `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have); a source case of equations alone (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained) |
 | `openChainAt` | a move where the search withholds the chain's next step: `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
 | `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |

@@ -430,8 +430,6 @@ structure Memo (Sig : GProtocolSignature) where
   kuLogged : List (Sig.GTermPattern × TimeMetaId) := []
   /-- `In t` facts at `#s` whose sending step was already added. -/
   inLogged : List (Sig.GTermPattern × TimeMetaId) := []
-  /-- Logged `KU t` at `#j` already made reachable facts. -/
-  kuFacts : List (Sig.GTermPattern × TimeMetaId) := []
   /-- Constraints that instances added, and the steps on them added: moves on these rank after
   the goal's own. -/
   derived : List (Constraint Sig) := []
@@ -602,7 +600,6 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
     kuLogged := memo.kuLogged.map term
     inLogged := memo.inLogged.map term
-    kuFacts := memo.kuFacts.map term
     derived := memo.derived.map (Constraint.substitute T x t)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.subst θ, s)
     -- an equation split on its variants is replaced as the context's is: the defining equation
@@ -627,7 +624,6 @@ def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
     kuLogged := memo.kuLogged.map term
     inLogged := memo.inLogged.map term
-    kuFacts := memo.kuFacts.map term
     derived := memo.derived.map (Constraint.replaceP p q)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.replaceP p q, s)
     variantSplit := memo.variantSplit.map fun (l, r) => (rp l, rp r) }
@@ -664,7 +660,6 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
       { memo with
         inLogged := (t, s) :: memo.inLogged
         inLogSlots := ⟨next.slot⟩ :: memo.inLogSlots }
-  | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .substitute x t => memo.substitute registry.theory x t
   | .normalize p q => memo.replaceP p q
@@ -1848,7 +1843,7 @@ rules that log it, whose `coerce` branch a forbidden pattern closes, as Tamarin 
 applies to (`tableApplies`): `solveAction` takes the entry's cases, as Tamarin solves a goal by
 its precomputed sources first (`solveWithSource`). -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
-    (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
+    (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
     (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     Option (Reduction Sig) :=
@@ -1860,27 +1855,28 @@ def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx 
       if kdForbidden t || tableApplies t s then some r else
       -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
       -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
-      -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
+      -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it,
+      -- as `kuFact` adds it; the context says so, as the solved check reads it, not the path)
       let reached := ctx.any fun c => match c with
         | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx s p)
         | _ => false
-      if memo.kuFacts.contains (t, s) || reached then none else some (Reduction.kuFact t s)
+      if reached then none else some (Reduction.kuFact t s)
   | _ => some r
 
 /-- `solveAction s A` for the observations `A` at `s` whose slot carries no rule identity yet
 (`originMove?`): the newest observation of each action first, then the older ones. -/
 def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
-    (memo : Memo Sig := {}) (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
+    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
     (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     List (Reduction Sig) :=
   let ctx := readCtx ctx
   let obs := observedList ctx
   let newest := dedupFirst obs
   (newest.filterMap fun (A, s) =>
-    originMove? settled ctx memo A s (.solveAction s A) kdForbidden tableApplies)
+    originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
   ++ (obs.filterMap fun (A, s) =>
     if newest.contains (A, s) then none
-    else originMove? settled ctx memo A s (.solveAction s A) kdForbidden tableApplies)
+    else originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -2526,7 +2522,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
-      (actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D)
+      (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
         (tableApplies := fun t s =>
           (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
   let main :=
