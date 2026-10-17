@@ -1059,8 +1059,8 @@ theorem openedIn_of_witness {X : Ctx Sig} {φ : NNFFormula Sig} (hb : φ.binders
 
 /-! ## The opening is a move -/
 
-/-- **A formula the leaf has not opened, whose opening may not progress, has a move**: its
-opening, an existential of a message or of a time point over another body.
+/-- **A formula of the leaf that the leaf has not opened, whose opening may not progress, has a
+move**: its opening, an existential of a message or of a time point over another body.
 
 * The path has not opened it: what the path opened has an instance at the leaf
   (`SearchReachable.opened`), which the check reads as opened (`openedIn_of_witness`).  So the
@@ -1072,18 +1072,18 @@ opening, an existential of a message or of a time point over another body.
 
 The scope gives the conditions: no eager substitution, a carrier without a group or a table of
 variants, and binders that occur in the contexts the checker reaches. -/
-theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : TableBinders D.table)
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
     (hl : SearchReachable registry refs D ctx₀ l)
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
+    (hmem : Constraint.formula φ ∈ readCtx l.ctx)
+    (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
+      false)
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
-  obtain ⟨hmem, hop⟩ :=
-    FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
   have hbounds : l.next.Bounds l.ctx := hl.bounds
   have hin : Constraint.formula φ ∈ l.ctx := by
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
@@ -1178,5 +1178,47 @@ theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
           (ρ := fun j => if j = bound then ⟨l.next.slot⟩ else j) hbody.1
         simpa [Constraint.timeMetas] using this
 
+
+/-- **A formula not opened, whose opening may not progress, has a move**: the check reports it at
+a formula of the leaf that the leaf has not opened (`FormulaMoves.formulaFailure_unopened`),
+whose opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_msg`). -/
+theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
+    (hv : registry.theory.variants = []) (ht : TableBinders D.table)
+    (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hl : SearchReachable registry refs D ctx₀ l)
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
+    (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  obtain ⟨hmem, hop⟩ :=
+    FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
+  exact acceptedMoves_ne_nil_of_not_openedIn_msg he hg hv ht hb hl hmem hop hff hp
+
+/-- **A leaf with a formula it has not opened has a move**, the formula's opening: the instance
+of `⊥` (`FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum`), the opening of a formula whose
+opening progresses (`FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn`), or the opening of
+another existential (`acceptedMoves_ne_nil_of_not_openedIn_msg`).  Every formula of the leaf
+counts, a seeded lemma too, whatever condition of the check the leaf fails first. -/
+theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
+    (hv : registry.theory.variants = []) (ht : TableBinders D.table)
+    (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hl : SearchReachable registry refs D ctx₀ l)
+    (hmem : Constraint.formula φ ∈ readCtx l.ctx)
+    (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
+      false) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  by_cases hff : φ = .ff
+  · subst hff
+    rcases formula_mem_of_mem_readCtx hmem with h | ⟨_, _, h⟩
+    · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
+    · cases h
+  · cases hp : opensWithProgress φ
+    · exact acceptedMoves_ne_nil_of_not_openedIn_msg he hg hv ht hb hl hmem hop hff hp
+    · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hmem hop hp
 
 end Tamalean.Core.Refutation.Search

@@ -3866,16 +3866,35 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
     ForeignUnanswered registry l.ctx A s → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
-  observed action is closed or has a move**.  In a class with a node or an observed action the
-  leaf is closed (proved: `SolvedForm.openContra_of_negatedLogged`): the class's step is a node of
-  the leaf, whose action is observed at its slot, or the leaf observes the action in the class,
-  and `openContra` compares the two at two slots of one class.  What is left: a class with
-  neither, which no model is known to reach.  Discharged by a move or a closer for a class with
-  neither. -/
+  observed action, at a leaf that has opened all its formulas, is closed or has a move**.  Two
+  cases are proved.
+  * In a class with a node or an observed action, the leaf is closed
+    (`SolvedForm.openContra_of_negatedLogged`).  The class's step is a node of the leaf, whose
+    action the leaf observes at its slot, or the leaf observes the action in the class, and
+    `openContra` compares the two at two slots of one class.
+  * At a leaf with a formula that the leaf has not opened, the formula's opening is a move
+    (`acceptedMoves_ne_nil_of_not_openedIn_any`).  The check tests the negated actions before it
+    tests whether the leaf has opened its formulas, and such a formula can hold the slot's
+    guard.  For example, the search opens the seed
+    `∃#j. (Reveal('a')@#j ∨ Reveal('b')@#j) ∧ ¬Finish()@#j` of MinimalPSK and splits the
+    conjunction.  Its leaf then has `¬Finish()@#p`, and the leaf has not split the disjunction
+    yet.
+  What is left: a leaf that has opened all its formulas.  This case fails in the scope.  The seed
+  `[¬Finish()@#0]` of MinimalPSK, whose slot is free, meets every condition the scope asks of a
+  seed, and the search has no move at its root.  No seed whose formulas are closed is known to
+  reach the case.  Discharged by a condition of the scope that the seed's formulas are closed,
+  and an invariant of the search's paths: every free slot of a formula of the leaf is in a class
+  with a node or an observed action, or a formula of the leaf that the leaf has not opened guards
+  the slot.  The invariant does not hold of every context the checker reaches: the checker
+  instantiates a universal at any slot, and the search only at the slots of the observations
+  that its guards match. -/
   negatedLogged : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     ((∀ t N, Constraint.node t N ∈ l.ctx → sameSlot l.ctx t s = false) ∧
       ∀ B t, Constraint.observed B t ∈ readCtx l.ctx → sameSlot l.ctx t s = false) →
+    (∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
+      openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
+        true) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` the leaf needs that nothing explains, whose chase the
   search withholds, has a move** (`AttackerMoves.KDWithheld`).  Everywhere else the move is
@@ -4055,8 +4074,10 @@ not satisfy has one where the search answers every equation (`not_equation_of_no
 action observed at a step that no instance logs has its origin, where the search answers it
 (`hasMove_of_foreignAction`); and two rules at one class of slots have `nodeEq`
 (`hasMove_of_twoRules`); and a formula the leaf has not opened has its opening
-(`FormulaMoves.acceptedMoves_ne_nil_of_unopened`, `acceptedMoves_ne_nil_of_unopened_msg`).
-A failure a closer answers contradicts the leaf being open.
+(`FormulaMoves.acceptedMoves_ne_nil_of_unopened`, `acceptedMoves_ne_nil_of_unopened_msg`),
+also where the leaf fails the check first with a negated action
+(`acceptedMoves_ne_nil_of_not_openedIn_any`).  A failure a closer answers contradicts the leaf
+being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
@@ -4166,9 +4187,20 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true
               · exact closed (leafCloses_of_openContra (openContra_of_negatedLogged
                   S.model.theory.1 ho.invariant.noDestructor ho.invariant.actionsUnified hf hcls))
-              · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩
-                · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
-                · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
+              · by_cases hall : ∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
+                    openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups
+                      φ = true
+                · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩ hall
+                  · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
+                  · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
+                · -- a formula the leaf has not opened: its opening
+                  simp only [not_forall, Bool.not_eq_true] at hall
+                  obtain ⟨φ, hmem, hop⟩ := hall
+                  exact acceptedMoves_ne_nil_of_not_openedIn_any S.criteria.noEagerSubstitution
+                    S.model.theory.2.2 S.model.theory.2.1
+                    (S.model.table.bindersOccur S.model.theory.1 S.model.rules S.model.theory.2.1
+                      S.model.theory.2.2)
+                    (fun _ h => h.bindersIn S.toAnyCriteriaScope) hl hmem hop
       | attacker f =>
           cases f with
           | unexplained F s =>

@@ -355,6 +355,14 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unopened_msg' dep
 #print axioms acceptedMoves_ne_nil_of_unopened_msg
 
 /--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_not_openedIn_any' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_not_openedIn_any
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.opened' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
