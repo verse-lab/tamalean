@@ -1390,7 +1390,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     (huniv : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
     (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      FormulaLeft l.ctx (rz.times.map Prod.fst) ψ →
+      FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
@@ -1486,13 +1486,16 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   `SolvedForm.SolvedBuilt.evalT_formulas`): `⊤`, the observed actions, equations and time
   equalities, an ordering whose slots have time points (the construction keeps the leaf's
   orderings), a negated ordering (the check's condition on the layout, and the closer
-  `orderClash`), and the conjunctions, disjunctions and existentials the check finds opened, at
-  an instance that captures no variable.  What is left:
-  * the disequations, negated time equalities and negated actions: the check finds the sides
-    not `equated`, the slots in two classes, the action not logged at the slot's class; left is
-    that the construction's valuation gives two open terms that differ two values, that the
-    construction gives two classes two time points, and what the step at a class's time point
-    logs besides the class's actions;
+  `orderClash`), a disequation where the construction's names for the variables the leaf leaves
+  open are faithful (`SolvedForm.OpenNamesFaithful`: the check finds its sides not `equated`, and
+  the valuation then gives them two values), and the conjunctions, disjunctions and existentials
+  the check finds opened, at an instance that captures no variable.  What is left:
+  * a disequation where those names are not faithful: two variables get one name, or a public
+    name is one the leaf or the rules mention;
+  * the negated time equalities and negated actions: the check finds the slots in two classes,
+    and the action not logged at the slot's class; left is that the construction gives two
+    classes two time points, and what the step at a class's time point logs besides the class's
+    actions;
   * an ordering one slot of which has no time point: the construction checks only the slots of
     steps, facts and observed actions for one (`SolvedForm.Built.unplaced`);
   * an existential the leaf has opened only at instances that capture a variable, which the
@@ -1503,11 +1506,12 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   variable's number without testing it), so a leaf's `?0 ≠ 'P0'` is false on the built trace
   (`SolvedNames` in `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the
   construction: draw as many candidate names as there are public variables and names used
-  (`publicNames`), so that every public variable gets one the leaf and the rules do not use.  No other model in the scope is known where it fails.  Discharged by the fix and
-  those proofs. -/
+  (`publicNames`), so that every public variable gets one the leaf and the rules do not use;
+  then the names are faithful, as `publicNames` lists distinct names.  No other model in the
+  scope is known where it fails.  Discharged by the fix and those proofs. -/
   formulasLeft : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      FormulaLeft l.ctx (rz.times.map Prod.fst) ψ →
+      FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
         ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
   ended nor unfolded** under the realization: a path of deconstruction steps from the chain's

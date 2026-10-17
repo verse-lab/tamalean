@@ -701,6 +701,12 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends o
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.evalT_formulas' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

@@ -23,6 +23,9 @@ tests first, and what the construction's state carries, except for the formulas 
   leaf do: the check's condition on the layout puts the two slots in one class or orders them
   (`before`), and the closer `orderClash` refutes the order the atom negates
   (`SolvedBuilt.not_lt_of_notBefore`).
+* **Disequations.**  The check finds the sides of `a ≠ b` not `equated`, and where the
+  construction's names for the variables the leaf leaves open are faithful (`OpenNamesFaithful`)
+  the valuation gives them two values (`SolvedBuilt.evalT_disequation`).
 * **Connectives.**  `⊤` holds, and the leaf has no `⊥` that is not a seeded lemma: the check
   reads it as not opened.  A conjunction, a disjunction and an existential hold where their parts
   and the instance the leaf has do: the check finds the parts, or an instance, in the leaf
@@ -31,7 +34,8 @@ tests first, and what the construction's state carries, except for the formulas 
   conditions the opening adds.
 
 **What is left**: the seeded lemmas, which the check exempts; the universals, which the check
-finds saturated; and the kinds `FormulaLeft` lists: the disequations, negated time equalities and
+finds saturated; and the kinds `FormulaLeft` lists: the disequations where the construction's
+names for open variables are not faithful (`OpenNamesFaithful`), the negated time equalities and
 negated actions, an ordering one slot of which has no time point, and an existential the leaf
 opens only at instances that capture a variable.  The statement takes the three as hypotheses
 (`SolvedBuilt.evalT_formulas`), which `Tamalean/Core/Search/Completeness.lean` states as gaps of
@@ -493,17 +497,478 @@ theorem evalT_exM_of_instance {so : VarSort} {x k : TermMetaId} {body : NNFFormu
 
 end Existentials
 
+/-! ## Open terms the check does not equate have two values
+
+The construction gives a variable the leaf's definitions leave open a name of its own
+(`openNames`): a fresh name above every fresh name of the leaf and the rules, or, for a variable
+the leaf sorts public, a public name.  Where those names are faithful (`OpenNamesFaithful`: two
+variables get two names, and no public name the construction gives is one the leaf or the rules
+mention), two patterns of the leaf that the check does not find `equated` have two values: their
+encodings differ, and putting the names back in for the encoding's atoms is a renaming of atoms
+that keeps them apart (`GTerm.eq_of_substFresh_eq`). -/
+
+section Names
+
+variable {TSig : GTermSignature}
+
+/-- The public names of an application are its arguments'. -/
+theorem termConsts_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
+    termConsts (.func f args) = args.flatMap termConsts := by
+  rw [termConsts]
+  simp
+
+/-- The public names of an application pattern are its arguments'. -/
+theorem patConsts_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+    patConsts (.func f args) = args.flatMap patConsts := by
+  rw [patConsts]
+  simp
+
+/-- **Replacing fresh atoms keeps two terms apart** where the replacement is injective, gives
+atoms, and gives no public name of the two terms. -/
+theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
+    (hinj : ∀ k k', σ k = σ k' → k = k')
+    (hatom : ∀ k, (∃ n, σ k = .fresh n) ∨ ∃ c, σ k = .const c) :
+    ∀ s t : GTerm TSig, (∀ k c, σ k = .const c → c ∉ termConsts s ∧ c ∉ termConsts t) →
+      s.substFresh σ = t.substFresh σ → s = t := by
+  intro s
+  induction s using GTerm.inductionOn with
+  | fresh n =>
+      intro t hc h
+      cases t with
+      | fresh n' => simp only [GTerm.substFresh_fresh] at h; rw [hinj n n' h]
+      | const c =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
+          exact absurd (List.mem_singleton_self c) (by
+            have := (hc n c h).2; simp [termConsts] at this)
+      | func g bs =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
+          rcases hatom n with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
+  | const c =>
+      intro t hc h
+      cases t with
+      | fresh n' =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
+          exact absurd (List.mem_singleton_self c) (by
+            have := (hc n' c h.symm).1; simp [termConsts] at this)
+      | const c' => simp only [GTerm.substFresh_const] at h; rw [h]
+      | func g bs => simp at h
+  | func f as ih =>
+      intro t hc h
+      cases t with
+      | fresh n' =>
+          simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
+          rcases hatom n' with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
+      | const c' => simp at h
+      | func g bs =>
+          simp only [GTerm.substFresh_func, GTerm.func.injEq] at h
+          obtain ⟨rfl, hmap⟩ := h
+          congr 1
+          have key : ∀ (xs ys : List (GTerm TSig)), (∀ a ∈ xs, a ∈ as) →
+              (∀ k c, σ k = .const c → c ∉ xs.flatMap termConsts ∧ c ∉ ys.flatMap termConsts) →
+              xs.map (GTerm.substFresh σ) = ys.map (GTerm.substFresh σ) → xs = ys := by
+            intro xs
+            induction xs with
+            | nil => intro ys _ _ h; cases ys <;> simp_all
+            | cons x xs ihx =>
+                intro ys hsub hcs h
+                cases ys with
+                | nil => simp at h
+                | cons y ys =>
+                    simp only [List.map_cons, List.cons.injEq] at h
+                    have hxy := ih x (hsub x List.mem_cons_self) y (fun k c hk => by
+                      have := hcs k c hk
+                      simp only [List.flatMap_cons, List.mem_append, not_or] at this
+                      exact ⟨this.1.1, this.2.1⟩) h.1
+                    rw [hxy, ihx ys (fun a ha => hsub a (List.mem_cons_of_mem _ ha))
+                      (fun k c hk => by
+                        have := hcs k c hk
+                        simp only [List.flatMap_cons, List.mem_append, not_or] at this
+                        exact ⟨this.1.2, this.2.2⟩) h.2]
+          exact key as bs (fun _ h => h) (fun k c hk => by
+            have := hc k c hk
+            rw [termConsts_func, termConsts_func] at this
+            exact this) hmap
+
+/-- The public names of a pattern's encoding are the pattern's: a metavariable becomes a fresh
+atom. -/
+theorem termConsts_encodeMetas (off : Nat) :
+    ∀ p : GTermPattern TSig, termConsts (p.encodeMetas off) = patConsts p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => simp [GTermPattern.encodeMetas, termConsts, patConsts]
+  | concrete t => simp [GTermPattern.encodeMetas, patConsts]
+  | func f args ih =>
+      rw [GTermPattern.encodeMetas_func, termConsts_func, patConsts_func, List.flatMap_map]
+      exact List.flatMap_congr ih
+
+/-- **The fresh atoms of a pattern lie below `B`, and its public names are among `U`.** -/
+def PatWithin (B : Nat) (U : List String) (p : GTermPattern TSig) : Prop :=
+  p.freshCeil ≤ B ∧ ∀ c ∈ patConsts p, c ∈ U
+
+/-- The ceiling of a list of patterns is below `B` where each pattern's is. -/
+theorem freshCeilList_le {B : Nat} :
+    ∀ ps : List (GTermPattern TSig), (∀ p ∈ ps, p.freshCeil ≤ B) →
+      GTermPattern.freshCeilList ps ≤ B
+  | [], _ => Nat.zero_le _
+  | p :: ps, h => by
+      simp only [GTermPattern.freshCeilList]
+      exact Nat.max_le.mpr ⟨h p List.mem_cons_self,
+        freshCeilList_le ps fun q hq => h q (List.mem_cons_of_mem _ hq)⟩
+
+/-- An application is within `B` and `U` exactly where its arguments are. -/
+theorem patWithin_func {B : Nat} {U : List String} (f : TSig.FunSym)
+    (args : List (GTermPattern TSig)) :
+    PatWithin B U (.func f args) ↔ ∀ a ∈ args, PatWithin B U a := by
+  unfold PatWithin
+  rw [patConsts_func]
+  constructor
+  · rintro ⟨hc, hu⟩ a ha
+    exact ⟨Nat.le_trans (GTermPattern.freshCeil_le_of_mem ha) hc,
+      fun c hcm => hu c (List.mem_flatMap.mpr ⟨a, ha, hcm⟩)⟩
+  · intro h
+    refine ⟨freshCeilList_le args fun a ha => (h a ha).1, fun c hcm => ?_⟩
+    obtain ⟨a, ha, hcm⟩ := List.mem_flatMap.mp hcm
+    exact (h a ha).2 c hcm
+
+/-- A substitution keeps a pattern within `B` and `U` where what it substitutes is. -/
+theorem patWithin_subst {B : Nat} {U : List String} {σ : TermMetaId → GTermPattern TSig}
+    (hσ : ∀ m, PatWithin B U (σ m)) :
+    ∀ p : GTermPattern TSig, PatWithin B U p → PatWithin B U (p.subst σ) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => intro _; simpa using hσ id
+  | concrete t => intro h; simpa using h
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.subst_func, patWithin_func]
+      rw [patWithin_func] at h
+      intro a ha
+      obtain ⟨a', ha', rfl⟩ := List.mem_map.mp ha
+      exact ih a' ha' (h a' ha')
+
+end Names
+
+section Within
+
+variable {B : Nat} {U : List String}
+
+/-- **Substituting definitions within `B` and `U` keeps a pattern within them.** -/
+theorem patWithin_resolveN {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, PatWithin B U d.2) :
+    ∀ (k : Nat) (p : Sig.GTermPattern), PatWithin B U p → PatWithin B U (resolveN defs k p) := by
+  have hσ : ∀ m, PatWithin B U (defsSubst defs m) := by
+    intro m
+    unfold defsSubst
+    split
+    · rename_i d hd
+      exact hdefs d (List.mem_of_find?_eq_some hd)
+    · exact ⟨Nat.zero_le _, by simp [patConsts]⟩
+  intro k
+  induction k with
+  | zero => intro p hp; exact hp
+  | succ k ih =>
+      intro p hp
+      simp only [resolveN]
+      split
+      · exact hp
+      · exact ih _ (patWithin_subst hσ p hp)
+
+/-- The parts an equation is split into along argument-wise heads are within `B` and `U` where
+its sides are. -/
+theorem patWithin_alignArgwise (argwise : Sig.FunSym → Bool) :
+    ∀ (n : Nat) (l r : Sig.GTermPattern), PatWithin B U l → PatWithin B U r →
+      ∀ e ∈ alignArgwise argwise n l r, PatWithin B U e.1 ∧ PatWithin B U e.2
+  | 0, l, r, hl, hr, e, he => by
+      simp only [alignArgwise, List.mem_singleton] at he
+      subst he; exact ⟨hl, hr⟩
+  | n + 1, l, r, hl, hr, e, he => by
+      simp only [alignArgwise, List.mem_cons] at he
+      rcases he with rfl | he
+      · exact ⟨hl, hr⟩
+      · split at he
+        · rename_i f as g bs
+          split at he
+          · rename_i hc
+            obtain ⟨p, hp, he⟩ := List.mem_flatMap.mp he
+            have hpa := List.of_mem_zip hp
+            exact patWithin_alignArgwise argwise n p.1 p.2
+              ((patWithin_func f as).mp hl _ hpa.1) ((patWithin_func g bs).mp hr _ hpa.2) e he
+          · simp at he
+        · simp at he
+
+/-- A definition read off an equation is one of its sides, or a metavariable. -/
+theorem orientWith_snd {defs : List (TermMetaId × Sig.GTermPattern)}
+    {e : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
+    (h : orientWith defs e = some d) : d.2 = e.1 ∨ d.2 = e.2 ∨ ∃ m, d.2 = .metaVar m := by
+  obtain ⟨l, r⟩ := e
+  unfold orientWith at h
+  split at h
+  · split_ifs at h <;> cases h <;> simp
+  · rename_i heq
+    cases h
+    simp only [Prod.mk.injEq] at heq
+    exact .inr (.inl heq.2.symm)
+  · rename_i heq
+    cases h
+    simp only [Prod.mk.injEq] at heq
+    exact .inl heq.1.symm
+  · cases h
+
+/-- **The definitions of a context are within `B` and `U`** where the sides of its equations
+are. -/
+theorem patWithin_ctxDefs (T : GTheory Sig) {ctx : Ctx Sig}
+    (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      PatWithin B U a ∧ PatWithin B U b) :
+    ∀ d ∈ ctxDefs T ctx, PatWithin B U d.2 := by
+  have hpairs : ∀ e ∈ (ctxEqPairs T ctx).reverse, PatWithin B U e.1 ∧ PatWithin B U e.2 := by
+    intro e he
+    rw [List.mem_reverse] at he
+    unfold ctxEqPairs at he
+    obtain ⟨c, hc, he⟩ := List.mem_flatMap.mp he
+    split at he
+    · rename_i a b
+      obtain ⟨ha, hb⟩ := h a b hc
+      exact patWithin_alignArgwise T.argwise _ a b ha hb e he
+    · simp at he
+  unfold ctxDefs
+  generalize (ctxEqPairs T ctx).reverse = es at hpairs
+  suffices ∀ (es : List (Sig.GTermPattern × Sig.GTermPattern))
+      (defs : List (TermMetaId × Sig.GTermPattern)),
+      (∀ e ∈ es, PatWithin B U e.1 ∧ PatWithin B U e.2) → (∀ d ∈ defs, PatWithin B U d.2) →
+      ∀ d ∈ es.foldl addDef defs, PatWithin B U d.2 from this es [] hpairs (by simp)
+  intro es
+  induction es with
+  | nil => intro defs _ hd; exact hd
+  | cons e es ih =>
+      intro defs hes hd
+      refine ih _ (fun e' he' => hes e' (List.mem_cons_of_mem _ he')) ?_
+      intro d hdm
+      unfold addDef at hdm
+      split at hdm
+      · exact hd d hdm
+      · rename_i d' hor
+        split_ifs at hdm
+        · exact hd d hdm
+        · rcases List.mem_cons.mp hdm with rfl | hdm
+          · rcases orientWith_snd hor with h1 | h1 | ⟨m, h1⟩
+            · rw [h1]; exact (hes e List.mem_cons_self).1
+            · rw [h1]; exact (hes e List.mem_cons_self).2
+            · rw [h1]; exact ⟨Nat.zero_le _, by simp [patConsts]⟩
+          · exact hd d hdm
+
+end Within
+
+/-- The base of the fresh names `openNames` gives: above every fresh name of the leaf's patterns
+and the rules'. -/
+def openBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Nat :=
+  (ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs).foldl
+    (fun b p => max b p.freshCeil) 0
+
+/-- The public names the leaf's patterns and the rules' mention. -/
+def usedNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List String :=
+  (ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs).flatMap patConsts
+
+/-- **The construction's names for the variables a leaf leaves open are faithful**: two variables
+get two names, and no public name it gives is one the leaf or the rules mention.  `openNames`
+gives a fresh name above every fresh name of the leaf and the rules to a variable the leaf does
+not sort public, and to one it sorts public a public name among `A`, …, `Z`, `A1`, … that they
+do not mention, and else `P` followed by the variable's number, untested. -/
+def OpenNamesFaithful (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+  (∀ m m' : TermMetaId, openNames registry ctx m = openNames registry ctx m' → m = m') ∧
+    ∀ m c, openNames registry ctx m = .const c → c ∉ usedNames registry ctx
+
+/-- The name `openNames` gives a variable is a public name, or the fresh name `openBase` up. -/
+theorem openNames_cases (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) :
+    (∃ c, openNames registry ctx m = .const c) ∨
+      openNames registry ctx m = .fresh (openBase registry ctx + m.val) := by
+  unfold openNames
+  split
+  · exact .inl ⟨_, rfl⟩
+  · exact .inr rfl
+
+/-- A foldl of `max` is at least every value it folds. -/
+theorem le_foldl_max {α : Type} (g : α → Nat) :
+    ∀ (xs : List α) (b : Nat) {x : α}, x ∈ xs → g x ≤ xs.foldl (fun b p => max b (g p)) b
+  | [], _, _, h => by simp at h
+  | y :: ys, b, x, h => by
+      simp only [List.foldl_cons]
+      rcases List.mem_cons.mp h with rfl | h
+      · have : ∀ (zs : List α) (c : Nat), c ≤ zs.foldl (fun b p => max b (g p)) c := by
+          intro zs
+          induction zs with
+          | nil => intro c; exact Nat.le_refl _
+          | cons z zs ihz => intro c; exact Nat.le_trans (Nat.le_max_left _ _) (ihz _)
+        exact Nat.le_trans (Nat.le_max_right _ _) (this ys _)
+      · exact le_foldl_max g ys _ h
+
+/-- **A pattern of a constraint of the leaf is within the construction's base and the names
+used.** -/
+theorem patWithin_of_constraintArgs (registry : GRuleRegistry Sig) {ctx : Ctx Sig}
+    {c : Constraint Sig} (hc : c ∈ ctx) {p : Sig.GTermPattern} (hp : p ∈ constraintArgs c) :
+    PatWithin (openBase registry ctx) (usedNames registry ctx) p := by
+  have hmem : p ∈ ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs :=
+    List.mem_append_left _ (List.mem_flatMap.mpr ⟨c, hc, hp⟩)
+  exact ⟨le_foldl_max (fun p => p.freshCeil) _ 0 hmem,
+    fun c hcm => List.mem_flatMap.mpr ⟨p, hmem, hcm⟩⟩
+
+/-- **Two patterns of a leaf without destructors that the check does not equate have two values**
+under the construction's valuation, where its names are faithful (`OpenNamesFaithful`): their
+encodings differ (`openEq` compares their normal forms), and the
+valuation is their encodings with the names put back in, a renaming of atoms that keeps them
+apart (`GTerm.eq_of_substFresh_eq`). -/
+theorem eval_ne_of_not_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hnd : NoDestructor ctx)
+    (hfaith : OpenNamesFaithful registry ctx)
+    (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      PatWithin (openBase registry ctx) (usedNames registry ctx) a ∧
+        PatWithin (openBase registry ctx) (usedNames registry ctx) b)
+    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
+    (haw : PatWithin (openBase registry ctx) (usedNames registry ctx) a)
+    (hbw : PatWithin (openBase registry ctx) (usedNames registry ctx) b)
+    (h : equated registry (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) a b = false) :
+    a.eval (valuation registry ctx) ≠ b.eval (valuation registry ctx) := by
+  rw [eval_valuation, eval_valuation]
+  set defs := ctxDefs registry.theory ctx
+  set a' := resolveN defs (defs.length + 1) a
+  set b' := resolveN defs (defs.length + 1) b
+  have hwd := patWithin_ctxDefs registry.theory hdefs
+  have ha' : PatWithin (openBase registry ctx) (usedNames registry ctx) a' :=
+    patWithin_resolveN hwd _ a haw
+  have hb' : PatWithin (openBase registry ctx) (usedNames registry ctx) b' :=
+    patWithin_resolveN hwd _ b hbw
+  have hac : a'.constructorOnly = true := hnd.resolveN registry.theory _ ha
+  have hbc : b'.constructorOnly = true := hnd.resolveN registry.theory _ hb
+  -- the encodings differ
+  simp only [equated, openEq, Bool.or_eq_false_iff, beq_eq_false_iff_ne, decide_eq_false_iff_not]
+    at h
+  set off := max a'.freshCeil b'.freshCeil
+  have henc : a'.encodeMetas off ≠ b'.encodeMetas off := by
+    intro he
+    apply h.2
+    rw [he]
+  -- the replacement of the encoding's atoms by the names
+  set θ := openNames registry ctx
+  set σ : Nat → Sig.GTerm := fun n => if off ≤ n then θ ⟨n - off⟩ else .fresh n
+  have hoff : off ≤ openBase registry ctx := Nat.max_le.mpr ⟨ha'.1, hb'.1⟩
+  have hea := GTermPattern.encodeMetas_substFresh off θ a'
+    (GTermPattern.freshBelow_of_freshCeil_le a' (Nat.le_max_left _ _))
+  have heb := GTermPattern.encodeMetas_substFresh off θ b'
+    (GTermPattern.freshBelow_of_freshCeil_le b' (Nat.le_max_right _ _))
+  intro hv
+  apply henc
+  refine GTerm.eq_of_substFresh_eq (σ := σ) ?_ ?_ _ _ ?_ (by rw [hea, heb, hv])
+  · -- the replacement is injective
+    intro k k' hk
+    simp only [σ] at hk
+    by_cases h1 : off ≤ k <;> by_cases h2 : off ≤ k' <;> simp only [h1, h2, ↓reduceIte] at hk
+    · have := hfaith.1 _ _ hk
+      simp only [TermMetaId.mk.injEq] at this
+      omega
+    · rcases openNames_cases registry ctx ⟨k - off⟩ with ⟨c, hc⟩ | hc <;>
+        simp only [θ, hc] at hk <;> cases hk
+      simp only at *; omega
+    · rcases openNames_cases registry ctx ⟨k' - off⟩ with ⟨c, hc⟩ | hc <;>
+        simp only [θ, hc] at hk <;> cases hk
+      simp only at *; omega
+    · cases hk; rfl
+  · intro k
+    simp only [σ]
+    split
+    · rcases openNames_cases registry ctx ⟨k - off⟩ with ⟨c, hc⟩ | hc
+      · exact .inr ⟨c, hc⟩
+      · exact .inl ⟨_, hc⟩
+    · exact .inl ⟨k, rfl⟩
+  · intro k c hk
+    simp only [σ] at hk
+    split at hk
+    · have hnot := hfaith.2 _ c hk
+      rw [termConsts_encodeMetas, termConsts_encodeMetas]
+      exact ⟨fun hm => hnot (ha'.2 c hm), fun hm => hnot (hb'.2 c hm)⟩
+    · cases hk
+
+section Disequations
+
+variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+variable {X : Ctx Sig} {cert : Certificate Sig} {gs : List (Group Sig)} {s : Built Sig}
+
+/-- **The construction's valuation gives a variable a term without destructors**: what the
+leaf's definitions resolve it to, under names. -/
+theorem valuation_constructorOnly (hnd : NoDestructor X) (m : TermMetaId) :
+    (valuation registry X m).constructorOnly = true := by
+  refine GTermPattern.eval_constructorOnly (fun m' => ?_) _
+    (hnd.resolveN registry.theory _ (p := .metaVar m) rfl)
+  rcases openNames_cases registry X m' with ⟨c, hc⟩ | hc <;> rw [hc] <;> rfl
+
+/-- **A disequation of a solved leaf holds on the built trace**, where the construction's names
+are faithful (`OpenNamesFaithful`): the check finds its sides not `equated` (its condition on
+equations), so the valuation gives them two values (`eval_ne_of_not_equated`), which a
+structural carrier does not identify. -/
+theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry D X cert gs s)
+    (hfaith : OpenNamesFaithful registry (readCtx X)) {a b : Sig.GTermPattern}
+    (hc : Constraint.formula (.atom false (.mEq a b)) ∈ readCtx X) :
+    (NNFFormula.atom false (.mEq a b)).evalT registry.theory (traceOfD registry s.steps.reverse)
+      (leafRealization registry X s).tv (leafRealization registry X s).iv := by
+  have hX : Constraint.formula (.atom false (.mEq a b)) ∈ X := by
+    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, he⟩
+    · exact hX
+    · cases he
+  -- the check does not equate the sides
+  have hE := h.noEquationFailure
+  unfold equationFailure at hE
+  rw [Option.map_eq_none_iff] at hE
+  have hn := List.findSome?_eq_none_iff.mp hE _ hc
+  have hne : equated registry (ctxDefs registry.theory (readCtx X))
+      ((ctxDefs registry.theory (readCtx X)).length + 1) a b = false := by
+    cases heq : equated registry (ctxDefs registry.theory (readCtx X))
+        ((ctxDefs registry.theory (readCtx X)).length + 1) a b
+    · rfl
+    · simp only [leafView, View.of] at hn
+      simp [heq] at hn
+  have hnd := h.noDestructor _ hX
+  simp only [Constraint.constructorOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
+    TraceFormula.constructorOnly, Bool.and_eq_true] at hnd
+  have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
+      PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
+    fun c hc p hp => patWithin_of_constraintArgs registry hc hp
+  have hv := eval_ne_of_not_equated h.noDestructor.expand hfaith
+    (fun a b hab => ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
+      hw _ hab b (by simp [constraintArgs, formulaArgs])⟩) hnd.1 hnd.2
+    (hw _ hc a (by simp [constraintArgs, formulaArgs]))
+    (hw _ hc b (by simp [constraintArgs, formulaArgs])) hne
+  -- the realization's values are the valuation's, normal forms
+  have htv : ∀ m ∈ a.metas ++ b.metas, (leafRealization registry X s).tv m =
+      valuation registry (readCtx X) m := fun m hm =>
+    Built.realization_tv s X _ (List.mem_flatMap.mpr ⟨_, hX, by
+      simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+        TraceFormula.termMetas] using hm⟩)
+  have ha := GTermPattern.eval_congr a fun m hm => htv m (List.mem_append_left _ hm)
+  have hb := GTermPattern.eval_congr b fun m hm => htv m (List.mem_append_right _ hm)
+  have hval := valuation_constructorOnly (registry := registry) (X := readCtx X)
+    h.noDestructor.expand
+  simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, ha, hb]
+  rw [normTerm_eq_of_constructorOnly h.structural _
+      (GTermPattern.eval_constructorOnly hval a hnd.1),
+    normTerm_eq_of_constructorOnly h.structural _
+      (GTermPattern.eval_constructorOnly hval b hnd.2)]
+  exact hv
+
+end Disequations
+
 /-! ## The formulas of a solved leaf -/
 
 /-- **The formulas of a solved leaf other than its universals whose truth on the built trace
-this file does not prove**, the leaf being `X` and the slots with a time point `placed`: a
-disequation, a negated time equality and a negated action; an ordering one slot of which has no
-time point; an existential of a time point over a body that is not a conjunction of atoms, at
-every slot at which the leaf has its instance a renaming that captures a variable; and an
+this file does not prove**, the leaf being `X` over the registry `registry` and the slots with a
+time point `placed`: a disequation, where the construction's names are not faithful
+(`OpenNamesFaithful`); a negated time equality and a negated action; an ordering one slot of which
+has no time point; an existential of a time point over a body that is not a conjunction of atoms,
+at every slot at which the leaf has its instance a renaming that captures a variable; and an
 existential of a message, at every metavariable at which the leaf has its instance and the sort
 conditions of its sort a substitution that captures one. -/
-def FormulaLeft (X : Ctx Sig) (placed : List TimeMetaId) : NNFFormula Sig → Prop
-  | .atom false (.mEq _ _) | .atom false (.tEq _ _) | .atom false (.action _ _) => True
+def FormulaLeft (registry : GRuleRegistry Sig) (X : Ctx Sig) (placed : List TimeMetaId) :
+    NNFFormula Sig → Prop
+  | .atom false (.mEq _ _) => ¬ OpenNamesFaithful registry (readCtx X)
+  | .atom false (.tEq _ _) | .atom false (.action _ _) => True
   | .atom true (.tLt i j) => i ∉ placed ∨ j ∉ placed
   | .exT bound body => conjSignedAtoms body = none ∧
       ∀ p, Constraint.formula (body.subst (fun y => .metaVar y)
@@ -576,7 +1041,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
     (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx X → lemmas.contains ψ = false →
-      FormulaLeft X ((leafRealization registry X s).times.map Prod.fst) ψ →
+      FormulaLeft registry X ((leafRealization registry X s).times.map Prod.fst) ψ →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx X →
@@ -585,7 +1050,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
   -- a seeded lemma, or a formula left, holds
   have hbase : ∀ ψ, Constraint.formula ψ ∈ readCtx X →
       (lemmas.contains ψ = false →
-        FormulaLeft X ((leafRealization registry X s).times.map Prod.fst) ψ) →
+        FormulaLeft registry X ((leafRealization registry X s).times.map Prod.fst) ψ) →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv := by
     intro ψ hψ hl
@@ -653,7 +1118,10 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
           | false =>
               cases a with
               | action A t => exact hbase _ hψ fun _ => trivial
-              | mEq p q => exact hbase _ hψ fun _ => trivial
+              | mEq p q =>
+                  by_cases hf : OpenNamesFaithful registry (readCtx X)
+                  · exact h.evalT_disequation hf hψ
+                  · exact hbase _ hψ fun _ => hf
               | tEq i j => exact hbase _ hψ fun _ => trivial
               | tLt i j =>
                   have hrep : classRep (slotClasses (readCtx X)) i.val =
