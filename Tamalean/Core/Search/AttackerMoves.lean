@@ -144,9 +144,7 @@ theorem dco_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
-  · split at h
-    · cases h
-    · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+  · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     rcases List.mem_append.mp h with h | h <;>
       (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h; rw [List.mem_singleton.mp h]; rfl)

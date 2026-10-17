@@ -600,7 +600,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (3, 3) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``EquationMoves
 

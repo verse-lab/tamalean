@@ -257,6 +257,10 @@ theorem IsNormalizingFor.freshSubstStable {E : Equations TSig} {N : GTerm TSig �
     (h : IsNormalizingFor E N) (hE : Equations.freshFree E = true) : FreshSubstStable N :=
   fun σ s t hst => (h _ _).mp (EquationalEq.substFresh hE σ ((h s t).mpr hst))
 
+theorem Equations.freshFree_append (E E' : Equations TSig) :
+    (E ++ E').freshFree = (E.freshFree && E'.freshFree) := by
+  simp [Equations.freshFree, List.all_append]
+
 end Normalization
 
 end Tamalean.Core

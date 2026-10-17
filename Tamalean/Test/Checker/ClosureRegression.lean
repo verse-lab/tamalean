@@ -128,9 +128,45 @@ theorem nrm_not_strong : ¬ NormFuncNotFresh nrm := by
   intro h
   exact h Fun.extract [.func Fun.sign [.fresh 0, .const "k"]] (by decide)
 
+/-- `top` rewrites `extract(sign(m, k))` to `m`, and keeps everything else. -/
+theorem top_cases (f : Fun) (bs : List T) :
+    (∃ m k, f = .extract ∧ bs = [.func .sign [m, k]] ∧ top f bs = m) ∨ top f bs = .func f bs := by
+  unfold top
+  split
+  · exact .inl ⟨_, _, rfl, rfl, rfl⟩
+  · exact .inr rfl
+
+/-- Normalizing commutes with replacing fresh atoms, up to normalizing again: the rule
+`extract(sign(m, k)) ↦ m` mentions no fresh atom. -/
+theorem nrm_top_substFresh (σ : Nat → T) (f : sig.FunSym) (bs : List T) :
+    nrm ((top f bs).substFresh σ) = top f (bs.map fun b => nrm (b.substFresh σ)) := by
+  rcases top_cases f bs with ⟨m, k, rfl, rfl, h⟩ | h
+  · rw [h]
+    rfl
+  · rw [h, GTerm.substFresh_func, nrm_func f, List.map_map]
+    rfl
+
+theorem nrm_substFresh (σ : Nat → T) (s : T) :
+    nrm (s.substFresh σ) = nrm ((nrm s).substFresh σ) := by
+  have nrm_func' (g : sig.FunSym) (args : List T) : nrm (.func g args) = top g (args.map nrm) :=
+    nrm_func g args
+  induction s using GTerm.inductionOn with
+  | fresh n => rfl
+  | const c => rfl
+  | func f args ih =>
+      rw [GTerm.substFresh_func, nrm_func', nrm_func' f args, nrm_top_substFresh, List.map_map,
+        List.map_map]
+      exact congrArg (top f) (List.map_congr_left fun a ha => ih a ha)
+
+/-- **The open-comparison law** holds: the one equation mentions no fresh name. -/
+theorem nrm_freshSubstStable : FreshSubstStable nrm := by
+  intro σ s t h
+  rw [nrm_substFresh σ s, nrm_substFresh σ t, h]
+
 /-- The carrier: a weak theory, so `freshSafe = false`. -/
 def weakTheory : GTheory sig :=
-  GTheory.ofNormalizerWeak nrm nrm_idempotent nrm_weak nrm_congr
+  GTheory.ofNormalizerWeak nrm nrm_idempotent nrm_weak nrm_congr nrm_freshSubstStable
+    ⟨fun _ => rfl, fun _ => rfl⟩
 
 def weakReg : GRuleRegistry sig := { rules := [], theory := weakTheory }
 

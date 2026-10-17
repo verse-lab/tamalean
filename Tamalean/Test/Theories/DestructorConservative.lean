@@ -40,6 +40,7 @@ private def D : DestructorRules sig where
   rules := [sdecRule]
   rhs_var := by decide
   heads_nodup := by decide
+  args_freshFree := by decide
 
 -- a constructor-built term is destructor-free …
 example : destrFree D (.func .pair [.func .senc [.fresh 0, .const "k"], .const "c"]) = true := by

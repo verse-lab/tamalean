@@ -47,10 +47,10 @@ rule, side conditions, actions, premises and conclusions, and its instance is th
 their rule instances (`solveRuleEqs`); the search equates two nodes of one step parameter by
 parameter (`Reduction.nodeEq`).  The conditions read the leaf as it is: two instances of one
 class are one where their parameters are `equated` (`Search.equated`: one term after the
-definitions, or, where the carrier compares open terms, equal modulo the theory), and a leaf
-whose instances are not is not solved.  The construction adds the equations between the
-instances of one step that are not `equated` to what it reads (`instanceEquations`), so none on
-a leaf that passes the condition on classes and instances.
+definitions, or equal modulo the theory then), and a leaf whose instances are not is not
+solved.  The construction adds the equations between the instances of one step that are not
+`equated` to what it reads (`instanceEquations`), so none on a leaf that passes the condition
+on classes and instances.
 
 **The conditions**, in the order they are tested (each later one assumes the earlier ones), with
 Tamarin's counterpart:
@@ -412,7 +412,7 @@ def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
 
 /-- Two instances of the rule `R` are one, after the definitions: parameter by parameter, as the
 search equates two nodes (`Search.equated`, which `nodeEq` tests): one term after the
-definitions, or, where the carrier compares open terms, equal modulo the theory. -/
+definitions, or equal modulo the theory then. -/
 def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
     (a b : Node Sig) : Bool :=
   R.rule.params.all fun m => equated registry v.defs (v.defs.length + 1) (a.inst m) (b.inst m)

@@ -199,7 +199,7 @@ theorem fittingAssignments_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     List.contains_iff_mem] at h
   split at h
   · rename_i hc
-    obtain ⟨⟨⟨hs, hl0⟩, hr0⟩, hms⟩ := hc
+    obtain ⟨⟨hl0, hr0⟩, hms⟩ := hc
     simp only [Option.some.injEq] at h
     subst h
     let v : TermMetaId → Sig.GTerm := fun m => T.normTerm (tv m)
@@ -239,7 +239,7 @@ theorem fittingAssignments_sound (T : GTheory Sig) (tv : Sig.TermValuation)
           simp only [assignSubst, GTermPattern.eval_metaVar]
           exact ((hrep id (hp id hid)).2).symm
         have hz : ∀ id, (assignSubst (Sig := Sig) A id).freshCeil = 0 := fun _ => rfl
-        apply openEq_of_freshInjective T hs
+        apply openEq_of_freshInjective T
           (GTermPatternRename.freshCeil_subst_zero _ hz l hl0)
           (GTermPatternRename.freshCeil_subst_zero _ hz r hr0) tv
         · intro x hx

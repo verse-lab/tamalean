@@ -44,7 +44,7 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
   application of a symbol foreign to it (`alien_head2_lin`, the carrier's alien-head law, read
   through `alienHead`), and an application of any symbol to two atoms normalizes to a fresh name
   only if it is one of them (`norm2_fresh`, the carrier's weak freshness law), with the carrier's
-  flags (`T.openSubst`, `T.alienOpaque f`) stated by the prelude; normalization is idempotent
+  flags (`T.alienOpaque f`) stated by the prelude; normalization is idempotent
   (`norm_idem`).  Constructor injectivity and distinctness need no lemma: the realization keeps
   constructor trees at the symbols the carrier normalizes argument-wise, and `grind` knows
   `GTerm`'s constructors.
@@ -281,13 +281,14 @@ grind_pattern [tamalean_leaf] atomT_const => AtomT (GTerm.const (TSig := TSig) c
 
 /-- **The alien-head law over atoms**: a symbol of the theory applied to two atoms does not
 normalize to an application of a symbol foreign to the theory (`GTheory.alienOpaque_sound`,
-with the atoms fixed by the open-comparison law).  The argument of the closer `sortedClash`, as
-a lemma.  Not in the lemma set: `grind` gets it as `alien_head2_lin`, about one term. -/
+with the atoms the carrier fixes, `GTheory.atomsFixed`).  The argument of the closer
+`sortedClash`, as a lemma.  Not in the lemma set: `grind` gets it as `alien_head2_lin`, about one
+term. -/
 theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs : List Sig.GTerm}
-    (hop : T.openSubst = true) (hf : T.alienOpaque f = false) (hg : T.alienOpaque g = true)
+    (hf : T.alienOpaque f = false) (hg : T.alienOpaque g = true)
     (ha : AtomT a) (hb : AtomT b) (h : T.normTerm (.func f [a, b]) = .func g bs) : False := by
   obtain ⟨x, hx, hsub⟩ := T.alienOpaque_sound f [a, b] (by simp [hf]) g bs h (by simp [hg])
-  have hatoms := T.openAtoms_sound hop
+  have hatoms := T.atomsFixed
   have key : ∀ x : Sig.GTerm, AtomT x → ¬ (GTerm.func g bs).IsSubterm (T.normTerm x) := by
     intro x hx hs
     rcases x with n | c | _
@@ -313,14 +314,14 @@ and `.func g bs`, which match every pair of a realized application and a constru
 application, equal or not: on the larger Diffie–Hellman leaves that made most of `grind`'s
 instances, a number quadratic in the leaf.  This one has one pattern. -/
 theorem alien_head2_lin {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
-    (hop : T.openSubst = true) (hf : T.alienOpaque f = false) (ha : AtomT a) (hb : AtomT b) :
+    (hf : T.alienOpaque f = false) (ha : AtomT a) (hb : AtomT b) :
     alienHead T (T.normTerm (.func f [a, b])) = false := by
   generalize ht : T.normTerm (.func f [a, b]) = t
   match t, ht with
   | .func g bs, ht =>
       cases hg : T.alienOpaque g
       · simp [alienHead, hg]
-      · exact (alien_head2 hop hf hg ha hb ht).elim
+      · exact (alien_head2 hf hg ha hb ht).elim
   | .fresh _, _ => rfl
   | .const _, _ => rfl
 
@@ -329,14 +330,13 @@ grind_pattern [tamalean_leaf] alien_head2_lin => T.normTerm (GTerm.func f [a, b]
 
 /-- **The weak freshness law over atoms**: an application of any symbol to two atoms normalizes
 to a fresh name only if it is one of the two atoms (`GTheory.normFreshOccurs`, every carrier's
-law, with the atoms fixed by the open-comparison law).  So `'g'^~y` is no fresh name, in every
-theory: the argument of `openSortClash`, the half of the closer `atomDistinctClash` about sort
-conditions, as a lemma. -/
+law, with the atoms the carrier fixes, `GTheory.atomsFixed`).  So `'g'^~y` is no fresh name, in
+every theory: the argument of `openSortClash`, the half of the closer `atomDistinctClash` about
+sort conditions, as a lemma. -/
 theorem norm2_fresh {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
-    (hop : T.openSubst = true) (ha : AtomT a) (hb : AtomT b)
-    (h : (T.normTerm (.func f [a, b])).IsFresh) :
+    (ha : AtomT a) (hb : AtomT b) (h : (T.normTerm (.func f [a, b])).IsFresh) :
     T.normTerm (.func f [a, b]) = a ∨ T.normTerm (.func f [a, b]) = b := by
-  have hatoms := T.openAtoms_sound hop
+  have hatoms := T.atomsFixed
   have key : ∀ (n : Nat) (x : Sig.GTerm), AtomT x →
       (GTerm.fresh n).IsSubterm (T.normTerm x) → GTerm.fresh n = x := by
     intro n x hx hs

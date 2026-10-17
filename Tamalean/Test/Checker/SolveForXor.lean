@@ -14,9 +14,8 @@ nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.l
 under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
 
 1. **the carrier's record**: the group of xor, through the destructor layer of implicit pairing,
-   and through the ground layer of a model with `signing`; the carrier compares open terms, which
-   the reduction needs; a carrier over multiset union, which has neither inverses nor a unit,
-   records no group;
+   and through the ground layer of a model with `signing`; a carrier over multiset union, which
+   has neither inverses nor a unit, records no group;
 2. **the reduction**, by the kernel: a summand, with either orientation of the equation (a sum
    is its own inverse, so the sign of Diffie–Hellman's coefficient is gone), `zero`, a
    cancellation, a metavariable three times, the end of a chain through `d_xor_0` at a hash; and
@@ -90,10 +89,6 @@ example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
 /-- …and through the ground layer of a model with a ground equation. -/
 example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
     [(.xor, none, .zero)] := by decide +kernel
-
-/-- The carrier compares open terms, which the reduction needs: no equation of xor mentions a
-fresh name. -/
-example : registry.theory.openSubst = true := by decide +kernel
 
 /-- A carrier over multiset union records no group: a union has neither inverses nor a unit. -/
 example : Bags.registry.theory.groups.length = 0 := by decide +kernel

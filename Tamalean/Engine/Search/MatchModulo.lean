@@ -37,11 +37,10 @@ theories is), and it finds only AC symbols: a symbol that is commutative but not
 such as the bilinear pairing's `em` (a C symbol, which Tamarin also hands to Maude), is matched
 positionally, so a matcher that needs its arguments swapped is missed.
 
-The search uses this only under a carrier that compares open terms modulo the theory
-(`GTheory.openSubst`) and is not constructor-structural.  A constructor-structural carrier (the
-free theory, or destructors over it) normalizes every destructor-free term to itself, and every
-term the checker sees is destructor-free, so there syntactic matching already is matching
-modulo the theory.
+The search uses this only under a carrier that is not constructor-structural.  A
+constructor-structural carrier (the free theory, or destructors over it) normalizes every
+destructor-free term to itself, and every term the checker sees is destructor-free, so there
+syntactic matching already is matching modulo the theory.
 
 Nothing here is trusted.  An instance the search proposes is checked by `instantiateE`, whose
 atom valuation compares the instantiated guard with the observation modulo the theory

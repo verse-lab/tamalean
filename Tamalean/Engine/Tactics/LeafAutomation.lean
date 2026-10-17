@@ -95,10 +95,9 @@ private def boolFact (e : Expr) : MetaM (Option (Bool × Expr × Expr)) := do
   (`RegistryEvidence.frFromFresh`), for the uniqueness of consumed fresh names;
 * on a leaf over the traces criteria `R` keep (`hnonredundant` in scope), the certificates of
   the merges and the ordering their evidence enables (`KUUnique`, `KDUnique`, `KDBeforeKU`);
-* when the carrier has the open-comparison law and some symbol it does not treat as foreign,
-  `T.openSubst = true` and `T.alienOpaque f = b` for every symbol of the signature, which the
-  alien-head law (`Leaf.alien_head2_lin`) reads; the weak freshness law (`Leaf.norm2_fresh`)
-  reads the first.  Otherwise the alien-head law cannot fire, and the leaf gets none of them. -/
+* when the carrier has some symbol it does not treat as foreign, `T.alienOpaque f = b` for
+  every symbol of the signature, which the alien-head law (`Leaf.alien_head2_lin`) reads.
+  Otherwise the alien-head law cannot fire, and the leaf gets none of them. -/
 def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     MetaM (Array (Name × Expr × Expr)) := do
   let mut facts := #[]
@@ -128,20 +127,18 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
         facts := facts.push (name, ← inferType pf, pf)
   -- the carrier's flags
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
-  if let some (true, tyOpen, pfOpen) ← boolFact (mkApp2 (mkConst ``GTheory.openSubst) sig theory)
-  then
-    let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
-      (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
-    let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
-    let mut alien := #[]
-    let mut owned := false
-    for f in funs, k in [0:funs.size] do
-      let f ← kernelNormalize f
-      if let some (b, ty, pf) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory f) then
-        owned := owned || !b
-        alien := alien.push (Name.mkSimple s!"halien{k}", ty, pf)
-    if owned then
-      facts := (facts.push (`hopen, tyOpen, pfOpen)) ++ alien
+  let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+    (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+  let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
+  let mut alien := #[]
+  let mut owned := false
+  for f in funs, k in [0:funs.size] do
+    let f ← kernelNormalize f
+    if let some (b, ty, pf) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory f) then
+      owned := owned || !b
+      alien := alien.push (Name.mkSimple s!"halien{k}", ty, pf)
+  if owned then
+    facts := facts ++ alien
   return facts
 
 /-- **The facts a leaf of a group conflict gets besides** (`Search.groupConflict`):

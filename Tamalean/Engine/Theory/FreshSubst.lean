@@ -19,7 +19,10 @@ names, so every theory the frontend emits satisfies the side condition, and it i
 evaluation (`Equations.freshFree`).
 
 The law is not a consequence of normalization alone: a normalizer that treated one
-fresh atom specially would be sound on ground terms but not on encoded open terms.
+fresh atom specially would be sound on ground terms but not on encoded open terms.  So every
+carrier proves it (`GTheory.freshSubstStable`): a rewrite theory carries the side condition on its
+rules (`RTheory.rules_freshFree`, and on the left-hand sides of a model's destructor and ground
+rules, which the frontend decides), and a carrier built from a bare normalizer asks for the law.
 
 The proofs about these definitions are in `FreshSubstSound.lean`.
 -/

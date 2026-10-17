@@ -19,17 +19,15 @@ the earlier ones passed.
   the leaf passed, would find it `equated`), so the search takes it, or an earlier collision move;
   none of these supplies data that `acceptedMoves` filters out.
 * **A negated equation whose sides the check finds `equated`** is closed by `openContra`, which
-  compares them after the same definitions, where the carrier has the open comparison
-  (`leafFailure_ne_disequation`).
+  compares them after the same definitions (`leafFailure_ne_disequation`).
 * **A constraint at a step that none of its class's instances has** is a constraint of the leaf
   itself, not of a node's record (`mem_of_notOfStep`): a premise, a conclusion or a fact in the
   state that a node records is one of its own instance's, a step of its slot's class.
 * **A negated action that its slot's class logs**, in a class with a node or an observed action,
-  is closed by `openContra`, where the carrier has the open comparison
-  (`openContra_of_negatedLogged`): the class's step is a node of the leaf, whose action is
-  observed at its slot as an action of one value with it after the definitions
-  (`actionsObserved_of_actionsUnified`, from the invariant), or the leaf observes the action in
-  the class; `openContra` compares the two, at two slots of one class (`sameSlot`).
+  is closed by `openContra` (`openContra_of_negatedLogged`): the class's step is a node of the
+  leaf, whose action is observed at its slot as an action of one value with it after the
+  definitions (`actionsObserved_of_actionsUnified`, from the invariant), or the leaf observes the
+  action in the class; `openContra` compares the two, at two slots of one class (`sameSlot`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -848,19 +846,18 @@ theorem openEq_of_equated {registry : GRuleRegistry Sig}
     (h : equated registry defs k a b = true) :
     openEq registry.theory (resolveN defs k a) (resolveN defs k b) = true := by
   unfold equated at h
-  simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at h
-  rcases h with h | ⟨-, h⟩
+  simp only [Bool.or_eq_true, beq_iff_eq] at h
+  rcases h with h | h
   · rw [h]
     simp [openEq]
   · exact h
 
 /-- **A negated equation whose sides the check finds `equated` is closed by `openContra`**, which
-compares them after the same definitions, where the carrier has the open comparison. -/
+compares them after the same definitions. -/
 theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} {a b : Sig.GTermPattern}
     (h : equationFailure registry (View.of registry ctx cert) ctx =
-      some (.equations (.disequation a b)))
-    (hgate : registry.theory.openSubst = true) : openContra registry ctx = true := by
+      some (.equations (.disequation a b))) : openContra registry ctx = true := by
   unfold equationFailure at h
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
   cases hgf
@@ -873,8 +870,8 @@ theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       cases hcf
       have hneq : (a, b) ∈ negEqs ctx := List.mem_filterMap.mpr ⟨_, hc, rfl⟩
       unfold openContra
-      simp only [openCandidates, hgate, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
-        Bool.not_eq_true', List.isEmpty_eq_false_iff]
+      simp only [openCandidates, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+        List.isEmpty_eq_false_iff]
       refine ⟨.inr (List.ne_nil_of_mem hneq), ?_⟩
       unfold openContraWith
       simp only [Bool.or_eq_true, List.any_eq_true]
@@ -885,17 +882,16 @@ theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     split at hcf <;> cases hcf
   · cases hcf
 
-/-- **No open leaf has a negated equation whose sides the check finds `equated`**, where the
-carrier has the open comparison: `openContra`, which the leaf test runs on the expansion, closes
-it (`openContra_of_disequation`). -/
+/-- **No open leaf has a negated equation whose sides the check finds `equated`**: `openContra`,
+which the leaf test runs on the expansion, closes it (`openContra_of_disequation`). -/
 theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} (hopen : leafCloses registry l.ctx = false)
-    (hgate : registry.theory.openSubst = true) (a b : Sig.GTermPattern) :
+    (a b : Sig.GTermPattern) :
     leafFailure registry refs D lemmas l ≠ .ok (some (.equations (.disequation a b))) := by
   intro hf
   obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-  have ho := openContra_of_disequation (equationFailure_of_disequation hff) hgate
+  have ho := openContra_of_disequation (equationFailure_of_disequation hff)
   have : leafCloses registry l.ctx = true := by
     unfold leafCloses
     simp [ho]
@@ -1200,19 +1196,17 @@ theorem sameSlot_readCtx (ctx : Ctx Sig) : sameSlot (readCtx ctx) = sameSlot ctx
   funext s t
   simp only [sameSlot, slotClasses_readCtx]
 
-/-- **A negated action that its slot's class logs is closed by `openContra`**, where the carrier
-has the open comparison, when the class has a node or an action the leaf observes (whose slot
-`openContra` takes for the negated action's, `sameSlot`).  The condition on observed actions
-reports it where the class's step logs it, or where the class has no step and the leaf observes
-in it an action that is the negated one after the definitions.  The step is a node of the leaf,
-whose action is observed at its slot as an action of one value with it after the definitions
-(`actionsObserved_of_actionsUnified`); `openContra` compares the observation with the negated
-action after the same definitions. -/
+/-- **A negated action that its slot's class logs is closed by `openContra`**, when the class
+has a node or an action the leaf observes (whose slot `openContra` takes for the negated action's,
+`sameSlot`).  The condition on observed actions reports it where the class's step logs it, or
+where the class has no step and the leaf observes in it an action that is the negated one after
+the definitions.  The step is a node of the leaf, whose action is observed at its slot as an
+action of one value with it after the definitions (`actionsObserved_of_actionsUnified`);
+`openContra` compares the observation with the negated action after the same definitions. -/
 theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hT : registry.theory.constructorStructural = true)
-    (hgate : registry.theory.openSubst = true) (hnd : NoDestructor l.ctx)
+    (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
     (hau : ActionsUnified l.ctx)
     (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))))
     (hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
@@ -1241,8 +1235,7 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
       (by simpa only [View.resAct, hdefs] using hval)
     have hst := (hsame t).mp hts
     unfold openContra
-    simp only [openCandidates, hgate, Bool.and_true, Bool.and_eq_true, Bool.or_eq_true,
-      List.any_eq_true]
+    simp only [openCandidates, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true]
     refine ⟨.inl (.inr ⟨(B, t), hobs, (A, s), hnegs, hhead, hst⟩), ?_⟩
     unfold openContraWith
     simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true]

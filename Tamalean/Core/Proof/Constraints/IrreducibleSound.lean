@@ -46,13 +46,13 @@ theorem Irreducible.normTerm_eval {T : GTheory Sig} {p : Sig.GTermPattern}
 
 /-! ## Patterns that denote one term -/
 
-theorem sameValue_sound (T : GTheory Sig) (hs : T.openSubst = true) {p q : Sig.GTermPattern}
+theorem sameValue_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
     (h : sameValue T p q = true) (tv : Sig.TermValuation) :
     T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
   simp only [sameValue, Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true] at h
   rcases h with rfl | ⟨-, h⟩
   · rfl
-  · exact openEq_sound T hs h tv
+  · exact openEq_sound T h tv
 
 /-! ## Decomposition -/
 
@@ -88,7 +88,7 @@ theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
   split_ifs at hred with hg
   simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem]
     at hg
-  obtain ⟨⟨⟨hs, ⟨_, he, rfl⟩⟩, hpmem⟩, hqmem⟩ := hg
+  obtain ⟨⟨⟨_, he, rfl⟩, hpmem⟩, hqmem⟩ := hg
   have hdefs := ctxDefs_sound registry henv
   have hres := resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
   have hlr := ctxEqPairs_sound registry henv _ he
@@ -105,7 +105,7 @@ theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
     have hpq : (GTermPattern.func f as).eval (normVal registry.theory tv) =
         (GTermPattern.func f bs).eval (normVal registry.theory tv) := by
       rw [← hpi.normTerm_eval, ← hqi.normTerm_eval, ← hres (.func f as), ← hres (.func f bs),
-        ← sameValue_sound registry.theory hs hlp tv, ← sameValue_sound registry.theory hs hrq tv,
+        ← sameValue_sound registry.theory hlp tv, ← sameValue_sound registry.theory hrq tv,
         hres, hres]
       exact hlr
     simp only [GTermPattern.eval_func, GTerm.func.injEq, true_and] at hpq

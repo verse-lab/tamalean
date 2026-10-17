@@ -30,9 +30,9 @@ are not covered yet; no negated DH or xor lemma produces them.)
   occurs check; one is done anyway, so that substitution stays small.
 * **Open normalization.**  Two open patterns are compared by encoding every metavariable
   as a fresh atom above all fresh atoms the patterns mention, normalizing, and comparing.
-  That is sound exactly for carriers with the `openSubst` law
-  (`Normalization.FreshSubstStable`), which every faithful carrier for fresh-free
-  equations has.
+  That is sound by the carrier's open-comparison law (`GTheory.freshSubstStable`,
+  `Normalization.FreshSubstStable`), which every faithful carrier for fresh-free
+  equations has, and every carrier proves.
 
 The module sits below `RefutationChecker`, like `ClashCloser`; the checker wires it into
 its leaf closer `checkCloserT`.
@@ -229,16 +229,16 @@ def openCandidates (same : TimeMetaId → TimeMetaId → Bool)
   || (obs.any fun o => negs.any fun ng => sameHead o.1 ng.1 && same o.2 ng.2)
   || !neqs.isEmpty
 
-/-- **The open-equality leaf closer.**  Gated on the carrier's open-comparison law; the
-definitions are those the context's own equations supply, substituted until nothing
-changes (at most one round more than there are definitions); two slots are one time point
-where they are one class of the context's time-point equalities (`sameSlot`). -/
+/-- **The open-equality leaf closer.**  The definitions are those the context's own equations
+supply, substituted until nothing changes (at most one round more than there are definitions);
+two slots are one time point where they are one class of the context's time-point equalities
+(`sameSlot`). -/
 def openContra (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let obs := obsActions ctx
   let univ := univNegActions ctx
   let negs := negActions ctx
   let neqs := negEqs ctx
-  openCandidates (sameSlot ctx) obs univ negs neqs && registry.theory.openSubst &&
+  openCandidates (sameSlot ctx) obs univ negs neqs &&
     let defs := ctxDefs registry.theory ctx
     openContraWith registry.theory defs (defs.length + 1) (sameSlot ctx) obs univ negs neqs
 

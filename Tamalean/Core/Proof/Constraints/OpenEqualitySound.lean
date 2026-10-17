@@ -226,15 +226,15 @@ theorem closeUnderDefs_sound (T : GTheory Sig) (tv : Sig.TermValuation)
 
 /-! ## 3. Comparing open terms modulo the theory -/
 
-/-- **Soundness.**  Under the carrier's open-comparison law, patterns the test identifies
-have equal normalized evaluations at every valuation. -/
-theorem openEq_sound (T : GTheory Sig) (hs : T.openSubst = true) {p q : Sig.GTermPattern}
+/-- **Soundness.**  By the carrier's open-comparison law, patterns the test identifies have
+equal normalized evaluations at every valuation. -/
+theorem openEq_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
     (h : openEq T p q = true) (tv : Sig.TermValuation) :
     T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
   simp only [openEq, decide_eq_true_eq] at h
   have hp := GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left p.freshCeil q.freshCeil)
   have hq := GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_max_right p.freshCeil q.freshCeil)
-  have := T.openSubst_sound hs
+  have := T.freshSubstStable
     (fun n => if max p.freshCeil q.freshCeil ≤ n then tv ⟨n - max p.freshCeil q.freshCeil⟩
       else .fresh n) _ _ h
   rwa [GTermPattern.encodeMetas_substFresh _ tv p hp,
@@ -252,7 +252,7 @@ private theorem map_eq_of_zip {α β : Type _} (f g : α → β) : ∀ {as bs : 
       exact ⟨h (a, b) (by simp), map_eq_of_zip f g (by simpa using hl)
         (fun ab hab => h ab (by simp [hab]))⟩
 
-theorem actOpenEq_sound (T : GTheory Sig) (hs : T.openSubst = true) (tv : Sig.TermValuation)
+theorem actOpenEq_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) {n : Nat}
     {A B : GActionPattern Sig} (h : actOpenEq T defs n A B = true) :
@@ -261,7 +261,7 @@ theorem actOpenEq_sound (T : GTheory Sig) (hs : T.openSubst = true) (tv : Sig.Te
       openEq T (resolveN defs n a) (resolveN defs n b) = true →
         T.normTerm (a.eval tv) = T.normTerm (b.eval tv) := by
     intro a b hab
-    have := openEq_sound T hs hab tv
+    have := openEq_sound T hab tv
     rwa [resolveN_sound T tv hdefs, resolveN_sound T tv hdefs] at this
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
@@ -291,7 +291,7 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   simp only [openContra, Bool.and_eq_true] at hchk
-  obtain ⟨⟨-, hs⟩, hchk⟩ := hchk
+  obtain ⟨-, hchk⟩ := hchk
   have hdefs := ctxDefs_sound registry henv
   simp only [openContraWith, Bool.or_eq_true, List.any_eq_true] at hchk
   rcases hchk with
@@ -313,7 +313,7 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
         have hneg := henv _ hd
         simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hobs hneg
         apply hneg (iv s)
-        rw [← actOpenEq_sound registry.theory hs tv hdefs hact]
+        rw [← actOpenEq_sound registry.theory tv hdefs hact]
         simpa [TimeValuation.set] using hobs
       · simp at hdA
     · simp at hco
@@ -334,7 +334,7 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
         have hpos := henv _ hc
         have hneg := henv _ hd
         simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hpos hneg
-        rw [← actOpenEq_sound registry.theory hs tv hdefs hact, ← hst] at hneg
+        rw [← actOpenEq_sound registry.theory tv hdefs hact, ← hst] at hneg
         exact hneg hpos
       · simp at hdB
     · simp at hco
@@ -347,7 +347,7 @@ theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
       have hneq := henv _ hc
       simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] at hneq
       apply hneq
-      have := openEq_sound registry.theory hs heq tv
+      have := openEq_sound registry.theory heq tv
       rwa [resolveN_sound registry.theory tv hdefs, resolveN_sound registry.theory tv hdefs] at this
     · simp at hcab
 

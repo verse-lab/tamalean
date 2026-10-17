@@ -1911,8 +1911,8 @@ Limitations:
   of each step and the source case that solved each attacker fact, recovered
   from the leaf's path and validated against the context). The context is read
   as it is: two instances of one rule at one step are one where their
-  parameters are equal after the definitions, modulo the theory where the
-  carrier compares open terms, as the search equates two nodes (`nodeEq`).
+  parameters are equal after the definitions, modulo the theory, as the
+  search equates two nodes (`nodeEq`).
   It is meant to say that the leaf describes a non-redundant trace that the
   trace's construction builds. **That is not proved outright**: the check is
   the definition on which a solved-form theorem (a solved leaf has a valid
@@ -2580,20 +2580,19 @@ binding, which the checker accepts with no case
 Two instances of one rule at one class of slots whose parameters the check
 does not find `equated` are proved to have a move, the eager `nodeEq`
 (`acceptedMoves_ne_nil_of_twoInstances`, in
-`Tamalean/Core/Search/GraphProgress.lean`); under the open comparison
-(`GTheory.openSubst`), a negated equation the check finds `equated`, and a
-negated action that its slot's class logs, in a class with a node or an
-observed action, are proved closed by `openContra`, which takes two slots of
-one class of the context's time-point equalities for one time point
-(`leafFailure_ne_disequation`, `openContra_of_negatedLogged`); and a
-constraint the check finds at no step's instance is proved to be one of the
-leaf itself, not of a node's record (`mem_of_notOfStep`). The rows below say
-what is left. No model in the scope is known where any of them fails.
+`Tamalean/Core/Search/GraphProgress.lean`); a negated equation the check
+finds `equated`, and a negated action that its slot's class logs, in a class
+with a node or an observed action, are proved closed by `openContra`, which
+takes two slots of one class of the context's time-point equalities for one
+time point (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`),
+every carrier having the open comparison's law (`GTheory.freshSubstStable`);
+and a constraint the check finds at no step's instance is proved to be one of
+the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows below
+say what is left. No model in the scope is known where any of them fails.
 
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move: the decomposition on the substituted sides |
-| `disequation` | never, under a carrier without the open comparison: no closer reads a negated equation after the definitions |
 | `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
@@ -2602,7 +2601,7 @@ what is left. No model in the scope is known where any of them fails.
 | `freshTwice` | a move: the eager `freshUnique`, for two classes |
 | `foreignAction` | a move: `solveAction` |
 | `actionWithoutStep` | a move: the action's origin |
-| `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, or under a carrier without the open comparison |
+| `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |
 | `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not; a source case of equations alone; a rule at a logged `KU`'s slot as the search reads it, its fact taken already, `kuConcludedB` false (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; nothing but a `KU` or a `KD` is reported unexplained) |
 | `inexact` | never: every case the certificate records is an exact source's |

@@ -46,12 +46,14 @@ def GRewriteRule.rhsIsArgVar (r : GRewriteRule TSig) : Bool :=
   | .metaVar x => decide (x ∈ GTermPattern.metasList r.args)
   | _ => false
 
-/-- A set of destructor rules: right-hand sides are argument variables, and at most one
-rule per destructor. -/
+/-- A set of destructor rules: right-hand sides are argument variables, at most one rule per
+destructor, and no fresh name in a left-hand side. -/
 structure DestructorRules (TSig : GTermSignature) where
   rules : List (GRewriteRule TSig)
   rhs_var : ∀ r ∈ rules, r.rhsIsArgVar = true
   heads_nodup : rules.Pairwise (fun a b => a.head ≠ b.head)
+  /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
+  args_freshFree : ∀ r ∈ rules, GTermPattern.freshFreeList r.args = true
 
 namespace DestructorRules
 

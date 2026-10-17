@@ -1398,8 +1398,7 @@ def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTerm
   | .atom true (.tEq i j) => decide (i = j)
   | .atom true (.mEq p q) =>
       decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
-        (registry.theory.openSubst &&
-          openEq registry.theory (resolveN defs n p) (resolveN defs n q))
+        openEq registry.theory (resolveN defs n p) (resolveN defs n q)
   | .atom true (.tLt i j) => before ctx i j
   | .atom false (.tLt i j) => decide (i = j) || before ctx j i
   | .atom b a => ctx.any fun c => match c with
@@ -1466,10 +1465,10 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   if !anyCandidate then none else
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
-  -- where the checker compares open terms modulo the theory and terms are not kept in normal
-  -- form (a carrier with AC or rewrite equations), a guard is also matched modulo the theory
+  -- where terms are not kept in normal form (a carrier with AC or rewrite equations), a guard is
+  -- also matched modulo the theory
   let T := registry.theory
-  let modE := T.openSubst && !T.constructorStructural
+  let modE := !T.constructorStructural
   let acs : Thunk (List Sig.FunSym) := Thunk.mk fun _ => acSymbols T
   let obs := ((reuseObs rc defs n).filter fun (A, _, _, _) => candidate A).map
     fun (A, s, src, e) => (A, s, src,
@@ -2323,7 +2322,7 @@ constructor-structural carriers (free, or destructor equations only), where equa
 instead. -/
 def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
-  if !registry.theory.openSubst || registry.theory.constructorStructural then [] else
+  if registry.theory.constructorStructural then [] else
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
@@ -2357,7 +2356,7 @@ definitions, are over fresh-sorted metavariables only (at most `maxSplitAtoms`) 
 differ under the open comparison. -/
 def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
-  if !registry.theory.openSubst || registry.theory.constructorStructural then [] else
+  if registry.theory.constructorStructural then [] else
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
@@ -2531,8 +2530,8 @@ def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
 
 /-- **The moves on the equations the variants solve**: for every equation of the context
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
-`irreducibleEq` when both sides denote irreducible applications of one symbol (under a carrier
-with the open-comparison law), and otherwise `variants` on each side that resolves to an
+`irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
+`variants` on each side that resolves to an
 application with a table of variants that no irreducible pattern covers yet, once per path and
 side (`Memo.variantSplit`).  None under a carrier without tables. -/
 def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
@@ -2548,14 +2547,13 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       | _ => false
     let pending := (ctxEqPairs T ctx).eraseDups.filter fun (l, r) =>
       !(res l == res r || openEq T (res l) (res r))
-    let decompositions := if !T.openSubst then [] else
-      pending.filterMap fun (l, r) =>
-        match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
-        | some (.func f as), some (.func g bs) =>
-            if f == g && as.length == bs.length then
-              some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
-            else none
-        | _, _ => none
+    let decompositions := pending.filterMap fun (l, r) =>
+      match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
+      | some (.func f as), some (.func g bs) =>
+          if f == g && as.length == bs.length then
+            some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
+          else none
+      | _, _ => none
     let splits := pending.flatMap fun (l, r) =>
       (if hasTable l && (irreducibleCover T irrs res l).isNone
           && !memo.variantSplit.contains (l, r)
@@ -2720,11 +2718,10 @@ def groupSolutions (T : GTheory Sig) (sorted : TermMetaId → Bool)
 /-- **The moves on the equations a group solves**: for every equation of the context with a side
 headed by a symbol of a group the carrier records, that is not already a definition of an unsorted
 metavariable (`isDefinition`) and whose sides the open comparison does not equate, its solutions
-for its unsorted metavariables (`groupSolutions`).  None under a carrier without groups, or one
-that does not compare open terms. -/
+for its unsorted metavariables (`groupSolutions`).  None under a carrier without groups. -/
 def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
-  if T.groups.isEmpty || !T.openSubst then [] else
+  if T.groups.isEmpty then [] else
     let defs := ctxDefs T ctx
     let n := defs.length + 1
     -- the sorted metavariables, and those the definitions identify with one
@@ -2830,13 +2827,12 @@ def pendingFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     else none
 
 /-- The equation `a = b` is one the context has: its sides are one term once its definitions
-`defs` are substituted, or, where the carrier compares open terms, equal modulo the theory
-then. -/
+`defs` are substituted, or equal modulo the theory then (the open comparison). -/
 def equated (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (k : Nat) (a b : Sig.GTermPattern) : Bool :=
   let a' := resolveN defs k a
   let b' := resolveN defs k b
-  a' == b' || (registry.theory.openSubst && openEq registry.theory a' b')
+  a' == b' || openEq registry.theory a' b'
 
 /-- **The pairs of rule instances of one step**: two slots with a rule that are one time point
 of the context (one class of its slot equations, `slotClasses`), the older first; and a slot at
@@ -3193,16 +3189,16 @@ def commutesAt (p q : Sig.GTermPattern) (n : Node Sig) : Bool :=
     && n.sides.map (fun c => (condPattern c).replaceP p q) == n'.sides.map condPattern
 
 /-- **The rewriting move**, with its case, after a step that rewrote the context
-(`Memo.rewritten`), under a carrier that compares open terms: `normalize p q` for the first
-subterm `p` of the context's patterns that is not normal (`redexes`, innermost first), with its
-normal form `q` read off the normalizer (`normPat`), where `q` is no rearrangement of `p`
-(`rearranges`) and the rewriting commutes with every node of the context (`commutesAt`) and
-changes the context.  A case the syntactic closer closes is pruned, as
-every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which the case keeps. -/
+(`Memo.rewritten`): `normalize p q` for the first subterm `p` of the context's patterns that is
+not normal (`redexes`, innermost first), with its normal form `q` read off the normalizer
+(`normPat`), where `q` is no rearrangement of `p` (`rearranges`) and the rewriting commutes with
+every node of the context (`commutesAt`) and changes the context.  A case the syntactic closer
+closes is pruned, as every reduction's is (`prunedCase`).  `next` is the supply of `ctx`, which
+the case keeps. -/
 def normalizationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let T := registry.theory
-  if !memo.rewritten || !T.openSubst then none else
+  if !memo.rewritten then none else
   let nodes := ctx.filterMap fun c => match c with
     | .node _ n => some n
     | _ => none
@@ -3245,9 +3241,9 @@ They are proposed only at a node where no other move is accepted (`acceptedMoves
 order, so a search that succeeds without them takes the steps it took before they existed. -/
 
 /-- **The equations to solve on their substituted sides**: `decomposeTermEq l r` for an
-equation of the context whose sides differ once its definitions are substituted (and, where the
-carrier compares open terms, modulo the theory), when the substituted sides are two
-applications of one symbol, or one of them is a metavariable. -/
+equation of the context whose sides differ once its definitions are substituted (and modulo the
+theory), when the substituted sides are two applications of one symbol, or one of them is a
+metavariable. -/
 def resolvedEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   let ctx := readCtx ctx

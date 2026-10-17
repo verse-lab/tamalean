@@ -76,17 +76,17 @@ theorem atomEquiv_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) (tv : Sig.Te
     exact Iff.rfl
   case action.action A i B j =>
     simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
-    obtain ⟨rfl, (h | h) | ⟨⟨hs, _⟩, hact⟩⟩ := h
+    obtain ⟨rfl, (h | h) | ⟨_, hact⟩⟩ := h
     · subst h; exact Iff.rfl
     · simp only [FormulaAtom.evalT]
       rw [← resolveAct_evalT T tv hdefs n A, ← resolveAct_evalT T tv hdefs n B, h]
     · simp only [FormulaAtom.evalT]
-      rw [actOpenEq_sound T hs tv hdefs hact]
+      rw [actOpenEq_sound T tv hdefs hact]
   case mEq.mEq p q p' q' =>
     simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
     simp only [FormulaAtom.evalT, GTheory.TermEq]
-    rcases h with (((((⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) | ⟨hp, hq⟩) | ⟨hp, hq⟩) | ⟨⟨hs, hp⟩, hq⟩) |
-        ⟨⟨hs, hp⟩, hq⟩)
+    rcases h with (((((⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) | ⟨hp, hq⟩) | ⟨hp, hq⟩) | ⟨hp, hq⟩) |
+        ⟨hp, hq⟩)
     · exact Iff.rfl
     · exact ⟨Eq.symm, Eq.symm⟩
     · have hp' := congrArg (fun r => T.normTerm (r.eval tv)) hp
@@ -98,12 +98,12 @@ theorem atomEquiv_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) (tv : Sig.Te
       simp only [resolveN_sound T tv hdefs] at hp' hq'
       rw [hp', hq']
       exact ⟨Eq.symm, Eq.symm⟩
-    · have hp' := openEq_sound T hs hp tv
-      have hq' := openEq_sound T hs hq tv
+    · have hp' := openEq_sound T hp tv
+      have hq' := openEq_sound T hq tv
       rw [resolveN_sound T tv hdefs, resolveN_sound T tv hdefs] at hp' hq'
       rw [hp', hq']
-    · have hp' := openEq_sound T hs hp tv
-      have hq' := openEq_sound T hs hq tv
+    · have hp' := openEq_sound T hp tv
+      have hq' := openEq_sound T hq tv
       rw [resolveN_sound T tv hdefs, resolveN_sound T tv hdefs] at hp' hq'
       rw [hp', hq']
       exact ⟨Eq.symm, Eq.symm⟩
@@ -142,13 +142,13 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
           subst h
           simp [NNFFormula.evalT, FormulaAtom.evalT]
         · rename_i p q
-          simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.and_eq_true] at h
+          simp only [Bool.or_eq_true, decide_eq_true_eq] at h
           simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, Classical.not_not]
-          rcases h with (rfl | hpq) | ⟨hs, hpq⟩
+          rcases h with (rfl | hpq) | hpq
           · rfl
           · have := congrArg (fun r => registry.theory.normTerm (r.eval tv)) hpq
             simpa only [resolveN_sound registry.theory tv hdefs] using this
-          · have := openEq_sound registry.theory hs hpq tv
+          · have := openEq_sound registry.theory hpq tv
             rwa [resolveN_sound registry.theory tv hdefs,
               resolveN_sound registry.theory tv hdefs] at this
         · rename_i i j

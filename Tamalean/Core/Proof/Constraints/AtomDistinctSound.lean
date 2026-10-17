@@ -54,7 +54,7 @@ theorem encodeMetas_substFresh_self (off : Nat) (ρ : Nat → Sig.GTerm) :
 distinct ones to distinct names, with no concrete fresh name in `ps`, one renaming of fresh
 atoms to fresh atoms carries every term normalizing like a `p ∈ ps` to `p`'s encoding, modulo
 the theory: the valuation is an atom renaming, which `FreshSubstStable` lets us undo. -/
-theorem encode_rename (T : GTheory Sig) (hs : T.openSubst = true)
+theorem encode_rename (T : GTheory Sig)
     {ps : List Sig.GTermPattern} (hp : ∀ p ∈ ps, p.freshCeil = 0) (tv : Sig.TermValuation)
     (hfresh : ∀ m ∈ ps.flatMap (·.metas), ∃ n, T.normTerm (tv m) = .fresh n)
     (hinj : ∀ a ∈ ps.flatMap (·.metas), ∀ b ∈ ps.flatMap (·.metas),
@@ -103,7 +103,7 @@ theorem encode_rename (T : GTheory Sig) (hs : T.openSubst = true)
     rw [GTerm.substFresh_substFresh]
     exact encodeMetas_substFresh_self 0 _ p hp0 (fun m hm => hback m
       (List.mem_flatMap.mpr ⟨p, hpmem, hm⟩))
-  have hstep := T.openSubst_sound hs τ _ _ (show T.normTerm ((p.encodeMetas 0).substFresh σ) =
+  have hstep := T.freshSubstStable τ _ _ (show T.normTerm ((p.encodeMetas 0).substFresh σ) =
       T.normTerm t by rw [hpσ, hnorm, ht])
   rw [hself] at hstep
   exact hstep
@@ -111,7 +111,7 @@ theorem encode_rename (T : GTheory Sig) (hs : T.openSubst = true)
 /-- **Exactness.**  If every metavariable of `p` and `q` denotes a fresh name, distinct ones
 denote distinct names, and neither side mentions a concrete fresh name, then `p` and `q`
 denote equal terms modulo the theory only if the open comparison identifies them. -/
-theorem openEq_of_freshInjective (T : GTheory Sig) (hs : T.openSubst = true)
+theorem openEq_of_freshInjective (T : GTheory Sig)
     {p q : Sig.GTermPattern} (hp : p.freshCeil = 0) (hq : q.freshCeil = 0)
     (tv : Sig.TermValuation)
     (hfresh : ∀ m ∈ p.metas ++ q.metas, ∃ n, T.normTerm (tv m) = .fresh n)
@@ -119,7 +119,7 @@ theorem openEq_of_freshInjective (T : GTheory Sig) (hs : T.openSubst = true)
       T.normTerm (tv a) = T.normTerm (tv b) → a = b)
     (heq : T.normTerm (p.eval tv) = T.normTerm (q.eval tv)) : openEq T p q = true := by
   have hms : [p, q].flatMap (·.metas) = p.metas ++ q.metas := by simp
-  obtain ⟨τ, -, hτ⟩ := encode_rename T hs (ps := [p, q])
+  obtain ⟨τ, -, hτ⟩ := encode_rename T (ps := [p, q])
     (by intro r hr; simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl <;> assumption) tv
     (by rw [hms]; exact hfresh) (by rw [hms]; exact hinj)
@@ -224,7 +224,7 @@ theorem negEqs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
   · simp at hcuv
 
 /-- A sort condition's pattern that `openSortClash` accepts is not an atom. -/
-theorem openSortClash_sound (T : GTheory Sig) (hs : T.openSubst = true)
+theorem openSortClash_sound (T : GTheory Sig)
     (tv : Sig.TermValuation) {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) (n : Nat)
     {fresh : List TermMetaId} (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k)
@@ -246,7 +246,7 @@ theorem openSortClash_sound (T : GTheory Sig) (hs : T.openSubst = true)
       T.normTerm (tv a) = T.normTerm (tv b) → a = b := by
     rw [hms]
     exact fun a ha b hb => hinj a (List.mem_eraseDups.mpr ha) b (List.mem_eraseDups.mpr hb)
-  obtain ⟨τ, hτ, hren⟩ := encode_rename T hs (ps := [q])
+  obtain ⟨τ, hτ, hren⟩ := encode_rename T (ps := [q])
     (by intro r hr; simp only [List.mem_singleton] at hr; rw [hr]; exact hq0) tv hfr' hinj'
   have hres := resolveN_sound T tv hdefs n (condPattern c)
   intro hatom
@@ -256,7 +256,7 @@ theorem openSortClash_sound (T : GTheory Sig) (hs : T.openSubst = true)
   have hidem : T.normTerm (T.normTerm (q.eval tv)) = T.normTerm (q.eval tv) :=
     T.normTerm_idempotent _
   have henc := hren q (by simp) _ hidem
-  obtain ⟨hfr, hcn⟩ := T.openAtoms_sound hs
+  obtain ⟨hfr, hcn⟩ := T.atomsFixed
   rcases hatom with hatom | hatom
   · obtain ⟨k, hk⟩ : ∃ k, T.normTerm (q.eval tv) = .fresh k := by
       revert hatom
@@ -284,8 +284,7 @@ theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     (ctx : Ctx Sig) (hchk : atomDistinctClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  simp only [atomDistinctClash, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true] at hchk
-  obtain ⟨hs, hchk⟩ := hchk
+  simp only [atomDistinctClash, Bool.or_eq_true, List.any_eq_true] at hchk
   have hdefs := ctxDefs_sound registry henv
   have hneqs := negEqs_sound registry henv
   have hfr := freshMetasR_sound registry henv hdefs ((ctxDefs registry.theory ctx).length + 1)
@@ -299,13 +298,13 @@ theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     have hl := resolveN_sound registry.theory tv hdefs n ab.1
     have hr := resolveN_sound registry.theory tv hdefs n ab.2
     have hinj := pairwiseDistinct_sound registry.theory tv hdefs n hneqs _ hpw
-    have := openEq_of_freshInjective registry.theory hs hl0 hr0 tv
+    have := openEq_of_freshInjective registry.theory hl0 hr0 tv
       (fun m hm => hfr m (hall m hm))
       (fun a ha b hb => hinj a (List.mem_eraseDups.mpr ha) b (List.mem_eraseDups.mpr hb))
       (by rw [hl, hr]; exact hpair)
     rw [this] at hne
     exact Bool.noConfusion hne
-  · apply openSortClash_sound registry.theory hs tv hdefs n hfr hneqs hcl
+  · apply openSortClash_sound registry.theory tv hdefs n hfr hneqs hcl
     simp only [sortConds, List.mem_filterMap] at hc
     obtain ⟨d, hd, hdc⟩ := hc
     split at hdc

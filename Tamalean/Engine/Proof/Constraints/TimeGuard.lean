@@ -117,7 +117,7 @@ negative of the same action (modulo the theory, after substituting the definitio
 slot the context orders before the guard's bound. -/
 def timeGuardClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let guards := timeGuards ctx
-  !guards.isEmpty && registry.theory.openSubst &&
+  !guards.isEmpty &&
     let obs := obsActions ctx
     (guards.any fun g => obs.any fun o => sameHead o.1 g.1) &&
       let defs := ctxDefs registry.theory ctx

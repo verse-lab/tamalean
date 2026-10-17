@@ -42,9 +42,6 @@ private def neClause (p q : S.GTermPattern) : NNFFormula S :=
 
 private def ctxD (φ : NNFFormula S) : Ctx S := [.formula φ, .observed commitObs ⟨8⟩]
 
-/-- The checker substitutes into the theory's normal forms: equality modulo DH is decided. -/
-example : baseRegistry.theory.openSubst = true := by decide
-
 private def gxy : S.GTermPattern := ex (ex (cst "g") (mv 2)) (mv 3)
 private def gyx : S.GTermPattern := ex (ex (cst "g") (mv 3)) (mv 2)
 private def gxx : S.GTermPattern := ex (ex (cst "g") (mv 2)) (mv 2)

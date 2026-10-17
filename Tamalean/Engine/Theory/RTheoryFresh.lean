@@ -64,6 +64,7 @@ def DestructorRules.empty (TSig : GTermSignature) : DestructorRules TSig where
   rules := []
   rhs_var := by simp
   heads_nodup := List.Pairwise.nil
+  args_freshFree := by simp
 
 end NoUserEquations
 

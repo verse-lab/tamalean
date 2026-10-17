@@ -5,9 +5,9 @@ import Tamalean.Core.Proof.Constraints.Extending
 /-!
 # Rewriting a term of a context into its normal form: the proofs
 
-The soundness of `Reduction.normalize`, for every carrier that compares open terms, in the form
-that extends the valuation (`normalize_extends`); that a realized context has a realized case
-follows (`checkNormalizeReduction_sound`).
+The soundness of `Reduction.normalize`, for every carrier, in the form that extends the valuation
+(`normalize_extends`); that a realized context has a realized case follows
+(`checkNormalizeReduction_sound`).
 
 The reduction's comparison holds under every valuation (`openEq_sound`): `p` and `q` have one
 normal form, whatever their metavariables stand for.  So a pattern with `p` replaced by `q` keeps
@@ -295,8 +295,8 @@ theorem checkNormalizeReduction_cases {registry : GRuleRegistry Sig} {next : Sup
   split_ifs at hred with hc
   simp only [Option.some.injEq] at hred
   simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
-  obtain ⟨⟨hs, hq⟩, heq⟩ := hc
-  exact ⟨hred.symm, hq, fun tv => openEq_sound registry.theory hs heq tv⟩
+  obtain ⟨hq, heq⟩ := hc
+  exact ⟨hred.symm, hq, fun tv => openEq_sound registry.theory heq tv⟩
 
 /-- **The case of `normalize p q` says what the context says**: a valuation realizes it exactly
 when it realizes the context, with the same provider assignment. -/

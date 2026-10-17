@@ -178,22 +178,19 @@ structure GTheory (Sig : GProtocolSignature) where
     GTermPattern.clashNormalized normTerm
   clashTerm_sound : ∀ {p q}, clashTerm p q = true → ∀ tv tv',
       normTerm (p.eval tv) ≠ normTerm (q.eval tv')
-  /-- **The open-comparison gate.**  Whether two *open* terms may be compared by
+  /-- **The open-comparison law.**  Equality of normal forms survives putting terms back in
+  for fresh atoms (`Normalization.FreshSubstStable`), so two *open* terms may be compared by
   normalizing encodings in which each metavariable is a reserved fresh atom
-  (`Refutation.Checker.openEq`).  Sound exactly when equality of normal forms survives
-  putting terms back in for fresh atoms (`Normalization.FreshSubstStable`), which every
-  faithful carrier for fresh-free equations satisfies.  Defaults to off, which asks the
-  carrier for nothing. -/
-  openSubst : Bool := false
-  openSubst_sound : openSubst = true → Normalization.FreshSubstStable normTerm := by
-    intro h
-    simp at h
-  /-- Under the open-comparison gate normalization also fixes atoms, as every `norm`-built
-  carrier does, so an encoding atom stays an atom (`Refutation.Checker.openSortClash`). -/
-  openAtoms_sound : openSubst = true →
-      (∀ n, normTerm (.fresh n) = .fresh n) ∧ ∀ c, normTerm (.const c) = .const c := by
-    intro h
-    simp at h
+  (`Refutation.Checker.openEq`).  Every faithful carrier for fresh-free equations satisfies it
+  (`Normalization.IsNormalizingFor.freshSubstStable`), and Tamarin's equations never mention a
+  fresh name.  The default proves it for the identity normalizer. -/
+  freshSubstStable : Normalization.FreshSubstStable normTerm := by
+    exact Normalization.freshSubstStable_id
+  /-- Normalization fixes atoms, as every `norm`-built carrier does, so an encoding atom stays
+  an atom (`Refutation.Checker.openSortClash`).  The default proves it for the identity
+  normalizer. -/
+  atomsFixed : (∀ n, normTerm (.fresh n) = .fresh n) ∧ ∀ c, normTerm (.const c) = .const c := by
+    exact ⟨fun _ => rfl, fun _ => rfl⟩
   /-- **The alien-head law.**  The symbols foreign to the theory: normalization at a symbol
   that is not foreign yields a foreign-headed result only by exposing a subterm of a
   normalized argument (`NormOpaqueOccurs`).  With it, the checker can rule out that a theory
@@ -248,9 +245,6 @@ def free (Sig : GProtocolSignature) : GTheory Sig where
   clashTerm_sound := by
     intro p q h tv tv'
     exact GTermPattern.clash_sound h tv tv'
-  openSubst := true
-  openSubst_sound := fun _ => Normalization.freshSubstStable_id
-  openAtoms_sound := fun _ => ⟨fun _ => rfl, fun _ => rfl⟩
 
 /-- The theory satisfies the strong freshness law. -/
 def FreshSafe (T : GTheory Sig) : Prop := NormFuncNotFresh T.normTerm
