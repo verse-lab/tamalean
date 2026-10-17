@@ -145,11 +145,11 @@ class has no step has its origin where the criteria's data has no source table
 the generators of the eager moves on the leaf's expansion as the search does, and the search
 accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
 pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
-`Resolution.lean`); and so has a pending ordering, but one the checker reads otherwise than the
-search means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort condition the leaf does
-not meet is closed (`leafCloses_of_sort`): it is one the leaf records, since every node's side
-conditions are (`sort_of_firstFailure`), and the search's closers judge its term after the same
-definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move, under a
+`Resolution.lean`); and so has a pending ordering, which the search proposes under the pattern
+the checker reads as it means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort
+condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one the leaf records,
+since every node's side conditions are (`sort_of_firstFailure`), and the search's closers judge
+its term after the same definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move, under a
 structural carrier, where the leaf records no consumption of it under a pattern the search does not
 restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).  That an equation the leaf does not satisfy
 has a move, the decomposition of the smallest that fails, unless one is of a shape the search does
@@ -1601,18 +1601,16 @@ theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
   rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
   all_goals first | exact h | failure_of_other_condition h
 
-/-- **A pending ordering has a move**, but one the checker reads otherwise than the generator
-means it (`OrderMisread`): the check proposes the first of the orderings, or of the loggings
-they need, that the search proposes, on the leaf's expansion, and the search accepts every one
-of them (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`), where every rule that
+/-- **A pending ordering has a move**: the check proposes the first of the orderings, or of the
+loggings they need, that the search proposes, on the leaf's expansion, and the search accepts
+every one of them (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`), where every rule that
 concludes `KU` logs it and every rule that concludes `In` is `isend`. -/
 theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
     (hku : registry.kuLoggedB = true) (hin : registry.inOnlyFromSendB = true)
     (h : orderFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
-      some (.normalForm (.unordered m)))
-    (hmis : ∀ u i j, m = .kdBeforeKu u i j → ¬OrderMisread (readCtx l.ctx) u i j) :
+      some (.normalForm (.unordered m))) :
     HasMove registry refs D l := by
   unfold HasMove
   unfold orderFailure at h
@@ -1625,7 +1623,7 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     cases hmm
     rcases orElse_eq_some hm' with hm' | hm'
     · have hmem := List.mem_of_head? hm'
-      exact (accept_of_kdBeforeKuMoves hmem hmis).elim fun _ ha =>
+      exact (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
         acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inl hmem)) ha
     · have hmem := List.mem_of_head? hm'
       exact (accept_of_orderLogMoves hku hin hmem).elim fun _ ha =>
@@ -3110,20 +3108,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a pending ordering that the checker reads otherwise than the
-  search means it has a move**.  Every other pending ordering is proved to
-  (`hasMove_of_unordered`): the search proposes the same ordering (`kdBeforeKuMoves`,
-  `orderLogMoves`, among the eager moves) and accepts it, with progress.  The checker reads the
-  `KU` and a `KD` in a state as recorded before it reads a conclusion `KD` after the definitions
-  (`checkKdBeforeKuReduction`): where the leaf records, under the move's pattern, the `KU` at
-  `#j` and the `KD` in the state at `#i`, but the conclusion at `#i` under another pattern only
-  (`OrderMisread`), it adds the `KD` in the state at `#j`, which the leaf may have already, not
-  the order the move means.  No model is known where it fails.  Discharged by proposing the
-  ordering under the conclusion's pattern there, a change to the search. -/
-  unordered : ∀ l u i j, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l =
-      .ok (some (.normalForm (.unordered (.kdBeforeKu u i j)))) →
-    OrderMisread (readCtx l.ctx) u i j → HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move**.
   None answers it directly (no closer for a deconstruction chain from a message variable);
   where the variable's `KU` or `In` is in the leaf, `orderLogMoves`, `kdBeforeKu` and
@@ -3159,7 +3143,7 @@ derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
 (`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
 criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
 eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
-ordering the checker reads as the search means it (`hasMove_of_unordered`); a sort condition
+ordering (`hasMove_of_unordered`); a sort condition
 the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
 take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`);
 and an equation the leaf does not satisfy has one where the search answers every equation
@@ -3324,12 +3308,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact hasMove_of_unmerged S.criteria.kuUnique hkuLogged rfl
             (mergeFailure_of_firstFailure hff)
       | unordered r =>
-          by_cases hmis : ∃ u i j, r = .kdBeforeKu u i j ∧ OrderMisread (readCtx l.ctx) u i j
-          · obtain ⟨u, i, j, rfl, hmis⟩ := hmis
-            exact nf.unordered l u i j ho hf hmis
-          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-            exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
-              (orderFailure_of_firstFailure hff) fun u i j hr hm => hmis ⟨u, i, j, hr, hm⟩
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
+            (orderFailure_of_firstFailure hff)
       | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
   | assembly why => exact asm.blocked l why ho hf
 

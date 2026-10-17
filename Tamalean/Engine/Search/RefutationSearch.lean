@@ -1027,7 +1027,15 @@ The move is proposed at a slot whose step is known too, as Tamarin orders every 
 before every `KU` action of one message: a step there that is no `coerce` closes the branch, with
 two rules at one slot, and a `coerce` gets the ordering.  `t` is the pattern as recorded where
 the context has the `KU` and the `KD` under it, and what the definitions resolve it to
-otherwise. -/
+otherwise.
+
+**The checker reads the facts as recorded first** (`checkKdBeforeKuReduction`): a `KU u` at `#j`
+and a `KD u` in the state at `#i`, both under the move's pattern `u`, give it the `KD` in the
+state at `#j`, before it looks for a conclusion `KD` at `#i` after the definitions.  Where the
+move means the order after a conclusion that the context records at `#i` under another pattern
+only, it is proposed under that pattern (`misread`), so that the checker adds the order; and for
+a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
+`coerce` is what the move adds. -/
 def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ctx := readCtx ctx
@@ -1040,11 +1048,16 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   if kds.isEmpty then [] else
   -- those a step concludes: the ordering is for every term there
   let concluded := kds.filter fun (_, _, _, inState) => !inState
+  -- the checker, under the pattern `u`, would read a `KD` in the state at `#i` where the context
+  -- records the conclusion at `#i` under another pattern only
+  let misread := fun (u : Sig.GTermPattern) (i j : TimeMetaId) =>
+    ctx.contains (Constraint.observed (.KU u) j) && !ctx.contains (.conclusionAt (.KD u) i) &&
+      ctx.contains (.factInState (.KD u) i)
   v.logged.flatMap fun (r, t, j) =>
     if !nonTransparentHead registry D.transparent r then
-      concluded.filterMap fun (r', _, i, _) =>
+      concluded.filterMap fun (r', t', i, _) =>
         if r' != r || i == j || ctx.contains (Constraint.ltIdx i j) then none
-        else some (.kdBeforeKu r i j)
+        else some (.kdBeforeKu (if misread r i j then t' else r) i j)
     else
     let coerced := ctx.contains (.ruleAt (AttackerRules.coerce Sig) j)
     kds.filterMap fun (r', t', i, inState) =>
@@ -1054,9 +1067,9 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
         (if inState then kds.any fun (r'', _, i', st) => st && i' == j && r'' == r
           else ctx.contains (Constraint.ltIdx i j))
       if done then none
-      else if t' == t && nonTransparentHead registry D.transparent t then
-        some (.kdBeforeKu t i j)
-      else some (.kdBeforeKu r i j)
+      else
+        let u := if t' == t && nonTransparentHead registry D.transparent t then t else r
+        some (.kdBeforeKu (if !inState && coerced && misread u i j then t' else u) i j)
 
 /-- The reachable `In` at `#s` of a pattern that resolves to `r` is sent: the context observes
 `K` of a pattern that resolves to `r` at a slot it orders before `#s`, as `inLog` adds it. -/
