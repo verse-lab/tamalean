@@ -1523,13 +1523,18 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   faithful (`SolvedForm.OpenNamesFaithful`) a disequation (the check finds its sides not
   `equated`, and the valuation then gives them two values) and a negated action at a class with
   a node (the step there is the class's, whose actions the leaf observes, and the closer
-  `openContra` refutes an observation of the negated action's value), and the conjunctions,
-  disjunctions and existentials the check finds opened, at an instance that captures no
-  variable.  What is left:
+  `openContra` refutes an observation of the negated action's value), or at a class without one
+  where every rule that logs a `KU` or a `K` logs nothing else (`SolvedForm.attackerActionsAloneB`:
+  the check finds a `KU` or a `K` observed at the class, which the step there logs alone), and
+  the conjunctions, disjunctions and existentials the check finds opened, at an instance that
+  captures no variable.  What is left:
   * a disequation, and a negated action, where those names are not faithful: two variables get
     one name, or a public name is one the leaf or the rules mention;
-  * a negated action at a class without a node: the step at its time point logs the class's
-    actions, and left is what else it logs;
+  * a negated action at a class without a node, where a rule of the registry logs a `KU` or a
+    `K` together with another action: the step at the class's time point logs the class's
+    actions, and such a rule may log the negated action's value too.  A protocol rule logs no
+    `KU` and no `K` (`GProtocolRule.actionsProtocolOnly`) and the attacker's rules log one action
+    each, so only a registry with an attacker rule of its own has one;
   * the negated time equalities: the check finds the slots in two classes, and left is that the
     construction gives two classes two time points;
   * an ordering one slot of which has no time point: the construction checks only the slots of

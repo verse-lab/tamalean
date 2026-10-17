@@ -715,6 +715,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction' depends 
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -783,6 +791,11 @@ example : ModelScope registry refs D where
   lastResort := by decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+
+/-- MinimalPSK's rules that log a `KU` or a `K` log nothing else, so a negated action at a class
+without a node holds on the built trace where the construction's names are faithful
+(`SolvedForm.SolvedBuilt.evalT_notAction_stepless`). -/
+example : Refutation.SolvedForm.attackerActionsAloneB registry = true := by decide +kernel
 
 /-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
 patterns. -/
