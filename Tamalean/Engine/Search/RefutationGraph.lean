@@ -440,7 +440,8 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       ("", s!"the edges #{s.val}.{k} → #{t.val}.{l} and #{s'.val}.{k'} → #{t'.val}.{l'} are one \
         edge: one provider for a premise, one consumer for a linear conclusion")
   | .variants l r =>
-      ("", s!"split {pr.pat l} = {pr.pat r} on the variants of {pr.pat l}")
+      if l == r then ("", s!"split {pr.pat l} on the variants of its symbol, where it stands")
+      else ("", s!"split {pr.pat l} = {pr.pat r} on the variants of {pr.pat l}")
   | .irreducibleEq l r p q =>
       ("", s!"decompose {pr.pat l} = {pr.pat r} as the irreducible {pr.pat p} = {pr.pat q}")
   | .substitute x t =>

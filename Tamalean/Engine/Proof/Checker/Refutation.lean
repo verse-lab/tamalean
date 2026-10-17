@@ -287,10 +287,11 @@ inductive Reduction (Sig : GProtocolSignature) where
   equations of their arguments.  Sound on every trace. -/
   | solveAction (s : TimeMetaId) (A : GActionPattern Sig)
   /-- **The variants of an application**: the context's equation between `l` and `r`, in either
-  order, whose side `l` resolves to an application `f(args)` of a symbol with a table of variants
-  in the carrier (`GTheory.variants`), split on the table's cases: each instantiated at new
-  metavariables, with the equations of `args` with its argument patterns, its side equations, its
-  normal-form conditions (`Constraint.irreducible`), and the equation of its result with `r`.
+  order, or `r` is `l` itself (the application split where it stands), whose side `l` resolves
+  to an application `f(args)` of a symbol with a table of variants in the carrier
+  (`GTheory.variants`), split on the table's cases: each instantiated at new metavariables, with
+  the equations of `args` with its argument patterns, its side equations, its normal-form
+  conditions (`Constraint.irreducible`), and the equation of its result with `r`.
   Tamarin's variants with its normal-form condition N1 (`Theory/Tools/RuleVariants.hs`), as a case
   split of the equation.  The cases cover every solution by the table's law
   (`SymbolVariants.Cover`); the kernel never checks that a case is satisfiable.  Sound on every

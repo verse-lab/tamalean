@@ -328,6 +328,25 @@ theorem dco_of_mem_completionMoves {registry : GRuleRegistry Sig}
     · cases h
     · exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
+/-- The split before a `KU` is chased supplies no data of its own: it splits a term of the
+context on its variants where it stands (`variants t t`). -/
+theorem dco_of_kuSplit? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {t : Sig.GTermPattern} {r : Reduction Sig} (h : kuSplit? registry ctx memo t = some r) :
+    r.dataConstructorOnly = true := by
+  unfold kuSplit? at h
+  dsimp only at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals rfl
+
+/-- **No `KU` is split before its chase over a carrier without a table of variants**
+(`kuSplit?`): the split reads the table. -/
+theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
+    {ctx : Ctx Sig} {memo : Memo Sig} {t : Sig.GTermPattern} :
+    kuSplit? registry ctx memo t = none := by
+  unfold kuSplit?
+  simp [hv]
+
 theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
@@ -365,13 +384,18 @@ theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       cases F with
       | KU t =>
           dsimp only at h
-          cases ht : tableKuLog? registry D next ctx t s with
-          | none => rw [ht] at h; cases h; exact hraw _ _ _ hr
-          | some o =>
-              rw [ht] at h
-              cases o with
-              | none => cases h
-              | some r'' => cases h; exact hlog _ _ _ ht
+          cases hk : kuSplit? registry ctx memo t with
+          | some r₀ => rw [hk] at h; cases h; exact dco_of_kuSplit? hk
+          | none =>
+              rw [hk] at h
+              dsimp only at h
+              cases ht : tableKuLog? registry D next ctx t s with
+              | none => rw [ht] at h; cases h; exact hraw _ _ _ hr
+              | some o =>
+                  rw [ht] at h
+                  cases o with
+                  | none => cases h
+                  | some r'' => cases h; exact hlog _ _ _ ht
       | _ => cases h; exact hraw _ _ _ hr
 
 theorem dco_of_mem_deferredMoves {registry : GRuleRegistry Sig}
@@ -2032,11 +2056,13 @@ theorem eq_premiseMove_of_rawAttackerMove?_KU {registry : GRuleRegistry Sig}
     · cases h; rfl
 
 /-- **The search proposes the raw move of a tracked `KU` its gate leaves to the rules**, below
-`rawChaseBound`, without a source table. -/
+`rawChaseBound`, without a source table, over a carrier without a table of variants (where no
+split comes first: `kuSplit?_eq_none`). -/
 theorem mem_rawAttackerMoves_KU {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded : Bool} {u : Sig.GTermPattern} {s : TimeMetaId}
-    {r : Reduction Sig} (hF : (GFactPattern.KU u, s) ∈ openPremises registry ctx)
+    {r : Reduction Sig} (hv : registry.theory.variants = [])
+    (hF : (GFactPattern.KU u, s) ∈ openPremises registry ctx)
     (hbound : memo.rawChases < rawChaseBound) (htab : D.table = [])
     (hg : premiseGate registry refs D ctx memo (.KU u) next bounded = .noSource)
     (hr : rawAttackerMove? registry refs D ctx (.KU u) s = some r) :
@@ -2044,7 +2070,8 @@ theorem mem_rawAttackerMoves_KU {registry : GRuleRegistry Sig}
   unfold rawAttackerMoves
   refine List.mem_filterMap.mpr ⟨_, hF, ?_⟩
   have hnb : decide (rawChaseBound ≤ memo.rawChases) = false := by simp; omega
-  simp only [hnb, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr]
+  simp only [hnb, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr,
+    kuSplit?_eq_none hv]
   simp [tableKuLog?, htab]
 
 /-- **The search withholds the chase of the fact `F`** (a `KU` or an `In`) at the leaf `l`: the
@@ -2074,10 +2101,12 @@ def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 from a supply that bounds the leaf: its chase by its source refinement or its rules
 (`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no refinement
 engages for, by the rules (`rawAttackerMoves`); past the bounds deferred.  Each is accepted with
-progress. -/
+progress.  The carrier has no table of variants, as in the scope, so no split of the `KU` comes
+before its chase by the rules (`kuSplit?`). -/
 theorem acceptedMoves_ne_nil_of_fact {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    {F : GFactPattern Sig} (hFk : (∃ u, F = .KU u) ∨ ∃ u, F = .In u)
+    {F : GFactPattern Sig} (hv : registry.theory.variants = [])
+    (hFk : (∃ u, F = .KU u) ∨ ∃ u, F = .In u)
     (hb : l.next.Bounds l.ctx)
     (hcl : leafCloses registry l.ctx = false) (hw : ¬ FactWithheld registry refs D l F) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
@@ -2141,12 +2170,12 @@ theorem acceptedMoves_ne_nil_of_fact {registry : GRuleRegistry Sig}
       · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next true = .noSource := by
           rw [premiseGate_KU_In (.inl ⟨u, rfl, hsplit u rfl⟩) hc (fun _ => hcount), hr]; rfl
         exact acceptedMoves_ne_nil_of_raw
-          (mem_rawAttackerMoves_KU hs'' (by omega) htab hg hrv) hm
+          (mem_rawAttackerMoves_KU hv hs'' (by omega) htab hg hrv) hm
       · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next false = .noSource := by
           rw [premiseGate_KU_In (bounded := false) (.inl ⟨u, rfl, hsplit u rfl⟩) hc
             (fun h => nomatch h), hr]; rfl
         exact acceptedMoves_ne_nil_of_deferred
-          (.inr (.inr (mem_rawAttackerMoves_KU hs'' (by omega) htab hg hrv))) hm
+          (.inr (.inr (mem_rawAttackerMoves_KU hv hs'' (by omega) htab hg hrv))) hm
   · -- a last-resort schema
     obtain ⟨hr0, hworth0⟩ := hlast hl
     have hworth : lastResortWorth registry (readCtx l.ctx) F = true := by simpa using hworth0
@@ -2417,10 +2446,12 @@ def KOriginWithheld (D : CriteriaData Sig) (l : OpenLeaf Sig) (s : TimeMetaId) :
 /-- **A `KU` logged at a slot without a step has a move, unless the search withholds its origin**
 (`KUOriginWithheld`), from a supply that bounds the leaf: the fact it comes from (`kuFact`), its
 origin by the rules where the criteria forbid deconstructing it (`solveAction`), or, where the
-`KU` is in a state after the slot already, its chase. -/
+`KU` is in a state after the slot already, its chase (over a carrier without a table of
+variants: `acceptedMoves_ne_nil_of_fact`). -/
 theorem acceptedMoves_ne_nil_of_kuOrigin {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
+    {t : Sig.GTermPattern} {s : TimeMetaId} (hv : registry.theory.variants = [])
+    (hb : l.next.Bounds l.ctx)
     (hcl : leafCloses registry l.ctx = false)
     (hobs : Constraint.observed (.KU t) s ∈ readCtx l.ctx)
     (hw : ¬ KUOriginWithheld registry refs D l t s) :
@@ -2448,7 +2479,7 @@ theorem acceptedMoves_ne_nil_of_kuOrigin {registry : GRuleRegistry Sig}
   · obtain ⟨hfacts, hkc, hreach⟩ := hrest hkd
     by_cases hre : ∃ p, Constraint.factInState (.KU t) p ∈ readCtx l.ctx ∧
         Constraint.ltIdx s p ∈ readCtx l.ctx
-    · exact acceptedMoves_ne_nil_of_fact (.inl ⟨t, rfl⟩) hb hcl (hreach hre)
+    · exact acceptedMoves_ne_nil_of_fact hv (.inl ⟨t, rfl⟩) hb hcl (hreach hre)
     · have horig : originMove? (kuSettled registry D l.ctx) (readCtx l.ctx) l.memo (.KU t) s
           (.solveAction s (.KU t)) (kdForbidden D) (fun u j =>
             (tableSolveActionCases? registry D.table l.next l.ctx j (.KU u)).isSome) =
@@ -2525,17 +2556,19 @@ def KUWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
 /-- **A `KU` nothing explains has a move, unless the search withholds every move for it**
 (`KUWithheld`): the chase of the `KU`, or of the `In` it is needed for, that the leaf places in
 a state (`acceptedMoves_ne_nil_of_fact`), or the origin of the `KU` or the `K` it logs at a slot
-without a step (`acceptedMoves_ne_nil_of_kuOrigin`, `acceptedMoves_ne_nil_of_kOrigin`). -/
+without a step (`acceptedMoves_ne_nil_of_kuOrigin`, `acceptedMoves_ne_nil_of_kOrigin`), over a
+carrier without a table of variants, as in the scope. -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
-    {t : Sig.GTermPattern} {s : TimeMetaId} (hb : l.next.Bounds l.ctx)
+    {t : Sig.GTermPattern} {s : TimeMetaId} (hv : registry.theory.variants = [])
+    (hb : l.next.Bounds l.ctx)
     (hcl : leafCloses registry l.ctx = false) (hw : ¬ KUWithheld registry refs D l t s) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   simp only [KUWithheld, not_and_or, Classical.not_imp] at hw
   rcases hw with ⟨-, h⟩ | ⟨-, h⟩ | ⟨ho, h⟩ | ⟨ho, h⟩
-  · exact acceptedMoves_ne_nil_of_fact (.inl ⟨t, rfl⟩) hb hcl h
-  · exact acceptedMoves_ne_nil_of_fact (.inr ⟨t, rfl⟩) hb hcl h
-  · exact acceptedMoves_ne_nil_of_kuOrigin hb hcl ho h
+  · exact acceptedMoves_ne_nil_of_fact hv (.inl ⟨t, rfl⟩) hb hcl h
+  · exact acceptedMoves_ne_nil_of_fact hv (.inr ⟨t, rfl⟩) hb hcl h
+  · exact acceptedMoves_ne_nil_of_kuOrigin hv hb hcl ho h
   · exact acceptedMoves_ne_nil_of_kOrigin ho h
 
 end AttackerMoves

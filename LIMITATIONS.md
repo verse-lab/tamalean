@@ -163,6 +163,10 @@ checked reductions (`Engine/Proof/Constraints/Irreducible.lean`,
   normalized first, is a normal form);
 - the decomposition of an equation between two irreducible applications of
   one symbol into the equations of their arguments (`irreducibleEq`);
+- the same split of an application where it stands, with no equation
+  (`variants t t`): each case equates `t` with the variant's result, or marks it
+  irreducible. The search takes it for the term of a `KU` it chases by the rules
+  (§3.2);
 - the same split, taken to a term whose normal form a constraint asks for
   (`Engine/Proof/Checker/DefVariants.lean`), which each case replaces by that
   constraint on the variant's result: the definition of a metavariable
@@ -1324,6 +1328,23 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   a leaf that is not yet a trace: a search that succeeded before takes the moves it took, so no
   plan changes
   (`certifyStats` on the examples and tests, but for the models without sources: identical);
+- a `KU` whose term is an application of a symbol with a table of variants (Diffie-Hellman's
+  `exp`) is split on them first, where it stands (`variants t t`, `Search.kuSplit?`, §1.2):
+  every rule that concludes `KU` reads the head of the term, and `Y^~x`, with `Y` a message
+  the attacker sends, stands for every normal form of its instances, `DH-neutral` and
+  `'g'^~x` among them. The cases say what the term rewrites to, or mark it irreducible,
+  against which the cases of the rules whose conclusion never has its head close at once
+  (`irreducibleClash`). A term whose arguments' sorts leave it one case, its own (`'g'^~x`
+  with `~x` fresh, `oneCase`), is not split, nor is one a normal-form condition marks. The
+  secrecy of `Y^~x` in `dh_received_key.spthy` is false, and `certify` finds the attack, where
+  it stopped at `rawChaseBound` before, its first case, a `coerce`, followed through other
+  sessions' shares (`Test/Spthy/DHReceivedKey.lean`). No plan of the examples and tests
+  changes. A `KU` that a source refinement abstracts is chased as before, and no other reader
+  of a head splits first: the chain step's clash test, the tests on patterns of normal
+  deduction and the solved check read an unmarked application as possibly anything, as before.
+  The completeness statements (§6.1) are unchanged: their scope's carrier has no table of
+  variants, over which no `KU` is split (`AttackerMoves.kuSplit?_eq_none`), and the split
+  supplies no data of its own (`AttackerMoves.dco_of_kuSplit?`);
 - the chains of a context are goals ranked before every other chase, as in Tamarin: the
   receiving node's `Out` premise first (`solvePremise`, by an edge), then the chain's first
   link (`chainStep`). A chain whose start is a message variable after the definitions waits;

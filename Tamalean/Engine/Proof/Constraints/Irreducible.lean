@@ -13,8 +13,9 @@ search.  None of them knows a theory: what a symbol's variants are is the carrie
 
 * **The variants of an application** (`checkVariantsReduction`, the reduction `variants l r`).
   The equation between `l` and `r` of the context, whose side `l` resolves to `f(a₁, …, aₙ)`
-  with `f` in the carrier's table, splits into one case per variant of `f`.  A case
-  instantiates the variant's metavariables (`variantSubst`) and adds
+  with `f` in the carrier's table, splits into one case per variant of `f`; so does an
+  application where it stands, with `r` the application itself (`variants l l`), which needs no
+  equation.  A case instantiates the variant's metavariables (`variantSubst`) and adds
   - the equations `aᵢ = pᵢ` of the arguments with the variant's argument patterns;
   - the variant's side equations;
   - `irreducible p` for each of its normal-form patterns;
@@ -210,6 +211,23 @@ def variantPruned (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.G
       | some g => !mayBeHeaded T atoms g ap.1
       | none => false
 
+/-- **The table leaves the application `f(args)` one case, its own**: of the cases of `f`'s
+table, the arguments prune every one but one (`variantPruned`, with the metavariables `atoms`
+the context pins to atoms), which keeps the application (`keepsApplication`), with the arguments
+themselves for its argument patterns and no side equation.  Its split would add
+`irreducible (f(args))` and nothing else: what the sorts of its arguments say already.
+`'g'^~x`, with `~x` a fresh name. -/
+def oneCase (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Bool :=
+  match variantsOf T f args.length with
+  | none => false
+  | some V =>
+      match V.cases.filter fun c => !variantPruned T atoms args c with
+      | [c] =>
+          let θ := variantSubst T (metaCeil (args.flatMap (·.metas))) c.args args
+          keepsApplication f c && c.eqs.isEmpty && decide (c.args.map (·.subst θ) = args)
+      | _ => false
+
 /-- **The case of a variant**, for the equation of `side = f(args)` with `r` in `ctx`, with new
 metavariables from `k` on: the equations of the arguments with the variant's argument patterns
 (those that are not one pattern on both sides), its side equations, its normal-form patterns,
@@ -227,13 +245,14 @@ def variantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
     ctx
 
 /-- **The `variants l r` reduction**: the context's equation between `l` and `r`, in either
-order (split along argument-wise heads, `ctxEqPairs`), whose side `l` resolves to an application
-`f(args)` of a symbol with a table of variants in the carrier (`GTheory.variants`): one case per
-variant that is not pruned (`variantBranch`, `variantPruned`).  The new metavariables are from
-the context's supply, and above the resolved side's. -/
+order (split along argument-wise heads, `ctxEqPairs`), or `r` is `l` itself, the application
+split where it stands; whose side `l` resolves to an application `f(args)` of a symbol with a
+table of variants in the carrier (`GTheory.variants`): one case per variant that is not pruned
+(`variantBranch`, `variantPruned`).  The new metavariables are from the context's supply, and
+above the resolved side's. -/
 def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
-  if (ctxEqPairs registry.theory ctx).any
+  if decide (l = r) || (ctxEqPairs registry.theory ctx).any
       (fun e => decide (e = (l, r)) || decide (e = (r, l))) then
     let defs := ctxDefs registry.theory ctx
     let n := defs.length + 1
