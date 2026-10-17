@@ -152,9 +152,11 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   | notProposed (r : Reduction Sig)
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
-  /-- The search did not explore the case: below an attacker move by the rules or a chain it
-  leaves at most `rawLeafBound` open leaves; `next` is the move it would take. -/
-  | unexplored (next : Option (Reduction Sig))
+  /-- The search did not explore the case further: below an attacker move by the rules or a chain
+  it leaves `rawLeafBound` open leaves, past which `certify`'s search explores a case by the steps
+  that cost no fuel only (`free`), and `refute`'s outline leaves the case open; `next` is the move
+  it would take. -/
+  | unexplored (next : Option (Reduction Sig)) (free : Bool)
   /-- A leaf of a step tactic, whose path is not recorded, so that the solved check has no
   certificate for its steps, and at which no goal of the table is open or blocked. -/
   | unchecked
@@ -178,7 +180,7 @@ def DeadEnd.priority : DeadEnd Sig → Nat
   | .stuck | .unchecked | .unreplayed _ => 5
   | .withheld _ b => b.priority
   | .notProposed _ => 1
-  | .fuel _ | .unexplored _ => 0
+  | .fuel _ | .unexplored _ _ => 0
 
 /-- The first element of `xs` whose rank is highest. -/
 def firstBest (rank : α → Nat) : List α → Option α
@@ -451,7 +453,7 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
         else none
       match move with
       | some (r, _) =>
-          { deadEnd := if l.unexplored then .unexplored (some r) else .fuel (some r),
+          { deadEnd := if l.unexplored then .unexplored (some r) l.fuelOut else .fuel (some r),
             unsolved := some f }
       | none =>
           let goals := openGoals registry refs D l.ctx l.memo l.next
@@ -915,11 +917,16 @@ records no derivation", ["no trace can be built from this leaf, and it is no att
   | .withheld g (.openChain x) =>
       (s!"{g.render pr} waits at the message variable ?{x.val}: a chain from a variable is \
 unfolded once the variable has a value, as in Tamarin", notSolved)
-  | .unexplored next =>
+  | .unexplored next free =>
       let move := match next with
         | some r => s!"; the search's next move there: {moveText pr pr ctx r}"
         | none => ""
-      (s!"not explored: below an attacker move by the rules or a chain the search leaves at most \
+      if free then
+        (s!"not explored further: below an attacker move by the rules or a chain the search had \
+found {rawLeafBound} open leaves, past which it explores a case by the steps that cost no fuel \
+only{move}", ["continue by hand"] ++ notSolved)
+      else
+        (s!"not explored: below an attacker move by the rules or a chain the search leaves at most \
 {rawLeafBound} open leaves, and had found as many{move}", ["continue by hand"] ++ notSolved)
   | .fuel next =>
       let bound := match fuel with

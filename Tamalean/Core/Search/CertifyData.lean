@@ -351,23 +351,20 @@ theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
   | [] => simp [goGreedyCases] at hi
   | c :: cs =>
       rw [goGreedyCases] at hi
-      by_cases hb : budget = some 0
-      · subst hb
-        simp at hi
-      · have hb' : (budget == some 0) = false := by simpa using hb
-        simp only [hb', Bool.false_eq_true, ite_false] at hi
-        match i with
-        | 0 =>
-            simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
-            exact ⟨c, rfl, goGreedyBudget_kept registry refs D budget fuel c.1 c.2 memo hi⟩
-        | j + 1 =>
-            simp only [List.getElem?_cons_succ] at hi
-            obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry refs D _ fuel memo cs j p hi
-            exact ⟨c', by simpa using hc', hp⟩
+      dsimp only at hi
+      match i with
+      | 0 =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+          exact ⟨c, rfl,
+            goGreedyBudget_kept registry refs D budget (caseFuel budget fuel) c.1 c.2 memo hi⟩
+      | j + 1 =>
+          simp only [List.getElem?_cons_succ] at hi
+          obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry refs D _ fuel memo cs j p hi
+          exact ⟨c', by simpa using hc', hp⟩
 termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
   all_goals first
-    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ Nat.zero_lt_one))
+    | exact caseFuel_lex budget fuel _ _
     | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
 end
 

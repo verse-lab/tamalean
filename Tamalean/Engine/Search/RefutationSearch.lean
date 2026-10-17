@@ -3740,9 +3740,11 @@ structure PathStep (Sig : GProtocolSignature) where
   cases : Nat
 
 /-- A leaf the search could not close: no move is accepted there, or the fuel ran out
-(`fuelOut`), or it is a case the search did not explore (`unexplored`: below an attacker move by
-the rules or a chain, once `rawLeafBound` leaves were left open).  `next` is its supply, `memo`
-its path's bookkeeping, `path` the moves from the root to it. -/
+(`fuelOut`); `unexplored` where the search did not explore it further (below an attacker move by
+the rules or a chain, once `rawLeafBound` leaves were left open: `certify`'s search explores a
+later case by the steps that cost no fuel, and fails at the first that costs some, out of fuel;
+`refute`'s outline leaves the case itself open).  `next` is its supply, `memo` its path's
+bookkeeping, `path` the moves from the root to it. -/
 structure OpenLeaf (Sig : GProtocolSignature) where
   next : Supply
   ctx : Ctx Sig
@@ -4311,11 +4313,12 @@ def dropStep (registry : GRuleRegistry Sig)
       if planChecksR registry refs D next ctx sub then sub else .reduce r [sub]
   | p => p
 
-/-- The open leaves one subtree below an attacker move by the rules or a chain may leave
-(`goGreedyBudget`).  Such a subtree explores sessions a source would have summarized, and a search
-that fails in it fails with leaves in the hundreds as the fuel grows (on LAK06's reader agreement,
-over xor, 146 at fuel 10 and 322 at fuel 14, by the search alone).  A search that succeeds leaves
-none, so the budget changes no plan. -/
+/-- The open leaves one subtree below an attacker move by the rules or a chain may leave before
+the search explores its later cases by the steps that cost no fuel only (`goGreedyBudget`).  Such
+a subtree explores sessions a source would have summarized, and a search that fails in it fails
+with leaves in the hundreds as the fuel grows (on LAK06's reader agreement, over xor, 146 at fuel
+10 and 322 at fuel 14, by the search alone).  A search that succeeds leaves none, so the budget
+changes no plan. -/
 def rawLeafBound : Nat := 8
 
 /-- The move works on an attacker fact no source abstracts, by the rules or by a chain
@@ -4333,6 +4336,26 @@ def rawMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regist
       | _ => false
   | .chainStep _ _ _ _ => true
   | _ => false
+
+/-- **The fuel a case is explored with**, under the budget of open leaves `budget`
+(`goGreedyBudget`): the step's, and none once the budget is spent. -/
+def caseFuel (budget : Option Nat) (fuel : Nat) : Nat :=
+  if budget == some 0 then 0 else fuel
+
+/-- A case is explored with no more fuel than its step left. -/
+theorem caseFuel_le (budget : Option Nat) (fuel : Nat) : caseFuel budget fuel ≤ fuel := by
+  unfold caseFuel
+  split <;> omega
+
+/-- **A case goes down from its step's cases**, in the measure the search is a total function by:
+in its fuel, or with as much, in the last two components. -/
+theorem caseFuel_lex (budget : Option Nat) (fuel x n : Nat) :
+    Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
+      (caseFuel budget fuel, x, 0, 0) (fuel, x, 1, n) := by
+  rcases Nat.lt_or_ge (caseFuel budget fuel) fuel with h | h
+  · exact Prod.Lex.left _ _ h
+  · rw [show caseFuel budget fuel = fuel from Nat.le_antisymm (caseFuel_le budget fuel) h]
+    exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ Nat.zero_lt_one))
 
 /-- **What the search does at a leaf**, the context `ctx` with its supply `next` and its path's
 bookkeeping `memo`: it closes it at once, by a plan; it has no move there; or it takes a move,
@@ -4387,8 +4410,10 @@ goes to each case of the move with the case's supply, as the plan checker will.
 **A budget of open leaves.**  Below an attacker move by the rules or a chain (`rawMove`) the
 cases share a budget of `rawLeafBound` open leaves, which `budget` is (`none` outside such a
 subtree): they are explored in turn, each with what the earlier ones left of it; once it is
-spent, the later cases are not explored, and the subtree fails with the open leaves it found.
-Returns what is left of the budget.
+spent, the later cases are still explored, but by the steps that cost no fuel only
+(`goGreedyCases`): none is dropped, and each ends closed, at a leaf with no move, or at a leaf
+whose move costs fuel, which it fails with as out of fuel, marked as not explored
+(`OpenLeaf.unexplored`).  Returns what is left of the budget.
 
 The search is a total function: each step goes down in its fuel, and else in what is left of its
 run of steps that cost none (`Memo.step_lt`). -/
@@ -4403,7 +4428,10 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
       -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
       -- taken without any left too
       match h : fuelAfter (memo.freeStep registry ctx r) fuel with
-      | none => (.error [{ next, ctx, memo, fuelOut := true }], budget.map (· - 1))
+      | none =>
+          -- past the budget, a case is explored with no fuel: its move is one not explored
+          (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
+            budget.map (· - 1))
       | some fuel' =>
           -- below an attacker move by the rules or a chain, the cases share a budget of open
           -- leaves, unless they share one already
@@ -4417,21 +4445,20 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt h _ _ _ _
 
-/-- The cases of a step, each with its supply, in turn, under the budget of `goGreedyBudget`:
-none once it is spent. -/
+/-- The cases of a step, each with its supply, in turn, under the budget of `goGreedyBudget`: once
+it is spent, with no fuel (`caseFuel`), so that a case is explored by the steps that cost none. -/
 def goGreedyCases (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (memo : Memo Sig) :
     List (Supply × Ctx Sig) → List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat
   | [] => ([], budget)
   | c :: cs =>
-      if budget == some 0 then ([], budget) else
-      let res := goGreedyBudget registry refs D budget fuel c.1 c.2 memo
+      let res := goGreedyBudget registry refs D budget (caseFuel budget fuel) c.1 c.2 memo
       let rest := goGreedyCases registry refs D res.2 fuel memo cs
       (res.1 :: rest.1, rest.2)
 termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
-  · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.left _ _ Nat.zero_lt_one))
+  · exact caseFuel_lex budget fuel _ _
   · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
 end
 

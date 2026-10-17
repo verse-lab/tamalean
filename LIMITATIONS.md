@@ -1407,13 +1407,17 @@ the fuel ends a path that keeps taking such moves:
   since the tests on patterns cannot tell what `?X` is, comes only in the last tier, and so does
   that of a chain through `d_xor`, for which the criterion is not proved; the fuel ends such a
   chain;
-- `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
-  explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
-  failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
-  source declines the attacker's knowledge of a hash, had 146 open leaves at fuel 10 and 322 at
-  fuel 14 (search alone, 9 s and 50 s), and the default fuel did not end within the hour; with
-  it, 8 leaves in 2 s. A search that succeeds has no open leaf, so the budget changes no plan,
-  and an attack found below such a move is found among those leaves only.
+- `rawLeafBound` (8): open leaves below the first such move of a path, past which `certify`'s
+  search explores a later case by the steps that cost no fuel only (`goGreedyBudget`): no case
+  is dropped, and each ends closed, at a leaf with no move, or at a leaf whose move costs fuel,
+  which it fails with as not explored further (out of fuel); `refute` leaves such a case open,
+  unexplored. Without the budget a failing search grew with the fuel like a power of two:
+  LAK06's reader agreement, whose xor source declines the attacker's knowledge of a hash, had
+  146 open leaves at fuel 10 and 322 at fuel 14 (search alone, 9 s and 50 s), and the default
+  fuel did not end within the hour; with it, 33 leaves in 2 s. A search that succeeds has no open
+  leaf, so the budget changes no plan. It is the one bound left that is no deferral: deferring
+  the later cases' steps that cost fuel to after the rest of the search, with the fuel as the
+  only limit, is exploring every case, as without the budget.
 
 The pinned reports of failing searches over raw sources changed with this
 (`Test/Search/DeadEnds.lean`, `Test/Search/DeadEndsXor.lean`, `Test/Spthy/MinimalSpthy.lean`).
@@ -2746,9 +2750,11 @@ the kernel take. `certifyData` only produces data: nothing is assumed of
 tactic's rebuilding of the data as literal terms is not verified either: a
 wrong term is one the kernel refuses, never a theorem.
 Below an attacker move by the rules or a chain, the search explores a
-step's cases while their open leaves stay within `rawLeafBound`; so with
-more fuel a search that ran out of fuel may explore fewer of them, and the
-leaves it fails with do not grow monotonically with the fuel. Under a
+step's cases with fuel while their open leaves stay within `rawLeafBound`, and
+the later ones by the steps that cost no fuel only, each failing as out of fuel
+where it needs one that costs some; so with more fuel a search that ran out of
+fuel may explore fewer of them with fuel, and the leaves it fails with do not
+grow monotonically with the fuel. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 

@@ -29,14 +29,16 @@ nonce.  A leaf that sorts such a sum fresh, of two summands or of three with a h
 closed: no instance of it is a name (`Search.groupConflict`, by the degrees of the group of xor).
 The search goes on chasing the readers' states, past the chase bound on the reader's state
 `Reader` and the raw-chase bound on the attacker's knowledge of a sum, which defer those chases to
-its last tier, and every leaf it leaves runs out of fuel.  Below an attacker move by the rules
-the search leaves at most `rawLeafBound` open leaves (`goGreedyBudget`), here eight. -/
+its last tier, and the first eight leaves it leaves run out of fuel.  Below an attacker move by
+the rules, past `rawLeafBound` open leaves (`goGreedyBudget`), here eight, the search explores a
+later case by the steps that cost no fuel only: it fails at 25 more, most of them not explored
+further, and one stuck at a sum sorted fresh with a variable among its summands, which no closer
+and no move decides; that one, stuck, is the report's. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#58, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
-  raise it (`certify 52`) or continue by hand
-  the leaf is not solved: supplies: no step supplies Reader(~?17) at #54
-attack extraction: no trace could be built from this leaf: Reader(~17), needed at #54, is not in the state: no step of the leaf supplies it (and none of the other 7 open leaves gives one)
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))) is no fresh name, and the leaf sorts it fresh)
+  outside the scope the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
+attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(~4, ~8), ~12), h(xor(xor(~1, ~2), ~3)))) at #49: KU(~1) is not explained: no source case of the leaf derives it (and none of the other 32 open leaves gives one)
 path from the goal (38 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0
   2. substitute pair(~?1, pair(~?2, ?3)) for ?0, which the context defines so
@@ -71,11 +73,11 @@ path from the goal (38 steps):
   31. solve xor(~?12, xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) = xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3))) for ?15: ?15 = xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))
   32. substitute xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))) for ?15, which the context defines so
   33. `chase Reader 1` — case-split the sources of Reader(~?13) → setup at #50
-  34. `chase KU 1` — case-split the sources of KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) → case 1 of 7: coerce at #52
-  35. KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) logged at #49 and #52: one step, #49 = #52 → #49 = #52
-  36. `chase KD 1` — case-split the sources of KD(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) → irecv at #53
-  37. `chase Out 1` — case-split the sources of Out(~?16) → case 1 of 3: initiatereader at #54
-  38. the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #58
+  34. `chase KU 1` — case-split the sources of KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) → case 4 of 7: ku_xor at #52
+  35. solve xor(?16, xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))) = xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))) for ?17: ?17 = xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))
+  36. substitute xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))) for ?17, which the context defines so
+  37. `chase KU 2` — case-split the sources of KU(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))) → case 3 of 7: gen_fresh at #56
+  38. KU(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))) logged at #55 and #56: one step, #55 = #56 → #55 = #56
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #6  KU(?3)
@@ -101,14 +103,16 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #45  fr
     actions:  FreshBuiltin(~?12)
     ⤷ before #42  [Fr(~?12)]
+■ #49  KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #46  [KD(~?12) ?, KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #51  fr
     actions:  FreshBuiltin(~?13)
     ⤷ before #50  [Fr(~?13)]
+■ #53  KU(?16)
+    ⤷ before #52  [KU(?16) ?, KU(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #57  fr
-    actions:  FreshBuiltin(~?16)
-    ⤷ before #54  [Fr(~?16)]
-■ #61  KU(?19)
-    ⤷ before #58  [KD(~?16) ?, KU(?19)]
+    actions:  FreshBuiltin(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #55  [Fr(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))))]
 ■ #12  setup
     consumes: Fr(~?1)
     actions:  OnlyOnce($setup), Create(~?1)
@@ -125,10 +129,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Fr(~?13)
     actions:  OnlyOnce($setup), Create(~?13)
     ⤷ before #42  [Reader(~?13)]
-■ #54  initiatereader
-    consumes: Reader(~?17), Fr(~?16)
-    actions:  OnlyOnce($initiareader)
-    ⤷ before #53  [Out(~?16)]
+■ #55 = #56  gen_fresh
+    consumes: Fr(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))))
+    actions:  KU(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))))
+    ⤷ before #52  [KU(?16) ?, KU(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #8  initiatereader
     consumes: Reader(~?1), Fr(~?2)
     actions:  OnlyOnce($initiareader)
@@ -145,10 +149,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Reader(~?13), Fr(~?12)
     actions:  OnlyOnce($initiareader)
     ⤷ before #41  [Out(~?12)]
-■ #53  irecv
-    consumes: Out(~?16)
-    ⤷ before #58  [KD(~?16) ?]
-    ⤷ before #49  [KD(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) ?]
+■ #52  ku_xor
+    consumes: KU(?16), KU(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))))
+    actions:  KU(xor(?16, xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))))
+    ⤷ before #46  [KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #17  irecv
     consumes: Out(~?4)
     ⤷ before #22  [KD(~?4)]
@@ -159,15 +163,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #25  [KD(xor(~?4, h(xor(xor(~?1, ~?2), ?3)))) ?]
 ■ #41  irecv
     consumes: Out(~?12)
-    ⤷ before #46  [KD(~?12)]
+    ⤷ before #46  [KD(~?12) ?]
     ⤷ before #37  [KD(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) ?]
-■ #58  d_xor_0
-    consumes: KD(~?16), KU(?19)
-    ⤷ before #49  [KD(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) ?]
-■ #49 = #52  coerce
-    consumes: KD(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))
-    actions:  KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))
-    ⤷ before #46  [KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))]
 ■ #46  d_xor_0
     consumes: KD(~?12), KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3))))
     ⤷ before #37  [KD(xor(xor(~?4, ~?8), h(xor(xor(~?1, ~?2), ?3)))) ?]
@@ -201,8 +198,9 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #0  acceptreader
     consumes: ReaderState1(~?1, ~?2), In(pair(?3, h(xor(xor(~?2, ?3), ~?1))))
     actions:  Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))), Running(pair($T, pair($R, pair(~?1, pair(~?2, ?3)))))
-constraints: (#58, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#46, 0) ~~> (#40, 0); (#41, 0) ~~> (#40, 0); (#34, 0) ~~> (#28, 0); (#29, 0) ~~> (#28, 0); (#22, 0) ~~> (#16, 0); (#17, 0) ~~> (#16, 0); (∀#15. (#7 ≮ #15 ∨ #15 ≮ #14)); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) @ #1)
-7 other open leaves, in the search's order:
+constraints: isFresh(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3)))); (#46, 0) ~~> (#40, 0); (#41, 0) ~~> (#40, 0); (#34, 0) ~~> (#28, 0); (#29, 0) ~~> (#28, 0); (#22, 0) ~~> (#16, 0); (#17, 0) ~~> (#16, 0); (∀#15. (#7 ≮ #15 ∨ #15 ≮ #14)); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) @ #1)
+32 other open leaves, in the search's order:
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#58, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#61, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#61, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#61, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
@@ -210,6 +208,11 @@ constraints: (#58, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#46, 0) ~~> (#40, 0)
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#57, 0) ~~> (#56, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#57, 0) ~~> (#56, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#57, 0) ~~> (#56, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 1` — case-split the sources of KU(xor(xor(xor(xor(~?4, ~?8), ~?12), $?17), h(xor(xor(~?1, ~?2), ?3))))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 2` — case-split the sources of KU(xor(xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), ?18), h(xor(xor(~?1, ~?2), ?3))))
+  - the leaf is not solved, and the search does not propose the move the checker accepts for the condition it fails: `chase KU 1` — case-split the sources of KU(xor(xor(xor(~?4, ~?8), ~?12), h(xor(xor(~?1, ~?2), ?3)))) at #52
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 2` — case-split the sources of KU(xor(xor(xor(xor(~?4, ~?8), ~?12), h(?18)), h(xor(xor(~?1, ~?2), ?3))))
+  … and 20 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

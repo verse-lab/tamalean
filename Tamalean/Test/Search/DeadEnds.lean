@@ -27,8 +27,10 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   attacker's knowledge of a sum of their parts to its last tier, and takes it there.  The leaf
   reported equates `zero()` with a sum of names and pairs that no move solves: the search is
   stuck there, outside the scope its solved check is designed for (an equation between sums with
-  no variable among the summands).  The other leaves ran out of fuel.  With the model's sources
-  `certify` finds the attack (`Tamalean/Test/Attacker/XorGap.lean`);
+  no variable among the summands).  The first seven others ran out of fuel; past `rawLeafBound`
+  open leaves the search explores a case by the steps that cost no fuel only, and the others end
+  there.  With the model's sources `certify` finds the attack
+  (`Tamalean/Test/Attacker/XorGap.lean`);
 * **a solved leaf** — nonce secrecy without the compromise escape is false; every leaf the
   search leaves open passes the solved check.  In the one reported, an initiator sends its nonce
   under the key, the responder takes it, and the attacker has the key revealed and decrypts the
@@ -55,7 +57,7 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   the one before: `('g'^~x)^?y`, `(('g'^~x)^?y)^?z`, ….  After three steps of the theory's
   deconstruction rules the search defers a chain's next step to its last tier
   (`Search.chainDepthBound`, which counts no projection), and takes it there: every leaf runs out
-  of fuel.  The model's rule multiplies outside an exponent, so no criterion that rests on
+  of fuel, the ones past `rawLeafBound` open leaves with none.  The model's rule multiplies outside an exponent, so no criterion that rests on
   Tamarin's multiplication restriction closes such a chain.
 
 Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
@@ -93,7 +95,7 @@ local instance (priority := high) : DefaultSources XorPairGap.registry := ⟨[]�
 /--
 error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: the equation zero() = xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) does not hold once the leaf's definitions are substituted: zero() ≠ xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
   outside the scope the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
-attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) at #56: KU(~0) is not explained: no source case of the leaf derives it (and none of the other 7 open leaves gives one)
+attack extraction: no trace could be built from this leaf: KU(xor(xor(xor(xor(xor(xor(xor(xor(~0, ~7), ~13), ~19), ~25), pair(~5, ~6)), pair(~11, ~12)), pair(~17, ~18)), pair(~23, ~24))) at #56: KU(~0) is not explained: no source case of the leaf derives it (and none of the other 34 open leaves gives one)
 path from the goal (53 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2
@@ -276,7 +278,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(~?0)
     actions:  K(~?0)
 constraints: zero() = xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)); (#53, 0) ~~> (#45, 0); (#46, 0) ~~> (#45, 0); (#41, 0) ~~> (#33, 0); (#34, 0) ~~> (#33, 0); (#29, 0) ~~> (#21, 0); (#22, 0) ~~> (#21, 0); (#17, 0) ~~> (#9, 0); (#10, 0) ~~> (#9, 0); (∃#1. K(~?0) @ #1)
-7 other open leaves, in the search's order:
+34 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#58, 0) ~~> (#57, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#58, 0) ~~> (#57, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?19
@@ -284,6 +286,12 @@ constraints: zero() = xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19
   - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?30)
   - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
   - out of fuel: this path used up its fuel; the search's next move there: `chase KU 2` — case-split the sources of KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ?28), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no fresh name, and the leaf sorts it fresh)
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 2` — case-split the sources of KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ?28), ?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - the leaf is not solved, and the search does not propose the move the checker accepts for the condition it fails: `chase KU 1` — case-split the sources of KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))) at #57
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 3` — case-split the sources of KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(?30, ?31)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 1` — case-split the sources of KU(xor(xor(~?25, pair(~?23, ~?24)), pair(?28, ?29)))
+  … and 22 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
@@ -546,7 +554,7 @@ steps, and not the projection before them) the search defers a chain's next step
 tier, and takes it there: in the report's leaf the chain takes the first projection of the
 exponentiation (`kd_fst` at `#26`), whose variants leave a case in which the search substitutes
 and decomposes one equation in turn until its fuel runs out.  Every other leaf runs out of fuel
-too.
+too: past eight open leaves the search explores a case by the steps that cost no fuel only.
 
 The pair's second component is a product of two exponents, outside an exponent, so `Share` fails
 the multiplication restriction (`DHGroup.multRestrictedB`): a criterion that rests on the
@@ -562,7 +570,7 @@ tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: substitute inv(?11) for ?15, which the context defines so
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: equations and sorts: the equation ?16 = pair(?12, ?13) does not hold once the leaf's definitions are substituted: exp(exp($g, ~?4), ?7) ≠ pair(?12, ?13)
-attack extraction: no trace could be built from this leaf: the step at #26 (kd_fst): KD(pair(~12, ~13)) is not explained: no source case of the leaf derives it (and none of the other 7 open leaves gives one)
+attack extraction: no trace could be built from this leaf: the step at #26 (kd_fst): KD(pair(~12, ~13)) is not explained: no source case of the leaf derives it (and none of the other 30 open leaves gives one)
 path from the goal (45 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin K` — the step that emitted K(~?0) → isend at #2
@@ -667,7 +675,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(~?0)
     actions:  K(~?0)
 constraints: exp(exp($g, ~?4), ?7) = pair(?12, ?13); irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)); exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?12, ?13), inv(?11)); irreducible exp(pair(?12, ?13), inv(?11)); pair(?12, ?13) = exp(exp(exp(exp($g, ~?4), ?7), inv(?11)), ?11); (#26, 0) ~~> (#7, 0); (#22, 0) ~~> (#7, 0); (#18, 0) ~~> (#7, 0); (#14, 0) ~~> (#7, 0); (#13, 0) ~~> (#7, 0); (#8, 0) ~~> (#7, 0); (∃#1. K(~?0) @ #1)
-7 other open leaves, in the search's order:
+30 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: substitute inv(?11) for ?15, which the context defines so
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11))
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13))
@@ -675,6 +683,12 @@ constraints: exp(exp($g, ~?4), ?7) = pair(?12, ?13); irreducible exp(exp(exp($g,
   - out of fuel: this path used up its fuel; the search's next move there: substitute exp(exp(exp($g, ~?4), ?7), ?9) for ?18, which the context defines so
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?11)) = exp(pair(?14, ?15), inv(?11))
   - out of fuel: this path used up its fuel; the search's next move there: decompose exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(exp(exp($g, ~?4), ?7), inv(?13)) = exp(pair(?14, ?15), inv(?13))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: decompose exp(?18, mult(?19, ?11)) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(?18, mult(?19, ?11)) = exp(pair(?14, ?15), inv(?13))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: decompose exp(exp(exp(exp($g, ~?4), ?7), ?9), ?11) = exp(pair(?14, ?15), inv(?13)) as the irreducible exp(exp(exp(exp($g, ~?4), ?7), ?9), ?11) = exp(pair(?14, ?15), inv(?13))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
+  … and 18 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
