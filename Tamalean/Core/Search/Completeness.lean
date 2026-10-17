@@ -7,6 +7,7 @@ import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
+import Tamalean.Core.Search.Invariant.ChainStarts
 import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.Invariant.Unified
 import Tamalean.Core.Search.Driver
@@ -84,10 +85,11 @@ its own, proved by induction over `Reached`, one lemma per checker, from the sco
 every node's side conditions recorded (`Reached.sidesRecorded`), every universal one the check
 decides (`Reached.guardedUniversals`), every edge between facts, and every node's action and its
 observation at the node's slot, that every solution of the equations makes one
-(`Reached.edgesUnified`, `Reached.actionsUnified`).  The last two are stated over the solutions
-of the equations, not after the context's definitions, which change as the context grows; at a
-solved leaf they give the forms the construction reads (`SolvedForm.edgesJoin_of_edgesUnified`,
-`SolvedForm.actionsObserved_of_actionsUnified`).  Every conjunct is proved: the invariant holds
+(`Reached.edgesUnified`, `Reached.actionsUnified`), and every chain from a step of `irecv` or of
+a deconstruction rule (`Reached.chainStarts`).  The edges and the actions are stated over the
+solutions of the equations, not after the context's definitions, which change as the context
+grows; at a solved leaf they give the forms the construction reads
+(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).  Every conjunct is proved: the invariant holds
 at every context the checker reaches (`Reached.invariant`).  The source table's leaves are such
 contexts, reached from the entries' goals (`TableScope.reached`), so the invariant holds there
 too, which a case of the table renames into the using context.
@@ -128,7 +130,12 @@ sorts, classes and instances, the steps' instances and observed actions relate t
 patterns to that step's values.  That the realization's providers are a provider assignment of
 the trace, which names every edge's provider, where some assignment names the providers of the
 leaf's edges (`BuiltFromSolved.providers`, from `ProvidersSound.lean`): the greedy choice the
-construction makes after the edges keeps an assignment it can be completed to.  That the realization check
+construction makes after the edges keeps an assignment it can be completed to.  That a chain
+that was unfolded holds where the edges do (`BuiltFromSolved.holdsB_chain`): every chain of a
+context the checker reaches starts at a step of `irecv` or of a deconstruction rule
+(`Reached.chainStarts`, in `Invariant/ChainStarts.lean`), so the edge of an unfolding goes into
+the `KD` premise of a deconstruction step (`BuiltFromSolved.deconKdAt?_of_unfolding`), and the
+chain holds along its unfoldings.  That the realization check
 finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolved.formulas`):
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
@@ -319,8 +326,9 @@ A later theory adds conjuncts, or relaxes the guard of a conditional one. -/
 check rests on.  With it, a leaf records every step as a node of a rule of the registry, with
 the node's instance, observes every action a step logs at its slot, and records every side
 condition, so the check does not test those; its universals are those the check decides; its
-patterns are normal forms; its edges join facts that every solution of its equations makes one.
-The last two of those are stated over every solution of the equations (`Unifies`), and not after
+patterns are normal forms; its edges join facts that every solution of its equations makes one;
+its chains start at steps of `irecv` or of a deconstruction rule.  The edges and the actions are
+stated over every solution of the equations (`Unifies`), and not after
 the context's definitions, which change as the context grows: at a leaf that passes the check's
 condition on equations they give that edges join and actions are observed after the definitions,
 as the construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
@@ -334,6 +342,7 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   guardedUniversals : GuardedUniversals ctx
   edgesUnified : EdgesUnified ctx
   noNormalForm : registry.theory.variants = [] → NoNormalFormCondition ctx
+  chainStarts : ChainStarts ctx
 
 /-! ## The scope -/
 
@@ -592,6 +601,16 @@ theorem TableScope.unified (ht : TableScope registry table)
   exact hr.unified hT hv hg (unifiedIn_of_formulasOnlyB (ht.goal_formulasOnlyB he))
     (by rw [hD]; exact fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
 
+/-- Every chain of a leaf of a table of the scope starts at a step of `irecv` or of a
+deconstruction rule, and the goals have no constraint but formulas (`Reached.chainStarts`). -/
+theorem TableScope.chainStarts (ht : TableScope registry table)
+    (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
+    TableChainStarts table := fun e he => by
+  refine ⟨ht.goal_formulasOnlyB he, fun leaf hl => ?_⟩
+  obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
+  exact hr.chainStarts hv hg (chainStarts_of_formulasOnlyB (ht.goal_formulasOnlyB he))
+    (by rw [hD]; exact fun _ h => nomatch h)
+
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry [] :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
@@ -694,8 +713,8 @@ structure Scope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
 `Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
 `Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
-`Reached.actionsUnified`), with the source table's leaves keeping it because they are contexts
-the checker reaches from their goals (`TableScope.reached`). -/
+`Reached.actionsUnified`, `Reached.chainStarts`), with the source table's leaves keeping it
+because they are contexts the checker reaches from their goals (`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (S : AnyCriteriaScope registry refs D ctx₀)
@@ -721,7 +740,10 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
       (unifiedIn_of_formulasOnlyB S.seed.formulas)
       (M.table.unified M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
     noNormalForm := h.noNormalForm (noIrreducible_of_formulasOnlyB S.seed.formulas)
-      (M.table.noNormalForm M.theory.2.1) }
+      (M.table.noNormalForm M.theory.2.1)
+    chainStarts := h.chainStarts M.theory.2.1 M.theory.2.2
+      (chainStarts_of_formulasOnlyB S.seed.formulas)
+      (M.table.chainStarts M.theory.2.1 M.theory.2.2) }
 
 /-- **Every formula of a context the checker reaches is one the evaluators decide**, on a model
 and a seed of the scope, whatever the criteria (`Reached.decidedFormulas`): the seed's
@@ -1190,8 +1212,9 @@ only where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: 
 records a time point only where it keeps the context's orderings).  So what is left of it is that
 the leaf's edges name an assignment's providers (`edgeProviders`), that the formulas other than
 equations hold (`formulasHold`: the equations are proved, `BuiltFromSolved.holdsB_equation`), and
-the chains that have not ended (`chainsOpen`: one that has holds with its edge,
-`BuiltFromSolved.holdsB_chain_of_edge`).  Each is a gap, to be proved and removed. -/
+the chains that were neither ended nor unfolded (`chainsWaiting`: one that has ended holds with its
+edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was unfolded along the unfoldings,
+`BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **the leaf's edges name the providers of a provider assignment of
@@ -1234,21 +1257,22 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∀ ψ, Constraint.formula ψ ∈ l.ctx → placesAtSlots (.formula ψ) = false →
       (∀ a b, ψ ≠ .atom true (.mEq a b)) →
         ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
-  /-- TODO (completeness gap): **the built trace realizes the leaf's chains that have not
-  ended** under the realization: a path of deconstruction steps from the chain's start to its
-  end (`pathB`).  A chain that has ended, the leaf having the edge from its start to its end,
-  holds where the edges do (proved: `BuiltFromSolved.holdsB_chain_of_edge`).  The solved check's
-  condition on chains settles two more (`SolvedForm.chainSettled`): a chain that was unfolded,
-  an edge from its start into a step and the chain from that step on, which holds where that
-  edge goes into the `KD` premise of a step of a deconstruction rule (the one `deconKdAt?`
-  reads), as `chainStep` adds it, and the rest of the chain holds, an invariant of reached
-  contexts not proved yet; and a chain that starts at a message variable it waits at, which the
+  /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
+  ended nor unfolded** under the realization: a path of deconstruction steps from the chain's
+  start to its end (`pathB`).  The others hold where the edges do (proved): a chain that has
+  ended, the leaf having the edge from its start to its end
+  (`BuiltFromSolved.holdsB_chain_of_edge`), and a chain that was unfolded, an edge from its
+  start into a step and the chain from that step on (`BuiltFromSolved.holdsB_chain`: every chain
+  starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge goes
+  into the `KD` premise of a deconstruction step, the one `deconKdAt?` reads, and the induction
+  goes along the unfoldings).  On a solved leaf the chains left start at a message variable they
+  wait at (the solved check's condition on chains, `SolvedForm.chainSettled`), which the
   construction derives by the source cases' derivations, not along the chain, and which the
-  trace need not follow.  No model is known where it fails.  Discharged by that invariant and
-  an induction along the unfoldings, and, for a chain that waits, a proof that the derivations
-  follow it, or a realization of a chain that does not read the trace's path. -/
-  chainsOpen : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → Constraint.edge s k t i ∉ l.ctx →
+  trace need not follow.  No model is known where it fails.  Discharged by a proof that the
+  derivations follow such a chain, or a realization of a chain that does not read the trace's
+  path. -/
+  chainsWaiting : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
+    ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → chainUnfolded l.ctx s k t i = false →
       (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true
 
 /-- **The gap between a trace that realizes a solved leaf and an attack**: the witness
@@ -1311,11 +1335,333 @@ theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
   simp only [Constraint.holdsB] at h ⊢
   simp only [pathB, h, Bool.true_or]
 
+/-! ## A chain that was unfolded -/
+
+section Paths
+
+variable {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+  {π : Nat → Nat → Option (Nat × Nat)} {i k : Nat}
+
+/-- A chain found walking back `n` links is found walking back `n + 1`. -/
+theorem pathB_succ : ∀ (n j l : Nat), pathB registry w π i k n j l = true →
+    pathB registry w π i k (n + 1) j l = true
+  | 0, _, _, h => by simp [pathB] at h
+  | n + 1, j, l, h => by
+      rw [pathB] at h ⊢
+      simp only [Bool.or_eq_true] at h ⊢
+      refine h.imp id fun h => ?_
+      cases hp : π j l with
+      | none => simp [hp] at h
+      | some p =>
+          obtain ⟨d, c⟩ := p
+          cases c with
+          | succ c => simp [hp] at h
+          | zero =>
+              simp only [hp, Bool.and_eq_true] at h ⊢
+              refine ⟨h.1, ?_⟩
+              have h2 := h.2
+              cases hkd : deconKdAt? registry w d with
+              | none => simp [hkd] at h2
+              | some kd =>
+                  simp only [hkd] at h2 ⊢
+                  exact pathB_succ n d kd h2
+
+theorem pathB_mono {n m j l : Nat} (hnm : n ≤ m) (h : pathB registry w π i k n j l = true) :
+    pathB registry w π i k m j l = true := by
+  induction hnm with
+  | refl => exact h
+  | step _ ih => exact pathB_succ _ _ _ ih
+
+/-- **`j + 1` links are enough** to find a chain that ends at a premise of the step at `j`: each
+link goes to an earlier step. -/
+theorem pathB_fuel : ∀ (n j l : Nat), pathB registry w π i k n j l = true →
+    pathB registry w π i k (j + 1) j l = true
+  | 0, _, _, h => by simp [pathB] at h
+  | n + 1, j, l, h => by
+      rw [pathB] at h ⊢
+      simp only [Bool.or_eq_true] at h ⊢
+      refine h.imp id fun h => ?_
+      cases hp : π j l with
+      | none => simp [hp] at h
+      | some p =>
+          obtain ⟨d, c⟩ := p
+          cases c with
+          | succ c => simp [hp] at h
+          | zero =>
+              simp only [hp, Bool.and_eq_true] at h ⊢
+              refine ⟨h.1, ?_⟩
+              have hdj : d < j := by
+                have := h.1
+                simp only [edgeB, Bool.and_eq_true, decide_eq_true_eq] at this
+                exact this.1.1
+              have h2 := h.2
+              cases hkd : deconKdAt? registry w d with
+              | none => simp [hkd] at h2
+              | some kd =>
+                  simp only [hkd] at h2 ⊢
+                  exact pathB_mono hdj (pathB_fuel n d kd h2)
+
+/-- **A chain through a deconstruction step**: where conclusion `k` of the step at `i` supplies
+the `KD` premise of the deconstruction step at `i'` (`deconKdAt?`), a chain from that step's
+conclusion is one from conclusion `k` of `i`, one link longer. -/
+theorem pathB_through {i' kd : Nat} (he : edgeB registry w π i k i' kd = true)
+    (hkd : deconKdAt? registry w i' = some kd) :
+    ∀ (n j l : Nat), pathB registry w π i' 0 n j l = true →
+      pathB registry w π i k (n + 1) j l = true
+  | 0, _, _, h => by simp [pathB] at h
+  | n + 1, j, l, h => by
+      rw [pathB] at h ⊢
+      simp only [Bool.or_eq_true] at h ⊢
+      right
+      rcases h with h | h
+      · have hπ : π j l = some (i', 0) := by
+          have := h
+          simp only [edgeB, Bool.and_eq_true, decide_eq_true_eq] at this
+          exact this.1.2
+        simp only [hπ, h, hkd, Bool.true_and]
+        rw [pathB]
+        simp [he]
+      · cases hp : π j l with
+        | none => simp [hp] at h
+        | some p =>
+            obtain ⟨d, c⟩ := p
+            cases c with
+            | succ c => simp [hp] at h
+            | zero =>
+                simp only [hp, Bool.and_eq_true] at h ⊢
+                refine ⟨h.1, ?_⟩
+                have h2 := h.2
+                cases hkd' : deconKdAt? registry w d with
+                | none => simp [hkd'] at h2
+                | some kd' =>
+                    simp only [hkd'] at h2 ⊢
+                    exact pathB_through he hkd n d kd' h2
+
+end Paths
+
+/-! ## The step a chain is unfolded into -/
+
+/-- The first position of `L` whose element `f` takes to some value is `l`, where `f` takes one
+element of `L` only to a value, the one at `l`. -/
+theorem findIdx?_of_filterMap_singleton {α β : Type} {f : α → Option β} :
+    ∀ {L : List α} {c : β} {l : Nat} {a : α}, L.filterMap f = [c] → L[l]? = some a →
+      (f a).isSome = true → L.findIdx? (fun x => (f x).isSome) = some l
+  | [], _, _, _, _, ha, _ => by simp at ha
+  | x :: L, c, l, a, hL, ha, hfa => by
+      cases hfx : f x with
+      | none =>
+          rw [List.filterMap_cons_none hfx] at hL
+          cases l with
+          | zero =>
+              simp only [List.getElem?_cons_zero, Option.some.injEq] at ha
+              subst ha
+              simp [hfx] at hfa
+          | succ l =>
+              simp only [List.getElem?_cons_succ] at ha
+              rw [List.findIdx?_cons]
+              simp [hfx, findIdx?_of_filterMap_singleton hL ha hfa]
+      | some y =>
+          rw [List.filterMap_cons_some hfx] at hL
+          simp only [List.cons.injEq] at hL
+          cases l with
+          | zero => simp [List.findIdx?_cons, hfx]
+          | succ l =>
+              simp only [List.getElem?_cons_succ] at ha
+              obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp hfa
+              have := List.filterMap_eq_nil_iff.mp hL.2 a (List.mem_of_getElem? ha)
+              rw [hb] at this
+              cases this
+
+/-- A fact pattern whose evaluation is a `KD` fact is a `KD` pattern. -/
+theorem eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
+    {tv : Sig.TermValuation} {m : Sig.GTerm} (h : F.evalT T tv = .KD m) :
+    ∃ p, F = .KD p := by
+  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] at h ⊢
+
+/-- The evaluation of a `KD` pattern is a `KD` fact. -/
+theorem evalT_KD (T : GTheory Sig) (p : Sig.GTermPattern) (tv : Sig.TermValuation) :
+    ∃ m, (GFactPattern.KD p).evalT T tv = .KD m := by
+  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+
+/-- **The conclusions of a rule a chain starts at are `KD` patterns**: `irecv`'s, and a
+deconstruction rule's one conclusion. -/
+theorem ChainStartRule.conclusion_KD {lr : GLawfulProtocolRule Sig} (h : ChainStartRule lr)
+    {C : GFactPattern Sig} (hC : C ∈ lr.rule.conclusions) : ∃ p, C = .KD p := by
+  rcases h with rfl | h
+  · simp only [AttackerRules.irecv, List.mem_singleton] at hC
+    exact ⟨_, hC⟩
+  · unfold GProtocolRule.isDeconstruction DeconstructionFirst.destruction? at h
+    split at h
+    · split at h
+      · rename_i ρ c hconc _
+        rw [hconc, List.mem_singleton] at hC
+        exact ⟨_, hC⟩
+      · cases h
+    · cases h
+
+/-- **A `KD` premise of a rule a chain starts at is the one `KD` premise of a deconstruction
+rule**, the one `deconKdAt?` reads: `irecv`'s premise is an `Out`. -/
+theorem ChainStartRule.kdPremise {lr : GLawfulProtocolRule Sig} (h : ChainStartRule lr)
+    {l : Nat} {p : Sig.GTermPattern} (hl : lr.rule.premises[l]? = some (.KD p)) :
+    lr.rule.isDeconstruction = true ∧
+      lr.rule.premises.findIdx? (fun P => (DeconstructionFirst.kdArg? P).isSome) = some l := by
+  rcases h with rfl | h
+  · cases l <;> simp [AttackerRules.irecv] at hl
+  · refine ⟨h, ?_⟩
+    unfold GProtocolRule.isDeconstruction DeconstructionFirst.destruction? at h
+    split at h
+    · split at h
+      · rename_i ρ c _ hkd
+        exact findIdx?_of_filterMap_singleton hkd hl rfl
+      · cases h
+    · cases h
+
+/-- **The step at `d` is a deconstruction step whose `KD` premise is `l`**, where conclusion `k`
+of the step at `i` is premise `l` of the step at `d` and both steps are of rules a chain starts
+at: the conclusion is a `KD` fact, so the premise is a `KD` pattern of the rule at `d`, which is
+then a deconstruction rule (`ChainStartRule.kdPremise`). -/
+theorem deconKdAt?_of_link {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {i k d l : Nat}
+    (hi : ∀ p, (instances registry w)[i]? = some p → ChainStartRule p.1)
+    (hd : ∀ p, (instances registry w)[d]? = some p → ChainStartRule p.1)
+    (he : (stepB registry w i fun r ρ => stepB registry w d fun r' ρ' =>
+      match (conclusionsOf registry.theory r ρ)[k]?, (premisesOf registry.theory r' ρ')[l]? with
+      | some f, some g => decide (f = g)
+      | _, _ => false) = true) :
+    deconKdAt? registry w d = some l := by
+  unfold stepB at he
+  cases hpi : (instances registry w)[i]? with
+  | none => simp [hpi] at he
+  | some pi =>
+      simp only [hpi] at he
+      cases hpd : (instances registry w)[d]? with
+      | none => simp [hpd] at he
+      | some pd =>
+          simp only [hpd] at he
+          split at he
+          · rename_i f g hf hg
+            have hfg : f = g := of_decide_eq_true he
+            subst hfg
+            simp only [conclusionsOf, List.getElem?_map, Option.map_eq_some_iff] at hf
+            obtain ⟨C, hC, rfl⟩ := hf
+            obtain ⟨c, rfl⟩ := (hi pi hpi).conclusion_KD (List.mem_of_getElem? hC)
+            obtain ⟨m, hm⟩ := evalT_KD registry.theory c pi.2
+            simp only [premisesOf, List.getElem?_map, Option.map_eq_some_iff] at hg
+            obtain ⟨P, hP, hPe⟩ := hg
+            rw [hm] at hPe
+            obtain ⟨q, rfl⟩ := eq_KD_of_evalT hPe
+            obtain ⟨hdec, hidx⟩ := (hd pd hpd).kdPremise hP
+            simp [deconKdAt?, hpd, hdec, hidx]
+          · cases he
+
+/-- The step a test at position `k` reads is of the rule it tests for. -/
+theorem stepB_rule {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Nat}
+    {R : GLawfulProtocolRule Sig} {b : GLawfulProtocolRule Sig → Sig.TermValuation → Bool}
+    (h : stepB registry w k (fun r ρ => decide (r = R) && b r ρ) = true) :
+    ∀ p, (instances registry w)[k]? = some p → p.1 = R := by
+  intro p hp
+  unfold stepB at h
+  rw [hp] at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1
+
+/-- A test at position `k` that holds reads a step of the witness. -/
+theorem lt_of_stepB {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Nat}
+    {test : GLawfulProtocolRule Sig → Sig.TermValuation → Bool}
+    (h : stepB registry w k test = true) : k < (instances registry w).length := by
+  unfold stepB at h
+  split at h
+  · rename_i p hp
+    exact (List.getElem?_eq_some_iff.mp hp).1
+  · cases h
+
+/-- **The step a chain of a solved leaf starts at is of a rule a chain starts at**, on the built
+trace: the leaf records it as a node there (`ChainStarts`), and the node holds. -/
+theorem BuiltFromSolved.chainStartRule {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
+    (hc : Constraint.chain s k t i ∈ l.ctx) :
+    ∀ p, (instances registry w)[rz.iv s]? = some p → ChainStartRule p.1 := by
+  obtain ⟨n, hn, hr⟩ := hstarts s k t i hc
+  have h := hB.holdsB hT hB.placed hn (.inl rfl) (fun _ _ => nofun) (fun _ _ => nofun)
+  simp only [Constraint.holdsB] at h
+  intro p hp
+  rw [stepB_rule h p hp]
+  exact hr
+
+/-- **The edge of an unfolding of a chain of a solved leaf goes into the `KD` premise of a
+deconstruction step**, on the built trace: the chain starts at a step of `irecv` or of a
+deconstruction rule, and so does the chain from the unfolding's step (`ChainStarts`), and the
+edge joins a conclusion of the first to a premise of the second
+(`BuiltFromSolved.edge_facts`). -/
+theorem BuiltFromSolved.deconKdAt?_of_unfolding {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
+    {s : TimeMetaId} {k : Nat} {d : TimeMetaId} {kd : Nat} {t : TimeMetaId} {i : Nat}
+    (he : Constraint.edge s k d kd ∈ l.ctx) (hcs : Constraint.chain s k t i ∈ l.ctx)
+    (hcd : Constraint.chain d 0 t i ∈ l.ctx) :
+    deconKdAt? registry w (rz.iv d) = some kd :=
+  deconKdAt?_of_link (hB.chainStartRule hT hstarts hcs) (hB.chainStartRule hT hstarts hcd)
+    (hB.edge_facts hT hB.placed he)
+
+/-- **A chain of a solved leaf that was unfolded holds on the built trace**, where some
+assignment names the providers of the leaf's edges and the chains that were not unfolded hold:
+the edge from its start goes forward into the `KD` premise of a deconstruction step
+(`BuiltFromSolved.deconKdAt?_of_unfolding`), and the chain from that step's conclusion holds, by
+induction along the unfoldings, each of which starts at a later step; a chain that has ended
+holds with its edge (`BuiltFromSolved.holdsB_chain_of_edge`). -/
+theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) (hstarts : ChainStarts l.ctx)
+    (hedge : ∃ π₀, Providers (traceOfD registry w) π₀ ∧
+      ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
+        t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k))
+    (hwaits : ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → chainUnfolded l.ctx s k t i = false →
+      (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true)
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
+    (hc : Constraint.chain s k t i ∈ l.ctx) :
+    (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true := by
+  suffices H : ∀ m s k, (instances registry w).length - rz.iv s = m →
+      Constraint.chain s k t i ∈ l.ctx →
+      (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true from H _ s k rfl hc
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    intro s k hm hc
+    cases hu : chainUnfolded l.ctx s k t i
+    · exact hwaits s k t i hc hu
+    · unfold chainUnfolded at hu
+      simp only [Bool.or_eq_true, List.contains_iff_mem, List.any_eq_true] at hu
+      rcases hu with he | ⟨c, hcm, hcp⟩
+      · exact hB.holdsB_chain_of_edge hT hedge he
+      · cases c with
+        | edge s' k' d kd =>
+            simp only [Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem] at hcp
+            obtain ⟨⟨hs, hk⟩, hcd⟩ := hcp
+            subst hs hk
+            have hlt := hB.edge_lt hT hcm
+            have hedgeB := hB.holdsB_edge hT hedge hcm
+            have hkd := hB.deconKdAt?_of_unfolding hT hstarts hcm hc hcd
+            have hlen : rz.iv s' < (instances registry w).length := by
+              have := hedgeB
+              simp only [Constraint.holdsB, edgeB, Bool.and_eq_true] at this
+              exact lt_of_stepB this.2
+            have htail := ih _ (by omega) d 0 rfl hcd
+            simp only [Constraint.holdsB] at htail hedgeB ⊢
+            exact pathB_fuel _ _ _ (pathB_through hedgeB hkd _ _ _ htail)
+        | _ => simp at hcp
+
 /-- **The trace built from a solved leaf realizes the leaf** under the realization the
 construction records (`Witness.realizesB`): its steps, observed actions, facts in a state and
 sort conditions are proved (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`), so are its
-edges and the chains that have ended where some assignment names the edges' providers
-(`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain_of_edge`), and that its formulas
+edges, and the chains that have ended or were unfolded, where some assignment names the edges'
+providers (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the rest are the gaps of the
 construction (`ConstructionGaps`), and the leaf has no loose step and no normal-form condition
 (`Invariant`).  On a model and a seed of the scope, whatever the
@@ -1343,9 +1689,8 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
             (fun _ _ => nofun)
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>
-        by_cases he : Constraint.edge s k t i ∈ l.ctx
-        · exact hB.holdsB_chain_of_edge hT (cons.edgeProviders l w rz hB) he
-        · exact cons.chainsOpen l w rz hB s k t i hc he
+        exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)
+          (cons.chainsWaiting l w rz hB) hc
     | irreducible p => exact absurd hc (hinv.noNormalForm hv p)
     | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
     | factInState F s =>
