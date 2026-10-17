@@ -126,12 +126,13 @@ equation whose sides the check finds `equated`, and a negated action that its sl
 in a class with a node or an observed action, are closed by `openContra`; a constraint the check
 finds at no step's instance is one of the leaf itself, not of a node's record.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
-saturation finds, the opening of a formula the leaf and its path have not opened where it
-progresses, and the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`).
+saturation finds, the opening of a formula the leaf has not opened where it progresses, and
+the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`).
 In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
-chain's next step.
+chain's next step; in `ProgressMoves.lean`, that the search reads a chain as waiting where the
+check reads it as settled, at the step of the class of its start (`chainWaitsAt?_eq_none`).
 That the path of every leaf the search reaches replays, so that the check recovers its
 certificate (`SearchReachable.certificate`, in `PathReplays.lean`), whose every explanation
 records a derivation where the sources are exact, as the scope asks
@@ -145,11 +146,11 @@ class has no step has its origin where the criteria's data has no source table
 the generators of the eager moves on the leaf's expansion as the search does, and the search
 accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
 pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
-`Resolution.lean`); and so has a pending ordering, but one the checker reads otherwise than the
-search means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort condition the leaf does
-not meet is closed (`leafCloses_of_sort`): it is one the leaf records, since every node's side
-conditions are (`sort_of_firstFailure`), and the search's closers judge its term after the same
-definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move, under a
+`Resolution.lean`); and so has a pending ordering, which the search proposes under the pattern
+the checker reads as it means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort
+condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one the leaf records,
+since every node's side conditions are (`sort_of_firstFailure`), and the search's closers judge
+its term after the same definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move, under a
 structural carrier, where the leaf records no consumption of it under a pattern the search does not
 restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).  That an equation the leaf does not satisfy
 has a move, the decomposition of the smallest that fails, unless one is of a shape the search does
@@ -593,6 +594,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   attacker : registry.attackerRulesB = true
   /-- Only `isend` concludes `In`. -/
   inFromSend : registry.inOnlyFromSendB = true
+  /-- Every rule that logs a `KU` concludes it, as the attacker's rules do, so that a logged `KU`
+  is in a state right after its step (`kuFact`). -/
+  kuConcluded : registry.kuConcludedB = true
   /-- Only `fr` concludes `Fr` or logs `Fresh`. -/
   frFromFresh : registry.frFromFreshB = true
   /-- The sources record a derivation in every case (`ExactSources`), record the attacker steps
@@ -1601,18 +1605,16 @@ theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
   rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
   all_goals first | exact h | failure_of_other_condition h
 
-/-- **A pending ordering has a move**, but one the checker reads otherwise than the generator
-means it (`OrderMisread`): the check proposes the first of the orderings, or of the loggings
-they need, that the search proposes, on the leaf's expansion, and the search accepts every one
-of them (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`), where every rule that
+/-- **A pending ordering has a move**: the check proposes the first of the orderings, or of the
+loggings they need, that the search proposes, on the leaf's expansion, and the search accepts
+every one of them (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`), where every rule that
 concludes `KU` logs it and every rule that concludes `In` is `isend`. -/
 theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
     (hku : registry.kuLoggedB = true) (hin : registry.inOnlyFromSendB = true)
     (h : orderFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
-      some (.normalForm (.unordered m)))
-    (hmis : ∀ u i j, m = .kdBeforeKu u i j → ¬OrderMisread (readCtx l.ctx) u i j) :
+      some (.normalForm (.unordered m))) :
     HasMove registry refs D l := by
   unfold HasMove
   unfold orderFailure at h
@@ -1625,7 +1627,7 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     cases hmm
     rcases orElse_eq_some hm' with hm' | hm'
     · have hmem := List.mem_of_head? hm'
-      exact (accept_of_kdBeforeKuMoves hmem hmis).elim fun _ ha =>
+      exact (accept_of_kdBeforeKuMoves hmem).elim fun _ ha =>
         acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inl hmem)) ha
     · have hmem := List.mem_of_head? hm'
       exact (accept_of_orderLogMoves hku hin hmem).elim fun _ ha =>
@@ -3023,22 +3025,29 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   engages for, by the rules (`rawAttackerMoves`), past `chaseBound` and `lastResortBound`
   deferred; where it logs the `KU` at a slot without a step, its origin, the fact it comes from
   (`kuFact`) or, where the criteria forbid deconstructing it, the rules (`solveAction`); where it
-  logs the `K` of a sending step there, its origin; each accepted with progress.  What is left
-  (`AttackerMoves.FactWithheld`, `AttackerMoves.KUOriginWithheld`,
-  `AttackerMoves.KOriginWithheld`): `rawChaseBound`, which withholds the chase of a `KU` by the
-  rules, past the other bounds too; a source table, whose entries the chase and the origin take
-  instead; a fact the path chased, or that the search does not track; a `KU` the criteria split
-  or merge away, whose arguments' `KU`, or the older logging, stand for it; an `In` a sending step
-  sent already; a last-resort schema no refinement engages for, or that leaves the `KU` as
-  trivial; a `KU` the search reads as trivial or concluded (a message variable nothing
-  constrains, a public name, an application the criteria split, a term a recorded conclusion
-  has) where the check does not; a source case of equations alone; a rule recorded at the slot
-  of a logged `KU` as the search reads
-  it, its fact taken already (`Memo.kuFacts`), and a registry with a rule that logs a `KU` it
-  does not conclude (`kuConcludedB`); and a `KU` at a premise of a step the certificate has and
-  the leaf does not place in a state.  No model is known in the scope where it fails.
-  Discharged by deferring past `rawChaseBound` too, and proofs that the search's readers of a
-  `KU` agree with the check's. -/
+  logs the `K` of a sending step there, its origin; each accepted with progress.  The search
+  reads a logged `KU` as the check does where they are one reading: a rule recorded at its slot
+  is a node there, whose step the check reads in the slot's class, so that it reports no logging
+  there (`ruleAt_not_mem_of_stepAt`); the fact a logged `KU` comes from is taken where the leaf
+  lacks it, not where the path took it once (`originMove?`); and every rule that logs a `KU`
+  concludes it (`ModelScope.kuConcluded`).  What is left (`AttackerMoves.FactWithheld`,
+  `AttackerMoves.KUOriginWithheld`, `AttackerMoves.KOriginWithheld`): `rawChaseBound`, which
+  withholds the chase of a `KU` by the rules, past the other bounds too; a source table, whose
+  entries the chase and the origin take instead; a fact the path chased, or that the search does
+  not track; a `KU` the criteria split or merge away, whose arguments' `KU`, or the older
+  logging, stand for it; an `In` a sending step sent already; a last-resort schema no refinement
+  engages for, or that leaves the `KU` as trivial; a `KU` the search reads as trivial or
+  concluded where the check does not: a message variable a step takes as a fresh name that the
+  leaf does not sort fresh, an application the criteria split whose arguments' `KU` the check
+  does not find settled (or whose construction rule the registry lacks), a term a recorded
+  conclusion has that the check reads at no step of its class nor in a source case it records;
+  a source case of equations alone; and a `KU` at a premise of a step the certificate has and
+  the leaf does not place in a state.  The search reads the sorts and the recorded conclusions of
+  the context, the check the steps' instances, the fresh names they take and the certificate's
+  explanations, which the search, on a context, does not have: aligning those readers asks the
+  certificate of the search, or invariants that make the two agree.  No model is known in the
+  scope where it fails.  Discharged by deferring past `rawChaseBound` too, and proofs that the
+  search's readers of a `KU`'s triviality agree with the check's. -/
   unexplained : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
@@ -3049,81 +3058,64 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   the receiving step the chain starts at, while no edge solves it, or else the chain's next step
   (`chainStep`), both from `chainMoves`, first among the chases, and accepted with progress (an
   edge into the open premise; the edge that ends the chain, or the edge into a new step and the
-  chain from it, which the context does not both have, the chain being open).  What is left,
-  with the receiving step's premise solved: the search reads the chain as waiting at a message
-  variable where the check does not (`chainWaitsAt?` reads the first node at `#s` and the
-  context's sort conditions, the check the first step of the class of `#s` and the variables
-  the leaf sorts); `chainDepthBound`, which counts only the steps of deconstruction rules that
-  are no destructor rules, which no model the frontend generates in the scope has, but which the
-  scope does not exclude; and the first nodes at the chain's two slots not carrying `KD` at its
-  positions, so that the checker refuses the step: a chain is added only between such positions
-  (`kdPremiseBranch`, `chainStepAtBranches`), but no conjunct of the invariant says that the
-  first nodes at its slots stay those.  No model is known where it fails.  Discharged by that
-  conjunct, a proof that the two readers of a waiting chain agree, and a condition of the scope
-  on deconstruction rules (or a deferral past the bound). -/
+  chain from it, which the context does not both have, the chain being open).  The search reads
+  a chain as waiting at a message variable as the check reads it as settled, at the step of the
+  class of its start and with the variables the leaf sorts (proved: `chainWaitsAt?_eq_none`).
+  What is left, with the receiving step's premise solved: `chainDepthBound`, which counts only
+  the steps of deconstruction rules that are no destructor rules, which no model the frontend
+  generates in the scope has, but which the scope does not exclude; and the first nodes at the
+  chain's two slots not carrying `KD` at its positions, so that the checker refuses the step: a
+  chain is added only between such positions (`kdPremiseBranch`, `chainStepAtBranches`), but no
+  conjunct of the invariant says that the first nodes at its slots stay those.  No model is known
+  where it fails.  Discharged by that conjunct, and a condition of the scope on deconstruction
+  rules (or a deferral past the bound). -/
   openChainAt : ∀ l s k t i, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
     AttackerMoves.ChainWithheld registry l.ctx s k t i → HasMove registry refs D l
-  /-- TODO (completeness gap): **a formula not opened has a move, where the path's bookkeeping
-  records it as opened, or its opening may not progress**.  A conjunction, a disjunction, or an
-  existential of a time point over a conjunction of atoms one of which mentions the bound slot
-  (`FormulaMoves.opensWithProgress`), which the path has not opened, has its opening
-  (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`).  What is left:
-  * a formula the path's bookkeeping records as opened (`Memo.opened`), whose opening the search
-    then withholds (`formulaMove?`), though the leaf has not opened it.  The cases of every
-    reduction keep the context's constraints but those of a substitution, a rewriting, a
-    solution in a group and the variants of a definition or a sort condition, which the search
-    takes in the scope only from the tiers of their own (`substitutionMove?`, off without eager
-    substitution, `normalizationMove?`, after one of them); and an opening whose instance the
-    check does not read (below);
-  * an existential of a message, or of a time point over another body: the checker refuses to
-    open it where the substitution would be captured, by a binder inside it of the supply's next
-    name, and its instance is one the context may have where the bound variable does not occur
-    in the body; the check reads an existential of a message as opened only at a metavariable
-    below the context's ceiling, of which a context without metavariables has none.
-  No model is known where it fails.  Discharged by an invariant of the search's paths (a formula
-  the bookkeeping records as opened is opened at the leaf), and a proof that a reached context's
-  binders occur in their bodies and are below its supply. -/
+  /-- TODO (completeness gap): **a formula not opened, whose opening may not progress, has a
+  move**.  A conjunction, a disjunction, or an existential of a time point over a conjunction of
+  atoms one of which mentions the bound slot (`opensWithProgress`), which the leaf has not
+  opened, has its opening (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`): the search reads
+  such a formula as opened only where the leaf has opened it as the check reads it (`openedIn`,
+  in `formulaMove?`), whatever the path's bookkeeping (`Memo.opened`) says, which a
+  substitution, a rewriting, a solution in a group or the variants of a definition can leave
+  behind the leaf.  What is left: an existential of a message, or of a time point over another
+  body: the checker refuses to open it where the substitution would be captured, by a binder
+  inside it of the supply's next name, and its instance is one the context may have where the
+  bound variable does not occur in the body; the check reads an existential of a message as
+  opened only at a metavariable below the context's ceiling, of which a context without
+  metavariables has none, and the search reads it opened where the path opened it.  No model is
+  known where it fails.  Discharged by a proof that a reached context's binders occur in their
+  bodies and are below its supply, and an invariant of the search's paths (an existential of a
+  message the bookkeeping records as opened is opened at the leaf). -/
   unopened : ∀ l φ, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))) →
-    φ ≠ .ff → (l.memo.opened.contains φ = true ∨ FormulaMoves.opensWithProgress φ = false) →
+    φ ≠ .ff → opensWithProgress φ = false →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
-  search's saturation finds none**.  Where the search's saturation finds an instance on the leaf
-  (`saturationMove?`, with the path's bookkeeping and `reuseChainBound`), the search takes it
-  (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`: every tier before it offers a move whose
-  data apply no destructor, and the checker accepts the instance).  The check asks
-  `saturationMove?` on the leaf's expansion without its seeded lemmas, with an empty bookkeeping
-  and without the bound, so what is left is where the two calls disagree: `reuseChainBound`
-  withholds an instance matched on what earlier instances added (a lemma that feeds itself); the
-  path took the instance already (`Memo.applied`), at a context where its residual, which drops
-  the disjuncts the context refutes, was another; or a seeded lemma, which the check leaves out
-  of the formulas it reads, changes what the search reads.  No model is known where it fails.
-  Discharged by a deferral past the bound, a change of the search, and a proof that the two calls
-  agree otherwise. -/
+  search's saturation finds none**.  Where the search's saturation step finds an instance on the
+  leaf (`saturationStep?`), the search takes it (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`:
+  every tier before it offers a move whose data apply no destructor, and the checker accepts the
+  instance).  The step asks `saturationMove?` with the path's bookkeeping, and, where that finds
+  none, as the check asks it: with no instance taken and no logging done (`Memo.unbooked`), so
+  that an instance the path took at a context where its residual, which drops the disjuncts the
+  context refutes, was another, or a logging a rewriting lost, is taken again.  The check asks
+  it on the leaf's expansion without its seeded lemmas and without `reuseChainBound`, so what
+  is left is where the two calls still disagree: `reuseChainBound` withholds an instance matched
+  on what earlier instances added (a lemma that feeds itself); or a seeded lemma, which the check
+  leaves out of the formulas it reads, changes what the search reads (a residual that is a seeded
+  lemma).  No model is known where it fails.  Discharged by a deferral past the bound, and a
+  proof that a seeded lemma changes nothing the saturation reads but its own instances. -/
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
-    saturationMove? registry l.ctx l.memo (next := l.next) = none → HasMove registry refs D l
+    saturationMove? registry l.ctx l.memo.unbooked (next := l.next) = none →
+    HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a pending ordering that the checker reads otherwise than the
-  search means it has a move**.  Every other pending ordering is proved to
-  (`hasMove_of_unordered`): the search proposes the same ordering (`kdBeforeKuMoves`,
-  `orderLogMoves`, among the eager moves) and accepts it, with progress.  The checker reads the
-  `KU` and a `KD` in a state as recorded before it reads a conclusion `KD` after the definitions
-  (`checkKdBeforeKuReduction`): where the leaf records, under the move's pattern, the `KU` at
-  `#j` and the `KD` in the state at `#i`, but the conclusion at `#i` under another pattern only
-  (`OrderMisread`), it adds the `KD` in the state at `#j`, which the leaf may have already, not
-  the order the move means.  No model is known where it fails.  Discharged by proposing the
-  ordering under the conclusion's pattern there, a change to the search. -/
-  unordered : ∀ l u i j, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l =
-      .ok (some (.normalForm (.unordered (.kdBeforeKu u i j)))) →
-    OrderMisread (readCtx l.ctx) u i j → HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move**.
   None answers it directly (no closer for a deconstruction chain from a message variable);
   where the variable's `KU` or `In` is in the leaf, `orderLogMoves`, `kdBeforeKu` and
@@ -3159,7 +3151,7 @@ derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
 (`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
 criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
 eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
-ordering the checker reads as the search means it (`hasMove_of_unordered`); a sort condition
+ordering (`hasMove_of_unordered`); a sort condition
 the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
 take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`);
 and an equation the leaf does not satisfy has one where the search answers every equation
@@ -3177,7 +3169,8 @@ first two gaps are removed; the others are narrowed to what is left.  Others in
 explains have a move wherever the search does not withhold it
 (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`, `…_of_unsupplied`, `…_of_unexplainedKD`,
 `…_of_unexplained`), and nothing else is reported unexplained
-(`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.
+(`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.  A chain
+the check reports open the search does not read as waiting (`chainWaitsAt?_eq_none`).
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
 theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
@@ -3287,7 +3280,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   by_cases hw : AttackerMoves.KUWithheld registry refs D l t s
                   · exact goal.unexplained l t s ho hf hw
                   · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplained S.model.theory.2.1
-                      hl.bounds (leafCloses_eq_false hopen) hw
+                      hl.bounds (leafCloses_eq_false hopen) S.model.kuConcluded hw
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h
@@ -3295,22 +3288,23 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | openChainAt s k t i =>
               by_cases hw : AttackerMoves.ChainWithheld registry l.ctx s k t i
               · exact goal.openChainAt l s k t i ho hf hw
-              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf hw
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf (chainWaitsAt?_eq_none hf)
+                  hw
       | formula f =>
           cases f with
           | unopened φ =>
               by_cases hφ : φ = .ff
               · subst hφ
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
-              · cases hm : l.memo.opened.contains φ
-                · cases hp : FormulaMoves.opensWithProgress φ
-                  · exact goal.unopened l φ ho hf hφ (.inr hp)
-                  · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hm hp
-                · exact goal.unopened l φ ho hf hφ (.inl hm)
+              · cases hp : opensWithProgress φ
+                · exact goal.unopened l φ ho hf hφ hp
+                · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
           | uninstantiated r =>
-              cases hs : saturationMove? registry l.ctx l.memo (next := l.next) with
+              cases hs : saturationStep? registry l.ctx l.memo l.next with
               | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
-              | none => exact goal.uninstantiated l r ho hf hs
+              | none =>
+                  exact goal.uninstantiated l r ho hf
+                    (FormulaMoves.saturationMove?_unbooked_eq_none hs)
           | unrecordedGuard φ =>
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>
@@ -3324,12 +3318,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact hasMove_of_unmerged S.criteria.kuUnique hkuLogged rfl
             (mergeFailure_of_firstFailure hff)
       | unordered r =>
-          by_cases hmis : ∃ u i j, r = .kdBeforeKu u i j ∧ OrderMisread (readCtx l.ctx) u i j
-          · obtain ⟨u, i, j, rfl, hmis⟩ := hmis
-            exact nf.unordered l u i j ho hf hmis
-          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-            exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
-              (orderFailure_of_firstFailure hff) fun u i j hr hm => hmis ⟨u, i, j, hr, hm⟩
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
+            (orderFailure_of_firstFailure hff)
       | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
   | assembly why => exact asm.blocked l why ho hf
 

@@ -478,6 +478,12 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_une
 #guard_msgs in
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplained
 
+/--
+info: 'Tamalean.Core.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms chainWaitsAt?_eq_none
+
 /-! ## MinimalPSK is in the scope -/
 
 section MinimalPSK
@@ -502,6 +508,7 @@ example : ModelScope registry refs D where
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
+  kuConcluded := by decide +kernel
   frFromFresh := by decide +kernel
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
@@ -717,7 +724,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``NormalFormMoves
 

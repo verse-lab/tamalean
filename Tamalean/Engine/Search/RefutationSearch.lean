@@ -430,8 +430,6 @@ structure Memo (Sig : GProtocolSignature) where
   kuLogged : List (Sig.GTermPattern × TimeMetaId) := []
   /-- `In t` facts at `#s` whose sending step was already added. -/
   inLogged : List (Sig.GTermPattern × TimeMetaId) := []
-  /-- Logged `KU t` at `#j` already made reachable facts. -/
-  kuFacts : List (Sig.GTermPattern × TimeMetaId) := []
   /-- Constraints that instances added, and the steps on them added: moves on these rank after
   the goal's own. -/
   derived : List (Constraint Sig) := []
@@ -602,7 +600,6 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
     kuLogged := memo.kuLogged.map term
     inLogged := memo.inLogged.map term
-    kuFacts := memo.kuFacts.map term
     derived := memo.derived.map (Constraint.substitute T x t)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.subst θ, s)
     -- an equation split on its variants is replaced as the context's is: the defining equation
@@ -627,7 +624,6 @@ def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
     kuLogged := memo.kuLogged.map term
     inLogged := memo.inLogged.map term
-    kuFacts := memo.kuFacts.map term
     derived := memo.derived.map (Constraint.replaceP p q)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.replaceP p q, s)
     variantSplit := memo.variantSplit.map fun (l, r) => (rp l, rp r) }
@@ -664,7 +660,6 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
       { memo with
         inLogged := (t, s) :: memo.inLogged
         inLogSlots := ⟨next.slot⟩ :: memo.inLogSlots }
-  | .kuFact t j => { memo with kuFacts := (t, j) :: memo.kuFacts }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .substitute x t => memo.substitute registry.theory x t
   | .normalize p q => memo.replaceP p q
@@ -1027,7 +1022,15 @@ The move is proposed at a slot whose step is known too, as Tamarin orders every 
 before every `KU` action of one message: a step there that is no `coerce` closes the branch, with
 two rules at one slot, and a `coerce` gets the ordering.  `t` is the pattern as recorded where
 the context has the `KU` and the `KD` under it, and what the definitions resolve it to
-otherwise. -/
+otherwise.
+
+**The checker reads the facts as recorded first** (`checkKdBeforeKuReduction`): a `KU u` at `#j`
+and a `KD u` in the state at `#i`, both under the move's pattern `u`, give it the `KD` in the
+state at `#j`, before it looks for a conclusion `KD` at `#i` after the definitions.  Where the
+move means the order after a conclusion that the context records at `#i` under another pattern
+only, it is proposed under that pattern (`misread`), so that the checker adds the order; and for
+a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
+`coerce` is what the move adds. -/
 def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ctx := readCtx ctx
@@ -1040,11 +1043,16 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   if kds.isEmpty then [] else
   -- those a step concludes: the ordering is for every term there
   let concluded := kds.filter fun (_, _, _, inState) => !inState
+  -- the checker, under the pattern `u`, would read a `KD` in the state at `#i` where the context
+  -- records the conclusion at `#i` under another pattern only
+  let misread := fun (u : Sig.GTermPattern) (i j : TimeMetaId) =>
+    ctx.contains (Constraint.observed (.KU u) j) && !ctx.contains (.conclusionAt (.KD u) i) &&
+      ctx.contains (.factInState (.KD u) i)
   v.logged.flatMap fun (r, t, j) =>
     if !nonTransparentHead registry D.transparent r then
-      concluded.filterMap fun (r', _, i, _) =>
+      concluded.filterMap fun (r', t', i, _) =>
         if r' != r || i == j || ctx.contains (Constraint.ltIdx i j) then none
-        else some (.kdBeforeKu r i j)
+        else some (.kdBeforeKu (if misread r i j then t' else r) i j)
     else
     let coerced := ctx.contains (.ruleAt (AttackerRules.coerce Sig) j)
     kds.filterMap fun (r', t', i, inState) =>
@@ -1054,9 +1062,9 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
         (if inState then kds.any fun (r'', _, i', st) => st && i' == j && r'' == r
           else ctx.contains (Constraint.ltIdx i j))
       if done then none
-      else if t' == t && nonTransparentHead registry D.transparent t then
-        some (.kdBeforeKu t i j)
-      else some (.kdBeforeKu r i j)
+      else
+        let u := if t' == t && nonTransparentHead registry D.transparent t then t else r
+        some (.kdBeforeKu (if !inState && coerced && misread u i j then t' else u) i j)
 
 /-- The reachable `In` at `#s` of a pattern that resolves to `r` is sent: the context observes
 `K` of a pattern that resolves to `r` at a slot it orders before `#s`, as `inLog` adds it. -/
@@ -1152,15 +1160,55 @@ end
 Pure enumeration: every proposed tuple is read off the context or the
 registry; validity is always `checkReduction`'s to decide. -/
 
+/-- The formula `φ` of the context is opened: a conjunction has both parts in the context, a
+disjunction one, an existential an instance, at a slot or a metavariable of the context (as
+`checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An atom
+and a universal are other conditions'. -/
+def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
+  | .ff => false
+  | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
+  | .or a b => ctx.contains (.formula a) || ctx.contains (.formula b)
+  | .exT bound body =>
+      match conjSignedAtoms body with
+      | some atoms => slots.any fun p => atoms.all fun sa =>
+          ctx.contains (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
+      | none => slots.any fun p =>
+          ctx.contains (.formula (body.subst (fun y => .metaVar y)
+            fun j => if j = bound then p else j))
+  | .exM s x body =>
+      (List.range (ctxTermCeil ctx)).any fun k =>
+        ctx.contains (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
+          (sortConditions s ⟨k⟩).all ctx.contains
+  | _ => true
+
+/-- **The formulas whose opening the search takes with progress wherever the leaf has not opened
+them**: a conjunction, a disjunction, and an existential of a time point whose body is a
+conjunction of atoms one of which mentions the bound slot (`∃#i. A@#i`, or `∃#j. B@#j ∧ #j < #i`):
+the opening's case adds the parts the leaf lacks, or an atom at a new slot.  Of the others, an
+existential of a message and an existential of a time point over another body are opened by a
+substitution the checker asks to be capture-free, and their instance can be one the context has,
+where the bound variable does not occur in the body. -/
+def opensWithProgress : NNFFormula Sig → Bool
+  | .and _ _ | .or _ _ => true
+  | .exT i body =>
+      match conjSignedAtoms body with
+      | some atoms => atoms.any fun sa => (NNFFormula.atom sa.1 sa.2).timeMetas.contains i
+      | none => false
+  | _ => false
+
 /-- The formula move on the context formula `phi`: `decomposeFormula` on ∧/∨,
 `openExistsAction` on `∃#i. A@#i`, `openExistsFormula` on other time existentials,
 `openExistsMsg` on message existentials.  `some none` when `phi` is such a formula and solved
 (opened on this path, or an existential whose witness is present); `none` when it is none of
-them (an atom, a universal). -/
+them (an atom, a universal).  A formula whose opening progresses (`opensWithProgress`) is solved
+only where the context has opened it too, as the solved check reads it (`openedIn`): a reduction
+that rewrites the context (a substitution, a rewriting, a solution in a group, the variants of a
+definition) can leave the formula without the parts the path's opening added. -/
 def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
     Option (Option (Reduction Sig)) :=
   let ctx := readCtx ctx
-  let solved := memo.opened.contains phi
+  let solved := memo.opened.contains phi &&
+    (!opensWithProgress phi || openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups phi)
   let move := fun (r : Reduction Sig) => some (if solved then none else some r)
   match phi with
   | .and _ _ | .or _ _ => move (.decomposeFormula phi)
@@ -1504,6 +1552,23 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               else none)
           g.guards (free.map fun y => (y, .metaVar y)) [] []
 
+/-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`), no `KU`
+logged (`kuLogged`) and no `In` sent (`inLogged`) yet, as the solved check reads a leaf from an
+empty path; what the path's instances added (`derived`, `derivedSlots`, `chainCount`) is kept, for
+`reuseChainBound`. -/
+def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
+  { derived := memo.derived, derivedSlots := memo.derivedSlots, chainCount := memo.chainCount }
+
+/-- **The saturation step the search takes**: the first new, useful instance the path has not
+taken (`saturationMove?`), or, where there is none, the one the solved check reads, with no
+instance or logging taken (`Memo.unbooked`): an instance the path took at a context where its
+residual was another, or a logging a rewriting of the context has lost, is taken again.  Both
+honour `reuseChainBound`. -/
+def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig) :=
+  (saturationMove? registry ctx memo (next := next)).orElse fun _ =>
+    saturationMove? registry ctx memo.unbooked (next := next)
+
 /-- A branch closes within `k` steps of opening its head formula's existentials and
 conjunctions: the lookahead that decides whether an instance's disjunction is split at once.
 The branch comes with its supply. -/
@@ -1835,7 +1900,7 @@ rules that log it, whose `coerce` branch a forbidden pattern closes, as Tamarin 
 applies to (`tableApplies`): `solveAction` takes the entry's cases, as Tamarin solves a goal by
 its precomputed sources first (`solveWithSource`). -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
-    (memo : Memo Sig) (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
+    (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
     (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     Option (Reduction Sig) :=
@@ -1847,27 +1912,28 @@ def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx 
       if kdForbidden t || tableApplies t s then some r else
       -- a logged `KU t` with no step yet is solved as Tamarin solves it, through the sources of
       -- the reachable `KU t` (`kuFact`), not by enumerating the attacker's rules that log `KU`
-      -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it)
+      -- (once per logged `KU t`: already done when the context holds a reachable `KU t` after it,
+      -- as `kuFact` adds it; the context says so, as the solved check reads it, not the path)
       let reached := ctx.any fun c => match c with
         | .factInState (.KU t') p => t' == t && ctx.contains (Constraint.ltIdx s p)
         | _ => false
-      if memo.kuFacts.contains (t, s) || reached then none else some (Reduction.kuFact t s)
+      if reached then none else some (Reduction.kuFact t s)
   | _ => some r
 
 /-- `solveAction s A` for the observations `A` at `s` whose slot carries no rule identity yet
 (`originMove?`): the newest observation of each action first, then the older ones. -/
 def actionOriginMoves (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
-    (memo : Memo Sig := {}) (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
+    (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
     (tableApplies : Sig.GTermPattern → TimeMetaId → Bool := fun _ _ => false) :
     List (Reduction Sig) :=
   let ctx := readCtx ctx
   let obs := observedList ctx
   let newest := dedupFirst obs
   (newest.filterMap fun (A, s) =>
-    originMove? settled ctx memo A s (.solveAction s A) kdForbidden tableApplies)
+    originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
   ++ (obs.filterMap fun (A, s) =>
     if newest.contains (A, s) then none
-    else originMove? settled ctx memo A s (.solveAction s A) kdForbidden tableApplies)
+    else originMove? settled ctx A s (.solveAction s A) kdForbidden tableApplies)
 
 /-- Is `F` attacker knowledge (`KU`/`KD`)?  These are the derivations that
 regress without bound, so they may be chased **only** through a source
@@ -2070,15 +2136,38 @@ def openChains (ctx : Ctx Sig) : List (TimeMetaId × Nat × TimeMetaId × Nat) :
     | .chain s k t l => if chainUnfolded ctx s k t l then none else some (s, k, t, l)
     | _ => none
 
-/-- **The start of a chain**: the term of the `KD` conclusion `k` of the first node at `#s`. -/
+/-- **The step of the class of `#s`**, as the solved check reads a leaf's steps
+(`SolvedForm.View.stepAt`): the first node of the context, in its order, at a slot of the class of
+`#s` under the expansion's equations of slots, with its slot. -/
+def classNode? (ctx : Ctx Sig) (s : TimeMetaId) : Option (TimeMetaId × Node Sig) :=
+  let cls := slotClasses (readCtx ctx)
+  (ctx.filterMap fun c => match c with
+    | .node t n => some (t, n)
+    | _ => none).find? fun x => classRep cls x.1.val == classRep cls s.val
+
+/-- **The variables a leaf sorts public**: the metavariables its definitions `defs` leave open
+that a condition `isConst` of the context is on, in order. -/
+def publicVars (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) :
+    List Nat :=
+  (ctx.filterMap fun c => match c with
+    | .termCondition (.isConst p) => match resolveN defs n p with
+        | .metaVar m => some m.val
+        | _ => none
+    | _ => none).eraseDups.mergeSort
+
+/-- **The start of a chain**: the term of the `KD` conclusion `k` of the step of the class of
+`#s` (`classNode?`). -/
 def chainStart? (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Option Sig.GTermPattern :=
-  match ((nodesAt ctx s).head?).bind (·.conclusion? k) with
+  match (classNode? ctx s).bind (·.2.conclusion? k) with
   | some (.KD a) => some a
   | _ => none
 
 /-- **The message variable a chain waits at**: its start, after the context's definitions, when
-that is a metavariable the context sorts neither fresh nor public.  Tamarin does not extend such
-a chain, nor count it as an open goal: it waits until the variable has a value (`openGoals`). -/
+that is a metavariable the context sorts neither fresh nor public (`freshMetasR`, `publicVars`).
+Tamarin does not extend such a chain, nor count it as an open goal: it waits until the variable
+has a value (`openGoals`).  The search reads it as the solved check reads a chain
+(`SolvedForm.chainSettled`): at the step of the class of the chain's start, and with the sorts
+the check reads. -/
 def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) :
     Option TermMetaId :=
   match chainStart? ctx s k with
@@ -2088,11 +2177,8 @@ def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId
       let n := defs.length + 1
       match resolveN defs n a with
       | .metaVar m =>
-          let sorted := rc.any fun c => match c with
-            | .termCondition (.isFresh p) | .termCondition (.isConst p) =>
-                resolveN defs n p == .metaVar m
-            | _ => false
-          if sorted then none else some m
+          if (freshMetasR defs n rc).contains m || (publicVars defs n rc).contains m.val then none
+          else some m
       | _ => none
   | none => none
 
@@ -2493,7 +2579,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
-      (actionOriginMoves (kuSettled registry D ctx) ctx memo (kdForbidden D)
+      (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
         (tableApplies := fun t s =>
           (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
   let main :=
@@ -3629,7 +3715,7 @@ returned first and alone; then the rewriting of a term that a substitution left 
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
+(`saturationStep?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
 moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
 term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the chases of last-resort schemas only when none of those is,
@@ -3682,7 +3768,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
   | some m => m
   | none =>
   -- a matching universal first, and alone: instantiation does not branch (Tamarin's simplifier)
-  let saturated := (saturationMove? registry ctx memo (next := next)).bind fun r =>
+  let saturated := (saturationStep? registry ctx memo next).bind fun r =>
     (prunedCases registry refs next ctx r).map fun ctxs => [(r, ctxs)]
   match saturated with
   | some m => m

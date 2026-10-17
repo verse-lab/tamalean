@@ -9,7 +9,9 @@ each way a leaf fails the solved check, that `acceptedMoves` offers a move there
 tiers and the acceptance it applies to them are read as in `AttackerMoves.lean`
 (`AttackerMoves.acceptedMoves_eq_rankedMoves`, `FormulaMoves.searchAccept`); this file adds the
 eager tier (`acceptedMoves_ne_nil_of_eager`), the classes of the slots, and the moves for an
-undecided negated ordering and for an action at a slot without a step.
+undecided negated ordering and for an action at a slot without a step; and where the search reads
+a leaf as the check does: the step of the class of a slot (`stepAt_eq_classNode`), and a chain it
+reads as waiting, which the check reads as settled (`chainWaitsAt?_eq_none`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -493,5 +495,91 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
   · cases A with
     | K t => exact absurd rfl (hk t)
     | _ => rfl
+
+/-! ## Where the search reads a leaf as the check reads it -/
+
+open SolvedForm in
+/-- **The step of the class of `#s` the check reads is the search's** (`classNode?`), at a leaf
+whose certificate has no instances of its own, as a leaf's of the search
+(`certificateOf_nodes`): the first node of the leaf, in its order, at a slot of the class, with
+the instance its node gives. -/
+theorem stepAt_eq_classNode {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+    (hcert : cert.nodes = []) (s : TimeMetaId) :
+    (View.of registry (readCtx X) (cert.withNodes X)).stepAt s =
+      (classNode? X s).map fun x =>
+        (x.2.rule, (⟨x.1, x.2.rule, paramPatterns x.2.rule x.2.σ⟩ : SolvedForm.Node Sig)) := by
+  simp only [View.stepAt, View.of, View.instances, Certificate.withNodes, hcert, List.nil_append,
+    List.reverse_reverse, classNode?, View.rep, List.find?_map, Option.map_map]
+  generalize slotClasses (readCtx X) = cls
+  induction X with
+  | nil => rfl
+  | cons c X ih =>
+      cases c with
+      | node t n =>
+          simp only [List.filterMap_cons, List.find?_cons, Function.comp_apply]
+          cases (classRep cls t.val == classRep cls s.val) <;> simp_all
+      | _ => simpa only [List.filterMap_cons] using ih
+
+open SolvedForm in
+/-- **A chain the check reads as open, the search does not read as waiting**: both read the
+`KD` conclusion of the step of the class of its start (`stepAt_eq_classNode`), under the step's
+instance, after the definitions, and the sorts of the leaf (`freshMetasR`, `publicVars`). -/
+theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {cert : Certificate Sig} (hcert : cert.nodes = []) {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat}
+    (h : chainSettled (View.of registry (readCtx X) (cert.withNodes X)) (readCtx X) s k t l =
+      false) :
+    chainWaitsAt? registry X s k = none := by
+  unfold chainSettled at h
+  rw [Bool.or_eq_false_iff, stepAt_eq_classNode hcert] at h
+  obtain ⟨-, h⟩ := h
+  unfold chainWaitsAt? chainStart?
+  cases hc : classNode? X s with
+  | none => rfl
+  | some x =>
+      obtain ⟨u, N⟩ := x
+      simp only [hc, Option.map_some, Option.bind_some] at h ⊢
+      unfold Checker.Node.conclusion?
+      cases hk : N.rule.rule.conclusions[k]? with
+      | none => rfl
+      | some C =>
+          have hC : C ∈ N.rule.rule.conclusions := List.mem_of_getElem? hk
+          have hsub : C.subst (⟨u, N.rule, paramPatterns N.rule N.σ⟩ : SolvedForm.Node Sig).inst =
+              C.subst N.σ :=
+            GFactPattern.subst_congr C fun m hm =>
+              inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC m hm)
+          simp only [hk, Option.map_some, hsub] at h
+          simp only [Option.map_some]
+          cases hF : C.subst N.σ with
+          | KD a =>
+              rw [hF] at h
+              simp only [View.resFact, View.of, resolveFact, GFactPattern.subst] at h
+              rw [← resolveN_eq_subst] at h
+              simp only
+              cases hr : resolveN (ctxDefs registry.theory (readCtx X))
+                  ((ctxDefs registry.theory (readCtx X)).length + 1) a with
+              | metaVar m =>
+                  rw [hr] at h
+                  simp only [Bool.and_eq_false_iff, Bool.not_eq_false'] at h
+                  simp only [Bool.or_eq_true, ite_eq_left_iff, reduceCtorEq, imp_false,
+                    not_not]
+                  exact h.imp id id
+              | _ => rfl
+          | _ => rfl
+
+open SolvedForm in
+/-- **An open chain the check reports, the search does not read as waiting**
+(`chainWaitsAt?_eq_none_of_chainSettled`), on the certificate the leaf's path gives, which has no
+instance of its own (`certificateOf_nodes`). -/
+theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {i : Nat}
+    (hf : leafFailure registry refs D lemmas l =
+      .ok (some (.goal (.attacker (.openChainAt s k t i))))) :
+    chainWaitsAt? registry l.ctx s k = none := by
+  obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+  obtain ⟨-, hns⟩ := chain_of_explainedFailure (explainedFailure_of_firstFailure hff)
+  exact chainWaitsAt?_eq_none_of_chainSettled (certificateOf_nodes hc) hns
 
 end Tamalean.Core.Refutation.Search

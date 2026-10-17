@@ -660,27 +660,6 @@ def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : 
 
 /-! ## Formulas -/
 
-/-- The formula `φ` of the context is opened: a conjunction has both parts in the context, a
-disjunction one, an existential an instance, at a slot or a metavariable of the context (as
-`checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An atom
-and a universal are other conditions'. -/
-def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
-  | .ff => false
-  | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
-  | .or a b => ctx.contains (.formula a) || ctx.contains (.formula b)
-  | .exT bound body =>
-      match conjSignedAtoms body with
-      | some atoms => slots.any fun p => atoms.all fun sa =>
-          ctx.contains (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
-      | none => slots.any fun p =>
-          ctx.contains (.formula (body.subst (fun y => .metaVar y)
-            fun j => if j = bound then p else j))
-  | .exM s x body =>
-      (List.range (ctxTermCeil ctx)).any fun k =>
-        ctx.contains (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
-          (sortConditions s ⟨k⟩).all ctx.contains
-  | _ => true
-
 /-- The universal `φ` is a statement that no step lies between two slots (`Constraint.adjacent`),
 which the layout reads. -/
 def isAdjacency (φ : NNFFormula Sig) : Bool :=

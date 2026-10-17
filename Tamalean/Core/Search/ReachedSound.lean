@@ -124,6 +124,21 @@ theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : 
   repeat' split at h
   all_goals cases h
 
+/-- The saturation step is no `solveAction`: one of the two calls of the saturation move. -/
+theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next = some r) :
+    ∀ s A, r ≠ .solveAction s A := by
+  unfold saturationStep? at h
+  cases h₁ : saturationMove? registry ctx memo (next := next) with
+  | some r' =>
+      rw [h₁] at h
+      cases h
+      exact ne_solveAction_of_saturationMove? h₁
+  | none =>
+      rw [h₁] at h
+      exact ne_solveAction_of_saturationMove? h
+
 /-! ## The moves the search takes are checked -/
 
 /-- A single case, pruned as the search prunes: none where the syntactic closer closes it. -/
@@ -362,7 +377,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hms
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
-    exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationMove? hr) hcs
+    exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr) hcs
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact mem_filterMap_accept ((List.mem_filter.mp h).1)

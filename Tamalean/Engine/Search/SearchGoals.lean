@@ -240,7 +240,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   let obs := observedList rc
   let actions := obs.eraseDups.map fun (A, s) =>
     let r := Reduction.solveAction s A
-    (GoalKey.action A s, match originMove? (kuSettled registry D ctx) ctx memo A s r
+    (GoalKey.action A s, match originMove? (kuSettled registry D ctx) ctx A s r
         (kdForbidden D) with
       | none => GoalStatus.solved
       | some m =>
@@ -287,10 +287,10 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     | .kuLog t s => .log true t s
     | .inLog t s => .log false t s
     | _ => .formula .tt
-  let saturation := match saturationMove? registry ctx memo (next := next) with
+  let saturation := match saturationStep? registry ctx memo next with
     | some r => [(satKey r, status r)]
     | none =>
-        match saturationMove? registry ctx memo (chainBound := false) (next := next) with
+        match saturationMove? registry ctx memo.unbooked (chainBound := false) (next := next) with
         | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
         | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
@@ -831,7 +831,8 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let rules := if registry.constructorOnlyB && registry.sidesConstructorOnlyB then []
     else ["a rule of the model applies a destructor"]
   let attacker :=
-    if registry.attackerRulesB && registry.inOnlyFromSendB && registry.frFromFreshB then []
+    if registry.attackerRulesB && registry.inOnlyFromSendB && registry.frFromFreshB &&
+        registry.kuConcludedB then []
     else ["the model's attacker rules are not those the checker builds steps of"]
   let criteria :=
     if D.kuUnique && D.kdUnique && D.kdBeforeKu && D.freshNames && !D.transparent.isEmpty then []
