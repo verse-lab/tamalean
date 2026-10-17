@@ -27,8 +27,9 @@ The second half of the module has the checks of the scope the statements are for
 which a report reads (`Search.scopeNotes`): a seed and a leaf record every step as a node
 (`Ctx.noRuleB`),
 a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
-actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials are guarded
-as the witness evaluator reads them (`Ctx.guardedExistentialsB`), and a model's registry has the
+actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
+are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
+`Ctx.decidedUniversalsB`), and a model's registry has the
 attacker's rules the checker and the source cases build nodes of
 (`GRuleRegistry.attackerRulesB`) and side conditions on variables only
 (`GRuleRegistry.sidesOnVariablesB`).
@@ -180,6 +181,27 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheor
     (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => existentialsDecided T φ
+    | _ => true
+
+/-- Every universal of the formula is one the witness evaluator decides, in every part of it:
+its variable has the negative guards the evaluator reads its candidates from
+(`TraceEval.negGuards`, `TraceEval.negTimeGuards`), an action in which it occurs at an
+argument-wise position, an equation whose other side is fixed further out, or one through a
+variable bound inside it.  The dual of `existentialsDecided`; the check reads a universal's guards
+otherwise (`universalDecided`). -/
+def universalsEvaluated (T : GTheory Sig) : NNFFormula Sig → Bool
+  | .tt | .ff | .atom _ _ => true
+  | .and a b | .or a b => universalsEvaluated T a && universalsEvaluated T b
+  | .exM _ _ b | .exT _ b => universalsEvaluated T b
+  | .allM _ x b => (TraceEval.negGuards T x [] b).isSome && universalsEvaluated T b
+  | .allT i b => (TraceEval.negTimeGuards i [] b).isSome && universalsEvaluated T b
+
+/-- **Every universal of the context is one the witness evaluator decides**, with the theory
+`T`, in every formula and every part of it (`universalsEvaluated`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory Sig)
+    (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => match c with
+    | .formula φ => universalsEvaluated T φ
     | _ => true
 
 /-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/

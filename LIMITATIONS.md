@@ -2489,11 +2489,12 @@ the using context has it only as a step that consumes `Fr` of the name. The seed
 (`Ctx.formulasOnlyB`, as `enterSeed` builds it), applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
 and `Fresh` (`Ctx.guardedUniversalsB`),
-and its existentials are guarded as the witness evaluator decides them
-(`Ctx.guardedExistentialsB`: the evaluator's own positive guards, an action in
-which the variable occurs, an equation whose other side is fixed further out,
-or one through a variable bound inside it); with the universals, Tamarin's
-guardedness, read on the seed. The criteria (`CriteriaScope`): the four
+and its existentials and universals are guarded as the witness evaluator decides
+them (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`: the evaluator's own
+positive and negative guards, an action in which the variable occurs at an
+argument-wise position, an equation whose other side is fixed further out, or one
+through a variable bound inside it); with the universals, Tamarin's guardedness,
+read on the seed. The source table's goals are asked the last two too. The criteria (`CriteriaScope`): the four
 built-in ones with their forbidden patterns, as the data the search runs with.
 MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
@@ -2549,7 +2550,13 @@ patterns: the concrete `h(a)` and the application of `h` to the concrete `a` are
 one value, which a rewriting into a term of the same value turns one into the
 other. Every conjunct is proved, at every context the checker reaches
 (`Reached.invariant`), and at the leaves of a source table of the scope, which
-are such contexts.
+are such contexts. Two more facts are proved over `Reached` the same way:
+every formula is one the witness evaluator decides, or a statement that no step
+lies between two slots (`Reached.decidedFormulas`: the openings, instances and
+substitutions keep what the evaluator reads of a quantifier, its guards' positions
+and the variables of their other sides), and a realization of a reached context
+realizes the seed (`Reached.holds_seed`: every case puts constraints in front of
+its context, or says what it says).
 
 **The construction** (`SolvedForm.lean`) carries an invariant of its state with
 its proof (`SolvedForm.Built.Sound`): the trace it builds, from any leaf,
@@ -2579,13 +2586,13 @@ for the last row):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
-| `providers` | the greedy providers are a provider assignment of it | no model known |
-| `formulas` | the witness evaluator finds the leaf's formulas other than its observed actions true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
+| `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it is proved, `BuiltFromSolved.providersB`: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
+| `formulasHold` | the leaf's formulas other than its observed actions and equations hold on it (that the witness evaluator decides them and so finds them true is proved, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`, and that its equations hold, `BuiltFromSolved.holdsB_equation`) | no model in the scope known. Outside the scope the evaluator does not decide them: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `placed` | every slot of the leaf's steps, facts and observed actions has a time point: the construction places each class at its own step, or, without a step, at one that logs its actions and concludes what it records | no model known |
 | `states` | the leaf's facts in a state at a class without a node hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
 | `edges` | every edge of the leaf goes forward on it, and its source is the provider the realization names for its premise (that its two facts are one is proved) | no model known |
 | `chains` | the leaf's chains hold on it: a path of deconstruction steps | no model known |
-| `violates` | the witness evaluator finds the lemma's negation true on it | no model in the scope known; outside it, as `formulas` |
+| `seedNegation` | a trace that realizes the seed satisfies the lemma's negation, as the witness evaluator finds: the statements do not relate the seed to the lemma, which the tactic builds it from (that the built trace realizes the seed, as it realizes the leaf, is proved, `Reached.holds_seed`, and so that it passes the check, `BuiltFromSolved.violates`) | no model in the scope known; outside it, as `formulasHold` |
 
 An open leaf that fails the solved check, by the group of its failure
 (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
