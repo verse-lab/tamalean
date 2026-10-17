@@ -1,6 +1,7 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.InstanceProgress
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
 import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
@@ -95,8 +96,9 @@ premise of a node at its slot that every solution makes one with it
 (`Reached.consumptionsTied`).  The edges, the actions and the premises recorded loosely are
 stated over the solutions of the equations, not after the context's definitions, which change as
 the context grows; at a solved leaf they give the forms the construction reads
-(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).  Every
-conjunct is proved: the invariant holds
+(`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and
+at a leaf that writes names only as concrete terms, one fact after the definitions
+(`SolvedForm.resFact_eq_of_factsUnified`).  Every conjunct is proved: the invariant holds
 at every context the checker reaches (`Reached.invariant`).  The source table's leaves are such
 contexts, reached from the entries' goals (`TableScope.reached`), so the invariant holds there
 too, which a case of the table renames into the using context.
@@ -156,7 +158,10 @@ In `GraphProgress.lean`, that some failures of the check are answered: two insta
 at one class whose parameters are not `equated` have a move, the eager `nodeEq`; a negated
 equation whose sides the check finds `equated`, and a negated action that its slot's class logs,
 in a class with a node or an observed action, are closed by `openContra`; a constraint the check
-finds at no step's instance is one of the leaf itself, not of a node's record.
+finds at no step's instance is one of the leaf itself, not of a node's record.  In
+`InstanceProgress.lean`, that the check reports no such constraint that is a fact of a node at
+its slot, at a leaf that writes names only as concrete terms: so no premise the leaf records
+loosely, by the invariant.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
@@ -349,7 +354,9 @@ loosely are stated over every solution of the equations (`Unifies`), and not aft
 definitions, which change as the context grows: at a leaf that passes the check's condition on
 equations they give that edges join and actions are observed after the definitions, as the
 construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
-`SolvedForm.actionsObserved_of_actionsUnified`). -/
+`SolvedForm.actionsObserved_of_actionsUnified`), and that a premise recorded loosely is one of
+its node's instance, at a leaf that writes names only as concrete terms
+(`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`). -/
 structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   noRule : NoRule ctx
   noDestructor : NoDestructor ctx
@@ -3801,22 +3808,39 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
 with the seeded lemmas `lemmas`. -/
 structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **no open leaf has a constraint of its own, a fact in a state at a
-  step, or a premise or a conclusion, that none of its slot's class's instances has, or a
-  premise or a conclusion at a slot without a step**.  A constraint of a node's record is one of
-  the node's own instance's, a step of its slot's class, so the check reports only a constraint
-  of the leaf itself (proved: `SolvedForm.mem_of_notOfStep`).  What is left are the constraints
-  the reductions record next to a node or loose: a copy of a fact along an equation of the
-  context (`rewriteFact`, `splitEq`, `splitAtoms`), which the context's definitions resolve to the
-  same fact under a structural carrier; the conclusions a chain records next to an attacker step's
-  node; the facts that `kuFact`, `inLog` and a source case place in a state at fresh slots, at
-  which the search adds no step, unless a merge puts the slot in a step's class; and a conclusion
-  a source case records at a slot of its own, read through the case (`concludedOnTheWay`), which
-  does not fail so where the certificate has the case.  (`kdBeforeKu` on a `KD` in a state, of a
-  term that is no application of a non-transparent head, records one at a step that constructs
-  it: the checker accepts that, the search does not propose it.)  No model is known where it
-  fails.  Discharged by an invariant of the contexts the search reaches, on those constraints. -/
+  /-- TODO (completeness gap): **no open leaf has a fact in a state or a conclusion of its own
+  that no instance of a step of its slot's class has, where no node at its slot has it; nor any
+  constraint of its own that none has, where the leaf writes a compound ground term as one
+  concrete term** (`NotOfStepUnanswered`).  Everywhere else it is proved
+  (`SolvedForm.notOfStepUnanswered_of_leafFailure`).  The check reports only a constraint of the
+  leaf itself (`SolvedForm.mem_of_notOfStep`).  At a leaf that writes names only as concrete
+  terms, it reports none that is a fact of a node at its slot under every solution of the
+  equations (`OfNodeAt`): a conclusion that a chain records next to its step's node, a copy of a
+  node's premise along an equation (`rewriteFact`), and every premise and fresh name taken that
+  the leaf records loosely, the copies that `splitEq` and `splitAtoms` make (the invariant's
+  `ConsumptionsTied`).  It reports a fact in a state only at a slot in the class of a node's slot.
+  What is left:
+  * a fact in a state that `kuFact`, `inLog` or a source case places at a fresh slot, or a copy
+    of one (`rewriteFact`), where a merge puts the slot in the class of a node's slot or a
+    reduction adds a node at the slot.  The checker accepts both: an instance of the statement
+    of `kuFact` that no step lies between two slots, at a node's slot, split by `splitNotBefore`;
+    `solveAction` at the slot of `inLog` by a protocol rule that logs `K`.  The search is not
+    known to make them;
+  * the `KD` in a state that `kdBeforeKu` places at the slot of a logged `KU`, of a term that is
+    no application of a non-transparent head, where it adds no `coerce`.  The checker accepts
+    that; the search does not propose it (`kdBeforeKuMoves` proposes a `KD` in a state only for
+    such an application, and the case adds the `coerce`, of which it is the premise);
+  * a conclusion that a source case records at a slot of its own, read through the case
+    (`concludedOnTheWay`), which the check does not report where the certificate has the case and
+    no merge puts the slot in a step's class;
+  * a leaf that writes a compound ground term as one concrete term, at which a node's fact and a
+    copy of it can have one value and two patterns: the check compares facts as patterns after
+    the definitions.  No model of the frontend writes one.
+  No model is known where it fails.  Discharged by an invariant of the contexts the search
+  reaches on the slots of those facts, by the certificate's source cases, and by a check that
+  compares facts as the condition on equations compares terms (`equated`). -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
+    NotOfStepUnanswered l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
 
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions, attacker
@@ -4104,7 +4128,9 @@ Some cases are proved (`GraphProgress.lean`): two instances of one rule at one c
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
 or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; and a constraint the
-check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`).  The
+check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and,
+at a leaf that writes names only as concrete terms, a fact in a state or a conclusion that no node
+at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`).  The
 first two gaps are removed; the others are narrowed to what is left.  Others in
 `AttackerMoves.lean`: an open chain, an occurrence no step supplies, and a `KD` or a `KU` nothing
 explains have a move wherever the search does not withhold it
@@ -4165,7 +4191,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact hasMove_of_twoRules (leafCloses_eq_false hopen) (certificateOf_nodes hc) hff
       | twoInstances R s t =>
           exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
-      | notOfStep c => exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf))
+      | notOfStep c =>
+          exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf)
+            (notOfStepUnanswered_of_leafFailure S.model.theory.1 ho.invariant.noDestructor
+              ho.invariant.consumptionsTied hf))
       | notBefore i j =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
           obtain ⟨hφ, hcls, hji, hij⟩ := notBefore_of_firstFailure hff

@@ -563,6 +563,22 @@ info: 'Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep' depends on axioms: 
 #print axioms Tamalean.Core.Refutation.SolvedForm.mem_of_notOfStep
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.notOfStepUnanswered_of_leafFailure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.notOfStepUnanswered_of_leafFailure
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
