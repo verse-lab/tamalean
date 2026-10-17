@@ -1,6 +1,8 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.PathReplays
+import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.Unified
@@ -51,22 +53,21 @@ and the search itself (`goGreedyBudget`), which goes down in its fuel, and else 
 steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 (`synthPlanE_leaves`, in `Driver.lean`).
 
-**The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once
-per model or on the seed (the sources' by instances, as `ExactSources` is).  The model: a
-carrier without an equational builtin (structural, no table of variants, no group), rules that
-apply no destructor and whose side conditions are sort conditions on variables, the attacker's
-rules the checker and the source cases build nodes of, sources that record derivations and the
-attacker steps of them (a construction's step as a node) and keep a context without
-destructors, a source table of checked plans whose goals are as a seed is (`TableScope`), and
-symbol tables with every fact and action symbol (`TablesComplete`, `ModelScope`).  The seed, the
+**The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once per
+model or on the seed (the sources' by instances, as `ExactSources` is).  The model: a carrier
+without an equational builtin (structural, argument-wise at every constructor, no table of variants,
+no group), rules that apply no destructor and whose side conditions are sort conditions on
+variables, the attacker's rules the checker and the source cases build nodes of, sources that record
+derivations and the attacker steps of them (a construction's step as a node) and keep a context
+without destructors, a source table of checked plans whose goals are as a seed is (`TableScope`),
+and symbol tables with every fact and action symbol (`TablesComplete`, `ModelScope`).  The seed, the
 context the search starts from: it records every step as a node, has no constraint but formulas,
 applies no destructor, its universals are guarded by actions other than `KU` and `Fresh`, and its
 existentials are guarded as the witness evaluator reads them (`SeedScope`): with the universals,
 Tamarin's guardedness, read on the seed.  The model and the seed are the scope over any criteria
-(`AnyCriteriaScope`), on which the invariant and the general form of the attack hold; the
-criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which the
-strong form and the statements built on it read.  A later theory relaxes a field of the carrier,
-and adds its own.
+(`AnyCriteriaScope`), on which the invariant and the general form of the attack hold; the criteria:
+the four built-in ones with their forbidden patterns (`CriteriaScope`), which the strong form and
+the statements built on it read.  A later theory relaxes a field of the carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
@@ -87,19 +88,18 @@ at every context the checker reaches (`Reached.invariant`).  The source table's 
 contexts, reached from the entries' goals (`TableScope.reached`), so the invariant holds there
 too, which a case of the table renames into the using context.
 
-**The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each
-gap between what the code does and what the statement needs, collected in structures by what
-they are about: the construction (`ConstructionGaps`), the witness evaluator (`EvaluatorGap`),
-the moves, one structure for each group of failures of the check (`EquationMoves`,
-`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`), and the paths (`PathGap`).  Each
-field's docstring starts with `TODO (completeness gap):` and says what the gap is, the smallest
-model where it fails today, if one is known, and what would discharge it.  A field is about one
-thing: one conjunct of the invariant, one check of the trace built from a solved leaf, or one way
-an open leaf fails the solved check (`SolvedForm.Failure`), and then that a move answers it,
-that a closer of the search closes it (so that the leaf is not open), or that no open leaf fails
-so.  A gap is closed by proving its field and removing it, which shows in the statement.  The
-test `Tamalean/Test/Search/Completeness.lean` pins the number of fields of each structure and
-that each is marked, and `LIMITATIONS.md` lists them.
+**The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
+between what the code does and what the statement needs, collected in structures by what they are
+about: the construction (`ConstructionGaps`), the witness evaluator (`EvaluatorGap`), and the moves,
+one structure for each group of failures of the check (`EquationMoves`, `GraphMoves`, `GoalMoves`,
+`NormalFormMoves`, `AssemblyMoves`).  Each field's docstring starts with `TODO (completeness gap):`
+and says what the gap is, the smallest model where it fails today, if one is known, and what would
+discharge it.  A field is about one thing: one conjunct of the invariant, one check of the trace
+built from a solved leaf, or one way an open leaf fails the solved check (`SolvedForm.Failure`), and
+then that a move answers it, that a closer of the search closes it (so that the leaf is not open),
+or that no open leaf fails so.  A gap is closed by proving its field and removing it, which shows in
+the statement.  The test `Tamalean/Test/Search/Completeness.lean` pins the number of fields of each
+structure and that each is marked, and `LIMITATIONS.md` lists them.
 
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf's
@@ -132,10 +132,37 @@ In `AttackerMoves.lean`, that the search's moves are those of its tiers (`ranked
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
 chain's next step.
-And, in `Driver.lean`, that the leaves the search fails with are leaves of `SearchReachable`, at
-which it has no move or a move that costs fuel, and that a failure has one
-(`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it ran out of fuel
-(`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a move.
+That the path of every leaf the search reaches replays, so that the check recovers its
+certificate (`SearchReachable.certificate`, in `PathReplays.lean`), whose every explanation
+records a derivation where the sources are exact, as the scope asks
+(`SolvedForm.certificateOf_derivation`): no open leaf has a fact solved only by a case without
+one (`leafFailure_ne_inexact`).  That an undecided negated ordering has its split
+(`acceptedMoves_ne_nil_of_notBefore`), and an action other than a `KU` and a `K` at a slot whose
+class has no step has its origin where the criteria's data has no source table
+(`acceptedMoves_ne_nil_of_actionWithoutStep`), both in `ProgressMoves.lean`, with the eager tier
+(`acceptedMoves_ne_nil_of_eager`).  That a pending merge or eager split has a move
+(`hasMove_of_unmerged`, `hasMove_of_unsplit`): the check calls
+the generators of the eager moves on the leaf's expansion as the search does, and the search
+accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
+pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
+`Resolution.lean`); and so has a pending ordering, but one the checker reads otherwise than the
+search means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort condition the leaf does
+not meet is closed (`leafCloses_of_sort`): it is one the leaf records, since every node's side
+conditions are (`sort_of_firstFailure`), and the search's closers judge its term after the same
+definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move, under a
+structural carrier, where the leaf records no consumption of it under a pattern the search does not
+restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).  That an equation the leaf does not satisfy
+has a move, the decomposition of the smallest that fails, unless one is of a shape the search does
+not answer (`not_equation_of_noMove`, `EquationMoves.lean`).  That an action observed at a step
+that no instance of its class logs has a move, its origin, which the search reads as foreign as the
+check does, modulo the theory, unless the search does not answer it
+(`hasMove_of_foreignAction`).  That two rules at one class of slots have a move: at one slot the
+closer closes the leaf, at two the eager collision tier takes `nodeEq`, which the checker accepts
+with no case (`hasMove_of_twoRules`).  And, in `Driver.lean`, that the leaves the search fails with
+are leaves of `SearchReachable`, at which it has no move or a move that costs fuel, and that a
+failure has one (`synthPlanE_leaves`); and that with more fuel it gives the same answer unless it
+ran out of fuel (`synthPlanE_more_fuel`): the same plan, or the same failure at leaves without a
+move.
 
 **Outside the statements.**  They stop where the tactic takes `certifyData`'s answer: that the
 kernel accepts the plan, its leaves closed in Lean's context by `omega` and `grind` or by their
@@ -557,6 +584,10 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   /-- Every side condition of a rule is a sort condition on a variable
   (`GRuleRegistry.sidesOnVariablesB`), as the frontend writes them. -/
   sides : registry.sidesOnVariablesB = true
+  /-- The carrier is argument-wise at every symbol that is no destructor (`GTheory.argwise`), as
+  the frontend's structural carriers are (`GTheory.ofRTheoryCS`, at its opaque symbols), so
+  that a sort condition on an application is closed (`sortedClash`). -/
+  argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
   of every constructor, whose node a source case records (`GRuleRegistry.attackerRulesB`). -/
   attacker : registry.attackerRulesB = true
@@ -1111,12 +1142,6 @@ theorem leafCloses_eq_false {registry : GRuleRegistry Sig}
   simp only [searchCloses, Bool.or_eq_false_iff] at h
   exact h.1.1
 
-/-- The leaf test reads `openContra` on the context's expansion. -/
-theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : openContra registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
-  unfold leafCloses
-  simp [h]
-
 /-! ## No open leaf has a normal-form condition without a table of variants -/
 
 theorem orElse_eq_some {α : Type} {o : Option α} {f : Unit → Option α} {a : α}
@@ -1235,44 +1260,1637 @@ theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
       simp only [Except.map, Except.ok.injEq] at hf
       exact firstFailure_ne_reducible (ho.invariant.noNormalForm S.model.theory.2.1) hf
 
+/-! ## No fact of an open leaf is solved only by a case without a derivation -/
+
+/-- Where every explanation of the certificate records a derivation, no fact stands solved only
+by a case without one. -/
+theorem recordedStanding_ne_inexact {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {F : GFactPattern Sig} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    recordedStanding v ctx cert F ≠ .inexact c := by
+  unfold recordedStanding
+  split
+  · nofun
+  · dsimp only
+    split
+    · nofun
+    · rename_i e es hfind hes
+      have he : e ∈ cert.explanations.filter
+          (fun e => v.resFact e.fact == F && e.recordedIn ctx) := by
+        rw [hes]
+        exact List.mem_cons_self
+      have := List.find?_eq_none.mp hfind e he
+      exact absurd (h e (List.mem_filter.mp he).1) this
+    · nofun
+
+/-- Where every explanation of the certificate records a derivation, no `KU` stands solved only
+by a case without one: `kuStanding` returns what the leaf records, or trivial. -/
+theorem kuStanding_ne_inexact {registry : GRuleRegistry Sig} {split : Sig.FunSym → Nat → Bool}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    ∀ fuel r, kuStanding registry split v ctx cert fuel r ≠ .inexact c
+  | 0, _ => nofun
+  | fuel + 1, r => by
+      have hr := recordedStanding_ne_inexact (v := v) (ctx := ctx) (F := .KU r) (c := c) h
+      unfold kuStanding
+      split
+      · nofun
+      · split <;> (repeat' split) <;> first | exact hr | (intro he; cases he)
+
+/-- **No attacker fact is solved only by a case without a derivation** where every explanation
+of the certificate records one: the condition on attacker facts reads how each fact stands
+(`recordedStanding`, `kuStanding`), and neither is then `inexact`. -/
+theorem explainedFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {F : GFactPattern Sig}
+    {s : TimeMetaId} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    explainedFailure registry D v ctx cert ≠ some (.goal (.attacker (.inexact F s c))) := by
+  intro hf
+  unfold explainedFailure at hf
+  dsimp only at hf
+  obtain ⟨a, ha, heq⟩ := Option.map_eq_some_iff.mp hf
+  cases heq
+  rcases orElse_eq_some ha with ha | ha
+  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some ha
+    split at hx <;> (repeat' split at hx) <;> (try cases hx) <;>
+      first
+      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
+      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
+  · obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some ha
+    obtain ⟨y, -, hy⟩ := List.exists_of_findSome?_eq_some hx
+    split at hy <;> (repeat' split at hy) <;> (try cases hy) <;>
+      first
+      | exact absurd ‹kuStanding _ _ _ _ _ _ _ = _› (kuStanding_ne_inexact h _ _)
+      | exact absurd ‹recordedStanding _ _ _ _ = _› (recordedStanding_ne_inexact h)
+
+/-- **The check reports a fact solved only by a case without a derivation only where the
+certificate has such a case**: only the condition on attacker facts reports it. -/
+theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {F : GFactPattern Sig} {s : TimeMetaId} {c : String}
+    (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
+    firstFailure registry D lemmas ctx cert next ≠ some (.goal (.attacker (.inexact F s c))) := by
+  intro hf
+  unfold firstFailure at hf
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some hf
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp only [equationFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [classFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+    cases c with
+    | formula φ =>
+        cases φ with
+        | atom b a => cases b <;> cases a <;> simp only at hcv <;> (try split at hcv) <;> cases hcv
+        | _ => cases hcv
+    | _ => cases hcv
+  · simp only [instanceFailure] at htv
+    rcases orElse_eq_some htv with h1 | h2
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4 <;> cases h4
+  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · exact explainedFailure_ne_inexact (cert := cert.withNodes ctx) h htv
+  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · unfold pairingFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+      obtain ⟨_, -, h'⟩ := htv'; cases h'
+    · unfold orderFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+  · simp only at htv
+    split at htv <;> cases htv
+
+/-- **No open leaf of the search has a fact solved only by a source case without a
+derivation**, on a model of the scope: its certificate is recovered from its path, whose
+explanations are cases of the model's sources (`SearchReachable.certificate`), and the sources
+are exact (`ModelScope.sources`), so every one records a derivation
+(`SolvedForm.certificateOf_derivation`); the check reports the failure only at a case without
+one. -/
+theorem leafFailure_ne_inexact {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : Scope registry refs D ctx₀ heads fresh order) {l : OpenLeaf Sig}
+    (F : GFactPattern Sig) (s : TimeMetaId) (c : String) :
+    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c)))) := by
+  intro hf
+  unfold leafFailure at hf
+  cases hc : certificate registry refs l with
+  | error e => rw [hc] at hf; cases hf
+  | ok cert =>
+      rw [hc] at hf
+      simp only [Except.map, Except.ok.injEq] at hf
+      have := S.model.sources.1
+      exact firstFailure_ne_inexact (certificateOf_derivation hc) hf
+
+/-! ## Which condition reports a failure -/
+
+/-- **The condition a failure of the check comes from**, on the leaf as the check reads it: its
+expansion, with the instances its nodes give, and the resolution of its `KU` and `KD`. -/
+theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some f ∨
+      classFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) = some f ∨
+      layoutFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some f ∨
+      instanceFailure (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        (cert.withNodes ctx) = some f ∨
+      supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        ctx = some f ∨
+      actionFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
+        some f ∨
+      explainedFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
+        (readCtx ctx) (cert.withNodes ctx) = some f ∨
+      formulaFailure registry lemmas (readCtx ctx) next = some f ∨
+      pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = some f ∨
+      mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        (Resolved.of registry (readCtx ctx)) = some f ∨
+      orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+        (Resolved.of registry (readCtx ctx)) = some f ∨
+      ∃ why, f = .assembly why := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact .inl htv
+  · exact .inr (.inl htv)
+  · exact .inr (.inr (.inl htv))
+  · exact .inr (.inr (.inr (.inl htv)))
+  · exact .inr (.inr (.inr (.inr (.inl htv))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inl htv)))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl htv))))))
+  · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv)))))))
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv'))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv')))))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl htv'))))))))))
+  · simp only at htv
+    split at htv
+    · cases htv
+    · cases htv
+      exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))))))))
+
+/-- Pairing fails with a pending split. -/
+theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
+    (h : pairingFailure registry D ctx r = some f) : ∃ m, f = .normalForm (.unsplit m) := by
+  unfold pairingFailure at h
+  split at h
+  · cases h
+  · obtain ⟨m, -, rfl⟩ := Option.map_eq_some_iff.mp h
+    exact ⟨m, rfl⟩
+
+/-- The merges fail with a pending merge. -/
+theorem mergeFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
+    (h : mergeFailure registry D v ctx r = some f) : ∃ m, f = .normalForm (.unmerged m) := by
+  unfold mergeFailure at h
+  obtain ⟨m, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨m, rfl⟩
+
+/-- Deconstruction before construction fails with a pending ordering, or a `KD` of a free
+variable. -/
+theorem orderFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
+    (h : orderFailure registry D v ctx r = some f) :
+    ∃ g, f = .normalForm g ∧ (∀ m, g ≠ .unsplit m) ∧ ∀ m, g ≠ .unmerged m := by
+  unfold orderFailure at h
+  split at h
+  · cases h
+  · obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.mp h
+    refine ⟨g, rfl, ?_, ?_⟩ <;> intro m hm <;> subst hm <;>
+      rcases orElse_eq_some hg with hg | hg
+    · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+      cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+
+/-- Close a goal from a hypothesis that a condition of the check fails with a failure of another
+group than the goal's: each condition fails with failures of its own group
+(`SolvedForm.equationFailure_eq_some`, …, `pairingFailure_group`, …). -/
+macro "failure_of_other_condition " h:ident : tactic => `(tactic| first
+  | (obtain ⟨_, h'⟩ := SolvedForm.equationFailure_eq_some $h; cases h'; done)
+  | (rcases SolvedForm.classFailure_eq_some $h with ⟨_, _, _, _, h'⟩ | ⟨_, _, _, h'⟩ <;>
+      cases h' <;> done)
+  | (obtain ⟨_, _, h'⟩ := SolvedForm.layoutFailure_eq_some $h; cases h'; done)
+  | (rcases SolvedForm.instanceFailure_eq_some $h with ⟨_, h'⟩ | ⟨_, h'⟩ <;> cases h' <;>
+      done)
+  | (obtain ⟨_, h'⟩ := SolvedForm.supplyFailure_eq_some $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := SolvedForm.actionFailure_eq_some $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := SolvedForm.explainedFailure_eq_some $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := SolvedForm.formulaFailure_eq_some $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := pairingFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h'⟩ := mergeFailure_group $h; cases h'; done)
+  | (obtain ⟨_, h', h₁, h₂⟩ := orderFailure_group $h
+     cases h'
+     first | exact absurd rfl (h₁ _) | exact absurd rfl (h₂ _) | done)
+  | (revert $h; intro h''; cases h''; done))
+
+/-! ## Pending merges and splits
+
+The check's conditions on pairing and on the merges call the generators of the eager moves on
+the leaf's expansion as the search does (`eagerMoves`), and the search accepts every move they
+propose (`EagerMoves.lean`): a pending split or merge is a move. -/
+
+/-- **A pending split is pairing's failure**, on the leaf's expansion. -/
+theorem pairingFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {m : Reduction Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unsplit m))) :
+    pairingFailure registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) =
+      some (.normalForm (.unsplit m)) := by
+  rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+  all_goals first | exact h | failure_of_other_condition h
+
+/-- **A pending merge is the merges' failure**, on the leaf's expansion. -/
+theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {m : Reduction Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unmerged m))) :
+    mergeFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+      (Resolved.of registry (readCtx ctx)) = some (.normalForm (.unmerged m)) := by
+  rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+  all_goals first | exact h | failure_of_other_condition h
+
+/-- **A pending eager split has a move**: the check proposes the first of the eager splits the
+search proposes, on the leaf's expansion, and the search accepts every one of them. -/
+theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {m : Reduction Sig} (hun : D.unions = []) (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true)
+    (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+      some (.normalForm (.unsplit m))) :
+    HasMove registry refs D l := by
+  unfold pairingFailure at h
+  split at h
+  · cases h
+  obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
+  cases hmm
+  have hmem := List.mem_of_head? hm'
+  unfold HasMove
+  exact (accept_of_eagerSplitMoves hun hku hmem).elim fun _ ha =>
+    acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr (.inr hmem))) ha
+
+/-- **A pending merge has a move**: the check proposes the first of the merges or of the loggings
+they need that the search proposes, on the leaf's expansion, and the search accepts every one of
+them; or it finds two loggings of one `KU` at two classes of slots without a step, which the
+search merges too (`exists_mergeMove_of_twoLoggings`). -/
+theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true) (hv : v.cls = slotClasses (readCtx l.ctx))
+    (h : mergeFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+      some (.normalForm (.unmerged m))) :
+    HasMove registry refs D l := by
+  unfold HasMove
+  unfold mergeFailure at h
+  obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
+  cases hmm
+  rcases orElse_eq_some hm' with hm' | h
+  · rcases orElse_eq_some hm' with hm' | hm'
+    · have hmem := List.mem_of_head? hm'
+      exact (accept_of_mergeMoves hmem).elim fun _ ha =>
+        acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hmem)) ha
+    · have hmem := List.mem_of_head? hm'
+      exact (accept_of_mergeLogMoves hku hmem).elim fun _ ha =>
+        acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inr (.inl hmem))) ha
+  · obtain ⟨⟨⟨t, x, s⟩, ⟨t', p', s'⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some h
+    dsimp only at hcf
+    split at hcf
+    · rename_i hc
+      simp only [Bool.and_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at hc
+      obtain ⟨rfl, hcls⟩ := hc
+      obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨m₀, hm₀, ha⟩ := exists_mergeMove_of_twoLoggings (refs := refs) (next := l.next) hD
+        (List.mem_filter.mp h₁).1 (List.mem_filter.mp h₂).1
+        (by simpa [View.rep, hv] using hcls)
+      exact ha.elim fun _ ha => acceptedMoves_ne_nil_of_eager (mem_eagerMoves hD (.inl hm₀)) ha
+    · cases hcf
+
+/-- **A pending ordering is the failure of deconstruction before construction**, on the leaf's
+expansion. -/
+theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {m : Reduction Sig}
+    (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unordered m))) :
+    orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx)
+      (Resolved.of registry (readCtx ctx)) = some (.normalForm (.unordered m)) := by
+  rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+  all_goals first | exact h | failure_of_other_condition h
+
+/-- **A pending ordering has a move**, but one the checker reads otherwise than the generator
+means it (`OrderMisread`): the check proposes the first of the orderings, or of the loggings
+they need, that the search proposes, on the leaf's expansion, and the search accepts every one
+of them (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`), where every rule that
+concludes `KU` logs it and every rule that concludes `In` is `isend`. -/
+theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
+    (hku : registry.kuLoggedB = true) (hin : registry.inOnlyFromSendB = true)
+    (h : orderFailure registry D v (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
+      some (.normalForm (.unordered m)))
+    (hmis : ∀ u i j, m = .kdBeforeKu u i j → ¬OrderMisread (readCtx l.ctx) u i j) :
+    HasMove registry refs D l := by
+  unfold HasMove
+  unfold orderFailure at h
+  split at h
+  · cases h
+  obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
+  cases heq
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp hg
+    cases hmm
+    rcases orElse_eq_some hm' with hm' | hm'
+    · have hmem := List.mem_of_head? hm'
+      exact (accept_of_kdBeforeKuMoves hmem hmis).elim fun _ ha =>
+        acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inl hmem)) ha
+    · have hmem := List.mem_of_head? hm'
+      exact (accept_of_orderLogMoves hku hin hmem).elim fun _ ha =>
+        acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inr hmem)) ha
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+    cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+
+/-! ## A sort condition the leaf does not meet
+
+The check fails a leaf whose sort condition's term, after the definitions, is not of the sort
+(`EquationFailure.sort`).  A condition the leaf records is one the search's closers read after
+the same definitions: a variable sorted both fresh and public, or a name of the other sort, is
+closed by `sortConflict`, an application of a head the carrier normalizes argument-wise, or a
+closed term whose normal form is one, by `sortedClash` (`leafCloses_of_sort`), unless neither
+judges its term (`SortUndecided`), which a structural carrier and a leaf without destructors
+exclude (`not_sortUndecided`).  A side condition of a step's instance the check tests too is
+recorded (`Reached.sidesRecorded`), so the condition on equations, which comes first, has met it
+already (`sort_of_firstFailure`). -/
+
+/-- The normal form of the closed term `t` is a name of the sort the condition `c` asks for. -/
+def sortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t : Sig.GTerm) : Bool :=
+  match c, T.normTerm t with
+  | .isFresh _, .fresh _ | .isConst _, .const _ => true
+  | _, _ => false
+
+/-- The normal form of the closed term `t` is a name of the other sort than the condition `c`
+asks for. -/
+def otherSortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t : Sig.GTerm) :
+    Bool :=
+  match c, T.normTerm t with
+  | .isFresh _, .const _ | .isConst _, .fresh _ => true
+  | _, _ => false
+
+/-- **A sort condition whose term the search's closers do not judge**: after the leaf's
+definitions, an application of a head the carrier does not normalize argument-wise, a
+destructor's say, or a closed term that is no name but whose normal form is a name of the sort
+the condition asks for. -/
+def SortUndecided (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (c : GTermCondition Sig.toGTermSignature) : Prop :=
+  match resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
+  | .func f _ => registry.theory.argwise f = false
+  | .concrete t => sortName registry.theory c t = true
+  | .metaVar _ => False
+
+/-- The definitions the check reads are its context's. -/
+theorem View.of_defs (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
+    (View.of registry ctx cert).defs = ctxDefs registry.theory ctx := rfl
+
+/-- The leaf test closes a leaf `sortConflict` closes. -/
+theorem leafCloses_of_sortConflict {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : sortConflict registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
+  unfold leafCloses
+  simp [h]
+
+/-- The leaf test closes a leaf `sortedClash` closes. -/
+theorem leafCloses_of_sortedClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : sortedClash registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
+  unfold leafCloses
+  simp [h]
+
+/-- `sortedClash` closes a context with a sort condition whose term, after its definitions, is
+never an atom (`neverAtom`). -/
+theorem sortedClash_of_neverAtom {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
+    (h : neverAtom registry.theory (resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) (condPattern c)) = true) :
+    sortedClash registry ctx = true := by
+  unfold sortedClash sortedClashWith
+  simp only [Bool.or_eq_true, List.any_eq_true]
+  exact .inl ⟨c, List.mem_filterMap.mpr ⟨_, hc, rfl⟩, h⟩
+
+/-- `sortConflict` closes a context that sorts one term both fresh and public, after its
+definitions. -/
+theorem sortConflict_of_both {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (hp : Constraint.termCondition (.isFresh p) ∈ ctx)
+    (hq : Constraint.termCondition (.isConst q) ∈ ctx)
+    (hpq : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) p =
+      resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) q) :
+    sortConflict registry ctx = true := by
+  have hmem : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) p ∈
+      ctx.filterMap fun c => match c with
+        | .termCondition (.isFresh p) =>
+            some (resolveN (ctxDefs registry.theory ctx)
+              ((ctxDefs registry.theory ctx).length + 1) p)
+        | _ => none := List.mem_filterMap.mpr ⟨_, hp, rfl⟩
+  unfold sortConflict
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff,
+    List.any_eq_true]
+  refine .inl ⟨List.ne_nil_of_mem hmem, _, hq, ?_⟩
+  simp only [List.contains_iff_mem]
+  rw [← hpq]
+  exact hmem
+
+/-- `sortConflict` closes a context with a sort condition whose term, after its definitions, is
+closed, and whose normal form is a name of the other sort. -/
+theorem sortConflict_of_closed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {c : GTermCondition Sig.toGTermSignature} {t : Sig.GTerm}
+    (hc : Constraint.termCondition c ∈ ctx)
+    (ht : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+      (condPattern c) = .concrete t)
+    (hn : otherSortName registry.theory c t = true) :
+    sortConflict registry ctx = true := by
+  unfold sortConflict
+  simp only [Bool.or_eq_true, List.any_eq_true]
+  refine .inr ⟨_, hc, ?_⟩
+  dsimp only
+  rw [ht]
+  simp only [GTermPattern.metas_concrete, List.isEmpty_nil, Bool.true_and,
+    GTermPattern.eval_concrete]
+  unfold otherSortName at hn
+  revert hn
+  cases c <;> cases registry.theory.normTerm t <;> simp
+
+/-- **A sort condition the leaf records, whose term after the definitions is not of its sort,
+is closed**, unless neither closer judges it (`SortUndecided`): a variable sorted both fresh and
+public, or a name of the other sort, by `sortConflict`; an application of an argument-wise
+head, or a closed term whose normal form is an application, by `sortedClash`. -/
+theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
+    (hs : registry.theory.constructorStructural = true)
+    (hc : Constraint.termCondition c ∈ readCtx ctx)
+    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false)
+    (hu : ¬SortUndecided registry ctx c) : leafCloses registry ctx = true := by
+  obtain ⟨hfr, hco, -⟩ := registry.theory.constructorStructural_sound hs
+  -- the variables the leaf sorts public: those of its conditions `isConst`
+  have hpub : ∀ (q : Sig.GTermPattern) (m : TermMetaId),
+      Constraint.termCondition (.isConst q) ∈ readCtx ctx →
+      resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) q = .metaVar m →
+      (View.of registry (readCtx ctx) cert).pub.contains m.val = true := by
+    intro q m hq hqm
+    simp only [View.of, publicVars, List.contains_iff_mem, List.mem_mergeSort,
+      List.mem_eraseDups]
+    exact List.mem_filterMap.mpr ⟨_, hq, by simp [hqm]⟩
+  have hpub' : ∀ m : TermMetaId,
+      (View.of registry (readCtx ctx) cert).pub.contains m.val = true →
+      ∃ q, Constraint.termCondition (.isConst q) ∈ readCtx ctx ∧
+        resolveN (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) q = .metaVar m := by
+    intro m hm'
+    simp only [View.of, publicVars, List.contains_iff_mem, List.mem_mergeSort,
+      List.mem_eraseDups] at hm'
+    obtain ⟨d, hd, hdm⟩ := List.mem_filterMap.mp hm'
+    split at hdm
+    · rename_i q
+      split at hdm
+      · rename_i m' hm''
+        simp only [Option.some.injEq] at hdm
+        have hmm : m' = m := by
+          cases m; cases m'
+          simp only at hdm
+          subst hdm
+          rfl
+        exact ⟨q, hd, hmm ▸ hm''⟩
+      · cases hdm
+    · cases hdm
+  -- a closed term whose normal form is an application, or a name of the other sort
+  have hclosed : ∀ t, resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = .concrete t →
+      ((headOf (registry.theory.normTerm t)).isSome = true ∨
+        otherSortName registry.theory c t = true) → leafCloses registry ctx = true := by
+    intro t ht h
+    rcases h with h | h
+    · exact leafCloses_of_sortedClash (sortedClash_of_neverAtom hc (by rw [ht]; exact h))
+    · exact leafCloses_of_sortConflict (sortConflict_of_closed hc ht h)
+  unfold SortUndecided at hu
+  cases c with
+  | isFresh p =>
+      simp only [sortMet, View.res, View.of_defs] at hm
+      simp only [condPattern] at hu hclosed
+      have hsc : ∀ f as, resolveN (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = .func f as →
+          registry.theory.argwise f = true → leafCloses registry ctx = true := fun f as hq ha =>
+        leafCloses_of_sortedClash (sortedClash_of_neverAtom hc (by simpa [condPattern, hq,
+          neverAtom] using ha))
+      generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = q at hm hu hclosed hsc
+      cases q with
+      | metaVar m =>
+          simp only [Bool.not_eq_false'] at hm
+          obtain ⟨q, hq', hqm⟩ := hpub' m hm
+          exact leafCloses_of_sortConflict (sortConflict_of_both hc hq' (hq.trans hqm.symm))
+      | concrete t =>
+          cases t with
+          | fresh k => simp at hm
+          | const k => exact hclosed _ rfl (.inr (by simp [otherSortName, hco]))
+          | func f as =>
+              cases hn : registry.theory.normTerm (.func f as) with
+              | fresh k => exact absurd (by simp [sortName, hn]) hu
+              | const k => exact hclosed _ rfl (.inr (by simp [otherSortName, hn]))
+              | func g bs => exact hclosed _ rfl (.inl (by simp [hn, headOf]))
+      | func f as =>
+          exact hsc f as rfl (by simpa using hu)
+  | isConst p =>
+      simp only [sortMet, View.res, View.of_defs] at hm
+      simp only [condPattern] at hu hclosed
+      have hsc : ∀ f as, resolveN (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = .func f as →
+          registry.theory.argwise f = true → leafCloses registry ctx = true := fun f as hq ha =>
+        leafCloses_of_sortedClash (sortedClash_of_neverAtom hc (by simpa [condPattern, hq,
+          neverAtom] using ha))
+      have hpm := hpub p
+      generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = q at hm hu hclosed hsc hpm
+      cases q with
+      | metaVar m =>
+          have h₁ := hpm m hc rfl
+          simp only at hm
+          rw [h₁] at hm
+          cases hm
+      | concrete t =>
+          cases t with
+          | fresh k => exact hclosed _ rfl (.inr (by simp [otherSortName, hfr]))
+          | const k => simp at hm
+          | func f as =>
+              cases hn : registry.theory.normTerm (.func f as) with
+              | fresh k => exact hclosed _ rfl (.inr (by simp [otherSortName, hn]))
+              | const k => exact absurd (by simp [sortName, hn]) hu
+              | func g bs => exact hclosed _ rfl (.inl (by simp [hn, headOf]))
+      | func f as =>
+          exact hsc f as rfl (by simpa using hu)
+
+/-- **No sort condition of a leaf without destructors over a structural carrier is undecided**,
+where the leaf does not meet it: its term, after the definitions, applies no destructor, so an
+application's head is no destructor's, at which the carrier is argument-wise, and a closed term
+is its own normal form, which the check reads as the condition's sort. -/
+theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {c : GTermCondition Sig.toGTermSignature}
+    (hs : registry.theory.constructorStructural = true)
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (hnd : NoDestructor ctx) (hc : Constraint.termCondition c ∈ readCtx ctx)
+    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false) :
+    ¬SortUndecided registry ctx c := by
+  have hcs := registry.theory.constructorStructural_spec hs
+  have hco : (resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c)).constructorOnly =
+        true := by
+    refine hnd.expand.resolveN registry.theory _ ?_
+    have := hnd.expand _ hc
+    cases c <;> exact this
+  unfold SortUndecided
+  intro hu
+  generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
+    ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = q at hu hco
+  cases q with
+  | metaVar _ => exact hu
+  | func f as =>
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
+      simp only at hu
+      rw [hargwise f (by simpa using hco.1)] at hu
+      cases hu
+  | concrete t =>
+      have hn := registry.theory.normTerm_id_of_constructorStructural hs t hco
+      simp only [sortName, hn] at hu
+      cases c with
+      | isFresh p =>
+          simp only [condPattern] at hq
+          simp only [sortMet, View.res, View.of, hq] at hm
+          cases t <;> simp_all
+      | isConst p =>
+          simp only [condPattern] at hq
+          simp only [sortMet, View.res, View.of, hq] at hm
+          cases t <;> simp_all
+
+/-- **A step the check keeps for its class is a step of its view.** -/
+theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
+    {e : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig} (he : e ∈ v.distinctSteps) :
+    ∃ r, (r, e.2.1, e.1, e.2.2) ∈ v.steps := by
+  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig))
+      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig)),
+      (∀ x ∈ l, x ∈ v.steps) → (∀ y ∈ acc, (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps) →
+      ∀ y ∈ l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+          SolvedForm.Node Sig)) x =>
+        match x with
+        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc,
+        (y.1, y.2.2.1, y.2.1, y.2.2.2) ∈ v.steps := by
+    intro l
+    induction l with
+    | nil => exact fun _ _ h => h
+    | cons x l ih =>
+        intro acc hl hacc
+        rw [List.foldl_cons]
+        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_
+        obtain ⟨r, R, s, n⟩ := x
+        dsimp only
+        split
+        · exact hacc
+        · intro y hy
+          rcases List.mem_append.mp hy with hy | hy
+          · exact hacc y hy
+          · rw [List.mem_singleton] at hy
+            subst hy
+            exact hl _ List.mem_cons_self
+  unfold View.distinctSteps at he
+  obtain ⟨y, hy, rfl⟩ := List.mem_map.mp he
+  exact ⟨y.1, key _ [] (fun _ h => h) nofun y hy⟩
+
+/-- **A sort failure is a condition the leaf records and does not meet**, at a leaf whose
+certificate has no instance of its own and whose nodes have their side conditions recorded: a
+side condition of a step's instance is then a condition of the leaf, which the condition on
+equations, tested first, has met. -/
+theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {c : GTermCondition Sig.toGTermSignature} (hcert : cert.nodes = [])
+    (hsides : SidesRecorded ctx)
+    (h : firstFailure registry D lemmas ctx cert next = some (.equations (.sort c))) :
+    Constraint.termCondition c ∈ readCtx ctx ∧
+      sortMet (View.of registry (readCtx ctx) (cert.withNodes ctx)) c = false := by
+  -- what the condition on equations reports
+  have heq : ∀ f, equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) = some f → f = .equations (.sort c) := by
+    intro f hf
+    unfold firstFailure at h
+    simp only [firstOf, hf, Option.some.injEq] at h
+    exact h
+  cases hE : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) with
+  | some f =>
+      have hf := heq f hE
+      subst hf
+      simp only [equationFailure, Option.map_eq_some_iff] at hE
+      obtain ⟨e, he, hee⟩ := hE
+      cases hee
+      obtain ⟨d, hd, hdv⟩ := List.exists_of_findSome?_eq_some he
+      cases d with
+      | formula φ =>
+          cases φ with
+          | atom b a =>
+              cases b <;> cases a <;> simp only at hdv <;> (try split at hdv) <;> cases hdv
+          | _ => cases hdv
+      | termCondition cond =>
+          simp only at hdv
+          split at hdv
+          · cases hdv
+          · rename_i hs
+            cases hdv
+            exact ⟨hd, by simpa using hs⟩
+      | irreducible q =>
+          simp only at hdv
+          split at hdv <;> cases hdv
+      | _ => cases hdv
+  | none =>
+      exfalso
+      rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+      · rw [hE] at h; cases h
+      all_goals try failure_of_other_condition h
+      -- a side condition of a step's instance
+      simp only [instanceFailure] at h
+      rcases orElse_eq_some h with h1 | h2
+      · obtain ⟨c', -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+        cases c' <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+      · obtain ⟨e, he, h3⟩ := List.exists_of_findSome?_eq_some h2
+        obtain ⟨c₀, hc₀, h4⟩ := List.exists_of_findSome?_eq_some h3
+        split at h4
+        · cases h4
+        rename_i hm
+        cases h4
+        obtain ⟨r, hst⟩ := View.mem_steps_of_mem_distinctSteps he
+        simp only [View.of, View.instances, List.mem_map, List.mem_reverse] at hst
+        obtain ⟨⟨R, u, n⟩, ⟨n', hn', hn'e⟩, hrn⟩ := hst
+        simp only [Prod.mk.injEq] at hn'e hrn
+        obtain ⟨rfl, rfl, rfl⟩ := hn'e
+        obtain ⟨-, hR, hs, hn⟩ := hrn
+        obtain ⟨nn, hnn, hn'e⟩ := withNodes_node hcert hn'
+        obtain ⟨s', R', ps⟩ := n'
+        cases hn'e
+        -- the node's side condition, recorded
+        have hrec := hsides s' nn hnn (c₀.subst nn.σ) (List.mem_map.mpr ⟨c₀, by
+          rw [← hR] at hc₀; exact hc₀, rfl⟩)
+        have hsub : c₀.subst (⟨s', nn.rule, paramPatterns nn.rule nn.σ⟩ :
+            SolvedForm.Node Sig).inst = c₀.subst nn.σ := by
+          have hpar : ∀ m ∈ c₀.metas, m ∈ nn.rule.rule.params := fun m hm =>
+            Node.mem_params (by
+              simp only [GProtocolRule.metas, List.mem_append, List.mem_flatMap]
+              exact .inr ⟨c₀, by rw [← hR] at hc₀; exact hc₀, hm⟩)
+          cases c₀ <;> simp only [GTermCondition.subst] <;>
+            exact congrArg _ (GTermPattern.subst_congr _ fun m hm =>
+              inst_of_paramPatterns (hpar m (by simpa [GTermCondition.metas] using hm)))
+        rw [← hn, hsub] at hm
+        unfold equationFailure at hE
+        have := List.findSome?_eq_none_iff.mp (Option.map_eq_none_iff.mp hE) _
+          (Ctx.mem_expand_of_mem hrec rfl)
+        simp only [hm] at this
+        cases this
+
+/-! ## A fresh name two steps take -/
+
+/-- **The steps the check keeps, one for each class of slots** (`View.distinctSteps`), are of
+classes each once. -/
+theorem View.distinctSteps_classes {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} :
+    ((View.of registry ctx cert).distinctSteps.map
+      fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
+  -- the fold's state: the class of each entry is its slot's, each class once
+  have key : ∀ (l : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig))
+      (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig)),
+      (∀ x ∈ l, x.1 = classRep (slotClasses ctx) x.2.2.1.val) →
+      (∀ y ∈ acc, y.1 = classRep (slotClasses ctx) y.2.1.val) → (acc.map (·.1)).Nodup →
+      let r := l.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+          SolvedForm.Node Sig)) x =>
+        match x with
+        | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) acc
+      (∀ y ∈ r, y.1 = classRep (slotClasses ctx) y.2.1.val) ∧ (r.map (·.1)).Nodup := by
+    intro l
+    induction l with
+    | nil => exact fun _ _ h₁ h₂ => ⟨h₁, h₂⟩
+    | cons x l ih =>
+        intro acc hl hacc hnd
+        rw [List.foldl_cons]
+        obtain ⟨r, R, s, n⟩ := x
+        refine ih _ (fun x' hx' => hl x' (List.mem_cons_of_mem _ hx')) ?_ ?_
+        · dsimp only
+          split
+          · exact hacc
+          · intro y hy
+            rcases List.mem_append.mp hy with hy | hy
+            · exact hacc y hy
+            · rw [List.mem_singleton] at hy
+              subst hy
+              exact hl _ List.mem_cons_self
+        · dsimp only
+          split
+          · exact hnd
+          · rename_i hany
+            rw [List.map_append, List.nodup_append]
+            refine ⟨hnd, List.nodup_singleton _, fun a ha b hb => ?_⟩
+            rw [List.map_singleton, List.mem_singleton] at hb
+            subst hb
+            obtain ⟨y, hy, rfl⟩ := List.mem_map.mp ha
+            intro he
+            exact hany (List.any_eq_true.mpr ⟨y, hy, by simp [he]⟩)
+  obtain ⟨hcl, hnd⟩ := key (View.of registry ctx cert).steps [] (fun x hx => by
+      simp only [View.of, List.mem_map] at hx
+      obtain ⟨_, -, rfl⟩ := hx
+      rfl) nofun List.nodup_nil
+  have nodup_classes : ∀ L : List (Nat × TimeMetaId × GLawfulProtocolRule Sig ×
+      SolvedForm.Node Sig), (∀ y ∈ L, y.1 = classRep (slotClasses ctx) y.2.1.val) →
+      (L.map (·.1)).Nodup →
+      ((L.map (·.2)).map fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
+    intro L hL hnd
+    have : ((L.map (·.2)).map fun e => classRep (slotClasses ctx) e.1.val) = L.map (·.1) := by
+      simp only [List.map_map]
+      exact List.map_congr_left fun y hy => (hL y hy).symm
+    rw [this]
+    exact hnd
+  unfold View.distinctSteps
+  exact nodup_classes _ hcl hnd
+
+/-- **Two steps of the check that take one fresh name, or generate it, are of two classes**: the
+check keeps one step for each class (`View.distinctSteps_classes`), and compares the names of
+two of them. -/
+theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next =
+      some (.goal (.premise (.freshTwice n s t)))) :
+    classRep (slotClasses (readCtx ctx)) s.val ≠ classRep (slotClasses (readCtx ctx)) t.val := by
+  have h : supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) ctx = some (.goal (.premise (.freshTwice n s t))) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  unfold supplyFailure at h
+  obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
+  cases heq
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨_, -, hf⟩ := Option.map_eq_some_iff.mp hg
+    cases hf
+  dsimp only at hg
+  obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  dsimp only at hcf
+  split at hcf
+  swap
+  · cases hcf
+  rename_i hne
+  cases hcf
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hne
+  -- an entry of either list is at the slot of a step the check keeps
+  have hslot : ∀ z u, (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).taken ∨
+      (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap
+        (fun x => match x with
+          | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+              ((View.of registry (readCtx ctx) (cert.withNodes ctx)).conclusions R n).filterMap
+                fun F => match F with
+                  | .Fr t => some (t, s)
+                  | _ => none) →
+      ∃ e ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps, e.1 = u := by
+    intro z u hzu
+    rcases hzu with hzu | hzu
+    · unfold View.taken at hzu
+      obtain ⟨⟨s', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+      cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+      exact ⟨_, he, hF.2⟩
+    · obtain ⟨⟨s', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+      dsimp only at hz
+      split at hz
+      · cases hz
+      · obtain ⟨F, -, hF⟩ := List.mem_filterMap.mp hz
+        cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hF
+        exact ⟨_, he, hF.2⟩
+  have hboth : ∃ e₁ ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps,
+      e₁.1 = s ∧
+      ∃ e₂ ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps, e₂.1 = t := by
+    rcases List.mem_append.mp hp with hp | hp
+    · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨e₁, he₁, rfl⟩ := hslot _ _ (.inl h₁)
+      obtain ⟨e₂, he₂, rfl⟩ := hslot _ _ (.inl h₂)
+      exact ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩
+    · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+      obtain ⟨e₁, he₁, rfl⟩ := hslot _ _ (.inr h₁)
+      obtain ⟨e₂, he₂, rfl⟩ := hslot _ _ (.inr h₂)
+      exact ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩
+  obtain ⟨e₁, he₁, rfl, e₂, he₂, rfl⟩ := hboth
+  intro hcls
+  exact hne.2 (congrArg (·.1) (List.inj_on_of_nodup_map View.distinctSteps_classes he₁ he₂ hcls))
+
+/-- **A fresh name that nodes of two classes take has a move**, under a structural carrier, where
+the leaf records no consumption of it under a pattern the search does not restate: the leaf then
+records the name, as it resolves, at both slots (`frPremise_of_resolved`), and the search takes
+`freshUnique` on it (`collisionCases_freshUnique`). -/
+theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (hs : registry.theory.constructorStructural = true) (hfr : registry.frFromFreshB = true)
+    (hopen : leafCloses registry l.ctx = false)
+    (hcls : classRep (slotClasses (readCtx l.ctx)) s.val ≠
+      classRep (slotClasses (readCtx l.ctx)) t.val)
+    (hns : TakesAt registry l.ctx n s) (hnt : TakesAt registry l.ctx n t)
+    (hun : ¬UnrestatedFresh registry l.ctx n) : HasMove registry refs D l := by
+  unfold HasMove
+  intro hm
+  have hst : s ≠ t := fun h => hcls (by rw [h])
+  -- the consumptions the two nodes record
+  have hcons : ∀ u, TakesAt registry l.ctx n u → ∃ p, Constraint.frPremise p u ∈ readCtx l.ctx ∧
+      resolveN (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p = n := by
+    rintro u ⟨nu, hnu, hn⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hn
+    refine ⟨p, AttackerMoves.mem_readCtx_of_record hnu ?_, rfl⟩
+    obtain ⟨F, hF, hFp⟩ := List.mem_filterMap.mp hp
+    cases F <;> simp only [Option.some.injEq, reduceCtorEq] at hFp
+    subst hFp
+    refine List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_flatMap.mpr
+      ⟨_, List.mem_map.mpr ⟨_, hF, rfl⟩, ?_⟩))
+    simp [Node.recordPremise, GFactPattern.subst]
+  obtain ⟨ps, hps, hrs⟩ := hcons s hns
+  obtain ⟨pt, hpt, hrt⟩ := hcons t hnt
+  -- the two slots are apart, so the name is pending
+  have hapart : ∀ x y, Constraint.formula (.atom true (.tEq x y)) ∈ readCtx l.ctx →
+      classRep (slotClasses (readCtx l.ctx)) x.val =
+        classRep (slotClasses (readCtx l.ctx)) y.val := fun _ _ h => classRep_eq_of_tEq h
+  obtain ⟨members, hp, hmem⟩ := mem_pendingFresh (registry := registry) hps hpt
+    (hrs.trans hrt.symm) hst (fun h => hcls (hapart _ _ h))
+    (fun h => hcls (hapart _ _ h).symm)
+  rw [hrs] at hp hmem
+  -- the leaf records the name, as it resolves, at both slots
+  have hfix := frPremise_of_resolved hs hopen hm hp hmem hun
+    (ctxDefs registry.theory (readCtx l.ctx)).length
+  have hs' := hfix ps s hps hrs
+    (by rw [← resolveN_eq_substIter_length (ctxDefs_acyclic _ _)]; exact hrs)
+  have ht' := hfix pt t hpt hrt
+    (by rw [← resolveN_eq_substIter_length (ctxDefs_acyclic _ _)]; exact hrt)
+  obtain ⟨cs, hc⟩ := collisionCases_freshUnique (refs := refs) (D := D) (next := l.next) hfr
+    hs' ht' hst hcls
+  exact SolvedForm.acceptedMoves_ne_nil_of_collision
+    (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp).1
+    hc hm
+
+/-! ## An equation the leaf does not satisfy -/
+
+/-- **An equation the check finds unsatisfied is one of the leaf's expansion**, whose sides
+differ after the definitions as the search reads them (`equated`). -/
+theorem equation_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {a b : Sig.GTermPattern}
+    (h : firstFailure registry D lemmas ctx cert next = some (.equations (.equation a b))) :
+    Constraint.eqTerm a b ∈ readCtx ctx ∧
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) a b = false := by
+  have h : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) = some (.equations (.equation a b)) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    · exact h
+    all_goals failure_of_other_condition h
+  simp only [equationFailure, Option.map_eq_some_iff] at h
+  obtain ⟨e, he, hee⟩ := h
+  cases hee
+  obtain ⟨d, hd, hdv⟩ := List.exists_of_findSome?_eq_some he
+  cases d with
+  | formula φ =>
+      cases φ with
+      | atom bo fa =>
+          cases bo <;> cases fa <;> (try simp only at hdv)
+          all_goals first
+            | (split at hdv
+               · cases hdv
+               · rename_i hne
+                 cases hdv
+                 exact ⟨hd, by simpa [View.of] using hne⟩)
+            | (split at hdv <;> cases hdv)
+            | cases hdv
+      | _ => cases hdv
+  | termCondition cond =>
+      simp only at hdv
+      split at hdv <;> cases hdv
+  | irreducible q =>
+      simp only at hdv
+      split at hdv <;> cases hdv
+  | _ => cases hdv
+
+/-! ## An action observed at a step that no instance logs
+
+The check fails a leaf with an action observed at a slot whose class has a step, that no instance
+of the class logs as the search reads the actions a step brought (`ActionFailure.foreignAction`,
+`logsAction`).  At a slot with a node, the search finds the action foreign too
+(`stepActionMoves`: no action that a node of the class brought is the same for the context,
+`sameActionIn`, which `logsAction` reads alike), and proposes its origin, `solveAction`, which
+the checker reads off the slot's node: each case equates the action with one of the node's,
+argument by argument, and adds an equation the leaf lacks, since the node's instance does not
+log it.  At a slot without a rule, the action's origin is a chase
+(`acceptedMoves_ne_nil_of_actionWithoutStep`). -/
+
+/-- A pattern is equated with itself. -/
+theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {k : Nat} (a : Sig.GTermPattern) : equated registry defs k a a = true := by
+  simp [equated]
+
+/-- A node of a context is one `nodesAt` returns at its slot. -/
+theorem mem_nodesAt_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
+    (h : Constraint.node s n ∈ ctx) : n ∈ nodesAt ctx s :=
+  List.mem_filterMap.mpr ⟨_, h, by simp⟩
+
+/-- **An action the search reads as a step's own** was brought by a node of the context. -/
+theorem mem_ownActions {ctx : Ctx Sig} {B : GActionPattern Sig} {p : TimeMetaId}
+    (h : (B, p) ∈ ownActions ctx) : ∃ n, Constraint.node p n ∈ ctx ∧ B ∈ n.actions := by
+  obtain ⟨c, hc, h⟩ := List.mem_flatMap.mp h
+  cases c with
+  | node q n =>
+      obtain ⟨B', hB', he⟩ := List.mem_map.mp h
+      simp only [Prod.mk.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact ⟨n, hc, hB'⟩
+  | _ => cases h
+
+/-- Zipping two lists the other way round swaps the pairs. -/
+theorem zip_swap_map {α β : Type} : ∀ (as : List α) (bs : List β),
+    bs.zip as = (as.zip bs).map Prod.swap
+  | [], [] | [], _ :: _ | _ :: _, [] => rfl
+  | a :: as, b :: bs => by simp [zip_swap_map as bs]
+
+/-- The argument equations of two actions, the other way round, are the pairs swapped. -/
+theorem actionArgEquations_swap (A B : GActionPattern Sig) :
+    actionArgEquations B A = (actionArgEquations A B).map (·.map Prod.swap) := by
+  cases A <;> cases B <;> try rfl
+  rename_i x as y bs
+  simp only [actionArgEquations]
+  by_cases h : x = y ∧ as.length = bs.length
+  · obtain ⟨rfl, hl⟩ := h
+    simp only [hl, decide_true, Bool.and_self, ↓reduceIte, Option.map_some]
+    rw [zip_swap_map]
+  · have h₁ : (decide (x = y) && decide (as.length = bs.length)) = false := by
+      by_cases hxy : x = y <;> by_cases hl : as.length = bs.length <;> simp_all
+    have h₂ : (decide (y = x) && decide (bs.length = as.length)) = false := by
+      by_cases hxy : x = y <;> by_cases hl : as.length = bs.length <;> simp_all [eq_comm]
+    simp only [h₁, h₂, Bool.false_eq_true, ↓reduceIte, Option.map_none]
+
+/-- **A node of the leaf is an instance the check reads in the class of its slot.** -/
+theorem View.mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {cert : Certificate Sig} {t s : TimeMetaId} {n : Checker.Node Sig}
+    (hn : Constraint.node t n ∈ X)
+    (hcls : classRep (slotClasses (readCtx X)) t.val = classRep (slotClasses (readCtx X)) s.val) :
+    (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig)) ∈
+      (View.of registry (readCtx X) (cert.withNodes X)).stepsAt s := by
+  have hs := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
+    (mem_withNodes_of_node (cert := cert) hn)
+  simp only [View.stepsAt, List.mem_filterMap]
+  exact ⟨_, hs, by simp [View.rep, View.of, hcls]⟩
+
+/-- **A node's instance logs an action whose arguments are `equated` with those of one of the
+node's actions**, as the check reads it (`logsAction`). -/
+theorem logsAction_of_node {registry : GRuleRegistry Sig} {v : View Sig} {t : TimeMetaId}
+    {n : Checker.Node Sig} {A B : GActionPattern Sig} (hB : B ∈ n.actions)
+    {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} (he : actionArgEquations B A = some eqs)
+    (heq : ∀ e ∈ eqs, equated registry v.defs (v.defs.length + 1) e.1 e.2 = true) :
+    logsAction registry v n.rule ⟨t, n.rule, paramPatterns n.rule n.σ⟩ A = true := by
+  obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hB
+  refine List.any_eq_true.mpr ⟨P, hP, ?_⟩
+  rw [GActionPattern.subst_congr P fun m hm =>
+    inst_of_paramPatterns (Checker.Node.mem_params_of_action hP m hm), he]
+  exact List.all_eq_true.mpr heq
+
+/-- **The condition on equations passes where the first failure is of another group.** -/
+theorem equationFailure_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
+    (hf : ∀ e, f ≠ .equations e) :
+    equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) = none := by
+  cases hE : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) with
+  | none => rfl
+  | some f' =>
+      unfold firstFailure at h
+      simp only [firstOf, hE, Option.some.injEq] at h
+      obtain ⟨e, rfl⟩ := SolvedForm.equationFailure_eq_some hE
+      exact absurd h.symm (hf e)
+
+/-- **An action observed at a step that the search does not answer**: an attacker's rule at the
+slot one of whose actions does not clash with it, whose origin the search withholds; no rule at
+the slot itself, and a `KU`, a `K` or a source table, where the search's chase of its origin is
+not shown accepted; or no step in the class at all, where the check fails a `KU` or a `K` that
+another action at the class differs from. -/
+def ForeignUnanswered (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (A : GActionPattern Sig) (s : TimeMetaId) : Prop :=
+  (∃ R, ruleAtSlot? (readCtx ctx) s = some R ∧ R.role = .attacker ∧
+      R.rule.actions.any (fun ap => !registry.theory.clashAction ap A) = true) ∨
+    ((∀ R, Constraint.ruleAt R s ∉ readCtx ctx) ∧
+      ((∃ t, A = .KU t) ∨ (∃ t, A = .K t) ∨ D.table ≠ [])) ∨
+    (∀ t n, Constraint.node t n ∈ ctx →
+      classRep (slotClasses (readCtx ctx)) t.val ≠ classRep (slotClasses (readCtx ctx)) s.val)
+
+/-- **An action observed at a step, none of whose instances logs it, has a move**, unless the
+search does not answer it (`ForeignUnanswered`): at a slot with a node, the action is foreign for
+the search too, its origin is proposed, and each of the checker's cases adds an equation the
+leaf lacks; at a slot without a rule, its origin is a chase. -/
+theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {A : GActionPattern Sig} {s : TimeMetaId} (hnr : NoRule l.ctx)
+    (hff : firstFailure registry D lemmas l.ctx cert l.next =
+      some (.goal (.action (.foreignAction A s))))
+    (hu : ¬ForeignUnanswered registry D l.ctx A s) : HasMove registry refs D l := by
+  intro hm
+  have he := equationFailure_eq_none hff fun _ => nofun
+  have ha : actionFailure registry (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx))
+      (readCtx l.ctx) = some (.goal (.action (.foreignAction A s))) := by
+    rcases firstFailure_cases hff with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  -- every equation of the leaf is equated
+  have heq : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = true :=
+    fun p q hpq => equated_of_equationFailure he hpq
+  -- the failing observation
+  unfold actionFailure at ha
+  obtain ⟨g, hg, hge⟩ := Option.map_eq_some_iff.mp ha
+  cases hge
+  obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  split at hcf
+  · rename_i A' s'
+    split at hcf
+    · rename_i st hst
+      split at hcf
+      · cases hcf
+      rename_i hany
+      cases hcf
+      -- no instance of the class logs an action equated with the observed one
+      have hnot : ∀ t (n : Checker.Node Sig), Constraint.node t n ∈ l.ctx →
+          classRep (slotClasses (readCtx l.ctx)) t.val =
+            classRep (slotClasses (readCtx l.ctx)) s.val →
+          ∀ B ∈ n.actions, ∀ eqs, actionArgEquations B A = some eqs →
+            ∃ e ∈ eqs, equated registry (ctxDefs registry.theory (readCtx l.ctx))
+              ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) e.1 e.2 = false := by
+        intro t n hn hcls B hB eqs heqs
+        by_contra hall
+        simp only [not_exists, not_and, Bool.not_eq_false] at hall
+        exact hany (List.any_eq_true.mpr ⟨_, View.mem_stepsAt_of_node hn hcls,
+          logsAction_of_node hB heqs hall⟩)
+      by_cases hr : ∃ R, Constraint.ruleAt R s ∈ readCtx l.ctx
+      · -- a rule at the slot: a node's
+        obtain ⟨R, hR⟩ := hr
+        obtain ⟨n₀, hn₀⟩ : ∃ n₀, Constraint.node s n₀ ∈ l.ctx := by
+          rcases Ctx.mem_expand hR with h | ⟨u, n, hn, hr'⟩ | ⟨_, _, _, _, _, hr'⟩
+          · exact absurd h (hnr.not_mem R s)
+          · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_map,
+              List.mem_flatMap] at hr'
+            rcases hr' with hr' | ⟨F, -, hF⟩ | ⟨_, -, hr'⟩
+            · cases hr'
+              exact ⟨n, hn⟩
+            · unfold Node.recordPremise at hF
+              split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
+                rcases hF with hF | hF <;> cases hF
+            · cases hr'
+          · cases hr'
+        -- the rule the search reads at the slot is no attacker's that can log the action
+        obtain ⟨R₀, hR₀⟩ : ∃ R₀, ruleAtSlot? (readCtx l.ctx) s = some R₀ := by
+          cases h : ruleAtSlot? (readCtx l.ctx) s with
+          | some R₀ => exact ⟨R₀, rfl⟩
+          | none =>
+              unfold ruleAtSlot? at h
+              rw [List.head?_eq_none_iff, List.filterMap_eq_nil_iff] at h
+              have := h _ hR
+              simp at this
+        have hatt : ¬(R₀.role = .attacker ∧
+            R₀.rule.actions.any (fun ap => !registry.theory.clashAction ap A) = true) :=
+          fun h => hu (.inl ⟨R₀, hR₀, h.1, h.2⟩)
+        -- an action equated with one a node of the class brought is no foreign one
+        have hsame : ∀ B p, (B, p) ∈ ownActions l.ctx →
+            classRep (slotClasses (readCtx l.ctx)) p.val =
+              classRep (slotClasses (readCtx l.ctx)) s.val →
+            sameActionIn registry (readCtx l.ctx) (ctxDefs registry.theory (readCtx l.ctx)) A B =
+              false := by
+          intro B p hBp hcls
+          obtain ⟨n, hn, hB⟩ := mem_ownActions hBp
+          cases hsa : sameActionIn registry (readCtx l.ctx)
+              (ctxDefs registry.theory (readCtx l.ctx)) A B
+          · rfl
+          exfalso
+          unfold sameActionIn at hsa
+          split at hsa
+          · rename_i eqs heqs
+            have hall : ∀ e ∈ eqs, equated registry (ctxDefs registry.theory (readCtx l.ctx))
+                ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) e.1 e.2 = true := by
+              intro e he
+              have := List.all_eq_true.mp hsa e he
+              simp only [Bool.or_eq_true, List.contains_iff_mem] at this
+              rcases this with (h | h) | h
+              · exact h
+              · exact heq _ _ h
+              · exact SolvedForm.equated_comm (heq _ _ h)
+            obtain ⟨e, he, hne⟩ := hnot p n hn hcls B hB (eqs.map Prod.swap)
+              (by rw [actionArgEquations_swap, heqs]; rfl)
+            obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+            simp only [Prod.fst_swap, Prod.snd_swap] at hne
+            rw [SolvedForm.equated_comm (hall e' he')] at hne
+            cases hne
+          · cases hsa
+        -- the search proposes the action's origin
+        have hmem : Reduction.solveAction s A ∈ stepActionMoves registry l.ctx := by
+          unfold stepActionMoves
+          dsimp only
+          generalize hO : List.filter _ (observedList (readCtx l.ctx)).eraseDups = O
+          have hAs : (A, s) ∈ O := by
+            rw [← hO]
+            refine List.mem_filter.mpr ⟨List.mem_eraseDups.mpr
+              (List.mem_filterMap.mpr ⟨_, hc, rfl⟩), ?_⟩
+            exact List.any_eq_true.mpr ⟨_, hR, by simp⟩
+          have hO : O.isEmpty = false := by simp [List.ne_nil_of_mem hAs]
+          simp only [hO, Bool.false_eq_true, ↓reduceIte]
+          refine List.mem_filterMap.mpr ⟨(A, s), List.mem_filter.mpr ⟨hAs, ?_⟩, ?_⟩
+          · simp only [Bool.not_eq_true', List.any_eq_false, Bool.and_eq_true, beq_iff_eq,
+              not_and, Bool.not_eq_true]
+            intro x hx hcls
+            exact hsame x.1 x.2 hx hcls
+          · simp only [hR₀]
+            cases hrole : R₀.role
+            · simp
+            · have : R₀.rule.actions.any (fun ap => !registry.theory.clashAction ap A) =
+                  false := by
+                cases hb : R₀.rule.actions.any (fun ap => !registry.theory.clashAction ap A)
+                · rfl
+                · exact absurd ⟨hrole, hb⟩ hatt
+              simp [this]
+        have hcm : Reduction.solveAction s A ∈ completionMoves registry refs l.ctx l.memo := by
+          unfold completionMoves
+          simp [hmem]
+        -- the checker reads the origin off the slot's node, and each case adds what the leaf
+        -- lacks
+        obtain ⟨n₁, hn₁⟩ : ∃ n₁, (nodesAt l.ctx s).head? = some n₁ := by
+          cases h : (nodesAt l.ctx s).head? with
+          | some n₁ => exact ⟨n₁, rfl⟩
+          | none =>
+              have := mem_nodesAt_of_mem hn₀
+              rw [List.head?_eq_none_iff.mp h] at this
+              cases this
+        have hn₁m : Constraint.node s n₁ ∈ l.ctx := mem_nodesAt (List.mem_of_mem_head? hn₁)
+        have htab : tableSolveActionCases? registry D.table l.next l.ctx s A = none := by
+          unfold tableSolveActionCases?
+          split
+          · rfl
+          · simp [List.isEmpty_iff, List.ne_nil_of_mem (mem_nodesAt_of_mem hn₀)]
+        have hcases : prunedCasesR registry refs D l.next l.ctx (.solveAction s A) =
+            some ((nodeActionBranches registry l.next l.ctx n₁ A).filter
+              fun br => !prunedCase registry br.2) := by
+          have hob : l.ctx.expand.contains (Constraint.observed A s) = true :=
+            List.contains_iff_mem.mpr hc
+          simp only [prunedCasesR, checkReductionFromR, htab, Option.orElse_none,
+            checkSolveActionReduction, hob, ite_true, hn₁, Option.map_some]
+        refine (Option.isSome_iff_exists.mp (FormulaMoves.searchAccept_isSome hcases
+          (FormulaMoves.progresses_filter (fun c hcase => ?_) _))).elim fun _ ha =>
+            AttackerMoves.acceptedMoves_ne_nil_of_completion hcm ha hm
+        obtain ⟨a, ha, hca⟩ := List.mem_filterMap.mp hcase
+        split at hca
+        · cases hca
+        obtain ⟨eqs, heqs, rfl⟩ := Option.map_eq_some_iff.mp hca
+        by_contra hnp
+        obtain ⟨e, he, hne⟩ := hnot s n₁ hn₁m rfl a ha eqs heqs
+        by_cases hee : e.1 = e.2
+        · rw [hee, equated_self] at hne
+          cases hne
+        · -- the case adds the equation, which the leaf has, so it is equated
+          have hk : Constraint.eqTerm e.1 e.2 ∈ readCtx l.ctx := by
+            by_contra hkr
+            refine hnp ?_
+            simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel,
+              List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+            refine ⟨Constraint.eqTerm e.1 e.2, List.mem_map.mpr ⟨e, List.mem_filter.mpr
+              ⟨he, by simpa using hee⟩, rfl⟩, ?_⟩
+            simp only [Constraint.eqTerm, Constraint.isNode] at hkr ⊢
+            simp [hkr]
+          rw [heq _ _ hk] at hne
+          cases hne
+      · -- no rule at the slot: its origin is a chase
+        replace hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R h => hr ⟨R, h⟩
+        have hku : ∀ t, A ≠ .KU t := fun t h => hu (.inr (.inl ⟨hr, .inl ⟨t, h⟩⟩))
+        have hk : ∀ t, A ≠ .K t := fun t h => hu (.inr (.inl ⟨hr, .inr (.inl ⟨t, h⟩)⟩))
+        have htable : D.table = [] := Classical.byContradiction fun h =>
+          hu (.inr (.inl ⟨hr, .inr (.inr h)⟩))
+        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr htable hm
+    · -- no step in the class: the class has no node
+      rename_i hst
+      have hs' : s' = s := by
+        split at hcf
+        · split at hcf
+          · cases hcf
+          · cases hcf
+            rfl
+        · split at hcf
+          · cases hcf
+          · cases hcf
+            rfl
+        · cases hcf
+      subst hs'
+      refine hu (.inr (.inr fun t n hn hrep => ?_))
+      have hmem := mem_withNodes_of_node (cert := cert) hn
+      unfold View.stepAt at hst
+      rw [Option.map_eq_none_iff, List.find?_eq_none] at hst
+      refine hst (classRep (slotClasses (readCtx l.ctx)) t.val, n.rule, t,
+        ⟨t, n.rule, paramPatterns n.rule n.σ⟩) ?_ (by simp [View.rep, View.of, hrep])
+      simp only [View.of, View.instances, List.mem_map, List.mem_reverse]
+      exact ⟨_, ⟨_, hmem, rfl⟩, rfl⟩
+  · split at hcf <;> (repeat' split at hcf) <;> cases hcf
+  · cases hcf
+
+/-! ## Two rules at one class of slots
+
+A leaf whose two slots of one class have two rules fails the solved check
+(`GraphFailure.twoRules`).  At one slot the checker's closer closes it.  At two slots the search
+closes it by `nodeEq`, which the checker accepts with no case: the eager collision tier proposes
+it (`nodeEqMoves`, `nodeEqMove?`), so the search has a move (`hasMove_of_twoRuleNodes`). -/
+
+/-- **Two rules at one class, as the check reads them**: a leaf that fails the solved check with
+two rules `R ≠ R'` at `#s` and `#t`, where the certificate has no instance of its own, has nodes
+of them there, at two slots of one class. -/
+theorem twoRules_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {R R' : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hcert : cert.nodes = [])
+    (h : firstFailure registry D lemmas ctx cert next = some (.graph (.twoRules R R' s t))) :
+    ∃ n n', Constraint.node s n ∈ ctx ∧ Constraint.node t n' ∈ ctx ∧ n.rule ≠ n'.rule ∧
+      classRep (slotClasses (readCtx ctx)) s.val = classRep (slotClasses (readCtx ctx)) t.val := by
+  have h : classFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) =
+      some (.graph (.twoRules R R' s t)) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  unfold classFailure at h
+  obtain ⟨g, hg, hge⟩ := Option.map_eq_some_iff.mp h
+  cases hge
+  obtain ⟨⟨⟨r₁, R₁, s₁, n₁⟩, ⟨r₂, R₂, s₂, n₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  simp only at hcf
+  split at hcf
+  · cases hcf
+  rename_i hr
+  split at hcf
+  swap
+  · split at hcf <;> cases hcf
+  rename_i hR
+  cases hcf
+  obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+  -- a step of the view is a node's instance, of its slot's class
+  have hstep : ∀ {r R u nd}, (r, R, u, nd) ∈ (View.of registry (readCtx ctx)
+      (cert.withNodes ctx)).steps → ∃ n, Constraint.node u n ∈ ctx ∧ n.rule = R ∧
+        r = classRep (slotClasses (readCtx ctx)) u.val := by
+    intro r R u nd hx
+    simp only [View.of, View.instances, List.mem_map, List.mem_reverse] at hx
+    obtain ⟨⟨lr, u', c'⟩, ⟨a, ha, hae⟩, hrs⟩ := hx
+    simp only [Prod.mk.injEq] at hae hrs
+    obtain ⟨rfl, rfl, rfl⟩ := hae
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := hrs
+    obtain ⟨n, hn, hae⟩ := withNodes_node hcert ha
+    obtain ⟨u, R, ps⟩ := a
+    cases hae
+    exact ⟨n, hn, rfl, rfl⟩
+  obtain ⟨n, hn, rfl, rfl⟩ := hstep h₁
+  obtain ⟨n', hn', rfl, hr₂⟩ := hstep h₂
+  simp only [bne_iff_ne, ne_eq, Decidable.not_not] at hr
+  exact ⟨n, n', hn, hn', hR, hr.trans hr₂⟩
+
+/-- Two nodes at two slots are a pair `nodeEq` compares. -/
+theorem mem_nodePairs_of_mem {ctx : Ctx Sig} {s t : TimeMetaId} {n n' : Checker.Node Sig}
+    (hst : s ≠ t) (hn : Constraint.node s n ∈ ctx) (hn' : Constraint.node t n' ∈ ctx) :
+    (n, n') ∈ nodePairs ctx s t := by
+  simp only [nodePairs, instancePairs, decide_eq_false hst, Bool.false_eq_true, ↓reduceIte]
+  exact List.mem_flatMap.mpr ⟨n, mem_nodesAt_of_mem hn,
+    List.mem_map.mpr ⟨n', mem_nodesAt_of_mem hn', rfl⟩⟩
+
+/-- **Two nodes at two slots of one class, with two rules**: the checker's `nodeEq` closes the
+branch, with no case. -/
+theorem checkNodeEqReduction_of_twoRules {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId}
+    {n n' : Checker.Node Sig}
+    (hcls : classRep (slotClasses (readCtx ctx)) s.val = classRep (slotClasses (readCtx ctx)) t.val)
+    (hst : s ≠ t) (hn : Constraint.node s n ∈ ctx) (hn' : Constraint.node t n' ∈ ctx)
+    (hne : n.rule ≠ n'.rule) : checkNodeEqReduction next ctx s t = some [] := by
+  have hp := mem_nodePairs_of_mem hst hn hn'
+  rw [slotClasses_readCtx] at hcls
+  have hc : (decide (s = t) ||
+      classRep (slotClasses ctx) s.val == classRep (slotClasses ctx) t.val) = true := by
+    simp [hcls]
+  unfold checkNodeEqReduction
+  simp only [hc, ↓reduceIte]
+  split
+  · rename_i h
+    rw [h] at hp
+    cases hp
+  · have hall : (nodePairs ctx s t).all (fun p => decide (p.1.rule = p.2.rule)) = false :=
+      List.all_eq_false.mpr ⟨_, hp, by simpa using hne⟩
+    unfold nodeEqBranches
+    simp only [hall, Bool.false_eq_true, ↓reduceIte]
+
+/-- **The collision moves propose `nodeEq`** on two nodes of different rules at a pair of
+instances of one step. -/
+theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {next : Supply} {b : Bool} {s t : TimeMetaId} {n n' : Checker.Node Sig}
+    (hpair : (s, t) ∈ identifiedInstances (readCtx ctx)) (hst : s ≠ t)
+    (hn : Constraint.node s n ∈ ctx) (hn' : Constraint.node t n' ∈ ctx)
+    (hne : n.rule ≠ n'.rule) : Reduction.nodeEq s t ∈ collisionMoves registry ctx next b := by
+  have hp := mem_nodePairs_of_mem hst hn hn'
+  have hmem : Reduction.nodeEq s t ∈ nodeEqMoves registry ctx := by
+    refine nodeEq_mem_nodeEqMoves hpair ?_
+    unfold nodeEqMove?
+    split
+    · rename_i h
+      rw [h] at hp
+      cases hp
+    · have hall : (nodePairs ctx s t).all (fun p => decide (p.1.rule = p.2.rule)) = false :=
+        List.all_eq_false.mpr ⟨_, hp, by simpa using hne⟩
+      simp [hall]
+  unfold collisionMoves
+  simp only [List.mem_append]
+  exact .inl (.inr hmem)
+
+/-- **Two nodes of one class of slots, with two rules, give a move**: `nodeEq` on them, in the
+order of their slots' numbers, which the eager collision tier proposes and the checker accepts
+with no case. -/
+theorem hasMove_of_twoRuleNodes {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {s t : TimeMetaId} {n n' : Checker.Node Sig} (hlt : s.val < t.val)
+    (hcls : classRep (slotClasses (readCtx l.ctx)) s.val =
+      classRep (slotClasses (readCtx l.ctx)) t.val)
+    (hn : Constraint.node s n ∈ l.ctx) (hn' : Constraint.node t n' ∈ l.ctx)
+    (hne : n.rule ≠ n'.rule) : HasMove registry refs D l := by
+  have hst : s ≠ t := fun h => by subst h; exact Nat.lt_irrefl _ hlt
+  have hpair := mem_identifiedInstances_of_lt (X := readCtx l.ctx)
+    (by rw [readCtx_idem]; exact ruleAt_mem_readCtx hn)
+    (by rw [readCtx_idem]; exact ruleAt_mem_readCtx hn') hlt (by rw [readCtx_idem]; exact hcls)
+  unfold HasMove
+  exact acceptedMoves_ne_nil_of_collision (cases := [])
+    (nodeEq_mem_collisionMoves hpair hst hn hn' hne)
+    (by simp [collisionCases, prunedCasesR, checkReductionFromR, checkReductionFrom,
+      checkNodeEqReduction_of_twoRules hcls hst hn hn' hne])
+
+/-- **Two rules at one class of slots have a move**, the leaf's steps all nodes.  At one slot
+the closer closes the leaf (`SolvedForm.rule_eq_of_leafCloses`), so it is not open; at two, `nodeEq`
+on the two nodes (`hasMove_of_twoRuleNodes`). -/
+theorem hasMove_of_twoRules {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
+    {R R' : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hopen : leafCloses registry l.ctx = false)
+    (hcert : cert.nodes = [])
+    (hff : firstFailure registry D lemmas l.ctx cert l.next =
+      some (.graph (.twoRules R R' s t))) :
+    HasMove registry refs D l := by
+  obtain ⟨n, n', hn, hn', hne, hcls⟩ := twoRules_of_firstFailure hcert hff
+  rcases Nat.lt_trichotomy s.val t.val with hlt | heq | hlt
+  · exact hasMove_of_twoRuleNodes hlt hcls hn hn' hne
+  · have hst : s = t := by cases s; cases t; simp_all
+    subst hst
+    exact absurd (rule_eq_of_leafCloses hopen (ruleAt_mem_readCtx hn) (ruleAt_mem_readCtx hn'))
+      hne
+  · exact hasMove_of_twoRuleNodes hlt hcls.symm hn' hn (Ne.symm hne)
+
+/-! ## A negated ordering left undecided, and an action at a slot without a step -/
+
+/-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
+slots in two classes, and orders them neither way.  Only the layout's condition reports it. -/
+theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {i j : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next = some (.graph (.notBefore i j))) :
+    Constraint.formula (.atom false (.tLt i j)) ∈ readCtx ctx ∧
+      classRep (slotClasses (readCtx ctx)) i.val ≠ classRep (slotClasses (readCtx ctx)) j.val ∧
+      before (readCtx ctx) j i = false ∧ before (readCtx ctx) i j = false := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp only [equationFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [classFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨g, hg, h'⟩ := htv
+    cases h'
+    obtain ⟨_, -, hp⟩ := List.exists_of_findSome?_eq_some hg
+    repeat' split at hp
+    all_goals cases hp
+  · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some htv
+    split at hcv
+    · split at hcv
+      · cases hcv
+      · rename_i hund
+        cases hcv
+        simp only [Bool.or_eq_true, beq_iff_eq, not_or, Bool.not_eq_true] at hund
+        exact ⟨hc, hund.1.1, hund.1.2, hund.2⟩
+    · cases hcv
+  · simp only [instanceFailure] at htv
+    rcases orElse_eq_some htv with h1 | h2
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4 <;> cases h4
+  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · unfold pairingFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+      obtain ⟨_, -, h'⟩ := htv'; cases h'
+    · unfold orderFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+  · simp only at htv
+    split at htv <;> cases htv
+
+/-- **An action the check finds at a slot without a step**: the leaf's expansion observes it,
+it is neither a `KU` nor a `K`, and the class of its slot has no step.  Only the condition on
+observed actions reports it. -/
+theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {A : GActionPattern Sig} {s : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next =
+      some (.goal (.action (.actionWithoutStep A s)))) :
+    Constraint.observed A s ∈ readCtx ctx ∧ (∀ t, A ≠ .KU t) ∧ (∀ t, A ≠ .K t) ∧
+      (View.of registry (readCtx ctx) (cert.withNodes ctx)).stepAt s = none := by
+  unfold firstFailure at h
+  obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp only [equationFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [classFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+    split at hcv
+    · split at hcv <;> cases hcv
+    · cases hcv
+  · simp only [instanceFailure] at htv
+    rcases orElse_eq_some htv with h1 | h2
+    · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some h1
+      cases c <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
+      obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
+      split at h4 <;> cases h4
+  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨g, hg, h'⟩ := htv
+    cases h'
+    obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hg
+    split at hcv
+    · rename_i A' s'
+      split at hcv
+      · split at hcv <;> cases hcv
+      · rename_i hstep
+        cases A' with
+        | KU _ | K _ => (repeat' split at hcv) <;> cases hcv
+        | _ =>
+            cases hcv
+            exact ⟨hc, fun _ => nofun, fun _ => nofun, hstep⟩
+    · split at hcv <;> (repeat' split at hcv) <;> cases hcv
+    · cases hcv
+  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+    obtain ⟨_, -, h'⟩ := htv; cases h'
+  · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
+    rcases ht' with rfl | rfl | rfl
+    · unfold pairingFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+      obtain ⟨_, -, h'⟩ := htv'; cases h'
+    · unfold orderFailure at htv'
+      split at htv'
+      · cases htv'
+      · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
+  · simp only at htv
+    split at htv <;> cases htv
+
+/-- **A slot whose class has no step in the check's view has no rule in the expansion**, at a
+leaf that records every step as a node (`NoRule`): a rule of the expansion at the slot is the
+record of a node there, whose instance the view reads, in the slot's class. -/
+theorem ruleAt_not_mem_of_stepAt {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {s : TimeMetaId} (hr : NoRule ctx)
+    (h : (View.of registry (readCtx ctx) (cert.withNodes ctx)).stepAt s = none) :
+    ∀ R, Constraint.ruleAt R s ∉ readCtx ctx := by
+  intro R hR
+  rcases Ctx.mem_expand hR with hR | ⟨u, n, hn, hR⟩ | ⟨_, _, _, _, -, he⟩
+  · exact hr.not_mem R s hR
+  · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap, List.mem_map,
+      Constraint.ruleAt.injEq] at hR
+    rcases hR with ⟨-, rfl⟩ | ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+    · -- the node's instance is a step of the view, in the slot's class
+      have hmem : (⟨s, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig) ∈
+          (cert.withNodes ctx).nodes := by
+        simp only [Certificate.withNodes, List.mem_append, List.mem_reverse, List.mem_filterMap]
+        exact .inr ⟨_, hn, rfl⟩
+      unfold View.stepAt at h
+      rw [Option.map_eq_none_iff, List.find?_eq_none] at h
+      refine h (classRep (slotClasses (readCtx ctx)) s.val, n.rule, s,
+        ⟨s, n.rule, paramPatterns n.rule n.σ⟩) ?_ (by simp [View.rep, View.of])
+      simp only [View.of, View.instances, List.mem_map, List.mem_reverse]
+      exact ⟨_, ⟨_, hmem, rfl⟩, rfl⟩
+    · cases F <;> simp [Node.recordPremise] at hF
+    · cases hF
+  · cases he
+
 /-- **The gaps on equations and sorts** (`SolvedForm.EquationFailure`), for the search from
 `ctx₀` with the seeded lemmas `lemmas`: for each way an open leaf fails the condition, that a
 move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
 structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an equation whose sides differ after the definitions has a
-  move**: its decomposition on the substituted sides (`decomposeTermEq`, from
-  `resolvedEquationMoves`, tried where nothing else is accepted), which the checker accepts at
-  two applications of one argument-wise head, or at a metavariable; two heads that clash are
-  closed (`sortedClash`).  A side that is a closed compound term matches neither shape.  No model
-  is known in the scope where it fails (a lemma that applies a destructor, outside it, does).
-  Discharged by the decomposition's acceptance with progress, where the leaf has no destructor. -/
+  /-- TODO (completeness gap): **an equation the search does not answer has a move**
+  (`EquationUnanswered`).  Every other equation whose sides differ after the definitions has one
+  (`not_equation_of_noMove`): the search proposes its decomposition (`decomposeTermEq`, from
+  `resolvedEquationMoves`), whose case adds the equations of the arguments of two applications
+  of one argument-wise head, or the equation of a side that is a metavariable after the
+  definitions with the other side as resolved; where the leaf has those already, one argument
+  equation fails and is smaller, and two heads that clash close the leaf (`sortedClash`), as does
+  a metavariable below argument-wise heads in the other side (`occursClash`).  Left: an equation
+  the checker does not decompose whose heads do not clash as `sortedClash` reads them (two
+  applications of one head at which the carrier is not argument-wise, or a closed compound
+  term), and a metavariable's whose resolved equation the leaf has already, which its
+  definitions do not read.  No model is known in the scope where it fails (a lemma that applies a
+  destructor, outside it, does).  Discharged by a move or a closer for each. -/
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **a sort condition whose term is not of its sort is closed**: by
-  `sortedClash` (an application at an argument-wise head is no name) or `sortConflict` (a
-  variable sorted both fresh and public, a closed term sorted as the other kind of name); the
-  check tests the side conditions of each step's instance too, which a node records
-  (`SidesRecorded`).  No model is known in the scope where it fails (under a ground equation, as
-  `signing` adds, it does).  Discharged by a case analysis of the resolved term against the two
-  closers. -/
-  sort : ∀ l c, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.equations (.sort c))) →
-    leafCloses registry l.ctx = true
+    EquationUnanswered registry l.ctx l.next → HasMove registry refs D l
 
 /-- **The gaps on the constraint graph** (`SolvedForm.GraphFailure`), for the search from `ctx₀`
 with the seeded lemmas `lemmas`. -/
 structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **one step with two rules has a move**: `nodeEq` on the two
-  nodes, with no case, which the checker accepts, and which the search does not propose for two
-  rules (`nodeEqMove?` declines when the rules differ, for the closers); the closer for two
-  rules at one step reads one equality of slots, not a class.  No model is known.  Discharged
-  by proposing `nodeEq` for two rules in one class. -/
-  twoRules : ∀ l R R' s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.graph (.twoRules R R' s t))) →
-    HasMove registry refs D l
   /-- TODO (completeness gap): **no open leaf has a constraint of its own, a fact in a state at a
   step, or a premise or a conclusion, that none of its slot's class's instances has, or a
   premise or a conclusion at a slot without a step**.  A constraint of a node's record is one of
@@ -1290,13 +2908,6 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   fails.  Discharged by an invariant of the contexts the search reaches, on those constraints. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
-  /-- TODO (completeness gap): **a negated ordering `¬(#i < #j)` the leaf leaves undecided has a
-  move**: its split (`splitNotBefore`, from `notBeforeMoves`, tried where nothing else is
-  accepted), which the checker accepts when the formula is in the context.  No model is known
-  where it fails.  Discharged by the split's acceptance with progress. -/
-  notBefore : ∀ l i j, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.graph (.notBefore i j))) →
-    HasMove registry refs D l
 
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions, attacker
 facts and formulas, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -1326,29 +2937,49 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
     AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
-  move**: the eager collision `freshUnique` (`collisionMoves`, before any other move), which the
-  checker accepts when two slots consume `Fr n`.  (One step that takes a name twice is closed,
-  `freshTwiceClash`, which the check does not test.)  No model is known where it fails.
-  Discharged by the collision's acceptance with progress. -/
+  move, where a step is no node taking it, or the leaf records a consumption of it under a
+  pattern the search does not restate**.  Where nodes of two classes take it, the eager
+  `freshUnique` identifies them, under a structural carrier (`hasMove_of_freshTwice`): the
+  checker reads the consumptions recorded under the name, and the search restates one recorded
+  under a metavariable the definitions rename (`splitEq`), which it takes where the case
+  `?a ≠ ?b` closes, by `openContra`.  Every step of the check is a node, so a step that is no
+  node taking the name is one of two `fr` steps that generate it, which no move identifies.
+  Left: those, and a consumption under a metavariable defined as a term (`UnrestatedFresh`).
+  No model is known where it fails.  Discharged by a move for each of those, or invariants of the
+  contexts the search reaches that exclude them. -/
   freshTwice : ∀ l n s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.freshTwice n s t)))) →
+    leafFailure registry refs D lemmas l =
+      .ok (some (.goal (.premise (.freshTwice n s t)))) →
+    (¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+      UnrestatedFresh registry l.ctx n) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
-  has a move**: `solveAction` at its slot (`stepActionMoves`, tried where nothing else is
-  accepted).  No model is known in the scope where it fails.  Discharged by the moves'
-  acceptance with progress. -/
+  has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise, at a slot
+  with a node, the search reads the action as foreign too, as the check reads it modulo the
+  theory (`sameActionIn`, `logsAction`), proposes its origin (`solveAction`, from
+  `stepActionMoves`), and each of the checker's cases, which equate it with one of the node's
+  actions, adds an equation the leaf lacks; at a slot without a rule, its origin is a chase
+  (`hasMove_of_foreignAction`).  Unanswered: an attacker's rule at the slot that could log the
+  action (the search withholds its origin), a `KU`, a `K` or a source table at a slot without a
+  rule, and a `KU` or a `K` at a class without a step that another action there differs from.
+  No model is known where it fails.  Discharged by a move for each of those, or invariants of the
+  contexts the search reaches that exclude them. -/
   foreignAction : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
-    HasMove registry refs D l
+    ForeignUnanswered registry D l.ctx A s → HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a slot without a step, other than a
-  `KU` and a sending step's `K`, has a move**: its origin (`solveAction`, from
-  `actionOriginMoves`), which the checker accepts when the action is observed, by the source
-  table where the data has one.  No model is known where it fails.  Discharged by the move's
-  acceptance with progress. -/
+  `KU` and a sending step's `K`, has a move where the criteria's data has a source table**.
+  Without one it is proved (`acceptedMoves_ne_nil_of_actionWithoutStep`): its origin
+  (`solveAction`, from `actionOriginMoves`), each case of which adds a node at the slot.  With
+  one, the checker takes the cases of the table's first entry that applies there
+  (`tableSolveActionCases?`), which are not shown to add what the leaf lacks: an entry's leaves
+  are those of a checked plan from its goal, which need not record a step at the goal's slot.
+  No model is known where it fails.  Discharged by a proof that a table's cases at an action
+  goal record a step at the goal's slot. -/
   actionWithoutStep : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.action (.actionWithoutStep A s)))) →
-    HasMove registry refs D l
+    D.table ≠ [] → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
   observed action is closed or has a move**.  In a class with a node or an observed action the
   leaf is closed (proved: `SolvedForm.openContra_of_negatedLogged`): the class's step is a node of
@@ -1412,13 +3043,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
     AttackerMoves.KUWithheld registry refs D l t s → HasMove registry refs D l
-  /-- TODO (completeness gap): **no fact of an open leaf is solved only by a source case without
-  a derivation**: every case the certificate of a search leaf records is one of the sources'
-  (`SolvedForm.annotatedBranches`), and every case of exact sources records one
-  (`ExactSources`, in the scope).  No model is known in the scope where it fails.  Discharged by
-  a proof that the certificate's explanations are the sources' cases. -/
-  inexact : ∀ l F s c, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .ok (some (.goal (.attacker (.inexact F s c))))
   /-- TODO (completeness gap): **an open chain between positions whose next step the search
   withholds has a move** (`AttackerMoves.ChainWithheld`).  Everywhere else the move is proved
   (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`): the solution of the `Out` premise of
@@ -1486,26 +3110,20 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a pending split of a `KU` has a move**: the same split, from
-  `eagerSplitMoves` among the eager moves, before the chases.  No model is known where it fails.
-  Discharged by a proof that the eager moves take every split the checker accepts with
-  progress. -/
-  unsplit : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unsplit r))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **two slots that log one `KU`, or conclude one `KD`, have a
-  move**: the same merge (`mergeMoves`, `mergeLogMoves`, among the eager moves); and two slots
-  without a step that log one `KU`, whatever the criteria.  No model is known where it fails.
-  Discharged as for `unsplit`. -/
-  unmerged : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unmerged r))) →
-    HasMove registry refs D l
-  /-- TODO (completeness gap): **a `KD` and a logged `KU` of one term not ordered have a move**:
-  the same ordering (`kdBeforeKuMoves`, `orderLogMoves`, among the eager moves).  No model is
-  known where it fails.  Discharged as for `unsplit`. -/
-  unordered : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.normalForm (.unordered r))) →
-    HasMove registry refs D l
+  /-- TODO (completeness gap): **a pending ordering that the checker reads otherwise than the
+  search means it has a move**.  Every other pending ordering is proved to
+  (`hasMove_of_unordered`): the search proposes the same ordering (`kdBeforeKuMoves`,
+  `orderLogMoves`, among the eager moves) and accepts it, with progress.  The checker reads the
+  `KU` and a `KD` in a state as recorded before it reads a conclusion `KD` after the definitions
+  (`checkKdBeforeKuReduction`): where the leaf records, under the move's pattern, the `KU` at
+  `#j` and the `KD` in the state at `#i`, but the conclusion at `#i` under another pattern only
+  (`OrderMisread`), it adds the `KD` in the state at `#j`, which the leaf may have already, not
+  the order the move means.  No model is known where it fails.  Discharged by proposing the
+  ordering under the conclusion's pattern there, a change to the search. -/
+  unordered : ∀ l u i j, OpenReachable registry refs D ctx₀ l →
+    leafFailure registry refs D lemmas l =
+      .ok (some (.normalForm (.unordered (.kdBeforeKu u i j)))) →
+    OrderMisread (readCtx l.ctx) u i j → HasMove registry refs D l
   /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move**.
   None answers it directly (no closer for a deconstruction chain from a message variable);
   where the variable's `KU` or `In` is in the leaf, `orderLogMoves`, `kdBeforeKu` and
@@ -1533,9 +3151,22 @@ solved check, `acceptedMoves` offers a move, which the search takes: the search 
 there.  So a leaf the search fails with is out of fuel, or solved, and then gives an attack
 (`SearchReachable.attack_of_solved`, `synthPlanE_never_stuck`).
 
-The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group:
-each case is a gap of the group's structure, read at a leaf at which the invariant holds
-(`OpenReachable`, from the scope).  A failure a closer answers contradicts the leaf being open.
+The proof is the case analysis of the leaf's failure (`SolvedForm.Failure`), group by group: each
+case is a gap of the group's structure, read at a leaf at which the invariant holds
+(`OpenReachable`, from the scope), or is proved: no open leaf has a reducible instance of a
+normal-form condition (`leafFailure_ne_reducible`), nor a fact solved only by a case without a
+derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
+(`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
+criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
+eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
+ordering the checker reads as the search means it (`hasMove_of_unordered`); a sort condition
+the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
+take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`);
+and an equation the leaf does not satisfy has one where the search answers every equation
+(`not_equation_of_noMove`); and an action observed at a step that no instance logs has its
+origin, where the search answers it (`hasMove_of_foreignAction`); and two rules at one class of
+slots have `nodeEq` (`hasMove_of_twoRules`).  A failure a closer answers contradicts the leaf
+being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
@@ -1563,6 +3194,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
   have ho := OpenReachable.of_search S.toAnyCriteriaScope hl hopen
+  -- every rule that concludes `KU` logs it: deconstruction before construction asks so
+  have hkuLogged : registry.kuLoggedB = true := by
+    obtain ⟨hr, -⟩ := Option.isSome_iff_exists.mp S.criteria.kdBeforeKu.1
+    exact kuLoggedB_of_deconstructionFirst hr
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry refs D l := fun h => by
     rw [leafCloses_eq_false hopen] at h
@@ -1570,18 +3205,34 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   cases f with
   | equations f =>
       cases f with
-      | equation a b => exact eqs.equation l a b ho hf
+      | equation a b =>
+          by_cases hu : EquationUnanswered registry l.ctx l.next
+          · exact eqs.equation l a b ho hf hu
+          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+            obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
+            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) hu _ a b hab
+              hne le_rfl
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
-      | sort c => exact closed (eqs.sort l c ho hf)
+      | sort c =>
+          obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+          obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificateOf_nodes hc)
+            ho.invariant.sidesRecorded hff
+          exact closed (leafCloses_of_sort S.model.theory.1 hc' hm
+            (not_sortUndecided S.model.theory.1 S.model.argwise ho.invariant.noDestructor hc' hm))
       | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>
       cases f with
-      | twoRules R R' s t => exact graph.twoRules l R R' s t ho hf
+      | twoRules R R' s t =>
+          obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_twoRules (leafCloses_eq_false hopen) (certificateOf_nodes hc) hff
       | twoInstances R s t =>
           exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
       | notOfStep c => exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf))
-      | notBefore i j => exact graph.notBefore l i j ho hf
+      | notBefore i j =>
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          obtain ⟨hφ, hcls, hji, hij⟩ := notBefore_of_firstFailure hff
+          exact acceptedMoves_ne_nil_of_notBefore hφ hcls hji hij
   | goal f =>
       cases f with
       | premise f =>
@@ -1591,11 +3242,30 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · exact goal.unsupplied l F s ho hf hw
               · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
                   (leafCloses_eq_false hopen) hf hw
-          | freshTwice n s t => exact goal.freshTwice l n s t ho hf
+          | freshTwice n s t =>
+              by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
+                  UnrestatedFresh registry l.ctx n
+              · exact goal.freshTwice l n s t ho hf hres
+              · simp only [not_or] at hres
+                obtain ⟨h₁, h₂, h₄⟩ := hres
+                obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+                exact hasMove_of_freshTwice S.model.theory.1 S.model.frFromFresh
+                  (leafCloses_eq_false hopen) (freshTwice_classes hff)
+                  (Classical.not_not.mp h₁) (Classical.not_not.mp h₂) h₄
       | action f =>
           cases f with
-          | foreignAction A s => exact goal.foreignAction l A s ho hf
-          | actionWithoutStep A s => exact goal.actionWithoutStep l A s ho hf
+          | foreignAction A s =>
+              by_cases hu : ForeignUnanswered registry D l.ctx A s
+              · exact goal.foreignAction l A s ho hf hu
+              · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+                exact hasMove_of_foreignAction ho.invariant.noRule hff hu
+          | actionWithoutStep A s =>
+              by_cases ht : D.table = []
+              · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+                obtain ⟨hobs, hku, hk, hstep⟩ := actionWithoutStep_of_firstFailure hff
+                exact acceptedMoves_ne_nil_of_actionWithoutStep hobs hku hk
+                  (ruleAt_not_mem_of_stepAt ho.invariant.noRule hstep) ht
+              · exact goal.actionWithoutStep l A s ho hf ht
           | negatedLogged A s =>
               by_cases hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
                   ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true
@@ -1621,7 +3291,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h
-          | inexact F s c => exact absurd hf (goal.inexact l F s c ho)
+          | inexact F s c => exact absurd hf (leafFailure_ne_inexact S F s c)
           | openChainAt s k t i =>
               by_cases hw : AttackerMoves.ChainWithheld registry l.ctx s k t i
               · exact goal.openChainAt l s k t i ho hf hw
@@ -1645,24 +3315,25 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>
       cases f with
-      | unsplit r => exact nf.unsplit l r ho hf
-      | unmerged r => exact nf.unmerged l r ho hf
-      | unordered r => exact nf.unordered l r ho hf
+      | unsplit r =>
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_unsplit S.criteria.unions S.criteria.kuUnique hkuLogged
+            (pairingFailure_of_firstFailure hff)
+      | unmerged r =>
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          exact hasMove_of_unmerged S.criteria.kuUnique hkuLogged rfl
+            (mergeFailure_of_firstFailure hff)
+      | unordered r =>
+          by_cases hmis : ∃ u i j, r = .kdBeforeKu u i j ∧ OrderMisread (readCtx l.ctx) u i j
+          · obtain ⟨u, i, j, rfl, hmis⟩ := hmis
+            exact nf.unordered l u i j ho hf hmis
+          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+            exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
+              (orderFailure_of_firstFailure hff) fun u i j hr hm => hmis ⟨u, i, j, hr, hm⟩
       | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
   | assembly why => exact asm.blocked l why ho hf
 
 /-! ## Where the search ends -/
-
-/-- **The gap on the paths**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
-structure PathGap (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **the path of a leaf the search reaches replays**: the solved
-  check recovers the leaf's certificate from it (`SolvedForm.certificate`), the source case each
-  chase took, and `leafFailure` is an error where it does not.  No model is known where a path
-  does not replay.  Discharged by a proof that the replay finds each step's case on a path of
-  `SearchReachable`: the kept branches of a chase are the search's pruned cases. -/
-  replays : ∀ l e, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l ≠ .error e
 
 /-- **An attack from the leaf**: the construction builds a trace and its realization from it
 (`SolvedForm.build`, `buildRealized`), the trace passes the witness check against `φ`'s negation
@@ -1685,8 +3356,9 @@ gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
-without a move is solved (`SearchReachable.move_of_unsolved`, and that its path replays,
-`PathGap`), and a solved leaf yields an attack (`SearchReachable.attack_of_solved`). -/
+without a move is solved (`SearchReachable.move_of_unsolved`, and its path replays, so that the
+check runs, `SearchReachable.certificate`), and a solved leaf yields an attack
+(`SearchReachable.attack_of_solved`). -/
 theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
@@ -1698,8 +3370,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
-    (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
-    (fuel : Nat) :
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (fuel : Nat) :
     (∃ p, synthPlanE registry refs D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry refs D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
         ∀ l ∈ ls, OutOfFuel registry refs D l ∨ AttackAt registry refs D φ heads fresh order l := by
@@ -1710,10 +3381,12 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
       refine .inr ⟨ls, rfl, hne, fun l hl => ?_⟩
       obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨hfuel, -⟩⟩ := hleaves l hl
       · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
-        have ho := OpenReachable.of_search S.toAnyCriteriaScope hreach hopen
         refine .inr ?_
         cases hf : leafFailure registry refs D lemmas l.reset with
-        | error e => exact absurd hf (paths.replays _ e ho)
+        | error e =>
+            -- the path replays: the check has the leaf's certificate
+            obtain ⟨cert, hc⟩ := hreach.certificate
+            simp [leafFailure, hc, Except.map] at hf
         | ok f =>
             cases f with
             | some f =>
@@ -1799,8 +3472,8 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
-    (asm : AssemblyMoves registry refs D lemmas ctx₀) (paths : PathGap registry refs D lemmas ctx₀)
-    (fuel : Nat) (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (fuel : Nat)
+    (seeded : List (ReusableLemma registry)) (raise : String) (builtinCriteria : Bool)
     (noun : String) (probablyFalse : List String) :
     (∃ p d, synthPlanE registry refs D fuel ctx₀ = .ok p ∧
         leafPlanData registry refs D ctx₀ p = .ok d ∧
@@ -1824,7 +3497,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons eval eqs graph goal nf asm paths fuel with
+      rcases synthPlanE_never_stuck S cons eval eqs graph goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp

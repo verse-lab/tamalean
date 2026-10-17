@@ -2288,17 +2288,16 @@ Limitations:
   that the search is stuck there. The closer finds a cycle among the orderings and
   equalities of time points, a negated equality of two time points the context
   identifies, a slot between two with no step between them, and an equation
-  that fails the occurs check. Three contradictions it does not find are now
+  that fails the occurs check. Four contradictions it does not find are now
   reached by a move (above): negated orderings and equalities that together
   leave two time points no order (the negated ordering is split, and each case
   closes); two equations that define one metavariable as two terms, one
   strictly inside the other (the second is decomposed on its substituted
-  sides, and the occurs check closes the result); and an action a step cannot
-  have logged. What still has neither a closer nor a move that ends (the
-  solved check's failing condition in brackets):
-  - two rules at two slots that the context's equalities identify through a
-    third slot only: the rule-mismatch closer reads one equality (classes and
-    instances; stuck);
+  sides, and the occurs check closes the result); an action a step cannot
+  have logged; and two rules at two slots that the context's equalities
+  identify through a third slot only (`nodeEq`, which the checker accepts with
+  no case). What still has neither a closer nor a move that ends (the solved
+  check's failing condition in brackets):
   - a `KD` of a message variable that nothing constrains, a name of the
     attacker's own under the leaf's valuation, whose `KU` comes first: Tamarin
     forbids the chain from a message variable. Where a step of the leaf
@@ -2441,8 +2440,8 @@ count of each structure.
 **The scope** (`Scope`), decided per model and per seed: a model, a seed, and
 the criteria. The model and the seed are the scope over any criteria
 (`AnyCriteriaScope`), on which the invariant and the general form of the attack
-hold. The model (`ModelScope`): a carrier without an equational builtin (structural, no table
-of variants, no group), rules that apply no destructor, in their patterns and
+hold. The model (`ModelScope`): a carrier without an equational builtin (structural,
+argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
@@ -2587,39 +2586,72 @@ takes two slots of one class of the context's time-point equalities for one
 time point (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`),
 every carrier having the open comparison's law (`GTheory.freshSubstStable`);
 and a constraint the check finds at no step's instance is proved to be one of
-the leaf itself, not of a node's record (`mem_of_notOfStep`). The rows below
-say what is left. No model in the scope is known where any of them fails.
+the leaf itself, not of a node's record (`mem_of_notOfStep`). A fact solved only by a source case without a derivation is
+proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
+recovered from its path, whose explanations are cases of the model's sources,
+which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: an undecided
+negated ordering has its split (`acceptedMoves_ne_nil_of_notBefore`), and an
+action at a slot whose class has no step its origin where the data has no
+source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), in
+`Tamalean/Core/Search/ProgressMoves.lean`; and a pending merge or eager split
+has a move (`hasMove_of_unmerged`, `hasMove_of_unsplit`): the check calls the
+generators of the eager moves on the leaf's expansion as the search does, and
+the search accepts every move they propose, with progress
+(`Tamalean/Core/Search/EagerMoves.lean`; a split under the resolved pattern
+needs that a context's definitions have no cycle, so that resolving a resolved
+pattern changes nothing, `resolveN_ctxDefs_resolveN`); and so has a pending
+ordering, but one the checker reads otherwise than the search means it
+(`hasMove_of_unordered`, `Tamalean/Core/Search/OrderMoves.lean`). A sort
+condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
+(`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
+instance included, since every node's are (`sort_of_firstFailure`, from
+`Reached.sidesRecorded`), and a structural carrier, argument-wise at every
+constructor, judges its term without destructors after the same definitions
+(`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
+eager `freshUnique`, where the search restates every consumption of it
+recorded under a metavariable the definitions rename
+(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`). An equation
+the leaf does not satisfy has a move, the decomposition of the smallest that
+fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
+where the search has no move, the case of a decomposition adds nothing the leaf
+lacks, so the leaf has the argument equations, one of which fails and is
+smaller; heads that clash close the leaf (`sortedClash`), and so does a
+metavariable below argument-wise heads (`occursClash`). An action observed at a
+step that no instance of its class logs has a move, its origin, which the search
+reads as foreign as the check does, modulo the theory, and each of whose cases
+adds an equation the leaf lacks (`hasMove_of_foreignAction`). Two rules at one
+class of slots have a move: at one slot the closer closes the leaf, at two the
+search takes `nodeEq`, which the checker accepts with no case
+(`hasMove_of_twoRules`; the search proposes `nodeEq` for two nodes of different
+rules too, which the closers, reading one slot or one equality of slots, miss
+where a third slot identifies the two). The rows below say
+what is left. No model in the scope is known where any of them
+fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `equation` | a move: the decomposition on the substituted sides |
-| `sort` | closed by `sortedClash` or `sortConflict` |
-| `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
+| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
-| `notBefore` | a move for an undecided negated ordering: its split |
 | `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |
-| `freshTwice` | a move: the eager `freshUnique`, for two classes |
-| `foreignAction` | a move: `solveAction` |
-| `actionWithoutStep` | a move: the action's origin |
+| `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
+| `foreignAction` | a move for an action the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step); every other is proved to have one, its origin |
+| `actionWithoutStep` | a move: the action's origin, by the source table where the data has one (proved without one) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |
 | `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not; a source case of equations alone; a rule at a logged `KU`'s slot as the search reads it, its fact taken already, `kuConcludedB` false (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; nothing but a `KU` or a `KD` is reported unexplained) |
-| `inexact` | never: every case the certificate records is an exact source's |
 | `openChainAt` | a move where the search withholds the chain's next step: it reads the chain as waiting at a variable where the check does not, `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step) |
 | `unopened` | a move where the path's bookkeeping records the formula as opened, or for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the path has not opened, proved: `acceptedMoves_ne_nil_of_unopened`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, an instance the path took at another residual, a seeded lemma (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`) |
-| `unsplit` | a move: the eager split |
-| `unmerged` | a move: the eager merge |
-| `unordered` | a move: the eager ordering |
+| `unordered` | a move for an ordering the checker reads otherwise than the search means it (`OrderMisread`: the `KD` in a state under the move's pattern, the conclusion under another); every other pending ordering is proved to have one |
 | `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
 | `blocked` | a move where the construction is blocked |
 
-The never-stuck statement takes one more (`PathGap`), and the statement on
-what `certify` gets none more:
-
-| Hypothesis | The gap |
-|---|---|
-| `replays` | the path of every leaf the search reaches replays into its certificate, so that its check runs: no model known where it does not |
+The never-stuck statement takes none more: the path of every leaf the search
+reaches replays into its certificate, so that its check runs
+(`SearchReachable.certificate`, in `Tamalean/Core/Search/PathReplays.lean`: every
+move the search takes is checked with its pruned cases, and where it takes a
+source case the replay keeps the same cases); nor does the statement on what
+`certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
 close every leaf the plan hands to Lean's context (or its fallback closer

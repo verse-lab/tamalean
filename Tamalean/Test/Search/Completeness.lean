@@ -141,6 +141,110 @@ info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [pr
 #print axioms certifyData_trace
 
 /--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.certificate
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.certificateOf_derivation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.certificateOf_derivation
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_inexact' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafFailure_ne_inexact
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_eager
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_notBefore' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_notBefore
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_actionWithoutStep
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_unsplit' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_unsplit
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_unmerged' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_unmerged
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_unordered
+
+/--
+info: 'Tamalean.Core.Refutation.Search.sort_of_firstFailure' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms sort_of_firstFailure
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafCloses_of_sort
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_freshTwice' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_freshTwice
+
+/--
+info: 'Tamalean.Core.Refutation.Search.not_equation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms not_equation_of_noMove
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_foreignAction' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_foreignAction
+
+/--
+info: 'Tamalean.Core.Refutation.Search.hasMove_of_twoRules' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms hasMove_of_twoRules
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -389,10 +493,10 @@ private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry 
 private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
-groups, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
-constructor, exact sources that record the attacker steps of their derivations and keep a
-context without destructors (the instances the frontend registers), no source table, and symbol
-tables with every fact and action symbol. -/
+groups, argument-wise at every constructor, rules without destructors whose side conditions are on
+variables, the attacker's rules and the construction rule of every constructor, exact sources that
+record the attacker steps of their derivations and keep a context without destructors (the instances
+the frontend registers), no source table, and symbol tables with every fact and action symbol. -/
 example : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
@@ -401,6 +505,7 @@ example : ModelScope registry refs D where
   frFromFresh := by decide +kernel
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
+  argwise := fun f => by cases f <;> decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
 
@@ -600,28 +705,24 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``EquationMoves
 
-/-- info: (3, 3) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (11, 11) -/
+/-- info: (10, 10) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
-/-- info: (4, 4) -/
+/-- info: (2, 2) -/
 #guard_msgs in
 #eval markedFields ``NormalFormMoves
 
 /-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``AssemblyMoves
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``PathGap
 
 end Tamalean.Test.Search.Completeness

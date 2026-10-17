@@ -363,6 +363,7 @@ display only: nothing is proved about it, and it decides no move. -/
 search would try them; none for a failure a closer answers, or nothing does. -/
 def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .equations (.equation l r) => [.decomposeTermEq l r, .variants l r, .variants r l]
+  | .graph (.twoRules _ _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.twoInstances _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.notBefore i j) => [.splitNotBefore i j]
   | .goal (.premise (.unsupplied F s)) =>
@@ -769,11 +770,7 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
   s!"{f.condition}: {detail}"
 
 /-- **Why the search is stuck** at a failure it has no move for, where that is a known gap. -/
-def stuckReason (D : CriteriaData Sig) (ctx : Ctx Sig) : SolvedForm.Failure Sig → Option String
-  | .graph (.twoRules _ _ s t) =>
-      if (readCtx ctx).contains (Constraint.eqIdx s t) then none
-      else some "a known gap: the closer for two rules at one step reads a single equality of \
-        slots, and these two are identified through a third"
+def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option String
   | .normalForm (.kdOfVariable ..) => some "a known gap: no closer for a deconstruction chain \
       from a message variable (it waits for chain goals)"
   | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: its depth \
@@ -912,7 +909,7 @@ read; `certify` checks the leaves of its own search"])
         | none => "the leaf is not solved"
       (s!"stuck: the leaf is not solved, and the search has no move for the condition it fails \
 ({what})",
-        ((unsolved.bind (stuckReason D ctx)).toList) ++ scopeLine registry D ctx unsolved)
+        ((unsolved.bind (stuckReason D)).toList) ++ scopeLine registry D ctx unsolved)
   | .notProposed r =>
       -- the producer of an occurrence the path chased: the search chases one once
       let once := match r with

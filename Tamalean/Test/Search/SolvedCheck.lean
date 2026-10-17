@@ -116,13 +116,15 @@ A negated equality of two slots of one class is not a condition: the leaf closer
 #guard leafCloses registry [.formula (.atom false (.tEq ⟨0⟩ ⟨1⟩)), eqI 1 2, eqI 0 2]
 
 /-- Two rules at two slots that a third identifies: the closer for two rules at one step reads
-one equality, and does not close this. -/
+one equality, and does not close this; the search closes it by `nodeEq`, which the checker
+accepts with no case, two nodes of one step with two rules (`nodeEqMove?`). -/
 private def twoRules : Ctx S :=
   [.node ⟨0⟩ ⟨registerPsk, [mv 0, mv 1, mv 2]⟩, .node ⟨1⟩ ⟨revealPsk, [mv 3, mv 4]⟩, eqI 0 2,
    eqI 1 2]
 
 #guard failure twoRules matches some (.graph (.twoRules ..))
 #guard !leafCloses registry twoRules
+#guard acceptedMoves registry [] D twoRules {} matches [(.nodeEq ⟨0⟩ ⟨1⟩, [])]
 
 /-- `registerPsk` twice at `#0`, with one key `~psk`, its first parameter, for the agents `a`
 and `b`: the two instances cannot agree in their second parameter. -/
