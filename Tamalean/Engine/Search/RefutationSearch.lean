@@ -1160,15 +1160,55 @@ end
 Pure enumeration: every proposed tuple is read off the context or the
 registry; validity is always `checkReduction`'s to decide. -/
 
+/-- The formula `φ` of the context is opened: a conjunction has both parts in the context, a
+disjunction one, an existential an instance, at a slot or a metavariable of the context (as
+`checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An atom
+and a universal are other conditions'. -/
+def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
+  | .ff => false
+  | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
+  | .or a b => ctx.contains (.formula a) || ctx.contains (.formula b)
+  | .exT bound body =>
+      match conjSignedAtoms body with
+      | some atoms => slots.any fun p => atoms.all fun sa =>
+          ctx.contains (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
+      | none => slots.any fun p =>
+          ctx.contains (.formula (body.subst (fun y => .metaVar y)
+            fun j => if j = bound then p else j))
+  | .exM s x body =>
+      (List.range (ctxTermCeil ctx)).any fun k =>
+        ctx.contains (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
+          (sortConditions s ⟨k⟩).all ctx.contains
+  | _ => true
+
+/-- **The formulas whose opening the search takes with progress wherever the leaf has not opened
+them**: a conjunction, a disjunction, and an existential of a time point whose body is a
+conjunction of atoms one of which mentions the bound slot (`∃#i. A@#i`, or `∃#j. B@#j ∧ #j < #i`):
+the opening's case adds the parts the leaf lacks, or an atom at a new slot.  Of the others, an
+existential of a message and an existential of a time point over another body are opened by a
+substitution the checker asks to be capture-free, and their instance can be one the context has,
+where the bound variable does not occur in the body. -/
+def opensWithProgress : NNFFormula Sig → Bool
+  | .and _ _ | .or _ _ => true
+  | .exT i body =>
+      match conjSignedAtoms body with
+      | some atoms => atoms.any fun sa => (NNFFormula.atom sa.1 sa.2).timeMetas.contains i
+      | none => false
+  | _ => false
+
 /-- The formula move on the context formula `phi`: `decomposeFormula` on ∧/∨,
 `openExistsAction` on `∃#i. A@#i`, `openExistsFormula` on other time existentials,
 `openExistsMsg` on message existentials.  `some none` when `phi` is such a formula and solved
 (opened on this path, or an existential whose witness is present); `none` when it is none of
-them (an atom, a universal). -/
+them (an atom, a universal).  A formula whose opening progresses (`opensWithProgress`) is solved
+only where the context has opened it too, as the solved check reads it (`openedIn`): a reduction
+that rewrites the context (a substitution, a rewriting, a solution in a group, the variants of a
+definition) can leave the formula without the parts the path's opening added. -/
 def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
     Option (Option (Reduction Sig)) :=
   let ctx := readCtx ctx
-  let solved := memo.opened.contains phi
+  let solved := memo.opened.contains phi &&
+    (!opensWithProgress phi || openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups phi)
   let move := fun (r : Reduction Sig) => some (if solved then none else some r)
   match phi with
   | .and _ _ | .or _ _ => move (.decomposeFormula phi)
