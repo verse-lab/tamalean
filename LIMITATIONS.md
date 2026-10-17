@@ -2441,8 +2441,8 @@ count of each structure.
 **The scope** (`Scope`), decided per model and per seed: a model, a seed, and
 the criteria. The model and the seed are the scope over any criteria
 (`AnyCriteriaScope`), on which the invariant and the general form of the attack
-hold. The model (`ModelScope`): a carrier without an equational builtin (structural, no table
-of variants, no group), rules that apply no destructor, in their patterns and
+hold. The model (`ModelScope`): a carrier without an equational builtin (structural,
+argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps of
@@ -2604,13 +2604,18 @@ the search accepts every move they propose, with progress
 needs that a context's definitions have no cycle, so that resolving a resolved
 pattern changes nothing, `resolveN_ctxDefs_resolveN`); and so has a pending
 ordering, but one the checker reads otherwise than the search means it
-(`hasMove_of_unordered`, `Tamalean/Core/Search/OrderMoves.lean`). The rows below say what is left. No model in the scope is known where any of them
+(`hasMove_of_unordered`, `Tamalean/Core/Search/OrderMoves.lean`). A sort
+condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
+(`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
+instance included, since every node's are (`sort_of_firstFailure`, from
+`Reached.sidesRecorded`), and a structural carrier, argument-wise at every
+constructor, judges its term without destructors after the same definitions
+(`not_sortUndecided`). The rows below say what is left. No model in the scope is known where any of them
 fails.
 
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move: the decomposition on the substituted sides |
-| `sort` | closed by `sortedClash` or `sortConflict` |
 | `twoRules` | a move: `nodeEq`, which the search does not propose for two rules |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
 | `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |

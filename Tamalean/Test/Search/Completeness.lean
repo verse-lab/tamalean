@@ -203,6 +203,18 @@ info: 'Tamalean.Core.Refutation.Search.hasMove_of_unordered' depends on axioms: 
 #print axioms hasMove_of_unordered
 
 /--
+info: 'Tamalean.Core.Refutation.Search.sort_of_firstFailure' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms sort_of_firstFailure
+
+/--
+info: 'Tamalean.Core.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms leafCloses_of_sort
+
+/--
 info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -457,7 +469,7 @@ private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry 
 private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
-groups, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
+groups, argument-wise at every constructor, rules without destructors whose side conditions are on variables, the attacker's rules and the construction rule of every
 constructor, exact sources that record the attacker steps of their derivations and keep a
 context without destructors (the instances the frontend registers), no source table, and symbol
 tables with every fact and action symbol. -/
@@ -469,6 +481,7 @@ example : ModelScope registry refs D where
   frFromFresh := by decide +kernel
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
+  argwise := fun f => by cases f <;> decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
 
@@ -668,7 +681,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 
-/-- info: (2, 2) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``EquationMoves
 
