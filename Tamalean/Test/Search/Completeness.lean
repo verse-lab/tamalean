@@ -707,6 +707,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depend
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.evalT_formulas' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

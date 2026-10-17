@@ -1374,11 +1374,25 @@ theorem OpenReachable.orderClash_eq_false {registry : GRuleRegistry Sig}
   · rfl
   · simp [searchCloses, leafCloses, hc] at h
 
+/-- **A leaf the search leaves open has no action and negated action of one value**, as the
+closer `openContra`, which the search's leaf test runs (`leafCloses`), compares them: it does not
+close the leaf. -/
+theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l) :
+    openContra registry (readCtx l.ctx) = false := by
+  have h := ho.isOpen
+  cases hc : openContra registry (readCtx l.ctx)
+  · rfl
+  · simp [searchCloses, leafCloses, hc] at h
+
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
 seeded lemmas the leaf has, its universals and the formulas left (`SolvedForm.FormulaLeft`) do
 (`SolvedForm.SolvedBuilt.evalT_formulas`): the leaf passes the check's conditions on formulas and
 on the layout (`SolvedForm.formulas_of_leafFailure`), the search does not close it by
-`orderClash` (`OpenReachable.orderClash_eq_false`), and every slot of its steps, facts and observed
+`orderClash` or `openContra` (`OpenReachable.orderClash_eq_false`,
+`OpenReachable.openContra_eq_false`), its nodes' actions are observed at their slots (the
+invariant, `Reached.actionsUnified`), and every slot of its steps, facts and observed
 actions has a time point (`BuiltFromSolved.placed`). -/
 theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
@@ -1396,9 +1410,11 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
   have hplaced := hB.placed
   have hclash := hB.1.orderClash_eq_false
+  have hopen := hB.1.openContra_eq_false
+  have hu := hB.1.invariant.actionsUnified
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.evalT_formulas hform hlay hclash hplaced hlem huniv hleft
+  exact h.evalT_formulas hform hlay hclash hopen hu hplaced hlem huniv hleft
 
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀` with
 the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds from a
@@ -1486,16 +1502,19 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   `SolvedForm.SolvedBuilt.evalT_formulas`): `⊤`, the observed actions, equations and time
   equalities, an ordering whose slots have time points (the construction keeps the leaf's
   orderings), a negated ordering (the check's condition on the layout, and the closer
-  `orderClash`), a disequation where the construction's names for the variables the leaf leaves
-  open are faithful (`SolvedForm.OpenNamesFaithful`: the check finds its sides not `equated`, and
-  the valuation then gives them two values), and the conjunctions, disjunctions and existentials
-  the check finds opened, at an instance that captures no variable.  What is left:
-  * a disequation where those names are not faithful: two variables get one name, or a public
-    name is one the leaf or the rules mention;
-  * the negated time equalities and negated actions: the check finds the slots in two classes,
-    and the action not logged at the slot's class; left is that the construction gives two
-    classes two time points, and what the step at a class's time point logs besides the class's
-    actions;
+  `orderClash`), where the construction's names for the variables the leaf leaves open are
+  faithful (`SolvedForm.OpenNamesFaithful`) a disequation (the check finds its sides not
+  `equated`, and the valuation then gives them two values) and a negated action at a class with
+  a node (the step there is the class's, whose actions the leaf observes, and the closer
+  `openContra` refutes an observation of the negated action's value), and the conjunctions,
+  disjunctions and existentials the check finds opened, at an instance that captures no
+  variable.  What is left:
+  * a disequation, and a negated action, where those names are not faithful: two variables get
+    one name, or a public name is one the leaf or the rules mention;
+  * a negated action at a class without a node: the step at its time point logs the class's
+    actions, and left is what else it logs;
+  * the negated time equalities: the check finds the slots in two classes, and left is that the
+    construction gives two classes two time points;
   * an ordering one slot of which has no time point: the construction checks only the slots of
     steps, facts and observed actions for one (`SolvedForm.Built.unplaced`);
   * an existential the leaf has opened only at instances that capture a variable, which the
