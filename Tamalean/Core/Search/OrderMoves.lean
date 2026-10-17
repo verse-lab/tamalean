@@ -19,6 +19,12 @@ they propose, with progress (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMov
 * **A logging** (`kuLog`, `inLog`) adds the `KU` logged, or the message sent, at a new slot
   before the reachable one, where the registry's evidence allows it; the leaf has no such
   logging or sending before the slot, so it lacks one of the two.
+
+Where neither is pending, a leaf that orders a `KU` of a message variable before a step it
+records concluding the variable's `KD`, or with it, is closed: its orderings have a cycle
+(`cyclicOrder_of_kuBeforeKD`), which the leaf test finds (`cyclicOrder_of_cycle`).  This is
+Tamarin's forbidden chain from a message variable, the part of the solved check's failure
+`kdOfVariable` that is proved.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -434,5 +440,213 @@ theorem accept_of_orderLogMoves {registry : GRuleRegistry Sig}
       exact accept_inLog hin (factInState_of_mem_factInStateList hF) hc.2
     · cases hm
   · cases hm
+
+/-! ## A cycle of orderings
+
+The leaf test closes a context whose orderings, read between the classes of its slots, have a
+cycle (`cyclicOrder`), and it finds every one: an ordering on a cycle has one on the cycle before
+it, so no round drops it (`cycleStep`), and within as many rounds as there are orderings the
+rounds stop at a list each of whose orderings has one before it in the list. -/
+
+/-- An ordering of `es` on a cycle: `es` leads from its later class back to its earlier one, in
+zero or more orderings. -/
+def OnCycle (es : List (Nat × Nat)) (e : Nat × Nat) : Prop :=
+  e ∈ es ∧ Relation.ReflTransGen (fun a b => (a, b) ∈ es) e.2 e.1
+
+/-- An ordering on a cycle has one on the cycle before it. -/
+theorem OnCycle.pred {es : List (Nat × Nat)} {e : Nat × Nat} (h : OnCycle es e) :
+    ∃ d, OnCycle es d ∧ d.2 = e.1 := by
+  obtain ⟨he, hp⟩ := h
+  rcases Relation.ReflTransGen.cases_tail hp with heq | ⟨c, hc, hce⟩
+  · exact ⟨e, ⟨he, hp⟩, heq.symm⟩
+  · exact ⟨(c, e.1), ⟨hce, Relation.ReflTransGen.head he hc⟩, rfl⟩
+
+/-- The rounds keep every ordering of a set each of whose orderings has one of the set before
+it. -/
+theorem mem_cycleCore {P : Nat × Nat → Prop} (hP : ∀ e, P e → ∃ d, P d ∧ d.2 = e.1) :
+    ∀ (n : Nat) (es : List (Nat × Nat)), (∀ e, P e → e ∈ es) → ∀ e, P e → e ∈ cycleCore n es
+  | 0, _, h => h
+  | n + 1, es, h => by
+      have hstep : ∀ e, P e → e ∈ cycleStep es := fun e he => by
+        obtain ⟨d, hd, hde⟩ := hP e he
+        exact List.mem_filter.mpr ⟨h e he, List.any_eq_true.mpr ⟨d, h d hd, by simp [hde]⟩⟩
+      simp only [cycleCore]
+      split
+      · exact h
+      · exact mem_cycleCore hP n _ hstep
+
+/-- Within as many rounds as there are orderings, the rounds stop at a list each of whose
+orderings has one before it in the list. -/
+theorem cycleCore_closed :
+    ∀ (n : Nat) (es : List (Nat × Nat)), es.length ≤ n →
+      ∀ e ∈ cycleCore n es, ∃ d ∈ cycleCore n es, d.2 = e.1
+  | 0, es, h => by
+      rw [List.eq_nil_of_length_eq_zero (Nat.le_zero.mp h)]
+      simp [cycleCore]
+  | n + 1, es, h => by
+      simp only [cycleCore]
+      split
+      · rename_i heq
+        have hall := List.length_filter_eq_length_iff.mp (beq_iff_eq.mp heq)
+        intro e he
+        obtain ⟨d, hd, hde⟩ := List.any_eq_true.mp (hall e he)
+        exact ⟨d, hd, beq_iff_eq.mp hde⟩
+      · rename_i hne
+        have hlt : (cycleStep es).length < es.length :=
+          Nat.lt_of_le_of_ne (List.length_filter_le _ _) fun h' => hne (beq_iff_eq.mpr h')
+        exact cycleCore_closed n _ (by omega)
+
+/-- **The leaf test finds a cycle of orderings**: where the context orders the class `a` before
+the class `b`, and leads back from `b` to `a` in zero or more of its orderings, `cyclicOrder`
+closes it. -/
+theorem cyclicOrder_of_cycle {ctx : Ctx Sig} {a b : Nat} (hab : (a, b) ∈ classOrderings ctx)
+    (hba : Relation.ReflTransGen (fun x y => (x, y) ∈ classOrderings ctx) b a) :
+    cyclicOrder ctx = true := by
+  have hmem := mem_cycleCore (P := OnCycle (classOrderings ctx)) (fun _ h => h.pred)
+    (classOrderings ctx).length (classOrderings ctx) (fun _ h => h.1) (a, b) ⟨hab, hba⟩
+  have hcl := cycleCore_closed _ (classOrderings ctx) (Nat.le_refl _)
+  unfold cyclicOrder
+  simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq,
+    List.all_eq_true, List.any_eq_true, beq_iff_eq]
+  exact ⟨List.ne_nil_of_mem hmem, hcl⟩
+
+/-- An ordering of two slots is one of the context's orderings between their classes. -/
+theorem mem_classOrderings {ctx : Ctx Sig} {s t : TimeMetaId} (h : Constraint.ltIdx s t ∈ ctx) :
+    (classRep (slotClasses ctx) s.val, classRep (slotClasses ctx) t.val) ∈ classOrderings ctx :=
+  List.mem_filterMap.mpr ⟨_, h, rfl⟩
+
+/-- **The context orders `#j` before `#i`, or with it**: from the class of `#j` it leads to the
+class of `#i` in zero or more of its orderings between classes (`classOrderings`). -/
+def OrderedBefore (ctx : Ctx Sig) (j i : TimeMetaId) : Prop :=
+  Relation.ReflTransGen (fun a b => (a, b) ∈ classOrderings ctx)
+    (classRep (slotClasses ctx) j.val) (classRep (slotClasses ctx) i.val)
+
+/-! ## A `KD` concluded after a `KU` of its term
+
+Where no ordering move is pending, a recorded conclusion `KD` of a term that is no application
+the criteria's evidence calls non-transparent, a message variable say, comes before every
+logging of its `KU` at another slot (`ltIdx_of_kdBeforeKuMoves_nil`), and every `KU` of it in a
+state has a logging before it (`kuLoggedBefore_of_orderLogMoves_nil`).  So a leaf that orders such
+a `KU` before the conclusion, or with it, has a cycle of orderings, which the leaf test closes
+(`cyclicOrder_of_kuBeforeKD`).  This is Tamarin's forbidden chain from a message variable, a
+`KD(x)` concluded after a `KU(x)` (`hasForbiddenChain`, `Contradictions.hs`), which its
+simplifier's ordering (N6) and `Cyclic` close as well. -/
+
+/-- **Where no ordering is pending, a recorded conclusion comes before every logging of the
+`KU` of its term at another slot**, for a term that is no non-transparent application: the
+context orders the two slots. -/
+theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
+    (h : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
+    {u a : Sig.GTermPattern} {i j : TimeMetaId}
+    (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx ctx)
+    (hj : Constraint.observed (.KU a) j ∈ readCtx ctx)
+    (hua : (Resolved.of registry (readCtx ctx)).res a = (Resolved.of registry (readCtx ctx)).res u)
+    (hnt : nonTransparentHead registry D.transparent
+      ((Resolved.of registry (readCtx ctx)).res u) = false)
+    (hij : i ≠ j) :
+    Constraint.ltIdx i j ∈ readCtx ctx := by
+  have hk : ((Resolved.of registry (readCtx ctx)).res u, u, i, false) ∈
+      (readCtx ctx).filterMap fun c => match c with
+        | .factInState (.KD t) i => some ((Resolved.of registry (readCtx ctx)).res t, t, i, true)
+        | .conclusionAt (.KD t) i =>
+            some ((Resolved.of registry (readCtx ctx)).res t, t, i, false)
+        | _ => none :=
+    List.mem_filterMap.mpr ⟨_, hc, rfl⟩
+  unfold kdBeforeKuMoves at h
+  simp only [SolvedForm.readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  split at h
+  · rename_i hemp
+    exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
+  have hl := List.flatMap_eq_nil_iff.mp h _ (mem_logged_of hj)
+  simp only [hua, hnt, Bool.not_false, ↓reduceIte] at hl
+  have hn := List.filterMap_eq_nil_iff.mp hl _ (List.mem_filter.mpr ⟨hk, rfl⟩)
+  simp only at hn
+  split at hn
+  · rename_i hcond
+    simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, not_true_eq_false,
+      false_or] at hcond
+    rcases hcond with heq | hcont
+    · exact absurd heq hij
+    · exact List.contains_iff_mem.mp hcont
+  · cases hn
+
+/-- **Where no logging the ordering needs is pending, a `KU` in a state of a term whose `KD` a
+step concludes has a logging before it**: the context logs the `KU` of a pattern that resolves
+alike at a slot it orders before. -/
+theorem kuLoggedBefore_of_orderLogMoves_nil {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
+    (h : orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
+    {u a : Sig.GTermPattern} {i s : TimeMetaId}
+    (hc : Constraint.conclusionAt (.KD u) i ∈ readCtx ctx)
+    (hF : Constraint.factInState (.KU a) s ∈ readCtx ctx)
+    (hua : (Resolved.of registry (readCtx ctx)).res a =
+      (Resolved.of registry (readCtx ctx)).res u) :
+    ∃ b p, Constraint.observed (.KU b) p ∈ readCtx ctx ∧
+      (Resolved.of registry (readCtx ctx)).res b = (Resolved.of registry (readCtx ctx)).res u ∧
+      Constraint.ltIdx p s ∈ readCtx ctx := by
+  have hk : (Resolved.of registry (readCtx ctx)).res u ∈
+      (readCtx ctx).filterMap fun c => match c with
+        | .conclusionAt (.KD t) _ => some ((Resolved.of registry (readCtx ctx)).res t)
+        | _ => none :=
+    List.mem_filterMap.mpr ⟨_, hc, rfl⟩
+  unfold orderLogMoves at h
+  simp only [SolvedForm.readCtx_idem, hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  split at h
+  · rename_i hemp
+    exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
+  have hn := List.filterMap_eq_nil_iff.mp h _ (List.mem_filterMap.mpr ⟨_, hF, rfl⟩)
+  dsimp only at hn
+  split at hn
+  · cases hn
+  rename_i hcond
+  simp only [Bool.and_eq_true, Bool.not_eq_true', not_and, Bool.not_eq_false] at hcond
+  have hlog := hcond (List.contains_iff_mem.mpr (by rw [hua]; exact hk))
+  obtain ⟨⟨r, b, p⟩, hl, hcond⟩ := List.any_eq_true.mp hlog
+  simp only [Bool.and_eq_true, beq_iff_eq] at hcond
+  obtain ⟨hob, hrb⟩ := mem_logged hl
+  exact ⟨b, p, hob, hrb ▸ hcond.1.trans hua, List.contains_iff_mem.mp hcond.2⟩
+
+/-- **A `KU` of a term that the leaf orders before a step concluding its `KD`** (Tamarin's
+forbidden chain, for a message variable): the leaf records the conclusion `KD u` at `#i`, and
+logs the `KU` of a pattern that resolves alike at a slot `#j` other than `#i`, or has it in a
+state at `#j`, and orders `#j` before `#i`, or with it (`OrderedBefore`). -/
+def KUBeforeKD (registry : GRuleRegistry Sig) (rc : Ctx Sig) (t : Sig.GTermPattern) : Prop :=
+  ∃ u i a j, Constraint.conclusionAt (.KD u) i ∈ rc ∧
+    (Resolved.of registry rc).res u = (Resolved.of registry rc).res t ∧
+    (Resolved.of registry rc).res a = (Resolved.of registry rc).res t ∧
+    (Constraint.observed (.KU a) j ∈ rc ∧ j ≠ i ∨ Constraint.factInState (.KU a) j ∈ rc) ∧
+    OrderedBefore rc j i
+
+/-- **A `KD` concluded after a `KU` of its term closes the leaf**, where no ordering move is
+pending and the term is no non-transparent application: the ordering of the conclusion before
+the logging of the `KU` (`ltIdx_of_kdBeforeKuMoves_nil`), or before the logging that comes before
+the `KU` in a state (`kuLoggedBefore_of_orderLogMoves_nil`), closes a cycle with the orderings
+that lead from the `KU` back to the conclusion. -/
+theorem cyclicOrder_of_kuBeforeKD {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {t : Sig.GTermPattern} (hen : D.kdBeforeKu = true)
+    (hmoves : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
+    (hlogs : orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [])
+    (hnt : nonTransparentHead registry D.transparent
+      ((Resolved.of registry (readCtx ctx)).res t) = false)
+    (h : KUBeforeKD registry (readCtx ctx) t) :
+    cyclicOrder (readCtx ctx) = true := by
+  obtain ⟨u, i, a, j, hc, hut, hat, hku, hb⟩ := h
+  rw [← hut] at hnt hat
+  -- a logging at another slot than `#i` that the leaf orders before `#i`: the order of `#i`
+  -- before it closes a cycle
+  have logged : ∀ b p, Constraint.observed (.KU b) p ∈ readCtx ctx →
+      (Resolved.of registry (readCtx ctx)).res b = (Resolved.of registry (readCtx ctx)).res u →
+      p ≠ i → OrderedBefore (readCtx ctx) p i → cyclicOrder (readCtx ctx) = true :=
+    fun _ _ hp hbu hpi hpb => cyclicOrder_of_cycle
+      (mem_classOrderings (ltIdx_of_kdBeforeKuMoves_nil hen hmoves hc hp hbu hnt (Ne.symm hpi)))
+      hpb
+  rcases hku with ⟨hj, hji⟩ | hF
+  · exact logged a j hj hat hji hb
+  · obtain ⟨b, p, hp, hbu, hlt⟩ := kuLoggedBefore_of_orderLogMoves_nil hen hlogs hc hF hat
+    by_cases hpi : p = i
+    · subst hpi
+      exact cyclicOrder_of_cycle (mem_classOrderings hlt) hb
+    · exact logged b p hp hbu hpi (Relation.ReflTransGen.head (mem_classOrderings hlt) hb)
 
 end Tamalean.Core.Refutation.Search

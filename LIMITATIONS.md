@@ -2324,10 +2324,12 @@ Limitations:
     forbids the chain from a message variable. Where a step of the leaf
     concludes the `KD`, and the leaf has the variable's `KU` in a state or as an
     `In` premise, the search logs that `KU`, orders the step before the logging,
-    and the cycle closer closes the leaf, as Tamarin's N6 does. Only a step of a
-    chain records such a conclusion, and the search does not unfold chains
-    (§3.2): in a search the `KD` is in a state, and the leaf is stuck there
-    (deconstruction before construction; stuck);
+    and the cycle closer closes the leaf, as Tamarin's N6 does; wherever the
+    leaf orders a `KU` of the variable before the step, it is closed
+    (`leafCloses_of_kuBeforeKD`, §6.1). Only a step of a chain records such a
+    conclusion. Where the `KD` is only in a state, or the leaf orders no `KU` of
+    the variable before the step, the leaf is stuck there (deconstruction before
+    construction; stuck);
   - an output that a source case extracts from although the attacker built its
     message himself: the leaf records the output, not the `KD` the extraction
     starts with, so only the last condition, the construction itself, fails;
@@ -2624,7 +2626,14 @@ needs that a context's definitions have no cycle, so that resolving a resolved
 pattern changes nothing, `resolveN_ctxDefs_resolveN`); and so has a pending
 ordering, which the search proposes under the conclusion's pattern where the
 checker would read the `KD` in a state instead (`hasMove_of_unordered`,
-`Tamalean/Core/Search/OrderMoves.lean`). A sort
+`Tamalean/Core/Search/OrderMoves.lean`). A `KD` of a
+message variable that the leaf records as concluded after a `KU` of it, which
+it logs at another slot or has in a state and orders before the conclusion,
+is closed (`leafCloses_of_kuBeforeKD`): no ordering move is pending, so the
+conclusion is ordered before every logging of the variable's `KU`, and a `KU`
+in a state after one, which closes a cycle that `cyclicOrder` finds
+(`cyclicOrder_of_cycle`); this is Tamarin's forbidden chain
+(`hasForbiddenChain`). A sort
 condition the leaf does not meet is closed by `sortConflict` or `sortedClash`
 (`leafCloses_of_sort`): it is one the leaf records, a side condition of a step's
 instance included, since every node's are (`sort_of_firstFailure`, from
@@ -2665,7 +2674,7 @@ fails.
 | `openChainAt` | a move where the search withholds the chain's next step: `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
 | `unopened` | a move for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the leaf has not opened, proved: `acceptedMoves_ne_nil_of_unopened`; the search reads such a formula as opened as the check does, not by its path's bookkeeping) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, or a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
-| `kdOfVariable` | a move or a closer for a `KD` of a free message variable |
+| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): the `KD` only in a state, or concluded by a step whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`) |
 | `blocked` | a move where the construction is blocked |
 
 The never-stuck statement takes none more: the path of every leaf the search

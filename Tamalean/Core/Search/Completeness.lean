@@ -147,14 +147,17 @@ the generators of the eager moves on the leaf's expansion as the search does, an
 accepts every move they propose, with progress (`EagerMoves.lean`; a split under the resolved
 pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, from
 `Resolution.lean`); and so has a pending ordering, which the search proposes under the pattern
-the checker reads as it means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a sort
-condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one the leaf records,
-since every node's side conditions are (`sort_of_firstFailure`), and the search's closers judge
-its term after the same definitions (`not_sortUndecided`).  That a fresh name nodes of two classes take has a move, under a
-structural carrier, where the leaf records no consumption of it under a pattern the search does not
-restate (`hasMove_of_freshTwice`, `FreshMoves.lean`).  That an equation the leaf does not satisfy
-has a move, the decomposition of the smallest that fails, unless one is of a shape the search does
-not answer (`not_equation_of_noMove`, `EquationMoves.lean`).  That an action observed at a step
+the checker reads as it means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a `KD` of a
+message variable concluded after a `KU` of it, as the leaf orders them, is closed: the ordering of
+the conclusion before the logging closes a cycle (`leafCloses_of_kuBeforeKD`, Tamarin's forbidden
+chain).  That a sort condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one
+the leaf records, since every node's side conditions are (`sort_of_firstFailure`), and the
+search's closers judge its term after the same definitions (`not_sortUndecided`).  That a fresh
+name nodes of two classes take has a move, under a structural carrier, where the leaf records no
+consumption of it under a pattern the search does not restate (`hasMove_of_freshTwice`,
+`FreshMoves.lean`).  That an equation the leaf does not satisfy has a move, the decomposition of
+the smallest that fails, unless one is of a shape the search does not answer
+(`not_equation_of_noMove`, `EquationMoves.lean`).  That an action observed at a step
 that no instance of its class logs has a move, its origin, which the search reads as foreign as the
 check does, modulo the theory, unless the search does not answer it
 (`hasMove_of_foreignAction`).  That two rules at one class of slots have a move: at one slot the
@@ -1634,6 +1637,68 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
         acceptedMoves_ne_nil_of_eager (mem_eagerMoves_of_order hD (.inr hmem)) ha
   · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
     cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+
+/-- **A `KD` of a message variable is the last failure of deconstruction before construction**:
+the criteria order deconstruction first, no ordering and no logging the ordering needs is
+pending, on the leaf's expansion, and the `KD`'s pattern resolves to a message variable. -/
+theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : firstFailure registry D lemmas ctx cert next =
+      some (.normalForm (.kdOfVariable t s))) :
+    D.kdBeforeKu = true ∧
+      kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [] ∧
+      orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [] ∧
+      ∃ m, (Resolved.of registry (readCtx ctx)).res t = .metaVar m := by
+  have h' : orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) (Resolved.of registry (readCtx ctx)) =
+        some (.normalForm (.kdOfVariable t s)) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  unfold orderFailure at h'
+  split at h'
+  · cases h'
+  rename_i hen
+  have hen : D.kdBeforeKu = true := by simpa using hen
+  obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h'
+  cases heq
+  rcases orElse_eq_some_cases hg with hg | ⟨hnone, hg⟩
+  · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg
+    cases hg
+  · rw [Option.map_eq_none_iff] at hnone
+    have hboth : kdBeforeKuMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) =
+        [] ∧ orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx)) = [] := by
+      cases h₁ : (kdBeforeKuMoves registry D (readCtx ctx)
+          (Resolved.of registry (readCtx ctx))).head? with
+      | some _ => rw [h₁] at hnone; cases hnone
+      | none =>
+          rw [h₁] at hnone
+          exact ⟨List.head?_eq_none_iff.mp h₁, List.head?_eq_none_iff.mp hnone⟩
+    refine ⟨hen, hboth.1, hboth.2, ?_⟩
+    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
+    rw [Resolved.of_res]
+    cases c <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> (try cases hcv)
+    all_goals exact ⟨_, ‹_›⟩
+
+/-- **A `KD` of a message variable concluded after a `KU` of it closes the leaf** (Tamarin's
+forbidden chain): where the check fails the leaf with a `KD` of a message variable, no ordering
+move is pending, so a recorded conclusion of the variable's `KD` comes before every logging of its
+`KU` at another slot, and every `KU` of it in a state has a logging before it; a `KU` that the
+leaf orders before the conclusion, or with it (`KUBeforeKD`), closes a cycle of orderings
+(`cyclicOrder_of_kuBeforeKD`). -/
+theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))))
+    (h : KUBeforeKD registry (readCtx l.ctx) t) : leafCloses registry l.ctx = true := by
+  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+  obtain ⟨hen, hmoves, hlogs, m, hm⟩ := kdOfVariable_of_firstFailure hff
+  have hnt : nonTransparentHead registry D.transparent
+      ((Resolved.of registry (readCtx l.ctx)).res t) = false := by
+    rw [hm]; rfl
+  have hc := cyclicOrder_of_kuBeforeKD hen hmoves hlogs hnt h
+  unfold leafCloses
+  simp [hc]
 
 /-! ## A sort condition the leaf does not meet
 
@@ -3116,15 +3181,28 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move**.
-  None answers it directly (no closer for a deconstruction chain from a message variable);
-  where the variable's `KU` or `In` is in the leaf, `orderLogMoves`, `kdBeforeKu` and
-  `cyclicOrder` close the leaf, and that ordering's failure comes first.  No model is known;
-  believed to need only the chases of the premises that carry the variable.  Discharged by a
-  move or a closer for a chain from a message variable. -/
+  /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains, which the
+  leaf orders after no `KU` of it, has a move** (`KUBeforeKD`).  Where the leaf orders a `KU` of
+  the variable, logged at another slot or in a state, before a step that it records concluding
+  the `KD` (`conclusionAt`), or with it, the leaf is closed (`leafCloses_of_kuBeforeKD`): no
+  ordering move is pending, so the conclusion is ordered before every logging of the `KU`
+  (`kdBeforeKuMoves`), and every `KU` in a state after a logging (`orderLogMoves`), which closes a
+  cycle (`cyclicOrder`).  This is Tamarin's forbidden chain from a message variable
+  (`hasForbiddenChain`).  What is left: a `KD` of the variable only in a state, or concluded by a
+  step whose conclusion the leaf does not record, which the ordering moves do not read; and a
+  recorded conclusion before which the leaf orders no `KU` of the variable.  In a fully solved
+  Tamarin system the variable comes from a `KU` ordered first, through the edges into every
+  premise and the `KU` of a received pair's components, so that the forbidden chain closes it; a
+  leaf here may lack that ordering where the check needs no edge (a persistent fact or an output
+  it matches by counting), or takes the `KU` of a received application as trivial (a pair, whose
+  components nothing logs).  No model is known where it fails: echoes that receive a pair, or
+  store what they receive in a persistent fact, are proved.  Discharged by a move that records
+  where the variable comes from (the edge into such a premise, the logging of a received pair's
+  components), a change to the search, or an invariant of the leaves the search reaches that
+  orders that `KU` first. -/
   kdOfVariable : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))) →
-    HasMove registry refs D l
+    ¬KUBeforeKD registry (readCtx l.ctx) t → HasMove registry refs D l
 
 /-- **The gap on the assembly**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -3151,14 +3229,14 @@ derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
 (`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
 criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
 eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
-ordering (`hasMove_of_unordered`); a sort condition
-the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
-take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`);
-and an equation the leaf does not satisfy has one where the search answers every equation
-(`not_equation_of_noMove`); and an action observed at a step that no instance logs has its
-origin, where the search answers it (`hasMove_of_foreignAction`); and two rules at one class of
-slots have `nodeEq` (`hasMove_of_twoRules`).  A failure a closer answers contradicts the leaf
-being open.
+ordering (`hasMove_of_unordered`); a `KD` of a message variable that the leaf concludes after a
+`KU` of it is closed (`leafCloses_of_kuBeforeKD`); a sort condition the leaf does not meet is
+closed (`leafCloses_of_sort`); and a fresh name nodes of two classes take has a move, where the
+search restates every consumption of it (`hasMove_of_freshTwice`); and an equation the leaf does
+not satisfy has one where the search answers every equation (`not_equation_of_noMove`); and an
+action observed at a step that no instance logs has its origin, where the search answers it
+(`hasMove_of_foreignAction`); and two rules at one class of slots have `nodeEq`
+(`hasMove_of_twoRules`).  A failure a closer answers contradicts the leaf being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
@@ -3321,7 +3399,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
           exact hasMove_of_unordered S.criteria.kuUnique hkuLogged S.model.inFromSend
             (orderFailure_of_firstFailure hff)
-      | kdOfVariable t s => exact nf.kdOfVariable l t s ho hf
+      | kdOfVariable t s =>
+          by_cases hk : KUBeforeKD registry (readCtx l.ctx) t
+          · exact closed (leafCloses_of_kuBeforeKD hf hk)
+          · exact nf.kdOfVariable l t s ho hf hk
   | assembly why => exact asm.blocked l why ho hf
 
 /-! ## Where the search ends -/
