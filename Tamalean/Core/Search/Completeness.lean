@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.RealizationSound
+import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
@@ -118,7 +119,10 @@ step or, without one, at a step that logs the class's actions and concludes what
 (`SolvedForm.Group.placedB`, carried by its state), it reads a solved leaf as the check does
 (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on equations and
 sorts, classes and instances, the steps' instances and observed actions relate the leaf's
-patterns to that step's values.  That every leaf the search reaches is a context the checker
+patterns to that step's values.  That the layout's order lays out the class of an edge's source
+before its target's (`OpenReachable.layoutOrder_edge`): an open leaf has no cycle of orderings,
+and without one the depth-first order follows every ordering (`SolvedForm.layoutOrder_follows`,
+in `LayoutSound.lean`).  That every leaf the search reaches is a context the checker
 reaches (`SearchReachable.reached`, in `ReachedSound.lean`), so that the invariant covers it.
 In `GraphProgress.lean`, that some failures of the check are answered: two instances of one rule
 at one class whose parameters are not `equated` have a move, the eager `nodeEq`; a negated
@@ -841,6 +845,47 @@ theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
       (hplaced _ hm rfl u (by simp [Constraint.timeMetas]))
   exact h.edge_facts hu he (hp s n hn) (hp t n' hn')
 
+/-- The classes the construction lays out are those of the context it reads (`groups`), in the
+order of their least slots. -/
+theorem groups_reps {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+    {tv : Sig.TermValuation} {gs : List (Group Sig)} (h : groups registry ctx cert tv = .ok gs) :
+    gs.map (·.rep) = classReps ctx (slotClasses ctx) := by
+  obtain ⟨nodes, -, rfl⟩ := groups_eq h
+  rw [List.map_map]
+  exact (List.map_congr_left fun _ _ => rfl).trans (List.map_id _)
+
+/-- **The layout lays out the class of an edge's source before its target's**, on a leaf the
+search reaches and leaves open: the leaf's expansion orders the two slots of an edge
+(`Constraint.expandOne`; the edge's source is a node, `Reached.edgesUnified`), and the leaf has
+no cycle of orderings, which `cyclicOrder` would close, so the depth-first order of its classes
+follows every ordering (`SolvedForm.layoutOrder_follows`, from `LayoutSound.lean`).  It is the
+order the construction assembles the classes in on a solved leaf, which it reads as the check
+does (`SolvedForm.instanceEquations_eq_nil`), its classes those of the leaf (`groups_reps`). -/
+theorem OpenReachable.layoutOrder_edge {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l)
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat} (he : Constraint.edge s k t i ∈ l.ctx) :
+    (layoutOrder (classReps (readCtx l.ctx) (slotClasses l.ctx)) (classEdges (readCtx l.ctx))).idxOf
+        (classRep (slotClasses l.ctx) s.val) <
+      (layoutOrder (classReps (readCtx l.ctx) (slotClasses l.ctx))
+        (classEdges (readCtx l.ctx))).idxOf (classRep (slotClasses l.ctx) t.val) := by
+  have hc : cyclicOrder (readCtx l.ctx) = false := by
+    have h := ho.isOpen
+    simp only [searchCloses, Bool.or_eq_false_iff] at h
+    revert h
+    simp only [leafCloses]
+    cases cyclicOrder (readCtx l.ctx) <;> simp
+  obtain ⟨n, -, -, -, hn, -⟩ := ho.invariant.edgesUnified s k t i he
+  have hlt : Constraint.ltIdx s t ∈ readCtx l.ctx := by
+    rw [readCtx_eq_flatMap hn]
+    exact List.mem_flatMap.mpr ⟨_, he, by simp [Constraint.expandOne]⟩
+  have hab : (classRep (slotClasses (readCtx l.ctx)) s.val,
+      classRep (slotClasses (readCtx l.ctx)) t.val) ∈ classEdges (readCtx l.ctx) := by
+    unfold classEdges classOrderings
+    exact List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hlt, rfl⟩)
+  have := layoutOrder_follows hc hab
+  rwa [slotClasses_readCtx] at this
+
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀`
 with the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds
 from a solved leaf, on that trace: two of the five checks `Builtin.realized_of_realizesB`
@@ -911,12 +956,14 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   source is the provider the realization names** for its premise: the time point of its source's
   slot is before its target's, and the realization's providers name conclusion `k` of the step
   there for premise `l` of the step at the target (the rest of `Constraint.holdsB` on an edge,
-  that the two facts are one, is proved: `BuiltFromSolved.edge_facts`).  The layout assembles
-  the class of an edge's source first (an edge orders its two slots), but a class whose step the
-  trace had already is placed at the earlier step (`placed`); and the construction's providers
+  that the two facts are one, is proved: `BuiltFromSolved.edge_facts`).  The layout's order lays
+  out the class of an edge's source before its target's (proved: `OpenReachable.layoutOrder_edge`,
+  an edge orders its two slots and an open leaf has no cycle of orderings), but a class whose step
+  the trace had already is placed at the earlier step (`placed`); and the construction's providers
   take the leaf's edges first, the first edge into a premise where two are
-  (`SolvedForm.providersD`, `providers`).  No model is known where it fails.  Discharged by a proof that the time points
-  follow the layout's order at an edge, and that a premise of a solved leaf has one edge into it. -/
+  (`SolvedForm.providersD`, `providers`).  No model is known where it fails.  Discharged by a
+  proof that the time points follow the layout's order at an edge, and that a premise of a solved
+  leaf has one edge into it. -/
   edges : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ s k t i, Constraint.edge s k t i ∈ l.ctx →
       rz.iv s < rz.iv t ∧ rz.π (rz.iv t) i = some (rz.iv s, k)

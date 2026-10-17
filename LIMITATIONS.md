@@ -2550,7 +2550,12 @@ equations and sorts, classes and instances, the steps' instances and observed
 actions relate the leaf's patterns to that step's values. The leaf has no step
 outside a node and no normal-form condition (the invariant), and the two facts
 of each of its edges are one on the trace (`BuiltFromSolved.edge_facts`, from
-`SolvedForm.edgesJoin_of_edgesUnified`).
+`SolvedForm.edgesJoin_of_edgesUnified`). The layout's depth-first order lays
+out the class of each edge's source before its target's
+(`OpenReachable.layoutOrder_edge`): an open leaf has no cycle of orderings,
+which `cyclicOrder` would close, and without one the order follows every
+ordering (`SolvedForm.layoutOrder_follows`,
+`Tamalean/Core/Search/LayoutSound.lean`).
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
@@ -2561,7 +2566,7 @@ for the last row):
 | `formulas` | the witness evaluator finds the leaf's formulas other than its observed actions true on it | no model in the scope known; what is left is a proof that every formula of a solved leaf is in the fragment the evaluator decides. Outside the scope it fails: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `placed` | every slot of the leaf's steps, facts and observed actions has a time point: the construction places each class at its own step, or, without a step, at one that logs its actions and concludes what it records | no model known |
 | `states` | the leaf's facts in a state at a class without a node hold at its time point (a cut, which a linear fact may be consumed before) | no model known |
-| `edges` | every edge of the leaf goes forward on it, and its source is the provider the realization names for its premise (that its two facts are one is proved) | no model known |
+| `edges` | every edge of the leaf goes forward on it, and its source is the provider the realization names for its premise (that its two facts are one is proved, and that the layout's order lays out the source's class first) | no model known |
 | `chains` | the leaf's chains hold on it: a path of deconstruction steps | no model known |
 | `violates` | the witness evaluator finds the lemma's negation true on it | no model in the scope known; outside it, as `formulas` |
 

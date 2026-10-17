@@ -409,6 +409,14 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_facts' depends on ax
 #print axioms BuiltFromSolved.edge_facts
 
 /--
+info: 'Tamalean.Core.Refutation.Search.OpenReachable.layoutOrder_edge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms OpenReachable.layoutOrder_edge
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
