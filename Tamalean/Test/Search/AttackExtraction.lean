@@ -330,8 +330,9 @@ example : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish
 Nonce secrecy without its escape (`DeadEnds.lean`): the key is registered for the responder, for
 the initiator and for the reveal, and the search identifies each `registerPsk` step with the
 first when it appears.  The leaf then gives the attack: an initiator sends its nonce under the
-key, the attacker passes it on to the responder, who claims it secret, has the key revealed, and
-decrypts the nonce. -/
+key, the key is revealed, the attacker passes the ciphertext on to the responder, who claims the
+nonce secret, and the attacker decrypts it.  The key's reveal comes before the steps that the
+decryption's source case records (`SolvedForm.derivationEdges`). -/
 
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
@@ -342,16 +343,16 @@ attack trace (20 steps; ~n is a fresh name, $c a public name):
    3. fr: [] --[FreshBuiltin(~8)]-> [Fr(~8)]
    4. initA: [Fr(~8), Psk($B, $A, ~6)] --[]-> [Setup_I($B, ~8, $A, ~6)]
    5. i1Send: [Setup_I($B, ~8, $A, ~6), Fr(~2)] --[Running($R, $I, pair(pair($B, $A), ~2)), Fresh(~2)]-> [St_I_1($B, ~8, $A, ~6, ~2), Out(senc(pair($1, ~2), ~6))]
-   6. irecv: [Out(senc(pair($1, ~2), ~6))] --[]-> [KD(senc(pair($1, ~2), ~6))]
-   7. coerce: [KD(senc(pair($1, ~2), ~6))] --[KU(senc(pair($1, ~2), ~6))]-> [KU(senc(pair($1, ~2), ~6))]
-   8. isend: [KU(senc(pair($1, ~2), ~6))] --[K(senc(pair($1, ~2), ~6))]-> [In(senc(pair($1, ~2), ~6))]
-   9. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
-  10. initB: [Fr(~4), Psk($B, $A, ~6)] --[]-> [Setup_R($A, ~4, $B, ~6)]
-  11. r1Receive: [Setup_R($A, ~4, $B, ~6), In(senc(pair($1, ~2), ~6))] --[]-> [St_R_1($A, ~4, $B, ~6, ~2)]
-  12. b2Send: [St_R_1($A, ~4, $B, ~6, ~2)] --[Secret($A, $B, ~2), Running($I, $R, pair(pair($B, $A), ~2)), Commit($R, $I, pair(pair($B, $A), ~2)), Honest($A), Honest($B)]-> [St_R_2($A, ~4, $B, ~6, ~2), Out(senc(pair($2, h(~2)), ~6))]
-  13. revealPsk: [Psk($B, $A, ~6)] --[Reveal($B), Reveal($A)]-> [Out(~6)]
-  14. irecv: [Out(~6)] --[]-> [KD(~6)]
-  15. coerce: [KD(~6)] --[KU(~6)]-> [KU(~6)]
+   6. revealPsk: [Psk($B, $A, ~6)] --[Reveal($B), Reveal($A)]-> [Out(~6)]
+   7. irecv: [Out(~6)] --[]-> [KD(~6)]
+   8. coerce: [KD(~6)] --[KU(~6)]-> [KU(~6)]
+   9. irecv: [Out(senc(pair($1, ~2), ~6))] --[]-> [KD(senc(pair($1, ~2), ~6))]
+  10. coerce: [KD(senc(pair($1, ~2), ~6))] --[KU(senc(pair($1, ~2), ~6))]-> [KU(senc(pair($1, ~2), ~6))]
+  11. isend: [KU(senc(pair($1, ~2), ~6))] --[K(senc(pair($1, ~2), ~6))]-> [In(senc(pair($1, ~2), ~6))]
+  12. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
+  13. initB: [Fr(~4), Psk($B, $A, ~6)] --[]-> [Setup_R($A, ~4, $B, ~6)]
+  14. r1Receive: [Setup_R($A, ~4, $B, ~6), In(senc(pair($1, ~2), ~6))] --[]-> [St_R_1($A, ~4, $B, ~6, ~2)]
+  15. b2Send: [St_R_1($A, ~4, $B, ~6, ~2)] --[Secret($A, $B, ~2), Running($I, $R, pair(pair($B, $A), ~2)), Commit($R, $I, pair(pair($B, $A), ~2)), Honest($A), Honest($B)]-> [St_R_2($A, ~4, $B, ~6, ~2), Out(senc(pair($2, h(~2)), ~6))]
   16. kd_sdec: [KD(senc(pair($1, ~2), ~6)), KU(~6)] --[]-> [KD(pair($1, ~2))]
   17. kd_snd: [KD(pair($1, ~2))] --[]-> [KD(~2)]
   18. coerce: [KD(~2)] --[KU(~2)]-> [KU(~2)]

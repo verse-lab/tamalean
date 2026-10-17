@@ -2648,13 +2648,18 @@ of each of its edges are one on the trace (`BuiltFromSolved.edge_facts`, from
 `SolvedForm.edgesJoin_of_edgesUnified`), the source's time point before the
 target's (`BuiltFromSolved.edge_lt`): the construction records a time point
 only where it keeps the leaf's orderings with those recorded before
-(`SolvedForm.orderedB`, carried by its state). The construction assembles the
-classes in the layout's depth-first order of preference, which lays out the class
-of each ordering's earlier slot before its later one's on a leaf the search
-reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no
-cycle of orderings, which `cyclicOrder` would close, and without one the order
-follows every ordering (`SolvedForm.layoutOrder_follows`,
-`Tamalean/Core/Search/LayoutSound.lean`).
+(`SolvedForm.orderedB`, carried by its state). The layout's depth-first order
+of a leaf's orderings lays out the class of each ordering's earlier slot before
+its later one's on a leaf the search reaches and leaves open
+(`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of orderings, which
+`cyclicOrder` would close, and without one the order follows every ordering
+(`SolvedForm.layoutOrder_follows`, `Tamalean/Core/Search/LayoutSound.lean`).
+The construction prefers the depth-first order of these orderings and of those
+a source case's derivation relies on, from the slots of its ingredients to the
+slots of the conclusions it records (`SolvedForm.derivationEdges`): the leaf
+orders both before the fact the case explains, and not one before the other,
+and a derivation run from an earlier step's output can leave no step between a
+slot without a step and the step the leaf orders after it.
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
@@ -2767,8 +2772,7 @@ reader that no step supplies an occurrence, keyed by its premise position
 where it has one, whatever the path's bookkeeping says (`supplyMoves`,
 `acceptedMoves_ne_nil_of_unsupplied`, `Tamalean/Core/Search/AttackerMoves.lean`).
 The rows below say what is left. No model in the scope is known where any of them
-fails, but two: `negatedLogged`, which a seed with a free slot
-reaches, and `blocked`.
+fails, but `negatedLogged`, which a seed with a free slot reaches.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2782,7 +2786,7 @@ reaches, and `blocked`.
 | `unexplained` | a move where the search withholds every move for a `KU`: a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have) (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved, past `rawChaseBound` in the search's last tier; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained; the leaf places every `KU` reported, in a state or logged at a slot without a rule, a step's premise being a node's, `kuPlaced_of_leafFailure`; and every case of the sources of the scope adds a fact or a step, `sourcesAddSlots_of_scope`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`, and past `reuseChainBound`, in the search's last tier, `acceptedMoves_ne_nil_of_backstopInstance`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): a `KD` whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`). The first is no invariant of the contexts the checker reaches: a chase of the `KD` by the rules adds a step of `irecv` whose conclusion no constraint records (only a step of a chain records it), and a source case of a `KD` of a variable records a derivation whose last step concludes another pattern of the same value. A change to the checker that records the `KD` conclusions of every attacker step, with a condition of the scope on the sources' cases of a `KD`, discharges it; the second needs a move that records where the variable comes from |
-| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it). It fails in the scope: with `[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []` and `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`, a leaf with two `Got` steps takes the output of the second for the attacker's `KU(h(y))`; the layout runs that derivation from the first's output, so the slot of the output gets its cut right after the second step, and the step that sends `h(y)`, which the leaf orders after that slot, lands on the same position. The search has no move there; another order of the classes places them all (a layout that prefers a source case's ingredients before the conclusions recorded by its derivation). No model is known for the other ways the construction refuses |
+| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it). A leaf with two steps of one instance, whose source case takes the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), was refused where the layout ran the case's derivation from the first step's output; the layout now prefers a source case's ingredients before the conclusions recorded by its derivation (`SolvedForm.derivationEdges`). No model is known for the other ways the construction refuses |
 
 The never-stuck statement takes none more: the path of every leaf the search
 reaches replays into its certificate, so that its check runs

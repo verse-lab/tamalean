@@ -141,11 +141,13 @@ concludes what it records, where the state has the facts the class places there
 before (`SolvedForm.orderedB`), both carried by its state; it reads a solved leaf as the check does
 (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on equations and
 sorts, classes and instances, the steps' instances and observed actions relate the leaf's
-patterns to that step's values.  That the construction's order of preference, the layout's
-depth-first order, lays out the class of each ordering's earlier slot before its later one's on a
-leaf the search reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle
-of orderings, which `cyclicOrder` would close, and without one the order follows every ordering
-(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  That the realization's providers are a provider assignment of
+patterns to that step's values.  That the layout's depth-first order of a leaf's orderings lays
+out the class of each ordering's earlier slot before its later one's on a leaf the search reaches
+and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of orderings, which
+`cyclicOrder` would close, and without one the order follows every ordering
+(`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`); the construction's order of
+preference adds the orderings its source cases' derivations rely on
+(`SolvedForm.derivationEdges`).  That the realization's providers are a provider assignment of
 the trace, which names every edge's provider, where some assignment names the providers of the
 leaf's edges (`BuiltFromSolved.providers`, from `ProvidersSound.lean`): the greedy choice the
 construction makes after the edges keeps an assignment it can be completed to.  That a chain
@@ -1179,10 +1181,10 @@ theorem groups_reps {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certi
 /-- **The layout lays out the class of each ordering's earlier slot before its later one's**, on
 a leaf the search reaches and leaves open: the leaf has no cycle of orderings, which `cyclicOrder`
 would close, so the depth-first order of the classes of its expansion follows every ordering of
-the expansion (`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  This is the order of
-preference in which the construction assembles the classes (`SolvedForm.schedule`), over the
-classes it groups (`groups_reps`), on a solved leaf, which it reads as the check does
-(`SolvedForm.instanceEquations_eq_nil`). -/
+the expansion (`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`).  The construction
+prefers to assemble the classes it groups (`groups_reps`) in the depth-first order of these
+orderings and of those its source cases' derivations rely on (`SolvedForm.derivationEdges`),
+which is this order where the derivations add none. -/
 theorem OpenReachable.layoutOrder_lt {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (ho : OpenReachable registry refs D ctx₀ l) {a b : TimeMetaId}
@@ -4381,22 +4383,18 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
 structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **a leaf whose constraints pass the check and whose construction
-  does not run has a move**.  It fails on a model of the scope.  Take a rule that outputs the hash
-  of what it receives, `[In(x)] --[Got(x)]-> [Out(h(x))]`, a rule that receives a hash,
-  `[In(h(y))] --[Fin(y)]-> []`, and the lemma `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`.
-  One open leaf of its search has two `Got` steps with one instance, and the source case of the
-  attacker's `KU(h(y))` takes the output of the second, at a slot without a step, where the leaf
-  has that output in the state.  The leaf orders the second step before that slot, and the slot
-  before the step that sends `h(y)`; it orders neither of them before the conclusion `KD(h(y))`
-  that the case records.  The construction assembles the classes in the depth-first order of the
-  leaf's orderings (`SolvedForm.layoutOrder`, which follows them: `OpenReachable.layoutOrder_lt`),
-  and that order runs the case's derivation from the first step's output.  So the slot's cut comes
-  right after the second step, the sending step comes next, at the same position, and the
-  construction gives its class no time point (`SolvedForm.orderedB`).  The search has no move
-  there.  Another order of the same classes places every class, and the leaf describes a trace: a
-  layout that also prefers the orderings from a source case's ingredients to the conclusions
-  recorded by its derivation places them.  The construction can fail in other ways, for which no model
-  is known: a case the conditions do not cover, such as an output that a source case extracts from
+  does not run has a move**.  On a model of the scope, the construction refused a leaf that
+  describes a trace: with `[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []` and
+  the lemma `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`, an open leaf with two `Got`
+  steps of one instance takes the output of the second, at a slot without a step, for the
+  attacker's `KU(h(y))`.  The leaf orders neither that slot nor the second step before the conclusion
+  `KD(h(y))` that the case records, and the depth-first order of the leaf's orderings ran the
+  case's derivation from the first step's output, so the slot's cut came right after the second
+  step and the step that sends `h(y)` landed on the same position, without a time point
+  (`SolvedForm.orderedB`).  The layout now also prefers the orderings a source case's derivation
+  relies on, from its ingredients to the conclusions it records (`SolvedForm.derivationEdges`),
+  and places every class there.  The construction can fail in other ways, for which no model is
+  known: a case the conditions do not cover, such as an output that a source case extracts from
   although the attacker built the message himself; where the trace had what the class's step
   concludes from another step (the assembly adds no step: `known` in `SolvedForm.assemble`), or
   the criteria put a `coerce` in its place or left it out (`SolvedForm.admission`); for a class
@@ -4404,10 +4402,10 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   fact the trace consumed before the cut, `SolvedForm.Built.cut`); and where a time point would
   break another ordering of the context (`SolvedForm.orderedB`: the trace had the step of a class
   from a step before that of a class the context orders before it).  Every solved leaf of the
-  corpus realizes its leaf (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by that layout,
-  and a condition for each other way the construction is blocked, with its move, or a proof that
-  none is left: for the time points, that on a leaf that passes the other conditions the assembly
-  adds each class's step as it is, or that the earlier step it finds is the class's own (the
+  corpus realizes its leaf (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a condition
+  for each way the construction is blocked, with its move, or a proof that none is left: for the
+  time points, that on a leaf that passes the other conditions the assembly adds each class's
+  step as it is, or that the earlier step it finds is the class's own (the
   solved check's conditions on attacker facts, the merges and the ordering, read against the
   knowledge the construction threads), and that a slot without a step has a step after its cut
   before every class the leaf orders after it. -/
