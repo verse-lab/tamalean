@@ -11,16 +11,16 @@ context it takes the search's step (`searchStep`), which is the step `SearchReac
 * **the leaves it fails with are leaves of `SearchReachable`**, and it stopped at each because it
   has no move there, or because its move costs fuel and none was left, which the leaf's flag
   `fuelOut` says (`synthPlanE_leaves`); and a failure has a leaf.  No bound of the search makes it
-  stop with a move left: past each it defers the move to a later tier (`deferredMoves`,
-  `backstopMoves`), and every case of a step is explored (`goGreedyCases_length`), past the leaf
-  budget with no fuel, so that a leaf with a move left is one out of fuel.  With the two statements of
+  stop with a move left: past each bound it defers the move to a later tier (`deferredMoves`,
+  `backstopMoves`), and it explores every case of a step (`goGreedyCases_length`), past the leaf
+  budget with no fuel.  So a leaf at which the search has a move left is a leaf out of fuel.  With the two statements of
   `Completeness.lean` this says where `certify`'s search ends (`synthPlanE_never_stuck`, there);
 * **with more fuel it gives the same answer, unless it ran out of fuel** (`synthPlanE_more_fuel`):
   a plan it finds it finds with more (`synthPlanE_fuel_le`), and so does a failure at leaves
   where it has no move.  Where it did run out, more fuel can change the leaves it fails with
   in either direction: below an attacker move by the rules or a chain its cases share a budget of
-  open leaves (`rawLeafBound`), past which a case is explored with no fuel, so that an earlier case
-  that leaves more of them with more fuel leaves a later case with less.
+  open leaves (`rawLeafBound`), and past that budget the search explores a case with no fuel.  So
+  an earlier case that leaves more open leaves with more fuel leaves a later case with less.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -244,8 +244,8 @@ theorem goGreedyBudget_stuck (hs : searchStep registry refs D next ctx memo = .s
   rw [goGreedyBudget]
   split <;> simp_all
 
-/-- **A leaf where the search's move costs fuel and none is left** is the failure's one leaf, not
-explored where the budget is spent. -/
+/-- **A leaf where the search's move costs fuel and none is left** is the failure's one leaf; the
+search marks it as not explored where the budget is spent. -/
 theorem goGreedyBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hs : searchStep registry refs D next ctx memo = .move r cases)
     (hf : fuelAfter (memo.freeStep registry ctx r) fuel = none) :
@@ -381,7 +381,7 @@ decreasing_by
     | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
 end
 
-/-- **Every case of a step is explored**: the cases give one result each. -/
+/-- **The search explores every case of a step**: the cases give one result each. -/
 theorem goGreedyCases_length (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (memo : Memo Sig) :
@@ -622,7 +622,7 @@ theorem goGreedyCases_fuel_le (registry : GRuleRegistry Sig)
       rw [goGreedyCases] at h ⊢
       rw [goGreedyCases]
       dsimp only at h ⊢
-      -- a case gets more fuel with more: the step's, or none past the budget
+      -- with more fuel the case gets more: the step's fuel, or none past the budget
       have hcase : caseFuel budget fuel ≤ caseFuel budget fuel' := by
         unfold caseFuel
         split <;> omega

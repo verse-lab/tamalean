@@ -23,14 +23,14 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   equates with the output as a whole.  A case that equates the secret, a fresh name, with a sum of
   two summands, or a pair with one, is closed by the degrees of the group of xor
   (`Search.groupConflict`), and the search goes on solving the chains' ends for a variable in
-  the group (`solveFor`), through the outputs of `R`; past the raw-chase bound it defers the
-  attacker's knowledge of a sum of their parts to its last tier, and takes it there.  The leaf
-  reported equates `zero()` with a sum of names and pairs that no move solves: the search is
-  stuck there, outside the scope its solved check is designed for (an equation between sums with
-  no variable among the summands).  The first seven others ran out of fuel; past `rawLeafBound`
-  open leaves the search explores a case by the steps that cost no fuel only, and the others end
-  there.  With the model's sources `certify` finds the attack
-  (`Tamalean/Test/Attacker/XorGap.lean`);
+  the group (`solveFor`), through the outputs of `R`.  Past the raw-chase bound the search defers
+  the chase of the attacker's knowledge of a sum of their parts to its last tier, and takes the
+  chase there.  The reported leaf equates `zero()` with a sum of names and pairs, and no move
+  solves that equation: the search is stuck there, outside the scope that its solved check is
+  designed for (an equation between sums with no variable among the summands).  The first seven
+  other leaves ran out of fuel.  Past `rawLeafBound` open leaves the search explores each later
+  case by the steps that cost no fuel only, and the remaining leaves end there.  With the model's
+  sources `certify` finds the attack (`Tamalean/Test/Attacker/XorGap.lean`);
 * **a solved leaf** — nonce secrecy without the compromise escape is false; every leaf the
   search leaves open passes the solved check.  In the one reported, an initiator sends its nonce
   under the key, the responder takes it, and the attacker has the key revealed and decrypts the
@@ -67,16 +67,17 @@ has none.  (`AttackExtraction` has the lemmas
 whose leaves do give an attack.)
 
 A report also lists the headline of every other leaf that fails.  No report names a bound of
-the search: past each it defers the move, it does not withhold it (`Search.deferredMoves`,
-`Search.backstopMoves`), so a path that keeps taking such moves ends at the fuel.
+the search: past each bound the search defers the move and does not withhold it
+(`Search.deferredMoves`, `Search.backstopMoves`).  So a path that keeps taking such moves ends
+when its fuel runs out.
 The step tactics report on their leaf in the same terms:
 `refute` gives the headline of each leaf it leaves open, `close_suffix` names the move the
 search would take, and at a leaf where no move is accepted `chase` prints the full report and
 `steps?` and `visualize` the headline (on a lemma about `KU` stated over non-redundant traces,
 where a goal is entered by hand).  A step tactic records no path, so the check has no
 certificate for the steps of its leaf; the leaf of the last test has no step, and is solved.
-`refute` takes a fuel too (here 16), and leaves open a subtree the search closes by a plan that is
-not proved.  The leaves the search is stuck at for a gap it is known
+`refute` takes a fuel too (here 16).  Where the search closes a subtree by a plan that `refute`
+does not prove, `refute` leaves the subtree open.  The leaves the search is stuck at for a gap it is known
 to have, and the check on every open leaf of these searches, are in `SolvedCheck.lean`.
 -/
 
@@ -551,9 +552,9 @@ its end, an exponentiation, is to be a fresh name, and the variants of the expon
 no case (the splits of `DefVariants`).  After a third step of the theory's deconstruction rules
 (at `#22`, after `d_exp_0` at `#14` and again at `#18`; the chain-depth bound counts those three
 steps, and not the projection before them) the search defers a chain's next step to its last
-tier, and takes it there: in the report's leaf the chain takes the first projection of the
-exponentiation (`kd_fst` at `#26`), whose variants leave a case in which the search substitutes
-and decomposes one equation in turn until its fuel runs out.  Every other leaf runs out of fuel
+tier, and takes the step there.  In the report's leaf the chain takes the first projection of the
+exponentiation (`kd_fst` at `#26`).  The variants of the exponentiation leave a case in which the
+search substitutes and decomposes one equation in turn until its fuel runs out.  Every other leaf runs out of fuel
 too: past eight open leaves the search explores a case by the steps that cost no fuel only.
 
 The pair's second component is a product of two exponents, outside an exponent, so `Share` fails

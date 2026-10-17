@@ -21,9 +21,9 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
   attacker fact no source refinement abstracts in this context and that is no premise of a
   node, which the search solves by the rules and by chains, or a fact whose last-resort schema
   declines it: the fact, resolved, who consumes it, and which refinement declined), or a chain that
-  waits at a message variable.  No bound of the search withholds a move: past each, the search
-  takes the move in a later tier (`deferredMoves`, `backstopMoves`), and the goal table reads the
-  gates of the last;
+  waits at a message variable.  No bound of the search withholds a move: past each bound, the
+  search takes the move in a later tier (`deferredMoves`, `backstopMoves`), and the goal table
+  reads the gates of the last tier;
 * **unverifiable** — the fact was solved by a source case that records no derivation, so no
   trace can be built from the leaf, and it is no attack;
 * **a move the search does not propose** — the checker accepts a move for the condition, and no
@@ -152,10 +152,10 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   | notProposed (r : Reduction Sig)
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
-  /-- The search did not explore the case further: below an attacker move by the rules or a chain
-  it leaves `rawLeafBound` open leaves, past which `certify`'s search explores a case by the steps
-  that cost no fuel only (`free`), and `refute`'s outline leaves the case open; `next` is the move
-  it would take. -/
+  /-- The search did not explore the case further.  Below an attacker move by the rules or a chain,
+  the search leaves `rawLeafBound` open leaves.  Past that budget, `certify`'s search explores a
+  case by the steps that cost no fuel only (`free` is true), and `refute`'s outline leaves the case
+  open (`free` is false).  `next` is the move the search would take. -/
   | unexplored (next : Option (Reduction Sig)) (free : Bool)
   /-- A leaf of a step tactic, whose path is not recorded, so that the solved check has no
   certificate for its steps, and at which no goal of the table is open or blocked. -/
@@ -253,8 +253,8 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
-    -- the gates of the search's last tier (`bounded := false`, `backstops := false`): a chase that
-    -- a bound deferred is proposed there, as any other
+    -- the gates of the search's last tier (`bounded := false`, `backstops := false`): the last
+    -- tier proposes a chase that a bound deferred, as it proposes any other
     let gate := match premiseGate registry refs D ctx memo F next (bounded := false)
         (backstops := false) with
       | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
@@ -285,7 +285,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     | .kuLog t s => .log true t s
     | .inLog t s => .log false t s
     | _ => .formula .tt
-  -- the instances of the search's last tier: past `reuseChainBound` too
+  -- the instances that the search's last tier proposes: past `reuseChainBound` too
   let saturation := match saturationStep? registry ctx memo next (chainBound := false) with
     | some r => [(satKey r, status r)]
     | none => []

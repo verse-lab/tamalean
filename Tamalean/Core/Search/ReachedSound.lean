@@ -276,8 +276,8 @@ theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
     · cases hr
   · cases hr
 
-/-- The moves the loop backstops deferred are checked, with the cases `accept` keeps, and an
-instance with the cases the saturation tier keeps. -/
+/-- The checker accepts every move of the last tier (`backstopMoves`) with the cases that `accept`
+keeps, and an instance there with the cases that the saturation tier keeps. -/
 theorem mem_backstopMoves_accept {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}

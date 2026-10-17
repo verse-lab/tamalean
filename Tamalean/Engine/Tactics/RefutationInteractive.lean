@@ -1147,9 +1147,10 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
 
 /-- Replay `refute`'s outline under `g`, returning the leaves it leaves open, each with the
 headline of its dead end: a closed subtree is discharged by its plan, a step is applied through
-`applyReductionCore`.  A closed subtree whose plan is not proved (a leaf the search judged closed
-that `omega` and `grind` do not close, and no reflected closer accepts) stays open, as a case of
-a step the search judges closed does. -/
+`applyReductionCore`.  Where the plan of a closed subtree is not proved, the subtree stays open:
+the search judged a leaf of the plan closed, `omega` and `grind` do not close the leaf, and no
+reflected closer accepts it.  A case of a step that the search judges closed stays open in the
+same way. -/
 private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
     Search.OutlineD → TacticM (List (MVarId × String))
   | .stuck why => return [(g, why)]

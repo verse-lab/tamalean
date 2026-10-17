@@ -48,10 +48,11 @@ atom valuation compares the instantiated guard with the observation modulo the t
 the search does not take.  Like Tamarin's matching modulo AC on normal forms, it is not
 complete modulo the whole theory: a variable is never bound to a unit (`x ⊕ y` does not match a
 single atom with `y = zero`), and a cancellation is never undone (`x ⊕ a` does not match `b`
-with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in two cases: an AC
-pattern that repeats an unbound variable (`x * x`), and, where it is `capped` (everywhere but in
-the search's last tier, `backstopMoves`), an AC pattern whose `k` unbound variables would share
-the subject's remaining `r` elements in more than `dealCap` ways (`k ^ r`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
+with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in two cases:
+* an AC pattern that repeats an unbound variable (`x * x`);
+* an AC pattern whose `k` unbound variables would share the subject's remaining `r` elements in
+  more than `dealCap` ways (`k ^ r`), where the matcher is `capped`.  It is capped everywhere but
+  in the search's last tier (`backstopMoves`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
 too long or too deep to be matched.
 -/
 
@@ -147,8 +148,8 @@ def deals {α : Type} (k : Nat) (l : List α) : List (List (List α)) :=
   (l.foldr (fun a hands => hands.flatMap fun h => (List.range k).map fun j => h.modify j (a :: ·))
     [List.replicate k []]).filter (·.all (!·.isEmpty))
 
-/-- The largest number of ways to deal an AC subject's remaining elements that the matcher
-tries where it is capped; the search's last tier (`backstopMoves`) matches without the cap. -/
+/-- The largest number of ways to deal an AC subject's remaining elements that a capped matcher
+tries.  The search's last tier (`backstopMoves`) matches without the cap. -/
 def dealCap : Nat := 64
 
 /-- Match the pattern elements `rs` against distinct elements of `ss`, with `m`; each result
@@ -164,7 +165,8 @@ def matchDistinct (m : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig �
 /-- Match the elements `ps` of an AC pattern with head `f` against the elements `ss` of the
 subject: each element that is not an unbound variable of `vars` against a distinct subject
 element (`m`); then each variable bound meanwhile takes its value's elements, and the unbound
-ones share the rest, each taking at least one (in at most `dealCap` ways, where `capped`). -/
+ones share the rest, each taking at least one.  Where `capped` is true, the function tries at most
+`dealCap` ways to share them. -/
 def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPattern → Bool)
     (f : Sig.FunSym)
     (m : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → List (Bindings Sig))
@@ -191,8 +193,8 @@ def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPatt
 variables `vars` of the pattern, congruently at every symbol but those of `acs`, where the
 elements are matched as a multiset (`matchElems`).  Every other metavariable of the pattern
 is a constant, and so is every metavariable of the subject; `eq` compares a variable's value
-with a second occurrence.  `fuel` bounds the depth; the size of the pattern suffices.  `capped`
-is `matchElems`'. -/
+with a second occurrence.  `fuel` bounds the depth; the size of the pattern suffices.  The flag
+`capped` is passed to `matchElems`. -/
 def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
     (eq : Sig.GTermPattern → Sig.GTermPattern → Bool) (capped : Bool := true) :
     Nat → Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → List (Bindings Sig)
@@ -218,8 +220,8 @@ def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
 variables are `xs`, against an observation in normal form `An` (definitions substituted,
 normalized): the bindings so far are applied to the guard, the definitions `defs` substituted
 (`n` rounds), the result normalized, and its unbound variables matched modulo AC.  Two
-occurrences of a variable are compared modulo the theory (`openEq`).  `capped` is
-`matchElems`'. -/
+occurrences of a variable are compared modulo the theory (`openEq`).  The flag `capped` is passed
+to `matchElems`. -/
 def matchActModE (T : GTheory Sig) (acs : List Sig.FunSym)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (xs : List TermMetaId)
     (G An : GActionPattern Sig) (σ : Bindings Sig) (capped : Bool := true) :

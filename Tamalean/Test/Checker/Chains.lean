@@ -1047,12 +1047,12 @@ end Deep
 
 /-! ## The depth of a chain
 
-The search defers the next step of the chains toward a premise to its last tier, where it
-accepts no other move, once they took `Search.chainDepthBound` steps of a theory's
-deconstruction rules (`Search.chainDepth`), which can go on without end, so that the fuel ends
-such a chain.  It counts no step of a destructor rule (`Search.destructorRule`): such a step
-concludes a proper part of the term it reads, so a chain of them ends by itself, however deep a
-message nests its parts.  The report of a search whose chains go past the bound is pinned in
+Once the chains toward a premise have taken `Search.chainDepthBound` steps of a theory's
+deconstruction rules (`Search.chainDepth`), which can go on without end, the search defers their
+next step to its last tier, which it consults only where it accepts no other move.  So the fuel
+ends such a chain.  The bound counts no step of a destructor rule (`Search.destructorRule`): such
+a step concludes a proper part of the term it reads, so a chain of such steps ends by itself,
+however deeply a message nests its parts.  The report of a search whose chains go past the bound is pinned in
 `Test/Search/DeadEnds.lean`. -/
 
 tamarin_theory_file "../Spthy/spthy/chain_nested.spthy"

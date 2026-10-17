@@ -472,9 +472,9 @@ structure Memo (Sig : GProtocolSignature) where
 search defers its further chases.  The corpus never chases a skeleton more than twice per path
 (e.g. `psk` for the accepted registration and the honest-replay
 registration); beyond that is, as a rule, the attacker fresh-meta regress, which Tamarin's
-precomputed sources cut implicitly.  A chase past the bound is not withheld: the search takes it
-only where it accepts no other move (`PremiseGate.deferred`, the tier of `deferredMoves`),
-and it costs fuel, so a path that keeps chasing ends when its fuel does. -/
+precomputed sources cut implicitly.  The search does not withhold a chase past the bound: it
+takes the chase only where it accepts no other move (`PremiseGate.deferred`, the tier of
+`deferredMoves`).  The chase costs fuel, so a path that keeps chasing ends when its fuel does. -/
 def chaseBound : Nat := 2
 
 /-- The bound for protocol state facts under a carrier whose constructors are not
@@ -483,8 +483,9 @@ registration and `Fr`, so they do not regress; injective agreement over DH needs
 sessions of one role on a path (measured; a fourth only made the search chase more).  Under
 constructor-structural carriers (free, or destructor equations only, such as MinimalPSK)
 the corpus never needs more than `chaseBound`, and a higher bound only makes the search
-chase more.  A chase past it is not withheld: the search takes it in its last tier
-(`backstopMoves`), where it accepts no other move, and it costs fuel. -/
+chase more.  The search does not withhold a chase past this bound: it takes the chase in its last
+tier (`backstopMoves`), which it consults only where no other tier offers a move.  The chase costs
+fuel. -/
 def protoChaseBound : Nat := 3
 
 /-- Whether the search chases a reachable fact (`producer`), and if not, why.  The move
@@ -495,11 +496,13 @@ inductive PremiseGate where
   | chase
   /-- The identical fact was chased on this path already. -/
   | chased
-  /-- It is chased only where the search accepts no other move: this path chased facts of its
-  shape `chaseBound` times, or, for a fact whose schema is a last resort, `lastResortBound` facts
-  through such schemas (the tier of `deferredMoves`); or, for a protocol state fact under a carrier
-  whose constructors are not structural, `protoChaseBound` times (the last tier,
-  `backstopMoves`). -/
+  /-- The search chases the fact only where it accepts no other move.  This happens in two cases:
+  * the path has chased facts of the fact's shape `chaseBound` times, or, for a fact whose schema
+    is a last resort, it has chased `lastResortBound` facts through such schemas: the tier of
+    `deferredMoves` takes the chase;
+  * the fact is a protocol state fact under a carrier whose constructors are not structural, and
+    the path has chased facts of its shape `protoChaseBound` times: the last tier
+    (`backstopMoves`) takes the chase. -/
   | deferred
   /-- An attacker fact no source refinement abstracts in this context. -/
   | noSource
@@ -514,11 +517,14 @@ inductive PremiseGate where
   | split
   deriving Inhabited
 
-/-- Whether `F` may still be chased, given the facts chased so far: `.chase`, `.chased`, or,
-past `chaseBound`, `.deferred`.  `wide` bounds protocol state facts by `protoChaseBound`
-instead, past which they are deferred too.  With `bounded := false`, the gate of the tier of the
-deferred chases (`deferredMoves`), `chaseBound` does not apply; with `backstops := false` too,
-the gate of the search's last tier (`backstopMoves`), `protoChaseBound` does not either. -/
+/-- Whether the search may still chase `F`, given the facts the path has chased so far: `.chase`,
+`.chased`, or, past `chaseBound`, `.deferred`.  With `wide`, the gate bounds protocol state facts
+by `protoChaseBound` instead, and it defers them past that bound too.  The two flags lift the
+bounds in the later tiers:
+* with `bounded := false` (the gate of the tier of the deferred chases, `deferredMoves`),
+  `chaseBound` does not apply;
+* with `backstops := false` as well (the gate of the search's last tier, `backstopMoves`),
+  `protoChaseBound` does not apply either. -/
 def Memo.chaseGate (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false)
     (bounded : Bool := true) (backstops : Bool := true) : PremiseGate :=
   let proto := match F with
@@ -1384,8 +1390,8 @@ equal a syntactic one modulo the theory.  Once one side of `#i = #j` is fixed, t
 bound to the same slot.  An equation both sides of which are fixed is left to the checker, which
 drops the negated guard only when the context proves the equation (`refutedIn`).  The matchers
 are enumerated in order, so the caller backtracks over them; like the action guards' matching
-modulo the theory, this one can miss matchers (`matchModAC`, `capped` as there), never admit one
-the checker would not accept. -/
+modulo the theory, this one can miss matchers (`matchModAC`, with `capped` as there), and it
+never admits one that the checker would not accept. -/
 def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool := true) :
@@ -1464,10 +1470,11 @@ def usefulInstance (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig
       | _ => false
   | _ => false
 
-/-- How many instances a path may take in the saturation tier whose every matched slot comes from
-an earlier instance (opened from its existential, or carrying an action it added): bounds chains
-of universals that feed themselves there.  An instance past it is not withheld: the search takes
-it in its last tier (`backstopMoves`), where it accepts no other move. -/
+/-- How many instances the saturation tier takes on one path whose every matched slot comes from
+an earlier instance (the slot was opened from the earlier instance's existential, or it carries an
+action that the earlier instance added).  The bound stops chains of universals that feed
+themselves.  The search does not withhold an instance past the bound: it takes the instance in
+its last tier (`backstopMoves`), which it consults only where no other tier offers a move. -/
 def reuseChainBound : Nat := 2
 
 /-- Saturation steps a path takes without spending search fuel. -/
@@ -1476,9 +1483,10 @@ def freeSaturation : Nat := 16
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
-instances leave.  With `chainBound := false` the instances past `reuseChainBound` are candidates
-too, and with `capped := false` a guard is matched modulo AC past `dealCap` too (the search's last
-tier, `backstopMoves`).  `next` is the supply of `ctx`. -/
+instances leave.  The search's last tier (`backstopMoves`) lifts two limits: with
+`chainBound := false` the instances past `reuseChainBound` are candidates too, and with
+`capped := false` the matcher matches a guard modulo AC past `dealCap` too.  `next` is the supply
+of `ctx`. -/
 def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (chainBound : Bool := true) (next : Supply := Supply.ofCtx ctx) (capped : Bool := true) :
     Option (Reduction Sig) :=
@@ -1547,9 +1555,9 @@ def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
 /-- **The saturation step the search takes**: the first new, useful instance the path has not
 taken (`saturationMove?`), or, where there is none, the one the solved check reads, with no
 instance or logging taken (`Memo.unbooked`): an instance the path took at a context where its
-residual was another, or a logging a rewriting of the context has lost, is taken again.  Both
-honour `reuseChainBound` and `dealCap` (the saturation tier), unless `chainBound` is false
-(the last tier, `backstopMoves`, which matches without the cap too). -/
+residual was another, or a logging a rewriting of the context has lost, is taken again.  In the
+saturation tier both calls respect `reuseChainBound` and `dealCap`.  With `chainBound := false`
+(the last tier, `backstopMoves`) both calls ignore the two limits. -/
 def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) (chainBound : Bool := true) : Option (Reduction Sig) :=
   (saturationMove? registry ctx memo chainBound next chainBound).orElse fun _ =>
@@ -1982,7 +1990,7 @@ def kdConcludedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermP
   concluded.any fun u => res u == res t
 
 /-- Whether `producerMoves` chases the reachable fact `F`: a fact-skeleton chased `chaseBound`
-times on the path is deferred (`Memo.chaseGate`, which `bounded` and `backstops` are passed to), an
+times on the path is deferred (`Memo.chaseGate`, which receives `bounded` and `backstops`), an
 attacker fact
 is chased only when a refinement abstracts it, and a fact whose schema is a last resort is left
 to `lastResortMoves`.  A `KU` the criteria's data `D` splits is never chased: its components'
@@ -2014,8 +2022,9 @@ def premiseMove {registry : GRuleRegistry Sig} (refs : List (SourceRefinement re
 /-- The chase of each reachable fact `premiseGate` chases, frontmost-first, of those the search
 tracks (`openPremises`), by `premiseMove`; `.Fr` facts are demoted last (their producer is the
 attacker's `fr`, which logs only the built-in `Fresh`).  With `bounded := false` (the tier of the
-deferred chases, `deferredMoves`), the facts past `chaseBound` too; with `backstops := false` too
-(the last tier, `backstopMoves`), the protocol state facts past `protoChaseBound` too. -/
+deferred chases, `deferredMoves`) the function also proposes the facts past `chaseBound`; with
+`backstops := false` as well (the last tier, `backstopMoves`) it also proposes the protocol state
+facts past `protoChaseBound`. -/
 def producerMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) (bounded : Bool := true)
@@ -2035,9 +2044,9 @@ def producerMoves (registry : GRuleRegistry Sig)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
   (rest ++ frFacts).map fun (F, s) => premiseMove refs raw F s
 
-/-- The chases of last-resort schemas one path takes before the search defers the others: it
-takes them only where it accepts no other move (the tier of the deferred chases,
-`deferredMoves`). -/
+/-- The number of chases of last-resort schemas that one path takes before the search defers the
+others.  The search takes a deferred chase only where it accepts no other move (the tier of the
+deferred chases, `deferredMoves`). -/
 def lastResortBound : Nat := 1
 
 /-- Is the last-resort fact `F` worth chasing: not a `KU` of a constructor application whose
@@ -2053,8 +2062,8 @@ def lastResortWorth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     | _ => true
 
 /-- Whether `lastResortMoves` chases the fact `F`, whose schema is a last resort, given its
-`worth` test: deferred once the path took `lastResortBound` such chases, unless `bounded` is
-false, then as `premiseGate` (with `backstops`). -/
+`worth` test.  The gate defers the chase once the path has taken `lastResortBound` such chases,
+unless `bounded` is false; otherwise it answers as `premiseGate` does, with `backstops`. -/
 def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (worth : GFactPattern Sig → Bool) (F : GFactPattern Sig) (next : Supply)
@@ -2069,10 +2078,11 @@ def lastResortGate (registry : GRuleRegistry Sig) (refs : List (SourceRefinement
     | g => g
 
 /-- `producer F` for the facts whose schema is a last resort (`SourceRefinement.lastResort`),
-frontmost-first, `lastResortBound` per path before the rest are deferred (with
-`bounded := false`, the tier of the deferred chases, those too, and with `backstops := false`,
-the last tier, the protocol state facts past `protoChaseBound` too): `acceptedMoves` proposes them
-only at a node where no other move is accepted, and the closing suffix never takes them.  So a
+frontmost-first.  The search takes `lastResortBound` of them per path before it defers the rest.
+With `bounded := false` (the tier of the deferred chases) the function proposes the deferred ones
+too, and with `backstops := false` (the last tier) also the protocol state facts past
+`protoChaseBound`.  `acceptedMoves` proposes these chases only at a node where no other move is
+accepted, and the closing suffix never takes them.  So a
 search that succeeds without them takes exactly the steps it took before they existed, and one
 that fails pays for them only where it would otherwise be stuck.
 
@@ -2104,8 +2114,8 @@ chain from its conclusion to the premise, `Constraint.chain`), which is then unf
 one link at a time (`chainStep`).  So `KD` never regresses: a chain is walked from the output
 it starts at.  A link of a destructor rule concludes a proper part of the term it reads, so a
 chain of such links ends by itself; a link of a theory's deconstruction rule concludes an
-application of the term it reads, and past a bound the search takes those only in its last tier
-(`chainDepthBound`, `backstopMoves`).
+application of the term it reads.  Past a bound on such links (`chainDepthBound`), the search
+takes them only in its last tier (`backstopMoves`).
 
 These moves come where the search has no other (`rawAttackerMoves`, at the end of
 `acceptedMoves`, after the moves for a leaf that is not yet a trace): a search that succeeds without them takes the moves it took before them, and a
@@ -2207,9 +2217,9 @@ the union deconstruction (`AttackerRules.kdUnionRule`), whose `KD` premise is eq
 chain's start as a whole, is counted with them.  Tamarin excludes such steps by its normal-form
 conditions (`forbiddenEdge`, and rule instances in normal form).  A model with normal deduction
 among its criteria has them as forbidden patterns, which close such a step; for any other model
-over a theory with deconstruction rules the search defers the next step of a chain that took this
-many of them instead: it takes it in its last tier (`backstopMoves`), where it accepts no other
-move, and the step costs fuel.
+over a theory with deconstruction rules, the search defers the next step of a chain that has taken
+this many of them: it takes the step in its last tier (`backstopMoves`), which it consults only
+where no other tier offers a move.  The step costs fuel.
 
 A step of a destructor rule (`destructorRule`) is not counted: it concludes a proper part of the
 term it reads, or a new message variable, at which the chain waits, so a chain of such steps ends
@@ -2231,10 +2241,12 @@ def chainDepth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : TimeMetaId) (
 
 /-- **The chain goals**, Tamarin's first-ranked goals: for each chain of the context not unfolded,
 the `Out` premise of the receiving node it starts at, while no edge solves it (`solvePremise`,
-which Tamarin takes with the `KD` premise), else the chain's first link (`chainStep`), unless the
-chain waits at a message variable, or, with `backstops` (every tier but the last), the chains
-toward its end took `chainDepthBound` steps of a theory's deconstruction rules (`chainDepth`, which
-counts no step of a destructor rule): then the chain stays open. -/
+which Tamarin takes with the `KD` premise), else the chain's first link (`chainStep`).  The
+function proposes no move for a chain in two cases, and the chain stays open:
+* the chain waits at a message variable;
+* with `backstops` (every tier but the last), the chains toward the chain's end have taken
+  `chainDepthBound` steps of a theory's deconstruction rules (`chainDepth`, which counts no step
+  of a destructor rule). -/
 def chainMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (backstops : Bool := true) :
     List (Reduction Sig) :=
   (openChains ctx).filterMap fun (s, k, t, l) =>
@@ -2278,13 +2290,14 @@ def rawAttackerMove? (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
         | _ => some (premiseMove refs ctx F slot)
   | _ => none
 
-/-- The most chases of `KU` facts no source abstracts, by the rules, that one path takes before
-the search defers the others: a loop backstop.  Each such chase can add a construction step whose
-arguments' `KU` are goals in turn, or a `coerce` whose chain starts at an output whose sending
-step has premises of its own; on the raw sources of a model over xor a failing search grows with
+/-- The number of chases by the rules, of `KU` facts that no source abstracts, that one path takes
+before the search defers the others: a loop backstop.  Each such chase can add a construction step
+whose arguments' `KU` are goals in turn, or a `coerce` whose chain starts at an output whose sending
+step has premises of its own.  On the raw sources of a model over xor, a failing search grows with
 the fuel like 2 to the power of a quarter of it.  The models whose attacker facts no source
-abstracts need two on a path.  A chase past it is taken in the search's last tier
-(`backstopMoves`), where it accepts no other move, and it costs fuel. -/
+abstracts need two such chases on a path.  The search takes a chase past the bound in its last
+tier (`backstopMoves`), which it consults only where no other tier offers a move.  The chase costs
+fuel. -/
 def rawChaseBound : Nat := 3
 
 /-- **A `KU t` in the state at `slot`, by the source table**: logging it (`kuLog`) where an entry
@@ -2350,12 +2363,13 @@ def kuSplit? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
 /-- **The moves for the attacker facts no source abstracts** (`rawAttackerMove?`), at the open
 premises whose gate says so (`premiseGate`: no refinement engages, and the chase is not
 deferred, or `bounded` is false); and at those whose last-resort schema the search leaves as
-trivial, a `KU` of an application, which is a goal to Tamarin as to the solved check.  A `KU` is
-chased so at most `rawChaseBound` times on a path, unless `backstops` is false (the last tier,
-`backstopMoves`); a `KD` premise, which a chase of a `KU` leads to, always.  A `KU` of an
-application with a table of variants is split on them first (`kuSplit?`).  A `KU` an entry of the
-source table applies to is logged instead, and solved by the entry (`tableKuLog?`).  `next` is the
-supply of `ctx`, which the gates read. -/
+trivial, a `KU` of an application, which is a goal to Tamarin as to the solved check.  The search
+chases a `KU` so at most `rawChaseBound` times on a path, unless `backstops` is false (the last
+tier, `backstopMoves`); it always chases a `KD` premise, which a chase of a `KU` leads to.  Where
+the `KU` is of an application with a table of variants, the function splits it on them first
+(`kuSplit?`).  Where an entry of the source table applies to a `KU`, the function logs the `KU`
+instead, and the entry solves it (`tableKuLog?`).  `next` is the supply of `ctx`, which the gates
+read. -/
 def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (bounded : Bool := true) (backstops : Bool := true) : List (Reduction Sig) :=
@@ -3565,19 +3579,22 @@ def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
     ++ producerAtMoves registry refs ctx memo
 
-/-- **The moves the loop backstops deferred**, the search's last tier: where no other tier offers
-a move, the instance of a guarded universal past `reuseChainBound`, or whose guard matches modulo
-AC only past `dealCap` (`saturationStep?` with `chainBound := false`, taken alone, as the
-saturation tier takes one), else the next step of a
-chain past `chainDepthBound` (`chainMoves` with `backstops := false`), else the chase of a protocol
-state fact past `protoChaseBound` (`producerMoves` and `lastResortMoves` with `backstops := false`),
-else the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`, likewise): the first
-of these of which `accept` keeps a move.  A move each of these proposes with the backstops, an
-earlier tier has refused already, so a move accepted here is one the backstops deferred.  No bound
-of the search withholds a move: past each, the move is taken here, and a search that takes a move
-anywhere else takes the move it took before.  Every such move costs fuel (`Memo.freeStep`; an
-instance past the first `freeSaturation` saturation steps of its path), so a path that keeps
-taking them ends when its fuel does. -/
+/-- **The moves the loop backstops deferred**, the search's last tier.  The search consults this
+tier only where no other tier offers a move.  The tier proposes, in this order, and returns the
+first group in which `accept` keeps a move:
+* an instance of a guarded universal past `reuseChainBound`, or an instance whose guard matches
+  modulo AC only past `dealCap` (`saturationStep?` with `chainBound := false`); the tier takes it
+  alone, as the saturation tier does;
+* the next step of a chain past `chainDepthBound` (`chainMoves` with `backstops := false`);
+* the chase of a protocol state fact past `protoChaseBound` (`producerMoves` and
+  `lastResortMoves` with `backstops := false`);
+* the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`, likewise).
+An earlier tier has already refused every move that these generators propose with the backstops,
+so a move that this tier accepts is one that a backstop deferred.  So no bound of the search
+withholds a move: past each bound, this tier takes the move, and a search that takes a move in
+another tier takes the move it took before.  Every such move costs fuel (`Memo.freeStep`; an
+instance costs fuel after the first `freeSaturation` saturation steps of its path), so a path that
+keeps taking these moves ends when its fuel does. -/
 def backstopMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply)
@@ -3603,11 +3620,12 @@ def backstopMoves (registry : GRuleRegistry Sig)
 /-- **The chases the bounds deferred** (`PremiseGate.deferred`): the moves of `producerMoves`
 (those `notSent` keeps, as `chaseMoves` keeps them), else of `lastResortMoves`, else of
 `rawAttackerMoves`, with `bounded := false`, where neither `chaseBound` nor `lastResortBound`
-applies: the first of the three of which `accept` keeps a move; and where none is, the moves the
-loop backstops deferred (`backstopMoves`), last.  `acceptedMoves` asks for them only where it
-accepts no other move, so a move it accepts here is a deferred one: each move the three propose
-with the bounds, it has refused there already.  Every chase costs fuel (`Memo.freeStep`), so a
-path that keeps chasing past the bounds ends when its fuel does. -/
+applies: the first of the three of which `accept` keeps a move.  Where `accept` keeps none, the
+function returns the moves the loop backstops deferred (`backstopMoves`), the last tier.
+`acceptedMoves` asks for these moves only where it accepts no other move, so a move it accepts
+here is a deferred one: `acceptedMoves` has already refused every move that the three generators
+propose with the bounds.  Every chase costs fuel (`Memo.freeStep`), so a path that keeps chasing
+past the bounds ends when its fuel does. -/
 def deferredMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply)
@@ -3744,12 +3762,15 @@ structure PathStep (Sig : GProtocolSignature) where
   case : Nat
   cases : Nat
 
-/-- A leaf the search could not close: no move is accepted there, or the fuel ran out
-(`fuelOut`); `unexplored` where the search did not explore it further (below an attacker move by
-the rules or a chain, once `rawLeafBound` leaves were left open: `certify`'s search explores a
-later case by the steps that cost no fuel, and fails at the first that costs some, out of fuel;
-`refute`'s outline leaves the case itself open).  `next` is its supply, `memo` its path's
-bookkeeping, `path` the moves from the root to it. -/
+/-- A leaf the search could not close: the search accepts no move there, or the fuel ran out
+(`fuelOut`).  The flag `unexplored` says that the search did not explore the leaf further.  This
+happens below an attacker move by the rules or a chain, once the subtree has left `rawLeafBound`
+open leaves:
+* `certify`'s search explores each later case by the steps that cost no fuel, and fails at the
+  first step that costs some, out of fuel;
+* `refute`'s outline leaves the later case itself open.
+`next` is the leaf's supply, `memo` its path's bookkeeping, `path` the moves from the root to
+it. -/
 structure OpenLeaf (Sig : GProtocolSignature) where
   next : Supply
   ctx : Ctx Sig
@@ -3774,8 +3795,8 @@ when nothing else is accepted, the chases of last-resort schemas only when none 
 the moves for a leaf that is not yet a trace (`completionMoves`) only when none of those is,
 the moves on attacker facts no source abstracts (`rawAttackerMoves`) only when none of those
 is, the chases that `chaseBound` and `lastResortBound` deferred (`deferredMoves`) only when
-none of those is either, and the moves the loop backstops deferred (`backstopMoves`) last: a search
-that succeeds without them takes the moves it took before them. -/
+none of those is either, and the moves that the loop backstops deferred (`backstopMoves`) last: a
+search that succeeds without them takes the moves it took before them. -/
 def rankedMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
@@ -4318,12 +4339,12 @@ def dropStep (registry : GRuleRegistry Sig)
       if planChecksR registry refs D next ctx sub then sub else .reduce r [sub]
   | p => p
 
-/-- The open leaves one subtree below an attacker move by the rules or a chain may leave before
-the search explores its later cases by the steps that cost no fuel only (`goGreedyBudget`).  Such
-a subtree explores sessions a source would have summarized, and a search that fails in it fails
-with leaves in the hundreds as the fuel grows (on LAK06's reader agreement, over xor, 146 at fuel
-10 and 322 at fuel 14, by the search alone).  A search that succeeds leaves none, so the budget
-changes no plan. -/
+/-- The number of open leaves that one subtree below an attacker move by the rules or a chain may
+leave before the search explores the subtree's later cases by the steps that cost no fuel only
+(`goGreedyBudget`).  Such a subtree explores sessions that a source would have summarized.  A
+search that fails in such a subtree fails with leaves in the hundreds as the fuel grows (on
+LAK06's reader agreement, over xor, 146 leaves at fuel 10 and 322 at fuel 14, by the search
+alone).  A search that succeeds leaves no open leaf, so the budget changes no plan. -/
 def rawLeafBound : Nat := 8
 
 /-- The move works on an attacker fact no source abstracts, by the rules or by a chain
@@ -4342,18 +4363,19 @@ def rawMove (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regist
   | .chainStep _ _ _ _ => true
   | _ => false
 
-/-- **The fuel a case is explored with**, under the budget of open leaves `budget`
-(`goGreedyBudget`): the step's, and none once the budget is spent. -/
+/-- **The fuel with which the search explores a case**, under the budget of open leaves `budget`
+(`goGreedyBudget`): the fuel that the step left, or none once the budget is spent. -/
 def caseFuel (budget : Option Nat) (fuel : Nat) : Nat :=
   if budget == some 0 then 0 else fuel
 
-/-- A case is explored with no more fuel than its step left. -/
+/-- The search explores a case with no more fuel than its step left. -/
 theorem caseFuel_le (budget : Option Nat) (fuel : Nat) : caseFuel budget fuel ≤ fuel := by
   unfold caseFuel
   split <;> omega
 
-/-- **A case goes down from its step's cases**, in the measure the search is a total function by:
-in its fuel, or with as much, in the last two components. -/
+/-- **A case is smaller than its step's list of cases** in the measure that makes the search a
+total function: its fuel is smaller, or its fuel is equal and the last two components are
+smaller. -/
 theorem caseFuel_lex (budget : Option Nat) (fuel x n : Nat) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
       (caseFuel budget fuel, x, 0, 0) (fuel, x, 1, n) := by
@@ -4415,10 +4437,11 @@ goes to each case of the move with the case's supply, as the plan checker will.
 **A budget of open leaves.**  Below an attacker move by the rules or a chain (`rawMove`) the
 cases share a budget of `rawLeafBound` open leaves, which `budget` is (`none` outside such a
 subtree): they are explored in turn, each with what the earlier ones left of it; once it is
-spent, the later cases are still explored, but by the steps that cost no fuel only
-(`goGreedyCases`): none is dropped, and each ends closed, at a leaf with no move, or at a leaf
-whose move costs fuel, which it fails with as out of fuel, marked as not explored
-(`OpenLeaf.unexplored`).  Returns what is left of the budget.
+spent, the search still explores the later cases, but by the steps that cost no fuel only
+(`goGreedyCases`).  The search drops no case.  Each later case ends in one of three ways: the
+search closes it; it reaches a leaf with no move; or it reaches a leaf whose move costs fuel, and
+the search fails there, out of fuel, and marks the leaf as not explored (`OpenLeaf.unexplored`).
+Returns what is left of the budget.
 
 The search is a total function: each step goes down in its fuel, and else in what is left of its
 run of steps that cost none (`Memo.step_lt`). -/
@@ -4434,7 +4457,7 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
       -- taken without any left too
       match h : fuelAfter (memo.freeStep registry ctx r) fuel with
       | none =>
-          -- past the budget, a case is explored with no fuel: its move is one not explored
+          -- past the budget, the search explores a case with no fuel and does not take its move
           (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
             budget.map (· - 1))
       | some fuel' =>
@@ -4450,8 +4473,9 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt h _ _ _ _
 
-/-- The cases of a step, each with its supply, in turn, under the budget of `goGreedyBudget`: once
-it is spent, with no fuel (`caseFuel`), so that a case is explored by the steps that cost none. -/
+/-- The search explores the cases of a step, each with its supply, in turn, under the budget of
+`goGreedyBudget`.  Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is,
+by the steps that cost none. -/
 def goGreedyCases (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (memo : Memo Sig) :

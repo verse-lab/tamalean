@@ -17,10 +17,11 @@ term test it, the others supply no data of their own): so the two are one list
 tier before the chases offering one alone; so where it offers none, no tier offers one
 (`tiers_eq_nil`), and a move that a tier proposes and the search accepts
 (`FormulaMoves.searchAccept`: the checker's cases, pruned, with progress, or none left) is a move
-(`acceptedMoves_ne_nil_of_chase`, and for the last-resort chases, the moves for a leaf that is
-not yet a trace, the raw attacker moves, the deferred chases, and the moves the loop backstops
-deferred, the last tier: `acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  That the tiers before the
-chases propose such data, and the acceptance, are `FormulaMoves.lean`'s.
+(`acceptedMoves_ne_nil_of_chase`, and lemmas for the last-resort chases, the moves for a leaf that
+is not yet a trace, the raw attacker moves, the deferred chases, and the last tier, which takes the
+moves that the loop backstops deferred: `acceptedMoves_ne_nil_of_backstop`,
+`…_of_backstopInstance`).  `FormulaMoves.lean` proves that the tiers before the chases propose
+such data, and proves the acceptance.
 
 **A case progresses** when it adds a constraint at a slot from the supply on, which a supply that
 bounds the context is above (`progresses_of_fresh`): the chase of a fact by the rules adds the
@@ -30,8 +31,9 @@ provider's edge or a chain from a new step (`accept_producer`, `accept_producerA
 `accept_solvePremise`).
 
 **An open chain** (`acceptedMoves_ne_nil_of_openChainAt`) the search does not read as waiting:
-the solution of its receiving step's `Out` premise, or its next step (past `chainDepthBound` in
-the last tier); withheld where the checker refuses the step (`ChainWithheld`).  The search reads a
+the solution of its receiving step's `Out` premise, or its next step, which the last tier takes
+past `chainDepthBound`.  The search withholds the move only where the checker refuses the step
+(`ChainWithheld`).  The search reads a
 chain as waiting as the check reads it as settled (`chainWaitsAt?_eq_none`, in
 `ProgressMoves.lean`).
 
@@ -54,9 +56,10 @@ chased it, or where the search does not track it (`KDWithheld`).
 the `In` it is needed for, that the leaf places in a state, by its source refinement or its
 rules, its last-resort schema, or the rules where no refinement engages; or the origin of the
 `KU`, or of the `K`, it logs at a slot without a rule (`kuFact`, `solveAction`), where every rule
-that logs a `KU` concludes it (past `rawChaseBound` the chase by the rules in the last tier);
-withheld with a source table, and where the search reads the `KU` as trivial or concluded
-(`KUWithheld`, `FactWithheld`, `KUOriginWithheld`, `KOriginWithheld`).  The fact a logged `KU` comes from is taken where the leaf lacks it, as the
+that logs a `KU` concludes it.  Past `rawChaseBound`, the last tier takes the chase by the rules.
+The search withholds the moves where the model has a source table, and where the search reads the
+`KU` as trivial or concluded (`KUWithheld`, `FactWithheld`, `KUOriginWithheld`,
+`KOriginWithheld`).  The fact a logged `KU` comes from is taken where the leaf lacks it, as the
 check reads the leaf, not where the path took it once.  Nothing else is reported unexplained but
 a `KD` (`unexplained_KU_or_KD`).
 -/
@@ -721,8 +724,8 @@ theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
     · rename_i hne; exact hne hd
   · rename_i hne; exact hne hd
 
-/-- **Where `rankedMoves` offers no move, the last tier offers none**: the moves the loop backstops
-deferred (`backstopMoves`) come where no deferred chase is accepted. -/
+/-- **Where `rankedMoves` offers no move, the last tier offers none**: the search consults the last
+tier (`backstopMoves`) where it accepts no deferred chase. -/
 theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (h : rankedMoves registry refs D ctx memo next = []) :
@@ -737,8 +740,8 @@ theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
     · rename_i hne; exact absurd hd hne
   · rename_i hne; exact absurd hd hne
 
-/-- **An instance past `reuseChainBound` is a move**: the last tier takes it alone, the checker
-accepting it, where no earlier tier offers a move. -/
+/-- **An instance past `reuseChainBound` is a move**: where no earlier tier offers a move, the last
+tier takes the instance alone, and the checker accepts it. -/
 theorem acceptedMoves_ne_nil_of_backstopInstance {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
@@ -755,10 +758,11 @@ theorem acceptedMoves_ne_nil_of_backstopInstance {registry : GRuleRegistry Sig}
     obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
     simp [hs, prunedCases, hcs] at hnone
 
-/-- **A move the loop backstops deferred that the search accepts is a move**: the next step of a
-chain past `chainDepthBound` (`chainMoves`), the chase of a protocol state fact past
-`protoChaseBound` (`producerMoves`, `lastResortMoves`), or the chase of a `KU` by the rules past
-`rawChaseBound` (`rawAttackerMoves`), all with `backstops := false`. -/
+/-- **A move that a loop backstop deferred and that the search accepts is a move.**  The move is one
+of these, all with `backstops := false`:
+* the next step of a chain past `chainDepthBound` (`chainMoves`);
+* the chase of a protocol state fact past `protoChaseBound` (`producerMoves`, `lastResortMoves`);
+* the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`). -/
 theorem acceptedMoves_ne_nil_of_backstop {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
@@ -1024,9 +1028,9 @@ def ChainAtKD (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : N
 /-- **The search withholds the next step of the chain** from conclusion `k` of `#s` to premise `l`
 of `#t`, which it does not read as waiting at a message variable: its receiving step's `Out`
 premise is solved, and the checker refuses the step, the first nodes at its slots not carrying
-`KD` at its positions (`ChainAtKD`).  (A chain the search reads as waiting, `chainWaitsAt?`, the
-check reads as settled: `chainWaitsAt?_eq_none`; and past `chainDepthBound` the step is deferred
-to the search's last tier, not withheld.) -/
+`KD` at its positions (`ChainAtKD`).  (The check reads a chain as settled where the search reads
+it as waiting, `chainWaitsAt?`: `chainWaitsAt?_eq_none`.  Past `chainDepthBound` the search defers
+the step to its last tier and does not withhold it.) -/
 def ChainWithheld (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) : Prop :=
   chainOut? ctx s = none ∧ ¬ ChainAtKD ctx s k t l
 
@@ -1067,9 +1071,9 @@ theorem solvePremise_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Si
     then none else some (.chainStep s k t l)) = _
   simp [hout]
 
-/-- **An open chain the search does not read as waiting has its next step proposed**, once its
-receiving step's `Out` premise is solved: below the depth bound, or in the last tier
-(`backstops := false`). -/
+/-- **The search proposes the next step of an open chain that it does not read as waiting**, once
+an edge solves the chain's receiving step's `Out` premise: below the depth bound, and in the last
+tier (`backstops := false`) past it too. -/
 theorem chainStep_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {backstops : Bool} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
     (hopen : (s, k, t, l) ∈ openChains ctx)
@@ -1188,8 +1192,8 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
 
 /-- **An open chain the search does not read as waiting has a move, unless the search withholds
 its next step** (`ChainWithheld`): the solution of its receiving step's `Out` premise, or its next
-step, among the chases (`chainMoves`), or past `chainDepthBound` in the last tier
-(`backstopMoves`), which the search accepts. -/
+step, among the chases (`chainMoves`), and the last tier takes the next step past
+`chainDepthBound` (`backstopMoves`).  The search accepts the move. -/
 theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
@@ -2190,10 +2194,10 @@ theorem eq_premiseMove_of_rawAttackerMove?_KU {registry : GRuleRegistry Sig}
     · cases h
     · cases h; rfl
 
-/-- **The search proposes the raw move of a tracked `KU` its gate leaves to the rules**, below
-`rawChaseBound` (or in the last tier, `backstops := false`, past it too), without a source
-table, over a carrier without a table of variants (where no split comes first:
-`kuSplit?_eq_none`). -/
+/-- **The search proposes the raw move of a tracked `KU` that its gate leaves to the rules**,
+without a source table and over a carrier without a table of variants: below `rawChaseBound`, and
+in the last tier (`backstops := false`) past it too.  Over such a carrier no split comes before
+the chase (`kuSplit?_eq_none`). -/
 theorem mem_rawAttackerMoves_KU {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {u : Sig.GTermPattern}
@@ -2216,9 +2220,10 @@ theorem mem_rawAttackerMoves_KU {registry : GRuleRegistry Sig}
 path chased it already; the search does not track it (`openPremises`); the criteria split the
 `KU` (its arguments' `KU` are logged instead, `eagerSplitMoves`); a sending step that `inLog`
 added already sent the `In` (`notSent`); its schema is a last resort that no refinement engages
-for or that leaves it as trivial; no refinement engages for the `KU`, which the rules chase
-then (past `rawChaseBound` in the search's last tier), without a source table, and the search
-reads it as trivial or concluded at every occurrence it tracks (`rawAttackerMove?`: a message
+for or that leaves it as trivial; no refinement engages for the `KU`, the model has no source
+table (so the rules chase the `KU`, and past `rawChaseBound` the last tier takes that chase), and
+the search reads the `KU` as trivial or concluded at every occurrence it tracks (`rawAttackerMove?`:
+a message
 variable nothing constrains, a public name, an application the criteria split, a term a recorded
 conclusion has); or the chase makes no progress (`SourcesAddSlots`). -/
 def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -2238,10 +2243,11 @@ def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 /-- **A `KU` or an `In` the search does not withhold the chase of has a move** (`FactWithheld`),
 from a supply that bounds the leaf: its chase by its source refinement or its rules
 (`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no refinement
-engages for, by the rules (`rawAttackerMoves`); past `chaseBound` and `lastResortBound` deferred
-(`deferredMoves`), and past `rawChaseBound` deferred to the last tier (`backstopMoves`).  Each is
-accepted with progress.  The carrier has no table of variants, as in the scope, so no split of
-the `KU` comes before its chase by the rules (`kuSplit?`). -/
+engages for, by the rules (`rawAttackerMoves`).  Past `chaseBound` and `lastResortBound` the
+tier of the deferred chases takes the chase (`deferredMoves`), and past `rawChaseBound` the last
+tier takes it (`backstopMoves`).  The search accepts each move with progress.  The carrier has no
+table of variants, as in the scope, so no split of the `KU` comes before its chase by the rules
+(`kuSplit?`). -/
 theorem acceptedMoves_ne_nil_of_fact {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {F : GFactPattern Sig} (hv : registry.theory.variants = [])

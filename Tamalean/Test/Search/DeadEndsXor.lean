@@ -27,13 +27,14 @@ that equation for `?7` in the group of xor (`solveFor`), and the attacker's know
 `~r ⊕ h(…)` is again the `coerce` of a received output, which the search takes from the reader's
 nonce.  A leaf that sorts such a sum fresh, of two summands or of three with a hash among them, is
 closed: no instance of it is a name (`Search.groupConflict`, by the degrees of the group of xor).
-The search goes on chasing the readers' states, past the chase bound on the reader's state
-`Reader` and the raw-chase bound on the attacker's knowledge of a sum, which defer those chases to
-its last tier, and the first eight leaves it leaves run out of fuel.  Below an attacker move by
-the rules, past `rawLeafBound` open leaves (`goGreedyBudget`), here eight, the search explores a
-later case by the steps that cost no fuel only: it fails at 25 more, most of them not explored
-further, and one stuck at a sum sorted fresh with a variable among its summands, which no closer
-and no move decides; that one, stuck, is the report's. -/
+The search goes on chasing the readers' states.  Past the chase bound on the reader's state
+`Reader`, and past the raw-chase bound on the attacker's knowledge of a sum, the search defers
+those chases to its last tier and takes them there.  The first eight leaves of the failure run out
+of fuel.  Below an attacker move by the rules, past `rawLeafBound` open leaves (`goGreedyBudget`),
+here eight, the search explores each later case by the steps that cost no fuel only.  It fails at
+25 more leaves.  Most of them are not explored further.  At one of them the leaf sorts fresh a sum
+with a variable among its summands; no closer and no move decides that sort, so the search is
+stuck there, and the report is about that leaf. -/
 
 /--
 error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(~?4, ~?8), ~?12), ?16), h(xor(xor(~?1, ~?2), ?3))) is no fresh name, and the leaf sorts it fresh)
