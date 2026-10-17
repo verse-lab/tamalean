@@ -465,6 +465,36 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
   simp only [checkReductionFrom]
   exact key ‹_›
 
+/-- The saturation step supplies no data that apply a destructor: neither of its two calls of
+the saturation move does. -/
+theorem dco_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next = some r) : r.dataConstructorOnly = true := by
+  unfold saturationStep? at h
+  rcases orElse_some h with h | h
+  · exact dco_of_saturationMove? h
+  · exact dco_of_saturationMove? h
+
+/-- **The checker accepts the saturation step**, either call's move. -/
+theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {memo : Memo Sig}
+    {next : Supply} {r : Reduction Sig} (h : saturationStep? registry ctx memo next = some r) :
+    (checkReductionFrom registry refs next ctx r).isSome = true := by
+  unfold saturationStep? at h
+  rcases orElse_some h with h | h
+  · exact checkReductionFrom_isSome_of_saturationMove? h
+  · exact checkReductionFrom_isSome_of_saturationMove? h
+
+/-- **The saturation step finds nothing only where the call the check reads finds nothing**:
+the call without the path's instances and loggings (`Memo.unbooked`). -/
+theorem saturationMove?_unbooked_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (h : saturationStep? registry ctx memo next = none) :
+    saturationMove? registry ctx memo.unbooked (next := next) = none := by
+  unfold saturationStep? at h
+  cases h₁ : saturationMove? registry ctx memo (next := next) with
+  | some r => rw [h₁] at h; cases h
+  | none => rw [h₁] at h; exact h
+
 /-- **The search accepts the move `r`** at `ctx`, whose supply is `next`, as it accepts the
 moves of every tier from the chases on: the checker's cases over the traces the criteria keep,
 without those the syntactic closer closes, with progress, or none left. -/
@@ -511,7 +541,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
     (h : acceptedMoves registry refs D ctx memo next = []) :
-    ((saturationMove? registry ctx memo (next := next)).bind fun r =>
+    ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry refs next ctx r).map fun ctxs => [(r, ctxs)]) = none ∧
       ∀ m ∈ (chaseMoves registry refs D ctx memo next).filterMap
         (searchAccept registry refs D next ctx), m.1.dataConstructorOnly = false := by
@@ -555,7 +585,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   · rename_i ms hms
     obtain ⟨r', hr', hcs⟩ := Option.bind_eq_some_iff.mp hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hcs
-    exact absurd (dco_of_saturationMove? hr') (hall _ (List.mem_singleton_self _))
+    exact absurd (dco_of_saturationStep? hr') (hall _ (List.mem_singleton_self _))
   rename_i hsat
   refine ⟨hsat, fun m hm => ?_⟩
   cases hd : m.1.dataConstructorOnly
@@ -584,15 +614,16 @@ theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
   cases this
 
 /-- **An instance the search's saturation finds is a move**: the tier before the chases, where no
-earlier one offers a move, takes it alone, the checker accepting it. -/
+earlier one offers a move, takes it alone, the checker accepting it; with the path's bookkeeping
+or, where that finds none, without its instances and loggings (`saturationStep?`). -/
 theorem acceptedMoves_ne_nil_of_saturation {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (hs : saturationMove? registry ctx memo (next := next) = some r) :
+    (hs : saturationStep? registry ctx memo next = some r) :
     acceptedMoves registry refs D ctx memo next ≠ [] := fun h => by
   have hnone := (acceptedMoves_eq_nil h).1
   rw [hs] at hnone
-  have hc := checkReductionFrom_isSome_of_saturationMove? (refs := refs) hs
+  have hc := checkReductionFrom_isSome_of_saturationStep? (refs := refs) hs
   obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
   simp [prunedCases, hcs] at hnone
 

@@ -66,7 +66,7 @@ namespace AttackerMoves
 
 open FormulaMoves (dco_of_mem_filterMap mem_of_mem_dedupFirstAux dco_of_substitutionMove?
   dco_of_normalizationMove? dco_of_mem_collisionMoves dco_of_mem_eagerMoves
-  dco_of_mem_equationMoves dco_of_saturationMove? searchAccept searchAccept_fst progresses_case
+  dco_of_mem_equationMoves dco_of_saturationStep? searchAccept searchAccept_fst progresses_case
   progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
@@ -489,7 +489,7 @@ theorem dco_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hms
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
-    exact dco_of_saturationMove? hr
+    exact dco_of_saturationStep? hr
   have hchase := hacc (chaseMoves registry refs D ctx memo next)
     fun _ hr => dco_of_mem_chaseMoves hr
   split at h

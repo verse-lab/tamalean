@@ -287,10 +287,10 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     | .kuLog t s => .log true t s
     | .inLog t s => .log false t s
     | _ => .formula .tt
-  let saturation := match saturationMove? registry ctx memo (next := next) with
+  let saturation := match saturationStep? registry ctx memo next with
     | some r => [(satKey r, status r)]
     | none =>
-        match saturationMove? registry ctx memo (chainBound := false) (next := next) with
+        match saturationMove? registry ctx memo.unbooked (chainBound := false) (next := next) with
         | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
         | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx

@@ -1512,6 +1512,23 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               else none)
           g.guards (free.map fun y => (y, .metaVar y)) [] []
 
+/-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`), no `KU`
+logged (`kuLogged`) and no `In` sent (`inLogged`) yet, as the solved check reads a leaf from an
+empty path; what the path's instances added (`derived`, `derivedSlots`, `chainCount`) is kept, for
+`reuseChainBound`. -/
+def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
+  { derived := memo.derived, derivedSlots := memo.derivedSlots, chainCount := memo.chainCount }
+
+/-- **The saturation step the search takes**: the first new, useful instance the path has not
+taken (`saturationMove?`), or, where there is none, the one the solved check reads, with no
+instance or logging taken (`Memo.unbooked`): an instance the path took at a context where its
+residual was another, or a logging a rewriting of the context has lost, is taken again.  Both
+honour `reuseChainBound`. -/
+def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig) :=
+  (saturationMove? registry ctx memo (next := next)).orElse fun _ =>
+    saturationMove? registry ctx memo.unbooked (next := next)
+
 /-- A branch closes within `k` steps of opening its head formula's existentials and
 conjunctions: the lookahead that decides whether an instance's disjunction is split at once.
 The branch comes with its supply. -/
@@ -3658,7 +3675,7 @@ returned first and alone; then the rewriting of a term that a substitution left 
 criteria's data `D` enables (`eagerMoves`); then,
 before the first step, a
 move that applies the goal's equations (`equationMoves`); then a saturation move
-(`saturationMove?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
+(`saturationStep?`).  The solution of an equation in a group (`groupSolveMove?`, alone), then the
 moves on an equation the variants of a symbol solve (`variantEquationMoves`), and then the
 term those variants evaluate (`evaluationMove?`, alone), come only
 when nothing else is accepted, the chases of last-resort schemas only when none of those is,
@@ -3711,7 +3728,7 @@ def rankedMoves (registry : GRuleRegistry Sig)
   | some m => m
   | none =>
   -- a matching universal first, and alone: instantiation does not branch (Tamarin's simplifier)
-  let saturated := (saturationMove? registry ctx memo (next := next)).bind fun r =>
+  let saturated := (saturationStep? registry ctx memo next).bind fun r =>
     (prunedCases registry refs next ctx r).map fun ctxs => [(r, ctxs)]
   match saturated with
   | some m => m

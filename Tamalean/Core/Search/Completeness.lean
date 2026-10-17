@@ -3098,21 +3098,23 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     φ ≠ .ff → (l.memo.opened.contains φ = true ∨ FormulaMoves.opensWithProgress φ = false) →
     HasMove registry refs D l
   /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
-  search's saturation finds none**.  Where the search's saturation finds an instance on the leaf
-  (`saturationMove?`, with the path's bookkeeping and `reuseChainBound`), the search takes it
-  (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`: every tier before it offers a move whose
-  data apply no destructor, and the checker accepts the instance).  The check asks
-  `saturationMove?` on the leaf's expansion without its seeded lemmas, with an empty bookkeeping
-  and without the bound, so what is left is where the two calls disagree: `reuseChainBound`
-  withholds an instance matched on what earlier instances added (a lemma that feeds itself); the
-  path took the instance already (`Memo.applied`), at a context where its residual, which drops
-  the disjuncts the context refutes, was another; or a seeded lemma, which the check leaves out
-  of the formulas it reads, changes what the search reads.  No model is known where it fails.
-  Discharged by a deferral past the bound, a change of the search, and a proof that the two calls
-  agree otherwise. -/
+  search's saturation finds none**.  Where the search's saturation step finds an instance on the
+  leaf (`saturationStep?`), the search takes it (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`:
+  every tier before it offers a move whose data apply no destructor, and the checker accepts the
+  instance).  The step asks `saturationMove?` with the path's bookkeeping, and, where that finds
+  none, as the check asks it: with no instance taken and no logging done (`Memo.unbooked`), so
+  that an instance the path took at a context where its residual, which drops the disjuncts the
+  context refutes, was another, or a logging a rewriting lost, is taken again.  The check asks
+  it on the leaf's expansion without its seeded lemmas and without `reuseChainBound`, so what
+  is left is where the two calls still disagree: `reuseChainBound` withholds an instance matched
+  on what earlier instances added (a lemma that feeds itself); or a seeded lemma, which the check
+  leaves out of the formulas it reads, changes what the search reads (a residual that is a seeded
+  lemma).  No model is known where it fails.  Discharged by a deferral past the bound, and a
+  proof that a seeded lemma changes nothing the saturation reads but its own instances. -/
   uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
-    saturationMove? registry l.ctx l.memo (next := l.next) = none → HasMove registry refs D l
+    saturationMove? registry l.ctx l.memo.unbooked (next := l.next) = none →
+    HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -3304,9 +3306,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hm hp
                 · exact goal.unopened l φ ho hf hφ (.inl hm)
           | uninstantiated r =>
-              cases hs : saturationMove? registry l.ctx l.memo (next := l.next) with
+              cases hs : saturationStep? registry l.ctx l.memo l.next with
               | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
-              | none => exact goal.uninstantiated l r ho hf hs
+              | none =>
+                  exact goal.uninstantiated l r ho hf
+                    (FormulaMoves.saturationMove?_unbooked_eq_none hs)
           | unrecordedGuard φ =>
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>
