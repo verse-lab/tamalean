@@ -463,14 +463,135 @@ theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
 
 /-! ## An action at a slot without a step -/
 
-/-- **An action observed at a slot without a step, other than a `KU` and a `K`, has a move**,
-without a source table: its origin, `solveAction`, which the chases propose
-(`actionOriginMoves`, `kuDiscipline`) and whose every case adds a node at the slot. -/
+/-- **Every case of a source table's entry records a step at its goal's slot**: a node there,
+where the goal is an action logged at a slot (`SourceEntry.goalAction?`), as every case of one of
+Tamarin's precomputed sources solves its goal by a rule there.  Decided once per entry; the scope
+asks it of every entry of the table (`SourceEntry.inScopeB`). -/
+def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStepB (e : SourceEntry Sig) :
+    Bool :=
+  match e.goalAction? with
+  | some (_, s₀) => e.cases.all fun leaf => leaf.any fun c => match c with
+      | .node t _ => t == s₀
+      | _ => false
+  | none => true
+
+/-- **A case of an entry at an action goal adds a node at the goal's slot**, where every case of
+the entry records a step at its goal's slot and the goal has no constraint but formulas: that
+node, renamed to the use's slot, is no constraint of the goal's, which `SourceEntry.caseAt` leaves
+out. -/
+theorem node_mem_caseAt {e : SourceEntry Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : e.useAt? A s = some u)
+    (hgoal : e.goal.formulasOnlyB = true) (hstep : e.recordsGoalStepB = true)
+    (hleaf : leaf ∈ e.cases) :
+    ∃ N, Constraint.node s N ∈ (leaf.map (e.renameAt next u)).filter
+      fun c => !(e.goal.map (e.renameAt next u)).contains c := by
+  unfold SourceEntry.useAt? at hu
+  split at hu
+  · rename_i A₀ s₀ hga
+    obtain ⟨σ, -, rfl⟩ := Option.map_eq_some_iff.mp hu
+    unfold SourceEntry.recordsGoalStepB at hstep
+    rw [hga] at hstep
+    obtain ⟨c, hc, hcs⟩ := List.any_eq_true.mp (List.all_eq_true.mp hstep leaf hleaf)
+    cases c with
+    | node t N =>
+        have ht : t = s₀ := by simpa using hcs
+        subst ht
+        -- the goal's slot is below the goal's slot ceiling: the goal logs its action there
+        have hlt : t.val < ctxSlotCeil e.goal := by
+          unfold SourceEntry.goalAction? at hga
+          split at hga
+          · rename_i A' t' rest heq
+            cases hga
+            exact slot_lt_ctxSlotCeil (heq ▸ List.mem_cons_self) (by
+              simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+                FormulaAtom.toTrace, TraceFormula.timeMetas])
+          · cases hga
+        refine ⟨Node.ofSubst N.rule fun m => (N.σ m).subst
+            (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil e.goal) next.term),
+          List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hc, ?_⟩, ?_⟩⟩
+        · simp [SourceEntry.renameAt, Constraint.rename, useSlots, hlt, EntryUse.slotOf]
+        · -- every constraint of the goal is a formula, and so is its renaming
+          have hno : ∀ g ∈ e.goal.map (e.renameAt next ⟨σ, [(t, s)]⟩), g.isNode = false := by
+            intro g hg
+            obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
+            have := List.all_eq_true.mp hgoal g' hg'
+            cases g' <;> simp_all [Constraint.isFormula, SourceEntry.renameAt, Constraint.rename,
+              Constraint.isNode]
+          cases hin : (e.goal.map (e.renameAt next ⟨σ, [(t, s)]⟩)).contains
+              (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
+                (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil e.goal) next.term)))
+          · rfl
+          · exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
+    | _ => simp at hcs
+  · cases hu
+
+/-- **The origin of an action at a slot without a node is accepted**, with a source table each of
+whose entries records a step at its goal's slot in every case and has a goal of formulas: where
+an entry applies, each of its cases adds a node at the slot, which the context lacks
+(`node_mem_caseAt`); where none does, the rules' cases do (`accept_solveAction`'s). -/
+theorem accept_solveAction_table {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
+    (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
+    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true) :
+    ∃ m, searchAccept registry refs D next ctx (.solveAction s A) = some m := by
+  have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
+  cases ht : tableSolveActionCases? registry D.table next ctx s A with
+  | none =>
+      refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_ ?_
+      · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
+          checkSolveActionReduction registry next ctx s A) = _
+        rw [ht]
+        simp only [Option.orElse_none]
+        unfold checkSolveActionReduction
+        rw [show ctx.expand.contains (Constraint.observed A s) = true from
+          List.contains_iff_mem.mpr hobs, hnodes]
+        rfl
+      · intro c hc
+        unfold actionOriginBranches at hc
+        obtain ⟨lr, -, hc⟩ := List.mem_flatMap.mp hc
+        obtain ⟨ap, -, hc⟩ := List.mem_filterMap.mp hc
+        split at hc
+        · cases hc
+        · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hc
+          refine progresses_of_mem_node (k := .node s (Node.ofSubst lr (u.1.toSubstOffset
+            (max (metaCeil A.metas) next.term)))) ?_ rfl (node_not_mem_of_hasRuleAt hr _)
+          simp [withExploit, unifiedRuleBody, matchedRuleBody]
+  | some cs =>
+      refine accept_of_progress (cases := cs) ?_ ?_
+      · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
+          checkSolveActionReduction registry next ctx s A) = _
+        rw [ht]
+        rfl
+      · intro c hc
+        unfold tableSolveActionCases? at ht
+        split at ht
+        · cases ht
+        · rw [hnodes] at ht
+          simp only [List.isEmpty_nil, ↓reduceIte] at ht
+          unfold tableCasesAt? at ht
+          obtain ⟨e, he, hev⟩ := List.exists_of_findSome?_eq_some ht
+          obtain ⟨u, hu, hcs⟩ := Option.bind_eq_some_iff.mp hev
+          unfold SourceEntry.casesAt? at hcs
+          split at hcs
+          · cases hcs
+            obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
+            obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (htable e he).1 (htable e he).2
+              hleaf
+            exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
+          · cases hcs
+
+/-- **An action observed at a slot without a step, other than a `KU` and a `K`, has a move**: its
+origin, `solveAction`, which the chases propose (`actionOriginMoves`, `kuDiscipline`) and whose
+every case adds a node at the slot, by the rules or, where an entry of the source table applies,
+by the entry, each of whose cases records a step at its goal's slot (`accept_solveAction_table`).
+-/
 theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t) (hk : ∀ t, A ≠ .K t)
-    (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx) (htable : D.table = []) :
+    (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
+    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   have hnoRule : hasRuleAt (readCtx ctx) s = false := by
     cases h : hasRuleAt (readCtx ctx) s
@@ -481,7 +602,8 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
         rw [of_decide_eq_true hcs] at hc
         exact absurd hc (hnr R)
       · cases hcs
-  obtain ⟨m, hm⟩ := accept_solveAction (refs := refs) (D := D) (next := next) hobs hnoRule htable
+  obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := next) hobs hnoRule
+    htable
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
     (mem_actionOriginMoves hobs ?_) (fun p hp => ?_) ?_) hm
   · unfold originMove?

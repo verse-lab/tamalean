@@ -63,16 +63,16 @@ without an equational builtin (structural, argument-wise at every constructor, n
 no group), rules that apply no destructor and whose side conditions are sort conditions on
 variables, the attacker's rules the checker and the source cases build nodes of, sources that record
 derivations and the attacker steps of them (a construction's step as a node) and keep a context
-without destructors, a source table of checked plans whose goals are as a seed is (`TableScope`),
-and symbol tables with every fact and action symbol (`TablesComplete`, `ModelScope`).  The seed, the
-context the search starts from: it records every step as a node, has no constraint but formulas,
-applies no destructor, its universals are guarded by actions other than `KU` and `Fresh`, and its
-existentials and universals are guarded as the witness evaluator reads them (`SeedScope`): with
-the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope over
-any criteria (`AnyCriteriaScope`), on which the invariant and the general form of the attack hold;
-the criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which the
-strong form and the statements built on it read.  A later theory relaxes a field of the carrier,
-and adds its own.
+without destructors, a source table of checked plans whose goals are as a seed is and whose cases
+record a step at their goal's slot (`TableScope`), and symbol tables with every fact and action
+symbol (`TablesComplete`, `ModelScope`).  The seed, the context the search starts from: it records
+every step as a node, has no constraint but formulas, applies no destructor, its universals are
+guarded by actions other than `KU` and `Fresh`, and its existentials and universals are guarded as
+the witness evaluator reads them (`SeedScope`): with the universals, Tamarin's guardedness, read on
+the seed.  The model and the seed are the scope over any criteria (`AnyCriteriaScope`), on which the
+invariant and the general form of the attack hold; the criteria: the four built-in ones with their
+forbidden patterns (`CriteriaScope`), which the strong form and the statements built on it read.  A
+later theory relaxes a field of the carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
@@ -164,8 +164,9 @@ records a derivation where the sources are exact, as the scope asks
 (`SolvedForm.certificateOf_derivation`): no open leaf has a fact solved only by a case without
 one (`leafFailure_ne_inexact`).  That an undecided negated ordering has its split
 (`acceptedMoves_ne_nil_of_notBefore`), and an action other than a `KU` and a `K` at a slot whose
-class has no step has its origin where the criteria's data has no source table
-(`acceptedMoves_ne_nil_of_actionWithoutStep`), both in `ProgressMoves.lean`, with the eager tier
+class has no step has its origin, by the rules or by an entry of the source table, whose every
+case records a step at its goal's slot (`acceptedMoves_ne_nil_of_actionWithoutStep`), both in
+`ProgressMoves.lean`, with the eager tier
 (`acceptedMoves_ne_nil_of_eager`).  That a pending merge or eager split has a move
 (`hasMove_of_unmerged`, `hasMove_of_unsplit`): the check calls
 the generators of the eager moves on the leaf's expansion as the search does, and the search
@@ -431,11 +432,13 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
 /-- **An entry of a source table of the scope**: its goal is as the scope asks a seed to be, with
 no constraint but formulas, no destructor, and its universals decided (`SeedScope`), and the data
 of its plan's reductions apply no destructor (`LeafPlan.dataConstructorOnly`), so that the
-completeness statements are about its leaves (`checkLeafPlan_reached`).  Decided once per
-entry. -/
+completeness statements are about its leaves (`checkLeafPlan_reached`); and each of its cases
+records a step at its goal's slot (`SourceEntry.recordsGoalStepB`), as each case of one of
+Tamarin's precomputed sources solves its goal, so that a case of the table at an action goal adds
+the step the goal lacks (`accept_solveAction_table`).  Decided once per entry. -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
   e.goal.formulasOnlyB && e.goal.constructorOnlyB && e.goal.guardedUniversalsB &&
-    e.plan.dataConstructorOnly
+    e.plan.dataConstructorOnly && e.recordsGoalStepB
 
 /-- **The source table's part of the scope**: each entry is a checked plan, the kernel's verdict
 on its plan from its goal (`checkLeafPlan`, the first part of the entry's certificate,
@@ -445,9 +448,10 @@ data without a table (as a table is computed: with its criteria's own data,
 registry; and each entry is in the scope (`SourceEntry.inScopeB`).  So an entry's leaves are
 contexts the checker reaches from its goal (`TableScope.reached`), and the invariant's conjuncts
 hold there, in the forms a case renames into a using context (`TableScope.noRule`, …,
-`TableScope.unified`).  The goal's having no constraint but formulas is also what a case needs
-where it leaves out the goal's constraints, which the using context may have only in its
-expansion: a sort condition the context has only as a step that consumes `Fr` would leave a
+`TableScope.unified`); and each case of an entry at an action goal adds the step there
+(`TableScope.recordsGoalStepB`).  The goal's having no constraint but formulas is also what a
+case needs where it leaves out the goal's constraints, which the using context may have only in
+its expansion: a sort condition the context has only as a step that consumes `Fr` would leave a
 node's side condition unrecorded.  So no table `source_table` emits is in the scope: each has
 the entry of a fresh name, whose goal sorts it fresh.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
@@ -479,19 +483,26 @@ theorem TableScope.goal_formulasOnlyB (ht : TableScope registry table) {e : Sour
     (he : e ∈ table) : e.goal.formulasOnlyB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
-  exact this.1.1.1
+  exact this.1.1.1.1
 
 theorem TableScope.goal_constructorOnlyB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.goal.constructorOnlyB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
-  exact this.1.1.2
+  exact this.1.1.1.2
 
 theorem TableScope.goal_guardedUniversalsB (ht : TableScope registry table) {e : SourceEntry Sig}
     (he : e ∈ table) : e.goal.guardedUniversalsB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
-  exact this.1.2
+  exact this.1.1.2
+
+/-- Every case of an entry of a table of the scope records a step at its goal's slot. -/
+theorem TableScope.recordsGoalStepB (ht : TableScope registry table) {e : SourceEntry Sig}
+    (he : e ∈ table) : e.recordsGoalStepB = true := by
+  have := ht.entries e he
+  simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
+  exact this.2
 
 /-- **The leaves of an entry of a table of the scope are contexts the checker reaches from the
 entry's goal**, with no sources and criteria data without a table: the plan checker returns them
@@ -504,7 +515,7 @@ theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig
   obtain ⟨E, D, hD, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, hD, checkLeafPlan_reached hin.2 hchk leaf
+  exact ⟨E, D, hD, checkLeafPlan_reached hin.1.2 hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
 
 /-- No leaf of a table of the scope applies a destructor (`Reached.noDestructor`, from the entry's
@@ -653,7 +664,7 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   keep a context without destructors (`DestructorFreeSources`). -/
   sources : ExactSources refs ∧ StepRecordingSources refs ∧ DestructorFreeSources refs
   /-- The source table's entries are checked plans of the scope, so that its leaves keep the
-  invariant (`TableScope`). -/
+  invariant, and each of their cases records a step at the goal's slot (`TableScope`). -/
   table : TableScope registry D.table
   /-- The registry's tables have every fact and action symbol of the signature
   (`Checker.TablesComplete`): every one occurs in a rule, as for the frontend's models, whose
@@ -3281,7 +3292,8 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
         have hk : ∀ t, A ≠ .K t := fun t h => hu (.inr (.inl ⟨hr, .inr (.inl ⟨t, h⟩)⟩))
         have htable : D.table = [] := Classical.byContradiction fun h =>
           hu (.inr (.inl ⟨hr, .inr (.inr h)⟩))
-        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr htable hm
+        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr
+          (fun e he => by rw [htable] at he; cases he) hm
     · -- no step in the class: the class has no node
       rename_i hst
       have hs' : s' = s := by
@@ -3713,19 +3725,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   foreignAction : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
     ForeignUnanswered registry D l.ctx A s → HasMove registry refs D l
-  /-- TODO (completeness gap): **an action observed at a slot without a step, other than a
-  `KU` and a sending step's `K`, has a move where the criteria's data has a source table**.
-  Without one it is proved (`acceptedMoves_ne_nil_of_actionWithoutStep`): its origin
-  (`solveAction`, from `actionOriginMoves`), each case of which adds a node at the slot.  With
-  one, the checker takes the cases of the table's first entry that applies there
-  (`tableSolveActionCases?`), which are not shown to add what the leaf lacks: an entry's leaves
-  are those of a checked plan from its goal, which need not record a step at the goal's slot.
-  No model is known where it fails.  Discharged by a proof that a table's cases at an action
-  goal record a step at the goal's slot. -/
-  actionWithoutStep : ∀ l A s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l =
-      .ok (some (.goal (.action (.actionWithoutStep A s)))) →
-    D.table ≠ [] → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
   observed action is closed or has a move**.  In a class with a node or an observed action the
   leaf is closed (proved: `SolvedForm.openContra_of_negatedLogged`): the class's step is a node of
@@ -3904,9 +3903,9 @@ case is a gap of the group's structure, read at a leaf at which the invariant ho
 (`OpenReachable`, from the scope), or is proved: no open leaf has a reducible instance of a
 normal-form condition (`leafFailure_ne_reducible`), nor a fact solved only by a case without a
 derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
-(`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step where the
-criteria's data has no source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending
-eager split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
+(`acceptedMoves_ne_nil_of_notBefore`), and so have an action at a slot without a step, by the
+rules or by the source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending eager
+split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
 ordering (`hasMove_of_unordered`); a sort condition
 the leaf does not meet is closed (`leafCloses_of_sort`); and a fresh name nodes of two classes
 take has a move, where the search restates every consumption of it (`hasMove_of_freshTwice`);
@@ -4009,12 +4008,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
                 exact hasMove_of_foreignAction ho.invariant.noRule hff hu
           | actionWithoutStep A s =>
-              by_cases ht : D.table = []
-              · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-                obtain ⟨hobs, hku, hk, hstep⟩ := actionWithoutStep_of_firstFailure hff
-                exact acceptedMoves_ne_nil_of_actionWithoutStep hobs hku hk
-                  (ruleAt_not_mem_of_stepAt ho.invariant.noRule hstep) ht
-              · exact goal.actionWithoutStep l A s ho hf ht
+              obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+              obtain ⟨hobs, hku, hk, hstep⟩ := actionWithoutStep_of_firstFailure hff
+              exact acceptedMoves_ne_nil_of_actionWithoutStep hobs hku hk
+                (ruleAt_not_mem_of_stepAt ho.invariant.noRule hstep) fun e he =>
+                  ⟨S.model.table.goal_formulasOnlyB he, S.model.table.recordsGoalStepB he⟩
           | negatedLogged A s =>
               by_cases hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
                   ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true

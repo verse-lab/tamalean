@@ -185,6 +185,12 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep
 #print axioms acceptedMoves_ne_nil_of_actionWithoutStep
 
 /--
+info: 'Tamalean.Core.Refutation.Search.accept_solveAction_table' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms accept_solveAction_table
+
+/--
 info: 'Tamalean.Core.Refutation.Search.hasMove_of_unsplit' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -825,7 +831,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (10, 10) -/
+/-- info: (9, 9) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
