@@ -1139,3 +1139,99 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
   certify
 
 end Tamalean.Test.Search.SolvedCheck.TwoIn
+
+/-! ## A source case's derivation after its ingredients
+
+`A` outputs the hash of what it receives, and `B` receives a hash.  An open leaf of the first
+lemma has two `A` steps with the same output `h(c)`.  The attacker's source case for `h(c)` takes
+the output of the second `A` step from the state, deconstructs it and coerces it.  The leaf does
+not order the slot of that output before the derivation.  The construction prefers to place the
+second `A` step and the slot of its output before the derivation (`SolvedForm.derivationEdges`).
+Then a step lies between that slot and the step that sends `h(c)`, and every class gets a time
+point.  In `EchoTwice`, `C` receives `h(h(y))`, and some leaves have two such slots in a row. -/
+
+namespace Tamalean.Test.Search.SolvedCheck
+
+open Tamalean.Core.Frontend
+
+tamarin_theory EchoHash
+functions: h/1
+rule A:
+  [ In(x) ]
+  --[ Got(x) ]->
+  [ Out(h(x)) ]
+rule B:
+  [ In(h(y)) ]
+  --[ Fin(y) ]->
+  [ ]
+end
+
+tamarin_theory EchoTwice
+functions: h/1
+rule A:
+  [ In(x) ]
+  --[ Got(x) ]->
+  [ Out(h(x)) ]
+rule C:
+  [ In(h(h(y))) ]
+  --[ Fin(y) ]->
+  [ ]
+end
+
+end Tamalean.Test.Search.SolvedCheck
+
+namespace Tamalean.Test.Search.SolvedCheck.EchoHash
+
+open Tamalean.Core
+
+/--
+error: 2 open leaves
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  2. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
+  solved_table
+
+/--
+error: 2 open leaves
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  2. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. K(h(x)) @ #j) := by
+  solved_table
+
+end Tamalean.Test.Search.SolvedCheck.EchoHash
+
+namespace Tamalean.Test.Search.SolvedCheck.EchoTwice
+
+open Tamalean.Core
+
+/--
+error: 4 open leaves
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  2. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  3. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  4. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
+  solved_table
+
+/--
+error: 4 open leaves
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  2. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  3. solved: builds yes, checks yes, non-redundant yes, realizes yes
+  4. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
+  solved_table
+
+end Tamalean.Test.Search.SolvedCheck.EchoTwice
