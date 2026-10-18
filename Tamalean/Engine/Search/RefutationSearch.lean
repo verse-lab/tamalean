@@ -68,7 +68,7 @@ The solver contributes only *choice*:
 * **moves for a leaf that is not yet a trace** (`completionMoves`), tried only where no other
   move is accepted: an equation solved on its substituted sides, an action observed at a step
   that is none of its instance's, a negated ordering left open, and an occurrence of a fact
-  that no step supplies, chased once per path;
+  that no step supplies, chased again only in the last tier;
 * a **driver** (`Driver.lean`, above the goal reader `Goals.lean`, which reads readers of this
   module): the tiers that rank the moves, and one greedy search (Tamarin-style — commit to the
   first applicable candidate, only the checker's case splits branch; nothing is undone), run
@@ -450,8 +450,9 @@ structure Memo (Sig : GProtocolSignature) where
   rawChases : Nat := 0
   /-- The occurrences `F` at `#s` whose producer this path chased: by `producer F`, at the
   frontmost occurrence of `F`, by `producerAt F s`, or by `solvePremise` at a position of the
-  node at `#s`.  An occurrence is chased once per path, but an open premise position is solved
-  whatever this records (`producerAtMoves`). -/
+  node at `#s`.  The search chases such an occurrence again only in its last tier
+  (`supplyMoves`), and solves an open premise position whatever this records
+  (`producerAtMoves`). -/
   chasedAt : List (GFactPattern Sig × TimeMetaId) := []
   /-- The equations `l = r` whose side `l` this path split on its variants
   (`variantEquationMoves`): one split per side and path. -/
@@ -3376,9 +3377,9 @@ which Tamarin's constraint solving does:
   is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
 * **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
   fact pattern once, at its frontmost occurrence.  Tamarin solves every premise of every node.
-  Each occurrence is chased once per path: one that a chase left without a supplier is not
-  chased again.  An open premise position of a node is solved in any case, as Tamarin solves
-  it.
+  An occurrence that a chase left without a supplier is chased again only in the last tier
+  (`supplyMoves`), where the search has no other move.  An open premise position of a node is
+  solved in any case, as Tamarin solves it.
 
 They are proposed only at a node where no other move is accepted (`acceptedMoves`), in this
 order, so a search that succeeds without them takes the steps it took before they existed. -/
@@ -3487,20 +3488,22 @@ must conclude (`stepConcluded`):
 
   A step that consumes or concludes one fact twice is counted once.
 
-The positions and the edges are read off the context `raw` (`ctx`, by default), whose nodes the
-expansion `ctx` is read by; the counting reads `ctx`. -/
+Each occurrence comes with its key: an occurrence by edges with its premise position (a node with
+the premise `St(x)` twice has two positions, so two occurrences at one slot), an occurrence by
+counting with none.  The positions and the edges are read off the context `raw` (`ctx`, by
+default), whose nodes the expansion `ctx` is read by; the counting reads `ctx`. -/
 def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (raw : Ctx Sig := ctx) :
-    List (GFactPattern Sig × TimeMetaId) :=
+    List (GFactPattern Sig × TimeMetaId × Option Nat) :=
   -- by edges: the premise positions of linear protocol facts of the nodes
   let positions := (nodePremisePositions raw).filter fun (_, _, P) =>
     (P matches .ProtoFact _ _) && P.isLinear
   let (byEdge, edged) :
-      List (GFactPattern Sig × TimeMetaId) × List (GFactPattern Sig × TimeMetaId) :=
+      List (GFactPattern Sig × TimeMetaId × Option Nat) × List (GFactPattern Sig × TimeMetaId) :=
     if positions.isEmpty then ([], []) else
     let cls := slotClasses raw
     let targets := edgeTargets raw cls
-    ((positions.filterMap fun (t, l, P) =>
-        if targets.contains (classRep cls t.val, l) then none else some (P, t)).eraseDups,
+    (positions.filterMap fun (t, l, P) =>
+        if targets.contains (classRep cls t.val, l) then none else some (P, t, some l),
       positions.map fun (t, _, P) => (P, t))
   let ctx := readCtx ctx
   let occs := ((factInStateList ctx).filter fun (F, s) =>
@@ -3530,10 +3533,10 @@ def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (raw : 
       < (((consumed.filter (·.1 == f)).map (·.2)).eraseDups).length
   let (fed, unfed) := short.partition fun (F, s) =>
     (producersOf F).any fun (_, _, p) => ctx.contains (Constraint.ltIdx p s)
-  byEdge ++ unfed
+  byEdge ++ (unfed
     ++ (others.filter fun (F, s) =>
       !(producersOf F).any fun (_, c, p) => c != rep s && !before ctx s p)
-    ++ fed
+    ++ fed).map fun (F, s) => (F, s, none)
 
 /-! ## Search outcome
 

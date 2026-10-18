@@ -20,25 +20,24 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The later tiers: a leaf that is not yet a trace, and the deferred moves -/
 
-/-- **The occurrence moves**: `producerAt F s` for the occurrences no step supplies
-(`unsuppliedOccurrences`) of a fact pattern this path has chased: the frontmost occurrence of
-a pattern is `producerMoves`' to chase, under its gates, and the others are chased here.  They
-are not chased through a last-resort schema, and **an occurrence is chased once per path**: one
-this path has chased already (`Memo.chasedAt`: by `producer`, at the frontmost occurrence, or
-here) is not chased again.
+/-- **The occurrence moves**, for the goals of the reader that no step supplies an occurrence
+(`SolvedForm.unsuppliedGoals`, which the solved check reports from), of a fact pattern this path
+has chased: the frontmost occurrence of a pattern is `producerMoves`' to chase, under its gates,
+and the others are chased here.  They are not chased through a last-resort schema.
 
 **A premise position is solved once per path**, whether or not the path chased its occurrence.
-A protocol fact that the search solves by position (`positional`) is chased at an open position
-of a node (`openPosition?`), by `solvePremise`, and the case's edge closes the position.  So a
-node with two premises of one linear fact, `[St(x), St(x)]`, gets both positions solved: the
-bookkeeping keeps the occurrence by fact and slot, and the solution of the first position does
-not withhold the second.  The solved check counts each position without an edge as unsupplied
-(`unsuppliedOccurrences`, by edges), so the search reads what the check reads.
+A protocol fact that the search solves by position (`positional`) is chased at its position, by
+`solvePremise`: the goal's position for a fact the check reads by edges, else an open position
+of a node (`openPosition?`), and the case's edge closes the position.  So a node with two
+premises of one linear fact, `[St(x), St(x)]`, gets both positions solved: they are two goals.
 
-A chase gives an occurrence a producer in each of its source cases.  An occurrence that still
-has no supplier after it lacks something else, which another chase, adding the same cases at
-fresh names, does not give it either: a path that chased it again would do so until the fuel
-ran out.  Two such cases:
+**An occurrence that the path chased already is chased again only in the last tier.**  The path's
+bookkeeping records the occurrence each chase takes (`Memo.chasedAt`: by `producer`, at the
+frontmost occurrence, or here), and this tier does not chase such an occurrence again: the
+search's last tier does (`supplyMoves`), where the search has no other move.  A chase gives an
+occurrence a producer in each of its source cases.  An occurrence that still has no supplier after
+it lacks something else, which another chase, adding the same cases at fresh names, does not give
+it either: a path that chases it again does so until the fuel runs out.  Two such cases:
 * an equation between the producer's conclusion and the fact that holds only modulo the
   theory, which no move solves: under xor, one between two sums with no metavariable among the
   summands, as for the output of a covering exposure case
@@ -51,12 +50,14 @@ Such a leaf gives no trace: no step of it supplies the occurrence. -/
 def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   if memo.chased.isEmpty then [] else
-  (unsuppliedOccurrences registry ctx).filterMap fun (F, s) =>
-    if memo.chased.contains F && !chasedLast refs F then
-      match (if positional refs F then openPosition? ctx F s else none) with
-      | some l => some (.solvePremise s l)
-      | none => if memo.chasedAt.contains (F, s) then none else some (.producerAt F s)
-    else none
+  (SolvedForm.unsuppliedGoals registry ctx ctx).filterMap fun g => match g with
+    | .unsupplied F s position =>
+        if memo.chased.contains F && !chasedLast refs F then
+          match (if positional refs F then position.or (openPosition? ctx F s) else none) with
+          | some l => some (.solvePremise s l)
+          | none => if memo.chasedAt.contains (F, s) then none else some (.producerAt F s)
+        else none
+    | _ => none
 
 /-- **The moves for a leaf that is not yet a trace**, in the order they are tried: the
 equations on their substituted sides, the negated orderings, the actions observed at a step,
@@ -65,6 +66,55 @@ def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
     ++ producerAtMoves registry refs ctx memo
+
+/-- **A step of the context supplies the occurrence of `F` at `#s` modulo the theory**, where the
+check counts the occurrence (it is not a linear fact that the step at `#s` consumes): a
+conclusion that the context records, at a class other than the class of `#s` that the orderings
+let come before it, is `F` with every argument `equated` after the definitions.  The check
+counts the steps that supply an occurrence by the facts as they are after the definitions
+(`unsuppliedOccurrences`), so such an occurrence can be a goal of the reader: `'g'^~a` where the
+step concludes `'g'^(~a·~k·~k⁻¹)`, say.  Another chase adds the same source cases at fresh names,
+and supplies it no better. -/
+def suppliedModulo (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
+    (s : TimeMetaId) : Bool :=
+  let rc := readCtx ctx
+  !(F.isLinear && rc.contains (.premiseAt F s)) &&
+    let defs := ctxDefs registry.theory rc
+    let cls := slotClasses rc
+    rc.any fun c => match c with
+      | .conclusionAt G p =>
+          classRep cls p.val != classRep cls s.val && !before rc s p &&
+            match sourceFactEquations G F with
+            | some eqs => eqs.all fun (a, b) => equated registry defs (defs.length + 1) a b
+            | none => false
+      | _ => false
+
+/-- **The move that answers a goal of the reader that no step supplies an occurrence**: for the
+premise position `l` of the node at `#s` of a fact the search solves by position (`positional`),
+its solution there (`solvePremise s l`); otherwise the chase of the occurrence (`premiseMove`:
+the solution of an open position of a node for a fact solved by position, else `producer F` at
+the frontmost occurrence of `F` and `producerAt F s` at another).  None for an occurrence that a
+step of the context supplies modulo the theory (`suppliedModulo`): the chase supplies it no
+better. -/
+def supplyMove {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) : SolvedForm.Goal Sig → Option (Reduction Sig)
+  | .unsupplied F s (some l) =>
+      some (if positional refs F then .solvePremise s l else premiseMove refs ctx F s)
+  | .unsupplied F s none =>
+      if suppliedModulo registry ctx F s then none else some (premiseMove refs ctx F s)
+  | _ => none
+
+/-- **The moves for every occurrence that no step supplies**, one for each goal of the reader
+(`SolvedForm.unsuppliedGoals`), whatever the path's bookkeeping says (`supplyMove`), but for an
+occurrence that a step supplies modulo the theory (`suppliedModulo`).  The search's last tier
+proposes them last: the earlier tiers propose the moves for the goals that the bookkeeping does
+not defer (`producerMoves`, `producerAtMoves`), so these are the goals that it defers: an
+occurrence the path chased already, and a fact that the search does not track (`openPremises`:
+an edge solves every occurrence of the fact as the search reads the edges, or the fact is a copy
+under the renaming that the merges give). -/
+def supplyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
+  (SolvedForm.unsuppliedGoals registry ctx ctx).filterMap (supplyMove refs ctx)
 
 /-- **The moves the loop backstops deferred**, the search's last tier.  The search consults this
 tier only where no other tier offers a move.  The tier proposes, in this order, and returns the
@@ -75,13 +125,16 @@ first group in which `accept` keeps a move:
 * the next step of a chain past `chainDepthBound` (`chainMoves` with `backstops := false`);
 * the chase of a protocol state fact past `protoChaseBound` (`producerMoves` and
   `lastResortMoves` with `backstops := false`);
-* the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`, likewise).
+* the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`, likewise);
+* the move for each occurrence that no step supplies, which the path's bookkeeping deferred
+  (`supplyMoves`).
 An earlier tier has already refused every move that these generators propose with the backstops,
-so a move that this tier accepts is one that a backstop deferred.  So no bound of the search
-withholds a move: past each bound, this tier takes the move, and a search that takes a move in
-another tier takes the move it took before.  Every such move costs fuel (`Memo.freeStep`; an
-instance costs fuel after the first `freeSaturation` saturation steps of its path), so a path that
-keeps taking these moves ends when its fuel does. -/
+so a move that this tier accepts is one that a backstop or the bookkeeping deferred.  So no bound
+of the search withholds a move, and the bookkeeping withholds no move for a supply: past each
+bound, this tier takes the move, and a search that takes a move in another tier takes the move it
+took before.  Every such move costs fuel (`Memo.freeStep`; an instance costs fuel after the first
+`freeSaturation` saturation steps of its path), so a path that keeps taking these moves ends when
+its fuel does. -/
 def backstopMoves (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply)
@@ -98,8 +151,12 @@ def backstopMoves (registry : GRuleRegistry Sig)
       | [] =>
           match (lastResortMoves registry refs D ctx memo next (bounded := false)
               (backstops := false)).filterMap accept with
-          | [] => (rawAttackerMoves registry refs D ctx memo next (bounded := false)
-              (backstops := false)).filterMap accept
+          | [] =>
+              match (rawAttackerMoves registry refs D ctx memo next (bounded := false)
+                  (backstops := false)).filterMap accept with
+              -- the occurrences that no step supplies, which the bookkeeping deferred, last
+              | [] => (supplyMoves registry refs ctx).filterMap accept
+              | ms => ms
           | ms => ms
       | ms => ms
   | ms => ms

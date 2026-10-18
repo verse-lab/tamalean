@@ -336,12 +336,13 @@ open goals (`openGoals`, `Goals.lean`): each condition reports the first goal of
 failure. -/
 
 /-- **The failure that a goal is**: the failure of the condition that the goal's kind belongs to,
-without the reader's key of where the leaf needs an attacker fact (`Need`). -/
+without the reader's keys: the premise position of an occurrence that no step supplies, and where
+the leaf needs an attacker fact (`Need`). -/
 def Goal.failure : Goal Sig → Failure Sig
   | .twoRules R R' s t => .graph (.twoRules R R' s t)
   | .twoInstances R s t => .graph (.twoInstances R s t)
   | .notBefore i j => .graph (.notBefore i j)
-  | .unsupplied F s => .goal (.premise (.unsupplied F s))
+  | .unsupplied F s _ => .goal (.premise (.unsupplied F s))
   | .freshTwice n s t => .goal (.premise (.freshTwice n s t))
   | .foreignAction A s => .goal (.action (.foreignAction A s))
   | .actionWithoutStep A s => .goal (.action (.actionWithoutStep A s))

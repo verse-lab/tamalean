@@ -186,7 +186,10 @@ and adds an instance at the supply's next name.
 In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
-chain's next step; and that no bound of the search withholds a move: past `chainDepthBound`,
+chain's next step, and an occurrence that no step supplies has one, which the last tier proposes
+for every such goal of the reader that no step supplies modulo the theory
+(`acceptedMoves_ne_nil_of_unsupplied`); and that no bound of the
+search withholds a move: past `chainDepthBound`,
 `rawChaseBound`, `reuseChainBound` and `protoChaseBound` the search takes the move in its last tier
 (`acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  In `ProgressMoves.lean`, that the search reads a chain as waiting where the
 check reads it as settled, at the step of the class of its start (`chainWaitsAt?_eq_none`).
@@ -4195,38 +4198,28 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
 facts and formulas, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an occurrence no step supplies whose chase the search withholds
-  has a move** (`AttackerMoves.SupplyWithheld`).  Everywhere else the move is proved, on the
-  structural carrier of the scope (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`).  Where
-  the path chased the fact, the move is the solution of an open premise position at the slot, for
-  a fact solved by position, or else the chase of the occurrence (`producerAtMoves`, which reads
-  the occurrences that the check reads).  Otherwise the move is the chase of the fact at the
-  occurrence that the search tracks (`producerMoves`; past `chaseBound` the search defers the
-  chase and does not withhold it).  The search accepts each move with progress: every case of the
-  sources of the scope adds a step or a fact at a new slot (`sourcesAddSlots_of_scope`).  The fact
-  is a protocol fact or an output, and no such fact has a last-resort schema in the scope
-  (`ModelScope.lastResort`).
+  /-- TODO (completeness gap): **an occurrence no step supplies, which a step of the leaf
+  supplies modulo the theory, has a move** (`suppliedModulo`).  Everywhere else the move is proved
+  (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`): the search's last tier proposes one for
+  every goal of the reader that no step supplies an occurrence (`supplyMoves`), whatever the
+  path's bookkeeping says, and the search accepts it with progress: every case of the sources of
+  the scope adds a step or a fact at a new slot (`sourcesAddSlots_of_scope`).
 
-  What is left:
-  * an occurrence that the path chased once, at which the search has no open premise position
-    to solve, and which the search does not chase again.  Two consumers of one linear fact,
-    recorded loosely, with one step that concludes the fact are such a case (`sharedSupplier`).
-    So is a premise of a node with a linear protocol fact that a source schema matches: the
-    search chases it by `producerAt`, which adds no edge, and the check counts the position by
-    its edges (the sources of the frontend have no schema of a protocol fact);
-  * a fact that the path did not chase and that the search does not track (`openPremises`): an
-    edge solves every occurrence of the fact as the search reads the edges, or the fact is a copy
-    under the renaming given by the merges.
-
-  (An open position, which `solvePremise` reads at the first node of its slot, belongs to that
-  node at a leaf that the leaf test leaves open: two rules at one slot close the leaf,
-  `AttackerMoves.positionsAtHead_of_leafCloses`.)  No model is known in the scope where it fails.
-  Discharged by an identification of two consumers of one linear conclusion, as `edgeUnique` does
-  for the premises of nodes, by a change of the search, and by proofs that the search tracks what
-  the check counts. -/
+  What is left: an occurrence that the check counts (no linear fact that its step consumes), of
+  which a conclusion the leaf records, at a class other than the occurrence's that the orderings
+  let come before it, is the fact modulo the theory, its arguments `equated`, and not as a
+  pattern after the definitions, which is how the check counts the steps that supply it
+  (`unsuppliedOccurrences`).  The search does not chase such an occurrence again: another chase
+  adds the same source cases at fresh names, and supplies it no better.  Over Diffie-Hellman,
+  `!Mix('g'^~n)` against a step that concludes `!Mix('g'^(~a·~k·~k⁻¹))` is such a case
+  (`Tamalean/Test/Spthy/ProductAtoms.lean`), whose leaf gives the trace that its exists-trace
+  lemma asks for.  No model in the scope is known where it fails.  Discharged by a check that
+  counts the steps that supply an occurrence modulo the theory, as it compares the instances of
+  one class (`equated`), or by a proof that the carriers of the scope compare the leaf's patterns
+  modulo the theory as patterns. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
-    AttackerMoves.SupplyWithheld registry refs l F s → HasMove registry refs D l
+    suppliedModulo registry l.ctx F s = true → HasMove registry refs D l
   /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
   move, where a step is no node taking it, or the leaf records a consumption of it under a
   pattern the search does not restate**.  Where nodes of two classes take it, the eager
@@ -4498,11 +4491,15 @@ first two gaps are removed; the others are narrowed to what is left.  Others in
 (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`), because the first nodes at its slots carry
 `KD` at its positions (`chainAtKD_of_leafCloses`, from the invariant's `ChainsAtKD`), and the
 search does not read it as waiting (`chainWaitsAt?_eq_none`); that gap is removed.  An occurrence
-no step supplies, and a `KD` or a `KU` nothing explains, have a move wherever the search does not
-withhold it (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`, `…_of_unexplainedKD`,
-`…_of_unexplained`), nothing else is reported unexplained (`AttackerMoves.unexplained_KU_or_KD`),
-and the leaf places every `KU` reported (`kuPlaced_of_leafFailure`); those three gaps are
-narrowed to where it does.  No bound of the search withholds a move: past each bound, the search
+no step supplies has a move, which the search's last tier proposes for every goal of the reader
+that no step supplies an occurrence, whatever the path's bookkeeping says
+(`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`), but for one that a step of the leaf
+supplies modulo the theory, to which that gap is narrowed.  A `KD` or a `KU`
+nothing explains has a move wherever the search does not withhold it
+(`AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD`, `…_of_unexplained`), nothing else is
+reported unexplained (`AttackerMoves.unexplained_KU_or_KD`), and the leaf places every `KU`
+reported (`kuPlaced_of_leafFailure`); those two gaps are narrowed to where it does.  No bound of
+the search withholds a move: past each bound, the search
 takes the move in its last tier (`AttackerMoves.acceptedMoves_ne_nil_of_backstop`, and for an
 instance past `reuseChainBound`,
 `AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance`).
@@ -4575,10 +4572,10 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | premise f =>
           cases f with
           | unsupplied F s =>
-              by_cases hw : AttackerMoves.SupplyWithheld registry refs l F s
-              · exact goal.unsupplied l F s ho hf hw
-              · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied S.model.theory.1 hl.bounds
-                  (leafCloses_eq_false hopen) hf S.model.lastResort (hsrc F) hw
+              cases hm : suppliedModulo registry l.ctx F s
+              · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied hl.bounds
+                  (leafCloses_eq_false hopen) hf (hsrc F) hm
+              · exact goal.unsupplied l F s ho hf hm
           | freshTwice n s t =>
               by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
                   UnrestatedFresh registry l.ctx n
