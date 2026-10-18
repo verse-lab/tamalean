@@ -6,6 +6,7 @@ import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 import Tamalean.Core.Proof.Constraints.FreshTwiceSound
 import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Search.SeedSound
 
 /-!
 # The plan checker: the proofs
