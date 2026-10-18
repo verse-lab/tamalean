@@ -27,6 +27,11 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   it, while a lemma without any of these, over the same model, passes;
 * that a true lemma whose negation has `⊥` among its parts, which is in the scope, is proved:
   the search closes `⊥` by its instance with no binding;
+* that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
+  (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides;
+* that a closed lemma whose time point has no guard has a seed with a negated action at a slot
+  that nothing guards, which the lemma's scope excludes, and that the lemma's scope still admits a
+  negated action at a slot that only a disjunction guards (`GoalMoves.negatedLogged`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -127,6 +132,24 @@ info: 'Tamalean.Core.Refutation.Search.certifyData_never_stuck' depends on axiom
 -/
 #guard_msgs in
 #print axioms certifyData_never_stuck
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certify_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certify_never_stuck
+
+/--
+info: 'Tamalean.Core.Refutation.Search.EvaluatorGap.of_certifySeed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms EvaluatorGap.of_certifySeed
+
+/--
+info: 'Tamalean.Core.Refutation.Seed.seedOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Seed.seedOf_spec
 
 /--
 info: 'Tamalean.Core.Refutation.Search.synthPlanE_leafPlanData' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -842,7 +865,7 @@ variables, the attacker's rules and the construction rule of every constructor, 
 record the attacker steps of their derivations and keep a context without destructors (the instances
 the frontend registers), whose last-resort schemas are of `KU`, no source table, and symbol tables
 with every fact and action symbol. -/
-example : ModelScope registry refs D where
+theorem modelScope : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
@@ -863,10 +886,30 @@ example : Refutation.SolvedForm.attackerActionsAloneB registry = true := by deci
 
 /-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
 patterns. -/
-example :
+theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) :=
   CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+
+/-- MinimalPSK's nonce secrecy (`Properties.nonceSecrecyProperty`), as a formula. -/
+private def nonceSecrecy : TraceFormula protocolSig :=
+  tamarinFormula
+    All A B s #i.
+    Secret(A, B, s) @ #i
+      ==> not (Ex #j. K(s) @ #j)
+        | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)
+
+/-- **MinimalPSK's nonce secrecy is a lemma of the scope** of the statement about the lemma
+(`LemmaScope`), with no reused lemma: the model's and the criteria's parts above, and the
+lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
+the scope, and the witness evaluator decides its negation. -/
+example : LemmaScope registry refs D nonceSecrecy [] [registryPairingHead]
+    (some registryFreshNames) (some registryDeconstructionFirst) where
+  model := modelScope
+  criteria := criteriaScope
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
 
 end MinimalPSK
 
@@ -1043,6 +1086,53 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩) .tt))) := by
   certify
 
+/-! ## A negated action at a slot without an observed action
+
+`GoalMoves.negatedLogged` is left at a leaf that has opened all its formulas and has a negated
+action at a slot whose class has neither a node nor an observed action: the seed
+`[¬Finish()@#0]` of MinimalPSK reaches it at the root.  The seed of a closed lemma can reach that
+shape too, where the lemma's time point has no guard: the seed of
+`All #i #j. A()@#i & not (B()@#j) ==> F` (written by hand: the property DSL refuses the unguarded
+`#j`) passes every check of the seed's part of the scope, and has `¬B()@#1` at a slot that nothing
+guards.  The statement about the lemma excludes it: the witness evaluator does not decide its
+negation (`LemmaScope.negationDecided`).  That condition does not exclude a negated action at a
+slot without an observed action either: the seed of `All #i. A()@#i | B()@#i ==> C()@#i` has
+`¬C()@#0`, whose slot only the disjunction guards, until the search splits it. -/
+
+tamarin_theory NegSlot
+rule R1:
+  [ ] --[ A(), B(), C() ]-> [ ]
+end
+
+section NegSlot
+
+open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Seed NegSlot
+
+/-- `All #i #j. A()@#i & not (B()@#j) ==> F`. -/
+private def unguarded : TraceFormula protocolSig :=
+  .allT ⟨0⟩ (.allT ⟨1⟩ (.imp (.and (.action (.ProtoAction .A []) ⟨0⟩)
+    (.neg (.action (.ProtoAction .B []) ⟨1⟩))) .ff))
+
+#guard seedOf unguarded == ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
+  .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] : Ctx protocolSig)
+
+#guard (unguarded.toNNF true).closed && (seedOf unguarded).seedScopeB registry.theory &&
+  !TraceEval.decidesB registry.theory (unguarded.toNNF false)
+
+/-- `All #i. A()@#i | B()@#i ==> C()@#i`. -/
+private def disjunctive : TraceFormula protocolSig :=
+  .allT ⟨0⟩ (.imp (.or (.action (.ProtoAction .A []) ⟨0⟩) (.action (.ProtoAction .B []) ⟨0⟩))
+    (.action (.ProtoAction .C []) ⟨0⟩))
+
+#guard seedOf disjunctive == ([.formula (.or (.atom true (.action (.ProtoAction .A []) ⟨0⟩))
+    (.atom true (.action (.ProtoAction .B []) ⟨0⟩))),
+  .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig)
+
+#guard (disjunctive.toNNF true).closed && (seedOf disjunctive).seedScopeB registry.theory &&
+  TraceEval.decidesB registry.theory (disjunctive.toNNF false)
+
+end NegSlot
+
 /-! ## The gaps -/
 
 /-- The fields of the structure `n`, and how many of them are marked as a gap: their docstring
@@ -1054,11 +1144,14 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (5, 5) -/
+/-- info: (4, 4) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 
-/-- info: (1, 1) -/
+/-! `EvaluatorGap` is a hypothesis of the statements from a seed only: the statement about the
+lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
+
+/-- info: (1, 0) -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
 

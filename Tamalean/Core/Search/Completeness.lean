@@ -23,6 +23,8 @@ import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
+import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Proof.Checker.LemmaReuseSound
 
 /-!
 # Where the search ends: four statements, with their gaps as hypotheses
@@ -56,6 +58,14 @@ from them, and a fourth, of what `certify` gets, from the third:
   reported is true (`Wanted.accepts`); or a failure only where every leaf it failed with ran out
   of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`), with no gap
   more.
+* **`certify` is never stuck on a lemma** (`certify_never_stuck`).  The four statements above start
+  from any seed `ctx₀`.  `certify` searches from the seed of the lemma `φ` it is given
+  (`Seed.certifySeed`: `Seed.seedOf φ`, with the reused lemmas seeded into it), which a trace of
+  the model realizes exactly where it violates `φ` (`Seed.seedOf_spec`).  So the last statement
+  holds of the lemma, the gap between the seed and the lemma closed
+  (`EvaluatorGap.of_certifySeed`), for a lemma of the scope (`LemmaScope`: the seed's part of the
+  scope read as checks the kernel decides on the lemma) whose reused lemmas hold on every valid
+  trace.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -110,9 +120,11 @@ too, which a case of the table renames into the using context.
 
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
-about: the construction (`ConstructionGaps`), the witness evaluator (`EvaluatorGap`), and the moves,
-one structure for each group of failures of the check (`EquationMoves`, `GraphMoves`, `GoalMoves`,
-`NormalFormMoves`, `AssemblyMoves`).  Each field's docstring starts with `TODO (completeness gap):`
+about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
+of the check (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`).  The
+statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
+too (`EvaluatorGap`), which the statement about the lemma does not need; and every statement takes
+the precondition that the seeded lemmas hold on every valid trace (`LemmasHold`).  Each field's docstring starts with `TODO (completeness gap):`
 and says what the gap is, the smallest model where it fails today, if one is known, and what would
 discharge it.  A field is about one thing: one conjunct of the invariant, one check of the trace
 built from a solved leaf, or one way an open leaf fails the solved check (`SolvedForm.Failure`), and
@@ -759,8 +771,9 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   tables : TablesComplete registry
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
-with the lemmas seeded into it, as the tactic builds it (`enterSeed`), over the registry
-`registry`, whose theory the witness evaluator reads.  Each field is decided on the seed. -/
+with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
+registry `registry`, whose theory the witness evaluator reads.  Each field is decided on the seed
+(`Ctx.seedScopeB`). -/
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
   /-- It records every step as a node (`Ctx.noRuleB`). -/
   noRule : ctx₀.noRuleB = true
@@ -1440,7 +1453,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
 
 /-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
 each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
-trace holds on it (`ConstructionGaps.seededLemmas`). -/
+trace holds on it (`LemmasHold`). -/
 theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -1451,6 +1464,17 @@ theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig}
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   exact ⟨traces_of_replayD hreplay,
     freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact hfresh)⟩
+
+/-- **The seeded lemmas hold on every valid trace of the model**: the precondition the statements
+take for the lemmas `certify` seeds into the context it searches from, which the solved check
+exempts (`SolvedForm.firstFailure`).  It holds where no lemma is reused (`LemmasHold.nil`), and for
+the lemmas seeded from reused lemmas with their certificates (`LemmasHold.of_reused`). -/
+def LemmasHold (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig)) : Prop :=
+  ∀ ψ ∈ lemmas, ∀ dt, registry.ValidTrace dt → ∀ tv iv, ψ.evalT registry.theory dt tv iv
+
+/-- No lemma is reused. -/
+theorem LemmasHold.nil (registry : GRuleRegistry Sig) : LemmasHold registry [] :=
+  fun _ h => nomatch h
 
 /-- **The gaps between a solved leaf and a trace that realizes it**, for the search from `ctx₀` with
 the seeded lemmas `lemmas`.  Each field is a check of the trace the construction builds from a
@@ -1469,10 +1493,12 @@ a node are in the state there (`BuiltFromSolved.states`: the construction places
 only where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: the construction
 records a time point only where it keeps the context's orderings), and that the leaf's formulas
 hold where its seeded lemmas, its universals and the formulas left do
-(`BuiltFromSolved.evalT_formulas`).  So what is left of it is that the leaf's edges name an
-assignment's providers (`edgeProviders`), that the seeded lemmas hold (`seededLemmas`), and so do
-the universals (`universalsHold`) and the other formulas whose truth is not proved
-(`formulasLeft`), and the chains that were neither ended nor unfolded (`chainsWaiting`: one that
+(`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold where the statements' precondition
+says they hold on every valid trace (`LemmasHold`): the built trace is one
+(`BuiltFromSolved.validTrace`).  So what is left of it is that the leaf's edges name an
+assignment's providers (`edgeProviders`), that the universals hold (`universalsHold`), and so do
+the other formulas whose truth is not proved (`formulasLeft`), and the chains that were neither
+ended nor unfolded (`chainsWaiting`: one that
 has ended holds with its edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was unfolded
 along the unfoldings, `BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and
 removed. -/
@@ -1497,20 +1523,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∃ π₀, Providers (traceOfD registry w) π₀ ∧
       ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
         t ∈ rz.times.map Prod.fst → π₀ (rz.iv t) i = some (rz.iv s, k)
-  /-- TODO (completeness gap): **the seeded lemmas the leaf has hold on the built trace** under
-  the realization (`NNFFormula.evalT`).  The solved check exempts them (`formulaFailure`), so
-  nothing the leaf records says that they hold.  Every other formula of the leaf holds where the
-  universals and the formulas left do (proved: `BuiltFromSolved.evalT_formulas`).  What is left
-  is a precondition the statements do not have: that the lemmas the tactic seeds hold on every
-  valid trace, `∀ ψ ∈ lemmas, ∀ dt, registry.ValidTrace dt → ∀ tv iv, ψ.evalT registry.theory dt
-  tv iv`.  The built trace is valid (proved: `BuiltFromSolved.validTrace`), so with that
-  precondition this field is the one line `fun _ _ rz hB ψ hψ _ => pre ψ hψ _ hB.validTrace rz.tv
-  rz.iv`.  (For the strong form, a lemma proved over the traces the built-in criteria keep would
-  do, which the built trace meets by design.)  It fails only where a seeded lemma is false.
-  Discharged by that precondition. -/
-  seededLemmas : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
-      ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the leaf's universals hold on the built trace** under the
   realization, those that are no seeded lemma.  The solved check finds no guarded universal with
   a new instance at a match of its guards against the leaf's observations (`saturationMove?`)
@@ -1624,24 +1636,25 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∀ s k t i, Constraint.chain s k t i ∈ l.ctx → chainUnfolded l.ctx s k t i = false →
       (Constraint.chain s k t i).holdsB registry w rz.tv rz.iv rz.π = true
 
-/-- **The gap between a trace that realizes a solved leaf and an attack**: the witness
-evaluator on the lemma's negation, for the search from `ctx₀`, the seed of the negation of `φ`,
-with the seeded lemmas `lemmas`. -/
+/-- **The step from a trace that realizes a solved leaf to an attack**: the witness evaluator on
+the lemma's negation, for the search from `ctx₀`, the seed of the negation of `φ`, with the
+seeded lemmas `lemmas`.  The statements from a seed take it as a hypothesis, since they do not
+relate the seed to the lemma; for the seed of a lemma it is proved (`EvaluatorGap.of_certifySeed`),
+and the statement about the lemma does not take it (`certify_never_stuck`). -/
 structure EvaluatorGap (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig)
     (φ : TraceFormula Sig) : Prop where
-  /-- TODO (completeness gap): **a trace that realizes the seed satisfies the lemma's negation,
-  as the witness evaluator finds** (`Witness.satisfiesB`), the last part of the witness check
-  `certify` has the kernel run.  The built trace realizes the leaf (the gaps of the
-  construction), and so the seed: every case of a reduction keeps its context, under the same
-  valuations (proved: `Reached.holds_seed`, so the built trace passes the check,
-  `BuiltFromSolved.violates`).  The statements do not relate the seed `ctx₀` to `φ`: the tactic
-  builds the seed from the lemma's negation (`enterSeed`), its antecedent's observations and
-  equations and its negated consequence, with the lemma's universals as metavariables.  What is
-  left is that a trace realizing that seed satisfies the negation, and that the evaluator decides
-  the negation, whose quantifiers are the seed's, the antecedent's actions guarding the outer
-  ones.  No model in the scope is known where it fails.  Discharged by a theorem on the seed
-  `enterSeed` builds. -/
+  /-- **A trace that realizes the seed satisfies the lemma's negation, as the witness evaluator
+  finds** (`Witness.satisfiesB`), the last part of the witness check `certify` has the kernel run.
+  The built trace realizes the leaf (the gaps of the construction), and so the seed: every case of
+  a reduction keeps its context, under the same valuations (proved: `Reached.holds_seed`, so the
+  built trace passes the check, `BuiltFromSolved.violates`).  The seed `ctx₀` of the statements
+  from a seed is any context, so they take this as a hypothesis.  For the context `certify`
+  searches from (`Seed.certifySeed`: the seed of the lemma, `Seed.seedOf φ`, with the reused
+  lemmas seeded into it), it is proved where the lemma is closed and the witness evaluator decides
+  its negation (`EvaluatorGap.of_certifySeed`): a trace that realizes the seed of a closed lemma
+  violates it (`Seed.violates_of_seedOf`), and the evaluator finds a negation it decides true
+  where it holds (`TraceEval.evalG_of_evalT`). -/
   seedNegation : ∀ dt, registry.ValidTrace dt → CtxRealized registry dt ctx₀ →
     satisfiesB registry.theory (TraceEval.labelsOf dt) φ.neg = true
 
@@ -2012,14 +2025,15 @@ sort conditions are proved (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`),
 edges, and the chains that have ended or were unfolded, where some assignment names the edges'
 providers (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the rest are the gaps of the
-construction (`ConstructionGaps`), and the leaf has no loose step and no normal-form condition
-(`Invariant`).  On a model and a seed of the scope, whatever the
+construction (`ConstructionGaps`), the seeded lemmas hold on the built trace, a valid trace
+(`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no loose step and no normal-form
+condition (`Invariant`).  On a model and a seed of the scope, whatever the
 criteria. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (S : AnyCriteriaScope registry refs D ctx₀)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
     realizesB registry w rz.tv rz.iv rz.π l.ctx = true := by
   have hT := S.model.theory.1
@@ -2028,7 +2042,8 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   exact List.all_eq_true.mpr fun c hc => by
     cases c with
     | formula ψ =>
-        exact hB.formulas S hc (hB.evalT_formulas hT (cons.seededLemmas l w rz hB)
+        exact hB.formulas S hc (hB.evalT_formulas hT
+          (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
           (cons.universalsHold l w rz hB) (cons.formulasLeft l w rz hB) ψ
           (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
@@ -2059,7 +2074,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig} {l : OpenLeaf Sig}
     {w : List (StepD Sig)} {rz : Realization Sig} (S : AnyCriteriaScope registry refs D ctx₀)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
@@ -2067,7 +2082,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
   have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hπ := hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB)
-  have hreal := hB.realizesB S cons
+  have hreal := hB.realizesB S cons hlem
   have hseed := hB.1.reachable.reached.holds_seed_of_scope S
     (fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc))
   rw [← labelsOf_traceOfD]
@@ -2097,7 +2112,7 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     (S : AnyCriteriaScope registry refs D ctx₀)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false)
@@ -2111,12 +2126,12 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   obtain ⟨_, s, hs, hw⟩ := sound_of_buildRealized hbr
   have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
-  have hreal := hB.realizesB S cons
+  have hreal := hB.realizesB S cons hlem
   obtain ⟨dt, hv, -, hr⟩ := Witness.realized_of_realizesB (R := RedundancyCriteria.none)
     hreplay hfresh trivial (hB.providersB S.model.theory.1 hB.placed
       (cons.edgeProviders l w rz hB)) hreal
   refine ⟨w, rz, hb, hbr, ?_, dt, hv, hr⟩
-  simp [check, hreplay, hfresh, hB.violates S cons eval]
+  simp [check, hreplay, hfresh, hB.violates S cons hlem eval]
 
 /-- **A solved leaf yields an attack the criteria keep**, the strong form, for the built-in
 criteria.  At a leaf the search reaches from `ctx₀`, the seed of the negation of the lemma `φ`,
@@ -2143,7 +2158,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false)
@@ -2161,12 +2176,12 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
   have hreplay : (replayD registry w).isSome = true := by rw [hw, hs.replays]; rfl
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hn : nonRedundantB registry D w = true := hw ▸ hs.nonRedundantB
-  have hreal := hB.realizesB S.toAnyCriteriaScope cons
+  have hreal := hB.realizesB S.toAnyCriteriaScope cons hlem
   refine ⟨w, rz, hb, hbr, ?_, Builtin.realized_of_realizesB hc.transparent hc.kuUnique
     hc.kdUnique (fun _ => hc.freshNames.2) (fun _ => hc.kdBeforeKu.2) hreplay hfresh hn
     (hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB))
     hreal⟩
-  simp [check, hreplay, hfresh, hB.violates S.toAnyCriteriaScope cons eval, hn]
+  simp [check, hreplay, hfresh, hB.violates S.toAnyCriteriaScope cons hlem eval, hn]
 
 /-- **The lemma is false over the traces any criteria keep, where the bridge applies**, at a
 solved leaf of its search (`SearchReachable.attack_of_solved_anyCriteria`): the built trace
@@ -2180,14 +2195,14 @@ theorem SearchReachable.not_holds_of_solved_anyCriteria {registry : GRuleRegistr
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     (S : AnyCriteriaScope registry refs D ctx₀)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false)
     (hsolved : leafFailure registry refs D lemmas l = .ok none)
     (hb : φ.bridgeableB = true) :
     ∀ R : RedundancyCriteria registry, ¬ φ.HoldsNonRedundant registry R := by
-  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved_anyCriteria S cons eval hopen hsolved
+  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved_anyCriteria S cons hlem eval hopen hsolved
   exact fun _ => Witness.not_holdsNonRedundant_of_check_of_bridgeable hc hb
 
 /-- **The lemma is false over the traces the built-in criteria keep**, at a solved leaf of its
@@ -2201,13 +2216,13 @@ theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false)
     (hsolved : leafFailure registry refs D lemmas l = .ok none) :
     ¬ φ.HoldsNonRedundant registry (Builtin.criteria registry heads fresh order) := by
-  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved S cons eval hopen hsolved
+  obtain ⟨w, -, -, -, hc, -⟩ := hl.attack_of_solved S cons hlem eval hopen hsolved
   have hs := S.criteria
   simp only [Bool.and_eq_true] at hc
   exact Witness.not_holdsNonRedundant_of_check hc.1
@@ -4231,13 +4246,18 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     yet.
   What is left: a leaf that has opened all its formulas.  This case fails in the scope.  The seed
   `[¬Finish()@#0]` of MinimalPSK, whose slot is free, meets every condition the scope asks of a
-  seed, and the search has no move at its root.  No seed whose formulas are closed is known to
-  reach the case.  Discharged by a condition of the scope that the seed's formulas are closed,
-  and an invariant of the search's paths: every free slot of a formula of the leaf is in a class
-  with a node or an observed action, or a formula of the leaf that the leaf has not opened guards
-  the slot.  The invariant does not hold of every context the checker reaches: the checker
-  instantiates a universal at any slot, and the search only at the slots of the observations
-  that its guards match. -/
+  seed, and the search has no move at its root.  The statement about the lemma excludes such a
+  seed: the seed of a closed lemma can have a negated action at a slot that nothing guards, as the
+  seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does, but the witness evaluator does not
+  decide that lemma's negation (`LemmaScope.negationDecided`).  That condition does not give that
+  every negated action of the seed is at a slot with an observed action: the seed of
+  `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards, until
+  the search splits it (both in `Tamalean/Test/Search/Completeness.lean`).  No seed of a lemma of
+  the scope is known to reach the case.  Discharged by an invariant of the search's paths: every
+  free slot of a formula of the leaf is in a class with a node or an observed action, or a formula
+  of the leaf that the leaf has not opened guards the slot.  The invariant does not hold of every
+  context the checker reaches: the checker instantiates a universal at any slot, and the search
+  only at the slots of the observations that its guards match. -/
   negatedLogged : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     ((∀ t N, Constraint.node t N ∈ l.ctx → sameSlot l.ctx t s = false) ∧
@@ -4688,7 +4708,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
@@ -4716,7 +4736,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
                 exact absurd hnone
                   (hreach.move_of_unsolved S eqs graph goal nf asm hopen hf)
             | none =>
-                exact hreach.attack_of_solved S cons eval hopen hf
+                exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
 
 /-! ## What `certify` takes from the search -/
@@ -4790,7 +4810,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
-    (cons : ConstructionGaps registry refs D lemmas ctx₀)
+    (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
@@ -4820,7 +4840,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons eval eqs graph goal nf asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval eqs graph goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -4836,5 +4856,167 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
             (probablyFalse := probablyFalse) hls hl hb ha
           rw [hc] at ht
           cases ht
+
+/-! ## The statement about the lemma
+
+`certify` searches from the seed of the lemma `φ` it is given, with the reused lemmas seeded into
+it (`Seed.certifySeed`), and that seed means the lemma's negation (`Seed.seedOf_spec`).  So the
+statements from a seed hold of the lemma, the gap between the seed and the lemma closed
+(`EvaluatorGap.of_certifySeed`), and the seed's part of the scope a check on the lemma
+(`LemmaScope`). -/
+
+/-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
+    Bool :=
+  ctx.noRuleB && ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
+    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB
+
+/-- A seed that passes the checks is in the seed's part of the scope. -/
+theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
+  simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩ := h
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
+
+/-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
+lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts
+(`ReusableLemma.seededFormulas`). -/
+def certifyLemmas {registry : GRuleRegistry Sig} (φ : TraceFormula Sig)
+    (lemmas : List (ReusableLemma registry)) : List (NNFFormula Sig) :=
+  ReusableLemma.seededFormulas lemmas (Seed.certifySeed φ lemmas)
+
+/-- **The seeded lemmas hold on every valid trace** where the reused lemmas hold
+(`ReusableLemma.Holds`, the certificate `certify` takes for each lemma it seeds): each is a reused
+lemma with its variables moved up, which a closed lemma does not notice
+(`NNFFormula.evalT_shift_closed`). -/
+theorem LemmasHold.of_reused {registry : GRuleRegistry Sig} {lemmas : List (ReusableLemma registry)}
+    (hL : ∀ L ∈ lemmas, L.Holds) (ctx : Ctx Sig) :
+    LemmasHold registry (ReusableLemma.seededFormulas lemmas ctx) := by
+  intro ψ hψ dt hv tv iv
+  obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp hψ
+  cases c with
+  | formula χ =>
+      simp only at hc
+      split at hc
+      · rename_i hany
+        obtain rfl := Option.some.inj hc
+        obtain ⟨L, hLmem, hL'⟩ := List.any_eq_true.mp hany
+        have : ∃ a b, χ = L.seeded a b := by
+          unfold ReusableLemma.seededAs at hL'
+          split at hL'
+          split at hL'
+          exact ⟨_, _, beq_iff_eq.mp hL'⟩
+        obtain ⟨a, b, rfl⟩ := this
+        exact (NNFFormula.evalT_shift_closed registry.theory dt L.closed a b tv iv).mpr
+          (hL L hLmem hv.1 hv.2 tv iv)
+      · cases hc
+  | _ => cases hc
+
+/-- The context `certify` searches from has the seed's constraints. -/
+theorem mem_seedLemmas {registry : GRuleRegistry Sig} {c : Constraint Sig} :
+    ∀ {lemmas : List (ReusableLemma registry)} {ctx : Ctx Sig}, c ∈ ctx →
+      c ∈ Seed.seedLemmas lemmas ctx
+  | [], _, h => h
+  | L :: lemmas, ctx, h => by
+      unfold Seed.seedLemmas
+      rw [List.foldl_cons]
+      refine mem_seedLemmas (lemmas := lemmas) ?_
+      split
+      · exact h
+      · exact List.mem_cons_of_mem _ h
+
+/-- **The gap between the seed and the lemma is closed for the seed of the lemma**: a trace that
+realizes the context `certify` searches from realizes the seed of the lemma, so it violates the
+lemma, where the lemma is closed (`Seed.violates_of_seedOf`); and the witness evaluator finds the
+lemma's negation true there, where it decides it (`TraceEval.evalG_of_evalT`). -/
+theorem EvaluatorGap.of_certifySeed {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmasF : List (NNFFormula Sig)} {φ : TraceFormula Sig}
+    {lemmas : List (ReusableLemma registry)} (hc : (φ.toNNF true).closed = true)
+    (hd : TraceEval.decidesB registry.theory (φ.toNNF false) = true) :
+    EvaluatorGap registry refs D lemmasF (Seed.certifySeed φ lemmas) φ := by
+  refine ⟨fun dt hv hr => ?_⟩
+  obtain ⟨tv, iv, π, hπ, hall⟩ := hr
+  have hn := Seed.violates_of_seedOf hc hv.1 ⟨tv, iv, π, hπ, fun c hc => hall c (mem_seedLemmas hc)⟩
+  have hneg : (φ.neg.toNNF true).evalT registry.theory dt (TraceFormula.dummyTV Sig)
+      TraceFormula.dummyIV := (Seed.toNNF_false_evalT registry.theory dt φ _ _).mpr hn
+  have hd' : TraceEval.decidesB registry.theory (φ.neg.toNNF true) = true := hd
+  unfold satisfiesB
+  rw [TraceEval.evalG_of_evalT hd' hneg]
+
+/-- **The scope of the statement about a lemma**: a model (`ModelScope`) whose search runs with
+the four built-in criteria (`CriteriaScope`), and a lemma `φ` with reused lemmas `lemmas`, each
+condition on them a Boolean the kernel evaluates:
+* `φ` is closed, as a Tamarin lemma is;
+* the context `certify` searches from, the seed of `φ` with the lemmas seeded into it
+  (`Seed.certifySeed`), passes the checks of the seed's part of the scope (`Ctx.seedScopeB`,
+  `SeedScope`);
+* the witness evaluator decides `φ`'s negation (`TraceEval.decidesB`): every quantifier of it has
+  the guards the evaluator reads, as the antecedent's actions guard the outer ones. -/
+structure LemmaScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (φ : TraceFormula Sig) (lemmas : List (ReusableLemma registry))
+    (heads : List (TransparentHead registry))
+    (fresh : Option (FreshNames.Requirements registry))
+    (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
+  model : ModelScope registry refs D
+  criteria : CriteriaScope registry D heads fresh order
+  closed : (φ.toNNF true).closed = true
+  seed : (Seed.certifySeed φ lemmas).seedScopeB registry.theory = true
+  negationDecided : TraceEval.decidesB registry.theory (φ.toNNF false) = true
+
+/-- A lemma of the scope gives a seed of the scope. -/
+theorem LemmaScope.scope {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
+    {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : LemmaScope registry refs D φ lemmas heads fresh order) :
+    Scope registry refs D (Seed.certifySeed φ lemmas) heads fresh order :=
+  { model := S.model, seed := SeedScope.of_seedScopeB S.seed, criteria := S.criteria }
+
+/-- **`certify` is never stuck on a lemma of the scope.**  For a model and a lemma `φ` of the scope
+(`LemmaScope`), with reused lemmas that hold on every valid trace (`ReusableLemma.Holds`, the
+certificates `certify` takes; trivially where none is reused), and with any fuel, what the search
+from the seed of `φ` (`Seed.certifySeed`, which `certify` searches from) answers `certify`
+(`certifyData`) is
+
+* a plan, which the tactic hands the kernel's plan checker, and which proves `φ`;
+* or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
+  (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria where
+  `builtinCriteria`), so that `φ` is false;
+* or a failure, and then only where the search ran out of fuel at every leaf it failed with: with
+  enough fuel, it finds a plan or an attack.
+
+The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), and the seeded
+lemmas hold on every valid trace (`LemmasHold.of_reused`); the other gaps are hypotheses, as in
+the statement from a seed (`certifyData_never_stuck`, from which this one follows). -/
+theorem certify_never_stuck {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {φ : TraceFormula Sig}
+    {lemmas : List (ReusableLemma registry)}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (S : LemmaScope registry refs D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
+    (cons : ConstructionGaps registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (eqs : EquationMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (graph : GraphMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (goal : GoalMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (nf : NormalFormMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (asm : AssemblyMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
+    (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
+    (probablyFalse : List String) :
+    (∃ p d, synthPlanE registry refs D fuel (Seed.certifySeed φ lemmas) = .ok p ∧
+        leafPlanData registry refs D (Seed.certifySeed φ lemmas) p = .ok d ∧
+        certifyData registry refs D lemmas fuel (Seed.certifySeed φ lemmas) raise
+          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d) ∨
+      (∃ w d text, encodeWitness w = some d ∧
+        Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
+        certifyData registry refs D lemmas fuel (Seed.certifySeed φ lemmas) raise
+          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .trace d text) ∨
+      (∃ ls msg, synthPlanE registry refs D fuel (Seed.certifySeed φ lemmas) = .error ls ∧
+        ls ≠ [] ∧ (∀ l ∈ ls, OutOfFuel registry refs D l) ∧
+        certifyData registry refs D lemmas fuel (Seed.certifySeed φ lemmas) raise
+          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
+  certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
+    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) eqs graph goal nf asm fuel lemmas
+    raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search
