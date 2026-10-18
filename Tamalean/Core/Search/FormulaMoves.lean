@@ -28,7 +28,8 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`, `Go
   chases (the search reads such a formula as opened as the check does, `openedIn`, whatever the
   path's bookkeeping says), the checker accepts it on a formula of the leaf, and its case adds a
   part the leaf lacks, or an atom at the supply's next slot, new to a context the supply
-  bounds.
+  bounds.  Every other existential has its opening too, in the scope
+  (`acceptedMoves_ne_nil_of_unopened_msg`, in `OpeningMoves.lean`).
 * **`⊥` has a move** (`FormulaMoves.acceptedMoves_ne_nil_of_falsum`): its instance with no
   binding, first among the chases, which the checker accepts with no case.
 -/
@@ -764,19 +765,19 @@ theorem mem_timeMetas_renameSlot {b : Bool} {a : FormulaAtom Sig} {i p : TimeMet
       or_false] at h ⊢ <;>
     (rcases h with rfl | rfl <;> simp)
 
-/-- **A formula the leaf has not opened, whose opening progresses, has a move**: its opening
-(`formulaMove?`, which reads the formula as the check does, `openedIn`, whatever the path's
-bookkeeping says), among the chases, which the checker accepts on a formula of the leaf and whose
-case adds a part the leaf lacks, or an atom at the supply's next slot, new to a context the
-supply bounds. -/
-theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hb : l.next.Bounds l.ctx)
-    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
+/-- **A formula of the leaf that the leaf has not opened, whose opening progresses, has a
+move**: its opening (`formulaMove?`, which reads the formula as the check does, `openedIn`,
+whatever the path's bookkeeping says), among the chases, which the checker accepts on a formula
+of the leaf and whose case adds a part the leaf lacks, or an atom at the supply's next slot, new
+to a context the supply bounds. -/
+theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {φ : NNFFormula Sig} (hb : l.next.Bounds l.ctx)
+    (hmem : Constraint.formula φ ∈ readCtx l.ctx)
+    (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
+      false)
     (hp : opensWithProgress φ = true) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
-  obtain ⟨hmem, hop⟩ := formulaFailure_unopened (leafFailure_eq_formula hf)
   have hin : Constraint.formula φ ∈ l.ctx := by
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
     · exact h
@@ -878,6 +879,19 @@ theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
           exact progresses_case (List.mem_map_of_mem hsa) rfl
             (hnew (mem_timeMetas_renameSlot (List.contains_iff_mem.mp hi)))
   | _ => simp [opensWithProgress] at hp
+
+/-- **A formula not opened, whose opening progresses, has a move**: the check reports it at a
+formula of the leaf that the leaf has not opened (`formulaFailure_unopened`), whose opening is a
+move (`acceptedMoves_ne_nil_of_not_openedIn`). -/
+theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
+    (hb : l.next.Bounds l.ctx)
+    (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
+    (hp : opensWithProgress φ = true) :
+    acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
+  obtain ⟨hmem, hop⟩ := formulaFailure_unopened (leafFailure_eq_formula hf)
+  exact acceptedMoves_ne_nil_of_not_openedIn hb hmem hop hp
 
 /-! ## `⊥` -/
 
