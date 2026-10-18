@@ -392,12 +392,14 @@ solved check at the assembly**: the construction backtracks over the orders and 
 theorem leafFailure_ne_assembly {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {why : String}
-    (h : ∀ cert, certificate registry refs l = .ok cert →
-      ∃ choices, PlacedInOrder registry D l.ctx cert choices) :
+    {cert : Certificate Sig} (hc : certificate registry refs l = .ok cert)
+    (h : ∃ choices, PlacedInOrder registry D l.ctx cert choices) :
     leafFailure registry refs D lemmas l ≠ .ok (some (.assembly why)) := by
   intro hf
-  obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-  obtain ⟨choices, hp⟩ := h cert hc
+  obtain ⟨cert', hc', hff⟩ := firstFailure_of_leafFailure hf
+  rw [hc] at hc'
+  cases hc'
+  obtain ⟨choices, hp⟩ := h
   obtain ⟨s, hs⟩ := constructPlaced_of_placedInOrder hp
   rw [constructPlaced_error_of_firstFailure hff] at hs
   cases hs
@@ -4437,12 +4439,14 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
 structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **on a leaf whose constraints pass the check, some order of the
-  classes gives every class a time point** (`SolvedForm.PlacedInOrder`).  The construction
+  classes gives every class a time point** (`SolvedForm.PlacedInOrder`), **or the leaf has a
+  move**.  The construction
   backtracks over the orders of the classes, its order of preference first, and keeps the first
   order that gives every class a time point (`SolvedForm.scheduleBack`).  So where some order
   does, the construction succeeds (`SolvedForm.constructPlaced_of_placedInOrder`), and the leaf
   does not fail the check at the assembly (`SolvedForm.leafFailure_ne_assembly`): the progress
-  statement reads its conclusion off this field.  Before the backtracking, the construction tried
+  statement reads its conclusion off this field.  The field also accepts a move at the leaf, so
+  that the field as it was before, which asked for a move, implies it.  Before the backtracking, the construction tried
   one order, and the field asked, in effect, that this order succeed.  On a model of the scope,
   that order refused a leaf that describes a trace: with `[In(x)] --[Got(x)]-> [Out(h(x))]`,
   `[In(h(y))] --[Fin(y)]-> []` and the lemma `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`,
@@ -4470,7 +4474,7 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   blocked : ∀ l why, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.assembly why)) →
     ∀ cert, certificate registry refs l = .ok cert →
-      ∃ choices, PlacedInOrder registry D l.ctx cert choices
+      (∃ choices, PlacedInOrder registry D l.ctx cert choices) ∨ HasMove registry refs D l
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
@@ -4709,7 +4713,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           by_cases hk : KUBeforeKD registry (readCtx l.ctx) t
           · exact closed (leafCloses_of_kuBeforeKD hf hk)
           · exact nf.kdOfVariable l t s ho hf hk
-  | assembly why => exact absurd hf (leafFailure_ne_assembly (asm.blocked l why ho hf))
+  | assembly why =>
+      obtain ⟨cert, hc, -⟩ := firstFailure_of_leafFailure hf
+      rcases asm.blocked l why ho hf cert hc with hp | hm
+      · exact absurd hf (leafFailure_ne_assembly hc hp)
+      · exact hm
 
 /-! ## Where the search ends -/
 
