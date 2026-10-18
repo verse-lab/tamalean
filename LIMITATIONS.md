@@ -2349,9 +2349,10 @@ Limitations:
     and the cycle closer closes the leaf, as Tamarin's N6 does; wherever the
     leaf orders a `KU` of the variable before the step, it is closed
     (`leafCloses_of_kuBeforeKD`, §6.1). Only a step of a chain records such a
-    conclusion. Where the `KD` is only in a state, or the leaf orders no `KU` of
-    the variable before the step, the leaf is stuck there (deconstruction before
-    construction; stuck);
+    conclusion: a step that the rules add for a `KD` does not. Where the leaf
+    records no conclusion of the `KD`, or orders no `KU` of the variable before
+    the step, the leaf is stuck there (deconstruction before construction;
+    stuck);
   - an output that a source case extracts from although the attacker built its
     message himself: the leaf records the output, not the `KD` the extraction
     starts with, so only the last condition, the construction itself, fails;
@@ -2697,7 +2698,15 @@ that writes names only as concrete terms, no fact of a node at its slot under
 every solution of the equations (`notOfStepUnanswered_of_leafFailure`, in
 `Tamalean/Core/Search/InstanceProgress.lean`): every premise a reached context
 records loosely, the copies of `splitEq` and `splitAtoms`, is such a fact
-(`Reached.consumptionsTied`). A fact solved only by a source case without a derivation is
+(`Reached.consumptionsTied`). Without a source table, the check reports no fact
+in a state at a slot where the leaf observes no action
+(`notOfStepLeft_of_leafFailure`): in a leaf the search reaches, every such fact
+is a premise of a node at its slot, or is at a slot that no constraint mentions
+but facts in a state, orderings and statements that no step lies between two
+slots, which is in a class of its own (`SearchReachable.factsPlaced`, in
+`Tamalean/Core/Search/QuietSlots.lean`). The search instantiates a universal
+only at the slots of observations, and no other move of it merges such a slot
+or adds a node there. A fact solved only by a source case without a derivation is
 proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
 recovered from its path, whose explanations are cases of the model's sources,
 which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: an undecided
@@ -2752,7 +2761,7 @@ reaches, and `blocked`.
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepUnanswered`): a fact `kuFact`, `inLog` or a source case places at a fresh slot, or its copy, at a slot a merge puts in a node's class or that gets a node; `kdBeforeKu`'s `KD` in a state without its `coerce` (the checker accepts it, the search does not propose it); a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns) |
+| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; `kdBeforeKu`'s `KD` in a state without its `coerce` (the checker accepts it, the search does not propose it); a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns). The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`) |
 | `unsupplied` | a move where the search withholds the chase: an occurrence that the path chased once and that has no open premise position (two consumers of one linear fact recorded loosely; a node's premise with a linear protocol fact that a source schema matches); a fact that the search does not track (an edge solves it as the search reads the edges, or it is a copy under the renaming given by the merges). Elsewhere the chase is proved, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
 | `foreignAction` | a move for an action that the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could have the action, a `KU` or a `K` at a slot without a rule, a `KU` or a `K` at a class without a step); every other action is proved to have a move, its origin, by the rules or by the source table |
@@ -2760,7 +2769,7 @@ reaches, and `blocked`.
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
 | `unexplained` | a move where the search withholds every move for a `KU`: a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have) (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved, past `rawChaseBound` in the search's last tier; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained; the leaf places every `KU` reported, in a state or logged at a slot without a rule, a step's premise being a node's, `kuPlaced_of_leafFailure`; and every case of the sources of the scope adds a fact or a step, `sourcesAddSlots_of_scope`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`, and past `reuseChainBound`, in the search's last tier, `acceptedMoves_ne_nil_of_backstopInstance`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
-| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): the `KD` only in a state, or concluded by a step whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`) |
+| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): a `KD` whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`). The first is no invariant of the contexts the checker reaches: a chase of the `KD` by the rules adds a step of `irecv` whose conclusion no constraint records (only a step of a chain records it), and a source case of a `KD` of a variable records a derivation whose last step concludes another pattern of the same value. A change to the checker that records the `KD` conclusions of every attacker step, with a condition of the scope on the sources' cases of a `KD`, discharges it; the second needs a move that records where the variable comes from |
 | `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it). It fails in the scope: with `[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []` and `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`, a leaf with two `Got` steps takes the output of the second for the attacker's `KU(h(y))`; the layout runs that derivation from the first's output, so the slot of the output gets its cut right after the second step, and the step that sends `h(y)`, which the leaf orders after that slot, lands on the same position. The search has no move there; another order of the classes places them all (a layout that prefers a source case's ingredients before the conclusions recorded by its derivation). No model is known for the other ways the construction refuses |
 
 The never-stuck statement takes none more: the path of every leaf the search

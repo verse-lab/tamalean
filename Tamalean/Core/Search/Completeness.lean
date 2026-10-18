@@ -3,6 +3,7 @@ import Tamalean.Core.Search.RealizationSound
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.InstanceProgress
+import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
 import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
@@ -4142,23 +4143,33 @@ with the seeded lemmas `lemmas`. -/
 structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **no open leaf has a fact in a state or a conclusion of its own
-  that no instance of a step of its slot's class has, where no node at its slot has it; nor any
+  that no instance of a step of its slot's class has, where no node at its slot has it and the
+  leaf observes an action at the fact's slot or the search has a source table; nor any
   constraint of its own that none has, where the leaf writes a compound ground term as one
-  concrete term** (`NotOfStepUnanswered`).  Everywhere else it is proved
-  (`SolvedForm.notOfStepUnanswered_of_leafFailure`).  The check reports only a constraint of the
-  leaf itself (`SolvedForm.mem_of_notOfStep`).  At a leaf that writes names only as concrete
-  terms, it reports none that is a fact of a node at its slot under every solution of the
-  equations (`OfNodeAt`): a conclusion that a chain records next to its step's node, a copy of a
-  node's premise along an equation (`rewriteFact`), and every premise and fresh name taken that
-  the leaf records loosely, the copies that `splitEq` and `splitAtoms` make (the invariant's
-  `ConsumptionsTied`).  It reports a fact in a state only at a slot in the class of a node's slot.
-  What is left:
-  * a fact in a state that `kuFact`, `inLog` or a source case places at a fresh slot, or a copy
-    of one (`rewriteFact`), where a merge puts the slot in the class of a node's slot or a
-    reduction adds a node at the slot.  The checker accepts both: an instance of the statement
-    of `kuFact` that no step lies between two slots, at a node's slot, split by `splitNotBefore`;
-    `solveAction` at the slot of `inLog` by a protocol rule that logs `K`.  The search is not
-    known to make them;
+  concrete term** (`NotOfStepLeft`).  Everywhere else it is proved
+  (`notOfStepLeft_of_leafFailure`).  The check reports only a constraint of the leaf itself
+  (`SolvedForm.mem_of_notOfStep`).  At a leaf that writes names only as concrete terms, it
+  reports none that is a fact of a node at its slot under every solution of the equations
+  (`OfNodeAt`): a conclusion that a chain records next to its step's node, a copy of a node's
+  premise along an equation (`rewriteFact`), and every premise and fresh name taken that the leaf
+  records loosely, the copies that `splitEq` and `splitAtoms` make (the invariant's
+  `ConsumptionsTied`).  It reports a fact in a state only at a slot in the class of a node's
+  slot.  Without a source table, every fact that a leaf the search reaches places in a state is
+  a premise of a node at its slot, or is at a slot where the leaf observes an action, or is at a
+  slot that no constraint mentions but facts in a state, orderings and statements that no step
+  lies between two slots (`SearchReachable.factsPlaced`).  Such a slot is in a class of its own,
+  without a node (`QuietSlot.classRep_ne`).  So the facts that `kuFact` and the source cases put
+  at fresh slots, and their copies, are never reported: the search instantiates a universal only
+  at the slots of observations, and no other move of it equates such a slot with another or adds
+  a node there.  What is left:
+  * a fact in a state at a slot with an observed action: the `KU` that `inLog` places at the slot
+    of the sending step it logs (`K t`), or a copy of it, where a merge puts the slot in the class
+    of a node's slot, or a reduction adds there a node of which the `KU` is no premise.  An
+    instance of a lemma guarded by `K` can equate the slot with a node's, and a protocol rule with
+    the action `K` can take it;
+  * with a source table: the leaves of its entries are any checked plan's, whose facts at fresh
+    slots a merge of the plan may have put in a node's class.  Only the models over a carrier
+    with equations have one;
   * the `KD` in a state that `kdBeforeKu` places at the slot of a logged `KU`, of a term that is
     no application of a non-transparent head, where it adds no `coerce`.  The checker accepts
     that; the search does not propose it (`kdBeforeKuMoves` proposes a `KD` in a state only for
@@ -4169,11 +4180,11 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   * a leaf that writes a compound ground term as one concrete term, at which a node's fact and a
     copy of it can have one value and two patterns: the check compares facts as patterns after
     the definitions.  No model of the frontend writes one.
-  No model is known where it fails.  Discharged by an invariant of the contexts the search
-  reaches on the slots of those facts, by the certificate's source cases, and by a check that
-  compares facts as the condition on equations compares terms (`equated`). -/
+  No model is known where it fails.  Discharged by the sending step's node at the slot of `inLog`
+  (Tamarin adds it at once), by the certificate's source cases, and by a check that compares
+  facts as the condition on equations compares terms (`equated`). -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
-    NotOfStepUnanswered l.ctx c →
+    NotOfStepLeft D.table l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
 
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions, attacker
@@ -4377,18 +4388,31 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
   ordering move is pending, so the conclusion is ordered before every logging of the `KU`
   (`kdBeforeKuMoves`), and every `KU` in a state after a logging (`orderLogMoves`), which closes a
   cycle (`cyclicOrder`).  This is Tamarin's forbidden chain from a message variable
-  (`hasForbiddenChain`).  What is left: a `KD` of the variable only in a state, or concluded by a
-  step whose conclusion the leaf does not record, which the ordering moves do not read; and a
-  recorded conclusion before which the leaf orders no `KU` of the variable.  In a fully solved
-  Tamarin system the variable comes from a `KU` ordered first, through the edges into every
-  premise and the `KU` of a received pair's components, so that the forbidden chain closes it; a
-  leaf here may lack that ordering where the check needs no edge (a persistent fact or an output
-  it matches by counting), or takes the `KU` of a received application as trivial (a pair, whose
-  components nothing logs).  No model is known where it fails: echoes that receive a pair, or
-  store what they receive in a persistent fact, are proved.  Discharged by a move that records
-  where the variable comes from (the edge into such a premise, the logging of a received pair's
-  components), a change to the search, or an invariant of the leaves the search reaches that
-  orders that `KU` first. -/
+  (`hasForbiddenChain`).  What is left:
+  * the leaf records no conclusion of the variable's `KD`, which the ordering moves do not read.
+    The check fails a leaf this way only after the condition on attacker facts, so a step of the
+    leaf concludes every such `KD` that is in a state, or a source case with a derivation
+    explains it.  Neither need record the conclusion, and the checker accepts both.  A chase of
+    the `KD` by the rules (`producer`, where no source refinement applies) adds a step of `irecv`
+    that concludes it: a node of an attacker rule records no conclusion
+    (`Node.recordedConclusions`), and only a step of a chain has its conclusion recorded next to
+    it (`stepRecord`).  A source case of a `KD` of a variable records the steps of its derivation,
+    and the last of them concludes a term that has the query's value under the case's equations,
+    not the query's pattern.  So no invariant of the contexts the checker reaches gives the
+    recorded conclusion.  The search is not known to reach such a leaf: the frontend's sources
+    refine no `KD` of a variable, and for such a `KD` the search solves only a node's premise, by
+    a chain.  Discharged by a change to the checker that records the `KD` conclusions of every
+    attacker step a reduction adds (a node of `irecv` or of a deconstruction rule), with a
+    condition of the scope that a source case of a `KD` records the conclusion of its query;
+  * a recorded conclusion before which the leaf orders no `KU` of the variable.  In a fully
+    solved Tamarin system the variable comes from a `KU` ordered first, through the edges into
+    every premise and the `KU` of a received pair's components, so that the forbidden chain
+    closes it.  A leaf here may lack that ordering where the check needs no edge (a persistent
+    fact or an output it matches by counting), or where it takes the `KU` of a received
+    application as trivial (a pair, whose components nothing logs).  No model is known where it
+    fails: echoes that receive a pair, or store what they receive in a persistent fact, are
+    proved.  Discharged by a move that records where the variable comes from (the edge into such
+    a premise, the logging of a received pair's components), a change to the search. -/
   kdOfVariable : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))) →
     ¬KUBeforeKD registry (readCtx l.ctx) t → HasMove registry refs D l
@@ -4462,7 +4486,9 @@ Some cases are proved (`GraphProgress.lean`): two instances of one rule at one c
 or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; and a constraint the
 check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and,
 at a leaf that writes names only as concrete terms, a fact in a state or a conclusion that no node
-at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`).  The
+at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`),
+which, without a source table, is at a slot where the leaf observes an action
+(`notOfStepLeft_of_leafFailure`, from `SearchReachable.factsPlaced`, in `QuietSlots.lean`).  The
 first two gaps are removed; the others are narrowed to what is left.  Others in
 `AttackerMoves.lean`: an open chain has a move
 (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`), because the first nodes at its slots carry
@@ -4531,8 +4557,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact acceptedMoves_ne_nil_of_twoInstances (leafCloses_eq_false hopen) hf
       | notOfStep c =>
           exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf)
-            (notOfStepUnanswered_of_leafFailure S.model.theory.1 ho.invariant.noDestructor
-              ho.invariant.consumptionsTied hf))
+            (notOfStepLeft_of_leafFailure S.model.theory.1 ho.invariant.noDestructor
+              ho.invariant.consumptionsTied
+              (fun ht => hl.factsPlaced S.criteria.noEagerSubstitution S.model.theory.2.2
+                S.model.theory.2.1 ht (fun _ hc => hc.bindersIn S.toAnyCriteriaScope)
+                S.seed.formulas) hf))
       | notBefore i j =>
           obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
           obtain ⟨hφ, hcls, hji, hij⟩ := notBefore_of_firstFailure hff

@@ -14,7 +14,9 @@ a leaf that writes names only as concrete terms (`Ctx.namesOnlyB`)
 every premise and every fresh name taken that a leaf records loosely is such a fact
 (`Search.ConsumptionsTied`).  So the check reports at most a fact in a state or a conclusion
 that no node at its slot has, and a fact in a state only at a slot in the class of a node's slot
-(`SolvedForm.notOfStepUnanswered_of_leafFailure`).
+(`SolvedForm.notOfStepUnanswered_of_leafFailure`).  In the leaves the search reaches without a
+source table, such a fact is at a slot where the leaf observes an action
+(`Search.notOfStepLeft_of_leafFailure`, in `QuietSlots.lean`).
 
 **Values and patterns.**  The invariant ties a premise to its node under every solution of the
 equations, so at a leaf that passes the condition on equations the two have one value after the

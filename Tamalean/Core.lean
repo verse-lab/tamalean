@@ -65,6 +65,7 @@ import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.EquationMoves
+import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Search.Invariant.NoNormalForm
