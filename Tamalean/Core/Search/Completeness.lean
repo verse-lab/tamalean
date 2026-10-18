@@ -1512,23 +1512,21 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   realization, those that are no seeded lemma.  The solved check finds no guarded universal with
   a new instance at a match of its guards against the leaf's observations (`saturationMove?`)
   and none guarded by `KU` or `Fresh` (proved: `leafFailure_ne_unrecordedGuard`), and reads a
-  statement that no step lies between two slots in its layout.  It fails today in the scope:
-  with the rules `P: [ ] --[ Pa('c') ]-> [ S('c') ]` and `Q: [ S(n) ] --[ E(n) ]-> [ ]`, the
-  search on `All n #i #j #a #b. E(n) @ #i & E(n) @ #j & Pa(n) @ #a & Pa(n) @ #b ==> #a = #b |
-  (Ex #p. Pa(n) @ #p & not(#p = #a) & not(#p = #b))` reaches a solved leaf with five steps of
-  `P` and the universal `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, where `?0 = 'c'`.  The
-  saturation binds the guard's free `?0` to itself, which does not match the observation
-  `Pa('c')` of the three steps of `P` chased for `S`, so the check finds the universal
-  saturated, and the built trace falsifies it at those steps (`SolvedUniversal` in
-  `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the search: bind a
-  free variable of a guard to what the context's definitions resolve it to (`resolveN`), as the
-  observations are matched after them (`reuseObs`); the checker still decides every instance.
-  What is left after it is that every action of the built trace that a guard matches is such an
+  statement that no step lies between two slots in its layout.  The saturation matches a guard
+  after the context's definitions: it binds a free variable of a guard to what they resolve it to
+  (`resolveN`), as the observations are matched after them (`reuseObs`); the checker still decides
+  every instance.  Before it did, the gap failed in the scope (`SolvedUniversal` in
+  `Tamalean/Test/Search/SolvedFormulas.lean`): with the rules `P: [ ] --[ Pa('c') ]-> [ S('c') ]`
+  and `Q: [ S(n) ] --[ E(n) ]-> [ ]`, the search on `All n #i #j #a #b. E(n) @ #i & E(n) @ #j &
+  Pa(n) @ #a & Pa(n) @ #b ==> #a = #b | (Ex #p. Pa(n) @ #p & not(#p = #a) & not(#p = #b))`
+  reached a solved leaf with five steps of `P` and the universal `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨
+  #4 = #3`, where `?0 = 'c'`, which the built trace falsified at the three steps of `P` chased for
+  `S`.  What is left is that every action of the built trace that a guard matches is such an
   observation, of a step of a class (whose actions the leaf observes at its slot,
   `Reached.actionsUnified`) or of a step the construction adds (only an `isend`, whose `K` a
   guard of the scope can match, for an `In` premise the trace lacks); and that the construction
-  leaves no step between two slots the leaf says are adjacent.  Discharged by the fix and those
-  proofs. -/
+  leaves no step between two slots the leaf says are adjacent.  No model is known where it fails.
+  Discharged by those proofs. -/
   universalsHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv

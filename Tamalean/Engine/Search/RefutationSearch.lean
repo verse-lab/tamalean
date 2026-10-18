@@ -1515,6 +1515,8 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
     fun (A, s, src, e) => (A, s, src,
       if modE && e then some (Thunk.mk fun _ => normActPat T (resolveAct defs n A)) else none)
   clauses.findSome? fun (φ, g) =>
+        -- a free metavariable of a guard stands for its value under the definitions, which the
+        -- observations it is matched against may carry instead of it
         let free := ((g.guards.flatMap (fun (G, _) => G.metas)
           ++ g.eqs.flatMap (·.toTrace.termMetas)).filter fun y => !g.xs.contains y).eraseDups
         -- an instance already taken, also at bindings equal modulo the theory
@@ -1543,7 +1545,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               else if !σx.all (·.2.constructorOnly) then none
               else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
               else none)
-          g.guards (free.map fun y => (y, .metaVar y)) [] []
+          g.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) [] []
 
 /-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`), no `KU`
 logged (`kuLogged`) and no `In` sent (`inLogged`) yet, as the solved check reads a leaf from an
