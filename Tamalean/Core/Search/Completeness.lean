@@ -1521,12 +1521,35 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   Pa(n) @ #a & Pa(n) @ #b ==> #a = #b | (Ex #p. Pa(n) @ #p & not(#p = #a) & not(#p = #b))`
   reached a solved leaf with five steps of `P` and the universal `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨
   #4 = #3`, where `?0 = 'c'`, which the built trace falsified at the three steps of `P` chased for
-  `S`.  What is left is that every action of the built trace that a guard matches is such an
-  observation, of a step of a class (whose actions the leaf observes at its slot,
-  `Reached.actionsUnified`) or of a step the construction adds (only an `isend`, whose `K` a
-  guard of the scope can match, for an `In` premise the trace lacks); and that the construction
-  leaves no step between two slots the leaf says are adjacent.  No model is known where it fails.
-  Discharged by those proofs. -/
+  `S`.  It fails today in the scope through the construction's names: with the rule
+  `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]`, the search on the false lemma
+  `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j` reaches a solved leaf with the observation
+  `Got(?0)` and the universal `∀#1. ¬Got('P0') @ #1`, which the guard does not match, since `?0`
+  has no definition.  The construction names `?0` `P0` (`openNames` falls back to `P` and the
+  variable's number untested, as for `formulasLeft`), and the built trace falsifies the universal
+  (`SolvedUniversalNames` in `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the
+  construction, the one `formulasLeft` needs: draw enough candidate names (`publicNames
+  (pub.length + used.length)`), so that the names are faithful (`SolvedForm.OpenNamesFaithful`).
+  What is left after it:
+  * every step of the built trace with an action that a guard can match is the step of a class
+    with a node, whose actions the leaf observes at its slot (`Reached.actionsUnified`), or an
+    `isend` the construction adds for an `In` premise the trace lacks, whose `K` a guard can
+    match; `Built.Sound` records neither, so the construction's invariant needs a field for it;
+  * a value of the guards on the trace is a match of the saturation: with faithful names over a
+    structural carrier without destructors, two resolved patterns with one value are one, so the
+    syntactic matcher finds the bindings (`findGuardMatch`, `matchEqGuards`);
+  * the instance at such a match passes the checker: it captures no variable (the checker
+    rejects it otherwise, and then the saturation skips it; this needs the invariant that no slot
+    of a leaf is a bound slot of its formulas, which `formulasLeft` lacks for existentials too),
+    and the checker refutes each guard at it (`refutedIn`); a time equality between two slots
+    is refuted only where they are one slot or the leaf has that equality, not where several
+    equalities make them one class;
+  * the instance's residual then holds: the leaf has it, a smaller formula, or one of its
+    disjuncts holds in the leaf (`validIn`);
+  * the statements that no step lies between two slots (`Constraint.adjacent`, which `kuFact`
+    adds) hold: no guard decides them, and the construction must place no step between the two
+    time points.
+  Discharged by the fix to the construction's names and those proofs. -/
   universalsHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv

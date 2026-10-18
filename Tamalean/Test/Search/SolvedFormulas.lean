@@ -23,12 +23,20 @@ construction built from it did not realize it: a formula of the leaf was false o
   construction tries for one public variable (`A` to `Z`, `A1`), and `P0`; the construction falls
   back to `P` and the variable's number, `P0`, which the leaf's `?0 ≠ 'P0'` excludes.  This is
   where the gap `ConstructionGaps.formulasLeft` fails (`Tamalean/Core/Search/Completeness.lean`).
+
+A third model fails the same way with a universal (`SolvedUniversalNames`).  Its lemma
+`All x #i. Got(x) @ i ==> Ex #j. Got('P0') @ j` is false: one step of `Pub` at the name `'A'`
+violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`, which the
+guard does not match, since `?0` has no definition, so the check finds the universal saturated.
+The construction names `?0` `P0`, as in `SolvedNames`, and the built trace falsifies the
+universal.  This is where the gap `ConstructionGaps.universalsHold` fails.
 -/
 
 namespace Tamalean.Test.Search.SolvedFormulas
 
 tamarin_theory_file "../Spthy/spthy/solved_universal.spthy"
 tamarin_theory_file "../Spthy/spthy/solved_names.spthy"
+tamarin_theory_file "../Spthy/spthy/solved_universal_names.spthy"
 
 namespace SolvedUniversal
 
@@ -70,5 +78,17 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: no; le
 example : Lemmas.only_p := by solved_table
 
 end SolvedNames
+
+namespace SolvedUniversalNames
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks no, non-redundant yes, realizes no ((∀#1. ¬Got($P0) @ #1) does not hold: )  ← NOT AS THE CHECK SAYS
+every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : Lemmas.some_p0 := by solved_table
+
+end SolvedUniversalNames
 
 end Tamalean.Test.Search.SolvedFormulas
