@@ -1947,7 +1947,8 @@ Limitations:
   from the leaf's path and validated against the context). The context is read
   as it is: two instances of one rule at one step are one where their
   parameters are equal after the definitions, modulo the theory, as the
-  search equates two nodes (`nodeEq`).
+  search equates two nodes (`nodeEq`), and the construction takes two steps
+  whose values have one normal form for one step (`SolvedForm.sameStep`).
   It is meant to say that the leaf describes a non-redundant trace that the
   trace's construction builds. **That is not proved outright**: the check is
   the definition on which a solved-form theorem (a solved leaf has a valid
@@ -2630,7 +2631,13 @@ of each of its edges are one on the trace (`BuiltFromSolved.edge_facts`, from
 `SolvedForm.edgesJoin_of_edgesUnified`), the source's time point before the
 target's (`BuiltFromSolved.edge_lt`): the construction records a time point
 only where it keeps the leaf's orderings with those recorded before
-(`SolvedForm.orderedB`, carried by its state).
+(`SolvedForm.orderedB`, carried by its state). The construction assembles the
+classes in the layout's depth-first order of preference, which lays out the class
+of each ordering's earlier slot before its later one's on a leaf the search
+reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no
+cycle of orderings, which `cyclicOrder` would close, and without one the order
+follows every ordering (`SolvedForm.layoutOrder_follows`,
+`Tamalean/Core/Search/LayoutSound.lean`).
 
 The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
 for the last row):
@@ -2726,7 +2733,8 @@ search takes `nodeEq`, which the checker accepts with no case
 rules too, which the closers, reading one slot or one equality of slots, miss
 where a third slot identifies the two). The rows below say
 what is left. No model in the scope is known where any of them
-fails, but `negatedLogged`, which a seed with a free slot reaches.
+fails, but two: `negatedLogged`, which a seed with a free slot
+reaches, and `blocked`.
 
 | Hypothesis | The gap |
 |---|---|
@@ -2741,7 +2749,7 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `openChainAt` | a move where the search withholds the chain's next step: the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step, past `chainDepthBound` in the search's last tier; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`, and past `reuseChainBound`, in the search's last tier, `acceptedMoves_ne_nil_of_backstopInstance`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): the `KD` only in a state, or concluded by a step whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`) |
-| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it) |
+| `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it). It fails in the scope: with `[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []` and `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`, a leaf with two `Got` steps takes the output of the second for the attacker's `KU(h(y))`; the layout runs that derivation from the first's output, so the slot of the output gets its cut right after the second step, and the step that sends `h(y)`, which the leaf orders after that slot, lands on the same position. The search has no move there; another order of the classes places them all (a layout that prefers a source case's ingredients before the conclusions recorded by its derivation). No model is known for the other ways the construction refuses |
 
 The never-stuck statement takes none more: the path of every leaf the search
 reaches replays into its certificate, so that its check runs

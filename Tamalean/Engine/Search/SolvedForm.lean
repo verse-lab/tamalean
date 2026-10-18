@@ -662,9 +662,14 @@ def mapExcept {α β : Type} (f : α → Except String β) : List α → Except 
       | .ok b, .ok bs => .ok (b :: bs)
       | .error e, _ | _, .error e => .error e
 
-/-- Two steps of one rule have one instance: the values of the rule's parameters agree. -/
-def sameStep (lr : GLawfulProtocolRule Sig) (a b : StepD Sig) : Bool :=
-  lr.rule.params.all fun m => decide (a.valuation m = b.valuation m)
+/-- Two steps of one rule have one instance: the values of the rule's parameters agree, up to the
+normalizer `T`.  A trace reads a step's facts and actions normalized, and a class is placed at a
+step whose values have its step's normal forms (`Group.placedAtStep`), so two steps whose values
+differ only modulo the theory are one step; the solved check reads the instances of one class
+alike (`sameInstance`: `equated`, modulo the theory as the search reads them). -/
+def sameStep (T : GTheory Sig) (lr : GLawfulProtocolRule Sig) (a b : StepD Sig) : Bool :=
+  lr.rule.params.all fun m =>
+    decide (T.normTerm (a.valuation m) = T.normTerm (b.valuation m))
 
 /-- **The step of the `ruleAt` of `lr` at `s`**, instantiated by `tv`: its slot, its rule, and
 its rule's index in the registry with the values of its instance (`nodeAt`) at the rule's
@@ -680,17 +685,17 @@ def ruledStep (registry : GRuleRegistry Sig) (cert : Certificate Sig) (tv : Sig.
           | some i => .ok (s.val, lr, (⟨i, n.params.map (·.eval tv)⟩ : StepD Sig))
 
 /-- The steps kept so far, with the step `x`, unless one of them is one rule instance with it. -/
-def keepFirst (acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
+def keepFirst (T : GTheory Sig) (acc : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
     (x : Nat × GLawfulProtocolRule Sig × StepD Sig) :
     List (Nat × GLawfulProtocolRule Sig × StepD Sig) :=
-  if acc.any (fun y => decide (y.2.1 = x.2.1) && sameStep x.2.1 y.2.2 x.2.2) then acc
+  if acc.any (fun y => decide (y.2.1 = x.2.1) && sameStep T x.2.1 y.2.2 x.2.2) then acc
   else acc ++ [x]
 
 /-- The steps of a class that are one rule instance (`sameStep`), as one step: the first of
 each. -/
-def dedupSteps (mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)) :
+def dedupSteps (T : GTheory Sig) (mine : List (Nat × GLawfulProtocolRule Sig × StepD Sig)) :
     List (Nat × GLawfulProtocolRule Sig × StepD Sig) :=
-  mine.foldl keepFirst []
+  mine.foldl (keepFirst T) []
 
 /-- **The class `r` of a context, instantiated** by `tv`, with the steps `nodes` of the
 context's `ruleAt`s (`ruledStep`), `cls` being the classes of its slots. -/
@@ -698,7 +703,7 @@ def Group.of (T : GTheory Sig) (ctx : Ctx Sig) (cls : List (Nat × Nat))
     (tv : Sig.TermValuation) (nodes : List (Nat × GLawfulProtocolRule Sig × StepD Sig))
     (r : Nat) : Group Sig :=
   { rep := r
-    nodes := dedupSteps (nodes.filter (classRep cls ·.1 == r))
+    nodes := dedupSteps T (nodes.filter (classRep cls ·.1 == r))
     facts := ctx.reverse.filterMap fun c => match c with
       | .factInState F s => if classRep cls s.val == r then some (s.val, F.evalT T tv) else none
       | _ => none
@@ -740,7 +745,8 @@ def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat
 
 /-- **The layout's order of preference**: the classes depth-first from those nothing comes
 after, least slot first, each after the classes the context orders before it.  A linear extension
-of the orderings when they have no cycle. -/
+of the orderings when they have no cycle (`layoutOrder_follows`, in
+`Tamalean/Core/Search/LayoutSound.lean`). -/
 def layoutOrder (reps : List Nat) (edges : List (Nat × Nat)) : List Nat :=
   let sinks := reps.filter fun r => !edges.any (·.1 == r)
   (sinks ++ reps).foldl (fun order r => visit edges (reps.length + 1) r order) []
