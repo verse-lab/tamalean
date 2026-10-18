@@ -2,7 +2,7 @@ import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Core.Search.GoalReader
 
 /-!
 # The realization of a solved leaf: what the construction's state and the solved check give
@@ -517,7 +517,7 @@ theorem sameInstance_of_classFailure {v : View Sig} (h : classFailure registry v
   by_cases hxy : x = y
   · subst hxy
     exact ⟨rfl, .inl (by simp [sameInstance, equated])⟩
-  unfold classFailure at h
+  rw [classFailure_eq] at h
   simp only [Option.map_eq_none_iff] at h
   have hpairs := List.findSome?_eq_none_iff.mp h
   have key : ∀ p q : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig,
@@ -1323,7 +1323,7 @@ theorem holdsB_action {A : GActionPattern Sig} {t : TimeMetaId}
   cases hsa : (leafView registry X cert).stepAt t with
   | some p =>
       have hA := h.noActionFailure
-      unfold actionFailure at hA
+      rw [actionFailure_eq] at hA
       rw [Option.map_eq_none_iff] at hA
       have := List.findSome?_eq_none_iff.mp hA _ hcr
       simp only [hsa] at this

@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Core.Search.GoalReader
 
 /-!
 # The formula condition of the solved check, at a leaf of the search
@@ -74,9 +75,10 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} {D : CriteriaData
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [classFailure, Option.map_eq_some_iff] at htv
+  · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+  · rw [layoutFailure_eq] at htv
+    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
     cases c with
     | formula φ =>
         cases φ with
@@ -90,23 +92,23 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} {D : CriteriaData
     · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
       obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
       split at h4 <;> cases h4
-  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+  · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+  · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+  · simp only [explainedFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · exact htv
   · obtain ⟨t', ht', htv'⟩ := firstOf_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
-    · unfold pairingFailure at htv'
+    · rw [pairingFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+    · simp only [mergeFailure_eq, Option.map_eq_some_iff] at htv'
       obtain ⟨_, -, h'⟩ := htv'; cases h'
-    · unfold orderFailure at htv'
+    · rw [orderFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
@@ -161,7 +163,7 @@ theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig}
       (g.guards.any fun (G, _) => match G with
         | .KU _ | .Fresh _ => true
         | _ => false) = true := by
-  unfold formulaFailure at h
+  rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
   rcases orElse_some hf with h1 | h2
@@ -642,7 +644,7 @@ theorem formulaFailure_unopened {registry : GRuleRegistry Sig} {lemmas : List (N
     (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.unopened φ)))) :
     Constraint.formula φ ∈ ctx ∧
       openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ = false := by
-  unfold formulaFailure at h
+  rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
   rcases orElse_some hf with h1 | h2

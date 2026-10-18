@@ -68,7 +68,7 @@ theorem equationFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {c
 theorem classFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {f : Failure Sig}
     (h : classFailure registry v = some f) :
     (∃ R R' s t, f = .graph (.twoRules R R' s t)) ∨ ∃ R s t, f = .graph (.twoInstances R s t) := by
-  unfold classFailure at h
+  rw [classFailure_eq] at h
   obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨⟨⟨r₁, R₁, s₁, n₁⟩, ⟨r₂, R₂, s₂, n₂⟩⟩, -, hp⟩ := List.exists_of_findSome?_eq_some hg
   simp only at hp
@@ -84,7 +84,7 @@ theorem classFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {f : 
 
 theorem layoutFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
     (h : layoutFailure v ctx = some f) : ∃ i j, f = .graph (.notBefore i j) := by
-  unfold layoutFailure at h
+  rw [layoutFailure_eq] at h
   obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
   split at hc
   · split at hc
@@ -114,34 +114,34 @@ theorem instanceFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {cert : Certifica
 theorem supplyFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {ctx raw : Ctx Sig}
     {f : Failure Sig} (h : supplyFailure registry v ctx raw = some f) :
     ∃ g, f = .goal (.premise g) := by
-  unfold supplyFailure at h
+  rw [supplyFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
 theorem actionFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
     {f : Failure Sig} (h : actionFailure registry v ctx = some f) : ∃ g, f = .goal (.action g) := by
-  unfold actionFailure at h
+  rw [actionFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
 theorem explainedFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
     (h : explainedFailure registry D v ctx cert = some f) : ∃ g, f = .goal (.attacker g) := by
-  unfold explainedFailure at h
+  rw [explainedFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
 theorem formulaFailure_eq_some {registry : GRuleRegistry Sig} {lemmas : List (NNFFormula Sig)}
     {ctx : Ctx Sig} {next : Supply} {f : Failure Sig}
     (h : formulaFailure registry lemmas ctx next = some f) : ∃ g, f = .goal (.formula g) := by
-  unfold formulaFailure at h
+  rw [formulaFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
 theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : pairingFailure registry D ctx r = some f) : ∃ g, f = .normalForm g := by
-  unfold pairingFailure at h
+  rw [pairingFailure_eq] at h
   split at h
   · cases h
   · obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -150,14 +150,14 @@ theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData 
 theorem mergeFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : mergeFailure registry D v ctx r = some f) : ∃ g, f = .normalForm g := by
-  unfold mergeFailure at h
+  rw [mergeFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨_, rfl⟩
 
 theorem orderFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : orderFailure registry D v ctx r = some f) : ∃ g, f = .normalForm g := by
-  unfold orderFailure at h
+  rw [orderFailure_eq] at h
   split at h
   · cases h
   · obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -691,7 +691,7 @@ theorem classFailure_twoInstances {registry : GRuleRegistry Sig} {v : View Sig}
     (h : classFailure registry v = some (.graph (.twoInstances R s t))) :
     ∃ e₁ e₂, (e₁, e₂) ∈ unorderedPairs v.steps ∧ e₁.1 = e₂.1 ∧ e₁.2.1 = e₂.2.1 ∧
       sameInstance registry v e₁.2.1 e₁.2.2.2 e₂.2.2.2 = false := by
-  unfold classFailure at h
+  rw [classFailure_eq] at h
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
   cases hgf
   obtain ⟨⟨⟨r₁, R₁, s₁, n₁⟩, ⟨r₂, R₂, s₂, n₂⟩⟩, hp, hpf⟩ := List.exists_of_findSome?_eq_some hg
@@ -1088,7 +1088,7 @@ theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig
       ((∃ R n, v.stepAt s = some (R, n) ∧ (v.actions R n).contains (v.resAct A) = true) ∨
         v.stepAt s = none ∧
           (loggedAt v ctx s = [] ∨ ∃ B ∈ loggedAt v ctx s, v.resAct B = v.resAct A)) := by
-  unfold actionFailure at h
+  rw [actionFailure_eq] at h
   obtain ⟨g, hg, hgf⟩ := Option.map_eq_some_iff.mp h
   cases hgf
   obtain ⟨cn, hcn, hcnv⟩ := List.exists_of_findSome?_eq_some hg
