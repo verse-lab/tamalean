@@ -2474,15 +2474,19 @@ only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
 (`kuConcludedB`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), and keep a
 context without destructors (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`), symbol tables, harvested from the rules, with every
+`DestructorFreeSources`), with no last-resort schema of a protocol fact or an
+output (`noStepFactLastResortB`: the check counts the occurrences of such a
+fact one by one, and the search chases them one by one, but not through a
+last-resort schema), symbol tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
 being their rules' symbols), and a source table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
-destructor, its universals decided), and its plan's data apply no destructor
-(`TableScope`). The entries' leaves are then contexts the checker reaches from
+destructor, its universals decided), its plan's data apply no destructor, and
+each of its cases contains a node at the slot of its goal, as each case of a
+precomputed source of Tamarin does (`TableScope`). The entries' leaves are then contexts the checker reaches from
 their goals, at which the invariant below holds, as a case of the table needs.
 No table `source_table` emits is in the scope: each has the entry of a fresh
 name, whose goal sorts it fresh, and a case leaves that sort condition out where
@@ -2630,9 +2634,10 @@ proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
 recovered from its path, whose explanations are cases of the model's sources,
 which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: an undecided
 negated ordering has its split (`acceptedMoves_ne_nil_of_notBefore`), and an
-action at a slot whose class has no step its origin where the data has no
-source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), in
-`Tamalean/Core/Search/ProgressMoves.lean`; and a pending merge or eager split
+action at a slot whose class has no step its origin, by the rules or by an
+entry of the source table, where every case of an entry contains a node at the
+slot of the goal, as the scope asks (`acceptedMoves_ne_nil_of_actionWithoutStep`,
+`accept_solveAction_table`), in `Tamalean/Core/Search/ProgressMoves.lean`; and a pending merge or eager split
 has a move (`hasMove_of_unmerged`, `hasMove_of_unsplit`): the check calls the
 generators of the eager moves on the leaf's expansion as the search does, and
 the search accepts every move they propose, with progress
@@ -2672,12 +2677,11 @@ fails.
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
 | `notOfStep` | never, for a constraint of the leaf itself: a copy of a fact along an equation, one a reduction records next to a node, or one at a fresh slot a merge puts in a step's class |
-| `unsupplied` | a move where the search withholds the chase: an occurrence chased once on a path, or of a last-resort fact; a fact it does not track (solved by an edge as it reads them, or a copy under the merges' renaming); a last-resort schema no refinement engages for; a source case of equations alone (elsewhere the chase is proved) |
+| `unsupplied` | a move where the search withholds the chase: an occurrence that the path chased once (two consumers of one linear fact recorded loosely; two premises of one node with one linear fact); a fact that the search does not track (an edge solves it as the search reads the edges, or it is a copy under the renaming given by the merges). Elsewhere the chase is proved, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
-| `foreignAction` | a move for an action the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could log it, a `KU`, a `K` or a source table at a slot without a rule, a `KU` or a `K` at a class without a step); every other is proved to have one, its origin |
-| `actionWithoutStep` | a move: the action's origin, by the source table where the data has one (proved without one) |
+| `foreignAction` | a move for an action that the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could have the action, a `KU` or a `K` at a slot without a rule, a `KU` or a `K` at a class without a step); every other action is proved to have a move, its origin, by the rules or by the source table |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action |
-| `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node that no source abstracts (the search proposes no chase of it), of a last-resort schema no refinement engages for, one a recorded conclusion settles as the search reads it or the path chased, one it does not track, one at a step the leaf does not record; a source case of equations alone (elsewhere the chase is proved) |
+| `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
 | `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have); a source case of equations alone (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained) |
 | `openChainAt` | a move where the search withholds the chain's next step: `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
 | `unopened` | a move for an existential whose opening may not progress (a conjunction, a disjunction and `∃#i` over atoms one of which is at `#i`, which the leaf has not opened, proved: `acceptedMoves_ne_nil_of_unopened`; the search reads such a formula as opened as the check does, not by its path's bookkeeping) |

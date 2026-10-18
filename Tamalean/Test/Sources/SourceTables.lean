@@ -101,6 +101,11 @@ example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaD
 
 example : sources.map SourceEntry.inScopeB = [true, true, false] := by decide +kernel
 
+-- Every case of each entry contains a node at the slot of the goal
+-- (`SourceEntry.recordsGoalStepB`).  The scope asks this, so that a case of the table at an
+-- action goal adds the step that the goal lacks.
+example : sources.map SourceEntry.recordsGoalStepB = [true, true, true] := by decide +kernel
+
 example : Search.TableScope registry [sources.entry0, sources.entry1] where
   checked e he := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at he

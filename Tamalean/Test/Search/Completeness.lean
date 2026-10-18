@@ -185,6 +185,12 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep
 #print axioms acceptedMoves_ne_nil_of_actionWithoutStep
 
 /--
+info: 'Tamalean.Core.Refutation.Search.accept_solveAction_table' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms accept_solveAction_table
+
+/--
 info: 'Tamalean.Core.Refutation.Search.hasMove_of_unsplit' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -537,6 +543,18 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_une
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD
 
 /--
+info: 'Tamalean.Core.Refutation.Search.sourcesAddSlots_of_scope' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms sourcesAddSlots_of_scope
+
+/--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.chasedLast_of_stepConcluded' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.chasedLast_of_stepConcluded
+
+/--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -606,7 +624,8 @@ private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).chec
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, the attacker's rules and the construction rule of every constructor, exact sources that
 record the attacker steps of their derivations and keep a context without destructors (the instances
-the frontend registers), no source table, and symbol tables with every fact and action symbol. -/
+the frontend registers), whose last-resort schemas are of `KU`, no source table, and symbol tables
+with every fact and action symbol. -/
 example : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
@@ -617,6 +636,7 @@ example : ModelScope registry refs D where
   sources := ⟨inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
+  lastResort := by decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
 
@@ -825,7 +845,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (10, 10) -/
+/-- info: (9, 9) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
