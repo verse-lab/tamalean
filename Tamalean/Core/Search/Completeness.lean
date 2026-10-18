@@ -4377,18 +4377,31 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
   ordering move is pending, so the conclusion is ordered before every logging of the `KU`
   (`kdBeforeKuMoves`), and every `KU` in a state after a logging (`orderLogMoves`), which closes a
   cycle (`cyclicOrder`).  This is Tamarin's forbidden chain from a message variable
-  (`hasForbiddenChain`).  What is left: a `KD` of the variable only in a state, or concluded by a
-  step whose conclusion the leaf does not record, which the ordering moves do not read; and a
-  recorded conclusion before which the leaf orders no `KU` of the variable.  In a fully solved
-  Tamarin system the variable comes from a `KU` ordered first, through the edges into every
-  premise and the `KU` of a received pair's components, so that the forbidden chain closes it; a
-  leaf here may lack that ordering where the check needs no edge (a persistent fact or an output
-  it matches by counting), or takes the `KU` of a received application as trivial (a pair, whose
-  components nothing logs).  No model is known where it fails: echoes that receive a pair, or
-  store what they receive in a persistent fact, are proved.  Discharged by a move that records
-  where the variable comes from (the edge into such a premise, the logging of a received pair's
-  components), a change to the search, or an invariant of the leaves the search reaches that
-  orders that `KU` first. -/
+  (`hasForbiddenChain`).  What is left:
+  * the leaf records no conclusion of the variable's `KD`, which the ordering moves do not read.
+    The check fails a leaf this way only after the condition on attacker facts, so a step of the
+    leaf concludes every such `KD` that is in a state, or a source case with a derivation
+    explains it.  Neither need record the conclusion, and the checker accepts both.  A chase of
+    the `KD` by the rules (`producer`, where no source refinement applies) adds a step of `irecv`
+    that concludes it: a node of an attacker rule records no conclusion
+    (`Node.recordedConclusions`), and only a step of a chain has its conclusion recorded next to
+    it (`stepRecord`).  A source case of a `KD` of a variable records the steps of its derivation,
+    and the last of them concludes a term that has the query's value under the case's equations,
+    not the query's pattern.  So no invariant of the contexts the checker reaches gives the
+    recorded conclusion.  The search is not known to reach such a leaf: the frontend's sources
+    refine no `KD` of a variable, and for such a `KD` the search solves only a node's premise, by
+    a chain.  Discharged by a change to the checker that records the `KD` conclusions of every
+    attacker step a reduction adds (a node of `irecv` or of a deconstruction rule), with a
+    condition of the scope that a source case of a `KD` records the conclusion of its query;
+  * a recorded conclusion before which the leaf orders no `KU` of the variable.  In a fully
+    solved Tamarin system the variable comes from a `KU` ordered first, through the edges into
+    every premise and the `KU` of a received pair's components, so that the forbidden chain
+    closes it.  A leaf here may lack that ordering where the check needs no edge (a persistent
+    fact or an output it matches by counting), or where it takes the `KU` of a received
+    application as trivial (a pair, whose components nothing logs).  No model is known where it
+    fails: echoes that receive a pair, or store what they receive in a persistent fact, are
+    proved.  Discharged by a move that records where the variable comes from (the edge into such
+    a premise, the logging of a received pair's components), a change to the search. -/
   kdOfVariable : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))) →
     ¬KUBeforeKD registry (readCtx l.ctx) t → HasMove registry refs D l
