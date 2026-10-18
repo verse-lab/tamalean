@@ -407,6 +407,18 @@ info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [
 #print axioms Reached.chainStarts
 
 /--
+info: 'Tamalean.Core.Refutation.Search.Reached.chainsAtKD' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.chainsAtKD
+
+/--
+info: 'Tamalean.Core.Refutation.Search.chainAtKD_of_leafCloses' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms chainAtKD_of_leafCloses
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -1012,7 +1024,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (8, 8) -/
+/-- info: (7, 7) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 

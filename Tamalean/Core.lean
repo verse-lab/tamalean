@@ -79,6 +79,7 @@ import Tamalean.Core.Search.Invariant.EvalGuardSim
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
+import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.Driver

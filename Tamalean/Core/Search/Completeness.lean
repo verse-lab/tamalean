@@ -11,6 +11,7 @@ import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
 import Tamalean.Core.Search.Invariant.ChainStarts
+import Tamalean.Core.Search.Invariant.ChainsAtKD
 import Tamalean.Core.Search.ProvidersSound
 import Tamalean.Core.Search.FormulasHold
 import Tamalean.Core.Search.Invariant.Unified
@@ -93,7 +94,8 @@ every node's side conditions recorded (`Reached.sidesRecorded`), every universal
 decides (`Reached.guardedUniversals`), every edge between facts, and every node's action and its
 observation at the node's slot, that every solution of the equations makes one
 (`Reached.edgesUnified`, `Reached.actionsUnified`), every chain from a step of `irecv` or of a
-deconstruction rule (`Reached.chainStarts`), and every premise the context records loosely, a
+deconstruction rule (`Reached.chainStarts`), every chain between two positions that carry `KD`
+(`Reached.chainsAtKD`), and every premise the context records loosely, a
 premise of a node at its slot that every solution makes one with it
 (`Reached.consumptionsTied`).  The edges, the actions and the premises recorded loosely are
 stated over the solutions of the equations, not after the context's definitions, which change as
@@ -361,8 +363,9 @@ check rests on.  With it, a leaf records every step as a node of a rule of the r
 the node's instance, observes every action a step logs at its slot, and records every side
 condition, so the check does not test those; its universals are those the check decides; its
 patterns are normal forms; its edges join facts that every solution of its equations makes one;
-its chains start at steps of `irecv` or of a deconstruction rule; and every premise it records
-loosely is a premise of a node at its slot.  The edges, the actions and the premises recorded
+its chains start at steps of `irecv` or of a deconstruction rule, and run between positions of
+its nodes that carry `KD`; and every premise it records loosely is a premise of a node at its
+slot.  The edges, the actions and the premises recorded
 loosely are stated over every solution of the equations (`Unifies`), and not after the context's
 definitions, which change as the context grows: at a leaf that passes the check's condition on
 equations they give that edges join and actions are observed after the definitions, as the
@@ -380,6 +383,7 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   edgesUnified : EdgesUnified ctx
   noNormalForm : registry.theory.variants = [] → NoNormalFormCondition ctx
   chainStarts : ChainStarts ctx
+  chainsAtKD : ChainsAtKD ctx
   consumptionsTied : ConsumptionsTied ctx
 
 /-! ## The scope -/
@@ -663,6 +667,16 @@ theorem TableScope.chainStarts (ht : TableScope registry table)
   exact hr.chainStarts hv hg (chainStarts_of_formulasOnlyB (ht.goal_formulasOnlyB he))
     (by rw [hD]; exact fun _ h => nomatch h)
 
+/-- Every chain of a leaf of a table of the scope runs between positions that carry `KD`, and the
+goals have no constraint but formulas (`Reached.chainsAtKD`). -/
+theorem TableScope.chainsAtKD (ht : TableScope registry table)
+    (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
+    TableChainsAtKD table := fun e he => by
+  refine ⟨ht.goal_formulasOnlyB he, fun leaf hl => ?_⟩
+  obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
+  exact hr.chainsAtKD hv hg (chainsAtKD_of_formulasOnlyB (ht.goal_formulasOnlyB he))
+    (by rw [hD]; exact fun _ h => nomatch h)
+
 /-- Every binder of a leaf of a table of the scope occurs in its body (`Reached.bindersOccur`). -/
 theorem TableScope.bindersOccur (ht : TableScope registry table)
     (hT : registry.theory.constructorStructural = true)
@@ -816,7 +830,8 @@ theorem sourcesAddSlots_of_scope {registry : GRuleRegistry Sig}
 scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Reached.noRule`,
 `Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
 `Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
-`Reached.actionsUnified`, `Reached.chainStarts`, `Reached.consumptionsTied`), with the source
+`Reached.actionsUnified`, `Reached.chainStarts`, `Reached.chainsAtKD`,
+`Reached.consumptionsTied`), with the source
 table's leaves keeping it because they are contexts the checker reaches from their goals
 (`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -848,6 +863,9 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     chainStarts := h.chainStarts M.theory.2.1 M.theory.2.2
       (chainStarts_of_formulasOnlyB S.seed.formulas)
       (M.table.chainStarts M.theory.2.1 M.theory.2.2)
+    chainsAtKD := h.chainsAtKD M.theory.2.1 M.theory.2.2
+      (chainsAtKD_of_formulasOnlyB S.seed.formulas)
+      (M.table.chainsAtKD M.theory.2.1 M.theory.2.2)
     consumptionsTied := h.consumptionsTied M.theory.1 M.theory.2.1 M.theory.2.2
       (consumptionsTied_of_formulasOnlyB S.seed.formulas)
       (M.table.tied M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd }
@@ -3976,6 +3994,37 @@ theorem ruleAt_not_mem_of_stepAt {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases hF
   · cases he
 
+/-- **The first nodes at a chain's slots carry `KD` at its positions** (`AttackerMoves.ChainAtKD`),
+at a leaf whose chains run between positions of its nodes that carry `KD` (`ChainsAtKD`) and that
+the leaf test leaves open.  The nodes at one slot are then of one rule
+(`AttackerMoves.ruleAt_unique_of_leafCloses`), and whether a node carries `KD` at a position
+depends on its rule alone. -/
+theorem chainAtKD_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s : TimeMetaId}
+    {k : Nat} {t : TimeMetaId} {l : Nat} (hcl : leafCloses registry ctx = false)
+    (hk : ChainsAtKD ctx) (hc : Constraint.chain s k t l ∈ ctx) :
+    AttackerMoves.ChainAtKD ctx s k t l := by
+  -- the first node at a slot with a node is of that node's rule
+  have hhead : ∀ u (n : Checker.Node Sig), Constraint.node u n ∈ ctx →
+      ∃ n₀, (nodesAt ctx u).head? = some n₀ ∧ n₀.rule = n.rule := fun u n hn => by
+    cases h : nodesAt ctx u with
+    | nil =>
+        have := mem_nodesAt_of_mem hn
+        rw [h] at this
+        cases this
+    | cons n₀ ns =>
+        refine ⟨n₀, rfl, ?_⟩
+        have h₀ : Constraint.node u n₀ ∈ ctx := mem_nodesAt (h ▸ List.mem_cons_self)
+        exact AttackerMoves.ruleAt_unique_of_leafCloses hcl
+          (AttackerMoves.mem_readCtx_of_record (c := .ruleAt n.rule u) hn (by simp [Node.record]))
+          (AttackerMoves.mem_readCtx_of_record (c := .ruleAt n₀.rule u) h₀
+            (by simp [Node.record]))
+  obtain ⟨⟨n, hn, a, ha⟩, m, hm, u, hu⟩ := hk s k t l hc
+  obtain ⟨n₀, hn₀, hr⟩ := hhead s n hn
+  obtain ⟨m₀, hm₀, hr'⟩ := hhead t m hm
+  refine ⟨a.subst n₀.σ, u.subst m₀.σ, ?_, ?_⟩
+  · simp [hn₀, Node.conclusion?, hr, ha, GFactPattern.subst]
+  · simp [hm₀, Node.premise?, hr', hu, GFactPattern.subst]
+
 /-- **The leaf places every `KU` the check reports unexplained** (`AttackerMoves.KUPlaced`), at a
 leaf that records every step as a node (`NoRule`).  The check reads the constraints of the
 expansion first: a `KU` or an `In` in a state, or a `KU` or a `K` logged at a slot without a
@@ -4295,25 +4344,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
     AttackerMoves.KUWithheld registry refs D l t s → HasMove registry refs D l
-  /-- TODO (completeness gap): **an open chain between positions whose next step the search
-  withholds has a move** (`AttackerMoves.ChainWithheld`).  Everywhere else the move is proved
-  (`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`): the solution of the `Out` premise of
-  the receiving step the chain starts at, while no edge solves it, or else the chain's next step
-  (`chainStep`), both from `chainMoves`, first among the chases; past `chainDepthBound` the search
-  takes the next step in its last tier (`backstopMoves`).  The search accepts both moves with
-  progress (an edge into the open premise; the edge that ends the chain, or the edge into a new
-  step and the chain from it, which the context does not both have, the chain being open).  The search reads a chain as
-  waiting at a message variable as the check reads it as settled, at the step of the class of its
-  start and with the variables the leaf sorts (proved: `chainWaitsAt?_eq_none`).  What is left,
-  with the receiving step's premise solved: the first nodes at the chain's two slots not carrying
-  `KD` at its positions, so that the checker refuses the step: a chain is added only between such
-  positions (`kdPremiseBranch`, `chainStepAtBranches`), but no conjunct of the invariant says that
-  the first nodes at its slots stay those.  No model is known where it fails.  Discharged by that
-  conjunct. -/
-  openChainAt : ∀ l s k t i, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l =
-      .ok (some (.goal (.attacker (.openChainAt s k t i)))) →
-    AttackerMoves.ChainWithheld l.ctx s k t i → HasMove registry refs D l
   /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
   search's saturation finds none**.  Where the search's saturation step finds an instance on the
   leaf (`saturationStep?`), the search takes it (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`:
@@ -4434,14 +4464,17 @@ check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_
 at a leaf that writes names only as concrete terms, a fact in a state or a conclusion that no node
 at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`).  The
 first two gaps are removed; the others are narrowed to what is left.  Others in
-`AttackerMoves.lean`: an open chain, an occurrence no step supplies, and a `KD` or a `KU` nothing
-explains have a move wherever the search does not withhold it
-(`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`, `…_of_unsupplied`, `…_of_unexplainedKD`,
-`…_of_unexplained`), and nothing else is reported unexplained
-(`AttackerMoves.unexplained_KU_or_KD`); those four gaps are narrowed to where it does.  A chain
-the check reports open the search does not read as waiting (`chainWaitsAt?_eq_none`).  No bound
-of the search withholds a move: past each bound, the search takes the move in its last tier
-(`AttackerMoves.acceptedMoves_ne_nil_of_backstop`, and for an instance past `reuseChainBound`,
+`AttackerMoves.lean`: an open chain has a move
+(`AttackerMoves.acceptedMoves_ne_nil_of_openChainAt`), because the first nodes at its slots carry
+`KD` at its positions (`chainAtKD_of_leafCloses`, from the invariant's `ChainsAtKD`), and the
+search does not read it as waiting (`chainWaitsAt?_eq_none`); that gap is removed.  An occurrence
+no step supplies, and a `KD` or a `KU` nothing explains, have a move wherever the search does not
+withhold it (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`, `…_of_unexplainedKD`,
+`…_of_unexplained`), nothing else is reported unexplained (`AttackerMoves.unexplained_KU_or_KD`),
+and the leaf places every `KU` reported (`kuPlaced_of_leafFailure`); those three gaps are
+narrowed to where it does.  No bound of the search withholds a move: past each bound, the search
+takes the move in its last tier (`AttackerMoves.acceptedMoves_ne_nil_of_backstop`, and for an
+instance past `reuseChainBound`,
 `AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance`).
 The scope (`S`) is read for the invariant; it is also what the gaps are claimed in, and what the
 proofs that discharge them will read. -/
@@ -4577,10 +4610,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                     cases h
           | inexact F s c => exact absurd hf (leafFailure_ne_inexact S F s c)
           | openChainAt s k t i =>
-              by_cases hw : AttackerMoves.ChainWithheld l.ctx s k t i
-              · exact goal.openChainAt l s k t i ho hf hw
-              · exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf (chainWaitsAt?_eq_none hf)
-                  hw
+              obtain ⟨cert, he⟩ := AttackerMoves.explainedFailure_of_leafFailure hf
+              have hc := AttackerMoves.chain_mem_readCtx.mp
+                (AttackerMoves.chain_of_explainedFailure he).1
+              exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf (chainWaitsAt?_eq_none hf)
+                (chainAtKD_of_leafCloses (leafCloses_eq_false hopen) ho.invariant.chainsAtKD hc)
       | formula f =>
           cases f with
           | unopened φ =>
