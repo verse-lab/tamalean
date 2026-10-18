@@ -334,4 +334,76 @@ elab_rules : tactic
       let report : String := s!"{"\n".intercalate lines}\n{summary}"
       throwError report
 
+/-! ## The order of the classes -/
+
+/-- **The construction's verdict on a leaf with the order of preference `prefer`**, with or
+without backtracking (`SolvedForm.constructPlacedWith`): `placed` and whether its trace realizes
+the leaf under the realization the construction recorded (`realizes`, compiled), or the
+refusal. -/
+def placementVerdict (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig)
+    (cert : SolvedForm.Certificate Sig)
+    (prefer : Ctx Sig → SolvedForm.Certificate Sig → List (Nat × Nat))
+    (backtrack : Bool) : String :=
+  match SolvedForm.constructPlacedWith registry D l.ctx cert prefer backtrack with
+  | .error e => s!"refused ({e})"
+  | .ok s =>
+      let read := readCtx l.ctx
+      let cert' := cert.withNodes l.ctx
+      let r := s.realization registry l.ctx
+        (SolvedForm.valuation registry (SolvedForm.instanceEquations registry read cert' ++ read))
+      s!"placed, realizes {realizes registry l.ctx s.steps.reverse r}"
+
+/-- **The rows of the order table**: for each open leaf of the search of `certify` from `ctx`
+with `fuel`, the construction's verdict with the leaf's orderings alone as the order of
+preference, without and with backtracking, and with the construction's order of preference
+(`SolvedForm.defaultPrefer`) without backtracking; `none` when the search finds a plan. -/
+def placementRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (List String) :=
+  match synthPlanE registry refs D fuel ctx with
+  | .ok _ => none
+  | .error leaves => some <| leaves.map fun l =>
+      match SolvedForm.certificate registry refs l with
+      | .error e => s!"the leaf's path does not replay: {e}"
+      | .ok cert =>
+          let alone := fun (ctx : Ctx Sig) (_ : SolvedForm.Certificate Sig) =>
+            SolvedForm.classEdges ctx
+          s!"the leaf's orderings alone: {placementVerdict registry D l cert alone false}; \
+            with backtracking: {placementVerdict registry D l cert alone true}; the order of \
+            preference: {placementVerdict registry D l cert SolvedForm.defaultPrefer false}"
+
+private unsafe def evalStringsImpl (e : Expr) : MetaM (Option (List String)) := do
+  evalExpr (Option (List String)) (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``String]]) e
+
+@[implemented_by evalStringsImpl]
+private def evalStrings (_e : Expr) : MetaM (Option (List String)) := return none
+
+/-- `placement_table [fuel] [using refs]` runs the search of `certify` on the goal, an all-traces
+lemma, and reports, as an error, a line for each open leaf: whether the construction gives every
+class a time point with the leaf's orderings alone as its order of preference, first without and
+then with backtracking, and with its own order of preference without backtracking
+(`placementRows`, compiled); where it does, whether its trace realizes the leaf. -/
+syntax (name := placementTableStx) "placement_table" (ppSpace num)? (" using " term)? : tactic
+
+elab_rules : tactic
+  | `(tactic| placement_table $[$fuel?]? $[using $refs?]?) => do
+    let fuel := (fuel?.map (·.getNat)).getD 26
+    let refsStx? := refs?.map (·.raw)
+    let t ← (← getMainGoal).getType
+    match ← readStatement t with
+    | .holds (some _) _ | .holdsNormalized _ _ | .holdsNonRedundant _ _ _ => pure ()
+    | _ => throwError "placement_table: the goal is no all-traces lemma"
+    refuteEnterCore refsStx? "placement_table"
+    if (← getGoals).isEmpty then throwError "placement_table: the goal closes when it is entered"
+    let g ← getMainGoal
+    g.withContext do
+      let (_, registry, _, ctx) ← parseInteractiveGoal g
+      let refsExpr ← elabRefs registry refsStx?
+      let D ← searchCriteria
+      let some rows ← evalStrings (← mkAppM ``placementRows
+          #[registry, refsExpr, D, mkNatLit fuel, ctx])
+        | throwError "placement_table: the search finds a plan"
+      let lines := rows.zipIdx.map fun (row, i) => s!"  {i + 1}. {row}"
+      let noun := if rows.length == 1 then "leaf" else "leaves"
+      throwError s!"{rows.length} open {noun}\n{"\n".intercalate lines}"
+
 end Tamalean.Test.Search.SolvedCheck

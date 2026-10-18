@@ -1235,3 +1235,54 @@ example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := 
   solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice
+
+/-! ## The order of the classes, with backtracking
+
+The construction tries the orders of the classes, its order of preference first, until one gives
+every class a time point (`SolvedForm.scheduleBack`).  Here the order of preference is the leaf's
+orderings alone, as it was before the orderings of the source cases' derivations were added
+(`placement_table`): the first order refuses a leaf of each model above, and backtracking finds an
+order that gives every class a time point, whose trace realizes the leaf. -/
+
+namespace Tamalean.Test.Search.SolvedCheck.EchoHash
+
+open Tamalean.Core
+
+/--
+error: 2 open leaves
+  1. the leaf's orderings alone: refused (no step of the trace stands for the class of #2: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  2. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+-/
+#guard_msgs in
+example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
+  placement_table
+
+end Tamalean.Test.Search.SolvedCheck.EchoHash
+
+namespace Tamalean.Test.Search.SolvedCheck.EchoTwice
+
+open Tamalean.Core
+
+/--
+error: 4 open leaves
+  1. the leaf's orderings alone: refused (no step of the trace stands for the class of #10: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  2. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  3. the leaf's orderings alone: refused (no step of the trace stands for the class of #7: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  4. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+-/
+#guard_msgs in
+example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
+  placement_table
+
+/--
+error: 4 open leaves
+  1. the leaf's orderings alone: refused (no step of the trace stands for the class of #9: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  2. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  3. the leaf's orderings alone: refused (no step of the trace stands for the class of #6: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+  4. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+-/
+#guard_msgs in
+example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
+  placement_table
+
+end Tamalean.Test.Search.SolvedCheck.EchoTwice
