@@ -1,4 +1,4 @@
-import Tamalean.Engine.Search.RefutationSearch
+import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.LeafHints
 import Tamalean.Engine.Search.RefutationGraph
 import Tamalean.Engine.Search.SolvedCheck

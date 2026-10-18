@@ -1,4 +1,4 @@
-import Tamalean.Engine.Search.RefutationSearch
+import Tamalean.Engine.Search.Driver
 import Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
