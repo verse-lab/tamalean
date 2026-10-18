@@ -3976,6 +3976,96 @@ theorem ruleAt_not_mem_of_stepAt {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases hF
   · cases he
 
+/-- **The leaf places every `KU` the check reports unexplained** (`AttackerMoves.KUPlaced`), at a
+leaf that records every step as a node (`NoRule`).  The check reads the constraints of the
+expansion first: a `KU` or an `In` in a state, or a `KU` or a `K` logged at a slot without a
+step, where the expansion then records no rule (`ruleAt_not_mem_of_stepAt`).  It then reads the
+premises of the steps.  The certificate has no instance of its own (`certificateOf_nodes`), so a
+step is a node of the leaf (`withNodes_node`), whose record places its `KU` and `In` premises in a
+state at its slot (`Node.recordPremise`). -/
+theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
+    (hr : NoRule l.ctx)
+    (h : leafFailure registry refs D lemmas l =
+      .ok (some (.goal (.attacker (.unexplained (.KU t) s))))) :
+    AttackerMoves.KUPlaced l t s := by
+  obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure h
+  have hcert := certificateOf_nodes hc
+  have he := AttackerMoves.explainedFailure_of_firstFailure hff
+  -- a slot without a step has no rule in the expansion
+  have hnr : ∀ u, ¬((View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).stepAt u).isSome =
+      true → hasRuleAt (readCtx l.ctx) u = false := fun u hu => by
+    refine Bool.eq_false_iff.mpr fun h' => ?_
+    obtain ⟨c, hcm, hcv⟩ := List.any_eq_true.mp h'
+    cases c with
+    | ruleAt R u' =>
+        simp only [decide_eq_true_eq] at hcv
+        subst hcv
+        exact ruleAt_not_mem_of_stepAt hr (by simpa using hu) R hcm
+    | _ => cases hcv
+  unfold explainedFailure at he
+  dsimp only at he
+  obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
+  cases hfe
+  rcases AttackerMoves.orElse_eq_some' hf with h1 | h2
+  · -- a constraint of the expansion
+    obtain ⟨c, hcm, hcv⟩ := List.exists_of_findSome?_eq_some h1
+    cases c with
+    | factInState G s' =>
+        cases G <;> simp only at hcv <;> (repeat' split at hcv) <;>
+          first
+            | (cases hcv; done)
+            | (cases hcv; exact .inl hcm)
+            | (cases hcv; exact .inr (.inl hcm))
+    | formula φ =>
+        cases φ with
+        | atom b a =>
+            cases b <;> cases a with
+            | action A s' =>
+                cases A <;> (try simp only at hcv) <;> (repeat' split at hcv) <;>
+                  first
+                    | (cases hcv; done)
+                    | (cases hcv; exact .inr (.inr (.inl ⟨hcm, hnr _ (by assumption)⟩)))
+                    | (cases hcv; exact .inr (.inr (.inr ⟨hcm, hnr _ (by assumption)⟩)))
+            | _ => simp at hcv
+        | _ => cases hcv
+    | chain _ _ _ _ =>
+        dsimp only at hcv
+        split at hcv <;> cases hcv
+    | _ => cases hcv
+  · -- a premise of a step, which is a node of the leaf
+    obtain ⟨e, he, h3⟩ := List.exists_of_findSome?_eq_some h2
+    obtain ⟨⟨F, i⟩, hFi, h4⟩ := List.exists_of_findSome?_eq_some h3
+    obtain ⟨P, hP, hPF⟩ := List.mem_map.mp
+      (List.mem_of_getElem? (List.mk_mem_zipIdx_iff_getElem?.mp hFi))
+    obtain ⟨r, hst⟩ := View.mem_steps_of_mem_distinctSteps he
+    simp only [View.of, View.instances, List.mem_map, List.mem_reverse] at hst
+    obtain ⟨⟨R, u, n⟩, ⟨n', hn', hn'e⟩, hrn⟩ := hst
+    simp only [Prod.mk.injEq] at hn'e hrn
+    obtain ⟨rfl, rfl, rfl⟩ := hn'e
+    obtain ⟨-, hR, hs, hn⟩ := hrn
+    obtain ⟨nn, hnn, hn'e⟩ := withNodes_node hcert hn'
+    obtain ⟨s', R', ps⟩ := n'
+    cases hn'e
+    obtain ⟨u, R, n⟩ := e
+    dsimp only at hR hs hn hP hPF h4
+    subst hR hs hn
+    -- the premise under the node's substitution, which its record places in a state
+    have hPσ : P.subst nn.σ = F := (GFactPattern.subst_congr P fun m hm =>
+      inst_of_paramPatterns (Node.mem_params_of_premise (n := nn) hP m hm)).symm.trans hPF
+    have hmem : Constraint.factInState F s' ∈ readCtx l.ctx := by
+      refine AttackerMoves.mem_readCtx_of_record hnn ?_
+      simp only [Node.record, Node.premises, List.mem_cons, List.mem_append, List.mem_flatMap,
+        List.mem_map]
+      refine .inr (.inl ⟨F, ⟨P, hP, hPσ⟩, ?_⟩)
+      cases F <;> simp [Node.recordPremise]
+    cases F <;> simp only at h4 <;> (repeat' split at h4) <;>
+      first
+        | (cases h4; done)
+        | (cases h4; exact .inl hmem)
+        | (cases h4; exact .inr (.inl hmem))
+
 /-- **The gaps on equations and sorts** (`SolvedForm.EquationFailure`), for the search from
 `ctx₀` with the seeded lemmas `lemmas`: for each way an open leaf fails the condition, that a
 move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
@@ -4175,28 +4265,30 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   engages for, by the rules (`rawAttackerMoves`); past `chaseBound` and `lastResortBound` the tier
   of the deferred chases takes the chase, and past `rawChaseBound` the last tier takes it
   (`backstopMoves`); where it logs the `KU` at a slot without a step, its origin, the fact it comes
-  from
-  (`kuFact`) or, where the criteria forbid deconstructing it, the rules (`solveAction`); where it
-  logs the `K` of a sending step there, its origin; each accepted with progress.  The search
+  from (`kuFact`) or, where the criteria forbid deconstructing it, the rules (`solveAction`); where
+  it logs the `K` of a sending step there, its origin; each accepted with progress.  The search
   reads a logged `KU` as the check does where they are one reading: a rule recorded at its slot
   is a node there, whose step the check reads in the slot's class, so that it reports no logging
   there (`ruleAt_not_mem_of_stepAt`); the fact a logged `KU` comes from is taken where the leaf
   lacks it, not where the path took it once (`originMove?`); and every rule that logs a `KU`
-  concludes it (`ModelScope.kuConcluded`).  What is left (`AttackerMoves.FactWithheld`,
+  concludes it (`ModelScope.kuConcluded`).  The leaf places every `KU` the check reports
+  unexplained in one of those ways (proved: `kuPlaced_of_leafFailure`): a `KU` at a premise of a
+  step is one of a node of the leaf, whose record places it in a state.  Every case of the
+  sources of the scope adds a fact or a step, so that every chase progresses
+  (`sourcesAddSlots_of_scope`).  What is left (`AttackerMoves.FactWithheld`,
   `AttackerMoves.KUOriginWithheld`, `AttackerMoves.KOriginWithheld`): a source table, whose
   entries the chase and the origin take instead; a fact the path chased, or that the search does
   not track; a `KU` the criteria split or merge away, whose arguments' `KU`, or the older
   logging, stand for it; an `In` a sending step sent already; a last-resort schema no refinement
-  engages for, or that leaves the `KU` as trivial; a `KU` the search reads as trivial or
+  engages for, or that leaves the `KU` as trivial; and a `KU` the search reads as trivial or
   concluded where the check does not: a message variable a step takes as a fresh name that the
   leaf does not sort fresh, an application the criteria split whose arguments' `KU` the check
   does not find settled (or whose construction rule the registry lacks), a term a recorded
-  conclusion has that the check reads at no step of its class nor in a source case it records;
-  a source case of equations alone; and a `KU` at a premise of a step the certificate has and
-  the leaf does not place in a state.  The search reads the sorts and the recorded conclusions of
-  the context, the check the steps' instances, the fresh names they take and the certificate's
-  explanations, which the search, on a context, does not have: aligning those readers asks the
-  certificate of the search, or invariants that make the two agree.  No model is known in the
+  conclusion has that the check reads at no step of its class nor in a source case it records.
+  The search reads the sorts and the recorded conclusions of the context, the check the steps'
+  instances, the fresh names they take and the certificate's explanations, which the search, on
+  a context, does not have: aligning those readers asks the certificate of the search, or
+  invariants that make the two agree.  No model is known in the
   scope where it fails.  Discharged by proofs that the search's readers of a `KU`'s triviality
   agree with the check's. -/
   unexplained : ∀ l t s, OpenReachable registry refs D ctx₀ l →
@@ -4478,7 +4570,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   by_cases hw : AttackerMoves.KUWithheld registry refs D l t s
                   · exact goal.unexplained l t s ho hf hw
                   · exact AttackerMoves.acceptedMoves_ne_nil_of_unexplained S.model.theory.2.1
-                      hl.bounds (leafCloses_eq_false hopen) S.model.kuConcluded hw
+                      hl.bounds hsrc (leafCloses_eq_false hopen) S.model.kuConcluded
+                      (kuPlaced_of_leafFailure ho.invariant.noRule hf) hw
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h

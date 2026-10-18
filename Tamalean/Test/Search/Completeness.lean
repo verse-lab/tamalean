@@ -655,6 +655,12 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_une
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplained
 
 /--
+info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms kuPlaced_of_leafFailure
+
+/--
 info: 'Tamalean.Core.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
