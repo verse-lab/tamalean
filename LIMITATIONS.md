@@ -2698,7 +2698,15 @@ that writes names only as concrete terms, no fact of a node at its slot under
 every solution of the equations (`notOfStepUnanswered_of_leafFailure`, in
 `Tamalean/Core/Search/InstanceProgress.lean`): every premise a reached context
 records loosely, the copies of `splitEq` and `splitAtoms`, is such a fact
-(`Reached.consumptionsTied`). A fact solved only by a source case without a derivation is
+(`Reached.consumptionsTied`). Without a source table, the check reports no fact
+in a state at a slot where the leaf observes no action
+(`notOfStepLeft_of_leafFailure`): in a leaf the search reaches, every such fact
+is a premise of a node at its slot, or is at a slot that no constraint mentions
+but facts in a state, orderings and statements that no step lies between two
+slots, which is in a class of its own (`SearchReachable.factsPlaced`, in
+`Tamalean/Core/Search/QuietSlots.lean`). The search instantiates a universal
+only at the slots of observations, and no other move of it merges such a slot
+or adds a node there. A fact solved only by a source case without a derivation is
 proved never to occur (`leafFailure_ne_inexact`: the leaf's certificate is
 recovered from its path, whose explanations are cases of the model's sources,
 which the scope asks to be exact, `SolvedForm.certificateOf_derivation`). Proved too: an undecided
@@ -2753,7 +2761,7 @@ reaches, and `blocked`.
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepUnanswered`): a fact `kuFact`, `inLog` or a source case places at a fresh slot, or its copy, at a slot a merge puts in a node's class or that gets a node; `kdBeforeKu`'s `KD` in a state without its `coerce` (the checker accepts it, the search does not propose it); a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns) |
+| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; `kdBeforeKu`'s `KD` in a state without its `coerce` (the checker accepts it, the search does not propose it); a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns). The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`) |
 | `unsupplied` | a move where the search withholds the chase: an occurrence that the path chased once and that has no open premise position (two consumers of one linear fact recorded loosely; a node's premise with a linear protocol fact that a source schema matches); a fact that the search does not track (an edge solves it as the search reads the edges, or it is a copy under the renaming given by the merges). Elsewhere the chase is proved, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
 | `foreignAction` | a move for an action that the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could have the action, a `KU` or a `K` at a slot without a rule, a `KU` or a `K` at a class without a step); every other action is proved to have a move, its origin, by the rules or by the source table |

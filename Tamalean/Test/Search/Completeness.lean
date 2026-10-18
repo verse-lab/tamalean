@@ -425,6 +425,28 @@ info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axio
 #print axioms Reached.consumptionsTied
 
 /--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.factsPlaced' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.factsPlaced
+
+/--
+info: 'Tamalean.Core.Refutation.Search.QuietWalk.instanceOK_of_mem_rankedMoves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms QuietWalk.instanceOK_of_mem_rankedMoves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.notOfStepLeft_of_leafFailure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms notOfStepLeft_of_leafFailure
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
