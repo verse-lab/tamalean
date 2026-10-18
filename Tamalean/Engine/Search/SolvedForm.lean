@@ -1704,23 +1704,28 @@ conclude, and the state does not hold, among what `ensure` will need for `f`: `f
 step must conclude it, and what the ingredients of the fact's explanation, or the arguments of
 an application it builds, wait for.  An output is waited for until the state holds it or its `KD`
 is known: an output the attacker has received was in the state, and a derivation that starts
-from it resumes from what is known. -/
-def needs (env : Env Sig) (s : Built Sig) : Nat → GFact Sig → Option (GFact Sig)
-  | 0, _ => none
-  | fuel + 1, f =>
-      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? (needs env s fuel)
+from it resumes from what is known.  `seen` lists the facts on the path from the first: a fact
+met again on its own path waits for nothing more than at its first visit, which goes on with
+its other ingredients, so the walk does not go round a cycle of explanations until the fuel
+runs out. -/
+def needs (env : Env Sig) (s : Built Sig) : Nat → List (GFact Sig) → GFact Sig → Option (GFact Sig)
+  | 0, _, _ => none
+  | fuel + 1, seen, f =>
+      if seen.contains f then none else
+      let seen := f :: seen
+      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? (needs env s fuel seen)
       match f with
       | .KU t =>
           if s.known.ku.contains t || t.freshFree || s.known.kd.contains t then none
           else
             match env.explained.find? (·.fact == .KU t), t with
             | some e, _ => ingredients e
-            | none, .func _ args => args.findSome? fun a => needs env s fuel (.KU a)
+            | none, .func _ args => args.findSome? fun a => needs env s fuel seen (.KU a)
             | none, _ => none
       | .KD t =>
           if s.known.kd.contains t then none
           else (env.explained.find? (·.fact == .KD t)).bind ingredients
-      | .In t => if s.holds (.In t) then none else needs env s fuel (.KU t)
+      | .In t => if s.holds (.In t) then none else needs env s fuel seen (.KU t)
       | .Fr _ => none
       | .Out o => if s.holds (.Out o) || s.known.kd.contains o then none else some (.Out o)
       | f => if s.holds f then none else some f
@@ -1732,10 +1737,10 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
   let T := env.registry.theory
   match g.nodes with
   | [] =>
-      (g.facts.findSome? fun (slot, f) => (needs env s ensureFuel f).map (slot, ·)).orElse fun _ =>
-      (g.concluded.findSome? fun (slot, f) => (needs env s ensureFuel f).map (slot, ·)).orElse
+      (g.facts.findSome? fun (slot, f) => (needs env s ensureFuel [] f).map (slot, ·)).orElse fun _ =>
+      (g.concluded.findSome? fun (slot, f) => (needs env s ensureFuel [] f).map (slot, ·)).orElse
         fun _ => g.actions.findSome? fun (slot, a) => match a with
-          | .KU t | .K t => (needs env s ensureFuel (.KU t)).map (slot, ·)
+          | .KU t | .K t => (needs env s ensureFuel [] (.KU t)).map (slot, ·)
           | _ => none
   | nodes => nodes.findSome? fun (slot, r, st) =>
       let prems := premisesOf T r st.valuation
@@ -1743,7 +1748,7 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
       ((needed.find? fun f =>
         if f.isPersistent then !s.state.persistent.contains f
         else s.state.linear.count f < needed.count f).orElse fun _ =>
-          prems.findSome? fun f => if supplied f then none else needs env s ensureFuel f).map
+          prems.findSome? fun f => if supplied f then none else needs env s ensureFuel [] f).map
         (slot, ·)
 
 /-- **Record the time point `point` of the class `g`**, if it has one, it places the class

@@ -2634,11 +2634,12 @@ check, a case of `blocked` below. The layout backtracks over the orders of the
 classes, its order of preference first (`SolvedForm.scheduleBack`), so the
 construction places every class wherever some order does
 (`SolvedForm.constructPlaced_of_placedInOrder`). It explores every order only
-where every order fails: on a leaf outside the scope (xor: `XorPairGap` with its
-own sources) whose derivation is nested too deep in every order, the construction
-takes 721 s instead of 3 s. A trace built from a leaf that fails an earlier
-condition of the check keeps the order of preference
-(`SolvedForm.readyForAssembly`). At those time points the trace realizes the
+where every order fails, as on a leaf outside the scope (xor: `XorPairGap` with
+its own sources) whose derivation is nested too deep in every order: 399
+assemblies, in 4 ms. A trace built from a leaf that fails an earlier condition
+of the check keeps the order of preference (`SolvedForm.readyForAssembly`): on
+such leaves every order often fails, and the orders are many (a leaf of LAK06
+with 36 classes takes more than 20000 assemblies). At those time points the trace realizes the
 leaf's nodes, premises, conclusions, observed actions, sort conditions, and
 facts in a state (`BuiltFromSolved.holdsB`, `BuiltFromSolved.states`,
 `Tamalean/Core/Search/RealizationSound.lean`): the construction records a
