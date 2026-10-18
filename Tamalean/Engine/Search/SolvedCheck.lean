@@ -11,7 +11,11 @@ a leaf's context and its certificate, in order, and returns the first that fails
 about the search: the dead-end reports are built on them (`SearchGoals.lean`), and so are two
 theorems, that a solved leaf yields an attack, and that a leaf that is neither solved nor closed
 has a move the search takes, stated in `Tamalean/Core/Search/Completeness.lean`, each proved
-from hypotheses, one for each gap that remains.  Nothing is proved here.
+from hypotheses, one for each gap that remains.  The trace from an open leaf (`build`) is defined
+here too, after the check: its construction backtracks over the orders of the classes only on a
+leaf that passes the conditions before the assembly (`readyForAssembly`).  Nothing is proved here
+but what `build` keeps of the construction's invariant (`sound_of_build`), and that a solved leaf
+passes those conditions (`readyForAssembly_of_firstFailure`).
 
 **The leaves the check is for.**  The check is asked of a leaf reached from a seed by
 reductions the checker accepts (`Search.Reached`: the search's, a plan's, a step tactic's), that
@@ -520,5 +524,124 @@ def leafFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig) :
     Except String (Option (Failure Sig)) :=
   (certificate registry refs l).map fun cert => firstFailure registry D lemmas l.ctx cert l.next
+
+/-! ## The trace from an open leaf
+
+The construction backtracks over the orders of the classes where the solved check asks it to place
+every class (`constructPlaced`, the last condition).  From any other leaf, a trace is a guess
+that the witness check judges, and an order that leaves a class without a time point is as good as
+another: there `build` keeps the order of preference, so that a leaf far from solved does not
+cost a search over every order. -/
+
+/-- `firstOf` finds no failure in a list exactly where its first test finds none and `firstOf`
+finds none in the rest. -/
+theorem firstOf_cons_eq_none_iff {α : Type} {t : Unit → Option α} {ts : List (Unit → Option α)} :
+    firstOf (t :: ts) = none ↔ t () = none ∧ firstOf ts = none := by
+  simp only [firstOf]
+  cases t () <;> simp
+
+/-- **The context passes every condition of the solved check but the formulas and the
+assembly**, with the certificate `cert`, as `firstFailure` tests them.  The construction of a
+trace from a leaf (`build`) backtracks over the orders of the classes only there. -/
+def readyForAssembly (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) : Bool :=
+  let cert := cert.withNodes ctx
+  let raw := ctx
+  let ctx := readCtx ctx
+  let v := View.of registry ctx cert
+  (firstOf
+    [fun _ => equationFailure registry v ctx,
+     fun _ => classFailure registry v,
+     fun _ => layoutFailure v ctx,
+     fun _ => instanceFailure v ctx cert,
+     fun _ => supplyFailure registry v ctx raw,
+     fun _ => actionFailure registry v ctx,
+     fun _ => explainedFailure registry D v ctx cert,
+     fun _ =>
+       let r := Resolved.of registry ctx
+       firstOf
+         [fun _ => pairingFailure registry D ctx r,
+          fun _ => mergeFailure registry D v ctx r,
+          fun _ => orderFailure registry D v ctx r]]).isNone
+
+/-- **A solved context passes the conditions before the assembly.** -/
+theorem readyForAssembly_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    (h : firstFailure registry D lemmas ctx cert next = none) :
+    readyForAssembly registry D ctx cert = true := by
+  unfold firstFailure at h
+  unfold readyForAssembly
+  simp only [firstOf_cons_eq_none_iff] at h
+  simp only [Option.isNone_iff_eq_none, firstOf_cons_eq_none_iff]
+  exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
+    h.2.2.2.2.2.2.2.2.1, rfl⟩
+
+/-- **A trace from an open leaf**: the witness the construction gives for its context, with the
+certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot
+meet.  The construction backtracks over the orders of the classes where the leaf passes the
+solved check's conditions before the assembly (`readyForAssembly`), so that on a solved leaf the
+trace is the one the check's last condition builds; elsewhere it keeps the order of preference.
+Untrusted: the witness check decides whether the trace is one, and whether it violates the
+lemma. -/
+def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
+  let cert ← certificate registry refs leaf
+  buildFrom registry D leaf.ctx cert (readyForAssembly registry D leaf.ctx cert)
+
+/-- **A trace from an open leaf, with how it realizes the leaf** (`buildRealizedFrom`), with
+backtracking where `build` backtracks.  Untrusted, like the trace: `Witness.realizesB` decides
+whether the trace realizes the leaf's context under the realization. -/
+def buildRealized (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
+    Except String (List (StepD Sig) × Realization Sig) := do
+  let cert ← certificate registry refs leaf
+  buildRealizedFrom registry D leaf.ctx cert (readyForAssembly registry D leaf.ctx cert)
+
+section Built
+
+variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+
+/-- **A trace from an open leaf is the trace of a construction that keeps the invariant**: it
+replays, generates each fresh name once, and meets the built-in criteria. -/
+theorem sound_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
+    ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
+  unfold build at h
+  cases hc : certificate registry refs l with
+  | error e => simp [hc, bind, Except.bind] at h
+  | ok cert =>
+      simp only [hc, bind, Except.bind] at h
+      exact sound_of_buildFrom h
+
+/-- A trace from an open leaf, with how it realizes the leaf, is the trace of a construction that
+keeps the invariant. -/
+theorem sound_of_buildRealized {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} {rz : Realization Sig}
+    (h : buildRealized registry refs D l = .ok (w, rz)) :
+    ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
+  unfold buildRealized at h
+  cases hc : certificate registry refs l with
+  | error e => simp [hc, bind, Except.bind] at h
+  | ok cert =>
+      simp only [hc, bind, Except.bind] at h
+      exact sound_of_buildRealizedFrom h
+
+/-- **A trace from an open leaf meets the built-in criteria**, as `D` has them, whatever the
+leaf: the construction keeps them by design. -/
+theorem nonRedundantB_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
+    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
+    nonRedundantB registry D w = true := by
+  obtain ⟨_, s, hs, rfl⟩ := sound_of_build h
+  exact hs.nonRedundantB
+
+/-- A trace from an open leaf, with how it realizes the leaf, meets the built-in criteria. -/
+theorem nonRedundantB_of_buildRealized {refs : List (SourceRefinement registry)}
+    {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig}
+    (h : buildRealized registry refs D l = .ok (w, rz)) :
+    nonRedundantB registry D w = true := by
+  obtain ⟨_, s, hs, rfl⟩ := sound_of_buildRealized h
+  exact hs.nonRedundantB
+
+end Built
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -300,20 +300,6 @@ theorem Certificate.withNodes_readCtx (cert : Certificate Sig) (ctx : Ctx Sig) :
   · have := isNode_of_mem_readCtx hc
     cases c <;> simp_all [Constraint.isNode]
 
-/-- **The construction on a context's expansion is the construction on the context**, with the
-instances its nodes give: it reads the context through its expansion, and its nodes, itself. -/
-theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (ctx : Ctx Sig) (cert : Certificate Sig) :
-    constructFrom registry D (readCtx ctx) (cert.withNodes ctx) =
-      constructFrom registry D ctx cert := by
-  -- the state's proof is about the context it reads, so the two are rewritten together
-  have key : ∀ (a c : Ctx Sig) (b d : Certificate Sig), a = c → b = d →
-      (constructRead registry D a b).map Subtype.val =
-        (constructRead registry D c d).map Subtype.val := by
-    rintro a c b d rfl rfl
-    rfl
-  exact key _ _ _ _ (readCtx_readCtx ctx) (Certificate.withNodes_readCtx _ _)
-
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
 trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
 of the check is that the construction runs on the leaf, with the instances its nodes give, and
@@ -329,6 +315,8 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
   | error e => simp [hc, Except.map] at h
   | ok cert =>
       simp only [hc, Except.map, Except.ok.injEq] at h
+      -- the construction backtracks on a leaf that passes the conditions before the assembly
+      have hready := readyForAssembly_of_firstFailure h
       simp only [firstFailure, firstOf_cons_eq_none] at h
       obtain ⟨-, -, -, -, -, -, -, -, -, hb, -⟩ := h
       split at hb
@@ -337,9 +325,13 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
           (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
             readCtx l.ctx)), ?_, ?_⟩
         · simp only [build, hc]
+          show buildFrom registry D l.ctx cert (readyForAssembly registry D l.ctx cert) = _
+          rw [hready]
           exact (by simp [buildFrom, (constructPlaced_ok hs).1, Except.map] :
             buildFrom registry D l.ctx cert = .ok s.steps.reverse)
         · simp only [buildRealized, hc]
+          show buildRealizedFrom registry D l.ctx cert (readyForAssembly registry D l.ctx cert) = _
+          rw [hready]
           have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
               s.realization registry l.ctx (valuation registry
                 (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
@@ -982,7 +974,7 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
       obtain ⟨he, hcl, -, hi, -, hact, -⟩ := hsolved
       have hnil := instanceEquations_eq_nil hcl
       unfold buildRealizedFrom at hbr
-      cases hs : constructPlaced registry D l.ctx cert with
+      cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
       | error e => simp [hs, Except.map] at hbr
       | ok s =>
           simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
@@ -1009,7 +1001,7 @@ theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
   | ok cert =>
       simp only [hc, bind, Except.bind] at hbr
       unfold buildRealizedFrom at hbr
-      cases hs : constructPlaced registry D l.ctx cert with
+      cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
       | error e => simp [hs, Except.map] at hbr
       | ok s =>
           simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
