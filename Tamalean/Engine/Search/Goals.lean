@@ -30,7 +30,9 @@ every goal of its kind, in the order the check finds them:
   (`freshGoals`).  The search takes its moves for the occurrences from these goals
   (`Search.producerAtMoves`, `Search.supplyMoves`);
 * **observed actions** (`actionGoals`): an action that the step of its slot's class does not
-  log, and an action other than a `KU` or a `K` at a class without a step;
+  log, and an action other than a `KU` or a `K` at a class without a step.  The search's last
+  tier takes the origin of every action of the first kind at a slot with a rule from these goals
+  (`Search.actionMoves`);
 * **attacker facts** (`attackerGoals`): a `KU` or a `KD` that nothing explains, with where the
   leaf needs it (`Need`), and a chain that is open;
 * **formulas** (`formulaGoals`): a conjunction, a disjunction or an existential that the leaf has

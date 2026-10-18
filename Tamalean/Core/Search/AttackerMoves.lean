@@ -436,6 +436,20 @@ theorem mem_supplyMoves {registry : GRuleRegistry Sig}
           · cases hg; exact .inr ⟨F, s, rfl⟩
   | _ => simp [supplyMove] at hg
 
+/-- **A move for an observed action that the steps do not account for** (`actionMoves`) is its
+origin at its slot. -/
+theorem mem_actionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ actionMoves registry ctx) : ∃ s A, r = .solveAction s A := by
+  unfold actionMoves at h
+  obtain ⟨g, -, hg⟩ := List.mem_filterMap.mp h
+  cases g with
+  | foreignAction A s =>
+      dsimp only at hg
+      split at hg
+      · cases hg; exact ⟨s, A, rfl⟩
+      · cases hg
+  | _ => cases hg
+
 theorem dco_of_mem_supplyMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {r : Reduction Sig}
     (h : r ∈ supplyMoves registry refs ctx) : r.dataConstructorOnly = true := by
@@ -468,7 +482,11 @@ theorem dco_of_mem_backstopMoves {registry : GRuleRegistry Sig}
   · split at h
     · split at h
       · split at h
-        · exact key _ (fun _ hr => dco_of_mem_supplyMoves hr) h
+        · split at h
+          · refine key _ (fun _ hr => ?_) h
+            obtain ⟨_, _, rfl⟩ := mem_actionMoves hr
+            rfl
+          · exact key _ (fun _ hr => dco_of_mem_supplyMoves hr) h
         · exact key _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
       · exact key _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
     · exact key _ (fun _ hr => dco_of_mem_producerMoves (List.mem_filter.mp hr).1) h
@@ -851,7 +869,36 @@ theorem acceptedMoves_ne_nil_of_supplyMoves {registry : GRuleRegistry Sig}
     · split at hb
       · split at hb
         · split at hb
-          · exact filterMap_ne_nil hr ha hb
+          · split at hb
+            · rename_i hsup; exact filterMap_ne_nil hr ha hsup
+            · rename_i hne; exact hne hb
+          · rename_i hne; exact hne hb
+        · rename_i hne; exact hne hb
+      · rename_i hne; exact hne hb
+    · rename_i hne; exact hne hb
+
+/-- **The origin of an observed action that the steps do not account for, which the search
+accepts, is a move**: the search's last tier proposes it for every such goal of the reader
+(`actionMoves`), after every other move. -/
+theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ actionMoves registry ctx)
+    (ha : searchAccept registry refs D next ctx r = some m) :
+    acceptedMoves registry refs D ctx memo next ≠ [] := by
+  rw [acceptedMoves_eq_rankedMoves]
+  intro h
+  have hb := backstopMoves_eq_nil h
+  unfold backstopMoves at hb
+  split at hb
+  · cases hb
+  · split at hb
+    · split at hb
+      · split at hb
+        · split at hb
+          · split at hb
+            · exact filterMap_ne_nil hr ha hb
+            · rename_i hne; exact hne hb
           · rename_i hne; exact hne hb
         · rename_i hne; exact hne hb
       · rename_i hne; exact hne hb

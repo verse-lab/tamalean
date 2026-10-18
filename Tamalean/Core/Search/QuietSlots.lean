@@ -2586,10 +2586,14 @@ theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
   · split at h
     · split at h
       · split at h
-        · refine key _ (fun _ hr => ?_) h
-          rcases AttackerMoves.mem_supplyMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
-          · trivial
-          · exact ia_premiseMove
+        · split at h
+          · refine key _ (fun _ hr => ?_) h
+            obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
+            trivial
+          · refine key _ (fun _ hr => ?_) h
+            rcases AttackerMoves.mem_supplyMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
+            · trivial
+            · exact ia_premiseMove
         · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
       · exact key _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
     · exact key _ (fun _ hr => ia_of_mem_producerMoves (List.mem_filter.mp hr).1) h

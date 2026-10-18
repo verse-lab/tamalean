@@ -500,6 +500,16 @@ with the equations of the arguments. -/
   responder) (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 7, mv 8, mv 9]))).map List.length ==
   some 1
 
+/-! An attacker's step at `#0`, a `coerce` of `?100`, at which the leaf observes `KU(?9)`: no
+instance of the step logs it, so it is a goal of the reader.  The earlier tiers do not propose its
+origin there, since the attacker's rule can log the action; the search's last tier does
+(`actionMoves`). -/
+private def coerced : Ctx S :=
+  .observed (.KU (mv 9)) ⟨0⟩ :: matchedRuleBody (AttackerRules.coerce S) [] 100 ⟨0⟩
+
+#guard stepTags coerced == []
+#guard (actionMoves registry coerced).map reductionTag == ["solveAction"]
+
 end Tamalean.Test.Search.LeafMoves.Minimal
 
 /-! ## An equation whose sides differ once the definitions are substituted -/

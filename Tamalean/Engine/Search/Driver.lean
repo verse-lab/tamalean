@@ -116,6 +116,22 @@ def supplyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   (SolvedForm.unsuppliedGoals registry ctx ctx).filterMap (supplyMove refs ctx)
 
+/-- **The moves for the observed actions at a step that no instance of the step's class logs**,
+one for each such goal of the reader (`SolvedForm.actionGoals`) at a slot with a rule: its origin
+there (`solveAction`), whose cases equate it with an action of the slot's node.  The earlier tiers
+propose the origin of such an action (`stepActionMoves`), except where an attacker's rule at its
+slot could log it; the search's last tier proposes these moves last.  (A `KU` or a `K` at a slot
+without a rule gets its origin from `originMove?`, as Tamarin solves it, through the reachable
+`KU`.)  The reader reads no certificate for these goals but the instances of the context's
+nodes. -/
+def actionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let rc := readCtx ctx
+  (SolvedForm.actionGoals registry
+      (SolvedForm.View.of registry rc (({} : SolvedForm.Certificate Sig).withNodes ctx)) rc).filterMap
+    fun g => match g with
+      | .foreignAction A s => if hasRuleAt rc s then some (.solveAction s A) else none
+      | _ => none
+
 /-- **The moves the loop backstops deferred**, the search's last tier.  The search consults this
 tier only where no other tier offers a move.  The tier proposes, in this order, and returns the
 first group in which `accept` keeps a move:
@@ -127,12 +143,14 @@ first group in which `accept` keeps a move:
   `lastResortMoves` with `backstops := false`);
 * the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`, likewise);
 * the move for each occurrence that no step supplies, which the path's bookkeeping deferred
-  (`supplyMoves`).
+  (`supplyMoves`);
+* the origin of each action observed at a step that no instance of the step's class logs, at a
+  slot with a rule, which the earlier tiers did not propose (`actionMoves`).
 An earlier tier has already refused every move that these generators propose with the backstops,
-so a move that this tier accepts is one that a backstop or the bookkeeping deferred.  So no bound
-of the search withholds a move, and the bookkeeping withholds no move for a supply: past each
-bound, this tier takes the move, and a search that takes a move in another tier takes the move it
-took before.  Every such move costs fuel (`Memo.freeStep`; an instance costs fuel after the first
+so a move that this tier accepts is one that a backstop, the bookkeeping or an earlier tier's
+reading deferred.  So no bound of the search withholds a move, and no move for a supply or an
+observed action is withheld: past each bound, this tier takes the move, and a search that takes a
+move in another tier takes the move it took before.  Every such move costs fuel (`Memo.freeStep`; an instance costs fuel after the first
 `freeSaturation` saturation steps of its path), so a path that keeps taking these moves ends when
 its fuel does. -/
 def backstopMoves (registry : GRuleRegistry Sig)
@@ -154,8 +172,12 @@ def backstopMoves (registry : GRuleRegistry Sig)
           | [] =>
               match (rawAttackerMoves registry refs D ctx memo next (bounded := false)
                   (backstops := false)).filterMap accept with
-              -- the occurrences that no step supplies, which the bookkeeping deferred, last
-              | [] => (supplyMoves registry refs ctx).filterMap accept
+              | [] =>
+                  -- the occurrences that no step supplies, which the bookkeeping deferred, and
+                  -- the observed actions that the steps do not account for, last
+                  match (supplyMoves registry refs ctx).filterMap accept with
+                  | [] => (actionMoves registry ctx).filterMap accept
+                  | ms => ms
               | ms => ms
           | ms => ms
       | ms => ms
