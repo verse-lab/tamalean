@@ -20,10 +20,10 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
 * **a gate of the search** withholds the move for that condition: **a missing source** (an
   attacker fact no source refinement abstracts in this context and that is no premise of a
   node, which the search solves by the rules and by chains, or a fact whose last-resort schema
-  declines it: the fact, resolved, who consumes it, and which refinement declined), a chain that
-  waits at a message variable, or
-  **a bound** (the search's loop backstops that withhold a move: `protoChaseBound`,
-  `reuseChainBound`, `rawChaseBound`, `chainDepthBound`);
+  declines it: the fact, resolved, who consumes it, and which refinement declined), or a chain that
+  waits at a message variable.  No bound of the search withholds a move: past each bound, the
+  search takes the move in a later tier (`deferredMoves`, `backstopMoves`), and the goal table
+  reads the gates of the last tier;
 * **unverifiable** — the fact was solved by a source case that records no derivation, so no
   trace can be built from the leaf, and it is no attack;
 * **a move the search does not propose** — the checker accepts a move for the condition, and no
@@ -55,7 +55,8 @@ one per occurrence), a formula when it was opened.  The table says which gate wi
 move for a failing condition, and a report lists its other blocked goals.
 
 **The order in which leaves are tried for a trace** is the table's alone (`tableRank`): a leaf
-where no goal is open or blocked first, then a missing source, a bound, and the fuel last.
+where no goal is open or blocked first, then a missing source, a move the checker refuses, and
+the fuel last.
 `certify` builds a trace from every leaf in that order, whatever the check says of it, and takes
 the first on which the Boolean the kernel then evaluates is true (`Wanted.accepts`).
 
@@ -76,7 +77,8 @@ as it is: two instances whose parameters are equal, or equal modulo the theory, 
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a source case without a derivation, a chain that
-waits at a variable, a bound or a move the search does not propose, and the fuel last.  Everything here is untrusted and display only: it decides no move, so the search's
+waits at a variable, a move the checker refuses or the search does not propose, and the fuel
+last.  Everything here is untrusted and display only: it decides no move, so the search's
 choices, and the plans it emits, are what they were.
 -/
 
@@ -114,8 +116,6 @@ inductive Blocked (Sig : GProtocolSignature) where
   abstracts, or a fact whose last-resort schema declines it; `declined` names the refinement
   that matches it and declines. -/
   | noSource (F : GFactPattern Sig) (declined : List String)
-  /-- A loop backstop: `count` against the bound `which`. -/
-  | bound (which : SearchBound) (count : Nat)
   /-- The checker refuses the move the search proposes. -/
   | notAccepted (r : Reduction Sig)
   /-- The fact was solved by the source case `caseDesc` of `source`, which records no
@@ -152,9 +152,11 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   | notProposed (r : Reduction Sig)
   /-- The fuel ran out; `next` is the move the search would take. -/
   | fuel (next : Option (Reduction Sig))
-  /-- The search did not explore the case: below an attacker move by the rules or a chain it
-  leaves at most `rawLeafBound` open leaves; `next` is the move it would take. -/
-  | unexplored (next : Option (Reduction Sig))
+  /-- The search did not explore the case further.  Below an attacker move by the rules or a chain,
+  the search leaves `rawLeafBound` open leaves.  Past that budget, `certify`'s search explores a
+  case by the steps that cost no fuel only (`free` is true), and `refute`'s outline leaves the case
+  open (`free` is false).  `next` is the move the search would take. -/
+  | unexplored (next : Option (Reduction Sig)) (free : Bool)
   /-- A leaf of a step tactic, whose path is not recorded, so that the solved check has no
   certificate for its steps, and at which no goal of the table is open or blocked. -/
   | unchecked
@@ -163,22 +165,22 @@ inductive DeadEnd (Sig : GProtocolSignature) where
   | unreplayed (why : String)
 
 /-- Ranking of what blocks a goal: a missing source first, then a source case without a
-derivation, a chain that waits at a variable, then the bounds. -/
+derivation, a chain that waits at a variable, then a move the checker refuses. -/
 def Blocked.priority : Blocked Sig → Nat
   | .noSource .. => 4
   | .inexact .. => 3
   | .openChain .. => 2
-  | .bound .. | .notAccepted .. => 1
+  | .notAccepted .. => 1
 
 /-- Ranking of dead ends: a solved leaf > a leaf the search is stuck at (or, for a step tactic's
 leaf, nothing left to do) > a missing source > a source case without a derivation > a chain
-from a variable > a bound, or a move the search does not propose > the fuel. -/
+from a variable > a move the checker refuses, or one the search does not propose > the fuel. -/
 def DeadEnd.priority : DeadEnd Sig → Nat
   | .solved => 6
   | .stuck | .unchecked | .unreplayed _ => 5
   | .withheld _ b => b.priority
   | .notProposed _ => 1
-  | .fuel _ | .unexplored _ => 0
+  | .fuel _ | .unexplored _ _ => 0
 
 /-- The first element of `xs` whose rank is highest. -/
 def firstBest (rank : α → Nat) : List α → Option α
@@ -251,32 +253,28 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
-    -- the gates of the search's last tier (`bounded := false`): a chase that `chaseBound` or
-    -- `lastResortBound` deferred is proposed there, as any other
-    let gate := match premiseGate registry refs D ctx memo F next (bounded := false) with
+    -- the gates of the search's last tier (`bounded := false`, `backstops := false`): the last
+    -- tier proposes a chase that a bound deferred, as it proposes any other
+    let gate := match premiseGate registry refs D ctx memo F next (bounded := false)
+        (backstops := false) with
       | .lastResort => lastResortGate registry refs D ctx memo worth F next (bounded := false)
+          (backstops := false)
       | g => g
     (GoalKey.premise F s,
       if !notSent memo (.producer F) then GoalStatus.solved else
       match gate with
       -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
-      -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` neither
-      -- answers `.deferred`)
+      -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` and
+      -- `backstops := false` neither answers `.deferred`)
       | .chase | .lastResort | .deferred => status (premiseMove refs ctx F s)
       | .chased => .solved
       -- split into its components' `KU` (`eagerSplitMoves`), as Tamarin's `insertAction` does
       | .split => .solved
-      | .bound which count => .blocked (.bound which count)
       | .trivial => .trivial
       | .noSource =>
           -- solved by the rules and by chains (`rawAttackerMove?`), if it is a goal
           match rawAttackerMove? registry refs D ctx F s with
-          | some r =>
-              match F with
-              | .KU _ =>
-                  if rawChaseBound ≤ memo.rawChases then .blocked (.bound .raw memo.rawChases)
-                  else status r
-              | _ => status r
+          | some r => status r
           | none =>
             match F with
             | .KU t => if trivialKU t then .trivial
@@ -287,12 +285,10 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
     | .kuLog t s => .log true t s
     | .inLog t s => .log false t s
     | _ => .formula .tt
-  let saturation := match saturationStep? registry ctx memo next with
+  -- the instances that the search's last tier proposes: past `reuseChainBound` too
+  let saturation := match saturationStep? registry ctx memo next (chainBound := false) with
     | some r => [(satKey r, status r)]
-    | none =>
-        match saturationMove? registry ctx memo.unbooked (chainBound := false) (next := next) with
-        | some r => [(satKey r, GoalStatus.blocked (.bound .reuseChain memo.chainCount))]
-        | none => []
+    | none => []
   let equations := (equationMoves registry ctx ++ splitAtomsMoves registry ctx
       ++ splitEqMoves registry ctx ++ variantEquationMoves registry ctx memo).filterMap fun r =>
     let key : Option (GoalKey Sig) := match r with
@@ -311,18 +307,14 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
         else match chainWaitsAt? registry ctx s k with
           | some x => .blocked (.openChain x)
           | none =>
-              -- counted on the context itself, as `chainMoves` counts: the kind of a step is
-              -- its node's rule
-              if chainDepthBound ≤ chainDepth registry ctx t l then
-                .blocked (.bound .chainDepth (chainDepth registry ctx t l))
-              else
-                -- the receiving node's output first, as `chainMoves` proposes it
-                match (chainMoves registry ctx).find? fun r => match r with
-                  | .chainStep s' k' t' l' => s' == s && k' == k && t' == t && l' == l
-                  | .solvePremise s' _ => s' == s
-                  | _ => false with
-                | some r => status r
-                | none => .solved)
+              -- the receiving node's output first, as `chainMoves` proposes it, and the next step
+              -- past `chainDepthBound` too, as the search's last tier does
+              match (chainMoves registry ctx (backstops := false)).find? fun r => match r with
+                | .chainStep s' k' t' l' => s' == s && k' == k && t' == t && l' == l
+                | .solvePremise s' _ => s' == s
+                | _ => false with
+              | some r => status r
+              | none => .solved)
     | _ => none
   chains ++ formulas ++ actions ++ premises ++ saturation ++ equations
 
@@ -461,7 +453,7 @@ def leafDeadEnd (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
         else none
       match move with
       | some (r, _) =>
-          { deadEnd := if l.unexplored then .unexplored (some r) else .fuel (some r),
+          { deadEnd := if l.unexplored then .unexplored (some r) l.fuelOut else .fuel (some r),
             unsolved := some f }
       | none =>
           let goals := openGoals registry refs D l.ctx l.memo l.next
@@ -637,32 +629,6 @@ def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : 
       | [] => none
       | x :: xs => some (s!"needed before {x}" ++ feeds xs)
 
-/-- The value of a bound. -/
-def SearchBound.value : SearchBound → Nat
-  | .protoChase => protoChaseBound
-  | .reuseChain => reuseChainBound
-  | .raw => rawChaseBound
-  | .chainDepth => chainDepthBound
-
-/-- The headline of a bound that withholds the goal `g` when `count` things of the kind it
-bounds were done on the path. -/
-def boundText (g : String) : SearchBound → Nat → String
-  | .reuseChain, count =>
-      s!"the lemma-chaining bound withholds {g}: this path already took \
-{plural count "instance" "instances"} matched on what earlier instances added \
-(reuseChainBound = {reuseChainBound})"
-  | .chainDepth, count =>
-      s!"the chain-depth bound withholds {g}: the chains toward its end took \
-{plural count "step" "steps"} of the theory's deconstruction rules \
-(chainDepthBound = {chainDepthBound})"
-  | .raw, count =>
-      s!"the raw-chase bound withholds {g}: this path already chased \
-{plural count "attacker fact" "attacker facts"} no source abstracts by the rules \
-(rawChaseBound = {rawChaseBound})"
-  | b, count =>
-      s!"the chase bound withholds {g}: facts of its shape were chased \
-{plural count "time" "times"} on this path already ({b.name} = {b.value})"
-
 /-- The fresh values of `ctx` consumed at more than one step that the context does not
 identify (`pendingFresh`, the collisions the search takes before any other move), with the slots
 of the steps.  At a leaf where no move is accepted these are the collisions the checker does not
@@ -679,7 +645,6 @@ def GoalStatus.render : GoalStatus Sig → String
   | .trivial => "trivial"
   | .open _ => "open"
   | .blocked (.noSource ..) => "no source"
-  | .blocked (.bound which _) => s!"{which.name} reached"
   | .blocked (.notAccepted _) => "its move is not accepted"
   | .blocked (.inexact ..) => "source case without a derivation"
   | .blocked (.openChain _) => "chain from a variable"
@@ -773,8 +738,8 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
 def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option String
   | .normalForm (.kdOfVariable ..) => some "a known gap: no closer for a deconstruction chain \
       from a message variable (it waits for chain goals)"
-  | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: its depth \
-      is at the bound, or the checker refuses the step"
+  | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: the checker \
+      refuses the step"
   | .normalForm (.unmerged _) =>
       if D.kuUnique then none
       else some "the criteria do not merge two loggings of one `KU`, and the trace's \
@@ -943,11 +908,6 @@ schema's refinement")
         [s!"{why}, and {refused}",
          "add a `SourceRefinement` for it and pass it via `using` (or extend the context so a \
 refinement's guard fires)"] ++ notSolved)
-  | .withheld g (.bound which count) =>
-      (boundText (g.render pr) which count,
-        (match g with
-        | .premise F s => (consumerText pr ctx F s).toList
-        | _ => []) ++ notSolved)
   | .withheld g (.notAccepted r) =>
       (s!"the checker does not accept the search's move for {g.render pr}: \
 {moveText pr pr ctx r}", notSolved)
@@ -957,11 +917,16 @@ records no derivation", ["no trace can be built from this leaf, and it is no att
   | .withheld g (.openChain x) =>
       (s!"{g.render pr} waits at the message variable ?{x.val}: a chain from a variable is \
 unfolded once the variable has a value, as in Tamarin", notSolved)
-  | .unexplored next =>
+  | .unexplored next free =>
       let move := match next with
         | some r => s!"; the search's next move there: {moveText pr pr ctx r}"
         | none => ""
-      (s!"not explored: below an attacker move by the rules or a chain the search leaves at most \
+      if free then
+        (s!"not explored further: below an attacker move by the rules or a chain the search had \
+found {rawLeafBound} open leaves, past which it explores a case by the steps that cost no fuel \
+only{move}", ["continue by hand"] ++ notSolved)
+      else
+        (s!"not explored: below an attacker move by the rules or a chain the search leaves at most \
 {rawLeafBound} open leaves, and had found as many{move}", ["continue by hand"] ++ notSolved)
   | .fuel next =>
       let bound := match fuel with
@@ -1281,7 +1246,7 @@ def leafTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
 
 /-- The open leaves in the order in which a trace is built from them: by the rank their goal
 tables give them (`tableRank`), highest first: no goal open or blocked, then a missing source, a
-bound, and the fuel last.  The solved check is not asked: a trace is tried from every leaf, and
+move the checker refuses, and the fuel last.  The solved check is not asked: a trace is tried from every leaf, and
 the witness check decides.  Every leaf is among them: a rank is at most 5 (`tableRank_le`). -/
 def leavesByPriority (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (leaves : List (OpenLeaf Sig)) : List (OpenLeaf Sig) :=

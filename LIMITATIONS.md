@@ -353,8 +353,10 @@ modulo AC; `MatchModulo.lean`), and the checker re-checks every instance the
 search proposes. Like Tamarin's matching on normal forms, the matcher never
 binds a variable to a unit and never undoes a cancellation. Unlike Maude, it
 gives up (proposes no instance) on an AC pattern that repeats an unbound
-variable (`x * x`), and on one whose `k` unbound variables would share the
-subject's `r` remaining elements in more than `dealCap` ways (`k ^ r`). It
+variable (`x * x`). It also gives up on an AC pattern whose `k` unbound
+variables would share the subject's `r` remaining elements in more than
+`dealCap` ways (`k ^ r`), except in the search's last tier (`backstopMoves`),
+which the search consults only where no other tier offers a move. It
 matches a commutative but non-associative symbol positionally. Each of these
 only costs an instance the search does not take, never soundness.
 
@@ -1363,7 +1365,10 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   `runningImpliesFresh` of `minimal.spthy` (72 nodes, 22 with the derived sources) and the
   corollary of nonce secrecy without it (`Test/Reuse/Lemmas.lean`).
 
-Backstops of the search for these moves, each reported when it withholds a move:
+Backstops of the search for these moves. None of them withholds a move: past each backstop, the
+search defers the move to its last tier (`Search.backstopMoves`), which it consults only where no
+other tier offers a move. So a search that takes a move in another tier takes the move it took
+before, and the fuel ends a path that keeps taking such moves:
 
 - `rawChaseBound` (3): `KU` facts chased by the rules on one path;
 - `chainDepthBound` (3): steps of a theory's deconstruction rules, of the chains toward one
@@ -1399,17 +1404,24 @@ Backstops of the search for these moves, each reported when it withholds a move:
   The bound counts the steps of the theory's deconstruction rules only (`Search.chainDepth`):
   a projection, or another step of a destructor rule, concludes a proper part of the term it
   reads and ends by itself, so a chain into `<a, <b, 'g'^~x>>`, two `kd_snd` and one
-  `d_exp_0`, counts one step. It stays at 3, and it is what stops a chain whose start has a
-  message variable as its base, such as `?X^~y`: there `d_inv_0` and `d_exp_0` can alternate,
-  since the tests on patterns cannot tell what `?X` is. For xor the criterion is not proved,
-  and the bound is what stops a chain through `d_xor`;
-- `rawLeafBound` (8): open leaves below the first such move of a path; later cases are not
-  explored (`goGreedyBudget`), and the step tactics leave them open, unexplored. Without it a
-  failing search grew with the fuel like a power of two: LAK06's reader agreement, whose xor
-  source declines the attacker's knowledge of a hash, had 146 open leaves at fuel 10 and 322 at
-  fuel 14 (search alone, 9 s and 50 s), and the default fuel did not end within the hour; with
-  it, 8 leaves in 2 s. A search that succeeds has no open leaf, so the budget changes no plan,
-  and an attack found below such a move is found among those leaves only.
+  `d_exp_0`, counts one step. The bound stays at 3. Past it, the search takes the next step of
+  two kinds of chains only in its last tier, and the fuel ends such a chain:
+  - a chain whose start has a message variable as its base, such as `?X^~y`, where `d_inv_0` and
+    `d_exp_0` can alternate, since the tests on patterns cannot tell what `?X` is;
+  - a chain through `d_xor`, for which the criterion is not proved;
+- `rawLeafBound` (8): open leaves below the first such move of a path. Past this budget,
+  `certify`'s search explores each later case by the steps that cost no fuel only
+  (`goGreedyBudget`). The search drops no case. Each later case ends in one of three ways: the
+  search closes it; it reaches a leaf with no move; or it reaches a leaf whose move costs fuel,
+  where the search fails, out of fuel, and reports the leaf as not explored further. `refute`
+  leaves such a case open, unexplored. Without the budget a failing search grew with the fuel
+  like a power of two: LAK06's reader agreement, whose xor source declines the attacker's
+  knowledge of a hash, had 146 open leaves at fuel 10 and 322 at fuel 14 (search alone, 9 s and
+  50 s), and the search at the default fuel did not end within the hour; with the budget, the
+  search leaves 33 leaves in 2 s. A search that succeeds has no open leaf, so the budget changes
+  no plan. This is the one bound that does not defer its moves to the end: deferring the later
+  cases' steps that cost fuel until after the rest of the search, with the fuel as the only
+  limit, means exploring every case, as without the budget.
 
 The pinned reports of failing searches over raw sources changed with this
 (`Test/Search/DeadEnds.lean`, `Test/Search/DeadEndsXor.lean`, `Test/Spthy/MinimalSpthy.lean`).
@@ -1914,16 +1926,18 @@ Limitations:
   fails, and what the search has for that condition: the fuel ran out (with the
   move the search would take next); a gate of the search withholds the move,
   which is a missing source (the fact, resolved through the leaf's definitions,
-  the step that consumes it, and the refinement that declined it) or a bound
-  (`protoChaseBound`, `reuseChainBound`, `rawChaseBound`, `chainDepthBound`; past
-  `chaseBound` and `lastResortBound` a chase is not withheld but deferred, to where
-  the search has no other move, so that such a path ends at the fuel); the
-  fact was solved by a source case that records no derivation, and the leaf is
-  unverifiable; the checker accepts a move that the search does not propose
-  there; or the checker accepts no move, and the search is *stuck*, which the
-  report says in that word, with the reason where it is a gap listed below or
-  the leaf is outside the scope the check is designed for. The report also
-  lists the headlines of the other leaves that fail. Which reductions answer
+  the step that consumes it, and the refinement that declined it) or a chain
+  that waits at a message variable; the fact was solved by a source case that
+  records no derivation, and the leaf is unverifiable; the checker accepts a
+  move that the search does not propose there; or the checker accepts no move,
+  and the search is *stuck*, which the report says in that word, with the
+  reason where it is a gap listed below or the leaf is outside the scope the
+  check is designed for. No bound withholds a move: past `chaseBound` and
+  `lastResortBound` the search defers a chase, and past `protoChaseBound`,
+  `reuseChainBound`, `rawChaseBound` and `chainDepthBound` it defers the move
+  to its last tier, which it consults only where it has no other move, so that
+  the fuel ends such a path. The report also lists the headlines of the other
+  leaves that fail. Which reductions answer
   a failing condition is a table for the reports alone: nothing is proved about
   it;
 - **the solved check.** A leaf is solved when it passes
@@ -2340,8 +2354,9 @@ Limitations:
     neither the open comparison nor a split on fresh names settles, nor the
     moves of §1.2 (the variants of the symbol, a solution in a group): under
     xor, an equation between sums with no variable among the summands;
-- the bounds are constants of the search: a dead end at a bound is continued by
-  hand (`steps?`, the step tactics);
+- the bounds are constants of the search, and none of them withholds a move:
+  past each bound, the search defers the move to a later tier, and the fuel
+  ends a path that keeps taking such moves;
 - an exists-trace lemma (`Sat`), and the negation of an all-traces lemma
   (`¬ Holds`), are proved by a witness trace, which the kernel checks: the
   replay of its steps, the uniqueness of its fresh names, and the formula on its
@@ -2425,7 +2440,11 @@ lemma is false over the traces they keep whatever its formula
 states that the search `certify` runs is never stuck
 (`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
 leaf at least, and at each it has a move that costs fuel, or the leaf gives
-an attack. The search is a total function, structural on its fuel and on its
+an attack. No bound of the search withholds a move (§3.2): past each bound,
+the search defers the move to a later tier (`deferredMoves`,
+`backstopMoves`), and it explores every case of a step, past the leaf budget
+with no fuel (`goGreedyCases_length`). So each gap below is a leaf at which
+the search has no move at all. The search is a total function, structural on its fuel and on its
 run of steps that cost none (at most `freeRunBound` in a row), and the leaves
 it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in
 `Tamalean/Core/Search/Driver.lean`, proved); with more fuel it gives the
@@ -2718,9 +2737,9 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `foreignAction` | a move for an action that the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could have the action, a `KU` or a `K` at a slot without a rule, a `KU` or a `K` at a class without a step); every other action is proved to have a move, its origin, by the rules or by the source table |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`), so a condition of the scope that the seed's formulas are closed is needed, with an invariant of the search's paths that every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
-| `unexplained` | a move where the search withholds every move for a `KU`: `rawChaseBound`; a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have); a source case of equations alone (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained) |
-| `openChainAt` | a move where the search withholds the chain's next step: `chainDepthBound`, or the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
-| `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: `reuseChainBound`, or a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
+| `unexplained` | a move where the search withholds every move for a `KU`: a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have); a source case of equations alone (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved, past `rawChaseBound` in the search's last tier; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained) |
+| `openChainAt` | a move where the search withholds the chain's next step: the first nodes at the chain's slots do not carry `KD` there (elsewhere the move is proved: the receiving step's `Out` premise, then the next step, past `chainDepthBound` in the search's last tier; the search reads a chain as waiting where the check reads it as settled, at the step of the class of its start, `chainWaitsAt?_eq_none`) |
+| `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`, and past `reuseChainBound`, in the search's last tier, `acceptedMoves_ne_nil_of_backstopInstance`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): the `KD` only in a state, or concluded by a step whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`) |
 | `blocked` | a move where the construction is blocked, or gives a class of the leaf's slots no time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it) |
 
@@ -2739,9 +2758,11 @@ the kernel take. `certifyData` only produces data: nothing is assumed of
 tactic's rebuilding of the data as literal terms is not verified either: a
 wrong term is one the kernel refuses, never a theorem.
 Below an attacker move by the rules or a chain, the search explores a
-step's cases while their open leaves stay within `rawLeafBound`; so with
-more fuel a search that ran out of fuel may explore fewer of them, and the
-leaves it fails with do not grow monotonically with the fuel. Under a
+step's cases with fuel while their open leaves stay within `rawLeafBound`. It
+explores the later cases by the steps that cost no fuel only, and it fails, out
+of fuel, where a later case needs a step that costs fuel. So with more fuel a
+search that ran out of fuel may explore fewer cases with fuel, and the leaves it
+fails with do not grow monotonically with the fuel. Under a
 ground equation, multiset union, xor or Diffie-Hellman the gaps differ (the
 module's documentation), and nothing is stated yet.
 

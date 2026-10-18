@@ -48,10 +48,11 @@ atom valuation compares the instantiated guard with the observation modulo the t
 the search does not take.  Like Tamarin's matching modulo AC on normal forms, it is not
 complete modulo the whole theory: a variable is never bound to a unit (`x ⊕ y` does not match a
 single atom with `y = zero`), and a cancellation is never undone (`x ⊕ a` does not match `b`
-with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in two cases: an AC
-pattern that repeats an unbound variable (`x * x`), and an AC pattern whose `k` unbound
-variables would share the subject's remaining `r` elements in more than `dealCap` ways
-(`k ^ r`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
+with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in two cases:
+* an AC pattern that repeats an unbound variable (`x * x`);
+* an AC pattern whose `k` unbound variables would share the subject's remaining `r` elements in
+  more than `dealCap` ways (`k ^ r`), where the matcher is `capped`.  It is capped everywhere but
+  in the search's last tier (`backstopMoves`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
 too long or too deep to be matched.
 -/
 
@@ -147,8 +148,8 @@ def deals {α : Type} (k : Nat) (l : List α) : List (List (List α)) :=
   (l.foldr (fun a hands => hands.flatMap fun h => (List.range k).map fun j => h.modify j (a :: ·))
     [List.replicate k []]).filter (·.all (!·.isEmpty))
 
-/-- The largest number of ways to deal an AC subject's remaining elements that the matcher
-tries. -/
+/-- The largest number of ways to deal an AC subject's remaining elements that a capped matcher
+tries.  The search's last tier (`backstopMoves`) matches without the cap. -/
 def dealCap : Nat := 64
 
 /-- Match the pattern elements `rs` against distinct elements of `ss`, with `m`; each result
@@ -164,11 +165,13 @@ def matchDistinct (m : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig �
 /-- Match the elements `ps` of an AC pattern with head `f` against the elements `ss` of the
 subject: each element that is not an unbound variable of `vars` against a distinct subject
 element (`m`); then each variable bound meanwhile takes its value's elements, and the unbound
-ones share the rest, each taking at least one. -/
+ones share the rest, each taking at least one.  Where `capped` is true, the function tries at most
+`dealCap` ways to share them. -/
 def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPattern → Bool)
     (f : Sig.FunSym)
     (m : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → List (Bindings Sig))
-    (ps ss : List Sig.GTermPattern) (σ : Bindings Sig) : List (Bindings Sig) :=
+    (ps ss : List Sig.GTermPattern) (σ : Bindings Sig) (capped : Bool := true) :
+    List (Bindings Sig) :=
   let isVar : Sig.GTermPattern → Option TermMetaId := fun p => match p with
     | .metaVar v => if vars.contains v then some v else none
     | _ => none
@@ -182,7 +185,7 @@ def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPatt
     | some rest =>
         if open_.eraseDups.length != open_.length then []
         else if open_.isEmpty then (if rest.isEmpty then [σ'] else [])
-        else if dealCap < open_.length ^ rest.length then []
+        else if capped && decide (dealCap < open_.length ^ rest.length) then []
         else (deals open_.length rest).map fun hands =>
           (open_.zip hands).foldl (fun σ (v, h) => (v, acSpine f h) :: σ) σ'
 
@@ -190,9 +193,10 @@ def matchElems (vars : List TermMetaId) (eq : Sig.GTermPattern → Sig.GTermPatt
 variables `vars` of the pattern, congruently at every symbol but those of `acs`, where the
 elements are matched as a multiset (`matchElems`).  Every other metavariable of the pattern
 is a constant, and so is every metavariable of the subject; `eq` compares a variable's value
-with a second occurrence.  `fuel` bounds the depth; the size of the pattern suffices. -/
+with a second occurrence.  `fuel` bounds the depth; the size of the pattern suffices.  The flag
+`capped` is passed to `matchElems`. -/
 def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
-    (eq : Sig.GTermPattern → Sig.GTermPattern → Bool) :
+    (eq : Sig.GTermPattern → Sig.GTermPattern → Bool) (capped : Bool := true) :
     Nat → Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → List (Bindings Sig)
   | 0, _, _, _ => []
   | _ + 1, .metaVar v, s, σ =>
@@ -205,22 +209,26 @@ def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
   | fuel + 1, .func f ps, .func g ss, σ =>
       if f ≠ g then []
       else if acs.contains f then
-        matchElems vars eq f (matchModAC acs vars eq fuel) (acElems f (.func f ps))
-          (acElems f (.func g ss)) σ
+        matchElems vars eq f (matchModAC acs vars eq capped fuel) (acElems f (.func f ps))
+          (acElems f (.func g ss)) σ capped
       else if ps.length ≠ ss.length then []
-      else (ps.zip ss).foldl (fun σs (p, s) => σs.flatMap (matchModAC acs vars eq fuel p s)) [σ]
+      else (ps.zip ss).foldl
+        (fun σs (p, s) => σs.flatMap (matchModAC acs vars eq capped fuel p s)) [σ]
   | _ + 1, _, _, _ => []
 
 /-- **A guard matched modulo the theory.**  The matchers extending `σ` of the guard `G`, whose
 variables are `xs`, against an observation in normal form `An` (definitions substituted,
 normalized): the bindings so far are applied to the guard, the definitions `defs` substituted
 (`n` rounds), the result normalized, and its unbound variables matched modulo AC.  Two
-occurrences of a variable are compared modulo the theory (`openEq`). -/
+occurrences of a variable are compared modulo the theory (`openEq`).  The flag `capped` is passed
+to `matchElems`. -/
 def matchActModE (T : GTheory Sig) (acs : List Sig.FunSym)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (xs : List TermMetaId)
-    (G An : GActionPattern Sig) (σ : Bindings Sig) : List (Bindings Sig) :=
+    (G An : GActionPattern Sig) (σ : Bindings Sig) (capped : Bool := true) :
+    List (Bindings Sig) :=
   let vars := xs.filter fun x => (σ.lookup x).isNone
-  let m := fun p => matchModAC acs vars (fun p q => decide (p = q) || openEq T p q) (patSize p) p
+  let m := fun p =>
+    matchModAC acs vars (fun p q => decide (p = q) || openEq T p q) capped (patSize p) p
   match normActPat T (resolveAct defs n (G.subst σ.toSubst)), An with
   | .Fresh p, .Fresh s | .K p, .K s | .KU p, .KU s => m p s σ
   | .ProtoAction a ps, .ProtoAction b ss =>

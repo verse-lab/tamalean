@@ -320,7 +320,8 @@ earlier instance included, as Tamarin's `S_∀` does, whether or not a lemma is 
 is, and its guard matches nothing).  It matches `inner` against the second `Commit`, whose data
 equals the first only through the definition `?9 = ?2`; the first `Commit` would only give
 `#7 = #7`.  A path that has already taken `reuseChainBound` instances fed by earlier instances
-takes no further one at such a slot. -/
+takes a further one at such a slot only in its last tier, which it consults only where it accepts
+no other move. -/
 
 open Tamalean.Core.Refutation.Search in
 section

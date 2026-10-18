@@ -1147,15 +1147,24 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
 
 /-- Replay `refute`'s outline under `g`, returning the leaves it leaves open, each with the
 headline of its dead end: a closed subtree is discharged by its plan, a step is applied through
-`applyReductionCore`. -/
+`applyReductionCore`.  Where the plan of a closed subtree is not proved, the subtree stays open:
+the search judged a leaf of the plan closed, `omega` and `grind` do not close the leaf, and no
+reflected closer accepts it.  A case of a step that the search judges closed stays open in the
+same way. -/
 private partial def replayOutline (sc : SymCtx) (refsExpr : Expr) (g : MVarId) :
     Search.OutlineD → TacticM (List (MVarId × String))
   | .stuck why => return [(g, why)]
   | .closed d => g.withContext do
       let (sig, registry, dt, ctx) ← parseInteractiveGoal g
       let (htr, hfu) ← recoverTraceHyps
-      discard <| closeWithLeafPlan "refute" g sig registry dt ctx htr hfu refsExpr d
-      return []
+      let s ← saveState
+      try
+        discard <| closeWithLeafPlan "refute" g sig registry dt ctx htr hfu refsExpr d
+        return []
+      catch _ =>
+        s.restore
+        return [(g, "the search closes this subtree by a plan, and a leaf it judges closed is \
+          not proved: `omega` and `grind` do not close it, and no reflected closer accepts it")]
   | .step r cases => g.withContext do
       let (sig, registry, dt, ctx) ← parseInteractiveGoal g
       let (htr, hfu) ← recoverTraceHyps
@@ -2166,9 +2175,9 @@ syntax (name := closeSuffixStx) "close_suffix" (" using " term)? : tactic
 /-- `saturate [using refs]` — `close_suffix`. -/
 syntax (name := saturateStx) (priority := high) "saturate" (" using " term)? : tactic
 
-/-- `refute [using refs]` — run the search's greedy driver from this leaf, leaving the leaves it
-cannot close as goals. -/
-syntax (name := refuteStx) "refute" (" using " term)? : tactic
+/-- `refute [fuel] [using refs]` — run the search's greedy driver from this leaf, with the fuel
+`fuel` (26 by default), leaving the leaves it cannot close as goals. -/
+syntax (name := refuteStx) "refute" (ppSpace num)? (" using " term)? : tactic
 
 /-- `certify [fuel] [using refs] [with lemmas]` — prove a lemma: the search synthesizes a plan,
 compiled, over the traces the model's redundancy criteria keep, and the kernel checks it there,
@@ -2230,7 +2239,7 @@ elab_rules : tactic
   | `(tactic| collide $n:num $[using $refs]?) => collideCore n.getNat (rawOf refs)
   | `(tactic| close_suffix $[using $refs]?) => closeSuffixCore (rawOf refs)
   | `(tactic| saturate $[using $refs]?) => closeSuffixCore (rawOf refs)
-  | `(tactic| refute $[using $refs]?) => refuteCore (rawOf refs)
+  | `(tactic| refute $[$fuel]? $[using $refs]?) => refuteCore (rawOf refs) (fuelOf fuel)
   | `(tactic| certify $[$fuel]? $[using $refs]? $[with $ls]?) =>
       certifyCore (rawOf refs) (fuelOf fuel) (rawOf ls)
   | `(tactic| certify_leaf $[$fuel]? $[using $refs]? $[with $ls]?) =>

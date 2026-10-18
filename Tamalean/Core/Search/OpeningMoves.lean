@@ -213,8 +213,8 @@ theorem nrw_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       all_goals rfl) h
 
 theorem nrw_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {r : Reduction Sig}
-    (h : saturationMove? registry ctx memo chainBound next = some r) :
+    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
+    (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     r.rewritesCtx = false := by
   unfold saturationMove? at h
   dsimp only at h
@@ -228,10 +228,10 @@ theorem nrw_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   all_goals rfl
 
 theorem nrw_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
-    (h : saturationStep? registry ctx memo next = some r) : r.rewritesCtx = false := by
+    {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next chainBound = some r) : r.rewritesCtx = false := by
   unfold saturationStep? at h
-  cases h1 : saturationMove? registry ctx memo (next := next) with
+  cases h1 : saturationMove? registry ctx memo chainBound next chainBound with
   | some r' =>
       rw [h1] at h
       cases h
@@ -263,8 +263,8 @@ theorem nrw_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
   · rw [List.mem_singleton.mp h]; rfl
   · cases h
 
-theorem nrw_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ chainMoves registry ctx) : r.rewritesCtx = false := by
+theorem nrw_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
+    {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) : r.rewritesCtx = false := by
   unfold chainMoves at h
   exact nrw_of_mem_filterMap (fun _ _ h => by nrw_cases h) h
 
@@ -315,8 +315,8 @@ theorem nrw_premiseMove {registry : GRuleRegistry Sig} {refs : List (SourceRefin
 
 theorem nrw_of_mem_producerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry refs D ctx memo next bounded) :
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ producerMoves registry refs D ctx memo next bounded backstops) :
     r.rewritesCtx = false := by
   unfold producerMoves at h
   dsimp only at h
@@ -361,8 +361,8 @@ theorem nrw_of_mem_chaseMoves {registry : GRuleRegistry Sig}
 
 theorem nrw_of_mem_lastResortMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
-    (h : r ∈ lastResortMoves registry refs D ctx memo next bounded) :
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ lastResortMoves registry refs D ctx memo next bounded backstops) :
     r.rewritesCtx = false := by
   unfold lastResortMoves at h
   dsimp only at h
@@ -399,8 +399,8 @@ theorem nrw_of_mem_completionMoves {registry : GRuleRegistry Sig}
 
 theorem nrw_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
-    (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded) :
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
     r.rewritesCtx = false := by
   unfold rawAttackerMoves at h
   refine nrw_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
@@ -455,6 +455,35 @@ theorem nrw_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
                   | some r'' => cases h; exact hlog _ _ _ ht
       | _ => cases h; exact hraw _ _ _ hr
 
+theorem nrw_of_mem_backstopMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply}
+    {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
+    (ha : ∀ r m, accept r = some m → m.1 = r)
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
+    m.1.rewritesCtx = false := by
+  unfold backstopMoves at h
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.rewritesCtx = false) →
+      m ∈ rs.filterMap accept → m.1.rewritesCtx = false := by
+    intro rs hrs hm
+    obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
+    rw [ha r m hm]
+    exact hrs r hr
+  split at h
+  · rename_i m' hm'
+    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
+    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
+    rw [List.mem_singleton.mp h]
+    exact nrw_of_saturationStep? hr
+  split at h
+  · split at h
+    · split at h
+      · exact key _ (fun _ hr => nrw_of_mem_rawAttackerMoves hr) h
+      · exact key _ (fun _ hr => nrw_of_mem_lastResortMoves hr) h
+    · exact key _ (fun _ hr => nrw_of_mem_producerMoves (List.mem_filter.mp hr).1) h
+  · exact key _ (fun _ hr => nrw_of_mem_chainMoves hr) h
+
 theorem nrw_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
@@ -472,7 +501,9 @@ theorem nrw_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     exact hrs r hr
   split at h
   · split at h
-    · exact key _ (fun _ hr => nrw_of_mem_rawAttackerMoves hr) h
+    · split at h
+      · exact nrw_of_mem_backstopMoves ha h
+      · exact key _ (fun _ hr => nrw_of_mem_rawAttackerMoves hr) h
     · exact key _ (fun _ hr => nrw_of_mem_lastResortMoves hr) h
   · exact key _ (fun _ hr => nrw_of_mem_producerMoves (List.mem_filter.mp hr).1) h
 

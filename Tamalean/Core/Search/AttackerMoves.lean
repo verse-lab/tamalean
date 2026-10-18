@@ -17,9 +17,11 @@ term test it, the others supply no data of their own): so the two are one list
 tier before the chases offering one alone; so where it offers none, no tier offers one
 (`tiers_eq_nil`), and a move that a tier proposes and the search accepts
 (`FormulaMoves.searchAccept`: the checker's cases, pruned, with progress, or none left) is a move
-(`acceptedMoves_ne_nil_of_chase`, and for the last-resort chases, the moves for a leaf that is
-not yet a trace, the raw attacker moves and the deferred chases).  That the tiers before the
-chases propose such data, and the acceptance, are `FormulaMoves.lean`'s.
+(`acceptedMoves_ne_nil_of_chase`, and lemmas for the last-resort chases, the moves for a leaf that
+is not yet a trace, the raw attacker moves, the deferred chases, and the last tier, which takes the
+moves that the loop backstops deferred: `acceptedMoves_ne_nil_of_backstop`,
+`…_of_backstopInstance`).  `FormulaMoves.lean` proves that the tiers before the chases propose
+such data, and proves the acceptance.
 
 **A case progresses** when it adds a constraint at a slot from the supply on, which a supply that
 bounds the context is above (`progresses_of_fresh`): the chase of a fact by the rules adds the
@@ -29,8 +31,9 @@ provider's edge or a chain from a new step (`accept_producer`, `accept_producerA
 `accept_solvePremise`).
 
 **An open chain** (`acceptedMoves_ne_nil_of_openChainAt`) the search does not read as waiting:
-the solution of its receiving step's `Out` premise, or its next step; withheld at
-`chainDepthBound`, or where the checker refuses the step (`ChainWithheld`).  The search reads a
+the solution of its receiving step's `Out` premise, or its next step, which the last tier takes
+past `chainDepthBound`.  The search withholds the move only where the checker refuses the step
+(`ChainWithheld`).  The search reads a
 chain as waiting as the check reads it as settled (`chainWaitsAt?_eq_none`, in
 `ProgressMoves.lean`).
 
@@ -53,8 +56,9 @@ chased it, or where the search does not track it (`KDWithheld`).
 the `In` it is needed for, that the leaf places in a state, by its source refinement or its
 rules, its last-resort schema, or the rules where no refinement engages; or the origin of the
 `KU`, or of the `K`, it logs at a slot without a rule (`kuFact`, `solveAction`), where every rule
-that logs a `KU` concludes it; withheld at `rawChaseBound`, with a source table, and where the
-search reads the `KU` as trivial or concluded (`KUWithheld`, `FactWithheld`, `KUOriginWithheld`,
+that logs a `KU` concludes it.  Past `rawChaseBound`, the last tier takes the chase by the rules.
+The search withholds the moves where the model has a source table, and where the search reads the
+`KU` as trivial or concluded (`KUWithheld`, `FactWithheld`, `KUOriginWithheld`,
 `KOriginWithheld`).  The fact a logged `KU` comes from is taken where the leaf lacks it, as the
 check reads the leaf, not where the path took it once.  Nothing else is reported unexplained but
 a `KD` (`unexplained_KU_or_KD`).
@@ -181,8 +185,9 @@ theorem dco_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
   · rw [List.mem_singleton.mp h]; rfl
   · cases h
 
-theorem dco_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {r : Reduction Sig} (h : r ∈ chainMoves registry ctx) : r.dataConstructorOnly = true := by
+theorem dco_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
+    {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
+    r.dataConstructorOnly = true := by
   unfold chainMoves at h
   exact dco_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
@@ -246,8 +251,8 @@ theorem dco_premiseMove {registry : GRuleRegistry Sig} {refs : List (SourceRefin
 
 theorem dco_of_mem_producerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
-    (h : r ∈ producerMoves registry refs D ctx memo next bounded) :
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ producerMoves registry refs D ctx memo next bounded backstops) :
     r.dataConstructorOnly = true := by
   unfold producerMoves at h
   dsimp only at h
@@ -300,8 +305,8 @@ theorem dco_of_mem_chaseMoves {registry : GRuleRegistry Sig}
 
 theorem dco_of_mem_lastResortMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
-    (h : r ∈ lastResortMoves registry refs D ctx memo next bounded) :
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ lastResortMoves registry refs D ctx memo next bounded backstops) :
     r.dataConstructorOnly = true := by
   unfold lastResortMoves at h
   dsimp only at h
@@ -357,8 +362,8 @@ theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} (hv : registry.theory.va
 
 theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {r : Reduction Sig}
-    (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded) :
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
+    (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
     r.dataConstructorOnly = true := by
   unfold rawAttackerMoves at h
   refine dco_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
@@ -406,6 +411,35 @@ theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
                   | some r'' => cases h; exact hlog _ _ _ ht
       | _ => cases h; exact hraw _ _ _ hr
 
+theorem dco_of_mem_backstopMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply}
+    {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
+    (ha : ∀ r m, accept r = some m → m.1 = r)
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ backstopMoves registry refs D ctx memo next accept) :
+    m.1.dataConstructorOnly = true := by
+  unfold backstopMoves at h
+  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, r.dataConstructorOnly = true) →
+      m ∈ rs.filterMap accept → m.1.dataConstructorOnly = true := by
+    intro rs hrs hm
+    obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
+    rw [ha r m hm]
+    exact hrs r hr
+  split at h
+  · rename_i m' hm'
+    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
+    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
+    rw [List.mem_singleton.mp h]
+    exact dco_of_saturationStep? hr
+  split at h
+  · split at h
+    · split at h
+      · exact key _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
+      · exact key _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
+    · exact key _ (fun _ hr => dco_of_mem_producerMoves (List.mem_filter.mp hr).1) h
+  · exact key _ (fun _ hr => dco_of_mem_chainMoves hr) h
+
 theorem dco_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
@@ -423,7 +457,9 @@ theorem dco_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     exact hrs r hr
   split at h
   · split at h
-    · exact key _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
+    · split at h
+      · exact dco_of_mem_backstopMoves ha h
+      · exact key _ (fun _ hr => dco_of_mem_rawAttackerMoves hr) h
     · exact key _ (fun _ hr => dco_of_mem_lastResortMoves hr) h
   · exact key _ (fun _ hr => dco_of_mem_producerMoves (List.mem_filter.mp hr).1) h
 
@@ -678,12 +714,86 @@ theorem acceptedMoves_ne_nil_of_deferred {registry : GRuleRegistry Sig}
   · rename_i hp
     split at hd
     · rename_i hl
-      rcases hr with ⟨hr, hs⟩ | hr | hr
-      · exact filterMap_ne_nil (List.mem_filter.mpr ⟨hr, hs⟩) ha hp
-      · exact filterMap_ne_nil hr ha hl
-      · exact filterMap_ne_nil hr ha hd
+      split at hd
+      · rename_i hraw
+        rcases hr with ⟨hr, hs⟩ | hr | hr
+        · exact filterMap_ne_nil (List.mem_filter.mpr ⟨hr, hs⟩) ha hp
+        · exact filterMap_ne_nil hr ha hl
+        · exact filterMap_ne_nil hr ha hraw
+      · rename_i hne; exact hne hd
     · rename_i hne; exact hne hd
   · rename_i hne; exact hne hd
+
+/-- **Where `rankedMoves` offers no move, the last tier offers none**: the search consults the last
+tier (`backstopMoves`) where it accepts no deferred chase. -/
+theorem backstopMoves_eq_nil {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (h : rankedMoves registry refs D ctx memo next = []) :
+    backstopMoves registry refs D ctx memo next (searchAccept registry refs D next ctx) = [] := by
+  have hd := (tiers_eq_nil h).2.2.2.2
+  unfold deferredMoves at hd
+  split at hd
+  · split at hd
+    · split at hd
+      · exact hd
+      · rename_i hne; exact absurd hd hne
+    · rename_i hne; exact absurd hd hne
+  · rename_i hne; exact absurd hd hne
+
+/-- **An instance past `reuseChainBound` is a move**: where no earlier tier offers a move, the last
+tier takes the instance alone, and the checker accepts it. -/
+theorem acceptedMoves_ne_nil_of_backstopInstance {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (hs : saturationStep? registry ctx memo next (chainBound := false) = some r) :
+    acceptedMoves registry refs D ctx memo next ≠ [] := by
+  rw [acceptedMoves_eq_rankedMoves]
+  intro h
+  have hb := backstopMoves_eq_nil h
+  unfold backstopMoves at hb
+  split at hb
+  · cases hb
+  · rename_i hnone
+    have hc := FormulaMoves.checkReductionFrom_isSome_of_saturationStep? (refs := refs) hs
+    obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
+    simp [hs, prunedCases, hcs] at hnone
+
+/-- **A move that a loop backstop deferred and that the search accepts is a move.**  The move is one
+of these, all with `backstops := false`:
+* the next step of a chain past `chainDepthBound` (`chainMoves`);
+* the chase of a protocol state fact past `protoChaseBound` (`producerMoves`, `lastResortMoves`);
+* the chase of a `KU` by the rules past `rawChaseBound` (`rawAttackerMoves`). -/
+theorem acceptedMoves_ne_nil_of_backstop {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (hr : r ∈ chainMoves registry ctx (backstops := false) ∨
+      (r ∈ producerMoves registry refs D ctx memo next (bounded := false) (backstops := false) ∧
+        notSent memo r = true) ∨
+      r ∈ lastResortMoves registry refs D ctx memo next (bounded := false) (backstops := false) ∨
+      r ∈ rawAttackerMoves registry refs D ctx memo next (bounded := false) (backstops := false))
+    (ha : searchAccept registry refs D next ctx r = some m) :
+    acceptedMoves registry refs D ctx memo next ≠ [] := by
+  rw [acceptedMoves_eq_rankedMoves]
+  intro h
+  have hb := backstopMoves_eq_nil h
+  unfold backstopMoves at hb
+  split at hb
+  · cases hb
+  · split at hb
+    · rename_i hc
+      split at hb
+      · rename_i hp
+        split at hb
+        · rename_i hl
+          rcases hr with hr | ⟨hr, hs⟩ | hr | hr
+          · exact filterMap_ne_nil hr ha hc
+          · exact filterMap_ne_nil (List.mem_filter.mpr ⟨hr, hs⟩) ha hp
+          · exact filterMap_ne_nil hr ha hl
+          · exact filterMap_ne_nil hr ha hb
+        · rename_i hne; exact hne hb
+      · rename_i hne; exact hne hb
+    · rename_i hne; exact hne hb
 
 /-! ## Progress of a case -/
 
@@ -917,14 +1027,12 @@ def ChainAtKD (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : N
 
 /-- **The search withholds the next step of the chain** from conclusion `k` of `#s` to premise `l`
 of `#t`, which it does not read as waiting at a message variable: its receiving step's `Out`
-premise is solved, and the chains toward its end took `chainDepthBound` steps of deconstruction
-rules that are no destructor rules (`chainDepth`), or the checker refuses the step, the first
-nodes at its slots not carrying `KD` at its positions (`ChainAtKD`).  (A chain the search reads
-as waiting, `chainWaitsAt?`, the check reads as settled: `chainWaitsAt?_eq_none`.) -/
-def ChainWithheld (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
-    (t : TimeMetaId) (l : Nat) : Prop :=
-  chainOut? ctx s = none ∧
-    (chainDepthBound ≤ chainDepth registry ctx t l ∨ ¬ ChainAtKD ctx s k t l)
+premise is solved, and the checker refuses the step, the first nodes at its slots not carrying
+`KD` at its positions (`ChainAtKD`).  (The check reads a chain as settled where the search reads
+it as waiting, `chainWaitsAt?`: `chainWaitsAt?_eq_none`.  Past `chainDepthBound` the search defers
+the step to its last tier and does not withhold it.) -/
+def ChainWithheld (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) : Prop :=
+  chainOut? ctx s = none ∧ ¬ ChainAtKD ctx s k t l
 
 /-- A chain not unfolded is among the open chains. -/
 theorem mem_openChains {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
@@ -959,24 +1067,28 @@ theorem solvePremise_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Si
   refine List.mem_filterMap.mpr ⟨(s, k, t, l), hopen, ?_⟩
   change (if (chainOut? ctx s).isSome then some (Reduction.solvePremise s 0)
     else if (chainWaitsAt? registry ctx s k).isSome ||
-        chainDepthBound ≤ chainDepth registry ctx t l
+        (true && decide (chainDepthBound ≤ chainDepth registry ctx t l))
     then none else some (.chainStep s k t l)) = _
   simp [hout]
 
-/-- **An open chain the search does not read as waiting, below the depth bound, has its next
-step proposed**, once its receiving step's `Out` premise is solved. -/
+/-- **The search proposes the next step of an open chain that it does not read as waiting**, once
+an edge solves the chain's receiving step's `Out` premise: below the depth bound, and in the last
+tier (`backstops := false`) past it too. -/
 theorem chainStep_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} (hopen : (s, k, t, l) ∈ openChains ctx)
+    {backstops : Bool} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}
+    (hopen : (s, k, t, l) ∈ openChains ctx)
     (hout : chainOut? ctx s = none) (hw : (chainWaitsAt? registry ctx s k).isSome = false)
-    (hd : ¬ chainDepthBound ≤ chainDepth registry ctx t l) :
-    Reduction.chainStep s k t l ∈ chainMoves registry ctx := by
+    (hd : backstops = true → ¬ chainDepthBound ≤ chainDepth registry ctx t l) :
+    Reduction.chainStep s k t l ∈ chainMoves registry ctx backstops := by
   unfold chainMoves
   refine List.mem_filterMap.mpr ⟨(s, k, t, l), hopen, ?_⟩
   change (if (chainOut? ctx s).isSome then some (Reduction.solvePremise s 0)
     else if (chainWaitsAt? registry ctx s k).isSome ||
-        chainDepthBound ≤ chainDepth registry ctx t l
+        (backstops && decide (chainDepthBound ≤ chainDepth registry ctx t l))
     then none else some (.chainStep s k t l)) = _
-  simp [hout, hw, hd]
+  cases backstops
+  · simp [hout, hw]
+  · simp [hout, hw, hd rfl]
 
 /-- No edge ends at an open position. -/
 theorem edge_not_mem_of_openPosition {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
@@ -1080,7 +1192,8 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
 
 /-- **An open chain the search does not read as waiting has a move, unless the search withholds
 its next step** (`ChainWithheld`): the solution of its receiving step's `Out` premise, or its next
-step, among the chases (`chainMoves`), which the search accepts. -/
+step, among the chases (`chainMoves`), and the last tier takes the next step past
+`chainDepthBound` (`backstopMoves`).  The search accepts the move. -/
 theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
@@ -1088,7 +1201,7 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))))
     (hwait : chainWaitsAt? registry l.ctx s k = none)
-    (hw : ¬ ChainWithheld registry l.ctx s k t i) :
+    (hw : ¬ ChainWithheld l.ctx s k t i) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
   obtain ⟨hc, hns⟩ := chain_of_explainedFailure he
@@ -1105,12 +1218,16 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
       exact acceptedMoves_ne_nil_of_chase
         (mem_chaseMoves_of_mem_chainMoves (solvePremise_mem_chainMoves hopen (by simp [hout]))) hm
   | none =>
-      simp only [ChainWithheld, hout, true_and, not_or, not_not] at hw
-      obtain ⟨hdepth, hkd⟩ := hw
+      simp only [ChainWithheld, hout, true_and, not_not] at hw
       obtain ⟨m, hm⟩ := accept_chainStep (registry := registry) (refs := refs) (D := D)
-        (next := l.next) hraw hunf hkd
-      exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_chainMoves
-        (chainStep_mem_chainMoves hopen hout (by simp [hwait]) hdepth)) hm
+        (next := l.next) hraw hunf hw
+      by_cases hdepth : chainDepthBound ≤ chainDepth registry l.ctx t i
+      · -- past `chainDepthBound`: the last tier
+        exact acceptedMoves_ne_nil_of_backstop
+          (.inl (chainStep_mem_chainMoves (backstops := false) hopen hout (by simp [hwait])
+            (fun h => nomatch h))) hm
+      · exact acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_mem_chainMoves
+          (chainStep_mem_chainMoves hopen hout (by simp [hwait]) (fun _ => hdepth))) hm
 
 /-! ## The expansion of an expansion -/
 
@@ -2024,12 +2141,12 @@ the criteria do not split it: the raw attacker moves where no refinement engages
 last resort, or a chase. -/
 theorem premiseGate_KU_In {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {F : GFactPattern Sig} {next : Supply} {bounded : Bool}
+    {memo : Memo Sig} {F : GFactPattern Sig} {next : Supply} {bounded backstops : Bool}
     (hF : (∃ u, F = .KU u ∧ splitsKU registry D ctx u = false) ∨ ∃ u, F = .In u)
     (hc : memo.chased.contains F = false)
     (hb : bounded = true → memo.chased.countP (fun G => factSkeleton G == factSkeleton F) <
       chaseBound) :
-    premiseGate registry refs D ctx memo F next bounded =
+    premiseGate registry refs D ctx memo F next bounded backstops =
       if isAttackerFact F && !hasRefinement registry refs ctx F next then .noSource
       else if chasedLast refs F then .lastResort else .chase := by
   rw [← hasRefinement_readCtx (ctx := ctx)]
@@ -2077,33 +2194,37 @@ theorem eq_premiseMove_of_rawAttackerMove?_KU {registry : GRuleRegistry Sig}
     · cases h
     · cases h; rfl
 
-/-- **The search proposes the raw move of a tracked `KU` its gate leaves to the rules**, below
-`rawChaseBound`, without a source table, over a carrier without a table of variants (where no
-split comes first: `kuSplit?_eq_none`). -/
+/-- **The search proposes the raw move of a tracked `KU` that its gate leaves to the rules**,
+without a source table and over a carrier without a table of variants: below `rawChaseBound`, and
+in the last tier (`backstops := false`) past it too.  Over such a carrier no split comes before
+the chase (`kuSplit?_eq_none`). -/
 theorem mem_rawAttackerMoves_KU {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {bounded : Bool} {u : Sig.GTermPattern} {s : TimeMetaId}
-    {r : Reduction Sig} (hv : registry.theory.variants = [])
+    {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {u : Sig.GTermPattern}
+    {s : TimeMetaId} {r : Reduction Sig} (hv : registry.theory.variants = [])
     (hF : (GFactPattern.KU u, s) ∈ openPremises registry ctx)
-    (hbound : memo.rawChases < rawChaseBound) (htab : D.table = [])
-    (hg : premiseGate registry refs D ctx memo (.KU u) next bounded = .noSource)
+    (hbound : backstops = true → memo.rawChases < rawChaseBound) (htab : D.table = [])
+    (hg : premiseGate registry refs D ctx memo (.KU u) next bounded backstops = .noSource)
     (hr : rawAttackerMove? registry refs D ctx (.KU u) s = some r) :
-    r ∈ rawAttackerMoves registry refs D ctx memo next bounded := by
+    r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops := by
   unfold rawAttackerMoves
   refine List.mem_filterMap.mpr ⟨_, hF, ?_⟩
-  have hnb : decide (rawChaseBound ≤ memo.rawChases) = false := by simp; omega
-  simp only [hnb, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr,
-    kuSplit?_eq_none hv]
+  have hnb : (backstops && decide (rawChaseBound ≤ memo.rawChases)) = false := by
+    cases backstops
+    · rfl
+    · have := hbound rfl; simp; omega
+  simp only [hnb, Bool.false_eq_true, ↓reduceIte, hg, Bool.not_true, hr, kuSplit?_eq_none hv]
   simp [tableKuLog?, htab]
 
 /-- **The search withholds the chase of the fact `F`** (a `KU` or an `In`) at the leaf `l`: the
 path chased it already; the search does not track it (`openPremises`); the criteria split the
 `KU` (its arguments' `KU` are logged instead, `eagerSplitMoves`); a sending step that `inLog`
 added already sent the `In` (`notSent`); its schema is a last resort that no refinement engages
-for or that leaves it as trivial; no refinement engages for the `KU`, which the rules chase
-then, at most `rawChaseBound` times on a path and without a source table, and the search reads
-it as trivial or concluded at every occurrence it tracks (`rawAttackerMove?`: a message variable
-nothing constrains, a public name, an application the criteria split, a term a recorded
+for or that leaves it as trivial; no refinement engages for the `KU`, the model has no source
+table (so the rules chase the `KU`, and past `rawChaseBound` the last tier takes that chase), and
+the search reads the `KU` as trivial or concluded at every occurrence it tracks (`rawAttackerMove?`:
+a message
+variable nothing constrains, a public name, an application the criteria split, a term a recorded
 conclusion has); or the chase makes no progress (`SourcesAddSlots`). -/
 def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (l : OpenLeaf Sig) (F : GFactPattern Sig) : Prop :=
@@ -2114,7 +2235,7 @@ def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
     (chasedLast refs F = true ∧ (hasRefinement registry refs l.ctx F l.next = false ∨
       lastResortWorth registry (readCtx l.ctx) F = false)) ∨
     (∃ u, F = .KU u ∧ hasRefinement registry refs l.ctx F l.next = false ∧
-      (rawChaseBound ≤ l.memo.rawChases ∨ D.table ≠ [] ∨
+      (D.table ≠ [] ∨
         ∀ s', (F, s') ∈ openPremises registry l.ctx →
           rawAttackerMove? registry refs D l.ctx F s' = none)) ∨
     ¬ SourcesAddSlots registry refs l.next l.ctx F
@@ -2122,9 +2243,11 @@ def FactWithheld (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 /-- **A `KU` or an `In` the search does not withhold the chase of has a move** (`FactWithheld`),
 from a supply that bounds the leaf: its chase by its source refinement or its rules
 (`producerMoves`), by its last-resort schema (`lastResortMoves`), or, for a `KU` no refinement
-engages for, by the rules (`rawAttackerMoves`); past the bounds deferred.  Each is accepted with
-progress.  The carrier has no table of variants, as in the scope, so no split of the `KU` comes
-before its chase by the rules (`kuSplit?`). -/
+engages for, by the rules (`rawAttackerMoves`).  Past `chaseBound` and `lastResortBound` the
+tier of the deferred chases takes the chase (`deferredMoves`), and past `rawChaseBound` the last
+tier takes it (`backstopMoves`).  The search accepts each move with progress.  The carrier has no
+table of variants, as in the scope, so no split of the `KU` comes before its chase by the rules
+(`kuSplit?`). -/
 theorem acceptedMoves_ne_nil_of_fact {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {F : GFactPattern Sig} (hv : registry.theory.variants = [])
@@ -2182,22 +2305,31 @@ theorem acceptedMoves_ne_nil_of_fact {registry : GRuleRegistry Sig}
       have hnr : hasRefinement registry refs l.ctx F l.next = false := by
         simp only [Bool.and_eq_true, Bool.not_eq_true'] at hr; exact hr.2
       obtain ⟨u, rfl⟩ := hku
-      obtain ⟨hbound, htab, s'', hs'', hmv⟩ := hraw u rfl hnr
+      obtain ⟨htab, s'', hs'', hmv⟩ := hraw u rfl hnr
       obtain ⟨r, hrv⟩ := Option.ne_none_iff_exists'.mp hmv
       have hF'' := mem_factInState_of_openPremises hs''
       obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos hsrc hF''
       rw [← eq_premiseMove_of_rawAttackerMove?_KU hrv] at hm
-      by_cases hcount : l.memo.chased.countP
-          (fun G => factSkeleton G == factSkeleton (GFactPattern.KU u)) < chaseBound
-      · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next true = .noSource := by
-          rw [premiseGate_KU_In (.inl ⟨u, rfl, hsplit u rfl⟩) hc (fun _ => hcount), hr]; rfl
-        exact acceptedMoves_ne_nil_of_raw
-          (mem_rawAttackerMoves_KU hv hs'' (by omega) htab hg hrv) hm
-      · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next false = .noSource := by
-          rw [premiseGate_KU_In (bounded := false) (.inl ⟨u, rfl, hsplit u rfl⟩) hc
-            (fun h => nomatch h), hr]; rfl
-        exact acceptedMoves_ne_nil_of_deferred
-          (.inr (.inr (mem_rawAttackerMoves_KU hv hs'' (by omega) htab hg hrv))) hm
+      by_cases hraws : l.memo.rawChases < rawChaseBound
+      · by_cases hcount : l.memo.chased.countP
+            (fun G => factSkeleton G == factSkeleton (GFactPattern.KU u)) < chaseBound
+        · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next true = .noSource := by
+            rw [premiseGate_KU_In (.inl ⟨u, rfl, hsplit u rfl⟩) hc (fun _ => hcount), hr]; rfl
+          exact acceptedMoves_ne_nil_of_raw
+            (mem_rawAttackerMoves_KU hv hs'' (fun _ => hraws) htab hg hrv) hm
+        · have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next false = .noSource := by
+            rw [premiseGate_KU_In (bounded := false) (.inl ⟨u, rfl, hsplit u rfl⟩) hc
+              (fun h => nomatch h), hr]; rfl
+          exact acceptedMoves_ne_nil_of_deferred
+            (.inr (.inr (mem_rawAttackerMoves_KU hv hs'' (fun _ => hraws) htab hg hrv))) hm
+      · -- past `rawChaseBound`: the last tier
+        have hg : premiseGate registry refs D l.ctx l.memo (.KU u) l.next false false =
+            .noSource := by
+          rw [premiseGate_KU_In (bounded := false) (backstops := false)
+            (.inl ⟨u, rfl, hsplit u rfl⟩) hc (fun h => nomatch h), hr]; rfl
+        exact acceptedMoves_ne_nil_of_backstop
+          (.inr (.inr (.inr (mem_rawAttackerMoves_KU hv hs'' (fun h => nomatch h) htab hg
+            hrv)))) hm
   · -- a last-resort schema
     obtain ⟨hr0, hworth0⟩ := hlast hl
     have hworth : lastResortWorth registry (readCtx l.ctx) F = true := by simpa using hworth0
