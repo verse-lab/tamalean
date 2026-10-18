@@ -693,6 +693,50 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_equation' depends 
 #print axioms BuiltFromSolved.holdsB_equation
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.validTrace
+
+/--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.evalT_formulas' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.evalT_formulas
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.violates' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -747,6 +791,11 @@ example : ModelScope registry refs D where
   lastResort := by decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+
+/-- MinimalPSK's rules that log a `KU` or a `K` log nothing else, so a negated action at a class
+without a node holds on the built trace where the construction's names are faithful
+(`SolvedForm.SolvedBuilt.evalT_notAction_stepless`). -/
+example : Refutation.SolvedForm.attackerActionsAloneB registry = true := by decide +kernel
 
 /-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
 patterns. -/
@@ -941,7 +990,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (3, 3) -/
+/-- info: (5, 5) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 
