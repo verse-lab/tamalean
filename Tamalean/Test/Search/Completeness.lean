@@ -549,6 +549,20 @@ info: 'Tamalean.Core.Refutation.Search.OpenReachable.layoutOrder_edge' depends o
 #print axioms OpenReachable.layoutOrder_edge
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.constructPlaced_of_placedInOrder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.constructPlaced_of_placedInOrder
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_assembly' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_assembly
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.providers' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
