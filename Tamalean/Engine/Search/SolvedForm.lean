@@ -761,6 +761,19 @@ structure Explained (Sig : GProtocolSignature) where
   shape : Option DerivationShape
   ingredients : List (GFact Sig)
 
+/-- **The derivation the assembly uses for a case**: the one the case records, and else, where
+the case's one ingredient is the output of the queried message itself, the plain one: the
+attacker receives the output (`irecv`), which gives `KD` of the message, and for `KU` lifts it
+(`coerce`).  So a case that says "an honest role sent it" and records no derivation still gives
+a trace.  The assembly is untrusted, and the kernel checks the trace it builds; the solved check
+reads the case's own derivation only (`SolvedCheck.lean`). -/
+def plainShape (recorded : Option DerivationShape) (fact : GFact Sig)
+    (ingredients : List (GFact Sig)) : Option DerivationShape :=
+  recorded.orElse fun _ => match ingredients, fact with
+    | [.Out o], .KU t => if o == t then some (.extractLift []) else none
+    | [.Out o], .KD t => if o == t then some (.extract []) else none
+    | _, _ => none
+
 /-- What the assembly reads. -/
 structure Env (Sig : GProtocolSignature) where
   registry : GRuleRegistry Sig
@@ -1914,9 +1927,10 @@ def constructRead (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : 
   let env : Env Sig :=
     { registry, D
       explained := cert.explanations.map (fun e =>
-          { fact := e.fact.evalT T tv, slot := e.slot.val, source := e.case.description
-            shape := e.case.derivation
-            ingredients := e.case.ingredientFacts.map (·.evalT T tv) })
+          let fact := e.fact.evalT T tv
+          let ingredients := e.case.ingredientFacts.map (·.evalT T tv)
+          { fact, slot := e.slot.val, source := e.case.description
+            shape := plainShape e.case.derivation fact ingredients, ingredients })
         -- the recorded conclusions of a case, each by the part of its derivation that makes it
         ++ cert.explanations.flatMap fun e => e.steps.map fun (G, shape, slot) =>
           { fact := G.evalT T tv, slot := slot.val
