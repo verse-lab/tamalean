@@ -1,4 +1,5 @@
 import Tamalean.Engine.Tactics.RefutationTactic
+import Tamalean.Engine.Tactics.PhaseTimes
 
 /-!
 # Closing a leaf in Lean's context
@@ -78,6 +79,17 @@ def Cache.new : IO Cache := do
   return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
            facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], groupAttrs := ← IO.mkRef #[],
            groupFacts := ← IO.mkRef none, records := ← IO.mkRef {} }
+
+/-- The caches of the registries, across calls (`tamalean.leafCostCache`, leaf-cost study): every
+answer they hold is a closed term about the registry. -/
+initialize globalCaches : IO.Ref (Std.HashMap Expr Cache) ← IO.mkRef {}
+
+/-- The cache of the registry (and criteria) `key`, kept across calls. -/
+def Cache.forRegistry (key : Expr) : IO Cache := do
+  if let some c := (← globalCaches.get)[key]? then return c
+  let c ← Cache.new
+  globalCaches.modify (·.insert key c)
+  return c
 
 /-- `e = v`, with `v` the kernel's value of the Boolean `e`, proved by `rfl`: the kernel checks
 the evaluation again when it checks the proof.  `none` if `e` evaluates to no literal. -/
@@ -545,95 +557,105 @@ leaf realizes its expansion (`CtxRealized.expand`, with the leaf's `htr`).  The 
 computed by the kernel into a literal context, which is the expansion by evaluation, a node's
 record once per cache. -/
 partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
-  let (sig, registry, dt, lit) ← parseInteractiveGoal g
+  let (sig, registry, dt, lit, cons, hasNode) ← Tamalean.LeafCost.phase "realize/peel" (leaf := true) do
+    let (sig, registry, dt, lit) ← parseInteractiveGoal g
+    let cons ← peelList lit
+    -- a leaf with nodes: its expansion
+    let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
+    pure (sig, registry, dt, lit, cons, hasNode)
+  Tamalean.LeafCost.curLeaf.modify fun r => { r with consHashes := cons.map (·.hash) }
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
-  let cons ← peelList lit
-  -- a leaf with nodes: its expansion
-  let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
   if hasNode then
     if let some htr ← traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces then
-      -- the expansion, literal: every node by its record, computed once per cache, and every
-      -- edge and every chain followed by the ordering of its two slots
-      let mut out : Array Expr := #[]
-      for c in cons do
-        let c' ← literal c
-        out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c'
-          else if c'.isAppOfArity ``Constraint.edge 5
-              || c'.isAppOfArity ``Constraint.chain 5 then
-            let args := c'.getAppArgs
-            pure #[c, mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!]
-          else pure #[c])
-      let expanded ← mkListLit (← mkAppM ``Constraint #[sig]) out.toList
-      let realized := fun (l : Expr) =>
-        mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
-      let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized expanded) (mkConst ``False))
-      g.assign (← withLocalDeclD `h (realized lit) fun h => do
-        mkLambdaFVars #[h] (mkApp m (mkAppN
-          (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized.expand)
-          #[sig, registry, dt, htr, lit, h])))
+      let m ← Tamalean.LeafCost.phase "realize/expand" (leaf := true) do
+        -- the expansion, literal: every node by its record, computed once per cache, and every
+        -- edge and every chain followed by the ordering of its two slots
+        let mut out : Array Expr := #[]
+        for c in cons do
+          let c' ← literal c
+          out := out ++ (← if c'.isAppOf ``Constraint.node then recordOf cache sig c'
+            else if c'.isAppOfArity ``Constraint.edge 5
+                || c'.isAppOfArity ``Constraint.chain 5 then
+              let args := c'.getAppArgs
+              pure #[c, mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!]
+            else pure #[c])
+        let expanded ← mkListLit (← mkAppM ``Constraint #[sig]) out.toList
+        let realized := fun (l : Expr) =>
+          mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
+        let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized expanded) (mkConst ``False))
+        g.assign (← withLocalDeclD `h (realized lit) fun h => do
+          mkLambdaFVars #[h] (mkApp m (mkAppN
+            (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized.expand)
+            #[sig, registry, dt, htr, lit, h])))
+        pure m
       return ← realizeLeaf cache m.mvarId!
   -- `ctxRealized_elim`, with its hypothesis as the new goal
-  let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
-  let natE := mkConst ``Nat
-  let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
-  let mTy ← withLocalDeclD `nv valTy fun nv =>
-    withLocalDeclD `iv (mkConst ``TimeValuation) fun iv =>
-    withLocalDeclD `π piTy fun π => do
-      let hnvTy ← withLocalDeclD `x (mkConst ``TermMetaId) fun x => do
-        let nx := mkApp nv x
-        mkForallFVars #[x] (← mkEq (mkApp3 (mkConst ``GTheory.normTerm) sig theory nx) nx)
-      let hπTy := mkApp3 (mkConst `Tamalean.Core.Providers) sig dt π
-      let imp := mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
-        #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
-      mkForallFVars #[nv, iv, π] (← mkArrow hπTy (← mkArrow hnvTy imp))
-  let m ← mkFreshExprSyntheticOpaqueMVar mTy
-  g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
-    #[sig, registry, dt, lit, m])
-  let (fvs, g1) ← m.mvarId!.introN 5 [`nv, `iv, `π, `hπ, `hnv]
+  let (fvs, g1) ← Tamalean.LeafCost.phase "realize/elim" (leaf := true) do
+    let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
+    let natE := mkConst ``Nat
+    let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
+    let mTy ← withLocalDeclD `nv valTy fun nv =>
+      withLocalDeclD `iv (mkConst ``TimeValuation) fun iv =>
+      withLocalDeclD `π piTy fun π => do
+        let hnvTy ← withLocalDeclD `x (mkConst ``TermMetaId) fun x => do
+          let nx := mkApp nv x
+          mkForallFVars #[x] (← mkEq (mkApp3 (mkConst ``GTheory.normTerm) sig theory nx) nx)
+        let hπTy := mkApp3 (mkConst `Tamalean.Core.Providers) sig dt π
+        let imp := mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
+          #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
+        mkForallFVars #[nv, iv, π] (← mkArrow hπTy (← mkArrow hnvTy imp))
+    let m ← mkFreshExprSyntheticOpaqueMVar mTy
+    g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
+      #[sig, registry, dt, lit, m])
+    m.mvarId!.introN 5 [`nv, `iv, `π, `hπ, `hnv]
   g1.withContext do
     let b : Builder := {
       cache, sig, registry, theory, dt, nv := .fvar fvs[0]!, iv := .fvar fvs[1]!
       pi := .fvar fvs[2]!, rules := ← IO.mkRef #[] }
     -- the constraints, unfolded
-    let mut props : Array Expr := #[]
-    for c in cons do
-      props := props.push (← try bConstraint b c catch e =>
-        throwError "realize: constraint {props.size} of the leaf{indentExpr c}\n\
-          cannot be realized: {e.toMessageData}")
-    let target ← props.foldrM (fun p acc => mkArrow p acc) (mkConst ``False)
-    let g2 ← g1.replaceTargetDefEq target
-    let names := (List.range props.size).map fun k => Name.mkSimple s!"h{k}"
-    let (hs, g3) ← g2.introN props.size names
+    let (hs, g3) ← Tamalean.LeafCost.phase "realize/build" (leaf := true) do
+      let mut props : Array Expr := #[]
+      for c in cons do
+        props := props.push (← try bConstraint b c catch e =>
+          throwError "realize: constraint {props.size} of the leaf{indentExpr c}\n\
+            cannot be realized: {e.toMessageData}")
+      let target ← props.foldrM (fun p acc => mkArrow p acc) (mkConst ``False)
+      let g2 ← g1.replaceTargetDefEq target
+      let names := (List.range props.size).map fun k => Name.mkSimple s!"h{k}"
+      g2.introN props.size names
     let mut g := g3
-    -- the names of the rules the leaf places
-    let rules ← b.rules.get
-    for rule in rules, k in [0:rules.size] do
-      let nameE := mkApp2 (mkConst ``GLawfulProtocolRule.name) sig rule
-      let lit? ← match (← cache.ruleNames.get)[rule]? with
-        | some v => pure v
-        | none => do
-            let v ← kernelWhnf nameE
-            let v ← if let .lit (.strVal _) := v then pure (some v)
-              else pure ((← evalRuleName nameE).map mkStrLit)
-            cache.ruleNames.modify (·.insert rule v)
-            pure v
-      if let some v := lit? then
-        let ty ← mkEq nameE v
-        g ← g.withContext <| assertIntro g (Name.mkSimple s!"hrule{k}") ty
-          (← mkExpectedTypeHint (← mkEqRefl v) ty)
-    -- every adjacency, as arithmetic
-    for c in cons, h in hs, k in [0:cons.size] do
-      if let some (a, b') ← adjacency? c then
-        let ia := mkApp b.iv a
-        let ib := mkApp b.iv b'
-        let ty ← mkAppM ``LE.le #[ib, ← mkAppM ``HAdd.hAdd #[ia, mkNatLit 1]]
-        let pf ← g.withContext <| mkAppOptM `Tamalean.Core.Refutation.Leaf.adjacent_le
-          #[some ia, some ib, some (.fvar h)]
-        g ← g.withContext <| assertIntro g (Name.mkSimple s!"hadj{k}") ty pf
+    g ← Tamalean.LeafCost.phase "realize/rules" (leaf := true) do
+      let mut g := g
+      -- the names of the rules the leaf places
+      let rules ← b.rules.get
+      for rule in rules, k in [0:rules.size] do
+        let nameE := mkApp2 (mkConst ``GLawfulProtocolRule.name) sig rule
+        let lit? ← match (← cache.ruleNames.get)[rule]? with
+          | some v => pure v
+          | none => do
+              let v ← kernelWhnf nameE
+              let v ← if let .lit (.strVal _) := v then pure (some v)
+                else pure ((← evalRuleName nameE).map mkStrLit)
+              cache.ruleNames.modify (·.insert rule v)
+              pure v
+        if let some v := lit? then
+          let ty ← mkEq nameE v
+          g ← g.withContext <| assertIntro g (Name.mkSimple s!"hrule{k}") ty
+            (← mkExpectedTypeHint (← mkEqRefl v) ty)
+      -- every adjacency, as arithmetic
+      for c in cons, h in hs, k in [0:cons.size] do
+        if let some (a, b') ← adjacency? c then
+          let ia := mkApp b.iv a
+          let ib := mkApp b.iv b'
+          let ty ← mkAppM ``LE.le #[ib, ← mkAppM ``HAdd.hAdd #[ia, mkNatLit 1]]
+          let pf ← g.withContext <| mkAppOptM `Tamalean.Core.Refutation.Leaf.adjacent_le
+            #[some ia, some ib, some (.fvar h)]
+          g ← g.withContext <| assertIntro g (Name.mkSimple s!"hadj{k}") ty pf
+      pure g
     -- the facts every leaf of the registry gets
     let facts ← match ← cache.facts.get with
       | some facts => pure facts
-      | none => do
+      | none => Tamalean.LeafCost.phase "realize/facts-compute" (leaf := true) do
           let criteria? ← try pure (some (← recoverNonRedundantHyp).1) catch _ => pure none
           let (tfacts, attrs, groupAttrs) ← theoryFacts sig registry
           let facts := (← registryFacts sig registry criteria?) ++ tfacts
@@ -641,8 +663,11 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
           cache.attrs.set attrs
           cache.groupAttrs.set groupAttrs
           pure facts
-    for (name, ty, pf) in facts do
-      g ← g.withContext <| assertIntro g name ty pf
+    g ← Tamalean.LeafCost.phase "realize/facts-assert" (leaf := true) do
+      let mut g := g
+      for (name, ty, pf) in facts do
+        g ← g.withContext <| assertIntro g name ty pf
+      pure g
     return g
 
 /-! ## The closer -/
@@ -696,13 +721,77 @@ private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option Message
   Core.setMessageLog msgs
   return r
 
+/-- The category of a hypothesis of a realized leaf, by its name (leaf-cost study). -/
+def hypCategory (n : String) : String :=
+  if n.startsWith "hrule" then "rule"
+  else if n.startsWith "hadj" then "adj"
+  else if n.startsWith "halien" || n.startsWith "htheory" || n.startsWith "hargwise"
+      || n == "hff" || n.startsWith "hku" || n.startsWith "hkd" then "fact"
+  else if n.startsWith "h" && ((n.drop 1).toNat?).isSome then "constraint"
+  else "base"
+
+open Lean.Meta.Grind in
+/-- **The leaf's `grind`, decomposed** (leaf-cost study, `tamalean.grindProbe`): the steps of
+`Grind.main` under `leafGrind`'s parameters, with the time of the parameters, of the goal's
+initialization, of each hypothesis's preprocessing and internalization, and of the search
+(`solve`).  The proof is the one `grind` builds. -/
+def grindProbe (g : MVarId) (extra : Array String) : TacticM Unit := g.withContext do
+  let stx ← leafGrind extra
+  let `(tactic| grind $cfg:optConfig only [$ps,*]) := stx
+    | throwError "grindProbe: unexpected syntax"
+  let t0 ← IO.monoNanosNow
+  let config ← Lean.Elab.Tactic.elabGrindConfig cfg
+  let params ← Lean.Elab.Tactic.mkGrindParams config true ps.getElems g
+  Tamalean.LeafCost.leafTime "probe/params" ((← IO.monoNanosNow) - t0)
+  let failed ← Grind.withProtectedMCtx config g fun g' => do
+    let go : GrindM Bool := withGTransparency do
+      let ta ← IO.monoNanosNow
+      let g'' ← g'.unfoldReducible
+      let g'' ← g''.betaReduce
+      appendTagSuffix g'' `grind
+      let mut goal ← mkGoalCore g''
+      Tamalean.LeafCost.leafTime "probe/init" ((← IO.monoNanosNow) - ta)
+      let lctx := (← g''.getDecl).lctx
+      let n := lctx.decls.size
+      let mut hyps : Array (String × Nat) := #[]
+      let mut fuel := n + 8
+      while goal.nextDeclIdx < n && fuel > 0 do
+        fuel := fuel - 1
+        let idx := goal.nextDeclIdx
+        let t ← IO.monoNanosNow
+        goal ← processHypotheses goal (some 1)
+        let dt := (← IO.monoNanosNow) - t
+        let name := match (if idx < n then lctx.decls.get! idx else none : Option LocalDecl) with
+          | some d => if d.isImplementationDetail then "-" else d.userName.toString
+          | none => "-"
+        if name != "-" then hyps := hyps.push (name, dt)
+      for (nm, t) in hyps do
+        Tamalean.LeafCost.leafTime s!"probe/hyp:{hypCategory nm}" t
+      Tamalean.LeafCost.curLeaf.modify fun r => { r with hypTimes := hyps }
+      let tx ← IO.monoNanosNow
+      goal ← GoalM.run' goal (assertExtra params)
+      Tamalean.LeafCost.leafTime "probe/extra" ((← IO.monoNanosNow) - tx)
+      let ts ← IO.monoNanosNow
+      let failure? ← solve goal
+      Tamalean.LeafCost.leafTime "probe/solve" ((← IO.monoNanosNow) - ts)
+      return failure?.isSome
+    go.run params
+  if failed then throwError "grindProbe: grind did not close the leaf"
+  replaceMainGoal []
+
 /-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`, with the
 lemma sets `extra` of the registry's theory).  The name of the one that closes it, else the
 failure of `grind`. -/
 def closeRealized (g : MVarId) (extra : Array String := #[]) :
     TacticM (Except MessageData String) := do
-  if (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
-  match ← tryClose g (evalTactic (← leafGrind extra)) with
+  if (← Tamalean.LeafCost.phase "leaf/omega" (leaf := true)
+      (tryClose g (evalTactic (← `(tactic| omega))))).isNone then return .ok "omega"
+  if tamalean.grindProbe.get (← getOptions) then
+    if (← Tamalean.LeafCost.phase "leaf/grind" (leaf := true)
+        (tryClose g (grindProbe g extra))).isNone then return .ok "grind"
+    Tamalean.LeafCost.count "probe failed"
+  match ← Tamalean.LeafCost.phase "leaf/grind" (leaf := true)
+      (tryClose g (evalTactic (← leafGrind extra))) with
   | none => return .ok "grind"
   | some failure => return .error failure
 
@@ -807,16 +896,25 @@ over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Dif
 group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
 def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
-  let g ← clearForLeaf g
+  let g ← Tamalean.LeafCost.phase "leaf/clear" (leaf := true) (clearForLeaf g)
   g.withContext do
     let ty ← g.getType
     let m ← mkFreshExprSyntheticOpaqueMVar ty
-    let realized ← realizeLeaf cache m.mvarId!
-    let realized ← if group then withGroupFacts cache g realized else pure realized
+    let realized ← Tamalean.LeafCost.phase "leaf/realize" (leaf := true) do
+      let realized ← realizeLeaf cache m.mvarId!
+      if group then withGroupFacts cache g realized else pure realized
+    let nh ← realized.withContext do
+      return (← getLCtx).foldl (fun n d => if d.isImplementationDetail then n else n + 1) 0
+    Tamalean.LeafCost.curLeaf.modify fun r => { r with hyps := nh }
+    if tamalean.leafDump.get (← getOptions) then
+      let r ← Tamalean.LeafCost.curLeaf.get
+      logInfo m!"LEAFGOAL {r.index} {r.reason}\n{MessageData.ofGoal realized}"
     match ← closeRealized realized (← closerAttrs cache group) with
-    | .ok _ =>
-        let pf ← instantiateMVars m
-        g.assign (← mkAuxTheorem ty pf (zetaDelta := true))
+    | .ok c =>
+        Tamalean.LeafCost.curLeaf.modify fun r => { r with closer := c }
+        let pf ← Tamalean.LeafCost.phase "leaf/instMVars" (leaf := true) (instantiateMVars m)
+        Tamalean.LeafCost.phase "leaf/aux" (leaf := true) do
+          g.assign (← mkAuxTheorem ty pf (zetaDelta := true))
         return .closed
     | .error failure =>
         g.assign m

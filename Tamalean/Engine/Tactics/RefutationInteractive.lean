@@ -401,11 +401,19 @@ structure SymCtx where
 /-- Resolve `tbl[i]?` to the constructor it denotes. -/
 private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr := do
   if let some e := (← sc.cache.get)[(tag, i)]? then return e
+  let global := tamalean.leafCostCache.get (← getOptions)
+  if global then
+    if let some e := (← Tamalean.LeafCost.symCache.get)[(sc.rules, tag, i)]? then
+      sc.cache.modify (·.insert (tag, i) e)
+      return e
+  Tamalean.LeafCost.count s!"symAt/table{tag}"
   -- `tbl.drop i |>.head?` avoids naming a `List.get?`-style accessor
-  let v ← kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[natE i, tbl]])
+  let v ← Tamalean.LeafCost.phase s!"symAt/table{tag}" do
+    kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[natE i, tbl]])
   match_expr v with
   | Option.some _ x =>
       sc.cache.modify (·.insert (tag, i) x)
+      if global then Tamalean.LeafCost.symCache.modify (·.insert (sc.rules, tag, i) x)
       return x
   | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
 
@@ -804,7 +812,7 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     (criteria? : Option (Expr × FVarId)) (refsExpr : Expr) (A : CheckerArgs)
     (plan : Checker.LeafPlanD) (obs : Array LeafObligation) (allowNative : Bool)
     (table? : Option (Expr × Expr) := none) : TacticM Expr := do
-  let planExpr ← leafPlanE sc plan
+  let planExpr ← Tamalean.LeafCost.phase "plan/leafPlanE" (leafPlanE sc plan)
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let leaves := obs.map (·.leaf)
   let leavesE := listE ctxTy leaves.toList
@@ -815,34 +823,35 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
   let hchk ← if allowNative && tamalean.nativeCheck.get (← getOptions) then
       mkAppM ``of_decide_eq_true #[← nativeCheckPlan (← mkDecide (← mkEq lhs rhs))]
     else mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
-  let hclosed ← mkMemForall registry dt sig leaves (obs.map (·.proof))
-  let hv ← mkValidTrace registry dt htr hfu
-  match criteria?, table? with
-  | some (R, hn), none => do
-      let hrefs ← sourcesCertificateOn R refsExpr
-      let evs ← synthInstance
-        (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-          #[none, none, some R, some A.ev])
-      pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
-        #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
-          leavesE, hchk, hclosed])
-  | some (R, hn), some (T, htable) => do
-      let hrefs ← sourcesCertificateOn R refsExpr
-      let evs ← synthInstance
-        (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-          #[none, none, some R, some A.ev])
-      pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table)
-        #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, T, htable, dt, hv, .fvar hn,
-          planExpr, ctx, leavesE, hchk, hclosed])
-  | none, none => do
-      let hrefs ← sourcesCertificate refsExpr
-      pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all)
-        #[sig, registry, A.E, refsExpr, hrefs, dt, hv, planExpr, ctx, leavesE, hchk, hclosed])
-  | none, some (T, htable) => do
-      let hrefs ← sourcesCertificate refsExpr
-      pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table)
-        #[sig, registry, A.E, refsExpr, hrefs, T, htable, dt, hv, planExpr, ctx, leavesE, hchk,
-          hclosed])
+  let hclosed ← Tamalean.LeafCost.phase "plan/memForall" (mkMemForall registry dt sig leaves (obs.map (·.proof)))
+  let hv ← Tamalean.LeafCost.phase "plan/validTrace" (mkValidTrace registry dt htr hfu)
+  Tamalean.LeafCost.phase "plan/certificates" do
+    match criteria?, table? with
+    | some (R, hn), none => do
+        let hrefs ← sourcesCertificateOn R refsExpr
+        let evs ← synthInstance
+          (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+            #[none, none, some R, some A.ev])
+        pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
+          #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
+            leavesE, hchk, hclosed])
+    | some (R, hn), some (T, htable) => do
+        let hrefs ← sourcesCertificateOn R refsExpr
+        let evs ← synthInstance
+          (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+            #[none, none, some R, some A.ev])
+        pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_table)
+          #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, T, htable, dt, hv, .fvar hn,
+            planExpr, ctx, leavesE, hchk, hclosed])
+    | none, none => do
+        let hrefs ← sourcesCertificate refsExpr
+        pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all)
+          #[sig, registry, A.E, refsExpr, hrefs, dt, hv, planExpr, ctx, leavesE, hchk, hclosed])
+    | none, some (T, htable) => do
+        let hrefs ← sourcesCertificate refsExpr
+        pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_table)
+          #[sig, registry, A.E, refsExpr, hrefs, T, htable, dt, hv, planExpr, ctx, leavesE, hchk,
+            hclosed])
 
 /-- **The proof of a leaf by a plan whose leaves are explicit** (`LeafPlan`), as the search gives it
 (`Search.LeafPlanData`): a proof of `CtxRealized registry dt ctx → False` through
@@ -907,20 +916,34 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     TacticM Search.LeafPlanData := do
   let criteria? ← if overEveryTrace then pure none
     else pure (some (← recoverNonRedundantHyp))
-  let A ← checkerArgs sig registry (criteria?.map (·.1))
-  let A ← match table? with
+  let A ← Tamalean.LeafCost.phase "close/checkerArgs" do
+    let A ← checkerArgs sig registry (criteria?.map (·.1))
+    match table? with
     | some (T, _) => pure { A with D := ← mkAppM ``CriteriaData.withTable #[A.D, T] }
     | none => pure A
   let sc ← mkSymCtx tactic sig registry
-  let obs ← leafObligations sc sig registry dt data
-  let cache ← Leaf.Cache.new
+  let obs ← Tamalean.LeafCost.phase "close/obligations" (leafObligations sc sig registry dt data)
+  let cache ← if tamalean.leafCostCache.get (← getOptions) then
+      Leaf.Cache.forRegistry (mkApp registry (criteria?.map (·.1) |>.getD (mkConst ``Unit)))
+    else Leaf.Cache.new
   -- the leaves in Lean's context first; a leaf they do not close, to its fallback
   let mut failed : Array Nat := #[]
   for ob in obs do
     let lg := ob.goal
-    match ← profileitM Exception "tamalean leaves" (← getOptions)
+    let keep := (data.keep[lg.index]?).getD []
+    let reasonName : String := match lg.reason with
+      | some c => c.name
+      | none => "none"
+    let rec0 : Tamalean.LeafCost.LeafRecord :=
+      { index := lg.index, reason := reasonName, group := lg.reason == some .groupConflict,
+        size := keep.length, kept := (keep.filter id).length }
+    Tamalean.LeafCost.curLeaf.set rec0
+    let outcome ← Tamalean.LeafCost.phase "tamalean leaves" (leaf := true)
       (Leaf.closeLeaf cache lg.goal (group := lg.reason == some .groupConflict))
-    with
+    if let .failed .. := outcome then
+      Tamalean.LeafCost.curLeaf.modify fun r => { r with closer := "fallback" }
+    Tamalean.LeafCost.leafRef.modify (·.push (← Tamalean.LeafCost.curLeaf.get))
+    match outcome with
     | .closed => pure ()
     | .failed realized _ =>
         let some c := (data.fallbacks[lg.index]?).join
@@ -932,8 +955,9 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
         failed := failed.push lg.index
   let data := if failed.isEmpty then data else data.fallBack failed.toList
   let obs := obs.filter fun ob => !failed.contains ob.goal.index
-  g.assign (← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? refsExpr A data.plan obs
-    true table?)
+  let pf ← Tamalean.LeafCost.phase "close/planTerm" (leafPlanProofOf sc sig registry dt ctx htr hfu criteria? refsExpr A
+    data.plan obs true table?)
+  Tamalean.LeafCost.phase "close/assign" (g.assign pf)
   return data
 
 /-! ## Asking the search, compiled
@@ -1585,10 +1609,11 @@ private def closeCurrentLeafWithLeaves (tactic : String) (refsStx? : Option Synt
     (table? : Option (Expr × Expr) := none) : TacticM Search.LeafPlanData := do
   let g ← getMainGoal
   let d ← g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    closeWithLeafPlan tactic g sig registry dt ctx htr hfu
-      (← elabRefs registry refsStx? overEveryTrace) data overEveryTrace table?
+    let (sig, registry, dt, ctx, htr, hfu, refs) ← Tamalean.LeafCost.phase "close/readGoal+refs" do
+      let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+      let (htr, hfu) ← recoverTraceHyps
+      pure (sig, registry, dt, ctx, htr, hfu, ← elabRefs registry refsStx? overEveryTrace)
+    closeWithLeafPlan tactic g sig registry dt ctx htr hfu refs data overEveryTrace table?
   replaceMainGoal []
   return d
 
@@ -1652,17 +1677,19 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
   let g ← getMainGoal
   let (plan, table?) ← g.withContext (α := Search.LeafPlanData × Option (Expr × Expr)) do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refsExpr ← elabRefs registry refsStx? overEveryTrace
+    let refsExpr ← Tamalean.LeafCost.phase "args/elabRefs" (elabRefs registry refsStx? overEveryTrace)
     -- the lemmas seeded into the leaf, which a report's solved check exempts
-    let lemmasExpr ← elabLemmas registry lemmasStx?
+    let lemmasExpr ← Tamalean.LeafCost.phase "args/elabLemmas" (elabLemmas registry lemmasStx?)
     let fuelE := mkNatLit fuel
-    let D ← if overEveryTrace then
+    let D ← Tamalean.LeafCost.phase "args/searchCriteria" do
+      if overEveryTrace then
         withTheoryLeaves registry
           (← criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]))
       else searchCriteria
     -- the registry's source table, which the search reads as the kernel will
-    let table? ← sourceTable? tacticName registry
-      (← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1))
+    let table? ← Tamalean.LeafCost.phase "args/sourceTable" do
+      sourceTable? tacticName registry
+        (← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1))
     let D ← match table? with
       | some (T, _) => mkAppM ``CriteriaData.withTable #[D, T]
       | none => pure D
@@ -1672,7 +1699,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
     -- the plan comes with an explicit leaf for every case, hinted
-    let answer ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
+    let answer ← Tamalean.LeafCost.phase "tamalean search" <| evalCertify
         (← mkAppM ``Search.certifyData
           #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse])
     let d ← match answer with
@@ -2009,8 +2036,9 @@ statement over other criteria (normal construction for Diffie–Hellman and xor,
 for multiset, a model's own) takes the witness check alone, and the lemma is false over them by
 the bridge, where its formula is bridgeable.  Where it is not, no trace is built, and the report
 says why. -/
-def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+def certifyCoreBody (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  let tRead ← IO.monoNanosNow
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
@@ -2050,14 +2078,29 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
                       ({whyBridge})"]
                     pure none
     | _ => pure none
+  Tamalean.LeafCost.addPhase "goal/read" ((← IO.monoNanosNow) - tRead)
   -- a lemma the bridge does not take to non-redundant traces is refused here
-  enterSeed "certify"
+  Tamalean.LeafCost.phase "goal/enterSeed" (enterSeed "certify")
   if (← getGoals).isEmpty then return
-  seedWithClause lemmasStx?
+  Tamalean.LeafCost.phase "goal/seedLemmas" (seedWithClause lemmasStx?)
   certifyCurrentLeafCore "certify"
     "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     refsStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
+
+/-- `certifyCoreBody`, with the phase times of the leaf-cost study (`tamalean.certifyPhases`). -/
+def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) : TacticM Unit := do
+  Tamalean.LeafCost.reset
+  let g0 ← getMainGoal
+  let t0 ← IO.monoNanosNow
+  Tamalean.LeafCost.phase "certify (in tactic)" (certifyCoreBody refsStx? fuel lemmasStx?)
+  -- the instantiation the elaborator does after the tactic, done here to time it
+  discard <| Tamalean.LeafCost.phase "final instantiateMVars" (instantiateMVars (mkMVar g0))
+  let t1 ← IO.monoNanosNow
+  Tamalean.LeafCost.addPhase "total" (t1 - t0)
+  if tamalean.certifyPhases.get (← getOptions) then
+    logInfo m!"{"\n".intercalate (← Tamalean.LeafCost.report).toList}"
 
 /-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over

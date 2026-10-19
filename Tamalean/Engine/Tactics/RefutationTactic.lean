@@ -2,6 +2,7 @@ import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.FullAttacker.RenamingInvariance
+import Tamalean.Engine.Tactics.PhaseTimes
 
 /-!
 # Entering a property goal: the seed of a refutation
@@ -1249,7 +1250,7 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
   -- its timepoint equalities solved by substitution (`prepareAntecedent`).  Some observation-
   -- consuming plan nodes can refer to actions introduced by earlier reductions, so the number
   -- of observation patterns is not in general the number of antecedent conjuncts.
-  let ante ← prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars
+  let ante ← Tamalean.LeafCost.phase "seed/antecedent" (prepareAntecedent g2 registry dt (Expr.fvar hAnd) fvars)
   let (obs, observeds, others) := (ante.obs, ante.observeds, ante.others)
   -- Recover `qv` by matching each observation pattern against its conjunct.
   --
@@ -1298,8 +1299,8 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
   let mut obsCons : Array Expr := #[]
   for pat in seedPats, h in obs, k in [0:seedPats.size] do
     let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
-    let hAeq ← proveEvalEq aEval observeds[k]!
-    obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
+    let hAeq ← Tamalean.LeafCost.phase "seed/proveEvalEq" (proveEvalEq aEval observeds[k]!)
+    obsRw := obsRw.push (← Tamalean.LeafCost.phase "seed/rewriteWith" (rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq])))
     let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]
     obsCons := obsCons.push (← mkAppOptM ``Constraint.observed #[some sig, some pat, some slot])
   -- Reflect the whole consequent, its solved timepoints replaced, then seed its negation in
@@ -1311,13 +1312,13 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
     timeEnv := timeEnv.push (tp, ← mkAppM ``TimeMetaId.mk #[mkNatLit k])
   let nextTerm := binds.foldl (fun n binding => max n (binding.1 + 1)) 0
   let theory ← mkAppM ``GRuleRegistry.theory #[registry]
-  let formula ← reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy
+  let formula ← Tamalean.LeafCost.phase "seed/reflectFormula" (reflectFormula sig tsig registry dt binds timeEnv nextTerm timepoints.size goalTy)
   let negFormula ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.false, formula]
   let tail ← mkAppOptM ``Constraint.formula #[some sig, some negFormula]
-  let (eqCons, eqPfs) ← antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
-    timepoints.size others
+  let (eqCons, eqPfs) ← Tamalean.LeafCost.phase "seed/antecedentConstraints" (antecedentConstraints sig tsig registry dt qv iv binds timeEnv nextTerm
+    timepoints.size others)
   let seed ← mkSeedCtx sig (obsCons ++ eqCons) tail
-  let hEvalIff ← proveFormulaEvalIff registry formula dt qv iv goalTy
+  let hEvalIff ← Tamalean.LeafCost.phase "seed/evalIff" (proveFormulaEvalIff registry formula dt qv iv goalTy)
   -- `by_contra`: introduce `hne : ¬ goal`, build `False`, abstract, and assign
   -- `Classical.byContradiction`.
   let close := fun (refute : Expr → MetaM Expr) => g2.withContext do
@@ -1412,17 +1413,18 @@ are no step tactics). -/
 def enterSeed (tactic : String) (overEveryTrace : Bool := false) :
     Lean.Elab.Tactic.TacticM Unit := do
   let g ← getMainGoal
-  let (fvars, hAnd, g2) ← if overEveryTrace then enterOverEveryTrace g
+  let (fvars, hAnd, g2) ← Tamalean.LeafCost.phase "seed/enter" do
+    if overEveryTrace then enterOverEveryTrace g
     else enterPropertyGoal tactic g
   let leaf ← g2.withContext do
-    let s ← reflectSeed tactic g2 fvars hAnd #[]
+    let s ← Tamalean.LeafCost.phase "seed/reflect" (reflectSeed tactic g2 fvars hAnd #[])
+    let lit ← Tamalean.LeafCost.phase "seed/literalCtx" (literalCtx s.sig s.seed)
     let leafTy ← mkArrow
-      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized
-        #[s.registry, s.dt, ← literalCtx s.sig s.seed])
+      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[s.registry, s.dt, lit])
       (mkConst ``False)
     let leaf ← mkFreshExprSyntheticOpaqueMVar leafTy
     -- the goal's negation realizes the seed, which the leaf refutes
-    s.close fun real => pure (mkApp leaf real)
+    Tamalean.LeafCost.phase "seed/close" (s.close fun real => pure (mkApp leaf real))
     pure leaf.mvarId!
   Lean.Elab.Tactic.setGoals [leaf]
 
