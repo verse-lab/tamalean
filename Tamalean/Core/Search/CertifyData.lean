@@ -31,9 +31,11 @@ two loses nothing the search found:
   every one (`mem_leavesByPriority`), a leaf's trace is taken exactly when the kernel's Boolean is
   true on it (`leafTrace_eq_ok`), and a trace always encodes (`encodeWitness_isSome`).  So where
   the search fails and one of its leaves gives a trace on which that Boolean is true, `certifyData`
-  returns a trace on which it is true (`certifyData_trace`).
+  returns a trace on which it is true (`certifyData_trace`).  On a goal a trace proves, `certify`
+  asks `witnessData`, which answers `certifyData`'s answer or a trace on which that Boolean is
+  true (`witnessData_cases`).
 
-Both are about `certifyData`, which only produces data.  The kernel's check of the plan is the
+Both are about what the search answers, which is only data.  The kernel's check of the plan is the
 tactic's, and so are the obligations of the leaves hinted to Lean's context, which `grind` and
 `omega` close: nothing here says they do.
 -/
@@ -684,6 +686,27 @@ theorem certifyData_trace {registry : GRuleRegistry Sig}
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encodeWitness_isSome w')
   exact ⟨w', d, String.intercalate "\n" (renderTrace registry w'), hd, (leafTrace_eq_ok.mp hlw).2,
     by simp [certifyData, h, hw', hd]⟩
+
+/-- **`certify` on a goal a trace proves answers what the plan search answers, or a trace the
+kernel's Boolean accepts**: `witnessData` takes the trace of the search for a trace (`hunt`) only
+where `Wanted.accepts` is true on it, and else answers `certifyData`. -/
+theorem witnessData_cases {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
+    {want : Wanted Sig} {probablyFalse : List String} :
+    witnessData registry refs D lemmas fuel ctx₀ raise want probablyFalse =
+        certifyData registry refs D lemmas fuel ctx₀ raise (some want) probablyFalse ∨
+      ∃ w d text, encodeWitness w = some d ∧ want.accepts registry D w = true ∧
+        witnessData registry refs D lemmas fuel ctx₀ raise want probablyFalse = .trace d text := by
+  unfold witnessData
+  split
+  · rename_i w _
+    by_cases ha : want.accepts registry D w = true
+    · obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encodeWitness_isSome w)
+      exact .inr ⟨w, d, String.intercalate "\n" (renderTrace registry w), hd, ha,
+        by simp [ha, hd]⟩
+    · exact .inl (by simp [ha])
+  · exact .inl rfl
 
 /-- **A plan `certifyData` returns is `leafPlanData`'s of the plan the search found.** -/
 theorem certifyData_plan {registry : GRuleRegistry Sig}
