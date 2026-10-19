@@ -69,6 +69,9 @@ initialize curLeaf : IO.Ref LeafRecord ← IO.mkRef {}
 initialize counters : IO.Ref (Array (String × Nat)) ← IO.mkRef #[]
 /-- The symbol tables, across calls (`tamalean.leafCostCache`): rules expression, table, index. -/
 initialize symCache : IO.Ref (Std.HashMap (Expr × Nat × Nat) Expr) ← IO.mkRef {}
+/-- The symbol tables, peeled as far as a lookup needed, across calls: rules expression and
+table ↦ the entries peeled and the rest of the list. -/
+initialize tableCache : IO.Ref (Std.HashMap (Expr × Nat) (Array Expr × Expr)) ← IO.mkRef {}
 
 def reset : BaseIO Unit := do
   phaseRef.set #[]; leafRef.set #[]; curLeaf.set {}; counters.set #[]

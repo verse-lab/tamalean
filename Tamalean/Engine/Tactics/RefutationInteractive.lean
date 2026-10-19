@@ -403,9 +403,26 @@ private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr 
   if let some e := (← sc.cache.get)[(tag, i)]? then return e
   let global := tamalean.leafCostCache.get (← getOptions)
   if global then
-    if let some e := (← Tamalean.LeafCost.symCache.get)[(sc.rules, tag, i)]? then
-      sc.cache.modify (·.insert (tag, i) e)
-      return e
+    -- the table peeled once, as far as a lookup needs, and kept across calls
+    let key := (sc.rules, tag)
+    let (pre₀, rest₀) := ((← Tamalean.LeafCost.tableCache.get)[key]?).getD (#[], tbl)
+    let mut pre := pre₀
+    let mut rest := rest₀
+    if pre.size ≤ i then
+      Tamalean.LeafCost.count s!"symAt/table{tag}"
+      (pre, rest) ← Tamalean.LeafCost.phase s!"symAt/table{tag}" do
+        let mut pre := pre
+        let mut rest := rest
+        while pre.size ≤ i do
+          let v ← kernelWhnf rest
+          match_expr v with
+          | List.cons _ hd tl => pre := pre.push hd; rest := tl
+          | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
+        pure (pre, rest)
+      Tamalean.LeafCost.tableCache.modify (·.insert key (pre, rest))
+    let x := pre[i]!
+    sc.cache.modify (·.insert (tag, i) x)
+    return x
   Tamalean.LeafCost.count s!"symAt/table{tag}"
   -- `tbl.drop i |>.head?` avoids naming a `List.get?`-style accessor
   let v ← Tamalean.LeafCost.phase s!"symAt/table{tag}" do
@@ -413,7 +430,6 @@ private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr 
   match_expr v with
   | Option.some _ x =>
       sc.cache.modify (·.insert (tag, i) x)
-      if global then Tamalean.LeafCost.symCache.modify (·.insert (sc.rules, tag, i) x)
       return x
   | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
 
