@@ -112,6 +112,46 @@ example : TraceFormula.Sat registry
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify
 
+/-! ### A formula named by a definition
+
+A lemma's formula may be a definition (`def`, which `simp` and `whnfR` do not unfold) rather
+than a literal or an `abbrev`, and its patterns may be definitions too.  `certify` unfolds them
+before it reads the goal (`unfoldFormulaDefinitions`), for an exists-trace lemma and for a lemma
+over every trace alike. -/
+
+/-- The nonce of `startedFormula`, a named pattern. -/
+def startedNonce : protocolSig.GTermPattern := .metaVar ⟨0⟩
+
+/-- `initiator_starts`'s formula, named. -/
+def startedFormula : TraceFormula protocolSig :=
+  .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [startedNonce]) ⟨0⟩))
+
+theorem initiator_starts_named : ModuloTheory.Sat registry startedFormula := by
+  certify
+
+/-- `running_implies_fresh`'s formula, named. -/
+def runningFreshFormula : TraceFormula protocolSig :=
+  tamarinFormula All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j
+
+theorem running_implies_fresh_named : ModuloTheory.Holds registry runningFreshFormula := by
+  certify
+
+/--
+info: 'Tamalean.Test.Search.AttackExtraction.initiator_starts_named' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms initiator_starts_named
+
+/--
+info: 'Tamalean.Test.Search.AttackExtraction.running_implies_fresh_named' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms running_implies_fresh_named
+
 /--
 info: 'Tamalean.Test.Search.AttackExtraction.attacker_name_not_sent' depends on axioms: [propext,
  Classical.choice,

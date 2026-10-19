@@ -1009,9 +1009,52 @@ def mkValidTrace (registry dt : Expr) (htr hfu : FVarId) : MetaM Expr := do
   mkExpectedTypeHint (← mkAppM ``And.intro #[.fvar htr, .fvar hfu])
     (← mkAppM `Tamalean.Core.GRuleRegistry.ValidTrace #[registry, dt])
 
+/-- The types a formula is made of: the formula, its atoms, and their action and term patterns. -/
+private def formulaTypes : List Name :=
+  [``TraceFormula, ``FormulaAtom, ``GActionPattern, ``GTermPattern]
+
+/-- **The definitions by which `e` names a part of a formula**, and those by which their values
+name one, transitively: every definition whose value is a formula, an atom, an action pattern or
+a term pattern (`formulaTypes`), possibly after arguments.  The operations of the syntax itself
+(the definitions in the namespaces of those types, `TraceFormula.toNNF` say) are not names of a
+formula, and a recursive definition is no name either: neither is taken. -/
+private partial def formulaDefinitions (e : Expr) : MetaM (Array Name) := do
+  let env ← getEnv
+  let mut seen : NameSet := {}
+  let mut out : Array Name := #[]
+  let mut todo : Array Expr := #[e]
+  while h : todo.size > 0 do
+    let cur := todo[todo.size - 1]
+    todo := todo.pop
+    for c in cur.getUsedConstants do
+      if seen.contains c then continue
+      seen := seen.insert c
+      let some (.defnInfo info) := env.find? c | continue
+      if formulaTypes.any (·.isPrefixOf c) then continue
+      let recursive := info.value.foldConsts false fun n acc =>
+        acc || n == ``WellFounded.fix || n.isStr && n.getString! == "brecOn"
+      if recursive then continue
+      let names ← forallTelescopeReducing info.type fun _ body => do
+        return formulaTypes.any (← whnfR body).isAppOf
+      if names then
+        out := out.push c
+        todo := todo.push info.value
+  return out
+
+/-- **Unfold the definitions by which the goal names a part of its formula**
+(`formulaDefinitions`): a lemma whose formula is a named definition, say
+`def execFormula : TraceFormula Sig := …`, rather than a literal or an `abbrev`, is read as the
+literal.  The goal changes by unfolding only. -/
+def unfoldFormulaDefinitions (g : MVarId) : MetaM MVarId := do
+  let names ← formulaDefinitions (← instantiateMVars (← g.getType))
+  if names.isEmpty then return g
+  g.deltaTarget names.contains
+
 /-- Unfold the interpreter in the goal `φ.evalT registry.theory dt …`, down to the property's
-own propositions. -/
+own propositions.  The definitions by which the goal names a part of its formula are unfolded
+first (`unfoldFormulaDefinitions`). -/
 private def unfoldInterpreter (g : MVarId) : TacticM MVarId := do
+  let g ← unfoldFormulaDefinitions g
   try
     let (gs, _) ← Lean.Elab.runTactic g (← `(tactic|
       simp only [$(mkCIdent `Tamalean.Core.TraceFormula.evalT):term,
