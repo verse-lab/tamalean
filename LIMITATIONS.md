@@ -1742,11 +1742,17 @@ Lean's context costs instructions and not kernel time (294 G against 279 G; the
 leaves take 2.2 s against 1.6 to 1.7 s, the kernel 5.7 to 6.0 s against 6.0 to
 6.4 s, two runs each, alone on the machine).
 
-A leaf in Lean's context is proved from its constraints without the facts of
-steps (facts in states, premises, conclusions, consumed fresh names, nodes),
-which no closer reads, when the closer that judged it closed closes those too
-(`Search.leafKeep`, `Leaf.ctxRealized_sublist`); `grind` then works on about
-half the hypotheses. The leaves go from the search to the tactic as data, and
+A leaf in Lean's context is proved first from the constraints the closer that
+judged it closed needs: the search turns constraints off, in chunks and then one
+by one, as long as that closer still closes the rest (`Search.leafKeep`,
+`Leaf.ctxRealized_sublist`). On the Diffie–Hellman plans a leaf keeps two to
+eight of some seventy constraints, and `grind` works on those and the
+registry's facts; a leaf whose closer compares terms skips `omega`. If `grind`
+does not close a leaf from those, the tactic proves it from its constraints
+without the facts of steps (facts in states, premises, conclusions, consumed
+fresh names, nodes), which no closer reads, when the closer closes those too
+(`Search.leafKeepWide`), as before; a source table's leaves are proved from
+these alone. The leaves go from the search to the tactic as data, and
 the kernel compares them with the obligations the checker returns. A leaf the
 search sends to Lean's context that `omega` and `grind` do not close falls back
 to its reflected closer if a closer modulo the theory judged it closed (below),

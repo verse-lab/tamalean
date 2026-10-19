@@ -100,8 +100,8 @@ private structure TableArgs where
 closed over the trace and its hypotheses: `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
 (R.NonRedundant dt →) CtxRealized registry dt leaf → False`, with its statement; `none` if
 `omega` and `grind` do not close the leaf.  The leaf is closed on the part `keep` keeps of it
-(`Search.leafKeep`), lifted to the leaf by `Leaf.ctxRealized_sublist`, as `certify` closes a
-plan's leaves (`Leaf.closeLeaf`). -/
+(`Search.leafKeepWide`), lifted to the leaf by `Leaf.ctxRealized_sublist`, as `certify` closes a
+plan's leaves when the constraints their closing test needs are not enough (`Leaf.closeLeaf`). -/
 private def closedLeafProof? (T : TableArgs) (cache : Leaf.Cache) (cs : List Expr)
     (keep : List Bool) : TermElabM (Option (Expr × Expr)) := do
   let cTy := mkApp (mkConst ``Constraint) T.sig
