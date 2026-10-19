@@ -1,6 +1,7 @@
 import Tamalean.Examples.Minimal.Pattern
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
+import Tamalean.Core.Proof.Derivations.KeyedOriginExact
 
 /-!
 # Derivation certificates
@@ -22,7 +23,8 @@ checks:
   steps derive no fact twice;
 * the fresh-names branch: an extraction to `KD` of a public name yields its `KU`;
 * why the instance must be well-formed: at a wrong arity a construction concludes another fact;
-* the axioms of the theorems.
+* the axioms of the theorems, those of the signature source's certificate and records
+  (`KeyedOriginExact.lean`) among them.
 -/
 
 namespace Tamalean.Test.Sources.DerivationCertificates
@@ -536,5 +538,54 @@ info: 'Tamalean.Test.Sources.DerivationCertificates.threaded_criteria' depends o
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms threaded_criteria
+
+/--
+info: 'Tamalean.Core.KnowledgeInvariant.knowledge_induction_steps' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KnowledgeInvariant.knowledge_induction_steps
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.origin' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.origin
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.source' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.source
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.sources_sound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.sources_sound
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.sources_recordsSteps' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.sources_recordsSteps
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.sources_keepsNoDestructor' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.sources_keepsNoDestructor
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.originKU_exact' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.originKU_exact
 
 end Tamalean.Test.Sources.DerivationCertificates
