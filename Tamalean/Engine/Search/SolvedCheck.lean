@@ -1,5 +1,4 @@
-import Tamalean.Engine.Search.SolvedForm
-import Tamalean.Engine.Proof.Checker.RedundancyFresh
+import Tamalean.Engine.Search.Goals
 
 /-!
 # The solved check: when an open leaf describes a trace
@@ -138,6 +137,14 @@ kinds; the constraint graph, the classes of slots, the steps' instances and the 
 (`GraphFailure`); the goals, premises, actions, attacker facts and formulas (`GoalFailure`); the
 normal forms the redundancy criteria ask for (`NormalFormFailure`); and the assembly.
 
+**The goals.**  Most conditions read the leaf's open goals (`openGoals`, `Goals.lean`), the reader
+that the search is to share: the conditions on the classes and the layout, the supplies, the
+observed actions, the attacker facts, the formulas and the three conditions of the criteria.
+Each of them reports the first goal of its kind as a failure (`Goal.failure`).  The check reads
+the other conditions itself: the equations and the sorts, the steps' instances, and the
+assembly.  A leaf that passes the check has no open goal (`openGoals_eq_nil`, in
+`Tamalean/Core/Search/GoalReader.lean`).
+
 **Where the check is stricter than the construction.**  The construction also builds a trace
 from a leaf the check rejects: it inserts a step for a `Fresh` action at a slot without one, and
 it derives a `KU` of a term without a fresh name from public names whatever the leaf records for
@@ -274,97 +281,7 @@ def Failure.condition : Failure Sig → String
       "deconstruction before construction"
   | .assembly _ => "the assembly"
 
-/-! ## What the conditions read -/
-
-/-- **A leaf as the conditions read it**, computed once: its definitions, the classes of its
-slots, its steps (the class, the rule, the slot and the instance of each node), and the
-variables it sorts. -/
-structure View (Sig : GProtocolSignature) where
-  defs : List (TermMetaId × Sig.GTermPattern)
-  cls : List (Nat × Nat)
-  steps : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig)
-  /-- The metavariables the context sorts fresh, after its definitions. -/
-  fresh : List TermMetaId
-  /-- The metavariables the context sorts public, after its definitions. -/
-  pub : List Nat
-
-namespace View
-
-/-- The steps of a context with their instances: its nodes', in the order the context records
-them (the certificate has them oldest first, `Certificate.withNodes`). -/
-def instances (cert : Certificate Sig) : List (GLawfulProtocolRule Sig × TimeMetaId × Node Sig) :=
-  cert.nodes.reverse.map fun n => (n.rule, n.slot, n)
-
-/-- The view of a context with its certificate. -/
-def of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) : View Sig :=
-  let defs := ctxDefs registry.theory ctx
-  let n := defs.length + 1
-  let cls := slotClasses ctx
-  { defs, cls
-    steps := (instances cert).map fun (lr, s, n) => (classRep cls s.val, lr, s, n)
-    fresh := freshMetasR defs n ctx
-    pub := publicVars defs n ctx }
-
-variable (v : View Sig)
-
-/-- A term after the definitions. -/
-def res (p : Sig.GTermPattern) : Sig.GTermPattern := resolveN v.defs (v.defs.length + 1) p
-
-/-- A fact after the definitions. -/
-def resFact (F : GFactPattern Sig) : GFactPattern Sig := resolveFact v.defs (v.defs.length + 1) F
-
-/-- An action after the definitions. -/
-def resAct (A : GActionPattern Sig) : GActionPattern Sig :=
-  resolveAct v.defs (v.defs.length + 1) A
-
-/-- The class of a slot. -/
-def rep (s : TimeMetaId) : Nat := classRep v.cls s.val
-
-/-- The step of the class of `#s`: its first, with its instance. -/
-def stepAt (s : TimeMetaId) : Option (GLawfulProtocolRule Sig × Node Sig) :=
-  (v.steps.find? fun x => x.1 == v.rep s).map fun (_, R, _, n) => (R, n)
-
-/-- The steps of the class of `#s`, each with its instance: one rule instance up to the theory,
-where the condition on classes and instances holds (`sameInstance`). -/
-def stepsAt (s : TimeMetaId) : List (GLawfulProtocolRule Sig × Node Sig) :=
-  v.steps.filterMap fun (r, R, _, n) => if r == v.rep s then some (R, n) else none
-
-/-- One step for each class that has one: its first, with its slot and its instance. -/
-def distinctSteps : List (TimeMetaId × GLawfulProtocolRule Sig × Node Sig) :=
-  (v.steps.foldl (fun (acc : List (Nat × TimeMetaId × GLawfulProtocolRule Sig × Node Sig)) x =>
-    match x with
-    | (r, R, s, n) => if acc.any (·.1 == r) then acc else acc ++ [(r, s, R, n)]) []).map (·.2)
-
-/-- The premises of an instance, after the definitions. -/
-def premises (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GFactPattern Sig) :=
-  R.rule.premises.map fun F => v.resFact (F.subst n.inst)
-
-/-- The conclusions of an instance, after the definitions. -/
-def conclusions (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GFactPattern Sig) :=
-  R.rule.conclusions.map fun F => v.resFact (F.subst n.inst)
-
-/-- The actions of an instance, after the definitions. -/
-def actions (R : GLawfulProtocolRule Sig) (n : Node Sig) : List (GActionPattern Sig) :=
-  R.rule.actions.map fun A => v.resAct (A.subst n.inst)
-
-/-- A step of the leaf concludes the fact `F`, given after the definitions. -/
-def concluded (F : GFactPattern Sig) : Bool :=
-  v.distinctSteps.any fun (_, R, n) => (v.conclusions R n).contains F
-
-/-- The fresh names the steps of the leaf take, after the definitions, each with the slot of
-its step. -/
-def taken : List (Sig.GTermPattern × TimeMetaId) :=
-  v.distinctSteps.flatMap fun (s, R, n) => (v.premises R n).filterMap fun F => match F with
-    | .Fr t => some (t, s)
-    | _ => none
-
-end View
-
-/-- The actions the context observes at the slots of the class of `#s`. -/
-def loggedAt (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) : List (GActionPattern Sig) :=
-  ctx.filterMap fun c => match c with
-    | .formula (.atom true (.action A t)) => if v.rep t == v.rep s then some A else none
-    | _ => none
+/-! ## Combining the conditions -/
 
 /-- The first of the tests that fails. -/
 def firstOf {α : Type} : List (Unit → Option α) → Option α
@@ -411,61 +328,49 @@ def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
         if registry.theory.normTerm (p.eval nv) == p.eval nv then none else some (.reducible p)
     | _ => none).map .equations
 
+/-! ## The goals
+
+The conditions on the constraint graph (but the steps' instances), the supplies, the observed
+actions, the attacker facts, the formulas and the normal forms of the criteria read the leaf's
+open goals (`openGoals`, `Goals.lean`): each condition reports the first goal of its kind, as a
+failure. -/
+
+/-- **The failure that a goal is**: the failure of the condition that the goal's kind belongs to,
+without the reader's key of where the leaf needs an attacker fact (`Need`). -/
+def Goal.failure : Goal Sig → Failure Sig
+  | .twoRules R R' s t => .graph (.twoRules R R' s t)
+  | .twoInstances R s t => .graph (.twoInstances R s t)
+  | .notBefore i j => .graph (.notBefore i j)
+  | .unsupplied F s => .goal (.premise (.unsupplied F s))
+  | .freshTwice n s t => .goal (.premise (.freshTwice n s t))
+  | .foreignAction A s => .goal (.action (.foreignAction A s))
+  | .actionWithoutStep A s => .goal (.action (.actionWithoutStep A s))
+  | .negatedLogged A s => .goal (.action (.negatedLogged A s))
+  | .unexplained F s _ => .goal (.attacker (.unexplained F s))
+  | .inexact F s case _ => .goal (.attacker (.inexact F s case))
+  | .openChain s k t l => .goal (.attacker (.openChainAt s k t l))
+  | .unopened φ => .goal (.formula (.unopened φ))
+  | .uninstantiated r => .goal (.formula (.uninstantiated r))
+  | .unrecordedGuard φ => .goal (.formula (.unrecordedGuard φ))
+  | .unsplit r => .normalForm (.unsplit r)
+  | .unmerged r => .normalForm (.unmerged r)
+  | .unordered r => .normalForm (.unordered r)
+  | .kdOfVariable t s => .normalForm (.kdOfVariable t s)
+
 /-! ## Classes and instances -/
 
-/-- Two instances of the rule `R` are one, after the definitions: parameter by parameter, as the
-search equates two nodes (`Search.equated`, which `nodeEq` tests): one term after the
-definitions, or equal modulo the theory then. -/
-def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
-    (a b : Node Sig) : Bool :=
-  R.rule.params.all fun m => equated registry v.defs (v.defs.length + 1) (a.inst m) (b.inst m)
-
-/-- **Classes and instances.**  Tamarin: a node has one rule instance. -/
+/-- **Classes and instances.**  Tamarin: a node has one rule instance.  The first pair of steps of
+one class that are not one rule instance (`classGoals`). -/
 def classFailure (registry : GRuleRegistry Sig) (v : View Sig) : Option (Failure Sig) :=
-  ((unorderedPairs v.steps).findSome? fun ((r₁, R₁, s₁, n₁), (r₂, R₂, s₂, n₂)) =>
-    if r₁ != r₂ then none
-    else if R₁ ≠ R₂ then some (GraphFailure.twoRules R₁ R₂ s₁ s₂)
-    else if sameInstance registry v R₁ n₁ n₂ then none
-    else some (.twoInstances R₁ s₁ s₂)).map .graph
+  (classGoals registry v).head?.map Goal.failure
 
 /-! ## The layout -/
 
 /-- **The layout**: every negated ordering is decided, by its slots being one class or by the
-context's orderings.  One the context refutes is closed (`orderClash`).  Tamarin: `S_{¬,⋖}`. -/
+context's orderings (`layoutGoals`).  One the context refutes is closed (`orderClash`).  Tamarin:
+`S_{¬,⋖}`. -/
 def layoutFailure (v : View Sig) (ctx : Ctx Sig) : Option (Failure Sig) :=
-  ctx.findSome? fun c => match c with
-    | .formula (.atom false (.tLt i j)) =>
-        if v.rep i == v.rep j || before ctx j i || before ctx i j then none
-        else some (.graph (.notBefore i j))
-    | _ => none
-
-/-! ## What the source cases record -/
-
-/-- The context records what the explanation says: the fact at its slot, and the case's
-ingredient facts, the steps it records and its equations (`FactSourceCase.materialize`).  `ctx`
-is read as an expansion, where the node of the step the case builds its fact with is its record,
-which has the node's rule at its slot. -/
-def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
-  ctx.contains (.factInState e.fact e.slot) &&
-    (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
-      ctx.contains (.factInState G ⟨e.first + i⟩) &&
-        ctx.contains (Constraint.ltIdx ⟨e.first + i⟩ e.slot)) &&
-    (e.case.concluded.zipIdx.all fun (G, i) =>
-      ctx.contains (.conclusionAt G (e.concludedSlot i)) &&
-        ctx.contains (Constraint.ltIdx (e.concludedSlot i) e.slot)) &&
-    (e.case.built.all fun n =>
-      let s := e.concludedSlot e.case.concluded.length
-      ctx.contains (.ruleAt n.rule s) && ctx.contains (Constraint.ltIdx s e.slot)) &&
-    e.case.equations.all fun (a, b) => ctx.contains (Constraint.eqTerm a b)
-
-/-- **A source case of the certificate that the context records concludes `F` on its way**, `F`
-given after the definitions: one of the conclusions it records (`FactSourceCase.concluded`),
-which the part of its derivation that makes it derives (`Explanation.steps`).  At the slot `s`,
-if given: the recorded conclusion's slot is of the class of `s`. -/
-def concludedOnTheWay (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
-    (F : GFactPattern Sig) (s : Option TimeMetaId := none) : Bool :=
-  cert.explanations.any fun e => e.recordedIn ctx &&
-    e.steps.any fun (G, _, t) => v.resFact G == F && s.all fun s => v.rep t == v.rep s
+  (layoutGoals v ctx).head?.map Goal.failure
 
 /-! ## The steps' instances -/
 
@@ -501,165 +406,30 @@ def instanceFailure (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
 
 /-- **Supplies.**  Tamarin: every premise has an incoming edge, a linear conclusion one
 outgoing edge, and a fresh name one `Fresh` node.  The premise positions of the nodes of `raw`
-(the context, of which `ctx` is read through its expansion) are read off it with its edges.  A
-step that takes one fresh name at two of its premises is closed (`freshTwiceClash`). -/
+(the context, of which `ctx` is read through its expansion) are read off it with its edges
+(`supplyGoals`).  A step that takes one fresh name at two of its premises is closed
+(`freshTwiceClash`). -/
 def supplyFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
     Option (Failure Sig) :=
-  (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s) =>
-    PremiseFailure.unsupplied F s).orElse fun _ =>
-  -- the fresh names the steps generate: the `Fr` an `fr` step concludes
-  let generated := v.distinctSteps.flatMap fun (s, R, n) =>
-    if R ≠ AttackerRules.fr Sig then [] else
-    (v.conclusions R n).filterMap fun F => match F with
-      | .Fr t => some (t, s)
-      | _ => none
-  (unorderedPairs v.taken ++ unorderedPairs generated).findSome? fun ((t, s), (u, s')) =>
-    if t == u && s != s' then some (.freshTwice t s s') else none).map
-    fun f => .goal (.premise f)
+  (supplyGoals registry v ctx raw).head?.map Goal.failure
 
 /-! ## Observed actions -/
 
-/-- **The instance `n` of `R` logs the action `A`**, as the search reads the actions its steps
-bring (`Search.sameActionIn`): one of the rule's actions, under the instance, has `A`'s head,
-and its arguments are `A`'s, each `equated` after the definitions. -/
-def logsAction (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
-    (n : Node Sig) (A : GActionPattern Sig) : Bool :=
-  R.rule.actions.any fun P => match actionArgEquations (P.subst n.inst) A with
-    | some eqs => eqs.all fun (a, b) => equated registry v.defs (v.defs.length + 1) a b
-    | none => false
-
 /-- **Observed actions.**  Tamarin: `S_@`, `S_{¬,@}`.  An action observed at a step is one that
 an instance of its class logs (`logsAction`): the instances of a class are one up to the theory,
-and the search reads an action as its step's modulo the theory too. -/
+and the search reads an action as its step's modulo the theory too (`actionGoals`). -/
 def actionFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
     Option (Failure Sig) :=
-  (ctx.findSome? fun c => match c with
-    | .formula (.atom true (.action A s)) =>
-        match v.stepAt s with
-        | some _ =>
-            if (v.stepsAt s).any fun (R, n) => logsAction registry v R n A then none
-            else some (ActionFailure.foreignAction A s)
-        | none =>
-            match A with
-            | .KU _ | .K _ =>
-                if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
-                else some (.foreignAction A s)
-            | _ => some (.actionWithoutStep A s)
-    | .formula (.atom false (.action A s)) =>
-        match v.stepAt s with
-        | some (R, n) =>
-            if (v.actions R n).contains (v.resAct A) then some (.negatedLogged A s) else none
-        | none =>
-            match loggedAt v ctx s with
-            | [] => some (.negatedLogged A s)
-            | Bs =>
-                if Bs.any fun B => v.resAct B == v.resAct A then some (.negatedLogged A s)
-                else none
-    | _ => none).map fun f => .goal (.action f)
+  (actionGoals registry v ctx).head?.map Goal.failure
 
 /-! ## Attacker facts -/
 
-/-- How an attacker fact stands at a leaf. -/
-inductive Standing where
-  /-- A step concludes it, a source case with a derivation solved it, or it is trivial. -/
-  | settled
-  /-- Nothing explains it. -/
-  | unexplained
-  /-- Only the source case `case`, which records no derivation, solved it. -/
-  | inexact (case : String)
-
-/-- **How the fact `F` stands**, `F` given after the definitions: a step of the leaf concludes
-it, or a source case of the certificate that the context records solved it or concludes it on
-its way (`concludedOnTheWay`). -/
-def recordedStanding (v : View Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
-    (F : GFactPattern Sig) : Standing :=
-  if v.concluded F || concludedOnTheWay v ctx cert F then .settled
-  else
-    let es := cert.explanations.filter fun e => v.resFact e.fact == F && e.recordedIn ctx
-    match es.find? (·.case.derivation.isSome), es with
-    | some _, _ => .settled
-    | none, e :: _ => .inexact e.case.description
-    | none, [] => .unexplained
-
-/-- **How `KU r` stands**, `r` given after the definitions: as the leaf records
-(`recordedStanding`), or else trivial: a public name or a variable the leaf sorts public (`pub`);
-a variable it does not sort, which is a name of the attacker's own unless a step takes it; an
-application of a head the criteria split (`split`: a transparent constructor, a union), whose
-arguments' `KU` stand so (at most `fuel` deep).
-
-Tamarin's `openGoals` leaves out the `KU` of a public name, of a message variable, and of a
-pair, whose components' `KU` it inserts.  An application of another constructor it keeps as a
-goal, which its construction rule or a `coerce` with a chain solves, and so does the check: the
-leaf must have taken one of those cases. -/
-def kuStanding (registry : GRuleRegistry Sig) (split : Sig.FunSym → Nat → Bool) (v : View Sig)
-    (ctx : Ctx Sig) (cert : Certificate Sig) : Nat → Sig.GTermPattern → Standing
-  | 0, _ => .unexplained
-  | fuel + 1, r =>
-      match recordedStanding v ctx cert (.KU r) with
-      | .settled => .settled
-      | recorded =>
-          match r with
-          | .concrete (.const _) => .settled
-          | .metaVar m =>
-              if v.pub.contains m.val then .settled
-              else if v.fresh.contains m || v.taken.any (·.1 == r) then recorded
-              else .settled
-          | .func f args =>
-              if split f args.length &&
-                  registry.rules.any (fun R => R.rule = AttackerRules.kuApplyRule Sig f) &&
-                  args.all (fun a => kuStanding registry split v ctx cert fuel a matches .settled)
-              then .settled else recorded
-          | _ => recorded
-
-/-- **A chain is no open goal**: it has ended, an edge from its start to its end; it was unfolded,
-an edge from its start into a premise of a step and the chain from that step's conclusion to its
-end; or its start, the `KD` conclusion of the step at `#s` after the definitions, is a message
-variable, which the leaf sorts neither fresh nor public: Tamarin's `openGoals` leaves out such a
-chain, which waits until the variable has a value. -/
-def chainSettled (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId)
-    (l : Nat) : Bool :=
-  Search.chainUnfolded ctx s k t l ||
-    match v.stepAt s with
-    | some (R, n) =>
-        match (R.rule.conclusions[k]?).map fun C => v.resFact (C.subst n.inst) with
-        | some (.KD (.metaVar m)) => !v.fresh.contains m && !v.pub.contains m.val
-        | _ => false
-    | none => false
-
 /-- **Attacker facts.**  Tamarin: no open `KU` goal, and no open chain.  A `KD` premise of a step
 into which the leaf has an edge or a chain is explained by it; the chain condition is the
-chain's own. -/
+chain's own (`attackerGoals`). -/
 def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) : Option (Failure Sig) :=
-  let fail := fun (F : GFactPattern Sig) (s : TimeMetaId) (st : Standing) => match st with
-    | .settled => none
-    | .unexplained => some (AttackerFailure.unexplained F s)
-    | .inexact case => some (.inexact F s case)
-  let split := fun (f : Sig.FunSym) (n : Nat) => D.transparent.contains (f, n) || D.unions.contains f
-  let ku := fun (t : Sig.GTermPattern) =>
-    kuStanding registry split v ctx cert ensureFuel (v.res t)
-  -- an edge or a chain into premise `l` of the step at `#s`
-  let linked := fun (s : TimeMetaId) (l : Nat) => ctx.any fun c => match c with
-    | .edge _ _ t l' | .chain _ _ t l' => l' == l && v.rep t == v.rep s
-    | _ => false
-  -- what the context places in a state, or logs at a slot without a step
-  ((ctx.findSome? fun c => match c with
-    | .factInState (.KU t) s => fail (.KU t) s (ku t)
-    | .factInState (.KD t) s => fail (.KD t) s (recordedStanding v ctx cert (v.resFact (.KD t)))
-    | .factInState (.In t) s =>
-        if v.concluded (v.resFact (.In t)) then none else fail (.KU t) s (ku t)
-    | .formula (.atom true (.action (.KU t) s)) | .formula (.atom true (.action (.K t) s)) =>
-        if (v.stepAt s).isSome then none else fail (.KU t) s (ku t)
-    | .chain s k t l => if chainSettled v ctx s k t l then none else some (.openChainAt s k t l)
-    | _ => none).orElse fun _ =>
-  -- the premises of the steps
-  v.distinctSteps.findSome? fun (s, R, n) =>
-    (R.rule.premises.map (·.subst n.inst)).zipIdx.findSome? fun (F, l) => match F with
-      | .KU t => fail F s (ku t)
-      | .KD _ =>
-          if linked s l then none else fail F s (recordedStanding v ctx cert (v.resFact F))
-      | .In t => if v.concluded (v.resFact F) then none else fail (.KU t) s (ku t)
-      | _ => none).map fun f => .goal (.attacker f)
+  (attackerGoals registry D v ctx cert).head?.map Goal.failure
 
 /-! ## Formulas -/
 
@@ -668,75 +438,35 @@ which the layout reads. -/
 def isAdjacency (φ : NNFFormula Sig) : Bool :=
   !(adjEdges [Constraint.formula φ]).isEmpty
 
-/-- The formula is a universal. -/
-def isUniversal : NNFFormula Sig → Bool
-  | .allM _ _ _ | .allT _ _ => true
-  | _ => false
-
 /-- **Formulas.**  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`.  The seeded lemmas `lemmas` are
-exempt.  `next` is the supply of the context, for the instance the search would take next. -/
+exempt.  `next` is the supply of the context, for the instance the search would take next
+(`formulaGoals`). -/
 def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) : Option (Failure Sig) :=
-  let slots := (ctx.flatMap Constraint.timeMetas).eraseDups
-  -- the context without the seeded lemmas
-  let own := ctx.filter fun c => match c with
-    | .formula φ => !lemmas.contains φ
-    | _ => true
-  ((own.findSome? fun c => match c with
-    | .formula φ => if openedIn ctx slots φ then none else some (FormulaFailure.unopened φ)
-    | _ => none).orElse fun _ =>
-  (own.findSome? fun c => match c with
-    | .formula φ =>
-        if !isUniversal φ then none else
-        match guardedOf φ with
-        | some g =>
-            if g.guards.any fun (G, _) => match G with
-              | .KU _ | .Fresh _ => true
-              | _ => false
-            then some (.unrecordedGuard φ) else none
-        | none => none
-    | _ => none).orElse fun _ =>
-  (saturationMove? registry own {} (chainBound := false) (next := next)).map .uninstantiated).map
-    fun f => .goal (.formula f)
+  (formulaGoals registry lemmas ctx next).head?.map Goal.failure
 
 /-! ## The redundancy criteria -/
 
 /-- **Pairing.**  Tamarin: `N2`.  And the split of a union, for criteria with union elements
-(`insertAction`). -/
+(`insertAction`, `pairingGoals`). -/
 def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Resolved Sig) : Option (Failure Sig) :=
-  if D.transparent.isEmpty && D.unions.isEmpty then none else
-  (eagerSplitMoves registry D ctx r).head?.map fun m => .normalForm (.unsplit m)
+  (pairingGoals registry D ctx r).head?.map Goal.failure
 
 /-- **Merges.**  Tamarin: `N5`.  The moves the criteria's merges leave pending
 (`mergeMoves`, `mergeLogMoves`); and, whatever the criteria, two classes of slots without a step
-that log one `KU`: the construction derives a message once, so it has one step for the two. -/
+that log one `KU`: the construction derives a message once, so it has one step for the two
+(`mergeGoals`). -/
 def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
-  (((mergeMoves registry D ctx r).head?.orElse fun _ =>
-    (mergeLogMoves registry D ctx r).head?).orElse fun _ =>
-  let logged := r.logged.filter fun (_, _, s) => (v.stepAt s).isNone
-  (unorderedPairs logged).findSome? fun ((t, _, s), (t', p', s')) =>
-    if t == t' && v.rep s != v.rep s' then
-      some (if s.val < s'.val then .kuUnique p' s s' else .kuUnique p' s' s)
-    else none).map fun m => .normalForm (.unmerged m)
+  (mergeGoals registry D v ctx r).head?.map Goal.failure
 
 /-- **Deconstruction before construction.**  Tamarin: `N6`, and the forbidden chain from a
 message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`, `orderLogMoves`);
-and a `KD` of a message variable that nothing sorts. -/
+and a `KD` of a message variable that nothing sorts (`orderGoals`). -/
 def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
-  if !D.kdBeforeKu then none else
-  ((((kdBeforeKuMoves registry D ctx r).head?.orElse fun _ =>
-    (orderLogMoves registry D ctx r).head?).map NormalFormFailure.unordered).orElse fun _ =>
-  ctx.findSome? fun c => match c with
-    | .factInState (.KD t) s | .conclusionAt (.KD t) s =>
-        match v.res t with
-        | .metaVar m =>
-            if v.fresh.contains m || v.pub.contains m.val then none
-            else some (.kdOfVariable t s)
-        | _ => none
-    | _ => none).map .normalForm
+  (orderGoals registry D v ctx r).head?.map Goal.failure
 
 /-! ## The check -/
 

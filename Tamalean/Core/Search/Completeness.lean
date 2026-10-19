@@ -2263,9 +2263,10 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
             · cases hF
           · cases he
     | _ => cases hcv
-  · simp only [classFailure, Option.map_eq_some_iff] at htv
+  · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+  · rw [layoutFailure_eq] at htv
+    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
     cases c with
     | formula φ =>
         cases φ with
@@ -2279,24 +2280,24 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
     · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
       obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
       split at h4 <;> cases h4
-  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+  · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+  · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+  · simp only [explainedFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+  · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
-    · unfold pairingFailure at htv'
+    · rw [pairingFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+    · simp only [mergeFailure_eq, Option.map_eq_some_iff] at htv'
       obtain ⟨_, -, h'⟩ := htv'; cases h'
-    · unfold orderFailure at htv'
+    · rw [orderFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
@@ -2370,7 +2371,7 @@ theorem explainedFailure_ne_inexact {registry : GRuleRegistry Sig} {D : Criteria
     (h : ∀ e ∈ cert.explanations, e.case.derivation.isSome = true) :
     explainedFailure registry D v ctx cert ≠ some (.goal (.attacker (.inexact F s c))) := by
   intro hf
-  unfold explainedFailure at hf
+  rw [explainedFailure_eq] at hf
   dsimp only at hf
   obtain ⟨a, ha, heq⟩ := Option.map_eq_some_iff.mp hf
   cases heq
@@ -2401,9 +2402,10 @@ theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [classFailure, Option.map_eq_some_iff] at htv
+  · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+  · rw [layoutFailure_eq] at htv
+    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
     cases c with
     | formula φ =>
         cases φ with
@@ -2417,23 +2419,23 @@ theorem firstFailure_ne_inexact {registry : GRuleRegistry Sig} {D : CriteriaData
     · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
       obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
       split at h4 <;> cases h4
-  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+  · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+  · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · exact explainedFailure_ne_inexact (cert := cert.withNodes ctx) h htv
-  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+  · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
-    · unfold pairingFailure at htv'
+    · rw [pairingFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+    · simp only [mergeFailure_eq, Option.map_eq_some_iff] at htv'
       obtain ⟨_, -, h'⟩ := htv'; cases h'
-    · unfold orderFailure at htv'
+    · rw [orderFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
@@ -2519,7 +2521,7 @@ theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : pairingFailure registry D ctx r = some f) : ∃ m, f = .normalForm (.unsplit m) := by
-  unfold pairingFailure at h
+  rw [pairingFailure_eq] at h
   split at h
   · cases h
   · obtain ⟨m, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -2529,7 +2531,7 @@ theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Si
 theorem mergeFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : mergeFailure registry D v ctx r = some f) : ∃ m, f = .normalForm (.unmerged m) := by
-  unfold mergeFailure at h
+  rw [mergeFailure_eq] at h
   obtain ⟨m, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨m, rfl⟩
 
@@ -2539,7 +2541,7 @@ theorem orderFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : orderFailure registry D v ctx r = some f) :
     ∃ g, f = .normalForm g ∧ (∀ m, g ≠ .unsplit m) ∧ ∀ m, g ≠ .unmerged m := by
-  unfold orderFailure at h
+  rw [orderFailure_eq] at h
   split at h
   · cases h
   · obtain ⟨g, hg, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -2608,7 +2610,7 @@ theorem hasMove_of_unsplit {registry : GRuleRegistry Sig}
     (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
       some (.normalForm (.unsplit m))) :
     HasMove registry refs D l := by
-  unfold pairingFailure at h
+  rw [pairingFailure_eq] at h
   split at h
   · cases h
   obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
@@ -2630,7 +2632,7 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
       some (.normalForm (.unmerged m))) :
     HasMove registry refs D l := by
   unfold HasMove
-  unfold mergeFailure at h
+  rw [mergeFailure_eq] at h
   obtain ⟨m', hm', hmm⟩ := Option.map_eq_some_iff.mp h
   cases hmm
   rcases orElse_eq_some hm' with hm' | h
@@ -2677,7 +2679,7 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
       some (.normalForm (.unordered m))) :
     HasMove registry refs D l := by
   unfold HasMove
-  unfold orderFailure at h
+  rw [orderFailure_eq] at h
   split at h
   · cases h
   obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
@@ -2712,7 +2714,7 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
         some (.normalForm (.kdOfVariable t s)) := by
     rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
     all_goals first | exact h | failure_of_other_condition h
-  unfold orderFailure at h'
+  rw [orderFailure_eq] at h'
   split at h'
   · cases h'
   rename_i hen
@@ -3212,7 +3214,7 @@ theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       (readCtx ctx) ctx = some (.goal (.premise (.freshTwice n s t))) := by
     rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
     all_goals first | exact h | failure_of_other_condition h
-  unfold supplyFailure at h
+  rw [supplyFailure_eq] at h
   obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
   cases heq
   rcases orElse_eq_some hg with hg | hg
@@ -3503,7 +3505,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
         ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = true :=
     fun p q hpq => equated_of_equationFailure he hpq
   -- the failing observation
-  unfold actionFailure at ha
+  rw [actionFailure_eq] at ha
   obtain ⟨g, hg, hge⟩ := Option.map_eq_some_iff.mp ha
   cases hge
   obtain ⟨c, hc, hcf⟩ := List.exists_of_findSome?_eq_some hg
@@ -3711,7 +3713,7 @@ theorem twoRules_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDat
       some (.graph (.twoRules R R' s t)) := by
     rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
     all_goals first | exact h | failure_of_other_condition h
-  unfold classFailure at h
+  rw [classFailure_eq] at h
   obtain ⟨g, hg, hge⟩ := Option.map_eq_some_iff.mp h
   cases hge
   obtain ⟨⟨⟨r₁, R₁, s₁, n₁⟩, ⟨r₂, R₂, s₂, n₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
@@ -3854,13 +3856,14 @@ theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [classFailure, Option.map_eq_some_iff] at htv
+  · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨g, hg, h'⟩ := htv
     cases h'
     obtain ⟨_, -, hp⟩ := List.exists_of_findSome?_eq_some hg
     repeat' split at hp
     all_goals cases hp
-  · obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some htv
+  · rw [layoutFailure_eq] at htv
+    obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some htv
     split at hcv
     · split at hcv
       · cases hcv
@@ -3876,24 +3879,24 @@ theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
     · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
       obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
       split at h4 <;> cases h4
-  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+  · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+  · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+  · simp only [explainedFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+  · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
-    · unfold pairingFailure at htv'
+    · rw [pairingFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+    · simp only [mergeFailure_eq, Option.map_eq_some_iff] at htv'
       obtain ⟨_, -, h'⟩ := htv'; cases h'
-    · unfold orderFailure at htv'
+    · rw [orderFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
@@ -3916,9 +3919,10 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp only [equationFailure, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [classFailure, Option.map_eq_some_iff] at htv
+  · simp only [classFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
+  · rw [layoutFailure_eq] at htv
+    obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some htv
     split at hcv
     · split at hcv <;> cases hcv
     · cases hcv
@@ -3929,9 +3933,9 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
     · obtain ⟨_, -, h3⟩ := List.exists_of_findSome?_eq_some h2
       obtain ⟨_, -, h4⟩ := List.exists_of_findSome?_eq_some h3
       split at h4 <;> cases h4
-  · simp only [supplyFailure, Option.map_eq_some_iff] at htv
+  · simp only [supplyFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [actionFailure, Option.map_eq_some_iff] at htv
+  · simp only [actionFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨g, hg, h'⟩ := htv
     cases h'
     obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hg
@@ -3947,20 +3951,20 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
             exact ⟨hc, fun _ => nofun, fun _ => nofun, hstep⟩
     · split at hcv <;> (repeat' split at hcv) <;> cases hcv
     · cases hcv
-  · simp only [explainedFailure, Option.map_eq_some_iff] at htv
+  · simp only [explainedFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
-  · simp only [formulaFailure, Option.map_eq_some_iff] at htv
+  · simp only [formulaFailure_eq, Option.map_eq_some_iff] at htv
     obtain ⟨_, -, h'⟩ := htv; cases h'
   · obtain ⟨t', ht', htv'⟩ := firstOf_eq_some htv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht'
     rcases ht' with rfl | rfl | rfl
-    · unfold pairingFailure at htv'
+    · rw [pairingFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
-    · simp only [mergeFailure, Option.map_eq_some_iff] at htv'
+    · simp only [mergeFailure_eq, Option.map_eq_some_iff] at htv'
       obtain ⟨_, -, h'⟩ := htv'; cases h'
-    · unfold orderFailure at htv'
+    · rw [orderFailure_eq] at htv'
       split at htv'
       · cases htv'
       · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp htv'; cases h'
@@ -4054,7 +4058,7 @@ theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
         subst hcv
         exact ruleAt_not_mem_of_stepAt hr (by simpa using hu) R hcm
     | _ => cases hcv
-  unfold explainedFailure at he
+  rw [explainedFailure_eq] at he
   dsimp only at he
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp he
   cases hfe

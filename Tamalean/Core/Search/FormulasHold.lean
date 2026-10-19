@@ -136,7 +136,7 @@ theorem openedIn_of_formulaFailure {registry : GRuleRegistry Sig}
     (h : formulaFailure registry lemmas ctx next = none) {φ : NNFFormula Sig}
     (hφ : Constraint.formula φ ∈ ctx) (hl : lemmas.contains φ = false) :
     openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ = true := by
-  unfold formulaFailure at h
+  rw [formulaFailure_eq] at h
   rw [Option.map_eq_none_iff] at h
   have h₁ : (ctx.filter fun c => match c with
       | .formula φ => !lemmas.contains φ
@@ -166,7 +166,7 @@ condition on the layout (`layoutFailure`). -/
 theorem layout_of_layoutFailure {v : View Sig} {ctx : Ctx Sig} (h : layoutFailure v ctx = none)
     {i j : TimeMetaId} (hc : Constraint.formula (.atom false (.tLt i j)) ∈ ctx) :
     v.rep i = v.rep j ∨ before ctx j i = true ∨ before ctx i j = true := by
-  unfold layoutFailure at h
+  rw [layoutFailure_eq] at h
   have := List.findSome?_eq_none_iff.mp h _ hc
   simp only at this
   split at this
@@ -1271,7 +1271,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry D X cert 
   have hsa : (leafView registry X cert).stepAt u = none := h.stepAt_none hnone
   -- the check finds an action observed at the class
   have hfail := h.noActionFailure
-  unfold actionFailure at hfail
+  rw [actionFailure_eq] at hfail
   rw [Option.map_eq_none_iff] at hfail
   have hneg := List.findSome?_eq_none_iff.mp hfail _ hc
   simp only [hsa] at hneg
