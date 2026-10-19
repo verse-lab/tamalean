@@ -184,7 +184,7 @@ Commit('I','R',<A,B,k>) @ #j"` — executability, an *exists-trace* lemma: some 
 roles commit on one key.  Not a `tamarinProperty` (which is a forall-traces shape); it is
 `ModuloTheory.Sat`, the exists-trace statement against the full attacker and modulo the same
 equations, which is what the `.spthy` reader emits for an exists-trace lemma.  Proved in
-`Modulo.lean` from the 23-step honest run, a witness trace checked by `witness`. -/
+`Certified.lean` by a 23-step trace that `certify` builds and the kernel checks. -/
 def exec : Prop := ModuloTheory.Sat registry.withDestructorConstructions execFormula
 
 end Tamalean.Examples.DH.Properties

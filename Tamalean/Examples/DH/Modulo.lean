@@ -38,25 +38,21 @@ every time point guarded by an action, closed, no destructor in a term, no quant
 public names).  The five security lemmas meet it; `types`, which is about `KU`, does not, and
 stays against the registry's attacker.
 
-The one exists-trace lemma, `exec`, needs no transfer: its witness, the honest run
-`honestRun`, is checked over `DH.registry` itself, against whose attacker it is a trace, and
-so one of the full attacker's (`exec`, by `witness` and the inclusion).
+The one exists-trace lemma, `exec`, needs no transfer: `certify` builds its trace from a search
+over `DH.baseRegistry`, and the kernel checks the trace over `DH.registry` itself, against whose
+attacker it is a trace, and so one of the full attacker's (`Certified.exec`).
 
-## `exec`, modulo the equations
+## The honest run, and the labels modulo the equations
 
-`exec` is a trace formula (`Properties.execFormula`), and `Properties.exec` states that it is
-satisfiable in the quotient semantics of `QuotientSemantics.lean`, against the full attacker;
-`exec_registry` is the same against the registry's attacker, of whose rules the honest run is a
-trace:
-
-    ModuloTheory.Sat registry execFormula
-      = TraceFormula.SatE registry.rules dhE execFormula
-
-`SatE` evaluates the formula over `dhE`-classes, consulting no normalizer anywhere.
-`witness` checks the honest run in the checker's semantics and transports the result
-(`ModuloTheory.sat_of_witness`); the only model-specific input of the transport is the
-faithfulness of the carrier (`registry_faithful`, which the model's `ModuloTheory` instance
-carries).
+`honestRun` is the honest run of the protocol, written out: the steps of the trace `certify`
+builds for `exec`, in another order.  The examples below evaluate `exec`'s formula on its labels: both commits carry
+the one normal form of the key, so a formula may spell the key as either role computes it.
+`ModuloTheory.Sat registry execFormula` is `TraceFormula.SatE registry.rules dhE execFormula`,
+which evaluates the formula over `dhE`-classes and consults no normalizer anywhere; `witness`
+(and `certify`, which closes the goal as `witness` does) checks a trace in the checker's
+semantics and transports the result (`ModuloTheory.sat_of_witness`).  The only model-specific
+input of the transport is the faithfulness of the carrier (`registry_faithful`, which the
+model's `ModuloTheory` instance carries).
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics.
@@ -188,19 +184,7 @@ def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
    ("irecv", [aliceSignature]), ("coerce", [aliceSignature]), ("isend", [aliceSignature]),
    ("Bob_recv", [ridB, B, A, skB, skA, y, gx])]
 
-/-! ## `exec`, modulo the equations -/
-
-/-- `exec` against the registry's attacker: the honest run is a witness, checked over the model
-with the whole upstream theory. -/
-theorem exec_registry : ModuloTheory.Sat registry Properties.execFormula := by
-  witness honestRun
-
-/-- **`lemma exec` of `dh.spthy`, modulo all of its equations.**  Some trace of the protocol
-has both roles commit on one key, in the semantics over `dhE`-classes, which consults no
-normalizer.  The honest run is a witness: a trace of the registry's attacker, and so of the full
-attacker (the inclusion). -/
-theorem exec : Properties.exec :=
-  ModuloTheory.sat_withDestructorConstructions_of_sat exec_registry
+/-! ## `exec`'s formula on the honest run's labels -/
 
 /-- `exec` with the agents and the key written out. -/
 private def execWith (k : Term) : TraceFormula protocolSig :=
@@ -231,23 +215,6 @@ example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
           .func .pair [.concrete B, .func .exp [.concrete gx, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
       TraceFormula protocolSig).toNNF true)
     (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV = none := by decide +kernel
-
-/-- `exec`, unfolded: a valid trace modulo `dhE` in which the class of
-`Commit("R", "I", <a, <b, k>>)` occurs at `i` and that of `Commit("I", "R", <a, <b, k>>)`
-at `j`. -/
-theorem exec_unfolded :
-    existsTraceE registry.rules dhE fun dt =>
-      ∃ (a b k : protocolSig.GTerm) (i j : Nat),
-        dt.actionAtIdx dhE
-          (Quotient.mk (actionSetoid (Sig := protocolSig) dhE)
-            (.ProtoAction .Commit
-              [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]])) i ∧
-        dt.actionAtIdx dhE
-          (Quotient.mk (actionSetoid (Sig := protocolSig) dhE)
-            (.ProtoAction .Commit
-              [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
-  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec_registry
-  exact ⟨dt, htr, hfu, a, b, k, i, j, hi, hj⟩
 
 /-! ## The faithfulness hypothesis is not vacuous -/
 
