@@ -1257,6 +1257,92 @@ def firstTrace (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
           | .ok w => .ok w
           | .error _ => .error e
 
+/-! ## The search for a trace
+
+An exists-trace lemma, and the negation of an all-traces lemma, need one trace, not a plan.
+Tamarin stops its search for such a lemma at the first solved constraint system.  `hunt` does
+the same: it takes the steps the plan search takes (`searchStep`), with the same fuel and the
+same budget of open leaves, and at each leaf it reaches it builds a trace and asks the Boolean the
+kernel evaluates (`leafTrace`).  It stops at the first leaf whose trace that Boolean accepts.  The
+plan search instead explores every branch before it builds a trace from any leaf, and a search
+whose first branches end in a trace still explores the others, which on `dh.spthy`'s `exec` takes
+minutes. -/
+
+/-- **What the search for a trace finds**: the trace of a leaf, or the open leaves it reached,
+each with its path, none of which gives one (none at all where it closed every branch). -/
+inductive Hunt (Sig : GProtocolSignature) where
+  | found (w : List (StepD Sig))
+  | leaves (ls : List (OpenLeaf Sig))
+
+/-- The open leaf `l`'s trace, if the Boolean the kernel evaluates accepts it, and else the
+leaf. -/
+def huntLeaf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) : Hunt Sig :=
+  match leafTrace registry refs D want l with
+  | .ok w => .found w
+  | .error _ => .leaves [l]
+
+mutual
+/-- **The search for a trace** at a context with its supply, its path's bookkeeping and its path
+from the root (`path`, the latest step first): the steps of `goGreedyBudget`, with its fuel and
+its budget of open leaves, which stop at the first leaf whose trace the Boolean the kernel
+evaluates accepts (`huntLeaf`).  Returns what is left of the budget. -/
+def huntBudget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (want : Wanted Sig) (budget : Option Nat) (fuel : Nat)
+    (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) (path : List (PathStep Sig)) :
+    Hunt Sig × Option Nat :=
+  match searchStep registry refs D next ctx memo with
+  | .closes _ => (.leaves [], budget)
+  | .stuck =>
+      (huntLeaf registry refs D want { next, ctx, memo, fuelOut := false, path := path.reverse },
+        budget.map (· - 1))
+  | .move r cases =>
+      match h : fuelAfter (memo.freeStep registry ctx r) fuel with
+      | none =>
+          (huntLeaf registry refs D want
+              { next, ctx, memo, fuelOut := true, path := path.reverse,
+                unexplored := budget == some 0 },
+            budget.map (· - 1))
+      | some fuel' =>
+          let inner := if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
+            else budget
+          let res := huntCases registry refs D want inner fuel'
+            (Memo.step registry refs ctx memo r next) next ctx r cases.length path 0 cases
+          (res.1, if budget.isNone then none else res.2)
+termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
+decreasing_by exact Memo.step_lt h _ _ _ _
+
+/-- The search for a trace through the cases of the move `r` at `ctx`, whose supply is `next`
+and which has `n` cases, from the `k`-th, in turn, under the budget of `huntBudget`, as
+`goGreedyCases` explores them.  It stops at the first case in which it finds a trace. -/
+def huntCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (want : Wanted Sig) (budget : Option Nat) (fuel : Nat)
+    (memo : Memo Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat)
+    (path : List (PathStep Sig)) (k : Nat) :
+    List (Supply × Ctx Sig) → Hunt Sig × Option Nat
+  | [] => (.leaves [], budget)
+  | c :: cs =>
+      let res := huntBudget registry refs D want budget (caseFuel budget fuel) c.1 c.2 memo
+        (⟨next, ctx, r, k, n⟩ :: path)
+      match res.1 with
+      | .found w => (.found w, res.2)
+      | .leaves ls =>
+          let rest := huntCases registry refs D want res.2 fuel memo next ctx r n path (k + 1) cs
+          match rest.1 with
+          | .found w => (.found w, rest.2)
+          | .leaves ls' => (.leaves (ls ++ ls'), rest.2)
+termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
+decreasing_by
+  · exact caseFuel_lex budget fuel _ _
+  · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
+end
+
+/-- **The search for a trace from a goal's context** (`huntBudget`), from the empty memo and the
+context's ceilings, as `synthPlanE` starts. -/
+def hunt (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (want : Wanted Sig) (fuel : Nat) (ctx : Ctx Sig) : Hunt Sig :=
+  (huntBudget registry refs D want none fuel (Supply.ofCtx ctx) ctx {} []).1
+
 /-- What the search answers `certify`, encoded. -/
 inductive CertifyD where
   /-- A plan with explicit, hinted leaves, for `checkLeafPlan` (`leafPlanData`). -/
@@ -1307,5 +1393,27 @@ def certifyData (registry : GRuleRegistry Sig)
                 | _ => []
               .failure (f.render registry D (some (fuel, raise)) (extra ++ solved))
           | none => .failure "the search failed without an open leaf"
+
+/-- **What the search answers `certify` on a goal a trace proves**: the trace of the first leaf
+of the search for a trace that gives one (`hunt`), taken where the Boolean the kernel evaluates
+accepts it (`Wanted.accepts`, as `leafTrace` asked); and else what the plan search answers
+(`certifyData`): its plan, the trace of a leaf in the order of the goal tables, or the report of
+its failure.  Where no leaf gives a trace, the plan search explores the same branches again: the
+report is the one the plan search gives. -/
+def witnessData (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
+    (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
+    (raise : String) (want : Wanted Sig) (probablyFalse : List String) : CertifyD :=
+  -- a thunk: the plan search runs only where the search for a trace gives no trace
+  let planSearch := fun (_ : Unit) =>
+    certifyData registry refs D lemmas fuel ctx raise (some want) probablyFalse
+  match hunt registry refs D want fuel ctx with
+  | .found w =>
+      if want.accepts registry D w then
+        match encodeWitness w with
+        | some d => .trace d (String.intercalate "\n" (renderTrace registry w))
+        | none => planSearch ()
+      else planSearch ()
+  | .leaves _ => planSearch ()
 
 end Tamalean.Core.Refutation.Search

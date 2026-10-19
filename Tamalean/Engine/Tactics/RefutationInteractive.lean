@@ -1797,9 +1797,10 @@ for an exists-trace lemma) **over non-redundant traces**: the traces the goal's 
 or, for a goal over every trace, the model's, which keep every trace when it declares none.  That
 lemma is stated over them on a goal of its own, which is entered as it is, with no bridge, and
 then discarded: only the trace is used, and a non-redundant trace is a trace.  So the goal's
-formula may mention `KU`.  The search runs as for `certify` on that lemma, and when it fails, the
-first of its open leaves whose trace passes the witness check, compiled (`Search.Wanted.accepts`), gives the witness
-(`Search.certifyData`).  The goal is closed as `witness` closes it (`closeWithWitness`), so the
+formula may mention `KU`.  The search takes the steps it takes for `certify` on that lemma, and
+stops at the first leaf whose trace passes the witness check, compiled (`Search.Wanted.accepts`),
+as Tamarin stops at its first solved constraint system (`Search.witnessData`).  Where no leaf
+gives a trace, the plan search runs as for `certify`, and its answer is taken.  The goal is closed as `witness` closes it (`closeWithWitness`), so the
 kernel evaluates the check, and the search leaves nothing in the proof.
 
 The trace is first run through the redundancy elimination of those criteria (`eliminatedTrace`):
@@ -1874,10 +1875,12 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
           let lemmasExpr ← elabLemmas registry lemmasStx?
           let D ← searchCriteria
           let raise := toExpr s!"`certify {fuel * 2}`"
-          let want ← wantedE sig (some (goal.formula, builtinCriteria, noun))
-          -- only whether the search finds a plan matters: none is checked
-          match ← evalCertify
-              (← mkAppM ``Search.certifyData
+          let want := mkAppN (mkConst ``Search.Wanted.mk)
+            #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
+          -- the search stops at the first leaf that gives a trace (`Search.witnessData`); only
+          -- whether it finds a plan matters: none is checked
+          match ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
+              (← mkAppM ``Search.witnessData
                 #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, raise, want,
                   toExpr ([] : List String)]) with
           | .plan _ => pure none
