@@ -134,7 +134,7 @@ theorem layoutFailure_eq (v : View Sig) (ctx : Ctx Sig) :
 the first fresh name that steps of two classes take or generate. -/
 theorem supplyFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
     supplyFailure registry v ctx raw =
-      (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s) =>
+      (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s, _) =>
         PremiseFailure.unsupplied F s).orElse fun _ =>
       -- the fresh names the steps generate: the `Fr` an `fr` step concludes
       let generated := v.distinctSteps.flatMap fun (s, R, n) =>
@@ -145,7 +145,7 @@ theorem supplyFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw 
       (unorderedPairs v.taken ++ unorderedPairs generated).findSome? fun ((t, s), (u, s')) =>
         if t == u && s != s' then some (.freshTwice t s s') else none).map
         fun f => .goal (.premise f) := by
-  simp only [supplyFailure, supplyGoals]
+  simp only [supplyFailure, supplyGoals, unsuppliedGoals, freshGoals]
   rw [head?_append_map, map_orElse]
   congr 1
   · cases unsuppliedOccurrences registry ctx raw <;> rfl

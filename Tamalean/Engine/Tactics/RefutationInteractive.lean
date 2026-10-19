@@ -1,6 +1,6 @@
 import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Engine.Tactics.WitnessTactic
-import Tamalean.Engine.Search.RefutationSearch
+import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.SearchGoals
 import Tamalean.Engine.Search.Elimination
 import Tamalean.Engine.Search.SolvedForm

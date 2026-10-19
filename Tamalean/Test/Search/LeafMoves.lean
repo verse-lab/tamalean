@@ -230,16 +230,17 @@ private def twoUses : Ctx S :=
    .factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
    .factInState (st 0) ⟨0⟩, .premiseAt (st 0) ⟨0⟩]
 
-#guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨0⟩), (st 0, ⟨1⟩)]
+#guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨0⟩, none), (st 0, ⟨1⟩, none)]
 #guard (producerAtMoves registry [] twoUses { chased := [st 0] }).map reductionTag ==
   ["producerAt", "producerAt"]
 #guard (producerAtMoves registry [] twoUses {}).isEmpty
 #guard (unsuppliedOccurrences registry
   (.node ⟨3⟩ ⟨Start, [mv 2, mv 0]⟩ :: twoUses)).isEmpty
 
-/-! An occurrence is chased once per path.  The path's bookkeeping records the occurrence each
-chase takes (`Memo.chasedAt`): `producer` the frontmost, `#1` here, and `producerAt` the one it
-names.  `producerAt` is proposed for an occurrence no chase has taken. -/
+/-! An occurrence is chased once per path before the last tier.  The path's bookkeeping records
+the occurrence each chase takes (`Memo.chasedAt`): `producer` the frontmost, `#1` here, and
+`producerAt` the one it names.  `producerAt` is proposed here for an occurrence no chase has
+taken. -/
 
 private def chasedSlots (memo : Memo S) : List Nat := memo.chasedAt.map (·.2.val)
 
@@ -254,6 +255,11 @@ private def proposedSlots (memo : Memo S) : List Nat :=
 #guard proposedSlots (Memo.update registry [] twoUses {} (.producer (st 0))) == [0]
 #guard proposedSlots { chased := [st 0], chasedAt := [(st 0, ⟨0⟩), (st 0, ⟨1⟩)] } == []
 
+/-! The bookkeeping only defers a chase: the search's last tier proposes a move for every
+occurrence that no step supplies, whatever the path chased (`supplyMoves`): `producer` at the
+frontmost occurrence, `#1`, and `producerAt` at the other. -/
+#guard (supplyMoves registry [] twoUses).map reductionTag == ["producerAt", "producer"]
+
 /-! The move is a proof step: it costs fuel. -/
 #guard !({} : Memo S).freeStep registry twoUses (.producerAt (st 0) ⟨0⟩)
 
@@ -263,11 +269,26 @@ end Tamalean.Test.Search.LeafMoves.Twice
 
 `Use` has the premise `St(x)` twice.  The search solves the first position by an edge
 (`solvePremise`), and the solved check counts the second position, which has no edge yet, as an
-occurrence that no step supplies.  The path's bookkeeping keeps the occurrence by fact and slot
-(`Memo.chasedAt`), but an open premise position is solved all the same (`producerAtMoves`), as
-the check reads it.  Before, the search stopped at that leaf on every lemma below. -/
+occurrence that no step supplies.  The reader keys such an occurrence by its premise position
+(`unsuppliedOccurrences`), so the two positions are two goals, and an open premise position is
+solved whatever the path's bookkeeping records (`producerAtMoves`), as the check reads it.
+Before, the search stopped at that leaf on every lemma below. -/
 
 namespace Tamalean.Test.Search.LeafMoves.TwoPremises
+
+/-! On a small context: a `Use` node at `#0`, whose two premises `St(?0)` no edge ends at.  The
+reader lists one goal for each position, and the search's last tier solves each at its position
+(`supplyMoves`). -/
+
+private abbrev S := protocolSig
+private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
+
+private def useNode : Ctx S := [.node ⟨0⟩ ⟨Use, [.metaVar ⟨0⟩]⟩]
+
+#guard unsuppliedOccurrences registry useNode == [(st 0, ⟨0⟩, some 0), (st 0, ⟨0⟩, some 1)]
+#guard (supplyMoves registry [] useNode).map (fun r => match r with
+  | .solvePremise s l => some (s.val, l)
+  | _ => none) == [some (0, 0), some (0, 1)]
 
 /-- **No `Use` step fires**: each fresh name has one `St`, and `Use` consumes two.  True. -/
 theorem done_never : tamarinProperty All x #i. Done(x) @ #i ==> not (x = x) := by
@@ -478,6 +499,16 @@ with the equations of the arguments. -/
 #guard (checkReduction registry [] (.observed (.ProtoAction .Secret [mv 7, mv 8, mv 9]) ⟨0⟩ ::
   responder) (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 7, mv 8, mv 9]))).map List.length ==
   some 1
+
+/-! An attacker's step at `#0`, a `coerce` of `?100`, at which the leaf observes `KU(?9)`: no
+instance of the step logs it, so it is a goal of the reader.  The earlier tiers do not propose its
+origin there, since the attacker's rule can log the action; the search's last tier does
+(`actionMoves`). -/
+private def coerced : Ctx S :=
+  .observed (.KU (mv 9)) ⟨0⟩ :: matchedRuleBody (AttackerRules.coerce S) [] 100 ⟨0⟩
+
+#guard stepTags coerced == []
+#guard (actionMoves registry coerced).map reductionTag == ["solveAction"]
 
 end Tamalean.Test.Search.LeafMoves.Minimal
 

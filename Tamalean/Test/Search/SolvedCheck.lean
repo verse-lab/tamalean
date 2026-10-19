@@ -44,9 +44,8 @@ This file has
   which the search takes past `chaseBound`; a leaf in which one step takes a fresh name twice,
   the search closes (`freshTwiceClash`);
 * **a leaf that is not solved for a gap the search is known to have**, with the reports of
-  `certify`: two consumers of one linear fact that a single step concludes, where the search's
-  move adds a producer that the leaf identifies with the one it has, and the search, which
-  chases an occurrence once on a path, does not propose it again;
+  `certify`: two consumers of one linear fact that a single step concludes, where the search runs
+  out of fuel before the edge that supplies the second;
 * **two instances of one rule at one step** that a merge fact by fact would not equate: the
   search merges the two nodes parameter by parameter (`nodeEq`), the leaf is solved, and
   `certify` prints the attack; and two instances one only modulo the theory, which the search,
@@ -499,8 +498,8 @@ example : ModuloTheory.HoldsNonRedundant registry
 end Tamalean.Test.Search.SolvedCheck.Minimal
 
 /-! `Tamalean/Test/Search/LeafMoves.lean`: two producers for two consumers of one linear fact,
-and the lemma on which the search chases an occurrence without a supplier once and ends at a
-leaf that is not solved; the two orders of two unrelated steps; two instances of one rule at one
+and the lemma on which the search, with too little fuel, ends at a leaf that is not solved; the
+two orders of two unrelated steps; two instances of one rule at one
 step. -/
 
 namespace Tamalean.Test.Search.LeafMoves.Twice

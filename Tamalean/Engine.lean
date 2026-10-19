@@ -69,6 +69,7 @@ import Tamalean.Engine.Proof.Sources.SourceSets
 import Tamalean.Engine.Proof.Sources.TheoryExtraction
 import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.Elimination
 import Tamalean.Engine.Search.Goals
 import Tamalean.Engine.Search.LeafHints

@@ -25,9 +25,14 @@ every goal of its kind, in the order the check finds them:
   or with two instances of one rule (the move `nodeEq` answers both), and a negated ordering that
   the leaf leaves undecided (`splitNotBefore`);
 * **supplies** (`supplyGoals`): an occurrence of a fact that no step supplies
-  (`unsuppliedOccurrences`), and a fresh name that steps of two classes take or generate;
+  (`unsuppliedGoals`, from `unsuppliedOccurrences`), keyed by its premise position where the
+  check reads it by edges, and a fresh name that steps of two classes take or generate
+  (`freshGoals`).  The search takes its moves for the occurrences from these goals
+  (`Search.producerAtMoves`, `Search.supplyMoves`);
 * **observed actions** (`actionGoals`): an action that the step of its slot's class does not
-  log, and an action other than a `KU` or a `K` at a class without a step;
+  log, and an action other than a `KU` or a `K` at a class without a step.  The search's last
+  tier takes the origin of every action of the first kind at a slot with a rule from these goals
+  (`Search.actionMoves`);
 * **attacker facts** (`attackerGoals`): a `KU` or a `KD` that nothing explains, with where the
   leaf needs it (`Need`), and a chain that is open;
 * **formulas** (`formulaGoals`): a conjunction, a disjunction or an existential that the leaf has
@@ -293,8 +298,9 @@ inductive Goal (Sig : GProtocolSignature) where
   | twoInstances (R : GLawfulProtocolRule Sig) (s t : TimeMetaId)
   /-- The negated ordering `¬(#i < #j)` is undecided. -/
   | notBefore (i j : TimeMetaId)
-  /-- No step supplies the occurrence of `F` at `#s`. -/
-  | unsupplied (F : GFactPattern Sig) (s : TimeMetaId)
+  /-- No step supplies the occurrence of `F` at `#s`: the premise `position` of the node at `#s`,
+  for a fact the check reads by edges, or none, for a fact it counts. -/
+  | unsupplied (F : GFactPattern Sig) (s : TimeMetaId) (position : Option Nat)
   /-- Steps of two classes, at `#s` and at `#t`, take or generate the fresh name `n`. -/
   | freshTwice (n : Sig.GTermPattern) (s t : TimeMetaId)
   /-- The leaf observes `A` at `#s`, and the step of the slot's class does not log it; or `A` is
@@ -352,21 +358,30 @@ def layoutGoals (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
 
 /-! ## Supplies -/
 
-/-- **The occurrences that no step supplies, and the fresh names taken twice**: the occurrences
-of `unsuppliedOccurrences` (by edges at the premise positions of the nodes of `raw`, the context
-of which `ctx` is the expansion, and by counting otherwise); then the fresh names that steps of
-two classes take (`View.taken`), or that two `fr` steps generate. -/
-def supplyGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
-    List (Goal Sig) :=
+/-- **The occurrences that no step supplies**, one goal per occurrence of
+`unsuppliedOccurrences`: by edges, one per premise position of a node of `raw` (the context of
+which `ctx` is the expansion) that no edge ends at, with the position; by counting otherwise.
+The reader reads no certificate here, so the search reads these goals as the check does. -/
+def unsuppliedGoals (registry : GRuleRegistry Sig) (ctx raw : Ctx Sig) : List (Goal Sig) :=
+  (unsuppliedOccurrences registry ctx raw).map fun (F, s, l) => Goal.unsupplied F s l
+
+/-- **The fresh names taken twice**: the fresh names that steps of two classes take
+(`View.taken`), or that two `fr` steps generate. -/
+def freshGoals (v : View Sig) : List (Goal Sig) :=
   -- the fresh names the steps generate: the `Fr` an `fr` step concludes
   let generated := v.distinctSteps.flatMap fun (s, R, n) =>
     if R ≠ AttackerRules.fr Sig then [] else
     (v.conclusions R n).filterMap fun F => match F with
       | .Fr t => some (t, s)
       | _ => none
-  ((unsuppliedOccurrences registry ctx raw).map fun (F, s) => Goal.unsupplied F s) ++
-    (unorderedPairs v.taken ++ unorderedPairs generated).filterMap fun ((t, s), (u, s')) =>
-      if t == u && s != s' then some (.freshTwice t s s') else none
+  (unorderedPairs v.taken ++ unorderedPairs generated).filterMap fun ((t, s), (u, s')) =>
+    if t == u && s != s' then some (Goal.freshTwice t s s') else none
+
+/-- **The occurrences that no step supplies, and the fresh names taken twice**
+(`unsuppliedGoals`, `freshGoals`). -/
+def supplyGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
+    List (Goal Sig) :=
+  unsuppliedGoals registry ctx raw ++ freshGoals v
 
 /-! ## Observed actions -/
 

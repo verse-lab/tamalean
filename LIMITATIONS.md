@@ -2215,12 +2215,14 @@ Limitations:
     knowledge is not treated so: a message is derived once, by the source case
     that solved its first occurrence.
 
-  The last of them chases each occurrence once on a path: an occurrence that
-  its chase left without a supplier is not chased again, and a leaf where it
-  stays so is not solved (supplies, or an equation that does not hold) and
-  gives no trace (no step of it supplies the occurrence). A second
-  chase would add the same source cases at fresh names, which supply it no
-  better. One such leaf is known: where the producer's
+  The last of them chases an occurrence once on a path before the search's
+  last tier: an occurrence that its chase left without a supplier is chased
+  again only there (`supplyMoves`), where the search has no other move, and a
+  path that keeps chasing it ends when its fuel does; a leaf where it stays so
+  is not solved (supplies, or an equation that does not hold) and gives no
+  trace (no step of it supplies the occurrence). A second chase adds the same
+  source cases at fresh names, which supply it no better. One such leaf is
+  known: where the producer's
   conclusion is the fact only modulo xor or multiset union, and no move solves
   the equation between the two (under xor, one without a variable among its
   summands, §1.2; Tamarin unifies them modulo the theory): an output
@@ -2746,15 +2748,22 @@ where the search has no move, the case of a decomposition adds nothing the leaf
 lacks, so the leaf has the argument equations, one of which fails and is
 smaller; heads that clash close the leaf (`sortedClash`), and so does a
 metavariable below argument-wise heads (`occursClash`). An action observed at a
-step that no instance of its class logs has a move, its origin, which the search
-reads as foreign as the check does, modulo the theory, and each of whose cases
-adds an equation the leaf lacks (`hasMove_of_foreignAction`). Two rules at one
+step that no instance of its class logs has a move, its origin: at a slot with
+a node the search's last tier proposes it for every such goal of the goal
+reader (`actionMoves`), and each of its cases adds an equation the leaf lacks;
+at a slot without a rule, the origin of an action other than a `KU` or a `K` is
+a chase (`hasMove_of_foreignAction`). Two rules at one
 class of slots have a move: at one slot the closer closes the leaf, at two the
 search takes `nodeEq`, which the checker accepts with no case
 (`hasMove_of_twoRules`; the search proposes `nodeEq` for two nodes of different
 rules too, which the closers, reading one slot or one equality of slots, miss
-where a third slot identifies the two). The rows below say
-what is left. No model in the scope is known where any of them
+where a third slot identifies the two). An occurrence that no step supplies
+has a move, but where a step supplies it modulo the theory (the row
+`unsupplied`): the search's last tier proposes one for every goal of the goal
+reader that no step supplies an occurrence, keyed by its premise position
+where it has one, whatever the path's bookkeeping says (`supplyMoves`,
+`acceptedMoves_ne_nil_of_unsupplied`, `Tamalean/Core/Search/AttackerMoves.lean`).
+The rows below say what is left. No model in the scope is known where any of them
 fails, but two: `negatedLogged`, which a seed with a free slot
 reaches, and `blocked`.
 
@@ -2762,9 +2771,9 @@ reaches, and `blocked`.
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
 | `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; `kdBeforeKu`'s `KD` in a state without its `coerce` (the checker accepts it, the search does not propose it); a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns). The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`) |
-| `unsupplied` | a move where the search withholds the chase: an occurrence that the path chased once and that has no open premise position (two consumers of one linear fact recorded loosely; a node's premise with a linear protocol fact that a source schema matches); a fact that the search does not track (an edge solves it as the search reads the edges, or it is a copy under the renaming given by the merges). Elsewhere the chase is proved, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
+| `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
-| `foreignAction` | a move for an action that the search does not answer (`ForeignUnanswered`: an attacker's rule at the slot that could have the action, a `KU` or a `K` at a slot without a rule, a `KU` or a `K` at a class without a step); every other action is proved to have a move, its origin, by the rules or by the source table |
+| `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`), so a condition of the scope that the seed's formulas are closed is needed, with an invariant of the search's paths that every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
 | `unexplained` | a move where the search withholds every move for a `KU`: a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have) (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved, past `rawChaseBound` in the search's last tier; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained; the leaf places every `KU` reported, in a state or logged at a slot without a rule, a step's premise being a node's, `kuPlaced_of_leafFailure`; and every case of the sources of the scope adds a fact or a step, `sourcesAddSlots_of_scope`) |

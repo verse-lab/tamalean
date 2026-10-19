@@ -1,4 +1,5 @@
 import Tamalean.Engine.Search.SolvedCheck
+import Tamalean.Engine.Search.Driver
 
 /-!
 # The leaves the search reaches, and those the checker reaches
