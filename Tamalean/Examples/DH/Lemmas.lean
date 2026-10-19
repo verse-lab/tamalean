@@ -1,4 +1,3 @@
-import Tamalean.Examples.DH.Trace
 import Tamalean.Examples.DH.Modulo
 import Tamalean.Examples.DH.Types
 import Tamalean.Examples.DH.Certified
@@ -17,13 +16,13 @@ of the upstream ones** (`Modulo.dhE`):
 * the model's six destructor equations;
 * the ground equation `verify(sign(m, k), pk(k)) = true` (`Modulo.verifyEq_mem`, by `decide`).
 
-**How each is proved.**  The five security lemmas are found by the plan search and checked by
-the kernel (`Certified.lean`): `certify`, with no protocol-specific proof.  Where Tamarin needs
-`types`, the search uses a signature source derived from the rules by a generic analysis
-(`SignatureCheck.lean`, `Tamalean.Core.KeyedOrigin`).  The search does not do the other two:
-`exec` is an exists-trace lemma, proved by a witness trace that `witness` checks, and `types` is
-a sources lemma, proved by hand by induction over the trace (Tamarin proves it by induction
-too).
+**How each is proved.**  Six lemmas are proved by `certify`, with no protocol-specific proof
+(`Certified.lean`).  The five security lemmas are found by the plan search and checked by the
+kernel.  Where Tamarin needs `types`, the search uses a signature source derived from the rules
+by a generic analysis (`SignatureCheck.lean`, `Tamalean.Core.KeyedOrigin`).  `exec`, an
+exists-trace lemma, is proved by a trace that `certify` builds from a leaf of its search and the
+kernel checks; no trace is written out.  The search does not do `types`: it is a sources lemma,
+proved by hand by induction over the trace (Tamarin proves it by induction too).
 
 The five security lemmas are `ModuloTheory.Holds DH.registry.withDestructorConstructions φ` for
 their formulas `φ` (what `tamarinProperty` abbreviates), i.e. statements **against the full
@@ -38,8 +37,9 @@ proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of 
 `KU`, which that bridge does not take: it is `ModuloTheory.Holds DH.registry φ`, against the
 registry's attacker (`Properties.types` says why).  `exec` is an exists-trace lemma, and
 `Properties.exec` is its statement against the full attacker, modulo the same equations
-(`ModuloTheory.Sat`).  Its witness, the honest run, is checked by `witness` over `DH.registry`
-itself, and is a trace of the full attacker by the inclusion (`Modulo.exec`).
+(`ModuloTheory.Sat`).  `certify` searches for its trace over `DH.baseRegistry`, and the kernel
+checks the trace over `DH.registry` itself; a trace of the registry's attacker is one of the full
+attacker's by the inclusion (`Certified.exec`).
 
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
@@ -62,8 +62,8 @@ namespace Tamalean.Examples.DH.Lemmas
 open Tamalean.Core Tamalean.Examples.DH
 
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R','I',<A,B,k>)@i & Commit('I','R',<A,B,k>)@j"`,
-modulo all of `dh.spthy`'s equations. -/
-theorem exec : Properties.exec := Modulo.exec
+modulo all of `dh.spthy`'s equations, by a trace that `certify` builds. -/
+theorem exec : Properties.exec := Certified.exec
 
 /-- `lemma types [sources]`. -/
 theorem types : Properties.types := Types.types_proved

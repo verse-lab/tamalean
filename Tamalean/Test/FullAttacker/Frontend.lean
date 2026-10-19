@@ -509,6 +509,12 @@ info: 'Tamalean.Examples.DH.Lemmas.exec' depends on axioms: [propext, Classical.
 #print axioms Tamalean.Examples.DH.Lemmas.exec
 
 /--
+info: 'Tamalean.Examples.DH.Certified.exec' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Examples.DH.Certified.exec
+
+/--
 info: 'Tamalean.Examples.Xor.Lemmas.noninjectiveagreementTAG' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
