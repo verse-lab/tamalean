@@ -95,6 +95,7 @@ import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Engine.Tactics.RefutationTactic
 import Tamalean.Engine.Tactics.RefutationVisualize
+import Tamalean.Engine.Tactics.RegistryRecord
 import Tamalean.Engine.Tactics.SourceTables
 import Tamalean.Engine.Tactics.WitnessTactic
 import Tamalean.Engine.Theory.ACNormalize

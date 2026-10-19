@@ -1,4 +1,5 @@
 import Tamalean.Engine.Tactics.LeafAutomation
+import Tamalean.Engine.Tactics.RegistryRecord
 import Tamalean.Engine.Tactics.WitnessTactic
 import Tamalean.Engine.Search.Driver
 import Tamalean.Engine.Search.SearchGoals
@@ -338,7 +339,7 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
   let litCtxs ← ((← peelList ctxsExpr).mapM (literalCtx sig) : MetaM (Array Expr))
   let litList ← mkListLit (← mkAppM ``Ctx #[sig]) litCtxs.toList
   let hred ← unlimited <| mkDecideProof (← mkEq scrut (← mkAppM ``Option.some #[litList]))
-  let cache ← Leaf.Cache.new
+  let cache ← leafCacheFor registry (some R)
   let mut outcomes : Array CaseOutcome := #[]
   let mut pfs : Array Expr := #[]
   for lit in litCtxs do
@@ -373,10 +374,11 @@ into a literal `LeafPlan Sig`.  Decoding inside the checked expression instead w
 kernel a suspended computation rather than a value, and every structural inspection
 `checkLeafPlan` makes would re-reduce it (measured on the old checker: 10 s becomes minutes).
 
-Protocol symbols are the one part a meta-program cannot spell: they are
-recovered by evaluating one table lookup per *distinct* symbol
-(`sig.funSymbols[i]?`, `factSyms registry [i]?`, …) and caching the resulting
-constructor term. -/
+Protocol symbols are the one part a meta-program cannot spell: the search names a symbol by its
+position in one of the registry's tables (`symbolTableE`), and the term is the table's entry.  The
+kernel evaluates each table once per tactic call, entry by entry and only as far as a lookup
+needs (`symAt`), and not at all for a registry with a record (`RegistryRecord`), whose tables were
+evaluated when the model was defined. -/
 
 private def natE (n : Nat) : Expr := mkNatLit n
 
@@ -385,7 +387,7 @@ def listE (ty : Expr) (es : List Expr) : Expr :=
   es.foldr (fun e acc => mkAppN (mkConst ``List.cons [Level.zero]) #[ty, e, acc])
     (mkApp (mkConst ``List.nil [Level.zero]) ty)
 
-/-- Symbol tables, resolved once per index and cached. -/
+/-- The symbol tables of a registry, for rebuilding what the search returns. -/
 structure SymCtx where
   tacticName : String
   sig : Expr
@@ -396,18 +398,29 @@ structure SymCtx where
   actions : Expr
   /-- The registry's rules. -/
   rules : Expr
-  cache : IO.Ref (Std.HashMap (Nat × Nat) Expr)
+  /-- For each table tag (`symbolTableE`), the entries the kernel has evaluated so far, in order,
+  and the rest of the table, still to evaluate (`none`: the entries are the whole table). -/
+  peeled : IO.Ref (Std.HashMap Nat (Array Expr × Option Expr))
 
-/-- Resolve `tbl[i]?` to the constructor it denotes. -/
+/-- The entry at position `i` of the table `tbl`, whose tag is `tag`: the term of the symbol the
+search names by `i`.  The kernel evaluates the table one entry after the other, as far as `i`, and
+the entries stay in `sc` for the later lookups of the call. -/
 private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr := do
-  if let some e := (← sc.cache.get)[(tag, i)]? then return e
-  -- `tbl.drop i |>.head?` avoids naming a `List.get?`-style accessor
-  let v ← kernelWhnf (← mkAppM ``List.head? #[← mkAppM ``List.drop #[natE i, tbl]])
-  match_expr v with
-  | Option.some _ x =>
-      sc.cache.modify (·.insert (tag, i) x)
-      return x
-  | _ => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
+  let (known, rest?) := (← sc.peeled.get)[tag]?.getD (#[], some tbl)
+  if h : i < known.size then return known[i]
+  let mut known := known
+  let mut rest? := rest?
+  while known.size ≤ i do
+    let some rest := rest? | break
+    match_expr ← kernelWhnf rest with
+    | List.cons _ hd tl => known := known.push hd; rest? := some tl
+    | List.nil _ => rest? := none
+    | _ => throwError "{sc.tacticName}: the kernel's evaluation of a symbol table of the \
+        registry gets stuck at{indentExpr rest}"
+  sc.peeled.modify (·.insert tag (known, rest?))
+  match known[i]? with
+  | some e => return e
+  | none => throwError "{sc.tacticName}: symbol {i} is not in the registry's table"
 
 private def timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (natE n)
 private def termIdE (n : Nat) : Expr := mkApp (mkConst ``TermMetaId.mk) (natE n)
@@ -623,17 +636,22 @@ def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × E
   return (sub, pf)
 
 /-- The symbol tables of `registry`, for rebuilding what the search returns; `tacticName` names
-the tactic in errors. -/
+the tactic in errors.  The tables of a registry with a record (`registryRecord?`) start out
+evaluated. -/
 def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
   let actionSig := mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig
   let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) actionSig
+  let mut peeled : Std.HashMap Nat (Array Expr × Option Expr) := {}
+  if let some r ← registryRecord? registry then
+    for tables in r.tables, tag in [0:r.tables.size] do
+      if let some entries := tables then peeled := peeled.insert tag (entries, none)
   return {
     tacticName, sig, actionSig, tsig
-    funs := mkApp (mkConst ``GTermSignature.funSymbols) tsig
-    facts := mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
-    actions := mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
-    rules := mkApp2 (mkConst ``GRuleRegistry.rules) sig registry
-    cache := ← IO.mkRef {} }
+    funs := symbolTableE sig registry 0
+    facts := symbolTableE sig registry 1
+    actions := symbolTableE sig registry 2
+    rules := symbolTableE sig registry 3
+    peeled := ← IO.mkRef peeled }
 
 /-- A constraint the search returns, rebuilt as a literal term; the rule of a `ruleAt` or of a
 node is resolved in the registry's rule list. -/
@@ -982,7 +1000,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     | none => pure A
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
-  let cache ← Leaf.Cache.new
+  let cache ← leafCacheFor registry (criteria?.map (·.1))
   -- the leaves in Lean's context first; a leaf they do not close, to its fallback
   let mut failed : Array Nat := #[]
   let mut provedWide := 0
