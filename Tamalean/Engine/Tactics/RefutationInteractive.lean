@@ -870,8 +870,10 @@ private def targetedLeaf (mode : Nat) (cache : Leaf.Cache) (sig registry dt : Ex
         let (m, finish) ← subGoal sig registry dt part mask g
         if ← Leaf.closeLeafDirect cache m dw then
           finish
+          let kind := match w with
+            | .sortDirect .. => "sortDirect" | .sortFunc .. => "sortFunc" | .alienHead .. => "alienHead"
           Tamalean.LeafCost.curLeaf.modify fun r =>
-            { r with closer := "direct", direct := "direct", kept := pos.length }
+            { r with closer := "direct", direct := kind, kept := pos.length }
           return .closed
         Tamalean.LeafCost.count "direct failed"
   if minMask.length == part.size && minMask.any (!·) then
