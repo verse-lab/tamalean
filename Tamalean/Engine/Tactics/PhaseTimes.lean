@@ -32,6 +32,13 @@ register_option tamalean.grindProbe : Bool := {
   descr := "certify runs each leaf's grind decomposed, timing each hypothesis (leaf-cost study)"
 }
 
+register_option tamalean.leafTargeted : Nat := {
+  defValue := 0
+  descr := "certify closes a leaf on the constraints its closer test needs (1), and a sortedClash \
+    leaf by the search's witness with a direct proof (2), falling back to the whole part \
+    (leaf-cost study)"
+}
+
 namespace Tamalean.LeafCost
 
 open Lean

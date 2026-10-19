@@ -771,6 +771,8 @@ private structure LeafObligation where
   leaf : Expr
   proof : Expr
   goal : LeafGoal
+  /-- The constraints of the part its proof reads (leaf-cost study). -/
+  part : Array Expr := #[]
 
 /-- The obligations of the leaves of `data` in Lean's context, in the plan's order: each leaf
 rebuilt as a literal term, and its goal, which is the part of it its proof reads, lifted to the
@@ -800,8 +802,73 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
               mkLambdaFVars #[h] (mkApp m (mkAppN
                 (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
                 #[sig, registry, dt, part, leaf, hpart, h]))
-    obs := obs.push { leaf, proof, goal := { goal := m.mvarId!, reason, index := k } }
+    let partCs := if keep.all id then cs else
+      (cs.zip keep).filterMap fun (c, b) => if b then some c else none
+    let lg : LeafGoal := { goal := m.mvarId!, reason, index := k }
+    obs := obs.push { leaf, proof, goal := lg, part := partCs.toArray }
   return obs
+
+/-! ## Leaf-cost study: closing a leaf on fewer constraints (scratch) -/
+
+/-- A goal for the constraints of `g`'s part `part` that `mask` keeps, and the action that proves
+`g` from it (`Leaf.ctxRealized_sublist`), to run once it is closed. -/
+private def subGoal (sig registry dt : Expr) (part : Array Expr) (mask : List Bool) (g : MVarId) :
+    MetaM (MVarId × MetaM Unit) := g.withContext do
+  let cTy := mkApp (mkConst ``Constraint) sig
+  let (sub, hsub) ← sublistE cTy part.toList mask
+  let (_, _, _, partE) ← parseInteractiveGoal g
+  let realized := fun (l : Expr) =>
+    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
+  let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized sub) (mkConst ``False))
+  let pf ← withLocalDeclD `h (realized partE) fun h => do
+    mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+      #[sig, registry, dt, sub, partE, hsub, h]))
+  return (m.mvarId!, g.assign pf)
+
+/-- The closers whose leaves `omega` never closes: those that compare terms. -/
+private def termCloser : Option Search.SearchCloser → Bool
+  | some .sortedClash | some .openContra | some .atomDistinct | some .clashEquation => true
+  | _ => false
+
+/-- **Close a leaf on the constraints the search says it needs** (leaf-cost study,
+`tamalean.leafTargeted`): with mode 2 and a witness, by the direct proof on the witness's
+constraints; then, on the constraints its closer test needs (`Search.LeafPlanData.minKeep`), by
+`omega` and `grind`; then on the whole part, as `closeLeaf`.  A leaf of a test that compares terms
+skips `omega`. -/
+private def targetedLeaf (mode : Nat) (cache : Leaf.Cache) (sig registry dt : Expr)
+    (ob : LeafObligation) (w? : Option Search.LeafWitness) (minMask : List Bool) (group : Bool) :
+    TacticM Leaf.Outcome := do
+  let g := ob.goal.goal
+  let part := ob.part
+  let tryOmega := !termCloser ob.goal.reason
+  if mode ≥ 2 then
+    if let some w := w? then
+      let pos := (w.positions.eraseDups.toArray.qsort (· < ·)).toList
+      if pos.all (· < part.size) then
+        let rank := fun (k : Nat) => pos.idxOf k
+        let dw : Leaf.DirectWitness := match w with
+          | .sortDirect c => .sortDirect (rank c)
+          | .sortFunc c e l => .sortFunc (rank c) (rank e) l
+          | .alienHead e l atoms => .alienHead (rank e) l (atoms.map (·.map rank))
+        let mask := (List.range part.size).map (pos.contains ·)
+        let (m, finish) ← subGoal sig registry dt part mask g
+        if ← Leaf.closeLeafDirect cache m dw then
+          finish
+          Tamalean.LeafCost.curLeaf.modify fun r =>
+            { r with closer := "direct", direct := "direct", kept := pos.length }
+          return .closed
+        Tamalean.LeafCost.count "direct failed"
+  if minMask.length == part.size && minMask.any (!·) then
+    let (m, finish) ← subGoal sig registry dt part minMask g
+    match ← Leaf.closeLeaf cache m group tryOmega with
+    | .closed =>
+        finish
+        Tamalean.LeafCost.curLeaf.modify fun r =>
+          { r with direct := "min", kept := (minMask.filter id).length }
+        return .closed
+    | .failed .. => Tamalean.LeafCost.count "min failed"
+  Tamalean.LeafCost.curLeaf.modify fun r => { r with direct := "whole" }
+  Leaf.closeLeaf cache g group tryOmega
 
 /-- The proof of `CtxRealized registry dt ctx → False` by the plan `plan` whose leaves in Lean's
 context are `obs`, through `checkLeafPlan_sound` (over the traces of `criteria? = some (R, hn)`)
@@ -938,8 +1005,14 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
       { index := lg.index, reason := reasonName, group := lg.reason == some .groupConflict,
         size := keep.length, kept := (keep.filter id).length }
     Tamalean.LeafCost.curLeaf.set rec0
-    let outcome ← Tamalean.LeafCost.phase "tamalean leaves" (leaf := true)
-      (Leaf.closeLeaf cache lg.goal (group := lg.reason == some .groupConflict))
+    let mode := tamalean.leafTargeted.get (← getOptions)
+    let group := lg.reason == some .groupConflict
+    let w? := (data.witnesses[lg.index]?).join
+    let minMask := (data.minKeep[lg.index]?).getD []
+    let close : TacticM Leaf.Outcome :=
+      if mode == 0 then Leaf.closeLeaf cache lg.goal (group := group)
+      else targetedLeaf mode cache sig registry dt ob w? minMask group
+    let outcome ← Tamalean.LeafCost.phase "tamalean leaves" (leaf := true) close
     if let .failed .. := outcome then
       Tamalean.LeafCost.curLeaf.modify fun r => { r with closer := "fallback" }
     Tamalean.LeafCost.leafRef.modify (·.push (← Tamalean.LeafCost.curLeaf.get))

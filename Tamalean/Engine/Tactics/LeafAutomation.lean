@@ -782,10 +782,11 @@ def grindProbe (g : MVarId) (extra : Array String) : TacticM Unit := g.withConte
 /-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`, with the
 lemma sets `extra` of the registry's theory).  The name of the one that closes it, else the
 failure of `grind`. -/
-def closeRealized (g : MVarId) (extra : Array String := #[]) :
+def closeRealized (g : MVarId) (extra : Array String := #[]) (tryOmega : Bool := true) :
     TacticM (Except MessageData String) := do
-  if (← Tamalean.LeafCost.phase "leaf/omega" (leaf := true)
-      (tryClose g (evalTactic (← `(tactic| omega))))).isNone then return .ok "omega"
+  if tryOmega then
+    if (← Tamalean.LeafCost.phase "leaf/omega" (leaf := true)
+        (tryClose g (evalTactic (← `(tactic| omega))))).isNone then return .ok "omega"
   if tamalean.grindProbe.get (← getOptions) then
     if (← Tamalean.LeafCost.phase "leaf/grind" (leaf := true)
         (tryClose g (grindProbe g extra))).isNone then return .ok "grind"
@@ -894,7 +895,8 @@ the leaf's atoms.  On the leaf of `unblinded_registered` (`DHExponentProduct`) w
 `DH-neutral`, the type of `grind`'s AC certificate (`Expr.denote ctx e = …`) against the equation
 over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Diffie–Hellman
 group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
-def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Outcome :=
+def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) (tryOmega : Bool := true) :
+    TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← Tamalean.LeafCost.phase "leaf/clear" (leaf := true) (clearForLeaf g)
   g.withContext do
@@ -909,7 +911,7 @@ def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Out
     if tamalean.leafDump.get (← getOptions) then
       let r ← Tamalean.LeafCost.curLeaf.get
       logInfo m!"LEAFGOAL {r.index} {r.reason}\n{MessageData.ofGoal realized}"
-    match ← closeRealized realized (← closerAttrs cache group) with
+    match ← closeRealized realized (← closerAttrs cache group) tryOmega with
     | .ok c =>
         Tamalean.LeafCost.curLeaf.modify fun r => { r with closer := c }
         let pf ← Tamalean.LeafCost.phase "leaf/instMVars" (leaf := true) (instantiateMVars m)
@@ -919,6 +921,129 @@ def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Out
     | .error failure =>
         g.assign m
         return .failed realized failure
+
+/-! ## Leaf-cost study: a direct proof from the search's witness (scratch) -/
+
+/-- The clash of a `sortedClash` leaf, by the positions of the realized hypotheses `h0 …`
+(`Search.LeafWitness`, with the positions of the realized part). -/
+inductive DirectWitness where
+  | sortDirect (cond : Nat)
+  | sortFunc (cond eq : Nat) (left : Bool)
+  | alienHead (eq : Nat) (left : Bool) (atoms : List (Option Nat))
+  deriving Inhabited
+
+/-- The hypothesis `h{k}` of the realized leaf. -/
+private def realizedHyp (k : Nat) : MetaM Expr := do
+  match (← getLCtx).findFromUserName? (Name.mkSimple s!"h{k}") with
+  | some d => return d.toExpr
+  | none => throwError "direct: no hypothesis h{k}"
+
+/-- `¬ (GTerm.func f args).IsFresh` (or `IsConst`, `fresh := false`) applied to `h`. -/
+private def sortFuncProof (fresh : Bool) (tsig f args h : Expr) : Expr :=
+  let lemma := if fresh then `Tamalean.Core.Refutation.Leaf.isFresh_func
+    else `Tamalean.Core.Refutation.Leaf.isConst_func
+  mkApp (mkApp3 (mkConst lemma) tsig f args) h
+
+/-- The sort of a sort condition `h : t.IsFresh` / `t.IsConst`: `(fresh, tsig, t)`. -/
+private def sortOf (h : Expr) : MetaM (Bool × Expr × Expr) := do
+  let ty ← instantiateMVars (← inferType h)
+  if ty.isAppOfArity ``GTerm.IsFresh 2 then return (true, ty.appFn!.appArg!, ty.appArg!)
+  if ty.isAppOfArity ``GTerm.IsConst 2 then return (false, ty.appFn!.appArg!, ty.appArg!)
+  throwError "direct: no sort condition{indentExpr ty}"
+
+/-- The proof of `AtomT a` from the sort condition `h?` (`none`: `a` is a public constant). -/
+private def atomProof (tsig a : Expr) (h? : Option Expr) : MetaM Expr := do
+  match h? with
+  | none =>
+      unless a.isAppOfArity ``GTerm.const 2 do throwError "direct: no constant{indentExpr a}"
+      return mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.atomT_const) tsig a.appArg!
+  | some h =>
+      let (fresh, _, _) ← sortOf h
+      if fresh then return mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.atomT_of_fresh) tsig a h
+      let atomT := mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.AtomT) tsig a
+      mkExpectedTypeHint (← mkAppOptM ``Or.inr
+        #[some (← mkAppM ``GTerm.IsFresh #[a]), none, some h]) atomT
+
+/-- **The direct proof of `False`** on a realized leaf, from the witness `w`: a lemma of the proof
+library applied to the hypotheses the witness names. -/
+def directProof (sig theory : Expr) (w : DirectWitness) : MetaM Expr := do
+  match w with
+  | .sortDirect c =>
+      let h ← realizedHyp c
+      let (fresh, tsig, t) ← sortOf h
+      unless t.isAppOfArity ``GTerm.func 3 do throwError "direct: no application{indentExpr t}"
+      return sortFuncProof fresh tsig t.appFn!.appArg! t.appArg! h
+  | .sortFunc c e left =>
+      let hc ← realizedHyp c
+      let (fresh, tsig, t) ← sortOf hc
+      let he ← realizedHyp e
+      let he ← if left then pure he else mkEqSymm he
+      let some (_, l, r) := (← instantiateMVars (← inferType he)).eq?
+        | throwError "direct: no equation"
+      unless l == t && r.isAppOfArity ``GTerm.func 3 do throwError "direct: equation mismatch"
+      let P := mkApp (mkConst (if fresh then ``GTerm.IsFresh else ``GTerm.IsConst)) tsig
+      let hc' ← mkEqMP (← mkCongrArg P he) hc
+      return sortFuncProof fresh tsig r.appFn!.appArg! r.appArg! hc'
+  | .alienHead e left atoms =>
+      let he ← realizedHyp e
+      let he ← if left then pure he else mkEqSymm he
+      let some (_, l, r) := (← instantiateMVars (← inferType he)).eq?
+        | throwError "direct: no equation"
+      -- `l = T.normTerm (.func f [a, b])`, `r = .func g bs`
+      unless l.isAppOfArity ``GTheory.normTerm 3 && r.isAppOfArity ``GTerm.func 3 do
+        throwError "direct: alien-head shape"
+      let app := l.appArg!
+      unless app.isAppOfArity ``GTerm.func 3 do throwError "direct: alien-head shape"
+      let tsig := app.getAppArgs[0]!
+      let f := app.getAppArgs[1]!
+      let g := r.getAppArgs[1]!
+      let l1 := app.appArg!
+      unless l1.isAppOfArity ``List.cons 3 do throwError "direct: arity"
+      let l2 := l1.appArg!
+      unless l2.isAppOfArity ``List.cons 3 && l2.appArg!.isAppOf ``List.nil do
+        throwError "direct: arity"
+      let args := (l1.appFn!.appArg!, l2.appFn!.appArg!)
+      let some (false, _, hf) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory f)
+        | throwError "direct: f is alien"
+      let some (true, _, hg) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory g)
+        | throwError "direct: g is not alien"
+      let hyp? := fun (k? : Option Nat) => k?.mapM realizedHyp
+      let ha ← atomProof tsig args.1 (← hyp? (atoms[0]?).join)
+      let hb ← atomProof tsig args.2 (← hyp? (atoms[1]?).join)
+      mkAppM `Tamalean.Core.Refutation.Leaf.alien_head2 #[hf, hg, ha, hb, he]
+
+/-- **Close one leaf by the direct proof** of the witness `w` (leaf-cost study): realize it as
+`closeLeaf` does, build `directProof`, check it in the elaborator, and make the leaf one auxiliary
+theorem.  `false`, with the state unchanged, if the proof cannot be built or does not check. -/
+def closeLeafDirect (cache : Cache) (g : MVarId) (w : DirectWitness) : TacticM Bool :=
+  withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
+  let s ← saveState
+  try
+    let g ← Tamalean.LeafCost.phase "leaf/clear" (leaf := true) (clearForLeaf g)
+    g.withContext do
+      let ty ← g.getType
+      let m ← mkFreshExprSyntheticOpaqueMVar ty
+      let realized ← Tamalean.LeafCost.phase "leaf/realize" (leaf := true)
+        (realizeLeaf cache m.mvarId!)
+      let nh ← realized.withContext do
+        return (← getLCtx).foldl (fun n d => if d.isImplementationDetail then n else n + 1) 0
+      Tamalean.LeafCost.curLeaf.modify fun r => { r with hyps := nh }
+      let (sig, registry, _, _) ← parseInteractiveGoal g
+      let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+      let pf ← Tamalean.LeafCost.phase "leaf/direct" (leaf := true) <| realized.withContext do
+        let pf ← directProof sig theory w
+        Tamalean.LeafCost.phase "leaf/direct-check" (leaf := true) do
+          unless ← isDefEq (← inferType pf) (mkConst ``False) do throwError "direct: not False"
+          Meta.check pf
+        pure pf
+      realized.assign pf
+      let pf ← Tamalean.LeafCost.phase "leaf/instMVars" (leaf := true) (instantiateMVars m)
+      Tamalean.LeafCost.phase "leaf/aux" (leaf := true) do
+        g.assign (← mkAuxTheorem ty pf (zetaDelta := true))
+      return true
+  catch _ =>
+    s.restore
+    return false
 
 /-- The error of a leaf `omega` and `grind` do not close, showing its realized hypotheses. -/
 def openLeafError (tactic : String) (what : MessageData) (realized : MVarId) : MessageData :=

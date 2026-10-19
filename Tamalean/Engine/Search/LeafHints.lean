@@ -330,6 +330,85 @@ def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option S
       else ctx.map fun _ => true
   | none => ctx.map fun _ => true
 
+/-! ## Leaf-cost study: why a leaf closes, for a direct proof (scratch)
+
+The search hands the tactics, for a leaf in Lean's context, the constraints its closer test needs
+(`minimalMask`, a mask over the part the proof reads) and, for a leaf `sortedClash` judged closed,
+the clash itself in the terms of the part's constraints (`LeafWitness`), so that the tactics can
+prove the leaf from those constraints by a lemma application instead of `grind`.  Untrusted: a
+wrong witness only makes the direct proof fail, and the tactics fall back. -/
+
+/-- **Why a `sortedClash` leaf closes**, by positions in the part the proof reads. -/
+inductive LeafWitness where
+  /-- The sort condition at `cond` is about an application of an argument-wise symbol. -/
+  | sortDirect (cond : Nat)
+  /-- The sort condition at `cond` is about a metavariable that the equation at `eq` (with the
+  metavariable on the left when `left`) equates with an application of an argument-wise symbol. -/
+  | sortFunc (cond eq : Nat) (left : Bool)
+  /-- The equation at `eq` equates an application of a symbol of the theory to two atoms with an
+  application of an argument-wise symbol foreign to it (the alien-head law); `left`: the theory
+  application is on the left; `atoms`: for each argument, the position of its sort condition,
+  `none` for a public constant. -/
+  | alienHead (eq : Nat) (left : Bool) (atoms : List (Option Nat))
+  deriving Inhabited, Repr, BEq
+
+/-- The positions the witness reads. -/
+def LeafWitness.positions : LeafWitness → List Nat
+  | .sortDirect c => [c]
+  | .sortFunc c e _ => [c, e]
+  | .alienHead e _ atoms => e :: atoms.filterMap id
+
+/-- **The witness of a `sortedClash` leaf**, on the part `part` its proof reads, for the shapes
+the direct proof knows; `none` for any other (and for a part with a node, which the realization
+expands, so that its hypotheses are not one per constraint). -/
+def sortedWitness (registry : GRuleRegistry Sig) (part : Ctx Sig) : Option LeafWitness :=
+  let T := registry.theory
+  if part.any (fun c => match c with | .node .. => true | _ => false) then none else
+  let idx := part.zipIdx
+  let conds : List (Nat × TermMetaId) := idx.filterMap fun (c, i) => match c with
+    | .termCondition (.isFresh (.metaVar m)) | .termCondition (.isConst (.metaVar m)) => some (i, m)
+    | _ => none
+  let eqs : List (Nat × Sig.GTermPattern × Sig.GTermPattern) := idx.filterMap fun (c, i) =>
+    match c with
+    | .formula (.atom true (.mEq a b)) => some (i, a, b)
+    | _ => none
+  let direct := idx.findSome? fun (c, i) => match c with
+    | .termCondition (.isFresh (.func f _)) | .termCondition (.isConst (.func f _)) =>
+        if T.argwise f then some (LeafWitness.sortDirect i) else none
+    | _ => none
+  let viaDef := conds.findSome? fun (k, m) => eqs.findSome? fun (j, a, b) =>
+    match a, b with
+    | .metaVar x, .func f _ => if x == m && T.argwise f then some (.sortFunc k j true) else none
+    | .func f _, .metaVar x => if x == m && T.argwise f then some (.sortFunc k j false) else none
+    | _, _ => none
+  let atomArg : Sig.GTermPattern → Option (Option Nat) := fun p => match p with
+    | .concrete (.const _) => some none
+    | .metaVar m => (conds.find? (·.2 == m)).map fun (k, _) => some k
+    | _ => none
+  let alien := fun (j : Nat) (a b : Sig.GTermPattern) (left : Bool) => match a, b with
+    | .func f [p, q], .func g _ =>
+        if !T.argwise f && !T.alienOpaque f && T.argwise g && T.alienOpaque g then
+          match atomArg p, atomArg q with
+          | some x, some y => some (LeafWitness.alienHead j left [x, y])
+          | _, _ => none
+        else none
+    | _, _ => none
+  let viaAlien := eqs.findSome? fun (j, a, b) => (alien j a b true).orElse fun _ => alien j b a false
+  (direct.orElse fun _ => viaDef).orElse fun _ => viaAlien
+
+/-- **The constraints the closer test `c` needs**, as a mask over `part`: greedily, every
+constraint whose removal leaves the test closing the rest is removed. -/
+def minimalMask (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : SearchCloser)
+    (part : Ctx Sig) : List Bool :=
+  let n := part.length
+  (List.range n).foldl (fun mask i =>
+    let mask' := mask.set i false
+    if c.holds registry D (keptWhere' mask' part) then mask' else mask)
+    (List.replicate n true)
+where
+  keptWhere' (stay : List Bool) (xs : Ctx Sig) : Ctx Sig :=
+    (xs.zip stay).filterMap fun (x, s) => if s then some x else none
+
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
 leaves it closes in Lean's context, encoded, in its order, each with the test that judged it
 closed (`none`: not judged closed, a leaf of a plan given by hand), the mask of the constraints
@@ -349,6 +428,12 @@ structure LeafPlanData where
   /-- The reflected closers of the leaves hinted to them by the fallback (`fallBack`), in the
   plan's order. -/
   fellBack : List NamedCloser := []
+  /-- Leaf-cost study: for each leaf in Lean's context, the witness of a `sortedClash` leaf
+  (`sortedWitness`), by positions in its part. -/
+  witnesses : List (Option LeafWitness) := []
+  /-- Leaf-cost study: for each leaf in Lean's context, the constraints of its part its closer
+  test needs (`minimalMask`). -/
+  minKeep : List (List Bool) := []
   deriving Inhabited
 
 /-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
@@ -379,6 +464,7 @@ def LeafPlanData.fallBack (d : LeafPlanData) (failed : List Nat) : LeafPlanData 
     plan := (swapLeanLeaves swap 0 d.plan).1
     leaves := keptWhere stay d.leaves, reasons := keptWhere stay d.reasons
     keep := keptWhere stay d.keep, fallbacks := keptWhere stay d.fallbacks
+    witnesses := keptWhere stay d.witnesses, minKeep := keptWhere stay d.minKeep
     fellBack := d.fellBack ++ (List.range d.leaves.length).filterMap swap }
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
@@ -396,8 +482,15 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
       match Checker.encodeLeafPlan registry lp, lean.mapM fun (c, _) => Checker.encodeCtx registry c
       with
       | some d, some ls =>
+          let keeps := lean.map fun (c, r) => leafKeep registry D r c
+          let parts := (lean.zip keeps).map fun ((c, r), k) => (keptWhere k c, r)
           .ok { plan := d, leaves := ls, reasons := lean.map (·.2),
-                keep := lean.map fun (c, r) => leafKeep registry D r c,
+                keep := keeps
+                witnesses := parts.map fun (p, r) =>
+                  if r == some .sortedClash then sortedWitness registry p else none
+                minKeep := parts.map fun (p, r) => match r with
+                  | some c => minimalMask registry D c p
+                  | none => p.map fun _ => true,
                 closers := acc.leaves.toList.filterMap fun (_, h, _) => match h with
                   | .closer c => some c
                   | .lean => none
