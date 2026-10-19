@@ -825,6 +825,142 @@ def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) (tryOmega : B
         g.assign m
         return .failed realized failure
 
+/-! ## A direct proof from the search's witness
+
+For a leaf the test `sortedClash` judged closed, the search names the constraints the clash is
+between (`Search.LeafWitness`).  On the leaf realized from those constraints, one lemma of the
+proof library applied to their hypotheses proves `False`, and `grind` is not needed. -/
+
+/-- Why a leaf closes, by the positions of its realized hypotheses `h0 …`: the search's witness
+(`Search.LeafWitness`) with the positions of the constraints the leaf is realized from. -/
+inductive DirectWitness where
+  /-- `h{cond}` is a sort condition, and the equations `h{e}` of `chain` (each with its current
+  side on the left when its flag is `true`) take its term to an application. -/
+  | sortFunc (cond : Nat) (chain : List (Nat × Bool))
+  /-- `h{eq}` equates a theory's application to two atoms with an alien application; `left`: the
+  theory's application is on the left; `atoms`: the sort condition of each argument, `none` for a
+  public constant. -/
+  | alienHead (eq : Nat) (left : Bool) (atoms : List (Option Nat))
+  deriving Inhabited
+
+/-- The hypothesis `h{k}` of the realized leaf. -/
+private def realizedHyp (k : Nat) : MetaM Expr := do
+  match (← getLCtx).findFromUserName? (Name.mkSimple s!"h{k}") with
+  | some d => return d.toExpr
+  | none => throwError "direct proof: the leaf has no hypothesis h{k}"
+
+/-- The sort condition `h`, as `(fresh, tsig, t)` for `h : t.IsFresh` (`fresh`) or
+`h : t.IsConst`. -/
+private def sortOf (h : Expr) : MetaM (Bool × Expr × Expr) := do
+  let ty ← instantiateMVars (← inferType h)
+  if ty.isAppOfArity ``GTerm.IsFresh 2 then return (true, ty.appFn!.appArg!, ty.appArg!)
+  if ty.isAppOfArity ``GTerm.IsConst 2 then return (false, ty.appFn!.appArg!, ty.appArg!)
+  throwError "direct proof: no sort condition{indentExpr ty}"
+
+/-- The sides of the equation `h`, its left side first, or its right side first when `left` is
+`false`, with the proof of the equation in that order. -/
+private def orientedEq (h : Expr) (left : Bool) : MetaM (Expr × Expr × Expr) := do
+  let h ← if left then pure h else mkEqSymm h
+  let some (_, l, r) := (← instantiateMVars (← inferType h)).eq?
+    | throwError "direct proof: no equation"
+  return (l, r, h)
+
+/-- The proof that the term `a`, an argument of an application the alien-head law reads, is an
+atom (`Leaf.AtomT`): from its sort condition `h?`, or, for `none`, because it is a public
+constant. -/
+private def atomProof (tsig a : Expr) (h? : Option Expr) : MetaM Expr := do
+  match h? with
+  | none =>
+      unless a.isAppOfArity ``GTerm.const 2 do
+        throwError "direct proof: no public constant{indentExpr a}"
+      return mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.atomT_const) tsig a.appArg!
+  | some h =>
+      let (fresh, _, t) ← sortOf h
+      unless ← isDefEq t a do throwError "direct proof: the sort condition is about another term"
+      if fresh then return mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.atomT_of_fresh) tsig a h
+      let atomT := mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.AtomT) tsig a
+      mkExpectedTypeHint (← mkAppOptM ``Or.inr
+        #[some (mkApp2 (mkConst ``GTerm.IsFresh) tsig a), none, some h]) atomT
+
+/-- **The direct proof of `False`** on a realized leaf, from the witness `w`:
+* `sortFunc`: the sort condition, rewritten along the chain's equations, is about an application
+  `f(…)`, which is neither a fresh name nor a public one (`Leaf.isFresh_func`,
+  `Leaf.isConst_func`);
+* `alienHead`: the equation contradicts the alien-head law (`Leaf.alien_head2`), with the
+  carrier's flags `T.alienOpaque f = false` and `T.alienOpaque g = true` evaluated by the
+  kernel. -/
+def directProof (sig theory : Expr) (w : DirectWitness) : MetaM Expr := do
+  match w with
+  | .sortFunc c chain =>
+      let hc ← realizedHyp c
+      let (fresh, tsig, t) ← sortOf hc
+      let P := mkApp (mkConst (if fresh then ``GTerm.IsFresh else ``GTerm.IsConst)) tsig
+      let mut h := hc
+      let mut cur := t
+      for (e, left) in chain do
+        let (l, r, he) ← orientedEq (← realizedHyp e) left
+        unless ← isDefEq l cur do throwError "direct proof: the chain of equations breaks"
+        h ← mkEqMP (← mkCongrArg P he) h
+        cur := r
+      unless cur.isAppOfArity ``GTerm.func 3 do
+        throwError "direct proof: no application{indentExpr cur}"
+      let lemma := if fresh then `Tamalean.Core.Refutation.Leaf.isFresh_func
+        else `Tamalean.Core.Refutation.Leaf.isConst_func
+      return mkApp (mkApp3 (mkConst lemma) tsig cur.appFn!.appArg! cur.appArg!) h
+  | .alienHead e left atoms =>
+      let (l, r, he) ← orientedEq (← realizedHyp e) left
+      -- `l = T.normTerm (.func f [a, b])` and `r = .func g bs`
+      unless l.isAppOfArity ``GTheory.normTerm 3 && r.isAppOfArity ``GTerm.func 3 do
+        throwError "direct proof: the equation is no alien-head clash"
+      let app := l.appArg!
+      unless app.isAppOfArity ``GTerm.func 3 do
+        throwError "direct proof: the equation is no alien-head clash"
+      let tsig := app.getAppArgs[0]!
+      let args := app.appArg!
+      unless args.isAppOfArity ``List.cons 3 && args.appArg!.isAppOfArity ``List.cons 3 &&
+          args.appArg!.appArg!.isAppOf ``List.nil do
+        throwError "direct proof: the theory's application has not two arguments"
+      let a := args.appFn!.appArg!
+      let b := args.appArg!.appFn!.appArg!
+      let f := app.getAppArgs[1]!
+      let g := r.getAppArgs[1]!
+      let some (false, _, hf) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory f)
+        | throwError "direct proof: the theory's symbol is alien to the theory"
+      let some (true, _, hg) ← boolFact (mkApp3 (mkConst ``GTheory.alienOpaque) sig theory g)
+        | throwError "direct proof: the other symbol is not alien to the theory"
+      let hyp? := fun (k? : Option Nat) => k?.mapM realizedHyp
+      let ha ← atomProof tsig a (← hyp? (atoms[0]?).join)
+      let hb ← atomProof tsig b (← hyp? (atoms[1]?).join)
+      mkAppM `Tamalean.Core.Refutation.Leaf.alien_head2 #[hf, hg, ha, hb, he]
+
+/-- **Close one leaf by its direct proof** (`directProof`), from the witness `w`: realize it as
+`closeLeaf` does, build the proof, check it in the elaborator, and make the leaf one auxiliary
+theorem, which the kernel checks.  `false`, with the state unchanged, when the proof cannot be
+built or does not check. -/
+def closeLeafDirect (cache : Cache) (g : MVarId) (w : DirectWitness) : TacticM Bool :=
+  withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
+  let s ← saveState
+  try
+    let g ← clearForLeaf g
+    g.withContext do
+      let ty ← g.getType
+      let m ← mkFreshExprSyntheticOpaqueMVar ty
+      let realized ← realizeLeaf cache m.mvarId!
+      let (sig, registry, _, _) ← parseInteractiveGoal g
+      let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+      let pf ← realized.withContext do
+        let pf ← directProof sig theory w
+        unless ← isDefEq (← inferType pf) (mkConst ``False) do
+          throwError "direct proof: the proof is not of `False`"
+        Meta.check pf
+        pure pf
+      realized.assign pf
+      g.assign (← mkAuxTheorem ty (← instantiateMVars m) (zetaDelta := true))
+      return true
+  catch _ =>
+    s.restore
+    return false
+
 /-- The error of a leaf `omega` and `grind` do not close, showing its realized hypotheses. -/
 def openLeafError (tactic : String) (what : MessageData) (realized : MVarId) : MessageData :=
   m!"{tactic}: `omega` and `grind` (with the translation lemmas `tamalean_leaf`) do not close \

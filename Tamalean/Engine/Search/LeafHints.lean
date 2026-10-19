@@ -380,6 +380,106 @@ def SearchCloser.comparesTerms : SearchCloser → Bool
   | .sortedClash | .openContra | .atomDistinct | .clashEquation => true
   | _ => false
 
+/-! ## Why a leaf `sortedClash` closes
+
+For a leaf the test `sortedClash` judges closed, the search names the constraints the clash is
+between (`LeafWitness`), by their positions in the leaf, so that the tactics prove the leaf by one
+lemma of the proof library applied to those constraints, instead of by `grind`
+(`Leaf.directProof`).  The witness is untrusted: one that does not fit the leaf only makes the
+direct proof fail, and the tactics then run `grind`. -/
+
+/-- **Why a leaf `sortedClash` judges closed closes**, by positions in the leaf. -/
+inductive LeafWitness where
+  /-- The sort condition at `cond` (`isFresh p` or `isConst p`) is about a term that is an
+  application of an argument-wise symbol, so that it is no atom.  `chain` lists the equations
+  that make it one: for a condition about a metavariable, each equation in turn equates the
+  current metavariable with the next one, and the last one equates it with the application; the
+  flag of an equation says whether the current metavariable is on its left.  The chain is empty
+  when `p` is the application itself. -/
+  | sortFunc (cond : Nat) (chain : List (Nat × Bool))
+  /-- The equation at `eq` equates an application of a symbol of the theory to two atoms with an
+  application of an argument-wise symbol foreign to the theory (`GTheory.alienOpaque`), which the
+  alien-head law forbids.  `left` says whether the theory's application is on the left; `atoms`
+  gives, for each of its two arguments, the position of the sort condition that makes it an
+  atom, or `none` for a public constant. -/
+  | alienHead (eq : Nat) (left : Bool) (atoms : List (Option Nat))
+  deriving Inhabited, Repr, BEq
+
+/-- The positions of the constraints the witness reads. -/
+def LeafWitness.positions : LeafWitness → List Nat
+  | .sortFunc c chain => c :: chain.map (·.1)
+  | .alienHead e _ atoms => e :: atoms.filterMap id
+
+/-- The witness's positions as a mask over a leaf of `n` constraints. -/
+def LeafWitness.mask (w : LeafWitness) (n : Nat) : List Bool :=
+  (List.range n).map w.positions.contains
+
+/-- The chain of equations from the metavariable `x` to an application of an argument-wise symbol
+(`LeafWitness.sortFunc`), through equations between metavariables, among the equations `eqs`
+(position, left side, right side); the shortest one, found breadth first. -/
+def defChain (T : GTheory Sig) (eqs : List (Nat × Sig.GTermPattern × Sig.GTermPattern))
+    (x : TermMetaId) : Option (List (Nat × Bool)) :=
+  go (eqs.length + 1) [(x, [])] [x]
+where
+  /-- `frontier`: the metavariables reached, each with its chain so far, the last step first. -/
+  go : Nat → List (TermMetaId × List (Nat × Bool)) → List TermMetaId → Option (List (Nat × Bool))
+    | 0, _, _ => none
+    | fuel + 1, frontier, seen =>
+        let defined := frontier.findSome? fun (v, path) => eqs.findSome? fun (j, a, b) =>
+          match a, b with
+          | .metaVar y, .func f _ =>
+              if y == v && T.argwise f then some ((j, true) :: path).reverse else none
+          | .func f _, .metaVar y =>
+              if y == v && T.argwise f then some ((j, false) :: path).reverse else none
+          | _, _ => none
+        match defined with
+        | some chain => some chain
+        | none =>
+            let next := frontier.flatMap fun (v, path) => eqs.filterMap fun (j, a, b) =>
+              match a, b with
+              | .metaVar y, .metaVar z =>
+                  if y == v && !seen.contains z then some (z, (j, true) :: path)
+                  else if z == v && !seen.contains y then some (y, (j, false) :: path)
+                  else none
+              | _, _ => none
+            if next.isEmpty then none else go fuel next (seen ++ next.map (·.1))
+
+/-- **The witness of a leaf `sortedClash` closes**, for the two shapes the direct proof knows:
+a sort condition about an argument-wise application, directly or through a chain of equations
+(`sortFunc`), and an equation the alien-head law forbids (`alienHead`); `none` for any other. -/
+def sortedWitness (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option LeafWitness :=
+  let T := registry.theory
+  let idx := ctx.zipIdx
+  let conds : List (Nat × Sig.GTermPattern) := idx.filterMap fun (c, i) => match c with
+    | .termCondition (.isFresh p) | .termCondition (.isConst p) => some (i, p)
+    | _ => none
+  let eqs : List (Nat × Sig.GTermPattern × Sig.GTermPattern) := idx.filterMap fun (c, i) =>
+    match c with
+    | .formula (.atom true (.mEq a b)) => some (i, a, b)
+    | _ => none
+  let viaSort := conds.findSome? fun (k, p) => match p with
+    | .func f _ => if T.argwise f then some (LeafWitness.sortFunc k []) else none
+    | .metaVar x => (defChain T eqs x).map (.sortFunc k)
+    | .concrete _ => none
+  -- an argument of a theory's application that is an atom: a public constant, or a metavariable
+  -- with a sort condition
+  let atomArg : Sig.GTermPattern → Option (Option Nat) := fun p => match p with
+    | .concrete (.const _) => some none
+    | .metaVar m => conds.findSome? fun (k, q) => match q with
+        | .metaVar m' => if m' == m then some (some k) else none
+        | _ => none
+    | _ => none
+  let alien := fun (j : Nat) (a b : Sig.GTermPattern) (left : Bool) => match a, b with
+    | .func f [p, q], .func g _ =>
+        if !T.argwise f && !T.alienOpaque f && T.argwise g && T.alienOpaque g then
+          match atomArg p, atomArg q with
+          | some x, some y => some (LeafWitness.alienHead j left [x, y])
+          | _, _ => none
+        else none
+    | _, _ => none
+  let viaAlien := eqs.findSome? fun (j, a, b) => (alien j a b true).orElse fun _ => alien j b a false
+  viaSort.orElse fun _ => viaAlien
+
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
 leaves it closes in Lean's context, encoded, in its order, each with the test that judged it
 closed (`none`: not judged closed, a leaf of a plan given by hand), the masks of the constraints
@@ -406,6 +506,9 @@ structure LeafPlanData where
   /-- The number of leaves the tactics proved only from the constraints of `keepWide` (set by
   the tactics, for the statistics). -/
   provedWide : Nat := 0
+  /-- For each leaf in Lean's context, why it closes, where `sortedClash` judged it closed and the
+  search has a witness (`sortedWitness`); its `keep` is then the witness's constraints. -/
+  witnesses : List (Option LeafWitness) := []
   deriving Inhabited
 
 /-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
@@ -432,7 +535,7 @@ def LeafPlanData.fallBack (d : LeafPlanData) (failed : List Nat) : LeafPlanData 
     plan := (swapLeanLeaves swap 0 d.plan).1
     leaves := keptWhere stay d.leaves, reasons := keptWhere stay d.reasons
     keep := keptWhere stay d.keep, fallbacks := keptWhere stay d.fallbacks
-    keepWide := keptWhere stay d.keepWide
+    keepWide := keptWhere stay d.keepWide, witnesses := keptWhere stay d.witnesses
     fellBack := d.fellBack ++ (List.range d.leaves.length).filterMap swap }
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
@@ -450,9 +553,15 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
       match Checker.encodeLeafPlan registry lp, lean.mapM fun (c, _) => Checker.encodeCtx registry c
       with
       | some d, some ls =>
+          let witnesses := lean.map fun (c, r) =>
+            if r == some .sortedClash then sortedWitness registry c else none
           .ok { plan := d, leaves := ls, reasons := lean.map (·.2),
-                keep := lean.map fun (c, r) => leafKeep registry D r c
-                keepWide := lean.map fun (c, r) => leafKeepWide registry D r c,
+                -- a leaf with a witness reads the witness's constraints first
+                keep := (lean.zip witnesses).map fun ((c, r), w?) => match w? with
+                  | some w => w.mask c.length
+                  | none => leafKeep registry D r c
+                keepWide := lean.map fun (c, r) => leafKeepWide registry D r c
+                witnesses,
                 closers := acc.leaves.toList.filterMap fun (_, h, _) => match h with
                   | .closer c => some c
                   | .lean => none

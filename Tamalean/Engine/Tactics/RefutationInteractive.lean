@@ -759,13 +759,15 @@ def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
 /-- A leaf of a plan in Lean's context with its obligation (`leafObligations`): the leaf as a
 literal term, the proof of `CtxRealized registry dt leaf → False` from the goal of its part, and
 that goal; the constraints of the part, and, when the leaf's proof reads fewer of them first, the
-mask of those over the part. -/
+mask of those over the part; and the search's witness of the leaf, by the positions of the
+constraints its proof reads first. -/
 private structure LeafObligation where
   leaf : Expr
   proof : Expr
   goal : LeafGoal
   part : Array Expr
   narrow? : Option (List Bool)
+  direct? : Option Leaf.DirectWitness
 
 /-- The obligations of the leaves of `data` in Lean's context, in the plan's order: each leaf
 rebuilt as a literal term, and its goal, which is the part of it its proof reads at most
@@ -791,6 +793,15 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
         some (Search.keptWhere wide keep)
       else none
     let partCs := Search.keptWhere wide cs
+    -- the witness, by the positions of the constraints the proof reads first: of `keep`'s, for
+    -- the goal of those (`narrow?`), or of the part's, when the two are one
+    let direct? := (data.witnesses[k]?).join.bind fun w =>
+      if narrow?.isNone && keep != wide then none else
+      let rank := fun (p : Nat) => (keep.take p).count true
+      if !w.positions.all fun p => keep.getD p false then none else
+      some <| match w with
+        | .sortFunc c chain => Leaf.DirectWitness.sortFunc (rank c) (chain.map fun (e, l) => (rank e, l))
+        | .alienHead e l atoms => .alienHead (rank e) l (atoms.map (·.map rank))
     let (part, hpart?) ← if wide.all id then pure (leaf, none) else do
       let (sub, pf) ← sublistE cTy cs wide
       pure (sub, some pf)
@@ -806,7 +817,7 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
                 (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
                 #[sig, registry, dt, part, leaf, hpart, h]))
     let lg : LeafGoal := { goal := m.mvarId!, reason, index := k }
-    obs := obs.push { leaf, proof, goal := lg, part := partCs.toArray, narrow? }
+    obs := obs.push { leaf, proof, goal := lg, part := partCs.toArray, narrow?, direct? }
   return obs
 
 /-- A goal for the constraints of `g`'s part `part` that `mask` keeps, and the action that proves
@@ -824,20 +835,29 @@ private def subGoal (sig registry dt : Expr) (part : Array Expr) (mask : List Bo
       #[sig, registry, dt, sub, partE, hsub, h]))
   return (m.mvarId!, g.assign pf)
 
-/-- **Close the obligation of one leaf in Lean's context** (`Leaf.closeLeaf`): first from the
-constraints its proof reads first, where those are fewer than its part's, with `grind` alone where
-the test that judged it closed compares terms (`Search.SearchCloser.comparesTerms`); then, if that
+/-- **Close the obligation of one leaf in Lean's context**: first from the constraints its proof
+reads first, where those are fewer than its part's: by the direct proof of the search's witness
+(`Leaf.closeLeafDirect`) where there is one, else by `Leaf.closeLeaf`, with `grind` alone where the
+test that judged it closed compares terms (`Search.SearchCloser.comparesTerms`); then, if that
 fails, from its whole part, as before.  Returns the outcome, and whether the leaf needed its whole
 part. -/
 private def closeObligation (cache : Leaf.Cache) (sig registry dt : Expr) (ob : LeafObligation) :
     TacticM (Leaf.Outcome × Bool) := do
   let group := ob.goal.reason == some .groupConflict
-  if let some mask := ob.narrow? then
-    let (m, finish) ← subGoal sig registry dt ob.part mask ob.goal.goal
-    let tryOmega := !(ob.goal.reason.map (·.comparesTerms)).getD false
-    if let .closed ← Leaf.closeLeaf cache m (group := group) (tryOmega := tryOmega) then
-      finish
-      return (.closed, false)
+  let tryOmega := !(ob.goal.reason.map (·.comparesTerms)).getD false
+  match ob.narrow? with
+  | some mask =>
+      let (m, finish) ← subGoal sig registry dt ob.part mask ob.goal.goal
+      if let some w := ob.direct? then
+        if ← Leaf.closeLeafDirect cache m w then
+          finish
+          return (.closed, false)
+      if let .closed ← Leaf.closeLeaf cache m (group := group) (tryOmega := tryOmega) then
+        finish
+        return (.closed, false)
+  | none =>
+      if let some w := ob.direct? then
+        if ← Leaf.closeLeafDirect cache ob.goal.goal w then return (.closed, false)
   let outcome ← Leaf.closeLeaf cache ob.goal.goal (group := group)
   return (outcome, ob.narrow?.isSome)
 
@@ -935,8 +955,8 @@ every leaf in Lean's context is closed there (`closeObligation`, `Leaf.closeLeaf
 constraints as hypotheses, then `omega`, then `grind` with the translation lemmas and the lemma set
 of the registry's theory), one auxiliary theorem each, and the plan is checked by the kernel.  A
 leaf is proved first from the constraints the test that judged it closed needs
-(`Search.leafKeep`), and from its wider part only when those are not enough
-(`Search.leafKeepWide`).  The search judged every one of them closed.  One that `omega` and `grind`
+(`Search.leafKeep`), by one lemma where the search names the clash (`Leaf.directProof`), and from
+its wider part only when those are not enough (`Search.leafKeepWide`).  The search judged every one of them closed.  One that `omega` and `grind`
 do not close **falls back** to its
 reflected closer, when it has one (`Search.LeafPlanData.fallbacks`: a leaf a closer modulo an
 equational theory judged closed) and the kernel's evaluator accepts the leaf by it
