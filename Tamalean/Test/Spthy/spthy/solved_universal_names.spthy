@@ -1,0 +1,17 @@
+/* A universal and the construction's public names: the action of `Pub` mentions `A` to `Z` and
+   `A1`, every name the construction tries for one public variable, and `P0`, the name it falls
+   back to; the negation's universal is guarded by `Got('P0')`. */
+theory SolvedUniversalNames
+begin
+
+rule Pub:
+  [ ]
+  --[ Got($x), Cs('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
+       'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 'A1', 'P0') ]->
+  [ ]
+
+/* false: one step of Pub at a name other than P0 */
+lemma some_p0:
+  "All x #i. Got(x) @ i ==> Ex #j. Got('P0') @ j"
+
+end
