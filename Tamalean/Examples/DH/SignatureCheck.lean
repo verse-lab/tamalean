@@ -1,6 +1,6 @@
 import Tamalean.Examples.DH.ExposureLaw
 import Tamalean.Examples.DH.SourcesGroup
-import Tamalean.Core.Proof.Invariants.KeyedOriginSound
+import Tamalean.Core.Proof.Derivations.KeyedOriginExact
 
 /-!
 # The signature source: this model's counterpart of Tamarin's `types [sources]`
@@ -31,6 +31,12 @@ a signature can sit elsewhere only inside parts the sender received (Alice's ech
 `X`) or that hold no signature (the registered keys, the ephemerals, the agents' names).
 `types` itself is still proved by hand, by induction over the trace (`Types.lean`); the plan
 search does not use it.
+
+The source's cases record how the attacker gets the signature: the honest case records the
+receipt of the output, which concludes `KD(sign(m, k))`, and for `KU` its lift; the construction
+case of `KU` records the step of `c_sign`.  So the trace `certify` builds from a solved leaf
+replays them (`exec`'s honest run receives both signed messages).  The construction case of `KD`
+records no derivation (`KeyedOriginExact.lean`).
 -/
 
 namespace Tamalean.Examples.DH.SignatureCheck
@@ -88,5 +94,11 @@ def sources : List (SourceRefinement baseRegistry) :=
   KeyedOrigin.sources checked
 
 theorem sources_sound : ∀ r ∈ sources, r.Sound := KeyedOrigin.sources_sound checked
+
+/-- The signature source records the attacker steps of its cases. -/
+instance : StepRecordingSources sources := ⟨KeyedOrigin.sources_recordsSteps checked⟩
+
+/-- The signature source keeps a context without destructors. -/
+instance : DestructorFreeSources sources := ⟨KeyedOrigin.sources_keepsNoDestructor checked⟩
 
 end Tamalean.Examples.DH.SignatureCheck
