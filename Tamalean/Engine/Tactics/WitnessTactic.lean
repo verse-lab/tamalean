@@ -292,6 +292,13 @@ def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Un
         #[sig, goal.registry, goal.formula.appArg!, w, hchk]
   g.assign pf
 
+/-- **Why the trace `w` is no witness of `goal`**, or no attack on it: the witness check,
+compiled, says which step cannot fire or which part of the formula fails (`diagnose`); empty where
+the check passes.  For error messages only: the kernel decides the check. -/
+def witnessReport (goal : WitnessGoal) (sig w : Expr) : MetaM String :=
+  try evalString (mkAppN (mkConst ``diagnose) #[sig, goal.registry, goal.formula, w])
+  catch _ => pure ""
+
 /-- `witness w`: close the goal by the witness `w`, checked by the kernel. -/
 def witnessCore (wStx : Syntax) : TacticM Unit := do
   let g ← getMainGoal
@@ -310,8 +317,7 @@ def witnessCore (wStx : Syntax) : TacticM Unit := do
       throwError "witness: the witness must be a closed term, but it mentions local hypotheses \
         or metavariables:{indentExpr w}"
     -- the same check, compiled, only for the error message
-    let report ← try evalString (mkAppN (mkConst ``diagnose) #[sig, goal.registry, goal.formula, w])
-      catch _ => pure ""
+    let report ← witnessReport goal sig w
     unless report.isEmpty do
       throwError "witness: {if goal.attack then "the trace is no attack" else
         "the trace is no witness"}: {report}"
