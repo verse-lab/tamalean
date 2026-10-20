@@ -611,8 +611,9 @@ there yet:
 
 **Open: retiring the exposure analysis.** The models over an equational builtin
 get their sources from analyses checked over every rule (`ExposureCover`,
-`InvariantCover`, `KeyedOrigin`, §3); the exposure analysis's cases record no
-derivation. For
+`InvariantCover`, `KeyedOrigin`, §3); the exposure analysis's cases record a
+derivation only where deconstructions that need no key bring the name out of
+the output. For
 `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
 Whether `certify_all_traces` keeps the exposure analysis on a builtin model is
@@ -1053,9 +1054,13 @@ What a multiset model's sources do not do, each of which stops `certify`:
   (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
   Diffie-Hellman or xor, and `certify`, which refuses raw sources for attacker
   facts, stops there.
-- **The cases record no derivation**, so no trace is built from a leaf that
-  used one: `certify` reports no attack on a false secrecy lemma of a
-  multiset model, and proves no exists-trace lemma there
+- **Most cases record no derivation.** A case records one only where
+  deconstructions that need no key bring the name out of the output: the
+  output itself, or a pair's projections (`ExposureCover.siteCase`). No
+  trace is built from a leaf that used a case under a key or a union:
+  `certify` reports no attack on a false secrecy lemma of a multiset model
+  whose name only a union deconstruction brings out, and proves no
+  exists-trace lemma there
   (`Tamalean/Test/Attacker/UnionGap.lean` has the report, and the attack by
   `witness`). The cases that do record one over a builtin, those extracted
   from the outputs of a name's own step through a symbol of the theory
@@ -2434,8 +2439,9 @@ Limitations:
     plan search then explores the rest. The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
-    sources are the exposure analysis's (§3), whose cases record no derivation,
-    and no cases are extracted through a union as they are through xor
+    sources are the exposure analysis's (§3), whose cases record no derivation
+    under a key or a union, and no cases are extracted through a union as they
+    are through xor
     (`Tamalean/Test/Attacker/UnionGap.lean` has the report on the four-line
     model, and its attack by `witness`). LAK06's `executable` and the attack on its
     `noninjectiveagreementREADER` stop at the attacker's knowledge of a hash,
