@@ -31,7 +31,9 @@ a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals ar
 actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
 are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
-(`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), and a model's registry has the
+(`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), a context and a registry's rules write
+names only as concrete terms (`Ctx.namesOnlyB`, `GRuleRegistry.namesOnlyB`), and a model's
+registry has the
 attacker's rules the checker and the source cases build nodes of
 (`GRuleRegistry.attackerRulesB`), side conditions on variables only
 (`GRuleRegistry.sidesOnVariablesB`), and no rule that logs a `KU` or a `K` together with another
@@ -249,6 +251,20 @@ Tamarin has: so the names the construction gives the public variables a leaf lea
 (`SolvedForm.publicName`) are none the rules mention. -/
 def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.unprimed
+
+/-- **The context writes names only as concrete terms** (`GTerm.isName`), in every pattern of its
+constraints (`SolvedForm.constraintArgs`, `GTermPattern.namesOnly`): no equation, fact, action,
+sort condition, formula or parameter of a node of it writes a compound ground term as one concrete
+term, such as `.concrete (h('a'))` for `h(.concrete 'a')`.  The frontend writes only names as
+concrete terms; the checker compares a concrete term as a whole, so that it neither splits
+`.concrete (h('a')) = h(?x)` nor closes it. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.namesOnlyB (ctx : Ctx Sig) : Bool :=
+  (ctx.flatMap SolvedForm.constraintArgs).all GTermPattern.namesOnly
+
+/-- **Every rule of the registry writes names only as concrete terms**, in its premises, actions
+and conclusions (`SolvedForm.ruleArgs`, `GTermPattern.namesOnly`), as the frontend writes them. -/
+def _root_.Tamalean.Core.GRuleRegistry.namesOnlyB (registry : GRuleRegistry Sig) : Bool :=
+  (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.namesOnly
 
 /-- **Every rule of the registry that logs a `KU` or a `K` logs no other action**, as Tamarin's
 reserved names make it: no protocol rule may log `K` or `KU`

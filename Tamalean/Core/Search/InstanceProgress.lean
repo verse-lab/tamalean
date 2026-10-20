@@ -1,6 +1,6 @@
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
-import Tamalean.Core.Proof.Sources.NamesOnlySources
+import Tamalean.Core.Search.Invariant.NamesOnly
 
 /-!
 # A constraint at a step that none of its class's instances has
@@ -189,125 +189,6 @@ end GFactPattern
 
 end Tamalean.Core
 
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
-variable {Sig : GProtocolSignature}
-
-/-! ## Definitions read off equations that write names only -/
-
-/-- The parts an equation splits into write names only where its sides do. -/
-theorem alignArgwise_namesOnly (argwise : Sig.FunSym → Bool) :
-    ∀ (n : Nat) (l r : Sig.GTermPattern), l.namesOnly = true → r.namesOnly = true →
-      ∀ p ∈ alignArgwise argwise n l r, p.1.namesOnly = true ∧ p.2.namesOnly = true := by
-  intro n
-  induction n with
-  | zero =>
-      intro l r hl hr p hp
-      simp only [alignArgwise, List.mem_singleton] at hp
-      subst hp
-      exact ⟨hl, hr⟩
-  | succ n ih =>
-      intro l r hl hr p hp
-      simp only [alignArgwise, List.mem_cons] at hp
-      rcases hp with rfl | hp
-      · exact ⟨hl, hr⟩
-      · split at hp
-        · rename_i f as g bs
-          split_ifs at hp with hc
-          · obtain ⟨⟨x, y⟩, hxy, hp⟩ := List.mem_flatMap.mp hp
-            have hx := (List.of_mem_zip hxy).1
-            have hy := (List.of_mem_zip hxy).2
-            simp only [GTermPattern.namesOnly_func, List.all_eq_true] at hl hr
-            exact ih x y (hl x hx) (hr y hy) p hp
-          · simp at hp
-        · simp at hp
-
-/-- A definition read off a part whose sides write names only writes names only. -/
-theorem orientWith_namesOnly (defs : List (TermMetaId × Sig.GTermPattern))
-    {p : Sig.GTermPattern × Sig.GTermPattern} (hp : p.1.namesOnly = true ∧ p.2.namesOnly = true)
-    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith defs p = some d) :
-    d.2.namesOnly = true := by
-  obtain ⟨l, r⟩ := p
-  cases l with
-  | metaVar a =>
-      cases r with
-      | metaVar b =>
-          simp only [orientWith] at hd
-          split_ifs at hd <;> first | (simp at hd; done) | (cases hd; rfl)
-      | concrete t => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.2
-      | func f as => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.2
-  | concrete t =>
-      cases r with
-      | metaVar b => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.1
-      | concrete _ => simp [orientWith] at hd
-      | func _ _ => simp [orientWith] at hd
-  | func f as =>
-      cases r with
-      | metaVar b => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.1
-      | concrete _ => simp [orientWith] at hd
-      | func _ _ => simp [orientWith] at hd
-
-/-- The definitions `addDef` keeps write names only where the parts they are read off do. -/
-theorem foldl_addDef_namesOnly :
-    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
-      (defs : List (TermMetaId × Sig.GTermPattern)),
-      (∀ p ∈ ps, p.1.namesOnly = true ∧ p.2.namesOnly = true) →
-      (∀ d ∈ defs, d.2.namesOnly = true) → ∀ d ∈ ps.foldl addDef defs, d.2.namesOnly = true
-  | [], _, _, hdefs => hdefs
-  | p :: ps, defs, hps, hdefs => by
-      refine foldl_addDef_namesOnly ps (addDef defs p)
-        (fun q hq => hps q (List.mem_cons_of_mem _ hq)) fun d hd => ?_
-      unfold addDef at hd
-      split at hd
-      · exact hdefs d hd
-      · rename_i d' hor
-        split_ifs at hd
-        · exact hdefs d hd
-        · rcases List.mem_cons.mp hd with rfl | hd
-          · exact orientWith_namesOnly defs (hps p List.mem_cons_self) hor
-          · exact hdefs d hd
-
-/-- **Every definition of a context whose positive equations write names only writes names
-only.** -/
-theorem ctxDefs_namesOnly (T : GTheory Sig) {ctx : Ctx Sig}
-    (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
-      a.namesOnly = true ∧ b.namesOnly = true) :
-    ∀ d ∈ ctxDefs T ctx, d.2.namesOnly = true :=
-  foldl_addDef_namesOnly _ [] (fun p hp => by
-    obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp (List.mem_reverse.mp hp)
-    split at hp
-    · rename_i a b
-      obtain ⟨ha, hb⟩ := h a b hc
-      exact alignArgwise_namesOnly T.argwise alignDepth a b ha hb p hp
-    · simp at hp) (by simp)
-
-/-- Substituting definitions that write names only, any number of times, keeps a pattern
-writing names only. -/
-theorem resolveN_namesOnly {defs : List (TermMetaId × Sig.GTermPattern)}
-    (hdefs : ∀ d ∈ defs, d.2.namesOnly = true) :
-    ∀ (k : Nat) (p : Sig.GTermPattern), p.namesOnly = true →
-      (resolveN defs k p).namesOnly = true := by
-  have hσ : ∀ m, (defsSubst defs m).namesOnly = true := fun m => by
-    unfold defsSubst
-    split
-    · rename_i d hfind
-      exact hdefs d (List.mem_of_find?_eq_some hfind)
-    · rfl
-  intro k
-  induction k with
-  | zero => intro p hp; exact hp
-  | succ k ih =>
-      intro p hp
-      simp only [resolveN]
-      split
-      · exact hp
-      · exact ih _ (GTermPattern.namesOnly_subst hσ p hp)
-
-end Tamalean.Core.Refutation.Checker
-
-
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
@@ -352,11 +233,8 @@ variable {Sig : GProtocolSignature}
 
 /-- At a context that writes names only, the definitions of its expansion write names only. -/
 theorem defs_namesOnly (T : GTheory Sig) {ctx : Ctx Sig} (h : NamesOnly ctx) :
-    ∀ d ∈ ctxDefs T (readCtx ctx), d.2.namesOnly = true :=
-  ctxDefs_namesOnly T fun a b hab => by
-    have := h.expand _ hab
-    simpa [Constraint.namesOnly, NNFFormula.namesOnly, FormulaAtom.toTrace,
-      TraceFormula.namesOnly] using this
+    DefsNamesOnly (ctxDefs T (readCtx ctx)) :=
+  ctxDefs_namesOnly T h.expand
 
 /-- A fact that writes names only, after the definitions of a context that writes names only,
 writes names only. -/
@@ -365,8 +243,8 @@ theorem resFact_namesOnly {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (hF : F.namesOnly = true) :
     ((View.of registry (readCtx ctx) cert).resFact F).namesOnly = true := by
   simp only [View.resFact, resolveFact, View.of]
-  exact GFactPattern.namesOnly_subst (fun m => resolveN_namesOnly
-    (defs_namesOnly registry.theory h) _ _ rfl) F hF
+  exact GFactPattern.namesOnly_subst (fun m =>
+    (defs_namesOnly registry.theory h).resolveN _ _ rfl) F hF
 
 /-- **At a leaf that passes the condition on equations and writes names only, two facts that
 write names only and that every solution of the leaf's equations makes one are one after the
