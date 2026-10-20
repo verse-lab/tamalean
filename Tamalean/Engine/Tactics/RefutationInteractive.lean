@@ -758,15 +758,20 @@ def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
 
 /-- A leaf of a plan in Lean's context with its obligation (`leafObligations`): the leaf as a
 literal term, the proof of `CtxRealized registry dt leaf → False` from the goal of its part, and
-that goal. -/
+that goal; the constraints of the part, and, when the leaf's proof reads fewer of them first, the
+mask of those over the part. -/
 private structure LeafObligation where
   leaf : Expr
   proof : Expr
   goal : LeafGoal
+  part : Array Expr
+  narrow? : Option (List Bool)
 
 /-- The obligations of the leaves of `data` in Lean's context, in the plan's order: each leaf
-rebuilt as a literal term, and its goal, which is the part of it its proof reads, lifted to the
-leaf by `Leaf.ctxRealized_sublist`. -/
+rebuilt as a literal term, and its goal, which is the part of it its proof reads at most
+(`Search.LeafPlanData.keepWide`, else `keep`), lifted to the leaf by `Leaf.ctxRealized_sublist`;
+with the mask, over that part, of the constraints its proof reads first
+(`Search.LeafPlanData.keep`), where those are fewer. -/
 private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Search.LeafPlanData) :
     MetaM (Array LeafObligation) := do
   let cTy := mkApp (mkConst ``Constraint) sig
@@ -777,9 +782,17 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
   for cs in data.leaves, keep in data.keep, reason in data.reasons, k in [0:data.leaves.length] do
     let cs ← cs.mapM (constraintE sc registry)
     let leaf := listE cTy cs
-    -- the part of the leaf its proof reads: all but the facts of steps, when that is less
-    let (part, hpart?) ← if keep.all id then pure (leaf, none) else do
-      let (sub, pf) ← sublistE cTy cs keep
+    -- the part of the leaf its proof reads at most, and the narrower one it reads first: a mask
+    -- over the part, when it keeps fewer constraints and none the part does not
+    let wide := (data.keepWide[k]?).getD keep
+    let wide := if wide.length == cs.length then wide else keep
+    let narrow? := if keep.length == cs.length && (keep.zip wide).all (fun (n, w) => !n || w)
+        && keep.count true < wide.count true then
+        some (Search.keptWhere wide keep)
+      else none
+    let partCs := Search.keptWhere wide cs
+    let (part, hpart?) ← if wide.all id then pure (leaf, none) else do
+      let (sub, pf) ← sublistE cTy cs wide
       pure (sub, some pf)
     let m ← mkFreshExprSyntheticOpaqueMVar (← obligation part)
     let proof ← match hpart? with
@@ -792,8 +805,41 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
               mkLambdaFVars #[h] (mkApp m (mkAppN
                 (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
                 #[sig, registry, dt, part, leaf, hpart, h]))
-    obs := obs.push { leaf, proof, goal := { goal := m.mvarId!, reason, index := k } }
+    let lg : LeafGoal := { goal := m.mvarId!, reason, index := k }
+    obs := obs.push { leaf, proof, goal := lg, part := partCs.toArray, narrow? }
   return obs
+
+/-- A goal for the constraints of `g`'s part `part` that `mask` keeps, and the action that proves
+`g` from it (`Leaf.ctxRealized_sublist`), to run once it is closed. -/
+private def subGoal (sig registry dt : Expr) (part : Array Expr) (mask : List Bool) (g : MVarId) :
+    MetaM (MVarId × MetaM Unit) := g.withContext do
+  let cTy := mkApp (mkConst ``Constraint) sig
+  let (sub, hsub) ← sublistE cTy part.toList mask
+  let (_, _, _, partE) ← parseInteractiveGoal g
+  let realized := fun (l : Expr) =>
+    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
+  let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized sub) (mkConst ``False))
+  let pf ← withLocalDeclD `h (realized partE) fun h => do
+    mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+      #[sig, registry, dt, sub, partE, hsub, h]))
+  return (m.mvarId!, g.assign pf)
+
+/-- **Close the obligation of one leaf in Lean's context** (`Leaf.closeLeaf`): first from the
+constraints its proof reads first, where those are fewer than its part's, with `grind` alone where
+the test that judged it closed compares terms (`Search.SearchCloser.comparesTerms`); then, if that
+fails, from its whole part, as before.  Returns the outcome, and whether the leaf needed its whole
+part. -/
+private def closeObligation (cache : Leaf.Cache) (sig registry dt : Expr) (ob : LeafObligation) :
+    TacticM (Leaf.Outcome × Bool) := do
+  let group := ob.goal.reason == some .groupConflict
+  if let some mask := ob.narrow? then
+    let (m, finish) ← subGoal sig registry dt ob.part mask ob.goal.goal
+    let tryOmega := !(ob.goal.reason.map (·.comparesTerms)).getD false
+    if let .closed ← Leaf.closeLeaf cache m (group := group) (tryOmega := tryOmega) then
+      finish
+      return (.closed, false)
+  let outcome ← Leaf.closeLeaf cache ob.goal.goal (group := group)
+  return (outcome, ob.narrow?.isSome)
 
 /-- The proof of `CtxRealized registry dt ctx → False` by the plan `plan` whose leaves in Lean's
 context are `obs`, through `checkLeafPlan_sound` (over the traces of `criteria? = some (R, hn)`)
@@ -885,10 +931,13 @@ def gapError (tactic : String) (k n : Nat) (reason : Option Search.SearchCloser)
     goal is not proved.  The leaf's constraints, realized:\n{MessageData.ofGoal realized}"
 
 /-- **Close the interactive leaf `g` with a plan whose leaves are explicit** (`leafPlanProof`):
-every leaf in Lean's context is closed there (`Leaf.closeLeaf`: its constraints as hypotheses,
-then `omega`, then `grind` with the translation lemmas and the lemma set of the registry's
-theory), one auxiliary theorem each, and the plan is checked by the kernel.  The search judged
-every one of them closed.  One that `omega` and `grind` do not close **falls back** to its
+every leaf in Lean's context is closed there (`closeObligation`, `Leaf.closeLeaf`: its
+constraints as hypotheses, then `omega`, then `grind` with the translation lemmas and the lemma set
+of the registry's theory), one auxiliary theorem each, and the plan is checked by the kernel.  A
+leaf is proved first from the constraints the test that judged it closed needs
+(`Search.leafKeep`), and from its wider part only when those are not enough
+(`Search.leafKeepWide`).  The search judged every one of them closed.  One that `omega` and `grind`
+do not close **falls back** to its
 reflected closer, when it has one (`Search.LeafPlanData.fallbacks`: a leaf a closer modulo an
 equational theory judged closed) and the kernel's evaluator accepts the leaf by it
 (`kernelAccepts`): the plan hints the leaf to that closer instead (`Search.LeafPlanData.fallBack`),
@@ -916,13 +965,14 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let cache ← Leaf.Cache.new
   -- the leaves in Lean's context first; a leaf they do not close, to its fallback
   let mut failed : Array Nat := #[]
+  let mut provedWide := 0
   for ob in obs do
     let lg := ob.goal
     match ← profileitM Exception "tamalean leaves" (← getOptions)
-      (Leaf.closeLeaf cache lg.goal (group := lg.reason == some .groupConflict))
+      (closeObligation cache sig registry dt ob)
     with
-    | .closed => pure ()
-    | .failed realized _ =>
+    | (.closed, wide) => if wide then provedWide := provedWide + 1
+    | (.failed realized _, _) =>
         let some c := (data.fallbacks[lg.index]?).join
           | throwError gapError tactic lg.index obs.size lg.reason realized
         let (ok, _) ← kernelAccepts
@@ -931,6 +981,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
         unless ok do throwError gapError tactic lg.index obs.size lg.reason realized (some c)
         failed := failed.push lg.index
   let data := if failed.isEmpty then data else data.fallBack failed.toList
+  let data := { data with provedWide }
   let obs := obs.filter fun ob => !failed.contains ob.goal.index
   g.assign (← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? refsExpr A data.plan obs
     true table?)
@@ -1575,7 +1626,10 @@ private def leafPlanStats (tacticName over : String) (d : Search.LeafPlanData) :
       let fb := if f == 0 then ""
         else s!", {f} by a reflected closer as a fallback: {closerCounts d.fellBack}"
       s!"{Search.plural n "leaf" "leaves"} ({k} closed in Lean's context{refl}{fb})"
-  s!"{tacticName}: plan of {nodes} nodes, {leaves}, {splits} eager splits, {merges} merges, \
+  let wide := if d.provedWide == 0 then ""
+    else s!" ({Search.plural d.provedWide "leaf" "leaves"} proved only from the constraints its \
+      closing test does not need)"
+  s!"{tacticName}: plan of {nodes} nodes, {leaves}{wide}, {splits} eager splits, {merges} merges, \
     checked over {over}"
 
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through

@@ -411,7 +411,7 @@ and rebuilt there as literal terms, as a plan is (`LeafPlanData`). -/
 
 /-- **An entry for the elaborator**: its goal, its plan and its leaves, encoded, in the plan's
 order; for each leaf the test that judged it closed (`none`: a case) and the mask of the
-constraints a proof of its contradiction reads (`leafKeep`); the fresh name of the goal, whose
+constraints a proof of its contradiction reads (`leafKeepWide`); the fresh name of the goal, whose
 entry has the atomic source's guard; the goal printed; and the unfolding's counters. -/
 structure EntryData where
   goal : List Checker.ConstraintD
@@ -437,7 +437,7 @@ def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Un
     | some q => (Checker.encPat Sig q).map some
     | none => some none
   some { goal, plan, leaves, reasons := u.reasons
-         keep := (e.leafCtxs.zip u.reasons).map fun (l, r) => leafKeep registry D r l
+         keep := (e.leafCtxs.zip u.reasons).map fun (l, r) => leafKeepWide registry D r l
          fresh, text := goalText registry e.goal, closed := u.closed, dropped := u.dropped
          nodes := leafPlanSize e.plan }
 

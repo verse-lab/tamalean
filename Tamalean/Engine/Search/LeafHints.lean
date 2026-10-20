@@ -317,11 +317,12 @@ def stateConstraint : Constraint Sig → Bool
   | .factInState .. | .premiseAt .. | .conclusionAt .. | .frPremise .. | .node .. => true
   | _ => false
 
-/-- **The constraints of a leaf its proof in Lean's context reads**: all but those about a
+/-- **The constraints of a leaf a proof in Lean's context reads at most**: all but those about a
 step's facts (`stateConstraint`), when the test `c` that judged the leaf closed closes them too, as
-a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The contradiction
-is among them, and `grind` works on fewer hypotheses (`Leaf.ctxRealized_sublist`). -/
-def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
+a mask over the leaf; else (or for a leaf no test judged closed) all of them.  The tactics fall
+back to these constraints when the ones the test needs (`leafKeep`) are not enough for `omega`
+and `grind`; a source table's leaves are proved from these. -/
+def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
     (ctx : Ctx Sig) : List Bool :=
   let keep := ctx.map (!stateConstraint ·)
   match c with
@@ -330,11 +331,60 @@ def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option S
       else ctx.map fun _ => true
   | none => ctx.map fun _ => true
 
+/-- The elements of `xs` at the positions where `stay` is `true`. -/
+def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
+  (xs.zip stay).filterMap fun (x, s) => if s then some x else none
+
+/-- `mask` with every position in `drop` turned off. -/
+def maskWithout (mask : List Bool) (drop : List Nat) : List Bool :=
+  mask.zipIdx.map fun (b, i) => b && !drop.contains i
+
+/-- The sizes of the chunks `shrinkMask` tries to remove, largest first: half of `n`, a quarter,
+and so on down to `1`. -/
+def chunkSizes (n : Nat) : List Nat :=
+  ((List.range (Nat.log2 n + 1)).map fun k => n / 2 ^ (k + 1)).filter (· > 0) ++ [1]
+
+/-- The positions in `ps`, in chunks of `size` consecutive ones. -/
+def chunksOf (size : Nat) (ps : List Nat) : List (List Nat) :=
+  (List.range ((ps.length + size - 1) / max size 1)).map fun k => (ps.drop (k * size)).take size
+
+/-- **The positions of `mask` that `holds` needs**, where `holds mask` is true: chunks of the kept
+positions are turned off, largest chunks first, as long as `holds` stays true, and every position
+alone last.  A position the result keeps cannot be turned off alone: `holds` would fail.  With
+`holds` monotone, as the leaf tests are (a test that closes some constraints closes more), the
+result is minimal so, and it takes about as many calls of `holds` as it keeps positions, times
+the logarithm of their number. -/
+def shrinkMask (holds : List Bool → Bool) (mask : List Bool) : List Bool :=
+  (chunkSizes (mask.count true)).foldl (fun mask size =>
+    let kept := (mask.zipIdx.filter (·.1)).map (·.2)
+    (chunksOf size kept).foldl (fun mask chunk =>
+      let mask' := maskWithout mask chunk
+      if holds mask' then mask' else mask) mask) mask
+
+/-- **The constraints of a leaf its proof in Lean's context reads first**: those of
+`leafKeepWide`'s that the test `c` that judged the leaf closed needs (`shrinkMask`), as a mask over
+the leaf.  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy constraints, and
+`grind` works on a few hypotheses besides the registry's facts (`Leaf.ctxRealized_sublist`).  A
+leaf no test judged closed keeps all of them. -/
+def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : Option SearchCloser)
+    (ctx : Ctx Sig) : List Bool :=
+  let wide := leafKeepWide registry D c ctx
+  match c with
+  | some c => shrinkMask (fun m => c.holds registry D (keptWhere m ctx)) wide
+  | none => wide
+
+/-- Whether the test compares terms: `omega` closes none of its leaves, so the leaf tactics try
+`grind` alone on the constraints it needs.  (Of the 79 such leaves of the Diffie–Hellman plans,
+`omega` closes none.) -/
+def SearchCloser.comparesTerms : SearchCloser → Bool
+  | .sortedClash | .openContra | .atomDistinct | .clashEquation => true
+  | _ => false
+
 /-- **What the tactics get for a plan**: the plan with explicit, hinted leaves, encoded; the
 leaves it closes in Lean's context, encoded, in its order, each with the test that judged it
-closed (`none`: not judged closed, a leaf of a plan given by hand), the mask of the constraints
-its proof reads (`leafKeep`) and its fallback; the reflected closers of the other leaves; and the
-plan's nodes. -/
+closed (`none`: not judged closed, a leaf of a plan given by hand), the masks of the constraints
+its proof reads first (`leafKeep`) and at most (`leafKeepWide`), and its fallback; the reflected
+closers of the other leaves; and the plan's nodes. -/
 structure LeafPlanData where
   plan : Checker.LeafPlanD
   leaves : List (List Checker.ConstraintD)
@@ -349,6 +399,13 @@ structure LeafPlanData where
   /-- The reflected closers of the leaves hinted to them by the fallback (`fallBack`), in the
   plan's order. -/
   fellBack : List NamedCloser := []
+  /-- For each leaf in Lean's context, the mask of the constraints its proof reads at most
+  (`leafKeepWide`), which contains `keep`'s: the tactics prove the leaf from these when `keep`'s
+  are not enough.  Empty, as for a plan built by hand: `keep`'s alone. -/
+  keepWide : List (List Bool) := []
+  /-- The number of leaves the tactics proved only from the constraints of `keepWide` (set by
+  the tactics, for the statistics). -/
+  provedWide : Nat := 0
   deriving Inhabited
 
 /-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
@@ -364,10 +421,6 @@ partial def swapLeanLeaves (swap : Nat → Option NamedCloser) (k : Nat) :
         (cs.push p, k)) (#[], k)
       (.reduce r cs.toList, k)
 
-/-- The elements of `xs` at the positions where `stay` is `true`. -/
-def keptWhere {α : Type} (stay : List Bool) (xs : List α) : List α :=
-  (xs.zip stay).filterMap fun (x, s) => if s then some x else none
-
 /-- **The fallback**: `d` with the leaves in Lean's context at the positions `failed` (among those
 leaves, in order) that have a fallback hinted to it instead.  Each such leaf leaves the
 obligations, and its closer joins `fellBack`; the kernel evaluates it on the leaf.  The tactics
@@ -379,6 +432,7 @@ def LeafPlanData.fallBack (d : LeafPlanData) (failed : List Nat) : LeafPlanData 
     plan := (swapLeanLeaves swap 0 d.plan).1
     leaves := keptWhere stay d.leaves, reasons := keptWhere stay d.reasons
     keep := keptWhere stay d.keep, fallbacks := keptWhere stay d.fallbacks
+    keepWide := keptWhere stay d.keepWide
     fellBack := d.fellBack ++ (List.range d.leaves.length).filterMap swap }
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
@@ -397,7 +451,8 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
       with
       | some d, some ls =>
           .ok { plan := d, leaves := ls, reasons := lean.map (·.2),
-                keep := lean.map fun (c, r) => leafKeep registry D r c,
+                keep := lean.map fun (c, r) => leafKeep registry D r c
+                keepWide := lean.map fun (c, r) => leafKeepWide registry D r c,
                 closers := acc.leaves.toList.filterMap fun (_, h, _) => match h with
                   | .closer c => some c
                   | .lean => none
@@ -417,7 +472,7 @@ def closingPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
       | .error e => .error s!"the closing plan: {e}"
 
 /-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the test that judged it
-closed: the part of it a proof in Lean's context reads (`leafKeep`), encoded; or why there are
+closed: the part of it a proof in Lean's context reads first (`leafKeep`), encoded; or why there are
 none.  For the tests of the oracle (`Test/Tactics/GrindLeaves.lean`). -/
 def leafPlanLeaves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) :

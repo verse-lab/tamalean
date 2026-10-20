@@ -698,10 +698,11 @@ private def tryClose (g : MVarId) (tac : TacticM Unit) : TacticM (Option Message
 
 /-- **The closer**, on a realized leaf `⊢ False`: `omega`, then `grind` (`leafGrind`, with the
 lemma sets `extra` of the registry's theory).  The name of the one that closes it, else the
-failure of `grind`. -/
-def closeRealized (g : MVarId) (extra : Array String := #[]) :
+failure of `grind`.  With `tryOmega := false`, `grind` alone: for a leaf whose test compares
+terms, which `omega` does not close. -/
+def closeRealized (g : MVarId) (extra : Array String := #[]) (tryOmega : Bool := true) :
     TacticM (Except MessageData String) := do
-  if (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
+  if tryOmega && (← tryClose g (evalTactic (← `(tactic| omega)))).isNone then return .ok "omega"
   match ← tryClose g (evalTactic (← leafGrind extra)) with
   | none => return .ok "grind"
   | some failure => return .error failure
@@ -794,7 +795,8 @@ realize it (`realizeLeaf`), and run the closer (`closeRealized`), at the recursi
 `leafRecDepth`.  A closed leaf's proof is one auxiliary theorem, which the kernel checks when it
 is added.  A leaf the closer does not close is left realized, as a goal.  On a leaf of a group
 conflict (`group`, `Search.groupConflict`) the closer gets the theory's lemmas on degrees, and the
-leaf the facts they read (`argwiseFacts`).
+leaf the facts they read (`argwiseFacts`).  With `tryOmega := false` the closer runs `grind`
+alone.
 
 The theorem is closed over the leaf's context with the context's let-variables unfolded
 (`zetaDelta`), which is type-correct whatever they are.  Without it, `mkAuxTheorem` first
@@ -805,7 +807,8 @@ the leaf's atoms.  On the leaf of `unblinded_registered` (`DHExponentProduct`) w
 `DH-neutral`, the type of `grind`'s AC certificate (`Expr.denote ctx e = …`) against the equation
 over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Diffie–Hellman
 group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
-def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Outcome :=
+def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) (tryOmega : Bool := true) :
+    TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← clearForLeaf g
   g.withContext do
@@ -813,7 +816,7 @@ def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Out
     let m ← mkFreshExprSyntheticOpaqueMVar ty
     let realized ← realizeLeaf cache m.mvarId!
     let realized ← if group then withGroupFacts cache g realized else pure realized
-    match ← closeRealized realized (← closerAttrs cache group) with
+    match ← closeRealized realized (← closerAttrs cache group) tryOmega with
     | .ok _ =>
         let pf ← instantiateMVars m
         g.assign (← mkAuxTheorem ty pf (zetaDelta := true))
