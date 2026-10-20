@@ -31,6 +31,7 @@ import Tamalean.Core.Theory.DestructorAlienHead
 import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Proof.Sources.DerivedSourcesSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
+import Tamalean.Core.Proof.Sources.PrimeFreeSources
 import Tamalean.Core.Proof.Matching.Determinacy
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Normalized.FreshPositionsSound
@@ -69,6 +70,7 @@ import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.NoDestructor
+import Tamalean.Core.Search.Invariant.NamesUnprimed
 import Tamalean.Core.Search.Invariant.NoNormalForm
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.Search.Invariant.SidesRecorded
@@ -115,6 +117,7 @@ import Tamalean.Core.Normalized.RegistrySound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
 import Tamalean.Core.Proof.Derivations.RegistrySourcesDestructorFree
+import Tamalean.Core.Proof.Derivations.RegistrySourcesPrimeFree
 import Tamalean.Core.FullAttacker.RenamingInvarianceSound
 import Tamalean.Core.FullAttacker.Swap
 import Tamalean.Core.FullAttacker.Requirements
