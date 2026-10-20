@@ -108,6 +108,13 @@ def NormOpaqueOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig)
   ∀ f args, inTheory f = true → ∀ g bs, nrm (.func f args) = .func g bs →
     inTheory g = false → ∃ a ∈ args, (GTerm.func g bs).IsSubterm (nrm a)
 
+/-- **The subterm law**: a subterm of a normal form is a normal form.  It holds of every
+normalizer that rewrites to irreducible terms; a normalizing constructor that sends canonical
+arguments to a canonical result has it (`Normalization.isNormalized_of_subterm`, from
+`TopCanon`), and so do the theories built from one. -/
+def SubtermNormal {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ t u : GTerm TSig, nrm t = t → u.IsSubterm t → nrm u = u
+
 /-- A protocol's equational theory, as the semantics will consume it.
 
 The fact and action normalizers are **fields, not derived**, on purpose.  Deriving them
@@ -191,6 +198,14 @@ structure GTheory (Sig : GProtocolSignature) where
   normalizer. -/
   atomsFixed : (∀ n, normTerm (.fresh n) = .fresh n) ∧ ∀ c, normTerm (.const c) = .const c := by
     exact ⟨fun _ => rfl, fun _ => rfl⟩
+  /-- **The subterm law** (`SubtermNormal`): a subterm of a normal form is a normal form.  With
+  it, a normal-form condition on an application says that every argument's value is a normal
+  form, which the renaming of a source table's case at a use reads
+  (`Refutation.Checker.Constraint.renameSafe`).  The default proves it for the identity
+  normalizer. -/
+  subtermNormal : SubtermNormal normTerm := by
+    intro _ _ _ _
+    rfl
   /-- **The alien-head law.**  The symbols foreign to the theory: normalization at a symbol
   that is not foreign yields a foreign-headed result only by exposing a subterm of a
   normalized argument (`NormOpaqueOccurs`).  With it, the checker can rule out that a theory

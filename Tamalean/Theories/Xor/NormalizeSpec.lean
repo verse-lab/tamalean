@@ -285,6 +285,17 @@ theorem canon_of_isNormalized {t : GTerm TSig} (h : IsNormalized (xorTop xr zr) 
     Canon xr zr t :=
   h ▸ canon_norm t
 
+/-- A subterm of a canonical term is canonical. -/
+theorem canon_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t) (ht : Canon xr zr t) :
+    Canon xr zr u := by
+  induction hsub with
+  | refl => exact ht
+  | func ha _ ih => exact ih (((canon_func _ _).mp ht).1 _ ha)
+
+/-- **The subterm law of xor**: a subterm of a normal form is a normal form. -/
+theorem xorTop_subtermNormal : SubtermNormal (norm (xorTop xr zr)) :=
+  fun _ _ ht hsub => canon_norm_eq _ (canon_of_subterm hsub (canon_of_isNormalized ht))
+
 /-- **`NormalizerCert.output_normal`**. -/
 theorem xorTop_output_normal :
     ∀ f args, (∀ a ∈ args, IsNormalized (xorTop xr zr) a) →
@@ -567,6 +578,7 @@ def xorTheory : RTheory TSig where
   rules_freshFree := rfl
   fresh_occurs := xorTop_fresh_occurs
   acNormal := xorTop_acNormal
+  subtermNormal := xorTop_subtermNormal
   isOpaque := fun f => !decide (f = xr) && !decide (f = zr)
   shapeSafe := fun f => !decide (f = xr)
   gated := xorGatedShape

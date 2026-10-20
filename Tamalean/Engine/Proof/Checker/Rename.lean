@@ -10,8 +10,10 @@ use of the goal in another context, a leaf is renamed: each metavariable of the 
 use's pattern for it, each slot of the goal the use's slot for it, and each local metavariable
 and slot moves above the using context's ceilings (`useSubst`, `useSlots`, `Constraint.rename`).
 A renamed constraint means what the constraint means under the composed valuations where no
-binder of a formula captures a substituted variable, and the substitutes of a normal-form
-condition's metavariables have normal-form instances (`Constraint.renameSafe`).
+binder of a formula captures a substituted variable, and the substitute of each metavariable of a
+normal-form condition has a normal-form instance (`Constraint.renameSafe`): by its shape, or
+because the metavariable is one whose substitute the using context says is a normal form (a
+metavariable under the goal's own normal-form condition, `SourceEntry.normalMetas`).
 
 The cases of a source table's entry are renamed so at a use (`SourceEntry.caseAt`,
 `Sources/SourceCases.lean`), by the renaming lemma (`leaf_rename_holds`, `checkLeafPlan_rename`).
@@ -43,12 +45,15 @@ def Constraint.rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId �
 
 /-- **The renaming means what it says** for the constraint: no binder of a formula captures a
 variable of what is substituted under it (`NNFFormula.captureFree`), and the substitute of every
-metavariable of a normal-form condition has normal-form instances under normal forms
-(`evalNormal`: a metavariable has). -/
+metavariable of a normal-form condition has a normal-form instance under normal forms.  It has one
+when its shape says so (`evalNormal`: a metavariable has), or when the metavariable is one of
+`known`, whose substitutes the caller knows to have one: at a use of a source table's entry, the
+metavariables under the goal's own normal-form conditions, which the using context has, so that
+each substitute is a subterm of a normal form (`GTheory.subtermNormal`). -/
 def Constraint.renameSafe (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern)
-    (ρ : TimeMetaId → TimeMetaId) : Constraint Sig → Bool
+    (ρ : TimeMetaId → TimeMetaId) (known : List TermMetaId) : Constraint Sig → Bool
   | .formula φ => φ.captureFree σ ρ
-  | .irreducible p => p.metas.all fun m => evalNormal T (σ m)
+  | .irreducible p => p.metas.all fun m => known.contains m || evalNormal T (σ m)
   | _ => true
 
 /-- **The metavariables of a leaf at a use**: one of the goal's (below `a`, its ceiling) is the

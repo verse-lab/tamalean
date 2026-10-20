@@ -128,14 +128,24 @@ def caseAt (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse S
   let goal := e.goal.map (e.renameAt next u)
   next.case ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c) ctx
 
+/-- **The metavariables of the goal under its normal-form conditions**: those of each pattern
+the goal says is irreducible (`KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`: `?0` and
+`?1`).  Where the goal occurs at a use, the using context has its normal-form conditions,
+renamed (`goalAt`), so the instance of the use's pattern for each of these metavariables is a
+subterm of a normal form, and a normal form itself (`GTheory.subtermNormal`): the renaming of a
+normal-form condition is safe at them whatever the patterns are (`Constraint.renameSafe`). -/
+def normalMetas (e : SourceEntry Sig) : List TermMetaId :=
+  (irreducibles e.goal).flatMap (·.metas)
+
 /-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
 and slots replaced by the use's, is found in the context's expansion (`Ctx.expand`, through which
 a reduction reads its goal; `Constraint.foundIn`), and that replacement means what it says
-(`Constraint.renameSafe`). -/
+(`Constraint.renameSafe`, with the metavariables under the goal's normal-form conditions,
+`normalMetas`). -/
 def goalAt (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (e : SourceEntry Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   e.goal.all fun c =>
-    c.renameSafe registry.theory u.termOf u.slotOf &&
+    c.renameSafe registry.theory u.termOf u.slotOf e.normalMetas &&
       (c.rename u.termOf u.slotOf).foundIn E.frFromFresh ctx.expand
 
 /-- **The use is below the supply**: the use's pattern for each metavariable of the goal has its
@@ -148,12 +158,13 @@ def useBelow (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
 
 /-- **The renaming at the use is safe for every case** (`Constraint.renameSafe`): no binder of a
 case's formula captures a variable of a use's pattern, and the substitutes under a normal-form
-condition have normal-form instances. -/
+condition have normal-form instances, by their shape or because the goal's own normal-form
+conditions are on their metavariables (`normalMetas`). -/
 def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
     Bool :=
   e.cases.all fun leaf => leaf.all fun c =>
     c.renameSafe T (useSubst u.termOf (ctxTermCeil e.goal) next.term)
-      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
+      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) e.normalMetas
 
 /-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal
 occurs there, the use is below the supply, the renaming is safe for every case, and the entry's

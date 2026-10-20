@@ -170,6 +170,41 @@ theorem evalNormal_sound (T : GTheory Sig) {nv : Sig.TermValuation}
       congr 1
       exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
 
+/-- A pattern whose instance under normal forms is a normal form by its shape (`evalNormal`)
+satisfies the normal-form condition under every valuation. -/
+theorem Irreducible.of_evalNormal (T : GTheory Sig) {p : Sig.GTermPattern}
+    (h : evalNormal T p = true) (tv : Sig.TermValuation) : Irreducible T p tv :=
+  evalNormal_sound T (fun x => T.normTerm_idempotent (tv x)) p h
+
+/-- The value of a metavariable of a pattern is a subterm of the pattern's instance. -/
+theorem GTermPattern.isSubterm_eval_of_mem_metas (v : Sig.TermValuation) :
+    ∀ (q : Sig.GTermPattern) {m : TermMetaId}, m ∈ q.metas → (v m).IsSubterm (q.eval v) := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar x =>
+      intro m hm
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      exact .refl _
+  | concrete t => intro m hm; simp at hm
+  | func f args ih =>
+      intro m hm
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      rw [GTermPattern.eval_func]
+      exact .func (List.mem_map_of_mem ha) (ih a ha hma)
+
+/-- **The subterm law at a normal-form condition**: where the instance of `q` with `θ`'s patterns
+substituted is a normal form, so is the instance of the pattern `θ` gives a metavariable of `q`,
+a subterm of it (`GTheory.subtermNormal`). -/
+theorem Irreducible.of_subst_meta (T : GTheory Sig) {q : Sig.GTermPattern}
+    {θ : TermMetaId → Sig.GTermPattern} {tv : Sig.TermValuation} {m : TermMetaId}
+    (h : Irreducible T (q.subst θ) tv) (hm : m ∈ q.metas) : Irreducible T (θ m) tv := by
+  unfold Irreducible at h ⊢
+  rw [GTermPattern.eval_subst] at h
+  exact T.subtermNormal _ _ h
+    (GTermPattern.isSubterm_eval_of_mem_metas (fun x => (θ x).eval _) q hm)
+
 /-- `tv`, with `σ`'s value at `m` at the metavariable `k + m`. -/
 def extendVal (tv σ : Sig.TermValuation) (k : Nat) : Sig.TermValuation :=
   fun m => if k ≤ m.val then σ ⟨m.val - k⟩ else tv m

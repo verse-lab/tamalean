@@ -642,6 +642,8 @@ def _root_.Tamalean.Core.RTheory.withGround : RTheory TSig where
     rfl
   fresh_occurs := groundTop_fresh_occurs B G hB hG
   acNormal := groundTop_acNormal B G hB hG
+  subtermNormal := fun _ _ ht hsub =>
+    isNormalized_of_subterm (groundTop_topCanon B G hB hG) hsub ht
   isOpaque := groundOpaque B G
   shapeSafe := groundShapeSafe B G
   gated := groundTop_gated B G hB hG

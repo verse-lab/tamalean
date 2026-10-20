@@ -532,6 +532,17 @@ theorem canon_norm (t : GTerm TSig) : Canon S (norm (top S) t) := by
 theorem canon_of_isNormalized {t : GTerm TSig} (h : IsNormalized (top S) t) : Canon S t :=
   h ▸ canon_norm S t
 
+/-- A subterm of a canonical term is canonical. -/
+theorem canon_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t) (ht : Canon S t) :
+    Canon S u := by
+  induction hsub with
+  | refl => exact ht
+  | func ha _ ih => exact ih (((canon_func S _ _).mp ht).1 _ ha)
+
+/-- **The subterm law**: a subterm of a normal form is a normal form. -/
+theorem top_subtermNormal : SubtermNormal (norm (top S)) :=
+  fun _ _ ht hsub => canon_norm_eq S _ (canon_of_subterm S hsub (canon_of_isNormalized S ht))
+
 /-- **`NormalizerCert.output_normal`**. -/
 theorem top_output_normal :
     ∀ f args, (∀ a ∈ args, IsNormalized (top S) a) → IsNormalized (top S) (top S f args) := by
@@ -808,12 +819,6 @@ private theorem norm_exp_of_normal {b e : GTerm TSig} (hb : norm (top S) b = b)
       expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) b e := by
   rw [norm_func]; simp [hb, he]
 
-/-- A subterm of a canonical term is canonical. -/
-theorem canon_of_subterm {u t : GTerm TSig} (h : u.IsSubterm t) (ht : Canon S t) : Canon S u := by
-  induction h with
-  | refl => exact ht
-  | func ha _ ih => exact ih (((canon_func S _ _).mp ht).1 _ ha)
-
 /-! ### The variants of exponentiation -/
 
 section Variants
@@ -1006,6 +1011,7 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   rules_freshFree := rfl
   fresh_occurs := top_fresh_occurs S
   acNormal := top_acNormal S
+  subtermNormal := top_subtermNormal S
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S

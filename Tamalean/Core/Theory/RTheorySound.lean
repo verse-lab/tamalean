@@ -59,6 +59,7 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   rules_freshFree := rfl
   fresh_occurs := .of_not_fresh (AC.acNorm_not_fresh A)
   acNormal := AC.acNorm_idempotent A
+  subtermNormal := AC.acNorm_subtermNormal A
   isOpaque := fun f => (A.declFor f).isNone
   shapeSafe := fun _ => true
   gated := AC.acGatedShape A
@@ -100,6 +101,7 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   clashTerm_sound := GTermPattern.clashGated_sound R.gated
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
+  subtermNormal := R.subtermNormal
   alienOpaque := fun f => !R.alienHead || R.isOpaque f
   alienOpaque_sound := by
     intro f args hf g bs h hg

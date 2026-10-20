@@ -114,9 +114,34 @@ theorem nrm_freshSubstStable : Normalization.FreshSubstStable nrm := by
   intro σ s t hst
   rw [nrm_substFresh σ s, nrm_substFresh σ t, hst]
 
+/-- **The subterm law** (`SubtermNormal`): a normal form is an atom or a `d` node of normal
+forms. -/
+theorem nrm_subtermNormal : SubtermNormal nrm := by
+  intro t u ht hsub
+  induction hsub with
+  | refl => exact ht
+  | @func f args a ha _ ih =>
+      cases f with
+      | h => cases (show (GTerm.const "c" : GTerm tsig) = .func Fun.h args from ht)
+      | d =>
+          have ht' : GTerm.func Fun.d (nrmList args) = .func Fun.d args := ht
+          rw [nrmList_eq] at ht'
+          injection ht' with _ ht'
+          have key : ∀ l : List (GTerm tsig), l.map nrm = l → ∀ x ∈ l, nrm x = x := by
+            intro l
+            induction l with
+            | nil => simp
+            | cons y ys ihl =>
+                intro hl x hx
+                simp only [List.map_cons, List.cons.injEq] at hl
+                rcases List.mem_cons.mp hx with rfl | hx
+                · exact hl.1
+                · exact ihl hl.2 x hx
+          exact ih (key args ht' a ha)
+
 /-- The carrier.  It is not argument-wise anywhere; `freshSafe` stays `false`. -/
 def theory : GTheory sig := GTheory.ofNormalizerWeak nrm nrm_idem nrm_fresh_occurs nrm_congr
-  nrm_freshSubstStable ⟨fun _ => rfl, fun _ => rfl⟩
+  nrm_freshSubstStable ⟨fun _ => rfl, fun _ => rfl⟩ nrm_subtermNormal
 
 /-- **It does satisfy `PreservesDestructorFree`**: the only thing it rewrites is `h(_)`,
 and it rewrites it to a public constant. -/

@@ -23,7 +23,10 @@ What a theory has to supply beyond `NormalizerCert`:
   the strong one (`x ⊕ 0 = x` at `x := ~n`), so `GTheory.ofRTheory` sets
   `freshSafe := false`;
 * `gated` — which heads keep their shape, and which are argument-wise, under `norm top`,
-  so the checker's clash test is sound (`ClashGated.lean`).
+  so the checker's clash test is sound (`ClashGated.lean`);
+* `subtermNormal` — a subterm of a normal form is a normal form, which every theory proves
+  from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
+  destructor and ground layers keep.
 
 `RTheory.ofAC A` is the degenerate instance (no rules) and `GTheory.ofRTheory` of it
 has definitionally the same `normTerm` as `GTheory.ofACSpec A`.
@@ -54,6 +57,8 @@ structure RTheory (TSig : GTermSignature) where
   fresh_occurs : NormFreshOccurs (norm top)
   /-- normal forms are already AC-normal: only AC reaches the solver -/
   acNormal : ∀ t, norm (AC.acTop ac) (norm top t) = norm top t
+  /-- a subterm of a normal form is a normal form (`SubtermNormal`) -/
+  subtermNormal : SubtermNormal (norm top)
   /-- heads at which normalization is argument-wise -/
   isOpaque : TSig.FunSym → Bool
   /-- heads at which normalization keeps the head symbol and arity -/

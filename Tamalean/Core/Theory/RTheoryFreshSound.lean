@@ -57,6 +57,7 @@ def ofRTheoryFresh (R : RTheory Sig.toGTermSignature)
   clashTerm_sound := GTermPattern.clashGated_sound R.gated
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
+  subtermNormal := R.subtermNormal
 
 section AgreesWithOfRTheory
 
