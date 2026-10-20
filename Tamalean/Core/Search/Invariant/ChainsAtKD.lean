@@ -414,7 +414,7 @@ theorem Reached.chainsAtKD {registry : GRuleRegistry Sig} [RegistryEvidence regi
     (h : Reached registry refs D ctx₀ ctx) : ChainsAtKD ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ hcs hc ih =>
+  | step _ _ _ _ hcs hc ih =>
       exact checkReductionFromR_atKDKept registry hv hg refs D ht hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

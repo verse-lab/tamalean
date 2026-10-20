@@ -569,47 +569,10 @@ def columnLetters : Nat → Nat → List Char
 followed by a prime, `A'`, …, `Z'`, `AA'`, `AB'`, ….  No quoted name of Tamarin contains a prime,
 since its lexer reads `'…'` up to the next prime or newline, and the `.spthy` reader scans the same
 way; so a name the construction gives is none that a model or a lemma read from a file mentions.
-Two indices get two names (`SolvedForm.publicName_injective`). -/
+Two indices get two names (`SolvedForm.publicName_injective`), and each has a prime, which the
+test `unprimedName` reads (`Tamalean/Engine/Syntax/Names.lean`). -/
 def publicName (i : Nat) : String :=
   String.ofList (columnLetters (i + 1) i ++ ['\''])
-
-/-- **The name has no prime** (`'`), as no quoted name of Tamarin has.  Every name the
-construction gives an open public variable has one (`publicName`). -/
-def unprimed (c : String) : Bool := !c.toList.contains '\''
-
-section Unprimed
-
-variable {TSig : GTermSignature}
-
-mutual
-/-- **No public name of the term has a prime** (`unprimed`): `termConsts` tested name by name, by
-structural recursion, so that the kernel decides it. -/
-def termUnprimed : GTerm TSig → Bool
-  | .fresh _ => true
-  | .const c => unprimed c
-  | .func _ args => termsUnprimed args
-
-/-- `termUnprimed` of every term of the list. -/
-def termsUnprimed : List (GTerm TSig) → Bool
-  | [] => true
-  | t :: ts => termUnprimed t && termsUnprimed ts
-end
-
-mutual
-/-- **No public name of the pattern has a prime** (`unprimed`): `patConsts` tested name by name,
-by structural recursion, so that the kernel decides it. -/
-def patUnprimed : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => termUnprimed t
-  | .func _ args => patsUnprimed args
-
-/-- `patUnprimed` of every pattern of the list. -/
-def patsUnprimed : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => patUnprimed p && patsUnprimed ps
-end
-
-end Unprimed
 
 /-- **The names of the variables a leaf's definitions leave open**: a public name if the context
 sorts the variable public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is

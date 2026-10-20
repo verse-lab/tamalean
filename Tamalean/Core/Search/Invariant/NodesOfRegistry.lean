@@ -923,7 +923,7 @@ theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registr
     (h : Reached registry refs D ctx₀ ctx) : NodesIn registry ctx := by
   induction h with
   | seed => exact hseed
-  | step hr _ _ hcs hc ih =>
+  | step hr _ _ _ hcs hc ih =>
       exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv refs
         hsrc hrec D ht (hnd _ hr) ih hcs _ hc
 

@@ -44,14 +44,14 @@ tests first, and what the construction's state carries, except for the formulas 
   conditions the opening adds.
 
 **What is left**: the seeded lemmas, which the check exempts; the universals, which the check
-finds saturated; and the kinds `FormulaLeft` lists: the disequations of a leaf that mentions a
-name with a prime (`Ctx.unprimedNamesB`), the negated time equalities, the negated actions of such
-a leaf or, at a class without a node, where a rule logs a `KU` or a `K` together with another
-action, an ordering one slot of which has no time point, and an existential the leaf opens only at
-instances that capture a variable.  The statement asks that no name of the rules has a prime
-(`GRuleRegistry.unprimedNamesB`), and takes the three as hypotheses
-(`SolvedBuilt.evalT_formulas`), which `Tamalean/Core/Search/Completeness.lean` states as gaps of
-the construction.
+finds saturated; and the kinds `FormulaLeft` lists: the negated time equalities, the negated
+actions at a class without a node where a rule logs a `KU` or a `K` together with another action,
+an ordering one slot of which has no time point, and an existential the leaf opens only at
+instances that capture a variable.  The statement asks that no name of the leaf and none of the
+rules has a prime (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`): every context the
+checker reaches from a seed of the scope has none (`Search.Reached.namesUnprimed`).  It takes the
+three as hypotheses (`SolvedBuilt.evalT_formulas`), which
+`Tamalean/Core/Search/Completeness.lean` states as gaps of the construction.
 -/
 
 namespace Tamalean.Core
@@ -832,8 +832,8 @@ theorem publicName_injective {i j : Nat} (h : publicName i = publicName j) : i =
   omega
 
 /-- **Every primed name has a prime.** -/
-theorem unprimed_publicName (i : Nat) : unprimed (publicName i) = false := by
-  simp [unprimed, publicName, String.toList_ofList]
+theorem unprimed_publicName (i : Nat) : unprimedName (publicName i) = false := by
+  simp [unprimedName, publicName, String.toList_ofList]
 
 /-- **Two variables get two names** from `openNames`: two variables the leaf sorts public get the
 primed names of two indices, two others two fresh names, and a public name is no fresh one. -/
@@ -868,7 +868,7 @@ theorem openNames_const {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : Term
 prime**: two variables get two names (`openNames_injective`), and every public name it gives has
 a prime (`unprimed_publicName`), so it is none of those names. -/
 theorem openNamesFaithful_of_unprimed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : (usedNames registry ctx).all unprimed = true) : OpenNamesFaithful registry ctx := by
+    (h : (usedNames registry ctx).all unprimedName = true) : OpenNamesFaithful registry ctx := by
   refine ⟨openNames_injective registry ctx, fun m c hc hmem => ?_⟩
   obtain ⟨i, rfl⟩ := openNames_const hc
   have := List.all_eq_true.mp h _ hmem
@@ -879,36 +879,24 @@ section Unprimed
 
 variable {TSig : GTermSignature}
 
-/-- `termsUnprimed` is `termUnprimed` of every term. -/
-theorem termsUnprimed_eq (ts : List (GTerm TSig)) : termsUnprimed ts = ts.all termUnprimed := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [termsUnprimed, ih]
-
-/-- `patsUnprimed` is `patUnprimed` of every pattern. -/
-theorem patsUnprimed_eq (ps : List (GTermPattern TSig)) : patsUnprimed ps = ps.all patUnprimed := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [patsUnprimed, ih]
-
-/-- **`termUnprimed` tests every public name of the term** (`termConsts`). -/
-theorem termUnprimed_eq (t : GTerm TSig) : termUnprimed t = (termConsts t).all unprimed := by
+/-- **`GTerm.unprimed` tests every public name of the term** (`termConsts`). -/
+theorem termUnprimed_eq (t : GTerm TSig) : t.unprimed = (termConsts t).all unprimedName := by
   induction t using GTerm.inductionOn with
-  | fresh n => simp [termUnprimed, termConsts]
-  | const c => simp [termUnprimed, termConsts]
+  | fresh n => simp [termConsts]
+  | const c => simp [termConsts]
   | func f args ih =>
-      rw [termConsts_func, termUnprimed, termsUnprimed_eq, List.all_flatMap, Bool.eq_iff_iff,
+      rw [termConsts_func, GTerm.unprimed_func, List.all_flatMap, Bool.eq_iff_iff,
         List.all_eq_true, List.all_eq_true]
       exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
         fun h a ha => by rw [ih a ha]; exact h a ha⟩
 
-/-- **`patUnprimed` tests every public name of the pattern** (`patConsts`). -/
-theorem patUnprimed_eq (p : GTermPattern TSig) : patUnprimed p = (patConsts p).all unprimed := by
+/-- **`GTermPattern.unprimed` tests every public name of the pattern** (`patConsts`). -/
+theorem patUnprimed_eq (p : GTermPattern TSig) : p.unprimed = (patConsts p).all unprimedName := by
   induction p using GTermPattern.inductionOn with
-  | metaVar id => simp [patUnprimed, patConsts]
-  | concrete t => simp [patUnprimed, patConsts, termUnprimed_eq]
+  | metaVar id => simp [patConsts]
+  | concrete t => simp [patConsts, termUnprimed_eq]
   | func f args ih =>
-      rw [patConsts_func, patUnprimed, patsUnprimed_eq, List.all_flatMap, Bool.eq_iff_iff,
+      rw [patConsts_func, GTermPattern.unprimed_func, List.all_flatMap, Bool.eq_iff_iff,
         List.all_eq_true, List.all_eq_true]
       exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
         fun h a ha => by rw [ih a ha]; exact h a ha⟩
@@ -1495,23 +1483,19 @@ end Disequations
 
 /-- **The formulas of a solved leaf other than its universals whose truth on the built trace
 this file does not prove**, the leaf being `X` over the registry `registry` and the slots with a
-time point `placed`: a disequation, where a name the leaf mentions has a prime
-(`Ctx.unprimedNamesB`), so that the construction's names need not be faithful; a negated time
-equality; a negated action where a name the leaf mentions has a prime, or at a class without a
-node where a rule of the registry logs a `KU` or a `K` together with another action
-(`attackerActionsAloneB`); an ordering one slot of which has no time point; an
-existential of a time point over a body that is not a conjunction of atoms, at every slot at
-which the leaf has its instance a renaming that captures a variable; and an existential of a
-message, at every metavariable at which the leaf has its instance and the sort conditions of its
-sort a substitution that captures one.  Where no name of the leaf and none of the rules has a
-prime, the construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and the
-disequations and the negated actions at a class with a node hold
-(`SolvedBuilt.evalT_formulas`). -/
+time point `placed`: a negated time equality; a negated action at a class without a node where a
+rule of the registry logs a `KU` or a `K` together with another action
+(`attackerActionsAloneB`); an ordering one slot of which has no time point; an existential of a
+time point over a body that is not a conjunction of atoms, at every slot at which the leaf has
+its instance a renaming that captures a variable; and an existential of a message, at every
+metavariable at which the leaf has its instance and the sort conditions of its sort a
+substitution that captures one.  No name of the leaf and none of the rules has a prime, so the
+construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and the disequations
+and the negated actions at a class with a node hold (`SolvedBuilt.evalT_formulas`). -/
 def FormulaLeft (registry : GRuleRegistry Sig) (X : Ctx Sig) (placed : List TimeMetaId) :
     NNFFormula Sig → Prop
-  | .atom false (.mEq _ _) => (readCtx X).unprimedNamesB = false
   | .atom false (.tEq _ _) => True
-  | .atom false (.action _ u) => (readCtx X).unprimedNamesB = false ∨
+  | .atom false (.action _ u) =>
       attackerActionsAloneB registry = false ∧ ¬ ∃ t m, Constraint.node t m ∈ X ∧
         classRep (slotClasses X) t.val = classRep (slotClasses X) u.val
   | .atom true (.tLt i j) => i ∉ placed ∨ j ∉ placed
@@ -1561,14 +1545,15 @@ seeded lemmas the leaf has, its universals and the formulas left (`FormulaLeft`)
 `X` passes the check's conditions on formulas and on the layout, the closers `orderClash` and
 `openContra` do not close it, its nodes' actions are observed at their slots (`ActionsUnified`),
 the construction gives a time point to every slot of its steps, facts and observed actions, and
-no name of the registry's rules has a prime (`GRuleRegistry.unprimedNamesB`).
+no name of the leaf and none of the registry's rules has a prime (`Ctx.unprimedNamesB`,
+`GRuleRegistry.unprimedNamesB`), so that the construction's names are faithful
+(`openNamesFaithful_of_unprimedNamesB`).
 
 By induction on the nesting of the formula: an atom by its kind (`SolvedBuilt.evalT_action`,
 `SolvedBuilt.evalT_equation`, `SolvedBuilt.eq_of_tEq`, `SolvedBuilt.lt_of_tLt`,
 `not_lt_of_notBefore`, `SolvedBuilt.evalT_disequation`, `SolvedBuilt.evalT_notAction`,
-`SolvedBuilt.evalT_notAction_stepless`, the last three where no name of the leaf has a prime
-either, so that the construction's names are faithful, `openNamesFaithful_of_unprimedNamesB`), a
-negated ordering from the leaf's orderings, time equalities and
+`SolvedBuilt.evalT_notAction_stepless`, the last three with the construction's names
+faithful), a negated ordering from the leaf's orderings, time equalities and
 adjacencies; a conjunction, a disjunction and an existential of a time point over a conjunction
 of atoms from the parts and the instance the check finds in the leaf (`openedIn`); another
 existential from an instance the leaf has at a capture-free substitution (`evalT_exT_of_instance`,
@@ -1583,7 +1568,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
     (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified X)
     (hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst)
-    (hnames : registry.unprimedNamesB = true)
+    (hnames : registry.unprimedNamesB = true) (hnx : (readCtx X).unprimedNamesB = true)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
@@ -1669,21 +1654,17 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
           | false =>
               cases a with
               | action A t =>
-                  cases hnx : (readCtx X).unprimedNamesB
-                  · exact hbase _ hψ fun _ => .inl hnx
-                  · have hf := openNamesFaithful_of_unprimedNamesB hnames hnx
-                    by_cases hn : ∃ t' m, Constraint.node t' m ∈ X ∧
-                        classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val
-                    · obtain ⟨t', m, hm, hrep⟩ := hn
-                      exact h.evalT_notAction hf hplaced hu hopen hψ hm hrep
-                    · cases halone : attackerActionsAloneB registry
-                      · exact hbase _ hψ fun _ => .inr ⟨halone, hn⟩
-                      · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
-                          fun t' m hm hr => hn ⟨t', m, hm, hr⟩
+                  have hf := openNamesFaithful_of_unprimedNamesB hnames hnx
+                  by_cases hn : ∃ t' m, Constraint.node t' m ∈ X ∧
+                      classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val
+                  · obtain ⟨t', m, hm, hrep⟩ := hn
+                    exact h.evalT_notAction hf hplaced hu hopen hψ hm hrep
+                  · cases halone : attackerActionsAloneB registry
+                    · exact hbase _ hψ fun _ => ⟨halone, hn⟩
+                    · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
+                        fun t' m hm hr => hn ⟨t', m, hm, hr⟩
               | mEq p q =>
-                  cases hnx : (readCtx X).unprimedNamesB
-                  · exact hbase _ hψ fun _ => hnx
-                  · exact h.evalT_disequation (openNamesFaithful_of_unprimedNamesB hnames hnx) hψ
+                  exact h.evalT_disequation (openNamesFaithful_of_unprimedNamesB hnames hnx) hψ
               | tEq i j => exact hbase _ hψ fun _ => trivial
               | tLt i j =>
                   have hrep : classRep (slotClasses (readCtx X)) i.val =

@@ -158,7 +158,7 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence regi
   revert hall
   induction h with
   | seed => exact id
-  | step hr _ hb hcs hc ih =>
+  | step hr _ _ hb hcs hc ih =>
       intro hall
       exact ih (checkReductionFromR_keeps registry hv hg refs D ht (hgu _ hr) hb hcs _ hc
         dt tv iv π hall)

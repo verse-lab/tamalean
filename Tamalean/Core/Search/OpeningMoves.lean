@@ -825,6 +825,7 @@ theorem SearchReachable.opened {registry : GRuleRegistry Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : TableBinders D.table)
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
     l.memo.rewritten = false ∧ ∀ φ ∈ l.memo.opened, opensWithProgress φ = false →
       OpenedWitness (readCtx l.ctx) φ := by
@@ -839,7 +840,8 @@ theorem SearchReachable.opened {registry : GRuleRegistry Sig}
       have hpr := mem_acceptedMoves_pruned hm
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
-      obtain ⟨X, hX, -⟩ := checkReductionFromR_adds registry hv refs D ht (hb _ hl'.reached)
+      obtain ⟨X, hX, -⟩ :=
+        checkReductionFromR_adds registry hv refs D ht (hb _ (hl'.reached hsn))
         hnrw hcs c hc
       refine ⟨by rw [Memo.step_rewritten]; exact hnrw, fun φ hφ hp => ?_⟩
       dsimp only
@@ -1118,6 +1120,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : TableBinders D.table)
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hl : SearchReachable registry refs D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -1129,13 +1132,13 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
     · exact h
     · simp [openedIn] at hop
-  have hφb : φ.bindersOccur = true := hb _ hl.reached _ hin
+  have hφb : φ.bindersOccur = true := hb _ (hl.reached hsn) _ hin
   -- the path has not opened it: what it opened, the leaf has
   have hnot : l.memo.opened.contains φ = false := by
     cases hc : l.memo.opened.contains φ
     · rfl
     · exfalso
-      have hw := (hl.opened he hg hv ht hb).2 φ (List.contains_iff_mem.mp hc) hp
+      have hw := (hl.opened he hg hv ht hb hsn).2 φ (List.contains_iff_mem.mp hc) hp
       rw [openedIn_of_witness hφb hp hw] at hop
       cases hop
   have hnot' : φ ∉ l.memo.opened := by simpa using hnot
@@ -1228,13 +1231,14 @@ theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : TableBinders D.table)
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hl : SearchReachable registry refs D ctx₀ l)
     (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ :=
     FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn_msg he hg hv ht hb hl hmem hop hff hp
+  exact acceptedMoves_ne_nil_of_not_openedIn_msg he hg hv ht hb hsn hl hmem hop hff hp
 
 /-- **A leaf with a formula it has not opened has a move**, the formula's opening: the instance
 of `⊥` (`FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum`), the opening of a formula whose
@@ -1247,6 +1251,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : TableBinders D.table)
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hl : SearchReachable registry refs D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -1258,7 +1263,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
     · cases h
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_not_openedIn_msg he hg hv ht hb hl hmem hop hff hp
+    · exact acceptedMoves_ne_nil_of_not_openedIn_msg he hg hv ht hb hsn hl hmem hop hff hp
     · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hmem hop hp
 
 end Tamalean.Core.Refutation.Search

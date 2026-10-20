@@ -2750,6 +2750,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : D.table = [])
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hseed : ctx₀.formulasOnlyB = true)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : FactsPlaced l.ctx := by
   have htb : TableBinders D.table := fun e he' => by rw [ht] at he'; cases he'
@@ -2757,7 +2758,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
   | root => exact factsPlaced_of_formulasOnlyB hseed
   | @step l r cases k c hl' _ hhead hk ih =>
       have hm := List.mem_of_head? hhead
-      have hrw := (SearchReachable.opened he hg hv htb hb hl').1
+      have hrw := (SearchReachable.opened he hg hv htb hb hsn hl').1
       have hmr : (r, cases) ∈ rankedMoves registry refs D l.ctx l.memo l.next := by
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
       have hnrw : r.rewritesCtx = false :=

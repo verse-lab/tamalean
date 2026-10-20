@@ -295,25 +295,25 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axiom
 #print axioms SearchReachable.reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_reached' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.noRule' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.noRule
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.noDestructor' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.noDestructor' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.noDestructor
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.noNormalForm' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.noNormalForm' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.noNormalForm
@@ -403,7 +403,7 @@ info: 'Tamalean.Core.Refutation.Search.OpeningMoves.rewritesCtx_of_mem_rankedMov
 #print axioms OpeningMoves.rewritesCtx_of_mem_rankedMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.bindersOccur' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.bindersOccur' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.bindersOccur
@@ -415,25 +415,25 @@ info: 'Tamalean.Core.Refutation.Search.Reached.bindersIn' depends on axioms: [pr
 #print axioms Reached.bindersIn
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.edgesUnified' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.edgesUnified
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.actionsUnified' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.actionsUnified' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.actionsUnified
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.chainStarts' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.chainStarts
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.chainsAtKD' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.chainsAtKD' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.chainsAtKD
@@ -445,10 +445,40 @@ info: 'Tamalean.Core.Refutation.Search.chainAtKD_of_leafCloses' depends on axiom
 #print axioms chainAtKD_of_leafCloses
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.Reached.consumptionsTied' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.consumptionsTied
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.namesUnprimed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.namesUnprimed
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchNames.dun_of_mem_acceptedMoves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchNames.dun_of_mem_acceptedMoves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchNamesUnprimed.of_scope
+
+/--
+info: 'Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms RegistrySources.derivedDefaultSourcesStructural_primeFree
 
 /--
 info: 'Tamalean.Core.Refutation.Search.SearchReachable.factsPlaced' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -491,7 +521,7 @@ info: 'Tamalean.Core.Refutation.Search.Reached.holds_seed' depends on axioms: [p
 #print axioms Reached.holds_seed
 
 /--
-info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TableScope.reached
@@ -903,7 +933,7 @@ theorem modelScope : ModelScope registry refs D where
   inFromSend := by decide +kernel
   kuConcluded := by decide +kernel
   frFromFresh := by decide +kernel
-  sources := ⟨inferInstance, inferInstance, inferInstance⟩
+  sources := ⟨inferInstance, inferInstance, inferInstance, inferInstance⟩
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   lastResort := by decide +kernel

@@ -1,6 +1,7 @@
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesDestructorFree
+import Tamalean.Core.Proof.Derivations.RegistrySourcesPrimeFree
 
 /-!
 # The derived default sources are exact
