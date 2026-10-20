@@ -669,26 +669,27 @@ theorem Memo.mem_opened_step {registry : GRuleRegistry Sig}
 /-! ## What the path opened stays opened -/
 
 /-- **An instance of the existential `φ` is in `X`**: for `∃x. ψ`, the body with `x` renamed to
-some metavariable, with its sort conditions; for `∃#i. ψ`, the body's atoms or the body with `#i`
-renamed to some slot (as `checkOpenExistsMsg` and `checkOpenExistsFormula` add them).  Nothing
-is an instance of `⊥`. -/
+some metavariable, with its sort conditions, by a capture-free substitution; for `∃#i. ψ`, the
+body's atoms, or the body with `#i` renamed to some slot by a capture-free renaming (as
+`checkOpenExistsMsg` and `checkOpenExistsFormula` add them).  Nothing is an instance of `⊥`. -/
 def OpenedWitness (X : Ctx Sig) : NNFFormula Sig → Prop
   | .ff => False
   | .exM s x body => ∃ k : TermMetaId,
       Constraint.formula (body.subst (openMsgSubst x k) id) ∈ X ∧
-        ∀ c ∈ (sortConditions s k : Ctx Sig), c ∈ X
+        (∀ c ∈ (sortConditions s k : Ctx Sig), c ∈ X) ∧ body.captureFree (openMsgSubst x k) id
   | .exT bound body =>
       match conjSignedAtoms body with
       | some atoms => ∃ p : TimeMetaId,
           ∀ sa ∈ atoms, Constraint.formula (.atom sa.1 (sa.2.renameSlot bound p)) ∈ X
       | none => ∃ p : TimeMetaId, Constraint.formula (body.subst (fun y => .metaVar y)
-          fun j => if j = bound then p else j) ∈ X
+          fun j => if j = bound then p else j) ∈ X ∧
+            body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j)
   | _ => True
 
 /-- An instance stays one in a context with more constraints. -/
 theorem OpenedWitness.mono {X Y : Ctx Sig} (hXY : ∀ c ∈ X, c ∈ Y) :
     ∀ {φ : NNFFormula Sig}, OpenedWitness X φ → OpenedWitness Y φ
-  | .exM s x body, ⟨k, hk, hs⟩ => ⟨k, hXY _ hk, fun c hc => hXY c (hs c hc)⟩
+  | .exM s x body, ⟨k, hk, hs, hcf⟩ => ⟨k, hXY _ hk, fun c hc => hXY c (hs c hc), hcf⟩
   | .exT bound body, h => by
       cases ha : conjSignedAtoms body with
       | some atoms =>
@@ -697,8 +698,8 @@ theorem OpenedWitness.mono {X Y : Ctx Sig} (hXY : ∀ c ∈ X, c ∈ Y) :
           exact ⟨p, fun sa hsa => hXY _ (hp sa hsa)⟩
       | none =>
           simp only [OpenedWitness, ha] at h ⊢
-          obtain ⟨p, hp⟩ := h
-          exact ⟨p, hXY _ hp⟩
+          obtain ⟨p, hp, hcf⟩ := h
+          exact ⟨p, hXY _ hp, hcf⟩
   | .ff, h => h
   | .tt, h | .atom _ _, h | .and _ _, h | .or _ _, h | .allM _ _ _, h | .allT _ _, h => h
 
@@ -751,10 +752,11 @@ theorem openedWitness_of_case {registry : GRuleRegistry Sig} [RegistryEvidence r
       · rename_i s x body
         dsimp only at h'
         split at h'
-        · cases h'
+        · rename_i hcf
+          cases h'
           rw [List.mem_singleton.mp hc]
           exact ⟨⟨next.term⟩, mem_readCtx_front List.mem_cons_self rfl, fun d hd =>
-            mem_readCtx_front (List.mem_cons_of_mem _ hd) (isNode_of_mem_sortConditions hd)⟩
+            mem_readCtx_front (List.mem_cons_of_mem _ hd) (isNode_of_mem_sortConditions hd), hcf⟩
         · cases h'
       · cases h'
     · cases h'
@@ -777,10 +779,11 @@ theorem openedWitness_of_case {registry : GRuleRegistry Sig} [RegistryEvidence r
             unfold openExistsGeneral at h'
             dsimp only at h'
             split at h'
-            · cases h'
+            · rename_i hcf
+              cases h'
               rw [List.mem_singleton.mp hc]
               simp only [OpenedWitness, ha]
-              exact ⟨⟨next.slot⟩, mem_readCtx_front List.mem_cons_self rfl⟩
+              exact ⟨⟨next.slot⟩, mem_readCtx_front List.mem_cons_self rfl, hcf⟩
             · cases h'
       · cases h'
     · cases h'
@@ -1074,13 +1077,13 @@ theorem openedIn_of_witness {X : Ctx Sig} {φ : NNFFormula Sig} (hb : φ.binders
   | tt | atom _ _ | allM _ _ _ | allT _ _ => rfl
   | exM s x body =>
       simp only [NNFFormula.bindersOccur, Bool.and_eq_true, List.contains_iff_mem] at hb
-      obtain ⟨k, hk, hs⟩ := hw
+      obtain ⟨k, hk, hs, hcf⟩ := hw
       have hkm : k ∈ (body.subst (openMsgSubst x k) id).termMetas :=
         mem_termMetas_subst_of_free body hb.1 (by simp [openMsgSubst])
       have hlt : k.val < ctxTermCeil X := le_ctxTermCeil_of_mem hk hkm
       simp only [openedIn, List.any_eq_true, List.mem_range, Bool.and_eq_true,
         List.contains_iff_mem, List.all_eq_true]
-      exact ⟨k.val, hlt, hk, hs⟩
+      exact ⟨k.val, hlt, ⟨hk, hs⟩, hcf⟩
   | exT bound body =>
       simp only [NNFFormula.bindersOccur, Bool.and_eq_true, List.contains_iff_mem] at hb
       cases ha : conjSignedAtoms body with
@@ -1090,14 +1093,14 @@ theorem openedIn_of_witness {X : Ctx Sig} {φ : NNFFormula Sig} (hb : φ.binders
           cases hp
       | none =>
           simp only [OpenedWitness, ha] at hw
-          obtain ⟨p, hpm⟩ := hw
+          obtain ⟨p, hpm, hcf⟩ := hw
           have hpt : p ∈ (body.subst (fun y => .metaVar y)
               (fun j => if j = bound then p else j)).timeMetas := by
             have := mem_timeMetas_subst_of_free body (σ := fun y => .metaVar y)
               (ρ := fun j => if j = bound then p else j) hb.1
             simpa using this
-          simp only [openedIn, ha, List.any_eq_true, List.contains_iff_mem]
-          exact ⟨p, List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨_, hpm, hpt⟩), hpm⟩
+          simp only [openedIn, ha, List.any_eq_true, List.contains_iff_mem, Bool.and_eq_true]
+          exact ⟨p, List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨_, hpm, hpt⟩), hpm, hcf⟩
 
 /-! ## The opening is a move -/
 

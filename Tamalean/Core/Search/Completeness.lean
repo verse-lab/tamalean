@@ -1568,7 +1568,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     (huniv : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
     (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
+      FormulaLeft (rz.times.map Prod.fst) ψ →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
@@ -1689,8 +1689,8 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     syntactic matcher finds the bindings (`findGuardMatch`, `matchEqGuards`);
   * the instance at such a match passes the checker: it captures no variable (the checker
     rejects it otherwise, and then the saturation skips it; this needs the invariant that no slot
-    of a leaf is a bound slot of its formulas, which `formulasLeft` lacks for existentials too),
-    and the checker refutes each guard at it (`refutedIn`); a time equality between two slots
+    of a leaf is a bound slot of its formulas), and the checker refutes each guard at it
+    (`refutedIn`); a time equality between two slots
     is refuted only where they are one slot or the leaf has that equality, not where several
     equalities make them one class;
   * the instance's residual then holds: the leaf has it, a smaller formula, or one of its
@@ -1715,7 +1715,9 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   the negated action's value), or at a class without one (every rule that logs a `KU` or a `K`
   logs nothing else, `ModelScope.actionsAlone`: the check finds a `KU` or a `K` observed at the
   class, which the step there logs alone), and the conjunctions, disjunctions and existentials
-  the check finds opened, at an instance that captures no variable.  The disequations and the
+  the check finds opened, an existential at an instance by a capture-free substitution, the only
+  instance the check reads as opening one (`openedIn`) and the only one the checker's openings
+  add (`checkOpenExistsMsg`, `openExistsGeneral`).  The disequations and the
   negated actions hold because the construction's names for the variables the leaf leaves open
   are faithful (`SolvedForm.openNamesFaithful_of_unprimedNamesB`): no name of the rules has a
   prime (`ModelScope.names`), and no name of a context the checker reaches from a seed of the
@@ -1733,11 +1735,7 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     keeps the orderings (`SolvedForm.Built.Sound.ordered`);
   * an ordering one slot of which has no time point: the construction checks only the slots of
     steps, facts and observed actions for one (`SolvedForm.Built.unplaced`).  The change would
-    be there: check every slot of the leaf, the classes of slots only ordered getting a cut;
-  * an existential the leaf has opened only at instances that capture a variable, which the
-    check's reading (`openedIn`) does not exclude.  The change would be in the check: read an
-    existential as opened only at an instance that captures no variable (`captureFree`), which
-    every opening the checker accepts adds (`checkOpenExistsMsg`, `openExistsGeneral`).
+    be there: check every slot of the leaf, the classes of slots only ordered getting a cut.
   It failed in the scope for a disequation before the construction's names had primes: where the
   rules mention the public names `A` to `Z` and `A1`, every name the construction then tried for
   one public variable, and `P0`, the valuation gave the public variable `?0` the name `P0`, so a
@@ -1747,7 +1745,7 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   Discharged by those proofs. -/
   formulasLeft : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
+      FormulaLeft (rz.times.map Prod.fst) ψ →
         ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
   ended nor unfolded** under the realization: a path of deconstruction steps from the chain's

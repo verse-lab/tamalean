@@ -44,9 +44,8 @@ tests first, and what the construction's state carries, except for the formulas 
   conditions the opening adds.
 
 **What is left**: the seeded lemmas, which the check exempts; the universals, which the check
-finds saturated; and the kinds `FormulaLeft` lists: the negated time equalities, an ordering one
-slot of which has no time point, and an existential the leaf opens only at instances that capture
-a variable.  The statement asks that no name of the leaf and none of the rules has a prime
+finds saturated; and the kinds `FormulaLeft` lists: the negated time equalities, and an ordering
+one slot of which has no time point.  The statement asks that no name of the leaf and none of the rules has a prime
 (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`): every context the checker reaches from a
 seed of the scope has none (`Search.Reached.namesUnprimed`); and that every rule that logs a `KU`
 or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), which the scope asks of a
@@ -1476,26 +1475,15 @@ end Disequations
 
 /-- **The formulas of a solved leaf other than its universals whose truth on the built trace
 this file does not prove**, the leaf being `X` over the registry `registry` and the slots with a
-time point `placed`: a negated time equality; an ordering one slot of which has no time point; an
-existential of a time point over a body that is not a conjunction of atoms, at every slot at
-which the leaf has its instance a renaming that captures a variable; and an existential of a
-message, at every metavariable at which the leaf has its instance and the sort conditions of its
-sort a substitution that captures one.  No name of the leaf and none of the rules has a prime, so
-the construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and every rule
-that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), so the
-disequations and the negated actions hold (`SolvedBuilt.evalT_formulas`). -/
-def FormulaLeft (registry : GRuleRegistry Sig) (X : Ctx Sig) (placed : List TimeMetaId) :
-    NNFFormula Sig → Prop
+time point `placed`: a negated time equality, and an ordering one slot of which has no time
+point.  No name of the leaf and none of the rules has a prime, so the construction's names are
+faithful (`openNamesFaithful_of_unprimedNamesB`), and every rule that logs a `KU` or a `K` logs
+nothing else (`GRuleRegistry.attackerActionsAloneB`), so the disequations and the negated actions
+hold; and the check reads an existential as opened only at an instance by a capture-free
+substitution (`openedIn`), so the existentials hold (`SolvedBuilt.evalT_formulas`). -/
+def FormulaLeft (placed : List TimeMetaId) : NNFFormula Sig → Prop
   | .atom false (.tEq _ _) => True
   | .atom true (.tLt i j) => i ∉ placed ∨ j ∉ placed
-  | .exT bound body => conjSignedAtoms body = none ∧
-      ∀ p, Constraint.formula (body.subst (fun y => .metaVar y)
-          (fun j => if j = bound then p else j)) ∈ readCtx X →
-        body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j) = false
-  | .exM so x body => ∀ k : TermMetaId,
-      Constraint.formula (body.subst (openMsgSubst x k) id) ∈ readCtx X →
-      (sortConditions so k).all (readCtx X).contains = true →
-        body.captureFree (openMsgSubst x k) id = false
   | _ => False
 
 section Formulas
@@ -1568,7 +1556,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
     (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx X → lemmas.contains ψ = false →
-      FormulaLeft registry X ((leafRealization registry X s).times.map Prod.fst) ψ →
+      FormulaLeft ((leafRealization registry X s).times.map Prod.fst) ψ →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx X →
@@ -1577,7 +1565,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
   -- a seeded lemma, or a formula left, holds
   have hbase : ∀ ψ, Constraint.formula ψ ∈ readCtx X →
       (lemmas.contains ψ = false →
-        FormulaLeft registry X ((leafRealization registry X s).times.map Prod.fst) ψ) →
+        FormulaLeft ((leafRealization registry X s).times.map Prod.fst) ψ) →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv := by
     intro ψ hψ hl
@@ -1700,31 +1688,19 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
               exact evalT_atom_of_renameSlot (ih _ (by simp [NNFFormula.nesting]; omega)
                 (hp sa hsa))
           | none =>
-              by_cases hinst : ∃ p, Constraint.formula (body.subst (fun y => .metaVar y)
-                  (fun j => if j = bound then p else j)) ∈ readCtx X ∧
-                  body.captureFree (fun y => .metaVar y)
-                    (fun j => if j = bound then p else j) = true
-              · obtain ⟨p, hp, hcf⟩ := hinst
-                exact evalT_exT_of_instance hcf
-                  (ih _ (by rw [NNFFormula.nesting_subst]; omega) hp)
-              · refine hbase _ hψ fun _ => ⟨hca, fun p hp => ?_⟩
-                cases hcf : body.captureFree (fun y => .metaVar y)
-                    (fun j => if j = bound then p else j)
-                · rfl
-                · exact absurd ⟨p, hp, hcf⟩ hinst
+              -- the check finds an instance at a capture-free renaming
+              simp only [openedIn, hca, List.any_eq_true, Bool.and_eq_true,
+                List.contains_iff_mem] at hop
+              obtain ⟨p, -, hp, hcf⟩ := hop
+              exact evalT_exT_of_instance hcf (ih _ (by rw [NNFFormula.nesting_subst]; omega) hp)
       | exM so x body =>
           simp only [NNFFormula.nesting] at hn
-          by_cases hinst : ∃ k : TermMetaId,
-              Constraint.formula (body.subst (openMsgSubst x k) id) ∈ readCtx X ∧
-              (sortConditions so k).all (readCtx X).contains = true ∧
-              body.captureFree (openMsgSubst x k) id = true
-          · obtain ⟨k, hk, hsort, hcf⟩ := hinst
-            exact evalT_exM_of_instance hcf (h.sort_ok hsort)
-              (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
-          · refine hbase _ hψ fun _ => fun k hk hsort => ?_
-            cases hcf : body.captureFree (openMsgSubst x k) id
-            · rfl
-            · exact absurd ⟨k, hk, hsort, hcf⟩ hinst
+          -- the check finds an instance at a capture-free substitution, with its sort conditions
+          simp only [openedIn, List.any_eq_true, List.mem_range, Bool.and_eq_true,
+            List.contains_iff_mem] at hop
+          obtain ⟨k, -, ⟨hk, hsort⟩, hcf⟩ := hop
+          exact evalT_exM_of_instance hcf (h.sort_ok hsort)
+            (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
 
 end Formulas
 
