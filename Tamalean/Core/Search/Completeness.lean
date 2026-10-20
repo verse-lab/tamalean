@@ -124,7 +124,11 @@ structure and that each is marked, and `LIMITATIONS.md` lists them.
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf, and
 asks it to place every class (`SolvedForm.constructPlaced`), so every slot of a solved leaf's
-steps, facts and observed actions has a time point (`BuiltFromSolved.placed`).  That the trace it builds, from any leaf,
+steps, facts and observed actions has a time point (`BuiltFromSolved.placed`).  That it does so
+wherever some order of the classes gives every class a time point
+(`SolvedForm.constructPlaced_of_placedInOrder`, in `LayoutSound.lean`): the layout backtracks
+over the orders, so a leaf fails the check at the assembly only where every order leaves a class
+without a time point (`SolvedForm.leafFailure_ne_assembly`).  That the trace it builds, from any leaf,
 replays, generates each fresh name once and meets the built-in criteria
 (`SolvedForm.sound_of_buildRealized`, in `SolvedForm.lean`): the construction adds a step only
 where it fires in the state it threads and generates no name the trace has generated, and keeps
@@ -300,20 +304,6 @@ theorem Certificate.withNodes_readCtx (cert : Certificate Sig) (ctx : Ctx Sig) :
   · have := isNode_of_mem_readCtx hc
     cases c <;> simp_all [Constraint.isNode]
 
-/-- **The construction on a context's expansion is the construction on the context**, with the
-instances its nodes give: it reads the context through its expansion, and its nodes, itself. -/
-theorem constructFrom_readCtx (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (ctx : Ctx Sig) (cert : Certificate Sig) :
-    constructFrom registry D (readCtx ctx) (cert.withNodes ctx) =
-      constructFrom registry D ctx cert := by
-  -- the state's proof is about the context it reads, so the two are rewritten together
-  have key : ∀ (a c : Ctx Sig) (b d : Certificate Sig), a = c → b = d →
-      (constructRead registry D a b).map Subtype.val =
-        (constructRead registry D c d).map Subtype.val := by
-    rintro a c b d rfl rfl
-    rfl
-  exact key _ _ _ _ (readCtx_readCtx ctx) (Certificate.withNodes_readCtx _ _)
-
 /-- **The construction runs on a solved leaf**: a leaf that passes the solved check gives a
 trace (`build`), and the same trace with its realization (`buildRealized`).  The last condition
 of the check is that the construction runs on the leaf, with the instances its nodes give, and
@@ -329,6 +319,8 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
   | error e => simp [hc, Except.map] at h
   | ok cert =>
       simp only [hc, Except.map, Except.ok.injEq] at h
+      -- the construction backtracks on a leaf that passes the conditions before the assembly
+      have hready := readyForAssembly_of_firstFailure h
       simp only [firstFailure, firstOf_cons_eq_none] at h
       obtain ⟨-, -, -, -, -, -, -, -, -, hb, -⟩ := h
       split at hb
@@ -337,9 +329,13 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
           (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
             readCtx l.ctx)), ?_, ?_⟩
         · simp only [build, hc]
+          show buildFrom registry D l.ctx cert (readyForAssembly registry D l.ctx cert) = _
+          rw [hready]
           exact (by simp [buildFrom, (constructPlaced_ok hs).1, Except.map] :
             buildFrom registry D l.ctx cert = .ok s.steps.reverse)
         · simp only [buildRealized, hc]
+          show buildRealizedFrom registry D l.ctx cert (readyForAssembly registry D l.ctx cert) = _
+          rw [hready]
           have : buildRealizedFrom registry D l.ctx cert = .ok (s.steps.reverse,
               s.realization registry l.ctx (valuation registry
                 (instanceEquations registry (readCtx l.ctx) (cert.withNodes l.ctx) ++
@@ -347,6 +343,66 @@ theorem built_of_leafFailure {registry : GRuleRegistry Sig}
             simp [buildRealizedFrom, hs, Except.map]
           exact this
       · cases hb
+
+/-- **A context fails the solved check at the assembly only where the construction refuses it**
+(`constructPlaced`): every earlier condition reports a failure of another kind. -/
+theorem constructPlaced_error_of_firstFailure {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {next : Supply} {why : String}
+    (h : firstFailure registry D lemmas ctx cert next = some (.assembly why)) :
+    constructPlaced registry D ctx cert = .error why := by
+  unfold firstFailure at h
+  dsimp only at h
+  obtain ⟨t, ht, htv⟩ := exists_of_firstOf_eq_some h
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · obtain ⟨_, hg⟩ := equationFailure_eq_some htv
+    cases hg
+  · rcases classFailure_eq_some htv with ⟨_, _, _, _, hg⟩ | ⟨_, _, _, hg⟩ <;> cases hg
+  · obtain ⟨_, _, hg⟩ := layoutFailure_eq_some htv
+    cases hg
+  · rcases instanceFailure_eq_some htv with ⟨_, hg⟩ | ⟨_, hg⟩ <;> cases hg
+  · obtain ⟨_, hg⟩ := supplyFailure_eq_some htv
+    cases hg
+  · obtain ⟨_, hg⟩ := actionFailure_eq_some htv
+    cases hg
+  · obtain ⟨_, hg⟩ := explainedFailure_eq_some htv
+    cases hg
+  · obtain ⟨_, hg⟩ := formulaFailure_eq_some htv
+    cases hg
+  · obtain ⟨u, hu, huf⟩ := exists_of_firstOf_eq_some htv
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl
+    · obtain ⟨_, hg⟩ := pairingFailure_eq_some huf
+      cases hg
+    · obtain ⟨_, hg⟩ := mergeFailure_eq_some huf
+      cases hg
+    · obtain ⟨_, hg⟩ := orderFailure_eq_some huf
+      cases hg
+  · dsimp only at htv
+    split at htv
+    · cases htv
+    · rename_i why' hw
+      cases htv
+      exact hw
+
+/-- **A leaf on which some order of the classes gives every class a time point does not fail the
+solved check at the assembly**: the construction backtracks over the orders and finds one
+(`constructPlaced_of_placedInOrder`, in `LayoutSound.lean`). -/
+theorem leafFailure_ne_assembly {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {why : String}
+    {cert : Certificate Sig} (hc : certificate registry refs l = .ok cert)
+    (h : ∃ choices, PlacedInOrder registry D l.ctx cert choices) :
+    leafFailure registry refs D lemmas l ≠ .ok (some (.assembly why)) := by
+  intro hf
+  obtain ⟨cert', hc', hff⟩ := firstFailure_of_leafFailure hf
+  rw [hc] at hc'
+  cases hc'
+  obtain ⟨choices, hp⟩ := h
+  obtain ⟨s, hs⟩ := constructPlaced_of_placedInOrder hp
+  rw [constructPlaced_error_of_firstFailure hff] at hs
+  cases hs
 
 end Tamalean.Core.Refutation.SolvedForm
 
@@ -982,7 +1038,7 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
       obtain ⟨he, hcl, -, hi, -, hact, -⟩ := hsolved
       have hnil := instanceEquations_eq_nil hcl
       unfold buildRealizedFrom at hbr
-      cases hs : constructPlaced registry D l.ctx cert with
+      cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
       | error e => simp [hs, Except.map] at hbr
       | ok s =>
           simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
@@ -1009,7 +1065,7 @@ theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
   | ok cert =>
       simp only [hc, bind, Except.bind] at hbr
       unfold buildRealizedFrom at hbr
-      cases hs : constructPlaced registry D l.ctx cert with
+      cases hs : constructPlaced registry D l.ctx cert (readyForAssembly registry D l.ctx cert) with
       | error e => simp [hs, Except.map] at hbr
       | ok s =>
           simp only [hs, Except.map, Except.ok.injEq, Prod.mk.injEq] at hbr
@@ -4382,36 +4438,43 @@ structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRef
 /-- **The gap on the assembly**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a leaf whose constraints pass the check and whose construction
-  does not run has a move**.  On a model of the scope, the construction refused a leaf that
-  describes a trace: with `[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []` and
-  the lemma `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`, an open leaf with two `Got`
-  steps of one instance takes the output of the second, at a slot without a step, for the
-  attacker's `KU(h(y))`.  The leaf orders neither that slot nor the second step before the conclusion
-  `KD(h(y))` that the case records, and the depth-first order of the leaf's orderings ran the
-  case's derivation from the first step's output, so the slot's cut came right after the second
-  step and the step that sends `h(y)` landed on the same position, without a time point
-  (`SolvedForm.orderedB`).  The layout now also prefers the orderings a source case's derivation
-  relies on, from its ingredients to the conclusions it records (`SolvedForm.derivationEdges`),
-  and places every class there.  The construction can fail in other ways, for which no model is
-  known: a case the conditions do not cover, such as an output that a source case extracts from
-  although the attacker built the message himself; where the trace had what the class's step
-  concludes from another step (the assembly adds no step: `known` in `SolvedForm.assemble`), or
-  the criteria put a `coerce` in its place or left it out (`SolvedForm.admission`); for a class
-  without a step, where the state at its time point lacks a fact the leaf places there (a linear
-  fact the trace consumed before the cut, `SolvedForm.Built.cut`); and where a time point would
-  break another ordering of the context (`SolvedForm.orderedB`: the trace had the step of a class
-  from a step before that of a class the context orders before it).  Every solved leaf of the
-  corpus realizes its leaf (`Tamalean/Test/Search/SolvedCheck.lean`).  Discharged by a condition
-  for each way the construction is blocked, with its move, or a proof that none is left: for the
-  time points, that on a leaf that passes the other conditions the assembly adds each class's
-  step as it is, or that the earlier step it finds is the class's own (the
+  /-- TODO (completeness gap): **on a leaf whose constraints pass the check, some order of the
+  classes gives every class a time point** (`SolvedForm.PlacedInOrder`), **or the leaf has a
+  move**.  The construction
+  backtracks over the orders of the classes, its order of preference first, and keeps the first
+  order that gives every class a time point (`SolvedForm.scheduleBack`).  So where some order
+  does, the construction succeeds (`SolvedForm.constructPlaced_of_placedInOrder`), and the leaf
+  does not fail the check at the assembly (`SolvedForm.leafFailure_ne_assembly`): the progress
+  statement reads its conclusion off this field.  The field also accepts a move at the leaf, so
+  that the field as it was before, which asked for a move, implies it.  Before the backtracking, the construction tried
+  one order, and the field asked, in effect, that this order succeed.  On a model of the scope,
+  that order refused a leaf that describes a trace: with `[In(x)] --[Got(x)]-> [Out(h(x))]`,
+  `[In(h(y))] --[Fin(y)]-> []` and the lemma `All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j`,
+  an open leaf with two `Got` steps of one instance takes the output of the second, at a slot
+  without a step, for the attacker's `KU(h(y))`; the depth-first order of the leaf's orderings ran
+  the case's derivation from the first step's output, so the step that sends `h(y)` landed on the
+  position of the slot's cut, without a time point (`SolvedForm.orderedB`).  The backtracking
+  finds another order there, and so does the order of preference, which now also follows the
+  orderings a source case's derivation relies on (`SolvedForm.derivationEdges`;
+  `Tamalean/Test/Search/SolvedCheck.lean` has both).  What the field still covers is a leaf that
+  every order refuses, for which no model is known.  An order is refused where the assembly of
+  a class throws (a case the conditions do not cover, such as an output that a source case
+  extracts from although the attacker built the message himself), or where a class gets no time
+  point: the trace had what the class's step concludes from another step (the assembly adds no
+  step: `known` in `SolvedForm.assemble`), or the criteria put a `coerce` in its place or left it
+  out (`SolvedForm.admission`); for a class without a step, the state at its time point lacks a
+  fact the leaf places there (a linear fact the trace consumed before the cut,
+  `SolvedForm.Built.cut`); and the time point would break another ordering of the context
+  (`SolvedForm.orderedB`).  Every solved leaf of the corpus realizes its leaf.  Discharged by an
+  order for each leaf that passes the other conditions, with a proof that the assembly in that
+  order adds each class's step as it is, or finds that the earlier step is the class's own (the
   solved check's conditions on attacker facts, the merges and the ordering, read against the
   knowledge the construction threads), and that a slot without a step has a step after its cut
   before every class the leaf orders after it. -/
   blocked : ∀ l why, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.assembly why)) →
-    HasMove registry refs D l
+    ∀ cert, certificate registry refs l = .ok cert →
+      (∃ choices, PlacedInOrder registry D l.ctx cert choices) ∨ HasMove registry refs D l
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
@@ -4650,7 +4713,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           by_cases hk : KUBeforeKD registry (readCtx l.ctx) t
           · exact closed (leafCloses_of_kuBeforeKD hf hk)
           · exact nf.kdOfVariable l t s ho hf hk
-  | assembly why => exact asm.blocked l why ho hf
+  | assembly why =>
+      obtain ⟨cert, hc, -⟩ := firstFailure_of_leafFailure hf
+      rcases asm.blocked l why ho hf cert hc with hp | hm
+      · exact absurd hf (leafFailure_ne_assembly hc hp)
+      · exact hm
 
 /-! ## Where the search ends -/
 

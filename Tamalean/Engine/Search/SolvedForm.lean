@@ -9,6 +9,8 @@ import Tamalean.Engine.Normalized.ConstraintEval
 A search that fails ends in leaves it could not close.  A leaf is a set of constraints, and a
 trace that realizes it and violates the lemma is an attack.  `SolvedForm.build` builds a
 candidate: a witness (`Witness.StepD`), which the witness check (`Witness.check`) then decides.
+`build` is defined after the solved check (`SolvedCheck.lean`), because it backtracks over the
+orders of the classes only on a leaf that passes the check's conditions before the assembly.
 `build` is untrusted and total.  What is proved about it here is an invariant of its state
 (`Built.Sound`, `sound_of_build`): every trace it returns replays, generates each fresh name once,
 and meets the built-in redundancy criteria (`nonRedundantB_of_build`), which the construction keeps
@@ -39,7 +41,9 @@ the case's ingredients under the new spelling, and so does the explanation
    context's slot equations), from its instance and the valuation.
 3. *The layout.*  A linear extension of the context's orderings, in which a step, or an
    attacker fact, waits for the steps that supply what it needs: a premise, or the output its
-   derivation starts from.
+   derivation starts from.  The layout tries such orders one after the other, its order of
+   preference first, and keeps the first in which every class gets a time point
+   (`scheduleBack`); where none does, it keeps the order of preference (`schedule`).
 4. *The assembly.*  Every attacker fact of the leaf, in layout order, by the derivation its
    source case records (`DerivationShape.run`), through one knowledge state (`Knowledge`).  So
    each message is derived once, and deconstruction comes before construction.  A step a case
@@ -99,11 +103,16 @@ another one (the trace had what the class's step concludes, from another step), 
 lacks a fact, the class gets no time point; so does one whose time point would break an ordering
 of the context with a time point recorded before (`orderedB`): the layout assembles every class
 ordered before a class first, but a class whose step the trace had already is placed at the
-earlier step.  The invariant of the construction's state carries this (`Built.Sound.placed`), so a
-proof reads the time points of a built trace off the state, and not off the assembly's code.
+earlier step.  So another order of the classes can give a time point to a class that one order
+leaves without one, and the layout backtracks over the orders (`scheduleBack`): where some order
+gives every class a time point, the construction finds one (`constructPlaced_of_placedInOrder`,
+in `Tamalean/Core/Search/LayoutSound.lean`).  The invariant of the construction's state carries
+the time points (`Built.Sound.placed`), so a proof reads the time points of a built trace off
+the state, and not off the assembly's code.
 
-Nothing is searched for, and nothing about the time points is trusted: `Witness.realizesB`
-(`ConstraintEval.lean`) decides whether the witness realizes the context under the realization,
+Only the order of the classes is searched for, and nothing about the time points is trusted:
+`Witness.realizesB` (`ConstraintEval.lean`) decides whether the witness realizes the context
+under the realization,
 and its soundness gives the statement (`Builtin.realized_of_realizesB`, `SolvedFormSound.lean`).
 `certify` calls `build`, which runs the same construction and does not compute the realization:
 an attack is a trace that violates the lemma, whether or not it realizes the leaf it was built
@@ -1695,23 +1704,28 @@ conclude, and the state does not hold, among what `ensure` will need for `f`: `f
 step must conclude it, and what the ingredients of the fact's explanation, or the arguments of
 an application it builds, wait for.  An output is waited for until the state holds it or its `KD`
 is known: an output the attacker has received was in the state, and a derivation that starts
-from it resumes from what is known. -/
-def needs (env : Env Sig) (s : Built Sig) : Nat → GFact Sig → Option (GFact Sig)
-  | 0, _ => none
-  | fuel + 1, f =>
-      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? (needs env s fuel)
+from it resumes from what is known.  `seen` lists the facts on the path from the first: a fact
+met again on its own path waits for nothing more than at its first visit, which goes on with
+its other ingredients, so the walk does not go round a cycle of explanations until the fuel
+runs out. -/
+def needs (env : Env Sig) (s : Built Sig) : Nat → List (GFact Sig) → GFact Sig → Option (GFact Sig)
+  | 0, _, _ => none
+  | fuel + 1, seen, f =>
+      if seen.contains f then none else
+      let seen := f :: seen
+      let ingredients := fun (e : Explained Sig) => e.ingredients.findSome? (needs env s fuel seen)
       match f with
       | .KU t =>
           if s.known.ku.contains t || t.freshFree || s.known.kd.contains t then none
           else
             match env.explained.find? (·.fact == .KU t), t with
             | some e, _ => ingredients e
-            | none, .func _ args => args.findSome? fun a => needs env s fuel (.KU a)
+            | none, .func _ args => args.findSome? fun a => needs env s fuel seen (.KU a)
             | none, _ => none
       | .KD t =>
           if s.known.kd.contains t then none
           else (env.explained.find? (·.fact == .KD t)).bind ingredients
-      | .In t => if s.holds (.In t) then none else needs env s fuel (.KU t)
+      | .In t => if s.holds (.In t) then none else needs env s fuel seen (.KU t)
       | .Fr _ => none
       | .Out o => if s.holds (.Out o) || s.known.kd.contains o then none else some (.Out o)
       | f => if s.holds f then none else some f
@@ -1723,10 +1737,10 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
   let T := env.registry.theory
   match g.nodes with
   | [] =>
-      (g.facts.findSome? fun (slot, f) => (needs env s ensureFuel f).map (slot, ·)).orElse fun _ =>
-      (g.concluded.findSome? fun (slot, f) => (needs env s ensureFuel f).map (slot, ·)).orElse
+      (g.facts.findSome? fun (slot, f) => (needs env s ensureFuel [] f).map (slot, ·)).orElse fun _ =>
+      (g.concluded.findSome? fun (slot, f) => (needs env s ensureFuel [] f).map (slot, ·)).orElse
         fun _ => g.actions.findSome? fun (slot, a) => match a with
-          | .KU t | .K t => (needs env s ensureFuel (.KU t)).map (slot, ·)
+          | .KU t | .K t => (needs env s ensureFuel [] (.KU t)).map (slot, ·)
           | _ => none
   | nodes => nodes.findSome? fun (slot, r, st) =>
       let prems := premisesOf T r st.valuation
@@ -1734,7 +1748,7 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
       ((needed.find? fun f =>
         if f.isPersistent then !s.state.persistent.contains f
         else s.state.linear.count f < needed.count f).orElse fun _ =>
-          prems.findSome? fun f => if supplied f then none else needs env s ensureFuel f).map
+          prems.findSome? fun f => if supplied f then none else needs env s ensureFuel [] f).map
         (slot, ·)
 
 /-- **Record the time point `point` of the class `g`**, if it has one, it places the class
@@ -1833,19 +1847,25 @@ def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) :
       throw s!"the leaf identifies the steps at #{s₁} ({r₁.name}) and #{s₂} ({r₂.name}), and \
         gives them two instances"
 
-/-- **The layout and the assembly**: of the classes left, in the layout's order of preference,
-the first that nothing left comes before and that waits for no fact; its steps; and on.  When
-every class left has one of them before it, the orderings have a cycle.  A leaf of the search
-has none, since the checker's closer closes such a branch (`cyclicOrder`, on the same
-orderings between the same classes); a context built by hand can. -/
+/-- **The classes of `left` that no class of `left` comes before**, by the orderings `edges`, in
+the order of `left`. -/
+def freeClasses (edges : List (Nat × Nat)) (left : List (Group Sig)) : List (Group Sig) :=
+  left.filter fun g => edges.all fun (a, b) => b != g.rep || a == b || !left.any (·.rep == a)
+
+/-- **The layout and the assembly, in the order of preference**: of the classes left, in the
+layout's order of preference, the first that nothing left comes before and that waits for no
+fact; its steps; and on.  When every class left has one of them before it, the orderings have a
+cycle.  A leaf of the search has none, since the checker's closer closes such a branch
+(`cyclicOrder`, on the same orderings between the same classes); a context built by hand can.
+This is the first order the construction tries (`scheduleBack`), and the one it keeps when no
+order places every class. -/
 def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
     Nat → List (Group Sig) → BuildM env Unit
   | _, [] => pure ()
   | 0, _ :: _ => throw "the layout did not end"
   | fuel + 1, left => do
       let s := (← get).1
-      let free := left.filter fun g =>
-        edges.all fun (a, b) => b != g.rep || a == b || !left.any (·.rep == a)
+      let free := freeClasses edges left
       match free with
       | [] =>
           throw s!"the leaf's orderings have a cycle through \
@@ -1860,6 +1880,92 @@ def schedule (env : Env Sig) (edges : List (Nat × Nat)) :
           | some g =>
               assemble env edges g
               schedule env edges fuel (left.filter (·.rep != g.rep))
+
+/-! ## The layout with backtracking
+
+The order of preference is a guess: a class assembled early can take a position that a class the
+context orders after it needs, and then that class gets no time point (`setPoint`).  So the
+layout tries the other orders too.  At each point it tries the classes it may assemble next
+(`nextClasses`), in the order of preference; when the rest of the run fails, it goes back to the
+state before the choice, which is a value with its proof, and tries the next class
+(`scheduleBack`).  A run fails where the assembly of a class throws, and where a class that the
+construction must place (`requiredReps`) has no time point once it is assembled: a class gets
+its time point when it is assembled, or never.  The first run that succeeds is kept, so where
+the order of preference places every class, the result is the one of `schedule`.  If some order
+of choices places every class (`scheduleAlong`), the search finds one
+(`scheduleBack_of_scheduleAlong`). -/
+
+/-- The state of the assembly: the trace under construction, with the proof that it keeps the
+invariant (`BuildM`). -/
+abbrev BuildState (env : Env Sig) :=
+  {s : Built Sig // s.Sound env.registry env.D env.groups}
+
+/-- **The classes the layout may assemble next**, in the order of `left`: those that no class of
+`left` comes before (`freeClasses`) and that wait for no fact in the state of `s` (`waitsFor`).
+`schedule` takes the first. -/
+def nextClasses (env : Env Sig) (edges : List (Nat × Nat)) (s : Built Sig)
+    (left : List (Group Sig)) : List (Group Sig) :=
+  (freeClasses edges left).filter fun g => (waitsFor env s g).isNone
+
+/-- **The class `g` has a time point, if `required` asks for one**: `required` lists the classes
+(each by its least slot) that the construction must place. -/
+def Built.keeps (s : Built Sig) (required : List Nat) (g : Group Sig) : Bool :=
+  !required.contains g.rep || s.points.any (·.1 == g.rep)
+
+/-- **Every class that `required` lists has a time point.** -/
+def Built.placesAll (s : Built Sig) (required : List Nat) : Bool :=
+  required.all fun r => s.points.any (·.1 == r)
+
+/-- **The layout with backtracking**: with the classes `left` to assemble from the state `st`,
+the first run in the order of preference that assembles every class, gives each class that
+`required` lists a time point when it is assembled (`Built.keeps`), and ends with a time point
+for every class `required` lists (`Built.placesAll`); `none` if no run does.  At each point, it
+tries the classes it may assemble next (`nextClasses`) in the order of `left`, and goes back to
+`st` when the run through a class fails.  `fuel` bounds the number of classes assembled. -/
+def scheduleBack (env : Env Sig) (edges : List (Nat × Nat)) (required : List Nat) :
+    Nat → List (Group Sig) → BuildState env → Option (BuildState env)
+  | _, [], st => if st.1.placesAll required then some st else none
+  | 0, _ :: _, _ => none
+  | fuel + 1, left, st =>
+      (nextClasses env edges st.1 left).findSome? fun g =>
+        match (assemble env edges g).run st with
+        | .ok ((), st') =>
+            if st'.1.keeps required g then
+              scheduleBack env edges required fuel (left.filter (·.rep != g.rep)) st'
+            else none
+        | .error _ => none
+
+/-- **The run of the layout along the choices `choices`**, each a class by its least slot: from
+the state `st` with the classes `left`, the class of each choice is one the layout may assemble
+next (`nextClasses`), its assembly does not throw, and the class has a time point once it is
+assembled if `required` lists it (`Built.keeps`); after the last choice no class is left, and
+every class that `required` lists has a time point (`Built.placesAll`).  The state it ends with,
+or `none` where the run fails. -/
+def scheduleAlong (env : Env Sig) (edges : List (Nat × Nat)) (required : List Nat) :
+    List (Group Sig) → List Nat → BuildState env → Option (BuildState env)
+  | [], [], st => if st.1.placesAll required then some st else none
+  | left, r :: rs, st =>
+      match (nextClasses env edges st.1 left).find? (·.rep == r) with
+      | none => none
+      | some g =>
+          match (assemble env edges g).run st with
+          | .ok ((), st') =>
+              if st'.1.keeps required g then
+                scheduleAlong env edges required (left.filter (·.rep != g.rep)) rs st'
+              else none
+          | .error _ => none
+  | _ :: _, [], _ => none
+
+/-- **The layout with backtracking, where it can succeed**: `scheduleBack` from `st`, with fuel for
+every class of `left`, if `backtrack` and every class that `required` lists is one of the leaf's
+(`Env.groups`); `none` otherwise.  A class that is none of the leaf's gets no time point in any
+order: a time point is recorded for a class of the leaf (`Built.Sound.placed`). -/
+def layoutSearch (env : Env Sig) (edges : List (Nat × Nat)) (required : List Nat)
+    (backtrack : Bool) (left : List (Group Sig)) (st : BuildState env) :
+    Option (BuildState env) :=
+  if backtrack && required.all (fun r => env.groups.any (·.rep == r)) then
+    scheduleBack env edges required (left.length + 1) left st
+  else none
 
 /-- **A provider assignment of a witness**, as data (`Realization.providers`): for each step `j`
 and premise position `l` of it, a conclusion `(i, k)` of an earlier step with the premise's fact.
@@ -1915,70 +2021,6 @@ def Built.SoundFor (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read :
       (valuation registry (instanceEquations registry read cert ++ read)) = .ok gs ∧
     s.Sound registry D gs
 
-/-- The construction on a context's expansion `read`, with the certificate `cert` that has the
-instances of its nodes (`constructSound`). -/
-def constructRead (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : Ctx Sig)
-    (cert : Certificate Sig) : Except String {s : Built Sig // s.SoundFor registry D read cert} :=
-  let ctx := instanceEquations registry read cert ++ read
-  let T := registry.theory
-  let tv := valuation registry ctx
-  match hgs : groups registry ctx cert tv with
-  | .error e => .error e
-  | .ok gs => do
-  let edges := classEdges ctx
-  -- the classes of a source case's ingredients are preferred before the classes its derivation
-  -- concludes at, so that the derivation runs once its ingredients are in the state
-  let order := layoutOrder (gs.map (·.rep)) (edges ++ derivationEdges ctx cert)
-  let sorted := order.filterMap fun r => gs.find? (·.rep == r)
-  let env : Env Sig :=
-    { registry, D
-      explained := cert.explanations.map (fun e =>
-          { fact := e.fact.evalT T tv, slot := e.slot.val, source := e.case.description
-            shape := e.case.derivation
-            ingredients := e.case.ingredientFacts.map (·.evalT T tv) })
-        -- the recorded conclusions of a case, each by the part of its derivation that makes it
-        ++ cert.explanations.flatMap fun e => e.steps.map fun (G, shape, slot) =>
-          { fact := G.evalT T tv, slot := slot.val
-            source := e.case.description, shape := some shape
-            ingredients := e.case.ingredientFacts.map (·.evalT T tv) }
-      taken := gs.flatMap fun g => g.nodes.flatMap fun (_, r, st) =>
-        (premisesOf T r st.valuation).filterMap fun f => match f with
-          | .Fr t => some t
-          | _ => none
-      groups := gs }
-  let ((), s) ← (schedule env edges (sorted.length + 1) sorted).run ⟨{}, Built.Sound.empty⟩
-  pure ⟨s.1, gs, hgs, s.2⟩
-
-/-- **The construction, run on a context with its certificate**: the trace under construction
-when the layout ends, with the time points of the classes it assembled and the proof that it keeps
-the invariant (`Built.Sound`), or the first constraint of the context it cannot meet.  The context
-is read through its expansion (`readCtx`), with the instances its nodes give
-(`Certificate.withNodes`), and with the equations that make the instances of one step agree
-(`instanceEquations`). -/
-def constructSound (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) :
-    Except String {s : Built Sig // s.SoundFor registry D (readCtx ctx) (cert.withNodes ctx)} :=
-  constructRead registry D (readCtx ctx) (cert.withNodes ctx)
-
-/-- **The construction, run on a context with its certificate** (`constructSound`), without the
-proof. -/
-def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Except String (Built Sig) :=
-  (constructSound registry D ctx cert).map (·.1)
-
-/-- **The trace the construction ends with keeps the invariant**, for the classes of the context
-as the construction reads it. -/
-theorem constructFrom_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {cert : Certificate Sig} {s : Built Sig}
-    (h : constructFrom registry D ctx cert = .ok s) :
-    s.SoundFor registry D (readCtx ctx) (cert.withNodes ctx) := by
-  unfold constructFrom at h
-  cases hc : constructSound registry D ctx cert with
-  | error e => simp [hc, Except.map] at h
-  | ok x =>
-      simp only [hc, Except.map, Except.ok.injEq] at h
-      exact h ▸ x.2
-
 /-- **The constraints of a context whose slots its realization must give time points**: its
 nodes, rules, premises, conclusions and facts in a state, and the actions it observes at a
 slot. -/
@@ -1996,29 +2038,144 @@ def Built.unplaced (s : Built Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
   (ctx.flatMap fun c => if placesAtSlots c then c.timeMetas else []).find? fun t =>
     !s.points.any (·.1 == classRep cls t.val)
 
+/-- **The classes the construction must place**, each by its least slot: the class of every slot
+at which the context `ctx` places something (`placesAtSlots`), as `Built.unplaced` reads them. -/
+def requiredReps (ctx : Ctx Sig) : List Nat :=
+  (ctx.flatMap fun c => if placesAtSlots c then c.timeMetas else []).map fun t =>
+    classRep (slotClasses ctx) t.val
+
+/-- **What the assembly reads of a context** `ctx` with the certificate `cert`, the valuation `tv`
+and the classes `gs` (`groups`): the explanations at the leaf's instance, each recorded
+conclusion of a case by the part of its derivation that makes it, and the fresh names the
+leaf's steps take. -/
+def Env.of (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (cert : Certificate Sig)
+    (tv : Sig.TermValuation) (gs : List (Group Sig)) : Env Sig :=
+  let T := registry.theory
+  { registry, D
+    explained := cert.explanations.map (fun e =>
+        { fact := e.fact.evalT T tv, slot := e.slot.val, source := e.case.description
+          shape := e.case.derivation
+          ingredients := e.case.ingredientFacts.map (·.evalT T tv) })
+      -- the recorded conclusions of a case, each by the part of its derivation that makes it
+      ++ cert.explanations.flatMap fun e => e.steps.map fun (G, shape, slot) =>
+        { fact := G.evalT T tv, slot := slot.val
+          source := e.case.description, shape := some shape
+          ingredients := e.case.ingredientFacts.map (·.evalT T tv) }
+    taken := gs.flatMap fun g => g.nodes.flatMap fun (_, r, st) =>
+      (premisesOf T r st.valuation).filterMap fun f => match f with
+        | .Fr t => some t
+        | _ => none
+    groups := gs }
+
+/-- **The classes `gs` in the order of preference** given by the orderings `prefer`
+(`layoutOrder`). -/
+def preferred (gs : List (Group Sig)) (prefer : List (Nat × Nat)) : List (Group Sig) :=
+  (layoutOrder (gs.map (·.rep)) prefer).filterMap fun r => gs.find? (·.rep == r)
+
+/-- **The construction's order of preference** on the context `ctx` with the certificate
+`cert`: the context's orderings, and those its source cases' derivations rely on
+(`derivationEdges`), so that the classes of a source case's ingredients come before the classes
+its derivation concludes at, and the derivation runs once its ingredients are in the state. -/
+def defaultPrefer (ctx : Ctx Sig) (cert : Certificate Sig) : List (Nat × Nat) :=
+  classEdges ctx ++ derivationEdges ctx cert
+
+/-- **The construction on a context's expansion `read`**, with the certificate `cert` that has the
+instances of its nodes (`constructSound`), the classes `required` it must place, and the
+orderings `prefer` gives the context and the certificate as the order of preference.  With
+`backtrack`, the layout tries the orders of the classes, the order of preference first, until one
+places every class `required` lists (`layoutSearch`); where none does, and without `backtrack`,
+it keeps the order of preference (`schedule`). -/
+def constructReadWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : Ctx Sig)
+    (cert : Certificate Sig) (required : List Nat)
+    (prefer : Ctx Sig → Certificate Sig → List (Nat × Nat)) (backtrack : Bool) :
+    Except String {s : Built Sig // s.SoundFor registry D read cert} :=
+  let ctx := instanceEquations registry read cert ++ read
+  let tv := valuation registry ctx
+  match hgs : groups registry ctx cert tv with
+  | .error e => .error e
+  | .ok gs => do
+  let edges := classEdges ctx
+  let sorted := preferred gs (prefer ctx cert)
+  let env := Env.of registry D cert tv gs
+  let start : BuildState env := ⟨{}, Built.Sound.empty⟩
+  match layoutSearch env edges required backtrack sorted start with
+  | some st => pure ⟨st.1, gs, hgs, st.2⟩
+  | none =>
+      let ((), s) ← (schedule env edges (sorted.length + 1) sorted).run start
+      pure ⟨s.1, gs, hgs, s.2⟩
+
+/-- **The construction, run on a context with its certificate**: the trace under construction
+when the layout ends, with the time points of the classes it assembled and the proof that it keeps
+the invariant (`Built.Sound`), or the first constraint of the context it cannot meet.  The context
+is read through its expansion (`readCtx`), with the instances its nodes give
+(`Certificate.withNodes`), and with the equations that make the instances of one step agree
+(`instanceEquations`).  The order of preference is `defaultPrefer`.  With `backtrack`, the layout
+tries the orders of the classes until one places every class at which the context places
+something (`requiredReps`). -/
+def constructSound (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) (backtrack : Bool := true) :
+    Except String {s : Built Sig // s.SoundFor registry D (readCtx ctx) (cert.withNodes ctx)} :=
+  constructReadWith registry D (readCtx ctx) (cert.withNodes ctx) (requiredReps ctx)
+    defaultPrefer backtrack
+
+/-- **The construction, run on a context with its certificate** (`constructSound`), without the
+proof. -/
+def constructFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) (backtrack : Bool := true) : Except String (Built Sig) :=
+  (constructSound registry D ctx cert backtrack).map (·.1)
+
+/-- **The trace the construction ends with keeps the invariant**, for the classes of the context
+as the construction reads it. -/
+theorem constructFrom_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {cert : Certificate Sig} {backtrack : Bool} {s : Built Sig}
+    (h : constructFrom registry D ctx cert backtrack = .ok s) :
+    s.SoundFor registry D (readCtx ctx) (cert.withNodes ctx) := by
+  unfold constructFrom at h
+  cases hc : constructSound registry D ctx cert backtrack with
+  | error e => simp [hc, Except.map] at h
+  | ok x =>
+      simp only [hc, Except.map, Except.ok.injEq] at h
+      exact h ▸ x.2
+
+/-- **The trace under construction, if it places every class** at which the context `ctx` places
+something (`Built.unplaced`); else the first such slot, in words. -/
+def Built.placedOrError (s : Built Sig) (ctx : Ctx Sig) : Except String (Built Sig) :=
+  match s.unplaced ctx with
+  | none => .ok s
+  | some t => .error s!"no step of the trace stands for the class of #{t.val}: the trace \
+      had what its step concludes from another step, or the criteria put another step in \
+      its place or left it out"
+
 /-- **The construction, where it places every class** (`constructFrom`): the trace under
 construction when the layout ends, if it gives a time point to the class of every slot at which
 the context places something (`Built.unplaced`); else the first such slot.  A time point is
 recorded only where it places its class (`Group.placedB`), so a class whose step the trace had
 from another step, or in whose place the criteria put another step or none, has none, and the
-construction fails there.  This is what the realization is read off (`buildRealizedFrom`), and
-what the solved check's last condition runs. -/
+construction fails there, unless another order of the classes places it (`scheduleBack`, with
+`backtrack`).  This is what the realization is read off (`buildRealizedFrom`), and, with
+backtracking, what the solved check's last condition runs. -/
 def constructPlaced (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Except String (Built Sig) :=
-  match constructFrom registry D ctx cert with
+    (cert : Certificate Sig) (backtrack : Bool := true) : Except String (Built Sig) :=
+  match constructFrom registry D ctx cert backtrack with
   | .error e => .error e
-  | .ok s =>
-      match s.unplaced ctx with
-      | none => .ok s
-      | some t => .error s!"no step of the trace stands for the class of #{t.val}: the trace \
-          had what its step concludes from another step, or the criteria put another step in \
-          its place or left it out"
+  | .ok s => s.placedOrError ctx
+
+/-- **The construction where it places every class, with the order of preference `prefer` and
+with or without backtracking** (`constructReadWith`); for tests.  `constructPlaced` is this
+with `defaultPrefer` and backtracking. -/
+def constructPlacedWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) (prefer : Ctx Sig → Certificate Sig → List (Nat × Nat))
+    (backtrack : Bool) : Except String (Built Sig) :=
+  match constructReadWith registry D (readCtx ctx) (cert.withNodes ctx) (requiredReps ctx) prefer
+      backtrack with
+  | .error e => .error e
+  | .ok s => s.1.placedOrError ctx
 
 /-- **The trace of a context with its certificate**: the witness the construction above gives,
-or the first constraint of the context it cannot meet. -/
+with or without backtracking, or the first constraint of the context it cannot meet. -/
 def buildFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Except String (List (StepD Sig)) :=
-  (constructFrom registry D ctx cert).map (·.steps.reverse)
+    (cert : Certificate Sig) (backtrack : Bool := true) : Except String (List (StepD Sig)) :=
+  (constructFrom registry D ctx cert backtrack).map (·.steps.reverse)
 
 /-- **The trace of a context, with how it realizes the context**: the witness of `buildFrom`,
 where the construction places every class (`constructPlaced`), and the realization read off the
@@ -2029,32 +2186,14 @@ construction's: that of the context's expansion with the equations between the i
 step.  The realization is of the context as it is: of the metavariables and the slots of its
 nodes too, which `Witness.realizesB` reads. -/
 def buildRealizedFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
-    (cert : Certificate Sig) : Except String (List (StepD Sig) × Realization Sig) :=
+    (cert : Certificate Sig) (backtrack : Bool := true) :
+    Except String (List (StepD Sig) × Realization Sig) :=
   let read := readCtx ctx
   let cert' := cert.withNodes ctx
-  (constructPlaced registry D ctx cert).map fun s =>
+  (constructPlaced registry D ctx cert backtrack).map fun s =>
     (s.steps.reverse,
       s.realization registry ctx
         (valuation registry (instanceEquations registry read cert' ++ read)))
-
-/-- **A trace from an open leaf**: the witness the construction gives for its context, with the
-certificate recovered from its path (`buildFrom`), or the first constraint of the leaf it cannot
-meet.  Untrusted: the witness check decides whether the trace is one, and whether it violates
-the lemma. -/
-def build (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) : Except String (List (StepD Sig)) := do
-  let cert ← certificate registry refs leaf
-  buildFrom registry D leaf.ctx cert
-
-/-- **A trace from an open leaf, with how it realizes the leaf** (`buildRealizedFrom`).
-Untrusted, like the trace: `Witness.realizesB` decides whether the trace realizes the leaf's
-context under the realization. -/
-def buildRealized (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (leaf : OpenLeaf Sig) :
-    Except String (List (StepD Sig) × Realization Sig) := do
-  let cert ← certificate registry refs leaf
-  buildRealizedFrom registry D leaf.ctx cert
-
 
 /-! ## What every trace the construction builds meets -/
 
@@ -2071,11 +2210,11 @@ theorem Built.Sound.nonRedundantB {gs : List (Group Sig)} {s : Built Sig}
 
 /-- **A trace of a context is the trace of a construction that keeps the invariant**
 (`Built.Sound`), whatever the context. -/
-theorem sound_of_buildFrom {ctx : Ctx Sig} {cert : Certificate Sig} {w : List (StepD Sig)}
-    (h : buildFrom registry D ctx cert = .ok w) :
+theorem sound_of_buildFrom {ctx : Ctx Sig} {cert : Certificate Sig} {backtrack : Bool}
+    {w : List (StepD Sig)} (h : buildFrom registry D ctx cert backtrack = .ok w) :
     ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
   unfold buildFrom at h
-  cases hc : constructFrom registry D ctx cert with
+  cases hc : constructFrom registry D ctx cert backtrack with
   | error e => simp [hc, Except.map] at h
   | ok s =>
       simp only [hc, Except.map, Except.ok.injEq] at h
@@ -2084,13 +2223,14 @@ theorem sound_of_buildFrom {ctx : Ctx Sig} {cert : Certificate Sig} {w : List (S
 
 /-- **The construction where it places every class runs where the construction does**, and
 places every class (`Built.unplaced`). -/
-theorem constructPlaced_ok {ctx : Ctx Sig} {cert : Certificate Sig} {s : Built Sig}
-    (h : constructPlaced registry D ctx cert = .ok s) :
-    constructFrom registry D ctx cert = .ok s ∧ s.unplaced ctx = none := by
+theorem constructPlaced_ok {ctx : Ctx Sig} {cert : Certificate Sig} {backtrack : Bool}
+    {s : Built Sig} (h : constructPlaced registry D ctx cert backtrack = .ok s) :
+    constructFrom registry D ctx cert backtrack = .ok s ∧ s.unplaced ctx = none := by
   unfold constructPlaced at h
   split at h
   · cases h
   · rename_i s' hs
+    unfold Built.placedOrError at h
     split at h
     · rename_i hu
       cases h
@@ -2099,58 +2239,17 @@ theorem constructPlaced_ok {ctx : Ctx Sig} {cert : Certificate Sig} {s : Built S
 
 /-- A trace of a context, with how it realizes the context, is the trace of a construction that
 keeps the invariant. -/
-theorem sound_of_buildRealizedFrom {ctx : Ctx Sig} {cert : Certificate Sig}
+theorem sound_of_buildRealizedFrom {ctx : Ctx Sig} {cert : Certificate Sig} {backtrack : Bool}
     {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealizedFrom registry D ctx cert = .ok (w, rz)) :
+    (h : buildRealizedFrom registry D ctx cert backtrack = .ok (w, rz)) :
     ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
   unfold buildRealizedFrom at h
-  cases hc : constructPlaced registry D ctx cert with
+  cases hc : constructPlaced registry D ctx cert backtrack with
   | error e => simp [hc, Except.map] at h
   | ok s =>
       simp only [hc, Except.map, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨gs, -, hs⟩ := constructFrom_sound (constructPlaced_ok hc).1
       exact ⟨gs, s, hs, h.1.symm⟩
-
-/-- **A trace from an open leaf is the trace of a construction that keeps the invariant**: it
-replays, generates each fresh name once, and meets the built-in criteria. -/
-theorem sound_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
-    ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
-  unfold build at h
-  cases hc : certificate registry refs l with
-  | error e => simp [hc, bind, Except.bind] at h
-  | ok cert =>
-      simp only [hc, bind, Except.bind] at h
-      exact sound_of_buildFrom h
-
-/-- A trace from an open leaf, with how it realizes the leaf, is the trace of a construction that
-keeps the invariant. -/
-theorem sound_of_buildRealized {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealized registry refs D l = .ok (w, rz)) :
-    ∃ (gs : List (Group Sig)) (s : Built Sig), s.Sound registry D gs ∧ w = s.steps.reverse := by
-  unfold buildRealized at h
-  cases hc : certificate registry refs l with
-  | error e => simp [hc, bind, Except.bind] at h
-  | ok cert =>
-      simp only [hc, bind, Except.bind] at h
-      exact sound_of_buildRealizedFrom h
-
-/-- **A trace from an open leaf meets the built-in criteria**, as `D` has them, whatever the
-leaf: the construction keeps them by design. -/
-theorem nonRedundantB_of_build {refs : List (SourceRefinement registry)} {l : OpenLeaf Sig}
-    {w : List (StepD Sig)} (h : build registry refs D l = .ok w) :
-    nonRedundantB registry D w = true := by
-  obtain ⟨_, s, hs, rfl⟩ := sound_of_build h
-  exact hs.nonRedundantB
-
-/-- A trace from an open leaf, with how it realizes the leaf, meets the built-in criteria. -/
-theorem nonRedundantB_of_buildRealized {refs : List (SourceRefinement registry)}
-    {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig}
-    (h : buildRealized registry refs D l = .ok (w, rz)) :
-    nonRedundantB registry D w = true := by
-  obtain ⟨_, s, hs, rfl⟩ := sound_of_buildRealized h
-  exact hs.nonRedundantB
 
 end Built
 

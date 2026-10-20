@@ -21,6 +21,21 @@ the depth-first order lays out the class of every ordering's earlier slot before
   number of classes is, a chain having no class twice.  The bound is read off a potential: the
   number of classes that come before a class, which every ordering raises.  So an ordering the
   order does not follow lies on a cycle (`reach_of_layoutOrder`).
+
+The layout takes the depth-first order as its order of preference only: it backtracks over the
+orders of the classes (`scheduleBack`).  This file proves that the backtracking finds an order
+wherever some order gives every class a time point (`constructPlaced_of_placedInOrder`):
+
+* **An order of the classes that gives every class a time point** (`PlacedInOrder`) is a list
+  of choices along which the layout's run (`scheduleAlong`) chooses, at each point, a class it
+  may assemble next (no class left comes before it, and it waits for no fact), assembles it
+  without an error, and gives it a time point if the construction must place it
+  (`requiredReps`), until no class is left.
+* **The backtracking tries every class it may assemble next** at each point, in the order of
+  preference, and goes back to the state before the choice when the rest of the run fails
+  (`scheduleBack_of_scheduleAlong`, by induction on the choices); it ends only with a time point
+  for every class the construction must place (`scheduleBack_placesAll`), which is what
+  `Built.unplaced` asks (`Built.unplaced_eq_none_of_placesAll`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -331,5 +346,222 @@ theorem layoutOrder_follows {ctx : Ctx Sig} (hc : cyclicOrder ctx = false) {a b 
   simp only at hc
   rw [this] at hc
   cases hc
+
+/-! ## Backtracking finds an order that places every class -/
+
+section Backtrack
+
+variable {env : Env Sig} {edges : List (Nat × Nat)} {required : List Nat}
+
+/-- A class the layout may assemble next is one of the classes left. -/
+theorem mem_of_mem_nextClasses {s : Built Sig} {left : List (Group Sig)} {g : Group Sig}
+    (h : g ∈ nextClasses env edges s left) : g ∈ left :=
+  (List.mem_filter.mp (List.mem_filter.mp h).1).1
+
+/-- **A run along choices takes at most one choice for each class**: each choice assembles a
+class of those left, and removes it. -/
+theorem scheduleAlong_length :
+    ∀ {left : List (Group Sig)} {choices : List Nat} {st : BuildState env},
+      (scheduleAlong env edges required left choices st).isSome = true →
+        choices.length ≤ left.length
+  | [], [], _, _ => Nat.le_refl _
+  | _ :: _, [], _, h => by simp [scheduleAlong.eq_3] at h
+  | left, r :: rs, st, h => by
+      rw [scheduleAlong.eq_2] at h
+      cases hg : (nextClasses env edges st.1 left).find? (·.rep == r) with
+      | none => simp [hg] at h
+      | some g =>
+          simp only [hg] at h
+          cases hrun : (assemble env edges g).run st with
+          | error e => simp [hrun] at h
+          | ok p =>
+              obtain ⟨⟨⟩, st'⟩ := p
+              simp only [hrun] at h
+              by_cases hk : st'.1.keeps required g = true
+              · simp only [hk, ite_true] at h
+                have ih := scheduleAlong_length h
+                have hlt : (left.filter (·.rep != g.rep)).length < left.length :=
+                  List.length_filter_lt_length_iff_exists.mpr
+                    ⟨g, mem_of_mem_nextClasses (List.mem_of_find?_eq_some hg), by simp⟩
+                simp only [List.length_cons]
+                omega
+              · simp [hk] at h
+
+/-- **A run along choices ends with a time point for every class `required` lists.** -/
+theorem scheduleAlong_placesAll :
+    ∀ {left : List (Group Sig)} {choices : List Nat} {st st' : BuildState env},
+      scheduleAlong env edges required left choices st = some st' →
+        st'.1.placesAll required = true
+  | [], [], st, st', h => by
+      rw [scheduleAlong.eq_1] at h
+      by_cases hp : st.1.placesAll required = true
+      · simp only [hp, ite_true, Option.some.injEq] at h
+        exact h ▸ hp
+      · simp [hp] at h
+  | _ :: _, [], _, _, h => by simp [scheduleAlong.eq_3] at h
+  | left, r :: rs, st, st', h => by
+      rw [scheduleAlong.eq_2] at h
+      cases hg : (nextClasses env edges st.1 left).find? (·.rep == r) with
+      | none => simp [hg] at h
+      | some g =>
+          simp only [hg] at h
+          cases hrun : (assemble env edges g).run st with
+          | error e => simp [hrun] at h
+          | ok p =>
+              obtain ⟨⟨⟩, st''⟩ := p
+              simp only [hrun] at h
+              by_cases hk : st''.1.keeps required g = true
+              · simp only [hk, ite_true] at h
+                exact scheduleAlong_placesAll h
+              · simp [hk] at h
+
+/-- **The layout with backtracking ends with a time point for every class `required` lists.** -/
+theorem scheduleBack_placesAll :
+    ∀ {fuel : Nat} {left : List (Group Sig)} {st st' : BuildState env},
+      scheduleBack env edges required fuel left st = some st' → st'.1.placesAll required = true
+  | _, [], st, st', h => by
+      rw [scheduleBack.eq_1] at h
+      by_cases hp : st.1.placesAll required = true
+      · simp only [hp, ite_true, Option.some.injEq] at h
+        exact h ▸ hp
+      · simp [hp] at h
+  | 0, _ :: _, _, _, h => by simp [scheduleBack.eq_2] at h
+  | fuel + 1, g₀ :: gs₀, st, st', h => by
+      rw [scheduleBack.eq_3 _ _ _ _ _ _ (List.cons_ne_nil _ _)] at h
+      obtain ⟨g, -, hg⟩ := List.exists_of_findSome?_eq_some h
+      cases hrun : (assemble env edges g).run st with
+      | error e => simp [hrun] at hg
+      | ok p =>
+          obtain ⟨⟨⟩, st''⟩ := p
+          simp only [hrun] at hg
+          by_cases hk : st''.1.keeps required g = true
+          · simp only [hk, ite_true] at hg
+            exact scheduleBack_placesAll hg
+          · simp [hk] at hg
+
+/-- **The layout with backtracking finds a run where a run along choices succeeds**, given fuel
+for every choice: at each point it tries every class the layout may assemble next, the class of
+the next choice among them, and the run through it succeeds by induction. -/
+theorem scheduleBack_of_scheduleAlong :
+    ∀ {choices : List Nat} {left : List (Group Sig)} {st : BuildState env} {fuel : Nat},
+      choices.length < fuel →
+      (scheduleAlong env edges required left choices st).isSome = true →
+      (scheduleBack env edges required fuel left st).isSome = true
+  | [], [], st, fuel, _, h => by
+      rw [scheduleAlong.eq_1] at h
+      rw [scheduleBack.eq_1]
+      exact h
+  | [], _ :: _, _, _, _, h => by simp [scheduleAlong.eq_3] at h
+  | _ :: _, _, _, 0, hf, _ => absurd hf (Nat.not_lt_zero _)
+  | r :: rs, [], st, _ + 1, _, h => by
+      rw [scheduleAlong.eq_2] at h
+      simp [nextClasses, freeClasses] at h
+  | r :: rs, g₀ :: gs₀, st, fuel + 1, hf, h => by
+      rw [scheduleAlong.eq_2] at h
+      cases hg : (nextClasses env edges st.1 (g₀ :: gs₀)).find? (·.rep == r) with
+      | none => simp [hg] at h
+      | some g =>
+          simp only [hg] at h
+          cases hrun : (assemble env edges g).run st with
+          | error e => simp [hrun] at h
+          | ok p =>
+              obtain ⟨⟨⟩, st'⟩ := p
+              simp only [hrun] at h
+              by_cases hk : st'.1.keeps required g = true
+              · simp only [hk, ite_true] at h
+                have ih := scheduleBack_of_scheduleAlong (fuel := fuel)
+                  (by simp only [List.length_cons] at hf; omega) h
+                rw [scheduleBack.eq_3 _ _ _ _ _ _ (List.cons_ne_nil _ _)]
+                refine List.findSome?_isSome_iff.mpr ⟨g, List.mem_of_find?_eq_some hg, ?_⟩
+                simp only [hrun, hk, ite_true]
+                exact ih
+              · simp [hk] at h
+
+/-- **The layout with backtracking, where it can succeed, finds a run where a run along choices
+succeeds**: the run along choices gives every class `required` lists a time point, so each is a
+class of the leaf, at which the state records time points only (`Built.Sound.placed`); and it
+takes at most one choice for each class, which the fuel covers. -/
+theorem layoutSearch_of_scheduleAlong {left : List (Group Sig)} {choices : List Nat}
+    {st : BuildState env}
+    (h : (scheduleAlong env edges required left choices st).isSome = true) :
+    (layoutSearch env edges required true left st).isSome = true := by
+  obtain ⟨st', hst'⟩ := Option.isSome_iff_exists.mp h
+  have hall := scheduleAlong_placesAll hst'
+  have hreq : required.all (fun r => env.groups.any (·.rep == r)) = true := by
+    rw [List.all_eq_true]
+    intro r hr
+    obtain ⟨p, hp, hpr⟩ := List.any_eq_true.mp (List.all_eq_true.mp hall r hr)
+    obtain ⟨g, hg, hrep, -⟩ := st'.2.placed p hp
+    exact List.any_eq_true.mpr ⟨g, hg, by rw [hrep]; exact hpr⟩
+  unfold layoutSearch
+  rw [hreq]
+  exact scheduleBack_of_scheduleAlong (Nat.lt_succ_of_le (scheduleAlong_length h)) h
+
+/-- **The layout with backtracking ends with a time point for every class `required` lists.** -/
+theorem layoutSearch_placesAll {backtrack : Bool} {left : List (Group Sig)}
+    {st st' : BuildState env} (h : layoutSearch env edges required backtrack left st = some st') :
+    st'.1.placesAll required = true := by
+  unfold layoutSearch at h
+  split at h
+  · exact scheduleBack_placesAll h
+  · cases h
+
+end Backtrack
+
+/-- **A trace under construction that gives a time point to every class the construction must
+place** (`requiredReps`) **places every class** (`Built.unplaced`). -/
+theorem Built.unplaced_eq_none_of_placesAll {s : Built Sig} {ctx : Ctx Sig}
+    (h : s.placesAll (requiredReps ctx) = true) : s.unplaced ctx = none := by
+  unfold Built.unplaced
+  rw [List.find?_eq_none]
+  intro t ht
+  unfold Built.placesAll requiredReps at h
+  rw [List.all_map, List.all_eq_true] at h
+  simpa using h t ht
+
+/-- **An order of the classes of the context `ctx` that places every class**: with the
+certificate `cert`, the construction reads the context through its expansion, with the instances
+its nodes give (`constructSound`), and finds its classes (`groups`); the layout's run along the
+choices `choices` (`scheduleAlong`), each a class by its least slot, from the empty trace with the
+classes in the order of preference, assembles every class, each one the layout may assemble next
+when it is chosen: no class left comes before it, and it waits for no fact; and every class at
+which the context places something (`requiredReps`) gets a time point when it is assembled. -/
+def PlacedInOrder (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : Certificate Sig) (choices : List Nat) : Prop :=
+  let read := Search.readCtx ctx
+  let cert' := cert.withNodes ctx
+  let ctx' := instanceEquations registry read cert' ++ read
+  let tv := valuation registry ctx'
+  ∃ gs, groups registry ctx' cert' tv = .ok gs ∧
+    (scheduleAlong (Env.of registry D cert' tv gs) (classEdges ctx') (requiredReps ctx)
+      (preferred gs (defaultPrefer ctx' cert')) choices ⟨{}, Built.Sound.empty⟩).isSome = true
+
+/-- **If some order of the classes places every class, the construction does** (`constructPlaced`):
+the layout backtracks over the orders of the classes and keeps the first run that places every
+class (`scheduleBack_of_scheduleAlong`), and a time point for every class the construction must
+place is what `Built.unplaced` asks. -/
+theorem constructPlaced_of_placedInOrder {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {cert : Certificate Sig} {choices : List Nat}
+    (h : PlacedInOrder registry D ctx cert choices) :
+    ∃ s, constructPlaced registry D ctx cert = .ok s := by
+  obtain ⟨gs, hgs, hrun⟩ := h
+  obtain ⟨st, hst⟩ := Option.isSome_iff_exists.mp (layoutSearch_of_scheduleAlong hrun)
+  have hall := layoutSearch_placesAll hst
+  have hcf : constructFrom registry D ctx cert = .ok st.1 := by
+    unfold constructFrom constructSound constructReadWith
+    dsimp only
+    split
+    · rename_i e he
+      rw [hgs] at he
+      cases he
+    · rename_i gs' hgs'
+      rw [hgs] at hgs'
+      cases hgs'
+      simp only [hst]
+      rfl
+  refine ⟨st.1, ?_⟩
+  unfold constructPlaced Built.placedOrError
+  rw [hcf]
+  simp only [Built.unplaced_eq_none_of_placesAll hall]
 
 end Tamalean.Core.Refutation.SolvedForm
