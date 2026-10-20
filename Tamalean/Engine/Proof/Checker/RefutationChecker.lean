@@ -159,23 +159,63 @@ def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTer
     let defs := ctxDefs registry.theory ctx
     decide (resolveN defs (defs.length + 1) n' = resolveN defs (defs.length + 1) nPat))
 
-/-- The `freshUnique nPat` reduction: adds the `eqIdx` of **every distinct pair** of
-slots consuming `Fr nPat` (`fresh_consumed_unique`, pairwise; the patterns compared by
-`sameNonce`) — the whole equivalence class in one application, so no pair-selection
-policy exists to miss the link a later reduction or closer needs. -/
-def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+/-- **The slots of the steps that take the fresh name `nPat`**: those of the consumption
+constraints `frPremise n' slot` of the context's expansion (the `Fr` premises of its nodes)
+whose pattern names the same nonce (`sameNonce`). -/
+def takingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
+    List TimeMetaId :=
+  ctx.expand.filterMap fun c => match c with
+    | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
+    | _ => none
+
+/-- **The fresh names a node generates**: the term of each built-in `Fresh` action of its rule,
+under the node's instance.  A step of `fr`, `[] --[Fresh(~x)]-> [Fr(~x)]`, generates its
+parameter; no protocol rule logs the built-in action (`GProtocolRule.actionsProtocolOnly`). -/
+def Node.freshGenerated (n : Node Sig) : List Sig.GTermPattern :=
+  n.rule.rule.actions.filterMap fun A => match A with
+    | .Fresh t => some (t.subst n.σ)
+    | _ => none
+
+/-- The fresh names the context's nodes generate (`Node.freshGenerated`), each with the slot of
+its node.  Read off the context itself: its expansion records a node without its instance. -/
+def freshGenerations (ctx : Ctx Sig) : List (Sig.GTermPattern × TimeMetaId) :=
+  ctx.flatMap fun c => match c with
+    | .node s n => n.freshGenerated.map fun t => (t, s)
+    | _ => []
+
+/-- **The slots of the steps that generate the fresh name `nPat`**: those of the context's nodes
+that log the built-in `Fresh(n')` (`freshGenerations`), for an `n'` that is `nPat` after the
+context's definitions (`ctxDefs`), as the solved check compares the names its steps generate.
+The definitions are computed only where two nodes generate a name. -/
+def generatingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
+    List TimeMetaId :=
+  let gens := freshGenerations ctx
+  if gens.length < 2 then [] else
+  let defs := ctxDefs registry.theory ctx
+  let r := resolveN defs (defs.length + 1) nPat
+  gens.filterMap fun (t, s) => if resolveN defs (defs.length + 1) t = r then some s else none
+
+/-- **The pairs of slots `freshUnique nPat` equates**: every two distinct slots of steps that
+take the name (`takingSlots`), on a registry whose evidence records that only `fr` concludes
+`Fr`; and every two distinct slots of steps that generate it (`generatingSlots`). -/
+def freshPairs (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (ctx : Ctx Sig)
+    (nPat : Sig.GTermPattern) : List (TimeMetaId × TimeMetaId) :=
+  ((if E.frFromFresh then slotPairs (takingSlots registry ctx nPat) else []) ++
+    slotPairs (generatingSlots registry ctx nPat)).filter fun p => p.1 != p.2
+
+/-- **The `freshUnique nPat` reduction**: one case, which adds the `eqIdx` of **every pair**
+`freshPairs` gives — the whole class of the steps that take the name, and that of the steps that
+generate it, in one application, so no pair-selection policy exists to miss the link a later
+reduction or closer needs.  Two steps that take `Fr nPat` are one (`fresh_consumed_unique`), and
+two steps that log the built-in `Fresh(nPat)` are one (trace validity,
+`GDetailedTrace.FreshUnique`): a name is generated once, by one step of `fr`, as Tamarin's
+constraint rule DG4 says of the instances of its Fresh rule (`enforceNodeUniqueness`). -/
+def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
-  if E.frFromFresh then
-    if ((slotPairs (ctx.expand.filterMap fun c => match c with
-          | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
-          | _ => none)).filter (fun p => p.1 != p.2)).isEmpty then none
-    else
-      some [next.case (((slotPairs (ctx.expand.filterMap fun c => match c with
-          | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
-          | _ => none)).filter (fun p => p.1 != p.2)).map
-        (fun p => Constraint.eqIdx p.1 p.2)) ctx]
-  else none
+  match freshPairs registry ctx nPat with
+  | [] => none
+  | ps => some [next.case (ps.map fun p => Constraint.eqIdx p.1 p.2) ctx]
 
 /-- **The record of one rule firing at `p`**: the step as a node, the instance of `lr` the
 bindings `σ` give, with the parameters they leave unbound renamed above `off`

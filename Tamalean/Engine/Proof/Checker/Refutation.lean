@@ -41,7 +41,8 @@ hypotheses, produce a finite disjunction of refined hypothesis-sets.
   step `i`.  At a slot without a node, the step is one of a rule that can log `A`; at a node, the
   action is one of the node's.
 * `freshUnique n`   — `fresh_consumed_unique`: the two steps that consume `Fr n`
-  coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`).
+  coincide, *adding* `#i = #j` (`contra`/`omega` then refutes it against `#i ≠ #j`); and so do
+  two steps of `fr` that generate `n` (trace validity, `GDetailedTrace.FreshUnique`).
 * *(extensible: add a constructor + its replay-dispatch, no framework change.)*
 
 The generic message-deduction rule-out lemmas already exist. Producer evidence
@@ -139,7 +140,9 @@ inductive Reduction (Sig : GProtocolSignature) where
   | producer (F : GFactPattern Sig)
   /-- `fresh_consumed_unique` on `Fr nPat`: the two steps consuming `Fr nPat`
   coincide — *adds* the index equality `#i = #j` to the context.  The `contra`
-  closer then refutes it against `#i ≠ #j`. -/
+  closer then refutes it against `#i ≠ #j`.  The steps of `fr` that generate `nPat`, which log
+  the built-in `Fresh(nPat)`, coincide too (`GDetailedTrace.FreshUnique`): it adds their index
+  equalities as well. -/
   | freshUnique (nPat : Sig.GTermPattern)
   /-- Open a positive existential action formula
   `∃ #i. A @ #i`.  The checker verifies this exact shape and introduces the

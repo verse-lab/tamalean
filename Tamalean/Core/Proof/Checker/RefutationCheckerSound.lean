@@ -2228,8 +2228,138 @@ theorem rewriteFact_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
     · simp only [ite_eq_right hcond] at hred
       exact absurd hred (by simp)
 
+/-- **A slot of `takingSlots` is that of a step that consumes the name**: its consumption
+constraint holds, and its pattern names the same nonce (`sameNonce_sound`). -/
+theorem takingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) {nPat : Sig.GTermPattern}
+    {u : TimeMetaId} (hu : u ∈ takingSlots registry ctx nPat) :
+    ∃ h : iv u < dt.length,
+      GFact.Fr (registry.theory.normTerm (nPat.eval tv)) ∈ filterLinear (dt[iv u]'h).premise := by
+  obtain ⟨c0, hc0mem, hc0eq⟩ := List.mem_filterMap.mp hu
+  cases c0 with
+  | frPremise n' s' =>
+    by_cases hn : sameNonce registry ctx nPat n' = true
+    · simp only [hn, ite_true, Option.some.injEq] at hc0eq
+      subst hc0eq
+      obtain ⟨hl, hm⟩ := hview _ hc0mem
+      refine ⟨hl, ?_⟩
+      have hval := sameNonce_sound registry henv hn
+      simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
+        GFactPattern.eval, hval] using hm
+    · simp only [hn] at hc0eq; exact absurd hc0eq (by simp)
+  | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
+  | irreducible _ | irreducibleAC _ => simp at hc0eq
+
+/-- **A node logs the built-in `Fresh` of every name it generates**: the step at its slot fires
+its rule, whose action `Fresh(p)` the step logs under its own valuation, which agrees with the
+node's instance (`node_action`). -/
+theorem node_freshGenerated_label (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
+    {t : Sig.GTermPattern} (ht : t ∈ n.freshGenerated) :
+    ∃ h : iv slot < dt.length,
+      GAction.Fresh (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv slot]'h).label := by
+  obtain ⟨h, hrule, hag⟩ := hn
+  refine ⟨h, ?_⟩
+  obtain ⟨A, hA, hAt⟩ := List.mem_filterMap.mp ht
+  cases A with
+  | Fresh p =>
+      simp only [Option.some.injEq] at hAt
+      subst hAt
+      have hT : (dt[iv slot]'h).theory = registry.theory := registry.step_theory htr h
+      have hact := node_action registry.theory hag (.Fresh p) (Node.mem_params_of_action hA)
+      refine GStep.mem_label.mpr ⟨.Fresh p, hrule ▸ hA, ?_⟩
+      rw [hT, ← hact]
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+        GActionPattern.subst, GAction.mapTerms]
+  | K _ | KU _ | ProtoAction _ _ => simp at hAt
+
+/-- **A generation the context records is a node's**: a name of `freshGenerations` is one the node
+at its slot generates. -/
+theorem mem_freshGenerations {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : (t, s) ∈ freshGenerations ctx) :
+    ∃ n, Constraint.node s n ∈ ctx ∧ t ∈ n.freshGenerated := by
+  obtain ⟨c, hc, hcs⟩ := List.mem_flatMap.mp h
+  cases c with
+  | node s' n =>
+      obtain ⟨t', ht', hpair⟩ := List.mem_map.mp hcs
+      simp only [Prod.mk.injEq] at hpair
+      obtain ⟨rfl, rfl⟩ := hpair
+      exact ⟨n, hc, ht'⟩
+  | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
+  | ruleAt _ _ | conclusionAt _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _
+  | irreducibleAC _ => cases hcs
+
+/-- **A slot of `generatingSlots` is that of a node that generates the name**, after the
+context's definitions. -/
+theorem mem_generatingSlots {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {nPat : Sig.GTermPattern} {u : TimeMetaId} (hu : u ∈ generatingSlots registry ctx nPat) :
+    ∃ n t, Constraint.node u n ∈ ctx ∧ t ∈ n.freshGenerated ∧
+      resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) t =
+        resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) nPat := by
+  unfold generatingSlots at hu
+  dsimp only at hu
+  split at hu
+  · cases hu
+  obtain ⟨⟨t, s⟩, hts, hs⟩ := List.mem_filterMap.mp hu
+  dsimp only at hs
+  split at hs
+  · rename_i hres
+    cases hs
+    obtain ⟨n, hn, ht⟩ := mem_freshGenerations hts
+    exact ⟨n, t, hn, ht, hres⟩
+  · cases hs
+
+/-- **A slot of `generatingSlots` is that of a step that logs the built-in `Fresh` of the
+name**: its node's step logs `Fresh(n')` (`node_freshGenerated_label`), and `n'` is the name after
+the context's definitions, which every realization of the context satisfies
+(`resolveN_sound`). -/
+theorem generatingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
+    {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {nPat : Sig.GTermPattern}
+    {u : TimeMetaId} (hu : u ∈ generatingSlots registry ctx nPat) :
+    ∃ h : iv u < dt.length,
+      GAction.Fresh (registry.theory.normTerm (nPat.eval tv)) ∈ (dt[iv u]'h).label := by
+  obtain ⟨n, t, hn, ht, hres⟩ := mem_generatingSlots hu
+  obtain ⟨hl, hm⟩ := node_freshGenerated_label registry htr (henv _ hn) ht
+  refine ⟨hl, ?_⟩
+  have hdefs := ctxDefs_sound registry henv
+  rw [← resolveN_sound registry.theory tv hdefs _ nPat, ← hres,
+    resolveN_sound registry.theory tv hdefs]
+  exact hm
+
+/-- **Two slots `freshPairs` gives are one time point** on a valid trace: two steps that consume
+one fresh name are one (`fresh_consumed_unique`, under the registry's evidence that only `fr`
+concludes `Fr`), and two steps that log one built-in `Fresh` are one (`GDetailedTrace.FreshUnique`,
+trace validity). -/
+theorem freshPairs_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) {nPat : Sig.GTermPattern}
+    {p : TimeMetaId × TimeMetaId} (hp : p ∈ freshPairs registry ctx nPat) : iv p.1 = iv p.2 := by
+  rcases List.mem_append.mp (List.mem_of_mem_filter hp) with hp | hp
+  · -- two steps that take the name
+    split at hp
+    · rename_i hwfB
+      have hpp := slotPairs_mem hp
+      obtain ⟨hsl, hsmem⟩ := takingSlots_sound registry henv hview hpp.1
+      obtain ⟨htl, htmem⟩ := takingSlots_sound registry henv hview hpp.2
+      exact fresh_consumed_unique (RegistryEvidence.frFromFresh_sound hwfB) htr hfu hsl htl
+        hsmem htmem
+    · cases hp
+  · -- two steps that generate it
+    have hpp := slotPairs_mem hp
+    obtain ⟨hsl, hsmem⟩ := generatingSlots_sound registry htr henv hpp.1
+    obtain ⟨htl, htmem⟩ := generatingSlots_sound registry htr henv hpp.2
+    exact hfu _ _ _ ⟨hsl, hsmem⟩ ⟨htl, htmem⟩
+
 /-- **`freshUnique`, extending the valuation**: two steps that consume one fresh name are one
-(`fresh_consumed_unique`). -/
+(`fresh_consumed_unique`), and so are two steps that generate it (`GDetailedTrace.FreshUnique`):
+its one case adds equations of time points that hold (`freshPairs_sound`). -/
 theorem freshUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {next : Supply} {ctx : Ctx Sig} {nPat : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
@@ -2239,61 +2369,18 @@ theorem freshUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hview : ∀ c ∈ ctx.expand, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  simp only [checkFreshUniqueReduction] at hred
-  by_cases hwfB : RegistryEvidence.frFromFresh (registry := registry) = true
-  · rw [ite_eq_left hwfB] at hred
-    -- the slots with `frPremise n' ·` for an `n'` naming the same nonce as `nPat`
-    have hfslots : ∀ u, u ∈ (ctx.expand.filterMap fun c => match c with
-        | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
-        | _ => none) → Constraint.holds registry dt tv iv π (.frPremise nPat u) := by
-      intro u hu
-      rw [List.mem_filterMap] at hu
-      obtain ⟨c0, hc0mem, hc0eq⟩ := hu
-      cases c0 with
-      | frPremise n' s' =>
-        by_cases hn : sameNonce registry ctx nPat n' = true
-        · simp only [hn, ite_true, Option.some.injEq] at hc0eq
-          subst hc0eq
-          obtain ⟨hl, hm⟩ := hview _ hc0mem
-          refine ⟨hl, ?_⟩
-          have hval := sameNonce_sound registry henv hn
-          simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
-            GFactPattern.eval, hval] using hm
-        · simp only [hn] at hc0eq; exact absurd hc0eq (by simp)
-      | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-      | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
-      | irreducible _ | irreducibleAC _ => simp at hc0eq
-    -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
-    by_cases hne : ((slotPairs (ctx.expand.filterMap fun c => match c with
-        | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
-        | _ => none)).filter (fun p => p.1 != p.2)).isEmpty = true
-    · erw [ite_eq_left hne] at hred; exact absurd hred (by simp)
-    · erw [ite_eq_right hne] at hred
-      simp only [Option.some.injEq] at hred
-      subst hred
-      refine ⟨_, List.mem_singleton.mpr rfl, .append hnext henv fun c hc => ?_⟩
-      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
-      have hpp := slotPairs_mem (List.mem_of_mem_filter hp)
-      obtain ⟨hsl, hsmem'⟩ := hfslots p.1 hpp.1
-      obtain ⟨htl, htmem'⟩ := hfslots p.2 hpp.2
-      have hsmem : GFact.Fr (registry.theory.normTerm (nPat.eval tv)) ∈
-          filterLinear (dt[iv p.1]'hsl).premise := by
-        simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-          GFact.mapTerms, GFactPattern.eval] using hsmem'
-      have htmem : GFact.Fr (registry.theory.normTerm (nPat.eval tv)) ∈
-          filterLinear (dt[iv p.2]'htl).premise := by
-        simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-          GFact.mapTerms, GFactPattern.eval] using htmem'
-      have heq : iv p.1 = iv p.2 :=
-        fresh_consumed_unique (RegistryEvidence.frFromFresh_sound hwfB) htr hfu hsl htl
-          hsmem htmem
-      by_cases hst : p.1.val ≤ p.2.val
-      · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
-          FormulaAtom.evalT] using heq
-      · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
-          FormulaAtom.evalT] using heq.symm
-  · simp only [Bool.not_eq_true] at hwfB
-    rw [ite_eq_right (by simp [hwfB])] at hred; simp at hred
+  unfold checkFreshUniqueReduction at hred
+  split at hred
+  · cases hred
+  cases hred
+  refine ⟨_, List.mem_singleton.mpr rfl, .append hnext henv fun c hc => ?_⟩
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
+  have heq : iv p.1 = iv p.2 := freshPairs_sound registry htr hfu henv hview hp
+  by_cases hst : p.1.val ≤ p.2.val
+  · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
+      FormulaAtom.evalT] using heq
+  · simpa [Constraint.eqIdx, hst, Constraint.holds, NNFFormula.evalT,
+      FormulaAtom.evalT] using heq.symm
 
 /-- The slots the `observed A ·` scan of the expansion lists are observations of `A`. -/
 private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : TimeMetaId}

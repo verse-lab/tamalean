@@ -1165,10 +1165,8 @@ theorem mem_slotPairs : ∀ {L : List TimeMetaId} {p : TimeMetaId × TimeMetaId}
 theorem freshUnique_placed [RegistryEvidence registry] {n : Sig.GTermPattern}
     (h : checkFreshUniqueReduction registry next ctx n = some cases) :
     AddsPlaced next ctx cases := by
-  -- every slot of a pair takes a fresh name loosely or at a node
-  have hslot : ∀ v ∈ (ctx.expand.filterMap fun c => match c with
-      | .frPremise n' slot => if sameNonce registry ctx n n' then some slot else none
-      | _ => none), LoudIn ctx v := by
+  -- every slot of a pair takes a fresh name loosely or at a node, or generates one at a node
+  have htaking : ∀ v ∈ takingSlots registry ctx n, LoudIn ctx v := by
     intro v hv
     obtain ⟨c, hc, hcv⟩ := List.mem_filterMap.mp hv
     split at hcv
@@ -1177,15 +1175,27 @@ theorem freshUnique_placed [RegistryEvidence registry] {n : Sig.GTermPattern}
         exact loudIn_of_mem_expand hc (by simp [Constraint.timeMetas]) rfl
       · cases hcv
     · cases hcv
+  have hslot : ∀ p ∈ freshPairs registry ctx n, LoudIn ctx p.1 ∧ LoudIn ctx p.2 := by
+    intro p hp
+    rcases List.mem_append.mp (List.mem_of_mem_filter hp) with hp | hp
+    · split at hp
+      · obtain ⟨h1, h2⟩ := mem_slotPairs hp
+        exact ⟨htaking _ h1, htaking _ h2⟩
+      · cases hp
+    · obtain ⟨h1, h2⟩ := mem_slotPairs hp
+      obtain ⟨_, _, hn1, -⟩ := mem_generatingSlots h1
+      obtain ⟨_, _, hn2, -⟩ := mem_generatingSlots h2
+      exact ⟨loudIn_node hn1, loudIn_node hn2⟩
   unfold checkFreshUniqueReduction at h
-  repeat' split at h
-  all_goals (try cases h)
+  split at h
+  · cases h
+  cases h
   refine AddsPlaced.case (fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
-    obtain ⟨h1, h2⟩ := mem_slotPairs (List.mem_filter.mp hp).1
+    obtain ⟨h1, h2⟩ := hslot p hp
     rcases mem_timeMetas_eqIdx hu with rfl | rfl
-    · exact .inl (hslot _ h1)
-    · exact .inl (hslot _ h2)
+    · exact .inl h1
+    · exact .inl h2
   · obtain ⟨p, -, rfl⟩ := List.mem_map.mp hx
     exact noFact_eqIdx _ _
 
