@@ -1666,7 +1666,9 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   realization, those that are no seeded lemma, where the construction's names for the variables
   the leaf leaves open are faithful (`SolvedForm.OpenNamesFaithful`), as they are at every leaf
   the search reaches (proved: no name of such a leaf has a prime, `Reached.namesUnprimed`, nor one
-  of the rules, `ModelScope.names`, so `SolvedForm.openNamesFaithful_of_unprimedNamesB` applies).
+  of the rules, `ModelScope.names`, so `SolvedForm.openNamesFaithful_of_unprimedNamesB` applies),
+  and where the seeded lemmas hold on every valid trace (`LemmasHold`, the precondition of the
+  statements).
   The solved check finds no guarded universal with a new instance at a match of its guards
   against the leaf's observations (`saturationMove?`) and none guarded by `KU` or `Fresh`
   (proved: `leafFailure_ne_unrecordedGuard`), and reads a statement that no step lies between two
@@ -1703,13 +1705,17 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     is refuted only where they are one slot or the leaf has that equality, not where several
     equalities make them one class;
   * the instance's residual then holds: the leaf has it, a smaller formula, or one of its
-    disjuncts holds in the leaf (`validIn`);
+    disjuncts holds in the leaf (`validIn`).  The check reads the seeded lemmas, as the search
+    does, as formulas the leaf has (`saturationMove?`, whose `exempt` it gives them): where the
+    leaf has the residual, or the disjunct that holds, only as a seeded lemma, it holds on the
+    built trace, a valid trace (`BuiltFromSolved.validTrace`), since the seeded lemmas hold on
+    every valid trace, which the field takes (`LemmasHold`);
   * the statements that no step lies between two slots (`Constraint.adjacent`, which `kuFact`
     adds) hold: no guard decides them, and the construction must place no step between the two
     time points.
   Discharged by those proofs. -/
   universalsHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    OpenNamesFaithful registry (readCtx l.ctx) →
+    OpenNamesFaithful registry (readCtx l.ctx) → LemmasHold registry lemmas →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
@@ -2140,7 +2146,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     | formula ψ =>
         exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
           (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
-          (cons.universalsHold l w rz hB hfaith) ψ (Ctx.mem_expand_of_mem hc rfl))
+          (cons.universalsHold l w rz hB hfaith hlem) ψ (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>
         exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)
