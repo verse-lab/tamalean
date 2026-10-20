@@ -2651,9 +2651,11 @@ variables (`sidesOnVariablesB`), the attacker's rules the checker builds steps o
 constructor, whose node a source case records, only `isend` concluding `In`,
 only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
 (`kuConcludedB`), sources that record a derivation in every case,
-record its attacker steps, a construction's step as a node (§3), and keep a
-context without destructors (`ExactSources`, `StepRecordingSources`,
-`DestructorFreeSources`), with no last-resort schema of a protocol fact or an
+record its attacker steps, a construction's step as a node (§3), keep a
+context without destructors, and keep its names without a prime
+(`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`,
+`PrimeFreeSources`: the frontend registers the four for the sources it derives),
+with no last-resort schema of a protocol fact or an
 output (`noStepFactLastResortB`: the check counts the occurrences of such a
 fact one by one, and the search chases them one by one, but not through a
 last-resort schema), symbol tables, harvested from the rules, with every
@@ -2667,8 +2669,9 @@ table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
-destructor, its universals decided; every binder of its formulas occurs in its
-body), its plan's data apply no destructor, and each of its cases contains a
+destructor, its universals decided, no public name with a prime; every binder of
+its formulas occurs in its body), its plan's data apply no destructor and have no
+name with a prime, and each of its cases contains a
 node at the slot of its goal, as each case of a precomputed source of Tamarin
 does (`TableScope`). The entries' leaves are then contexts the checker reaches from
 their goals, at which the invariant below holds, as a case of the table needs.
@@ -2745,7 +2748,16 @@ no substitution, rewriting or renaming changes), so that at an open leaf, whose
 nodes at one slot are of one rule, the checker accepts the next step of every
 open chain; every premise recorded loosely, a copy that `splitEq` or
 `splitAtoms` makes along the equations it adds, is a premise of a node at its
-slot that every solution makes one with it (`Reached.consumptionsTied`). The
+slot that every solution makes one with it (`Reached.consumptionsTied`); no
+public name of a pattern of it, or of a rule of one of its nodes, has a prime
+(`Reached.namesUnprimed`: `Reached` follows only the reductions whose data,
+what a plan supplies of its own, have no such name, `Reduction.dataUnprimed`, as
+it follows only those whose data apply no destructor; the search's moves meet
+it at a context that has no such name, which every context the checker reaches
+is, `SearchNamesUnprimed.of_scope`, since the search builds its data from the
+context; and the sources' cases and the source table's leaves keep it,
+`PrimeFreeSources`, `TableScope`), so that the names the construction gives
+the variables a solved leaf leaves open, `A'`, `B'`, …, are faithful. The
 edges, the actions and the premises recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context

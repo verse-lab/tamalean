@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.Invariant.NoDestructor
+import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Proof.Sources.PrimeFreeSources
 
 /-!
@@ -1567,5 +1568,131 @@ theorem checkReductionFromR_namesUnprimed (registry : GRuleRegistry Sig)
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_namesUnprimed registry hreg hv hg refs hsrc hctx hr h
+
+/-! ## The scope's checks -/
+
+/-- **A formula's names have no prime exactly where its term patterns' have none**
+(`SolvedForm.formulaArgs`), the patterns the scope's check reads (`Ctx.unprimedNamesB`). -/
+theorem NNFFormula.unprimed_eq_formulaArgs :
+    ∀ φ : NNFFormula Sig, φ.unprimed = (SolvedForm.formulaArgs φ).all GTermPattern.unprimed
+  | .tt | .ff => rfl
+  | .atom _ (.action A _) => by
+      cases A <;> simp [NNFFormula.unprimed, FormulaAtom.toTrace, TraceFormula.unprimed,
+        SolvedForm.formulaArgs, SolvedForm.actionArgs]
+  | .atom _ (.mEq a b) => by
+      simp [NNFFormula.unprimed, FormulaAtom.toTrace, TraceFormula.unprimed,
+        SolvedForm.formulaArgs]
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => rfl
+  | .and a b | .or a b => by
+      simp only [NNFFormula.unprimed, SolvedForm.formulaArgs, List.all_append,
+        NNFFormula.unprimed_eq_formulaArgs a, NNFFormula.unprimed_eq_formulaArgs b]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [NNFFormula.unprimed, SolvedForm.formulaArgs, NNFFormula.unprimed_eq_formulaArgs b]
+
+theorem factArgs_unprimed {F : GFactPattern Sig} :
+    (SolvedForm.factArgs F).all GTermPattern.unprimed = F.unprimed := by
+  cases F <;> simp [SolvedForm.factArgs]
+
+theorem actionArgs_unprimed {A : GActionPattern Sig} :
+    (SolvedForm.actionArgs A).all GTermPattern.unprimed = A.unprimed := by
+  cases A <;> simp [SolvedForm.actionArgs]
+
+/-- **The patterns of a constraint the scope's check reads have no name with a prime** where the
+constraint has none (`SolvedForm.constraintArgs`): a node's are the patterns of its parameters. -/
+theorem constraintArgs_unprimed {c : Constraint Sig} (h : c.unprimed = true) :
+    ∀ p ∈ SolvedForm.constraintArgs c, p.unprimed = true := by
+  intro p hp
+  cases c with
+  | formula φ =>
+      have h' : (SolvedForm.formulaArgs φ).all GTermPattern.unprimed = true := by
+        rw [← NNFFormula.unprimed_eq_formulaArgs]; exact h
+      exact List.all_eq_true.mp h' p hp
+  | frPremise n _ =>
+      simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
+      subst hp; exact h
+  | factInState F _ | premiseAt F _ | conclusionAt F _ =>
+      have h' : (SolvedForm.factArgs F).all GTermPattern.unprimed = true := by
+        rw [factArgs_unprimed]; exact h
+      exact List.all_eq_true.mp h' p hp
+  | termCondition cond =>
+      cases cond <;>
+        (simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp; subst hp; exact h)
+  | node _ n =>
+      simp only [SolvedForm.constraintArgs, List.mem_map] at hp
+      obtain ⟨m, -, rfl⟩ := hp
+      exact Node.σ_unprimed h m
+  | irreducible q | irreducibleAC q =>
+      simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
+      subst hp; exact h
+  | ruleAt _ _ | edge _ _ _ _ | chain _ _ _ _ => simp [SolvedForm.constraintArgs] at hp
+
+/-- **A context whose names have no prime passes the scope's check** (`Ctx.unprimedNamesB`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.NamesUnprimed.unprimedNamesB {X : Ctx Sig}
+    (h : NamesUnprimed X) : X.unprimedNamesB = true := by
+  unfold Ctx.unprimedNamesB
+  refine List.all_eq_true.mpr fun p hp => ?_
+  obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
+  exact constraintArgs_unprimed (h c hc) p hp
+
+/-- **A context of formulas only that passes the scope's check has no name with a prime**, as
+the scope asks of a seed (`Ctx.formulasOnlyB`, `Ctx.unprimedNamesB`). -/
+theorem namesUnprimed_of_unprimedNamesB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
+    (hn : X.unprimedNamesB = true) : NamesUnprimed X := by
+  intro c hc
+  have hcf := List.all_eq_true.mp hf c hc
+  unfold Ctx.unprimedNamesB at hn
+  cases c with
+  | formula φ =>
+      show φ.unprimed = true
+      rw [NNFFormula.unprimed_eq_formulaArgs]
+      exact List.all_eq_true.mpr fun p hp =>
+        List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨_, hc, hp⟩)
+  | _ => simp [Constraint.isFormula] at hcf
+
+/-- **No public name of a rule of the registry has a prime** (`RulesUnprimed`), where the scope's
+check finds none in its facts and actions (`GRuleRegistry.unprimedNamesB`) and its side
+conditions are sort conditions on variables (`GRuleRegistry.sidesOnVariablesB`). -/
+theorem rulesUnprimed_of_unprimedNamesB {registry : GRuleRegistry Sig}
+    (hn : registry.unprimedNamesB = true) (hs : registry.sidesOnVariablesB = true) :
+    RulesUnprimed registry := by
+  intro lr hlr
+  unfold GRuleRegistry.unprimedNamesB at hn
+  have hargs : ∀ p ∈ SolvedForm.ruleArgs lr, p.unprimed = true := fun p hp =>
+    List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨lr, hlr, hp⟩)
+  simp only [SolvedForm.ruleArgs, List.mem_append, List.mem_flatMap] at hargs
+  refine ruleUnprimed_iff.mpr ⟨fun F hF => ?_, fun A hA => ?_, fun F hF => ?_, fun c hc => ?_⟩
+  · rw [← factArgs_unprimed]
+    exact List.all_eq_true.mpr fun p hp => hargs p (.inl (.inl ⟨F, hF, hp⟩))
+  · rw [← actionArgs_unprimed]
+    exact List.all_eq_true.mpr fun p hp => hargs p (.inl (.inr ⟨A, hA, hp⟩))
+  · rw [← factArgs_unprimed]
+    exact List.all_eq_true.mpr fun p hp => hargs p (.inr ⟨F, hF, hp⟩)
+  · have := onVariable_of_mem hs hlr c hc
+    cases c with
+    | isFresh t | isConst t =>
+        cases t with
+        | metaVar _ => rfl
+        | concrete _ | func _ _ => simp [GTermCondition.onVariable] at this
+
+/-! ## The contexts the checker reaches -/
+
+/-- **No context the checker reaches from a seed whose names have no prime has one**
+(`NamesUnprimed`): no public name of its nodes' instances, facts, actions, equations, sort
+conditions and formulas, and none of the rules of its nodes.  On a registry whose rules have none
+(`RulesUnprimed`), over a carrier without a table of variants and without a group, with sources
+that keep a context's names without a prime (`PrimeFreeSources`) and a source table whose leaves
+have none (`TableNamesUnprimed`).  Every reduction `Reached` follows has data without such a name
+(`Reduction.dataUnprimed`), and each of its cases has none
+(`checkReductionFromR_namesUnprimed`). -/
+theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hreg : RulesUnprimed registry) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) (hsrc : PrimeFreeSources refs)
+    (ht : TableNamesUnprimed D.table) (hseed : NamesUnprimed ctx₀)
+    (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx := by
+  induction h with
+  | seed => exact hseed
+  | step _ _ hn _ hcs hc ih =>
+      exact checkReductionFromR_namesUnprimed registry hreg hv hg refs hsrc D ht ih hn hcs _ hc
 
 end Tamalean.Core.Refutation.Search
