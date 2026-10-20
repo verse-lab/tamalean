@@ -1602,7 +1602,6 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
-    (hadjacent : ∀ e ∈ adjEdges (readCtx l.ctx), ∀ k, ¬ (rz.iv e.1 < k ∧ k < rz.iv e.2))
     (hmatch : ∀ ψ g, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       guardedOf ψ = some g → ∀ v w', GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv
         rz.iv v w' → MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w') :
@@ -1616,9 +1615,9 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   have hguard := hB.1.invariant.guardedUniversals
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.evalT_formulas hform hlay hclash hopen hu htimed hnames hnx halone hlem hadjacent
+  exact h.evalT_formulas hform hlay hclash hopen hu htimed hnames hnx halone hlem h.adjacent
     fun ψ hψ hl hun ha ih =>
-      h.evalT_universal hform htimed hguard hlem hadjacent hmatch hψ hl hun ha ih
+      h.evalT_universal hform htimed hguard hlem h.adjacent hmatch hψ hl hun ha ih
 
 /-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
 each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
@@ -1751,12 +1750,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     ∀ ψ g, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       guardedOf ψ = some g → ∀ v w', GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv
         rz.iv v w' → MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w'
-  /-- TODO (completeness gap): **the leaf's statements that no step lies between two slots hold
-  on the built trace** (`Constraint.adjacent`, which `kuFact` adds): no time point of the trace
-  lies strictly between those of the two slots.  No guard decides them; the construction must
-  place no step between the two time points. -/
-  adjacentHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ e ∈ adjEdges (readCtx l.ctx), ∀ k, ¬ (rz.iv e.1 < k ∧ k < rz.iv e.2)
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
   ended nor unfolded** under the realization: a path of deconstruction steps from the chain's
   start to its end (`pathB`).  The others hold where the edges do (proved): a chain that has
@@ -2185,7 +2178,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     | formula ψ =>
         exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
           (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
-          (cons.adjacentHold l w rz hB) (cons.guardsMatched l w rz hB hfaith hlem) ψ
+          (cons.guardsMatched l w rz hB hfaith hlem) ψ
           (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>

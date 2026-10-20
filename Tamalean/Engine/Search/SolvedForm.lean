@@ -650,6 +650,9 @@ structure Group (Sig : GProtocolSignature) where
   with `#a` or `#b` in it), each by its least slot: the class itself, where the context separates
   two of its slots. -/
   apart : List Nat := []
+  /-- The classes the context says no step lies after until the class (a statement
+  `Constraint.adjacent` between `#a` and `#b` with `#b` in it), each by its least slot. -/
+  adjAfter : List Nat := []
 
 /-- **The instance of the step `lr` at `slot`**: the one the certificate records, the node's
 (`Certificate.withNodes`). -/
@@ -738,6 +741,11 @@ def Group.of (T : GTheory Sig) (ctx : Ctx Sig) (cls : List (Nat × Nat))
       | .formula (.atom false (.tEq a b)) =>
           if classRep cls a.val == r then some (classRep cls b.val)
           else if classRep cls b.val == r then some (classRep cls a.val) else none
+      | _ => none
+    adjAfter := ctx.filterMap fun c => match c with
+      | .formula φ => match adjacentSlots? φ with
+        | some (a, b) => if classRep cls b.val == r then some (classRep cls a.val) else none
+        | none => none
       | _ => none }
 
 /-- **The classes of a leaf, instantiated** by `tv`, in the order of their least slots.  A step
@@ -1041,6 +1049,17 @@ def apartB (gs : List (Group Sig)) (points : List (Nat × Nat)) (r k : Nat) : Bo
   gs.all (fun g => g.rep != r || !g.apart.contains r &&
       g.apart.all fun a => points.all fun p => p.1 != a || p.2 != k) &&
     points.all fun q => gs.all fun g => g.rep != q.1 || !g.apart.contains r || q.2 != k
+
+/-- **The time point `k` of the class `r` leaves no step between two slots the context says are
+adjacent** (`Constraint.adjacent`), with the time points `points` of the classes `gs`: every other
+class the context says no step lies after until `r` has its time point already, at most one
+before `k`, and every class whose time point is recorded and that the context says no step lies
+after `r` until has it at most one after `k`. -/
+def adjacentB (gs : List (Group Sig)) (points : List (Nat × Nat)) (r k : Nat) : Bool :=
+  gs.all (fun g => g.rep != r || g.adjAfter.all fun a => a == r ||
+      points.any (·.1 == a) && points.all fun p => p.1 != a || decide (k ≤ p.2 + 1)) &&
+    points.all fun q => gs.all fun g =>
+      g.rep != q.1 || q.1 == r || !g.adjAfter.contains r || decide (q.2 ≤ k + 1)
 
 /-! ## The invariant of the assembly
 
@@ -1447,6 +1466,14 @@ structure Built.Sound (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   /-- Two classes the context separates by a negated time equality have two time points
   (`Group.apart`). -/
   apart : ∀ p ∈ s.points, ∀ q ∈ s.points, ∀ g ∈ gs, g.rep = q.1 → p.1 ∈ g.apart → p.2 ≠ q.2
+  /-- No step lies between the time points of two classes the context says are adjacent
+  (`Group.adjAfter`): the later is at most one after the earlier. -/
+  adjacent : ∀ p ∈ s.points, ∀ q ∈ s.points, ∀ g ∈ gs, g.rep = q.1 → p.1 ∈ g.adjAfter →
+    p.1 ≠ q.1 → q.2 ≤ p.2 + 1
+  /-- A class has a time point only where every other class the context says no step lies after
+  until it has one (`Group.adjAfter`). -/
+  adjacentPlaced : ∀ q ∈ s.points, ∀ g ∈ gs, g.rep = q.1 → ∀ a ∈ g.adjAfter, a ≠ q.1 →
+    ∃ p ∈ s.points, p.1 = a
 
 /-- The empty trace keeps the invariant. -/
 theorem Built.Sound.empty {gs : List (Group Sig)} : ({} : Built Sig).Sound registry D gs where
@@ -1462,6 +1489,8 @@ theorem Built.Sound.empty {gs : List (Group Sig)} : ({} : Built Sig).Sound regis
   placed := by simp
   ordered := by simp
   apart := by simp
+  adjacent := by simp
+  adjacentPlaced := by simp
 
 /-- **A step the criteria keep, which fires in the state and generates no fresh name the trace
 has generated, keeps the invariant.** -/
@@ -1489,7 +1518,8 @@ theorem Built.Sound.push {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound r
   have hfresh : ∀ y ∈ ys, y.1 ∉ s.generated := fun y hy' hin => by
     simp only [regeneratesB, List.any_eq_false] at hg
     exact absurd hin (by simpa using hg _ (hy y hy').2)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hs.ordered, hs.apart⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hs.ordered, hs.apart, hs.adjacent,
+    hs.adjacentPlaced⟩
   · rw [hrev, views_append_single hr, hknown]
     intro a ha
     rcases List.mem_append.mp ha with ha | ha
@@ -1539,7 +1569,8 @@ theorem Built.Sound.push {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound r
 leaf separates apart keeps the invariant.** -/
 theorem Built.Sound.withPoint {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound registry D gs)
     {g : Group Sig} (hg : g ∈ gs) {k : Nat} (hp : g.placedB registry s.steps.reverse k = true)
-    (ho : orderedB gs s.points g.rep k = true) (ha : apartB gs s.points g.rep k = true) :
+    (ho : orderedB gs s.points g.rep k = true) (ha : apartB gs s.points g.rep k = true)
+    (hj : adjacentB gs s.points g.rep k = true) :
     { s with points := (g.rep, k) :: s.points }.Sound registry D gs := by
   unfold orderedB at ho
   simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
@@ -1549,12 +1580,17 @@ theorem Built.Sound.withPoint {gs : List (Group Sig)} {s : Built Sig} (hs : s.So
   simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
     Bool.not_eq_true'] at ha
   obtain ⟨hsep, hsep'⟩ := ha
+  unfold adjacentB at hj
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
+    Bool.not_eq_true', decide_eq_true_eq, beq_iff_eq, List.any_eq_true] at hj
+  obtain ⟨hadjB, hadjA⟩ := hj
   have hnot : ∀ {a : Nat} {l : List Nat}, l.contains a = false → a ∉ l := fun h hm => by
     rw [List.contains_iff_mem.mpr hm] at h
     cases h
   refine ⟨hs.known, hs.stepLocal, hs.betweenSteps, hs.replays, hs.generated, hs.freshUnique,
     hs.rules, hs.concluded, hs.logged, fun p hq => ?_, fun p hp' q hq g' hg' hrep hmem => ?_,
-    fun p hp' q hq g' hg' hrep hmem => ?_⟩
+    fun p hp' q hq g' hg' hrep hmem => ?_, fun p hp' q hq g' hg' hrep hmem hne => ?_,
+    fun q hq g' hg' hrep a ha hne => ?_⟩
   · rcases List.mem_cons.mp hq with rfl | hq
     · exact ⟨g, hg, rfl, hp⟩
     · exact hs.placed p hq
@@ -1597,6 +1633,35 @@ theorem Built.Sound.withPoint {gs : List (Group Sig)} {s : Built Sig} (hs : s.So
         · exact absurd rfl h
         · exact h
     · exact hs.apart p hp' q hq g' hg' hrep hmem
+  · simp only at hp' hq
+    rcases List.mem_cons.mp hp' with hpe | hp' <;> rcases List.mem_cons.mp hq with hqe | hq
+    · subst hpe hqe
+      exact absurd rfl hne
+    · subst hpe
+      rcases hadjA q hq g' hg' with ((h | h) | h) | h
+      · exact absurd hrep h
+      · exact absurd h hne.symm
+      · exact absurd hmem (by simpa using h)
+      · exact h
+    · subst hqe
+      rcases hadjB g' hg' with h | h
+      · exact absurd hrep h
+      · rcases h p.1 hmem with h | ⟨-, h⟩
+        · exact absurd h hne
+        · rcases h p hp' with h | h
+          · exact absurd rfl h
+          · exact h
+    · exact hs.adjacent p hp' q hq g' hg' hrep hmem hne
+  · simp only at hq ⊢
+    rcases List.mem_cons.mp hq with hqe | hq
+    · subst hqe
+      rcases hadjB g' hg' with h | h
+      · exact absurd hrep h
+      · rcases h a ha with h | ⟨⟨p, hp, hpa⟩, -⟩
+        · exact absurd h hne
+        · exact ⟨p, List.mem_cons_of_mem _ hp, hpa⟩
+    · obtain ⟨p, hp, hpa⟩ := hs.adjacentPlaced q hq g' hg' hrep a ha hne
+      exact ⟨p, List.mem_cons_of_mem _ hp, hpa⟩
 
 end Invariant
 
@@ -1816,8 +1881,10 @@ def setPoint (env : Env Sig) (g : Group Sig) (point : Option Nat) : BuildM env U
           if hp : g'.placedB env.registry s.steps.reverse k then
             if ho : orderedB env.groups s.points g'.rep k then
               if ha : apartB env.groups s.points g'.rep k then
-                ⟨{ s with points := (g'.rep, k) :: s.points },
-                  hs.withPoint (List.mem_of_find?_eq_some hf) hp ho ha⟩
+                if hj : adjacentB env.groups s.points g'.rep k then
+                  ⟨{ s with points := (g'.rep, k) :: s.points },
+                    hs.withPoint (List.mem_of_find?_eq_some hf) hp ho ha hj⟩
+                else ⟨s, hs⟩
               else ⟨s, hs⟩
             else ⟨s, hs⟩
           else ⟨s, hs⟩

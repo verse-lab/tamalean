@@ -336,6 +336,74 @@ theorem SolvedBuilt.ne_of_notTEq (h : SolvedBuilt registry D X cert gs s) {i j :
   · simp [hij]
   · simp [hij]
 
+/-- **A statement of a solved leaf that no step lies between two slots holds on the built
+trace** (`Constraint.adjacent`): no time point lies strictly between theirs.  The class of the
+second slot records the class of the first (`Group.adjAfter`), and the construction records a
+time point for it only where the first has one, at most one before it (`Built.Sound.adjacent`,
+`Built.Sound.adjacentPlaced`); a slot without a time point has the time point `0`, after which
+nothing lies before. -/
+theorem SolvedBuilt.adjacent (h : SolvedBuilt registry D X cert gs s) :
+    ∀ e ∈ adjEdges (readCtx X), ∀ k, ¬ ((leafRealization registry X s).iv e.1 < k ∧
+      k < (leafRealization registry X s).iv e.2) := by
+  intro e he k hk
+  obtain ⟨c, hc, hce⟩ := List.mem_filterMap.mp he
+  -- the statement is a formula of the leaf, with its two slots
+  have hshape : ∃ φ, c = .formula φ ∧ adjacentSlots? φ = some e := by
+    split at hce
+    · rename_i k₀ a k' k'' b
+      split_ifs at hce with hg
+      cases hce
+      exact ⟨_, rfl, by simp [adjacentSlots?, hg]⟩
+    · cases hce
+  obtain ⟨φ, rfl, hφ⟩ := hshape
+  obtain ⟨a, b⟩ := e
+  have hX : Constraint.formula φ ∈ X := by
+    rcases formula_of_mem_readCtx hc with hX | ⟨i, j, rfl⟩
+    · exact hX
+    · simp [adjacentSlots?] at hφ
+  have hslots : a ∈ X.flatMap Constraint.timeMetas ∧ b ∈ X.flatMap Constraint.timeMetas := by
+    unfold adjacentSlots? at hφ
+    split at hφ
+    · rename_i k₀ a' k' k'' b'
+      split_ifs at hφ
+      cases hφ
+      exact ⟨List.mem_flatMap.mpr ⟨_, hX, by simp [Constraint.timeMetas, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]⟩,
+        List.mem_flatMap.mpr ⟨_, hX, by simp [Constraint.timeMetas, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]⟩⟩
+    · cases hφ
+  simp only at hk
+  rw [Built.realization_iv_eq s X _ hslots.1, Built.realization_iv_eq s X _ hslots.2] at hk
+  cases hfb : s.points.find? (·.1 == classRep (slotClasses X) b.val) with
+  | none => rw [hfb] at hk; simp at hk
+  | some q =>
+      have hq := List.mem_of_find?_eq_some hfb
+      have hq1 : q.1 = classRep (slotClasses X) b.val := by simpa using List.find?_some hfb
+      by_cases hab : classRep (slotClasses X) a.val = classRep (slotClasses X) b.val
+      · rw [hab] at hk; omega
+      obtain ⟨g, hg, hrep, -⟩ := h.sound.placed q hq
+      obtain ⟨nodes, -, rfl⟩ := groups_eq h.groups
+      obtain ⟨r, -, rfl⟩ := List.mem_map.mp hg
+      have hmem : classRep (slotClasses X) a.val ∈
+          (Group.of registry.theory (readCtx X) (slotClasses (readCtx X))
+            (valuation registry (readCtx X)) nodes r).adjAfter := by
+        simp only [Group.of] at hrep ⊢
+        refine List.mem_filterMap.mpr ⟨_, hc, ?_⟩
+        simp only [hφ, slotClasses_readCtx]
+        rw [ite_eq_left (by rw [hrep, hq1]; simp)]
+      obtain ⟨p, hp, hpa⟩ := h.sound.adjacentPlaced q hq _ hg hrep _ hmem
+        (by rw [hq1]; exact hab)
+      cases hfa : s.points.find? (·.1 == classRep (slotClasses X) a.val) with
+      | none => exact absurd (List.find?_eq_none.mp hfa p hp) (by simp [hpa])
+      | some p' =>
+          have hp' := List.mem_of_find?_eq_some hfa
+          have hp'1 : p'.1 = classRep (slotClasses X) a.val := by simpa using List.find?_some hfa
+          have := h.sound.adjacent p' hp' q hq _ hg hrep (by rw [hp'1]; exact hmem)
+            (by rw [hp'1, hq1]; exact hab)
+          rw [hfa, hfb] at hk
+          simp only [Option.map_some, Option.getD_some] at hk
+          omega
+
 /-- **A time equality of a solved leaf holds on the built trace**: its two slots are one class
 (`classRep_eq_of_tEq`), whose slots the realization gives one time point. -/
 theorem SolvedBuilt.eq_of_tEq {i j : TimeMetaId}
