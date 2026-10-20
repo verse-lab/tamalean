@@ -33,8 +33,9 @@ are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
 (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), and a model's registry has the
 attacker's rules the checker and the source cases build nodes of
-(`GRuleRegistry.attackerRulesB`) and side conditions on variables only
-(`GRuleRegistry.sidesOnVariablesB`).
+(`GRuleRegistry.attackerRulesB`), side conditions on variables only
+(`GRuleRegistry.sidesOnVariablesB`), and no rule that logs a `KU` or a `K` together with another
+action (`GRuleRegistry.attackerActionsAloneB`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -235,6 +236,17 @@ Tamarin has: so the names the construction gives the public variables a leaf lea
 (`SolvedForm.publicName`) are none the rules mention. -/
 def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.unprimed
+
+/-- **Every rule of the registry that logs a `KU` or a `K` logs no other action**, as Tamarin's
+reserved names make it: no protocol rule may log `K` or `KU`
+(`GProtocolRule.actionsProtocolOnly`), and each of the attacker's rules logs one action.  So a
+step at a class of a solved leaf without a node, whose action the leaf observes as a `KU` or a
+`K`, logs that action alone. -/
+def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRegistry Sig) :
+    Bool :=
+  registry.rules.all fun lr => lr.rule.actions.all fun ap => match ap with
+    | .KU _ | .K _ => lr.rule.actions.length == 1
+    | _ => true
 
 /-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/
 def _root_.Tamalean.Core.GTermCondition.onVariable :

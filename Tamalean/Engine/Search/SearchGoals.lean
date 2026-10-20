@@ -785,7 +785,8 @@ ones (pairing, fresh names, the merges, deconstruction before construction); a l
 a step loosely, applies a destructor (a lemma's `fst(x)`, say), has a universal guarded by
 `KU` or without a guard, or an existential without a guard the witness evaluator reads; a public
 name of the leaf or of the rules with a prime, which no quoted name of Tamarin has and every name
-the construction gives an open public variable has; a source case without a derivation.  Each is
+the construction gives an open public variable has; a rule that logs a `KU` or a `K` together with
+another action; a source case without a derivation.  Each is
 a condition the scope asks of the model or of the seed that the leaf shows to fail.  Inside the
 scope a solved leaf is meant to have a non-redundant trace, and a leaf that is neither solved nor
 closed a move; outside it the check runs as it is, and a condition it does not test, which the
@@ -801,6 +802,8 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     if registry.attackerRulesB && registry.inOnlyFromSendB && registry.frFromFreshB &&
         registry.kuConcludedB then []
     else ["the model's attacker rules are not those the checker builds steps of"]
+  let alone := if registry.attackerActionsAloneB then []
+    else ["a rule of the model logs a `KU` or a `K` together with another action"]
   let criteria :=
     if D.kuUnique && D.kdUnique && D.kdBeforeKu && D.freshNames && !D.transparent.isEmpty then []
     else if !D.kuUnique && !D.kdUnique && !D.kdBeforeKu && !D.freshNames
@@ -818,7 +821,8 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let leaf := match unsolved with
     | some (.goal (.attacker (.inexact ..))) => ["a source case records no derivation"]
     | _ => []
-  steps ++ terms ++ guards ++ exGuards ++ names ++ leaf ++ builtin ++ rules ++ attacker ++ criteria
+  steps ++ terms ++ guards ++ exGuards ++ names ++ leaf ++ builtin ++ rules ++ attacker ++ alone ++
+    criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/
 def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)

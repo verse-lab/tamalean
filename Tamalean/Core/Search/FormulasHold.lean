@@ -17,8 +17,12 @@ tests first, and what the construction's state carries, except for the formulas 
   (`SolvedBuilt.holdsB_action`, `SolvedBuilt.evalT_equation`).  A time equality `#i = #j` holds:
   the two slots are one class (`classRep_eq_of_tEq`), and the realization gives every slot of a
   class the class's time point, or none (`Built.realization_iv_eq_of_classRep`).  An ordering
-  `#i < #j` holds where both slots have time points: the construction records a time point only
-  where it keeps the orderings with the time points recorded before (`SolvedBuilt.lt_of_tLt`).
+  `#i < #j`, the leaf's or one an edge or a chain of it adds, holds: the construction gives both
+  slots time points (`needsTimePoint`), and records a time point only where it keeps the
+  orderings with the time points recorded before (`SolvedBuilt.lt_of_tLt`).  A negated time
+  equality `¬(#i = #j)` holds: the construction gives both slots time points, and records a time
+  point only where no class the leaf separates from its class by a negated time equality has it
+  (`SolvedBuilt.ne_of_notTEq`).
   A negated ordering `¬(#i < #j)` holds where the orderings, equalities and adjacencies of the
   leaf do: the check's condition on the layout puts the two slots in one class or orders them
   (`before`), and the closer `orderClash` refutes the order the atom negates
@@ -33,9 +37,9 @@ tests first, and what the construction's state carries, except for the formulas 
   class's step, whose actions the leaf observes: one of the negated action's value would be equal
   to it as an open action, which the closer `openContra` refutes (`SolvedBuilt.evalT_notAction`).
   A negated action at a class without a node holds where those names are faithful and every
-  rule that logs a `KU` or a `K` logs nothing else (`attackerActionsAloneB`), as the attacker's
-  rules do: the check finds a `KU` or a `K` observed at the class, which the step at its time
-  point logs, and logs alone (`SolvedBuilt.evalT_notAction_stepless`).
+  rule that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), as
+  the attacker's rules do: the check finds a `KU` or a `K` observed at the class, which the step
+  at its time point logs, and logs alone (`SolvedBuilt.evalT_notAction_stepless`).
 * **Connectives.**  `⊤` holds, and the leaf has no `⊥` that is not a seeded lemma: the check
   reads it as not opened.  A conjunction, a disjunction and an existential hold where their parts
   and the instance the leaf has do: the check finds the parts, or an instance, in the leaf
@@ -43,15 +47,15 @@ tests first, and what the construction's state carries, except for the formulas 
   the instance's slot or value (`NNFFormula.evalT_subst`), with the value's sort from the sort
   conditions the opening adds.
 
-**What is left**: the seeded lemmas, which the check exempts; the universals, which the check
-finds saturated; and the kinds `FormulaLeft` lists: the negated time equalities, the negated
-actions at a class without a node where a rule logs a `KU` or a `K` together with another action,
-an ordering one slot of which has no time point, and an existential the leaf opens only at
-instances that capture a variable.  The statement asks that no name of the leaf and none of the
-rules has a prime (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`): every context the
-checker reaches from a seed of the scope has none (`Search.Reached.namesUnprimed`).  It takes the
-three as hypotheses (`SolvedBuilt.evalT_formulas`), which
-`Tamalean/Core/Search/Completeness.lean` states as gaps of the construction.
+**What is left**: the seeded lemmas, which the check exempts, and the universals, which the check
+finds saturated.  The statement takes the two as hypotheses (`SolvedBuilt.evalT_formulas`):
+`Tamalean/Core/Search/Completeness.lean` states the first as a precondition of its statements,
+and the second as a gap of the construction.  The statement also asks that every slot of the
+leaf that needs a time point have one (`needsTimePoint`: the construction fails where it gives
+one none); that no name of the leaf and none of the rules has a prime (`Ctx.unprimedNamesB`,
+`GRuleRegistry.unprimedNamesB`): every context the checker reaches from a seed of the scope has
+none (`Search.Reached.namesUnprimed`); and that every rule that logs a `KU` or a `K` logs nothing
+else (`GRuleRegistry.attackerActionsAloneB`), which the scope asks of a model.
 -/
 
 namespace Tamalean.Core
@@ -305,6 +309,32 @@ theorem SolvedBuilt.lt_of_tLt (h : SolvedBuilt registry D X cert gs s) {i j : Ti
     exact List.mem_map_of_mem (List.mem_flatMap.mpr ⟨_, hc, by simp [constraintSlots]⟩)
   refine h.sound.ordered _ hs _ ht _ (List.mem_map_of_mem hr) rfl ?_
   exact List.mem_filterMap.mpr ⟨_, hc, by simp⟩
+
+/-- **A negated time equality of a solved leaf holds on the built trace where both slots have
+time points**: the class of the second slot records the class of the first as separated from it
+(`Group.apart`), and the construction records a time point only where no class so separated has
+it (`Built.Sound.apart`).  Where the two slots are one class, that class records itself, and gets
+no time point. -/
+theorem SolvedBuilt.ne_of_notTEq (h : SolvedBuilt registry D X cert gs s) {i j : TimeMetaId}
+    (hc : Constraint.formula (.atom false (.tEq i j)) ∈ readCtx X)
+    (hi : i ∈ (leafRealization registry X s).times.map Prod.fst)
+    (hj : j ∈ (leafRealization registry X s).times.map Prod.fst) :
+    (leafRealization registry X s).iv i ≠ (leafRealization registry X s).iv j := by
+  have hs := Built.realization_iv s X _ hi
+  have ht := Built.realization_iv s X _ hj
+  rw [← slotClasses_readCtx] at hs ht
+  obtain ⟨nodes, -, rfl⟩ := groups_eq h.groups
+  have hr : classRep (slotClasses (readCtx X)) j.val ∈
+      classReps (readCtx X) (slotClasses (readCtx X)) := by
+    unfold classReps
+    rw [List.mem_mergeSort, List.mem_eraseDups]
+    exact List.mem_map_of_mem (List.mem_flatMap.mpr ⟨_, hc, by simp [constraintSlots]⟩)
+  refine h.sound.apart _ hs _ ht _ (List.mem_map_of_mem hr) rfl ?_
+  refine List.mem_filterMap.mpr ⟨_, hc, ?_⟩
+  by_cases hij : classRep (slotClasses (readCtx X)) i.val =
+      classRep (slotClasses (readCtx X)) j.val
+  · simp [hij]
+  · simp [hij]
 
 /-- **A time equality of a solved leaf holds on the built trace**: its two slots are one class
 (`classRep_eq_of_tEq`), whose slots the realization gives one time point. -/
@@ -1344,18 +1374,10 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry D X cert gs s)
     rw [hPB]
   exact h.evalT_ne_of_notAction hfaith hopen hX hB hrep hBA
 
-/-- **Every rule of the registry that logs a `KU` or a `K` logs nothing else**, as the
-attacker's rules do; a protocol rule logs no built-in action
-(`GProtocolRule.actionsProtocolOnly`), so only a rule of the attacker's role can fail it. -/
-def attackerActionsAloneB (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all fun lr => lr.rule.actions.all fun ap => match ap with
-    | .KU _ | .K _ => lr.rule.actions.length == 1
-    | _ => true
-
 /-- **A step that logs a `KU` or a `K` logs that action alone**, where every rule of the registry
-that logs one logs nothing else (`attackerActionsAloneB`). -/
+that logs one logs nothing else (`GRuleRegistry.attackerActionsAloneB`). -/
 theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig}
-    (halone : attackerActionsAloneB registry = true) {w : List (StepD Sig)} {k : Nat}
+    (halone : registry.attackerActionsAloneB = true) {w : List (StepD Sig)} {k : Nat}
     {l : List (GAction Sig)} (hl : (labelsD registry w)[k]? = some l) {a : GAction Sig}
     (ha : a ∈ l) (hka : (∃ t, a = .KU t) ∨ (∃ t, a = .K t)) : l = [a] := by
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hl)
@@ -1378,14 +1400,15 @@ theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig}
 
 /-- **A negated action of a solved leaf at a class without a node holds on the built trace**,
 where the construction's names are faithful (`OpenNamesFaithful`) and every rule that logs a `KU`
-or a `K` logs nothing else (`attackerActionsAloneB`).  The check finds an action observed at the
+or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`).  The check finds an action
+observed at the
 class, which is a `KU` or a `K`, the class having no step; the step at the class's time point
 logs it (`SolvedBuilt.evalT_action`), and so logs nothing else.  An action of that step with the
 negated action's value would have the value of the observed one, which the closer `openContra`
 refutes (`SolvedBuilt.evalT_ne_of_notAction`). -/
 theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry D X cert gs s)
     (hfaith : OpenNamesFaithful registry (readCtx X))
-    (halone : attackerActionsAloneB registry = true)
+    (halone : registry.attackerActionsAloneB = true)
     (hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst)
     (hopen : openContra registry (readCtx X) = false)
@@ -1481,34 +1504,6 @@ end Disequations
 
 /-! ## The formulas of a solved leaf -/
 
-/-- **The formulas of a solved leaf other than its universals whose truth on the built trace
-this file does not prove**, the leaf being `X` over the registry `registry` and the slots with a
-time point `placed`: a negated time equality; a negated action at a class without a node where a
-rule of the registry logs a `KU` or a `K` together with another action
-(`attackerActionsAloneB`); an ordering one slot of which has no time point; an existential of a
-time point over a body that is not a conjunction of atoms, at every slot at which the leaf has
-its instance a renaming that captures a variable; and an existential of a message, at every
-metavariable at which the leaf has its instance and the sort conditions of its sort a
-substitution that captures one.  No name of the leaf and none of the rules has a prime, so the
-construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and the disequations
-and the negated actions at a class with a node hold (`SolvedBuilt.evalT_formulas`). -/
-def FormulaLeft (registry : GRuleRegistry Sig) (X : Ctx Sig) (placed : List TimeMetaId) :
-    NNFFormula Sig → Prop
-  | .atom false (.tEq _ _) => True
-  | .atom false (.action _ u) =>
-      attackerActionsAloneB registry = false ∧ ¬ ∃ t m, Constraint.node t m ∈ X ∧
-        classRep (slotClasses X) t.val = classRep (slotClasses X) u.val
-  | .atom true (.tLt i j) => i ∉ placed ∨ j ∉ placed
-  | .exT bound body => conjSignedAtoms body = none ∧
-      ∀ p, Constraint.formula (body.subst (fun y => .metaVar y)
-          (fun j => if j = bound then p else j)) ∈ readCtx X →
-        body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j) = false
-  | .exM so x body => ∀ k : TermMetaId,
-      Constraint.formula (body.subst (openMsgSubst x k) id) ∈ readCtx X →
-      (sortConditions so k).all (readCtx X).contains = true →
-        body.captureFree (openMsgSubst x k) id = false
-  | _ => False
-
 section Formulas
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -1541,23 +1536,24 @@ theorem SolvedBuilt.sort_ok (h : SolvedBuilt registry D X cert gs s) {so : VarSo
       · cases this
 
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
-seeded lemmas the leaf has, its universals and the formulas left (`FormulaLeft`) do.  The leaf
-`X` passes the check's conditions on formulas and on the layout, the closers `orderClash` and
-`openContra` do not close it, its nodes' actions are observed at their slots (`ActionsUnified`),
-the construction gives a time point to every slot of its steps, facts and observed actions, and
-no name of the leaf and none of the registry's rules has a prime (`Ctx.unprimedNamesB`,
-`GRuleRegistry.unprimedNamesB`), so that the construction's names are faithful
-(`openNamesFaithful_of_unprimedNamesB`).
+seeded lemmas the leaf has and its universals do.  The leaf `X` passes the check's conditions on
+formulas and on the layout, the closers `orderClash` and `openContra` do not close it, its nodes'
+actions are observed at their slots (`ActionsUnified`), the construction gives a time point to
+every slot of its constraints that needs one (`needsTimePoint`: its steps, facts, observed
+actions, orderings, negated time equalities, edges and chains), and no name of the leaf and none
+of the registry's rules has a prime (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), so
+that the construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and every
+rule that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`).
 
 By induction on the nesting of the formula: an atom by its kind (`SolvedBuilt.evalT_action`,
 `SolvedBuilt.evalT_equation`, `SolvedBuilt.eq_of_tEq`, `SolvedBuilt.lt_of_tLt`,
-`not_lt_of_notBefore`, `SolvedBuilt.evalT_disequation`, `SolvedBuilt.evalT_notAction`,
-`SolvedBuilt.evalT_notAction_stepless`, the last three with the construction's names
-faithful), a negated ordering from the leaf's orderings, time equalities and
-adjacencies; a conjunction, a disjunction and an existential of a time point over a conjunction
-of atoms from the parts and the instance the check finds in the leaf (`openedIn`); another
-existential from an instance the leaf has at a capture-free substitution (`evalT_exT_of_instance`,
-`evalT_exM_of_instance`). -/
+`SolvedBuilt.ne_of_notTEq`, `not_lt_of_notBefore`, `SolvedBuilt.evalT_disequation`,
+`SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, the last three with the
+construction's names faithful), a negated ordering from the leaf's orderings, time equalities
+and adjacencies; a conjunction, a disjunction and an existential of a time point over a
+conjunction of atoms from the parts and the instance the check finds in the leaf (`openedIn`);
+another existential from an instance the leaf has at a capture-free substitution
+(`evalT_exT_of_instance`, `evalT_exM_of_instance`). -/
 theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
     {lemmas : List (NNFFormula Sig)} {next : Supply}
     (hform : formulaFailure registry lemmas (readCtx X) next = none)
@@ -1566,33 +1562,23 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
         before (readCtx X) j i = true ∨ before (readCtx X) i j = true)
     (hclash : orderClash (readCtx X) = false)
     (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified X)
-    (hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
+    (htimed : ∀ c ∈ X, needsTimePoint c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst)
     (hnames : registry.unprimedNamesB = true) (hnx : (readCtx X).unprimedNamesB = true)
+    (halone : registry.attackerActionsAloneB = true)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
     (huniv : ∀ ψ, Constraint.formula ψ ∈ readCtx X → lemmas.contains ψ = false →
       isUniversal ψ = true →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
-        (leafRealization registry X s).tv (leafRealization registry X s).iv)
-    (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx X → lemmas.contains ψ = false →
-      FormulaLeft registry X ((leafRealization registry X s).times.map Prod.fst) ψ →
-      ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv := by
-  -- a seeded lemma, or a formula left, holds
-  have hbase : ∀ ψ, Constraint.formula ψ ∈ readCtx X →
-      (lemmas.contains ψ = false →
-        FormulaLeft registry X ((leafRealization registry X s).times.map Prod.fst) ψ) →
-      ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
-        (leafRealization registry X s).tv (leafRealization registry X s).iv := by
-    intro ψ hψ hl
-    cases hc : lemmas.contains ψ
-    · exact hleft ψ hψ hc (hl hc)
-    · exact hlem ψ (List.contains_iff_mem.mp hc) hψ
+  have hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
+      t ∈ (leafRealization registry X s).times.map Prod.fst :=
+    fun c hc hk => htimed c hc (by simp [needsTimePoint, hk])
   -- a universal holds
   have hall : ∀ φ, Constraint.formula φ ∈ readCtx X → isUniversal φ = true →
       φ.evalT registry.theory (traceOfD registry s.steps.reverse)
@@ -1605,13 +1591,29 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
   have hlt : ∀ a b, Constraint.formula (.atom true (.tLt a b)) ∈ readCtx X →
       (leafRealization registry X s).iv a < (leafRealization registry X s).iv b := by
     intro a b hc
-    by_cases hp : a ∈ (leafRealization registry X s).times.map Prod.fst ∧
-        b ∈ (leafRealization registry X s).times.map Prod.fst
-    · exact h.lt_of_tLt hc hp.1 hp.2
-    · have := hbase _ hc fun _ => by
-        simp only [FormulaLeft]
-        exact (not_and_or.mp hp)
-      simpa [NNFFormula.evalT, FormulaAtom.evalT] using this
+    -- the ordering is the leaf's, or one an edge or a chain of it adds: its slots have time points
+    have hab : a ∈ (leafRealization registry X s).times.map Prod.fst ∧
+        b ∈ (leafRealization registry X s).times.map Prod.fst := by
+      rcases Ctx.mem_expand hc with hc' | ⟨s', n, -, hn⟩ | ⟨s', k, t, l, he, hce⟩
+      · have ht := htimed _ hc' rfl
+        exact ⟨ht a (by simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+          FormulaAtom.toTrace, TraceFormula.timeMetas]), ht b (by simp [Constraint.timeMetas,
+          NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+          TraceFormula.timeMetas])⟩
+      · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
+          List.mem_map, false_or] at hn
+        rcases hn with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+        · cases F <;> simp [Node.recordPremise] at hF
+        · cases hF
+      · simp only [Constraint.ltIdx, Constraint.formula.injEq, NNFFormula.atom.injEq,
+          FormulaAtom.tLt.injEq, true_and] at hce
+        obtain ⟨rfl, rfl⟩ := hce
+        rcases he with he | he
+        · have ht := htimed _ he rfl
+          exact ⟨ht _ (by simp [Constraint.timeMetas]), ht _ (by simp [Constraint.timeMetas])⟩
+        · have ht := htimed _ he rfl
+          exact ⟨ht _ (by simp [Constraint.timeMetas]), ht _ (by simp [Constraint.timeMetas])⟩
+    exact h.lt_of_tLt hc hab.1 hab.2
   have heq : ∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ readCtx X →
       (leafRealization registry X s).iv a = (leafRealization registry X s).iv b :=
     fun a b hc => SolvedBuilt.eq_of_tEq hc
@@ -1659,13 +1661,20 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
                       classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val
                   · obtain ⟨t', m, hm, hrep⟩ := hn
                     exact h.evalT_notAction hf hplaced hu hopen hψ hm hrep
-                  · cases halone : attackerActionsAloneB registry
-                    · exact hbase _ hψ fun _ => ⟨halone, hn⟩
-                    · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
-                        fun t' m hm hr => hn ⟨t', m, hm, hr⟩
+                  · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
+                      fun t' m hm hr => hn ⟨t', m, hm, hr⟩
               | mEq p q =>
                   exact h.evalT_disequation (openNamesFaithful_of_unprimedNamesB hnames hnx) hψ
-              | tEq i j => exact hbase _ hψ fun _ => trivial
+              | tEq i j =>
+                  -- a negated time equality is the leaf's: its slots have time points
+                  rcases formula_of_mem_readCtx hψ with hX | ⟨_, _, he⟩
+                  · have ht := htimed _ hX rfl
+                    exact h.ne_of_notTEq hψ
+                      (ht i (by simp [Constraint.timeMetas, NNFFormula.timeMetas,
+                        NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]))
+                      (ht j (by simp [Constraint.timeMetas, NNFFormula.timeMetas,
+                        NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]))
+                  · cases he
               | tLt i j =>
                   have hrep : classRep (slotClasses (readCtx X)) i.val =
                       classRep (slotClasses (readCtx X)) j.val →
@@ -1711,31 +1720,19 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
               exact evalT_atom_of_renameSlot (ih _ (by simp [NNFFormula.nesting]; omega)
                 (hp sa hsa))
           | none =>
-              by_cases hinst : ∃ p, Constraint.formula (body.subst (fun y => .metaVar y)
-                  (fun j => if j = bound then p else j)) ∈ readCtx X ∧
-                  body.captureFree (fun y => .metaVar y)
-                    (fun j => if j = bound then p else j) = true
-              · obtain ⟨p, hp, hcf⟩ := hinst
-                exact evalT_exT_of_instance hcf
-                  (ih _ (by rw [NNFFormula.nesting_subst]; omega) hp)
-              · refine hbase _ hψ fun _ => ⟨hca, fun p hp => ?_⟩
-                cases hcf : body.captureFree (fun y => .metaVar y)
-                    (fun j => if j = bound then p else j)
-                · rfl
-                · exact absurd ⟨p, hp, hcf⟩ hinst
+              -- the check finds an instance at a capture-free renaming
+              simp only [openedIn, hca, List.any_eq_true, Bool.and_eq_true,
+                List.contains_iff_mem] at hop
+              obtain ⟨p, -, hp, hcf⟩ := hop
+              exact evalT_exT_of_instance hcf (ih _ (by rw [NNFFormula.nesting_subst]; omega) hp)
       | exM so x body =>
           simp only [NNFFormula.nesting] at hn
-          by_cases hinst : ∃ k : TermMetaId,
-              Constraint.formula (body.subst (openMsgSubst x k) id) ∈ readCtx X ∧
-              (sortConditions so k).all (readCtx X).contains = true ∧
-              body.captureFree (openMsgSubst x k) id = true
-          · obtain ⟨k, hk, hsort, hcf⟩ := hinst
-            exact evalT_exM_of_instance hcf (h.sort_ok hsort)
-              (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
-          · refine hbase _ hψ fun _ => fun k hk hsort => ?_
-            cases hcf : body.captureFree (openMsgSubst x k) id
-            · rfl
-            · exact absurd ⟨k, hk, hsort, hcf⟩ hinst
+          -- the check finds an instance at a capture-free substitution, with its sort conditions
+          simp only [openedIn, List.any_eq_true, List.mem_range, Bool.and_eq_true,
+            List.contains_iff_mem] at hop
+          obtain ⟨k, -, ⟨hk, hsort⟩, hcf⟩ := hop
+          exact evalT_exM_of_instance hcf (h.sort_ok hsort)
+            (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
 
 end Formulas
 

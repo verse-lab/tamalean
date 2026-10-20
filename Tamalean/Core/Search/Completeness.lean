@@ -144,7 +144,8 @@ structure and that each is marked, and `LIMITATIONS.md` lists them.
 **What is proved here.**  That the construction runs on a solved leaf
 (`SolvedForm.built_of_leafFailure`): the last condition of the check runs it on the leaf, and
 asks it to place every class (`SolvedForm.constructPlaced`), so every slot of a solved leaf's
-steps, facts and observed actions has a time point (`BuiltFromSolved.placed`).  That it does so
+steps, facts, observed actions, orderings, negated time equalities, edges and chains has a time
+point (`BuiltFromSolved.timed`, `SolvedForm.needsTimePoint`).  That it does so
 wherever some order of the classes gives every class a time point
 (`SolvedForm.constructPlaced_of_placedInOrder`, in `LayoutSound.lean`): the layout backtracks
 over the orders, so a leaf fails the check at the assembly only where every order leaves a class
@@ -161,14 +162,15 @@ the state, and an edge goes forward between two facts that are one (`BuiltFromSo
 `RealizationSound.lean`): the construction records a time point only where it places the slot's
 class, at the class's own step or, without one, at a step that logs the class's actions and
 concludes what it records, where the state has the facts the class places there
-(`SolvedForm.Group.placedB`), and keeps the context's orderings with the time points recorded
-before (`SolvedForm.orderedB`), both carried by its state; it reads a solved leaf as the check does
-(`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on equations and
-sorts, classes and instances, the steps' instances and observed actions relate the leaf's
-patterns to that step's values.  That the layout's depth-first order of a leaf's orderings lays
-out the class of each ordering's earlier slot before its later one's on a leaf the search reaches
-and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of orderings, which
-`cyclicOrder` would close, and without one the order follows every ordering
+(`SolvedForm.Group.placedB`), keeps the context's orderings with the time points recorded
+before (`SolvedForm.orderedB`), and is none of a class the context separates from the slot's by a
+negated time equality (`SolvedForm.apartB`), all carried by its state; it reads a solved leaf as
+the check does (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on
+equations and sorts, classes and instances, the steps' instances and observed actions relate the
+leaf's patterns to that step's values.  That the layout's depth-first order of a leaf's
+orderings lays out the class of each ordering's earlier slot before its later one's on a leaf the
+search reaches and leaves open (`OpenReachable.layoutOrder_lt`): such a leaf has no cycle of
+orderings, which `cyclicOrder` would close, and without one the order follows every ordering
 (`SolvedForm.layoutOrder_follows`, in `LayoutSound.lean`); the construction's order of
 preference adds the orderings its source cases' derivations rely on
 (`SolvedForm.derivationEdges`).  That the realization's providers are a provider assignment of
@@ -184,10 +186,11 @@ finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolv
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
 (`Reached.decidedFormulas`, in `Invariant/DecidedFormulas.lean`).  That the formulas of a solved
-leaf hold on the built trace, but for the seeded lemmas, the universals and the kinds left
-(`SolvedForm.FormulaLeft`): its connectives and existentials from the parts and instances the
-check finds in it, its orderings and time equalities from the construction's time points, a
-negated ordering from the check's condition on the layout and the closer `orderClash`
+leaf hold on the built trace, but for the seeded lemmas and the universals: its connectives and
+existentials from the parts and instances the check finds in it, its orderings, time equalities
+and negated time equalities from the construction's time points, a negated ordering from the
+check's condition on the layout and the closer `orderClash`, its disequations and negated actions
+from the construction's names, which are faithful at every leaf the search reaches
 (`BuiltFromSolved.evalT_formulas`, from `FormulasHold.lean`).  That a realization of such a
 context realizes the seed (`Reached.holds_seed`, in `Invariant/SeedRealized.lean`): every case
 of a reduction keeps its context, so that the built trace satisfies the lemma's negation where a
@@ -865,6 +868,13 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   `B'`, … (`SolvedForm.publicName`), so these names are none the rules mention.  A rule written
   in the frontend with a Lean string such as `"A'"` for a name is outside. -/
   names : registry.unprimedNamesB = true
+  /-- Every rule that logs a `KU` or a `K` logs no other action
+  (`GRuleRegistry.attackerActionsAloneB`), as Tamarin's reserved names make it: no protocol rule
+  may log `K` or `KU` (`GProtocolRule.actionsProtocolOnly`), and each of the attacker's rules logs
+  one action.  So the step at a class of a solved leaf without a node, whose action the leaf
+  observes as a `KU` or a `K`, logs nothing else, and a negated action at the class holds.  A
+  registry with an attacker rule of its own that logs `K(x)` and `Leak(x)` is outside. -/
+  actionsAlone : registry.attackerActionsAloneB = true
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
@@ -1123,15 +1133,16 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
             ho.invariant.noDestructor, he, hcl, hi, hact⟩, rfl, ?_⟩
           rw [hnil, List.nil_append]
 
-/-- **Every slot of a solved leaf's steps, facts and observed actions has a time point** in the
-realization of the built trace (`placesAtSlots`): the construction fails where it places the
-class of such a slot nowhere (`SolvedForm.constructPlaced`), and the realization gives each slot
-its class's time point. -/
-theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
+/-- **Every slot of a solved leaf's constraints that needs a time point has one** in the
+realization of the built trace (`needsTimePoint`: its steps, facts, observed actions, orderings,
+negated time equalities, edges and chains): the construction fails where it places the class of
+such a slot nowhere (`SolvedForm.constructPlaced`), and the realization gives each slot its
+class's time point. -/
+theorem BuiltFromSolved.timed {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
-    ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst := by
+    ∀ c ∈ l.ctx, needsTimePoint c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst := by
   obtain ⟨-, -, hbr⟩ := hB
   unfold buildRealized at hbr
   cases hc : certificate registry refs l with
@@ -1152,6 +1163,15 @@ theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
           simp only [Bool.not_eq_eq_eq_not, Bool.not_true, Bool.not_eq_false] at hpt
           exact Built.mem_realization_times s l.ctx _
             (List.mem_flatMap.mpr ⟨c, hc, ht⟩) hpt
+
+/-- **Every slot of a solved leaf's steps, facts and observed actions has a time point** in the
+realization of the built trace (`placesAtSlots`): each needs one (`BuiltFromSolved.timed`). -/
+theorem BuiltFromSolved.placed {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
+    {rz : Realization Sig} (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz) :
+    ∀ c ∈ l.ctx, placesAtSlots c = true → ∀ t ∈ c.timeMetas, t ∈ rz.times.map Prod.fst :=
+  fun c hc hk => hB.timed c hc (by simp [needsTimePoint, hk])
 
 /-- **The trace built from a solved leaf realizes its constraints of steps and sorts**, under
 the realization the construction records, where their slots have time points: a node, a premise
@@ -1541,37 +1561,35 @@ theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig}
   · simp [searchCloses, leafCloses, hc] at h
 
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
-seeded lemmas the leaf has, its universals and the formulas left (`SolvedForm.FormulaLeft`) do
-(`SolvedForm.SolvedBuilt.evalT_formulas`): the leaf passes the check's conditions on formulas and
-on the layout (`SolvedForm.formulas_of_leafFailure`), the search does not close it by
-`orderClash` or `openContra` (`OpenReachable.orderClash_eq_false`,
-`OpenReachable.openContra_eq_false`), its nodes' actions are observed at their slots (the
-invariant, `Reached.actionsUnified`), every slot of its steps, facts and observed
-actions has a time point (`BuiltFromSolved.placed`), and no name of the rules has a prime
-(`ModelScope.names`), nor one of the leaf (the invariant, `Reached.namesUnprimed`). -/
+seeded lemmas the leaf has and its universals do (`SolvedForm.SolvedBuilt.evalT_formulas`): the
+leaf passes the check's conditions on formulas and on the layout
+(`SolvedForm.formulas_of_leafFailure`), the search does not close it by `orderClash` or
+`openContra` (`OpenReachable.orderClash_eq_false`, `OpenReachable.openContra_eq_false`), its
+nodes' actions are observed at their slots (the invariant, `Reached.actionsUnified`), every slot
+of its constraints that needs a time point has one (`BuiltFromSolved.timed`), no name of the
+rules has a prime (`ModelScope.names`), nor one of the leaf (the invariant,
+`Reached.namesUnprimed`), and every rule that logs a `KU` or a `K` logs nothing else
+(`ModelScope.actionsAlone`). -/
 theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
-    (hnames : registry.unprimedNamesB = true)
+    (hnames : registry.unprimedNamesB = true) (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
     (huniv : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
-    (hleft : ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
-      ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
+      isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
-  have hplaced := hB.placed
+  have htimed := hB.timed
   have hclash := hB.1.orderClash_eq_false
   have hopen := hB.1.openContra_eq_false
   have hu := hB.1.invariant.actionsUnified
   have hnx := hB.1.invariant.namesUnprimed.expand.unprimedNamesB
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.evalT_formulas hform hlay hclash hopen hu hplaced hnames hnx hlem huniv hleft
+  exact h.evalT_formulas hform hlay hclash hopen hu htimed hnames hnx halone hlem huniv
 
 /-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
 each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
@@ -1605,24 +1623,23 @@ solved leaf, on that trace.  The construction keeps three of the five checks
 fresh name once and meets the built-in criteria (`SolvedForm.sound_of_buildRealized`).  The
 realization's providers are a provider assignment, and name the provider of every edge of the
 leaf, where some assignment names the leaf's edges' providers (`BuiltFromSolved.providers`).
-Every slot of the leaf's steps, facts and observed
-actions has a time point (`BuiltFromSolved.placed`: the construction fails where it places a class
-nowhere, `SolvedForm.constructPlaced`), and there the realization at the leaf's steps, observed
-actions and sort conditions is proved (`BuiltFromSolved.holdsB`), so is that an edge's two facts
-are one (`BuiltFromSolved.edge_facts`), and that the realization check finds a formula of the leaf
-true where it holds (`BuiltFromSolved.formulas`), and that the facts in a state at a class without
-a node are in the state there (`BuiltFromSolved.states`: the construction places such a class
-only where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: the construction
+Every slot of the leaf's constraints that needs a time point has one (`BuiltFromSolved.timed`:
+its steps, facts, observed actions, orderings, negated time equalities, edges and chains; the
+construction fails where it places a class nowhere, `SolvedForm.constructPlaced`), and there the
+realization at the leaf's steps, observed actions and sort conditions is proved
+(`BuiltFromSolved.holdsB`), so is that an edge's two facts are one
+(`BuiltFromSolved.edge_facts`), and that the realization check finds a formula of the leaf true
+where it holds (`BuiltFromSolved.formulas`), and that the facts in a state at a class without a
+node are in the state there (`BuiltFromSolved.states`: the construction places such a class only
+where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: the construction
 records a time point only where it keeps the context's orderings), and that the leaf's formulas
-hold where its seeded lemmas, its universals and the formulas left do
-(`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold where the statements' precondition
-says they hold on every valid trace (`LemmasHold`): the built trace is one
-(`BuiltFromSolved.validTrace`).  So what is left of it is that the leaf's edges name an
-assignment's providers (`edgeProviders`), that the universals hold (`universalsHold`), and so do
-the other formulas whose truth is not proved (`formulasLeft`), and the chains that were neither
-ended nor unfolded (`chainsWaiting`: one that
-has ended holds with its edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was unfolded
-along the unfoldings, `BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and
+hold where its seeded lemmas and its universals do (`BuiltFromSolved.evalT_formulas`), and the
+seeded lemmas hold where the statements' precondition says they hold on every valid trace
+(`LemmasHold`): the built trace is one (`BuiltFromSolved.validTrace`).  So what is left of it is
+that the leaf's edges name an assignment's providers (`edgeProviders`), that the universals hold
+(`universalsHold`), and the chains that were neither ended nor unfolded (`chainsWaiting`: one
+that has ended holds with its edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was
+unfolded along the unfoldings, `BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and
 removed. -/
 structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
@@ -1681,8 +1698,8 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     syntactic matcher finds the bindings (`findGuardMatch`, `matchEqGuards`);
   * the instance at such a match passes the checker: it captures no variable (the checker
     rejects it otherwise, and then the saturation skips it; this needs the invariant that no slot
-    of a leaf is a bound slot of its formulas, which `formulasLeft` lacks for existentials too),
-    and the checker refutes each guard at it (`refutedIn`); a time equality between two slots
+    of a leaf is a bound slot of its formulas), and the checker refutes each guard at it
+    (`refutedIn`); a time equality between two slots
     is refuted only where they are one slot or the leaf has that equality, not where several
     equalities make them one class;
   * the instance's residual then holds: the leaf has it, a smaller formula, or one of its
@@ -1695,57 +1712,6 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     OpenNamesFaithful registry (readCtx l.ctx) →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
-  /-- TODO (completeness gap): **the leaf's formulas other than universals whose truth on the
-  built trace is not proved hold** under the realization (`SolvedForm.FormulaLeft`).  Every
-  other formula of the leaf that is no seeded lemma and no universal holds (proved:
-  `SolvedForm.SolvedBuilt.evalT_formulas`): `⊤`, the observed actions, equations and time
-  equalities, an ordering whose slots have time points (the construction keeps the leaf's
-  orderings), a negated ordering (the check's condition on the layout, and the closer
-  `orderClash`), a disequation (the check finds its sides not `equated`, and the valuation then
-  gives them two values) and a negated action at a class with a node (the step there is the
-  class's, whose actions the leaf observes, and the closer `openContra` refutes an observation of
-  the negated action's value), or at a class without one where every rule that logs a `KU` or a
-  `K` logs nothing else (`SolvedForm.attackerActionsAloneB`: the check finds a `KU` or a `K`
-  observed at the class, which the step there logs alone), and the conjunctions, disjunctions and
-  existentials the check finds opened, at an instance that captures no variable.  The
-  disequations and the negated actions hold because the construction's names for the variables
-  the leaf leaves open are faithful (`SolvedForm.openNamesFaithful_of_unprimedNamesB`): no name
-  of the rules has a prime (`ModelScope.names`), and no name of a context the checker reaches
-  from a seed of the scope has one (`Reached.namesUnprimed`), since the data of the reductions
-  `Reached` follows have none (`Reduction.dataUnprimed`, which the search's moves meet,
-  `SearchNamesUnprimed.of_scope`), nor do the sources' cases (`PrimeFreeSources`, which the
-  frontend's derived sources meet) and the source table's leaves (`TableScope`).  What is left:
-  * a negated action at a class without a node, where a rule of the registry logs a `KU` or a
-    `K` together with another action: the step at the class's time point logs the class's
-    actions, and such a rule may log the negated action's value too.  A protocol rule logs no
-    `KU` and no `K` (`GProtocolRule.actionsProtocolOnly`) and the attacker's rules log one action
-    each, so only a registry with an attacker rule of its own has one;
-  * the negated time equalities: the check finds the slots in two classes, and left is that the
-    construction gives two classes two time points, which its state does not record
-    (`SolvedForm.Built.Sound`: a time point of a class with one step tests only the step's rule
-    and parameters, so two classes with one instance may share it).  The change would be in the
-    construction: record with each class the classes the leaf separates from it by a negated
-    time equality, as it records those ordered before it (`SolvedForm.Group.before`), and record
-    a time point only where no class so separated has it, a condition its state keeps, as it
-    keeps the orderings (`SolvedForm.Built.Sound.ordered`);
-  * an ordering one slot of which has no time point: the construction checks only the slots of
-    steps, facts and observed actions for one (`SolvedForm.Built.unplaced`).  The change would
-    be there: check every slot of the leaf, the classes of slots only ordered getting a cut;
-  * an existential the leaf has opened only at instances that capture a variable, which the
-    check's reading (`openedIn`) does not exclude.  The change would be in the check: read an
-    existential as opened only at an instance that captures no variable (`captureFree`), which
-    every opening the checker accepts adds (`checkOpenExistsMsg`, `openExistsGeneral`).
-  It failed in the scope for a disequation before the construction's names had primes: where the
-  rules mention the public names `A` to `Z` and `A1`, every name the construction then tried for
-  one public variable, and `P0`, the valuation gave the public variable `?0` the name `P0`, so a
-  leaf's `?0 ≠ 'P0'` was false on the built trace.  The construction now gives `?0` the name `A'`
-  (`SolvedForm.publicName`), and `certify` reports the attack (`SolvedNames` in
-  `Tamalean/Test/Search/SolvedFormulas.lean`).  No model in the scope is known where it fails.
-  Discharged by those proofs. -/
-  formulasLeft : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
-      FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
-        ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
   ended nor unfolded** under the realization: a path of deconstruction steps from the chain's
   start to its end (`pathB`).  The others hold where the edges do (proved): a chain that has
@@ -2172,10 +2138,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   exact List.all_eq_true.mpr fun c hc => by
     cases c with
     | formula ψ =>
-        exact hB.formulas S hc (hB.evalT_formulas hT S.model.names
+        exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
           (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
-          (cons.universalsHold l w rz hB hfaith) (cons.formulasLeft l w rz hB) ψ
-          (Ctx.mem_expand_of_mem hc rfl))
+          (cons.universalsHold l w rz hB hfaith) ψ (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>
         exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)

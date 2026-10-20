@@ -1180,8 +1180,12 @@ registry; validity is always `checkReduction`'s to decide. -/
 
 /-- The formula `φ` of the context is opened: a conjunction has both parts in the context, a
 disjunction one, an existential an instance, at a slot or a metavariable of the context (as
-`checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An atom
-and a universal are other conditions'. -/
+`checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An
+existential counts as opened only at an instance whose substitution is capture-free
+(`NNFFormula.captureFree`: the name substituted in is bound nowhere inside the body), as the
+checker's openings ask (`checkOpenExistsMsg`, `openExistsGeneral`); an instance at a
+conjunction of atoms has no binder to capture it.  An atom and a universal are other
+conditions'. -/
 def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
   | .ff => false
   | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
@@ -1192,11 +1196,12 @@ def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
           ctx.contains (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
       | none => slots.any fun p =>
           ctx.contains (.formula (body.subst (fun y => .metaVar y)
-            fun j => if j = bound then p else j))
+            fun j => if j = bound then p else j)) &&
+          body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j)
   | .exM s x body =>
       (List.range (ctxTermCeil ctx)).any fun k =>
         ctx.contains (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
-          (sortConditions s ⟨k⟩).all ctx.contains
+          (sortConditions s ⟨k⟩).all ctx.contains && body.captureFree (openMsgSubst x ⟨k⟩) id
   | _ => true
 
 /-- **The formulas whose opening the search takes with progress wherever the leaf has not opened

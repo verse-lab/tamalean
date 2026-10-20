@@ -89,13 +89,13 @@ recorded when the class is assembled:
   action: the `isend` added for a `K t`; the one step that derives `KU t`, or generates `t`;
 * *a class without a step that records a conclusion*, a step of a source case's derivation: the
   position of the step that concluded it;
-* *a class that only places facts in a state*: a cut, the earliest one after the time point of
-  every class the context orders before it at which the trace has concluded each of its facts
-  (`Built.cut`): the greatest of the positions after those time points and after the first
-  steps that concluded the facts.  The layout assembles every class ordered before it first,
-  and every step records what it concludes, so the cut is defined whatever the leaf.  It need
-  not be one that the context's other constraints on the slot admit: that is not the
-  construction's to say.
+* *a class that only places facts in a state, or that only orderings and negated time equalities
+  mention*: a cut, the earliest one after the time point of every class the context orders
+  before it at which the trace has concluded each of its facts (`Built.cut`): the greatest of the
+  positions after those time points and after the first steps that concluded the facts.  The
+  layout assembles every class ordered before it first, and every step records what it
+  concludes, so the cut is defined whatever the leaf.  It need not be one that the context's
+  other constraints on the slot admit: that is not the construction's to say.
 
 A time point is recorded only where it **places** its class (`Group.placedB`): the step there is
 of the class's rule, with the values of its instance at the rule's parameters, or, for a class
@@ -104,7 +104,8 @@ and, for a class without a step, the state there has every fact the class places
 linear fact may have been consumed before a cut).  Where the step the assembly finds there is
 another one (the trace had what the class's step concludes, from another step), or the state
 lacks a fact, the class gets no time point; so does one whose time point would break an ordering
-of the context with a time point recorded before (`orderedB`): the layout assembles every class
+of the context with a time point recorded before (`orderedB`), or would be that of a class the
+context separates from it by a negated time equality (`apartB`): the layout assembles every class
 ordered before a class first, but a class whose step the trace had already is placed at the
 earlier step.  So another order of the classes can give a time point to a class that one order
 leaves without one, and the layout backtracks over the orders (`scheduleBack`): where some order
@@ -605,10 +606,12 @@ def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation
 The classes are the checker's (`slotClasses`, `classRep`, in `SlotClasses.lean`), whose cycle
 closer reads the same orderings between them (`classOrderings`). -/
 
-/-- The slots a constraint places something at.  The bound slots of a formula are none. -/
+/-- The slots a constraint places something at, or reads the time points of: an ordering, a time
+equality and a negated time equality its two slots.  The bound slots of a formula are none. -/
 def constraintSlots : Constraint Sig → List Nat
   | .formula (.atom _ (.action _ s)) => [s.val]
   | .formula (.atom true (.tLt s t)) | .formula (.atom true (.tEq s t)) => [s.val, t.val]
+  | .formula (.atom false (.tEq s t)) => [s.val, t.val]
   | .formula _ => []
   | .frPremise _ s | .factInState _ s | .premiseAt _ s | .ruleAt _ s | .conclusionAt _ s =>
       [s.val]
@@ -665,6 +668,10 @@ structure Group (Sig : GProtocolSignature) where
   /-- The classes the context orders before the class (an ordering `#a < #b` with `#b` in it),
   each by its least slot: the class itself, where the context orders it before itself. -/
   before : List Nat := []
+  /-- The classes the context separates from the class by a negated time equality (`¬(#a = #b)`
+  with `#a` or `#b` in it), each by its least slot: the class itself, where the context separates
+  two of its slots. -/
+  apart : List Nat := []
 
 /-- **The instance of the step `lr` at `slot`**: the one the certificate records, the node's
 (`Certificate.withNodes`). -/
@@ -748,6 +755,11 @@ def Group.of (T : GTheory Sig) (ctx : Ctx Sig) (cls : List (Nat × Nat))
     before := ctx.filterMap fun c => match c with
       | .formula (.atom true (.tLt a b)) =>
           if classRep cls b.val == r then some (classRep cls a.val) else none
+      | _ => none
+    apart := ctx.filterMap fun c => match c with
+      | .formula (.atom false (.tEq a b)) =>
+          if classRep cls a.val == r then some (classRep cls b.val)
+          else if classRep cls b.val == r then some (classRep cls a.val) else none
       | _ => none }
 
 /-- **The classes of a leaf, instantiated** by `tv`, in the order of their least slots.  A step
@@ -1043,6 +1055,15 @@ def orderedB (gs : List (Group Sig)) (points : List (Nat × Nat)) (r k : Nat) : 
       g.before.all fun a => points.all fun p => p.1 != a || decide (p.2 < k)) &&
     points.all fun q => gs.all fun g => g.rep != q.1 || !g.before.contains r || decide (k < q.2)
 
+/-- **The time point `k` of the class `r` keeps the classes the context separates apart** from
+the time points `points` of the classes `gs`: the context separates no two slots of `r`, no class
+it separates from `r` has its time point at `k`, and no class whose time point is `k` is one the
+context separates `r` from. -/
+def apartB (gs : List (Group Sig)) (points : List (Nat × Nat)) (r k : Nat) : Bool :=
+  gs.all (fun g => g.rep != r || !g.apart.contains r &&
+      g.apart.all fun a => points.all fun p => p.1 != a || p.2 != k) &&
+    points.all fun q => gs.all fun g => g.rep != q.1 || !g.apart.contains r || q.2 != k
+
 /-! ## The invariant of the assembly
 
 The trace under construction is carried with a proof of `Built.Sound`: the knowledge it threads
@@ -1051,15 +1072,16 @@ it replays to the state the construction threads, which is how the construction 
 step fires; and it generates each fresh name once, the names it generates being recorded.  What
 it records is the trace's: every step is of a rule of the registry, every recorded conclusion and
 action is the step's at its position, every time point places its class, one of the leaf's
-classes `gs` (`Group.placedB`), and the time points keep the orderings between those classes
-(`Group.before`).
+classes `gs` (`Group.placedB`), the time points keep the orderings between those classes
+(`Group.before`), and two classes the leaf separates by a negated time equality have two time
+points (`Group.apart`).
 The assembly's state is the trace with that proof (`BuildM`), so every state the assembly reaches
 keeps the invariant, and so does the trace it ends with (`constructSound`).  Only `Built.push`
 adds a step, and the assembly pushes a step only where it fires in that state, generates no name
 the trace has generated (`regeneratesB`), and the criteria keep it after the trace so far
 (`admitsB`), which keeps the invariant (`Built.Sound.push`); a time point is recorded only where
-it places its class and keeps the orderings with the time points recorded so far
-(`Built.Sound.withPoint`). -/
+it places its class, keeps the orderings with the time points recorded so far, and is none of a
+class the leaf separates from it (`Built.Sound.withPoint`). -/
 
 section Invariant
 
@@ -1444,6 +1466,9 @@ structure Built.Sound (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   /-- The time points keep the context's orderings between the classes `gs`
   (`Group.before`). -/
   ordered : ∀ p ∈ s.points, ∀ q ∈ s.points, ∀ g ∈ gs, g.rep = q.1 → p.1 ∈ g.before → p.2 < q.2
+  /-- Two classes the context separates by a negated time equality have two time points
+  (`Group.apart`). -/
+  apart : ∀ p ∈ s.points, ∀ q ∈ s.points, ∀ g ∈ gs, g.rep = q.1 → p.1 ∈ g.apart → p.2 ≠ q.2
 
 /-- The empty trace keeps the invariant. -/
 theorem Built.Sound.empty {gs : List (Group Sig)} : ({} : Built Sig).Sound registry D gs where
@@ -1458,6 +1483,7 @@ theorem Built.Sound.empty {gs : List (Group Sig)} : ({} : Built Sig).Sound regis
   logged := by simp
   placed := by simp
   ordered := by simp
+  apart := by simp
 
 /-- **A step the criteria keep, which fires in the state and generates no fresh name the trace
 has generated, keeps the invariant.** -/
@@ -1485,7 +1511,7 @@ theorem Built.Sound.push {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound r
   have hfresh : ∀ y ∈ ys, y.1 ∉ s.generated := fun y hy' hin => by
     simp only [regeneratesB, List.any_eq_false] at hg
     exact absurd hin (by simpa using hg _ (hy y hy').2)
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hs.ordered⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hs.ordered, hs.apart⟩
   · rw [hrev, views_append_single hr, hknown]
     intro a ha
     rcases List.mem_append.mp ha with ha | ha
@@ -1531,17 +1557,26 @@ theorem Built.Sound.push {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound r
     obtain ⟨g, hg, hrep, hpl⟩ := hs.placed p hp
     exact ⟨g, hg, hrep, Group.placedB_append hpl [st]⟩
 
-/-- **Recording a time point that places its class and keeps the order keeps the invariant.** -/
+/-- **Recording a time point that places its class, keeps the order and keeps the classes the
+leaf separates apart keeps the invariant.** -/
 theorem Built.Sound.withPoint {gs : List (Group Sig)} {s : Built Sig} (hs : s.Sound registry D gs)
     {g : Group Sig} (hg : g ∈ gs) {k : Nat} (hp : g.placedB registry s.steps.reverse k = true)
-    (ho : orderedB gs s.points g.rep k = true) :
+    (ho : orderedB gs s.points g.rep k = true) (ha : apartB gs s.points g.rep k = true) :
     { s with points := (g.rep, k) :: s.points }.Sound registry D gs := by
   unfold orderedB at ho
   simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
     Bool.not_eq_true', decide_eq_true_eq] at ho
   obtain ⟨hbefore, hafter⟩ := ho
+  unfold apartB at ha
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq,
+    Bool.not_eq_true'] at ha
+  obtain ⟨hsep, hsep'⟩ := ha
+  have hnot : ∀ {a : Nat} {l : List Nat}, l.contains a = false → a ∉ l := fun h hm => by
+    rw [List.contains_iff_mem.mpr hm] at h
+    cases h
   refine ⟨hs.known, hs.stepLocal, hs.betweenSteps, hs.replays, hs.generated, hs.freshUnique,
-    hs.rules, hs.concluded, hs.logged, fun p hq => ?_, fun p hp' q hq g' hg' hrep hmem => ?_⟩
+    hs.rules, hs.concluded, hs.logged, fun p hq => ?_, fun p hp' q hq g' hg' hrep hmem => ?_,
+    fun p hp' q hq g' hg' hrep hmem => ?_⟩
   · rcases List.mem_cons.mp hq with rfl | hq
     · exact ⟨g, hg, rfl, hp⟩
     · exact hs.placed p hq
@@ -1566,6 +1601,24 @@ theorem Built.Sound.withPoint {gs : List (Group Sig)} {s : Built Sig} (hs : s.So
         · exact absurd rfl h
         · exact h
     · exact hs.ordered p hp' q hq g' hg' hrep hmem
+  · simp only at hp' hq
+    rcases List.mem_cons.mp hp' with hpe | hp' <;> rcases List.mem_cons.mp hq with hqe | hq
+    · subst hpe hqe
+      rcases hsep g' hg' with h | ⟨h, -⟩
+      · exact absurd hrep h
+      · exact absurd hmem (hnot h)
+    · subst hpe
+      rcases hsep' q hq g' hg' with (h | h) | h
+      · exact absurd hrep h
+      · exact absurd hmem (hnot h)
+      · exact fun he => h he.symm
+    · subst hqe
+      rcases hsep g' hg' with h | ⟨-, h⟩
+      · exact absurd hrep h
+      · rcases h p.1 hmem p hp' with h | h
+        · exact absurd rfl h
+        · exact h
+    · exact hs.apart p hp' q hq g' hg' hrep hmem
 
 end Invariant
 
@@ -1773,8 +1826,10 @@ def waitsFor (env : Env Sig) (s : Built Sig) (g : Group Sig) : Option (Nat × GF
         (slot, ·)
 
 /-- **Record the time point `point` of the class `g`**, if it has one, it places the class
-(`Group.placedB`), and it keeps the context's orderings with the time points recorded so far
-(`orderedB`); else the class gets none, and the realization has no time point for its slots.  The class is looked up among the leaf's (`Env.groups`) by its least slot. -/
+(`Group.placedB`), it keeps the context's orderings with the time points recorded so far
+(`orderedB`), and it is none of a class the context separates from `g` by a negated time equality
+(`apartB`); else the class gets none, and the realization has no time point for its slots.  The
+class is looked up among the leaf's (`Env.groups`) by its least slot. -/
 def setPoint (env : Env Sig) (g : Group Sig) (point : Option Nat) : BuildM env Unit :=
   match point with
   | some k => modify fun ⟨s, hs⟩ =>
@@ -1782,14 +1837,17 @@ def setPoint (env : Env Sig) (g : Group Sig) (point : Option Nat) : BuildM env U
       | some g' =>
           if hp : g'.placedB env.registry s.steps.reverse k then
             if ho : orderedB env.groups s.points g'.rep k then
-              ⟨{ s with points := (g'.rep, k) :: s.points },
-                hs.withPoint (List.mem_of_find?_eq_some hf) hp ho⟩
+              if ha : apartB env.groups s.points g'.rep k then
+                ⟨{ s with points := (g'.rep, k) :: s.points },
+                  hs.withPoint (List.mem_of_find?_eq_some hf) hp ho ha⟩
+              else ⟨s, hs⟩
             else ⟨s, hs⟩
           else ⟨s, hs⟩
       | none => ⟨s, hs⟩
   | none => pure ()
 
-/-- **The cut of a class without a step and without an action**: the earliest cut after every
+/-- **The cut of a class without a step and without an action**, a class that places facts in a
+state or that only orderings and negated time equalities mention: the earliest cut after every
 class the context orders before it (`edges`) at which the trace has concluded each of its facts:
 the least position that is after the time point of each of those classes and after the first
 step that concluded each of the facts; `0` when there is neither.  The classes ordered before it
@@ -2051,18 +2109,30 @@ def placesAtSlots : Constraint Sig → Bool
       true
   | _ => false
 
+/-- **The constraints of a context whose slots the realization must give time points**: those that
+place something at a slot (`placesAtSlots`), and those whose truth reads the time points of
+their slots, the orderings, the negated time equalities, the edges and the chains.  A slot of
+the context's other atoms needs none: those of a time equality are one class, and the negated
+orderings hold where the context's orderings do (`not_lt_of_notBefore`). -/
+def needsTimePoint (c : Constraint Sig) : Bool :=
+  placesAtSlots c || match c with
+    | .formula (.atom true (.tLt _ _)) | .formula (.atom false (.tEq _ _)) | .edge .. | .chain .. =>
+        true
+    | _ => false
+
 /-- **The first slot of the context `ctx` whose class the trace under construction places
-nowhere**, among the slots of its constraints that place something there (`placesAtSlots`): its
+nowhere**, among the slots of its constraints that need a time point (`needsTimePoint`): its
 class has no time point (`Built.points`). -/
 def Built.unplaced (s : Built Sig) (ctx : Ctx Sig) : Option TimeMetaId :=
   let cls := slotClasses ctx
-  (ctx.flatMap fun c => if placesAtSlots c then c.timeMetas else []).find? fun t =>
+  (ctx.flatMap fun c => if needsTimePoint c then c.timeMetas else []).find? fun t =>
     !s.points.any (·.1 == classRep cls t.val)
 
 /-- **The classes the construction must place**, each by its least slot: the class of every slot
-at which the context `ctx` places something (`placesAtSlots`), as `Built.unplaced` reads them. -/
+of a constraint of the context `ctx` that needs a time point (`needsTimePoint`), as
+`Built.unplaced` reads them. -/
 def requiredReps (ctx : Ctx Sig) : List Nat :=
-  (ctx.flatMap fun c => if placesAtSlots c then c.timeMetas else []).map fun t =>
+  (ctx.flatMap fun c => if needsTimePoint c then c.timeMetas else []).map fun t =>
     classRep (slotClasses ctx) t.val
 
 /-- **What the assembly reads of a context** `ctx` with the certificate `cert`, the valuation `tv`
@@ -2131,8 +2201,8 @@ the invariant (`Built.Sound`), or the first constraint of the context it cannot 
 is read through its expansion (`readCtx`), with the instances its nodes give
 (`Certificate.withNodes`), and with the equations that make the instances of one step agree
 (`instanceEquations`).  The order of preference is `defaultPrefer`.  With `backtrack`, the layout
-tries the orders of the classes until one places every class at which the context places
-something (`requiredReps`). -/
+tries the orders of the classes until one places the class of every slot that needs a time point
+(`requiredReps`, `needsTimePoint`). -/
 def constructSound (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) (backtrack : Bool := true) :
     Except String {s : Built Sig // s.SoundFor registry D (readCtx ctx) (cert.withNodes ctx)} :=
@@ -2158,8 +2228,8 @@ theorem constructFrom_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig
       simp only [hc, Except.map, Except.ok.injEq] at h
       exact h ▸ x.2
 
-/-- **The trace under construction, if it places every class** at which the context `ctx` places
-something (`Built.unplaced`); else the first such slot, in words. -/
+/-- **The trace under construction, if it places the class of every slot** of the context `ctx`
+that needs a time point (`Built.unplaced`); else the first such slot, in words. -/
 def Built.placedOrError (s : Built Sig) (ctx : Ctx Sig) : Except String (Built Sig) :=
   match s.unplaced ctx with
   | none => .ok s
@@ -2168,13 +2238,13 @@ def Built.placedOrError (s : Built Sig) (ctx : Ctx Sig) : Except String (Built S
       its place or left it out"
 
 /-- **The construction, where it places every class** (`constructFrom`): the trace under
-construction when the layout ends, if it gives a time point to the class of every slot at which
-the context places something (`Built.unplaced`); else the first such slot.  A time point is
-recorded only where it places its class (`Group.placedB`), so a class whose step the trace had
-from another step, or in whose place the criteria put another step or none, has none, and the
-construction fails there, unless another order of the classes places it (`scheduleBack`, with
-`backtrack`).  This is what the realization is read off (`buildRealizedFrom`), and, with
-backtracking, what the solved check's last condition runs. -/
+construction when the layout ends, if it gives a time point to the class of every slot of the
+context that needs one (`Built.unplaced`, `needsTimePoint`); else the first such slot.  A time
+point is recorded only where it places its class (`Group.placedB`), so a class whose step the
+trace had from another step, or in whose place the criteria put another step or none, has none,
+and the construction fails there, unless another order of the classes places it
+(`scheduleBack`, with `backtrack`).  This is what the realization is read off
+(`buildRealizedFrom`), and, with backtracking, what the solved check's last condition runs. -/
 def constructPlaced (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) (backtrack : Bool := true) : Except String (Built Sig) :=
   match constructFrom registry D ctx cert backtrack with

@@ -577,6 +577,12 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.placed' depends on axioms
 #print axioms BuiltFromSolved.placed
 
 /--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.timed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.timed
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.states' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -835,6 +841,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends o
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
@@ -940,11 +954,7 @@ theorem modelScope : ModelScope registry refs D where
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
-
-/-- MinimalPSK's rules that log a `KU` or a `K` log nothing else, so a negated action at a class
-without a node holds on the built trace where the construction's names are faithful
-(`SolvedForm.SolvedBuilt.evalT_notAction_stepless`). -/
-example : Refutation.SolvedForm.attackerActionsAloneB registry = true := by decide +kernel
+  actionsAlone := by decide +kernel
 
 /-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
 patterns. -/
@@ -1062,6 +1072,9 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 /-- The model's rules have no name with a prime. -/
 example : FstLemma.registry.unprimedNamesB = true := by decide +kernel
 
+/-- The model's rules that log a `KU` or a `K`, the attacker's, log nothing else. -/
+example : FstLemma.registry.attackerActionsAloneB = true := by decide +kernel
+
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
@@ -1122,6 +1135,9 @@ Its rules and the seed of its lemma `ni_agreement_init`, whose names `'I'` and `
 reads from Lean strings, have no name with a prime. -/
 
 example : Tamalean.Examples.DH.DH.registry.unprimedNamesB = true := by decide +kernel
+
+/-- No rule of the Diffie–Hellman example logs a `KU` or a `K` together with another action. -/
+example : Tamalean.Examples.DH.DH.registry.attackerActionsAloneB = true := by decide +kernel
 
 /-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
@@ -1238,7 +1254,7 @@ def markedFields (n : Name) : MetaM (Nat × Nat) := do
     return ((← findDocString? env (n ++ f)).getD "").startsWith "TODO (completeness gap):"
   return (fields.size, marked.size)
 
-/-- info: (4, 4) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval markedFields ``ConstructionGaps
 
