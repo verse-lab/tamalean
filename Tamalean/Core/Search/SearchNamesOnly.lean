@@ -388,13 +388,13 @@ theorem dno_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · cases h
   obtain ⟨⟨φ, g⟩, hcl, h⟩ := List.exists_of_findSome?_eq_some h
   have hg : guardedOf φ = some g := by
-    obtain ⟨φ', -, hφg⟩ := List.mem_filterMap.mp hcl
+    obtain ⟨φ', -, hφg⟩ := List.mem_filterMap.mp (List.mem_filter.mp hcl).1
     obtain ⟨g', hg', heq⟩ := Option.map_eq_some_iff.mp hφg
     simp only [Prod.mk.injEq] at heq
     obtain ⟨rfl, rfl⟩ := heq
     exact hg'
   have hφ : φ.namesOnly = true := by
-    obtain ⟨φ', hφ', hφg⟩ := List.mem_filterMap.mp hcl
+    obtain ⟨φ', hφ', hφg⟩ := List.mem_filterMap.mp (List.mem_filter.mp hcl).1
     obtain ⟨g', -, heq⟩ := Option.map_eq_some_iff.mp hφg
     simp only [Prod.mk.injEq] at heq
     obtain ⟨rfl, rfl⟩ := heq
