@@ -13,6 +13,16 @@ names have no prime.
 This module has the test on a name (`unprimedName`), and on every syntactic object that holds
 names: terms, patterns, facts, actions, side conditions and formulas (`GTerm.unprimed`,
 `GTermPattern.unprimed`, …), each a structural recursion, so that the kernel decides it.
+
+# Concrete terms that are names
+
+A closed term can be written as a pattern built from symbols, `h(.concrete 'a')`, or as one
+concrete term, `.concrete (h('a'))`.  The frontend writes only names as concrete terms; a model
+written by hand in Lean can write a compound one.  The checker compares a concrete term as a
+whole: it neither splits `.concrete (h('a')) = h(?x)` nor closes it, and two facts that write one
+value as `.concrete (h('a'))` and as `h(.concrete 'a')` are two patterns.  This module also has
+the test that every concrete term of a syntactic object is a name (`GTerm.isName`,
+`GTermPattern.namesOnly`, …), each a structural recursion, so that the kernel decides it.
 -/
 
 namespace Tamalean.Core
@@ -152,5 +162,109 @@ def NNFFormula.unprimed : NNFFormula Sig → Bool
   | .atom _ a => a.toTrace.unprimed
   | .and a b | .or a b => a.unprimed && b.unprimed
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.unprimed
+
+/-! ## Concrete terms that are names -/
+
+/-- **The term is a name**: a fresh name or a public name. -/
+def GTerm.isName {TSig : GTermSignature} : GTerm TSig → Bool
+  | .fresh _ | .const _ => true
+  | .func _ _ => false
+
+namespace GTermPattern
+
+variable {TSig : GTermSignature}
+
+mutual
+/-- **Every concrete term of the pattern is a name** (`GTerm.isName`): the pattern writes no
+compound ground term as one concrete term, by structural recursion, so that the kernel decides
+it. -/
+def namesOnly : GTermPattern TSig → Bool
+  | .metaVar _ => true
+  | .concrete t => t.isName
+  | .func _ args => namesOnlyList args
+
+/-- `namesOnly` of every pattern of the list. -/
+def namesOnlyList : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => namesOnly p && namesOnlyList ps
+end
+
+@[simp] theorem namesOnlyList_eq (ps : List (GTermPattern TSig)) :
+    namesOnlyList ps = ps.all namesOnly := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [namesOnlyList, ih]
+
+@[simp] theorem namesOnly_metaVar (id : TermMetaId) :
+    (metaVar (TSig := TSig) id).namesOnly = true := rfl
+
+@[simp] theorem namesOnly_concrete (t : GTerm TSig) : (concrete t).namesOnly = t.isName := rfl
+
+@[simp] theorem namesOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+    (func f args).namesOnly = args.all namesOnly := by
+  rw [show (func f args).namesOnly = namesOnlyList args from rfl, namesOnlyList_eq]
+
+end GTermPattern
+
+namespace GFactPattern
+
+variable {Sig : GProtocolSignature}
+
+/-- **Every concrete term of the fact is a name** (`GTermPattern.namesOnly`). -/
+def namesOnly : GFactPattern Sig → Bool
+  | .In t | .Out t | .Fr t | .KD t | .KU t => t.namesOnly
+  | .ProtoFact _ args => args.all GTermPattern.namesOnly
+
+@[simp] theorem namesOnly_In (t : Sig.GTermPattern) : (In t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_Out (t : Sig.GTermPattern) : (Out t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_Fr (t : Sig.GTermPattern) : (Fr t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_KD (t : Sig.GTermPattern) : (KD t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_KU (t : Sig.GTermPattern) : (KU t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+    (ProtoFact s args).namesOnly = args.all GTermPattern.namesOnly := rfl
+
+end GFactPattern
+
+namespace GActionPattern
+
+variable {Sig : GActionSignature}
+
+/-- **Every concrete term of the action is a name** (`GTermPattern.namesOnly`). -/
+def namesOnly : GActionPattern Sig → Bool
+  | .Fresh t | .K t | .KU t => t.namesOnly
+  | .ProtoAction _ args => args.all GTermPattern.namesOnly
+
+@[simp] theorem namesOnly_Fresh (t : Sig.GTermPattern) : (Fresh t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_K (t : Sig.GTermPattern) : (K t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_KU (t : Sig.GTermPattern) : (KU t).namesOnly = t.namesOnly := rfl
+@[simp] theorem namesOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
+    (ProtoAction a args).namesOnly = args.all GTermPattern.namesOnly := rfl
+
+end GActionPattern
+
+namespace GTermCondition
+
+variable {TSig : GTermSignature}
+
+/-- **Every concrete term of the condition's pattern is a name.** -/
+def namesOnly : GTermCondition TSig → Bool
+  | .isFresh t | .isConst t => t.namesOnly
+
+end GTermCondition
+
+/-- **Every concrete term of a term pattern of the formula is a name.** -/
+def TraceFormula.namesOnly : TraceFormula Sig → Bool
+  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
+  | .action A _ => A.namesOnly
+  | .mEq a b => a.namesOnly && b.namesOnly
+  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.namesOnly
+  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.namesOnly && ψ.namesOnly
+
+/-- **Every concrete term of a term pattern of the formula is a name.** -/
+def NNFFormula.namesOnly : NNFFormula Sig → Bool
+  | .tt | .ff => true
+  | .atom _ a => a.toTrace.namesOnly
+  | .and a b | .or a b => a.namesOnly && b.namesOnly
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.namesOnly
 
 end Tamalean.Core

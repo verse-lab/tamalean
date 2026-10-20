@@ -129,6 +129,19 @@ def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimedList : List (LeafPlan S
   | p :: ps => p.dataUnprimed && LeafPlan.dataUnprimedList ps
 end
 
+mutual
+/-- **The data of every reduction of the plan write names only as concrete terms**
+(`Reduction.dataNamesOnly`): a plan whose leaves the completeness statements are about
+(`checkLeafPlanFrom_reached`). -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataNamesOnly : LeafPlan Sig → Bool
+  | .leaf _ => true
+  | .reduce r ps => r.dataNamesOnly && LeafPlan.dataNamesOnlyList ps
+/-- `LeafPlan.dataNamesOnly` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataNamesOnlyList : List (LeafPlan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataNamesOnly && LeafPlan.dataNamesOnlyList ps
+end
+
 /-! ## The scope's checks on a context and a registry -/
 
 /-- The constraint is a step's rule, as a context records it loosely (`ruleAt`). -/

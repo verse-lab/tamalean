@@ -29,47 +29,13 @@ writes one: its concrete terms are public names.
 -/
 namespace Tamalean.Core
 
-/-! ## Patterns whose concrete terms are names -/
+/-! ## Patterns whose concrete terms are names
 
-/-- The term is a name: a fresh name or a public name. -/
-def GTerm.isName {TSig : GTermSignature} : GTerm TSig → Bool
-  | .fresh _ | .const _ => true
-  | .func _ _ => false
+The test is the syntax layer's (`GTermPattern.namesOnly`, `Tamalean/Engine/Syntax/Names.lean`). -/
 
 namespace GTermPattern
 
 variable {TSig : GTermSignature}
-
-mutual
-
-/-- **Every concrete term of the pattern is a name** (`GTerm.isName`): the pattern writes no
-compound ground term as one concrete term. -/
-def namesOnly : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.isName
-  | .func _ args => namesOnlyList args
-
-/-- `namesOnly` of every pattern of the list. -/
-def namesOnlyList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => namesOnly p && namesOnlyList ps
-
-end
-
-@[simp] theorem namesOnlyList_eq (ps : List (GTermPattern TSig)) :
-    namesOnlyList ps = ps.all namesOnly := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [namesOnlyList, ih]
-
-@[simp] theorem namesOnly_metaVar (m : TermMetaId) :
-    (metaVar (TSig := TSig) m).namesOnly = true := rfl
-
-@[simp] theorem namesOnly_concrete (t : GTerm TSig) : (concrete t).namesOnly = t.isName := rfl
-
-@[simp] theorem namesOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).namesOnly = args.all namesOnly := by
-  simp [namesOnly]
 
 /-- **A substitution by patterns whose concrete terms are names keeps a pattern so.** -/
 theorem namesOnly_subst {σ : TermMetaId → GTermPattern TSig} (hσ : ∀ m, (σ m).namesOnly = true) :
@@ -209,11 +175,6 @@ end GTermPattern
 namespace GFactPattern
 
 variable {Sig : GProtocolSignature}
-
-/-- **Every concrete term of the fact is a name** (`GTermPattern.namesOnly`). -/
-def namesOnly : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.namesOnly
-  | .ProtoFact _ args => args.all GTermPattern.namesOnly
 
 /-- A substitution by patterns whose concrete terms are names keeps a fact so. -/
 theorem namesOnly_subst {σ : TermMetaId → Sig.GTermPattern}
