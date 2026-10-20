@@ -1747,7 +1747,13 @@ judged it closed needs: the search turns constraints off, in chunks and then one
 by one, as long as that closer still closes the rest (`Search.leafKeep`,
 `Leaf.ctxRealized_sublist`). On the Diffie–Hellman plans a leaf keeps two to
 eight of some seventy constraints, and `grind` works on those and the
-registry's facts; a leaf whose closer compares terms skips `omega`. If `grind`
+registry's facts; a leaf whose closer compares terms skips `omega`. For a leaf
+`sortedClash` judges closed, the search names the clash (`Search.sortedWitness`:
+a sort condition about a free constructor's application, directly or through a
+chain of equations, or an equation the alien-head law forbids), and one lemma
+of the proof library proves the leaf from those constraints (`Leaf.directProof`);
+`grind` runs only where the search has no witness or the direct proof fails.
+These are 55 of the 87 Diffie–Hellman leaves. If `grind`
 does not close a leaf from those, the tactic proves it from its constraints
 without the facts of steps (facts in states, premises, conclusions, consumed
 fresh names, nodes), which no closer reads, when the closer closes those too
