@@ -733,6 +733,23 @@ def groups (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Si
 def classEdges (ctx : Ctx Sig) : List (Nat × Nat) :=
   (classOrderings ctx).eraseDups
 
+/-- **The orderings a source case's derivation relies on**, between classes: from the class of
+each of its ingredient slots to the class of each slot at which it records a conclusion or a
+step (`Explanation.recordedIn`).  The derivation reads its ingredients in the state, so its steps
+come after them, which the context does not record: it orders both before the fact the case
+explains, and not one before the other.  The layout prefers this order (`constructRead`); it does
+not ask it of the time points, which keep the context's orderings only. -/
+def derivationEdges (ctx : Ctx Sig) (cert : Certificate Sig) : List (Nat × Nat) :=
+  let cls := slotClasses ctx
+  (cert.explanations.flatMap fun e =>
+    let made := (List.range e.case.concluded.length).map (e.concludedSlot ·) ++
+      (if e.case.built.isNone then [] else [e.concludedSlot e.case.concluded.length])
+    (List.range e.case.ingredientFacts.length).flatMap fun i =>
+      made.filterMap fun t =>
+        let a := classRep cls (e.first + i)
+        let b := classRep cls t.val
+        if a == b then none else some (a, b)).eraseDups
+
 /-- Depth-first, the class `r` after the classes ordered before it. -/
 def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat
   | 0, _, order => order
@@ -1909,7 +1926,9 @@ def constructRead (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (read : 
   | .error e => .error e
   | .ok gs => do
   let edges := classEdges ctx
-  let order := layoutOrder (gs.map (·.rep)) edges
+  -- the classes of a source case's ingredients are preferred before the classes its derivation
+  -- concludes at, so that the derivation runs once its ingredients are in the state
+  let order := layoutOrder (gs.map (·.rep)) (edges ++ derivationEdges ctx cert)
   let sorted := order.filterMap fun r => gs.find? (·.rep == r)
   let env : Env Sig :=
     { registry, D
