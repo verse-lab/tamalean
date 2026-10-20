@@ -32,11 +32,11 @@ a signature can sit elsewhere only inside parts the sender received (Alice's ech
 `types` itself is still proved by hand, by induction over the trace (`Types.lean`); the plan
 search does not use it.
 
-The source's cases record how the attacker gets the signature: the honest case records the
-receipt of the output, which concludes `KD(sign(m, k))`, and for `KU` its lift; the construction
-case of `KU` records the step of `c_sign`.  So the trace `certify` builds from a solved leaf
-replays them (`exec`'s honest run receives both signed messages).  The construction case of `KD`
-records no derivation (`KeyedOriginExact.lean`).
+The source refines `KU(sign(m, k))`, and its cases record how the attacker gets the signature:
+the honest case records the receipt of the output, which concludes `KD(sign(m, k))`, and its lift;
+the construction case records the step of `c_sign`.  So the trace `certify` builds from a solved
+leaf replays them (`exec`'s honest run receives both signed messages).  A `KD` of a signature
+falls to the raw sources: no plan of the five security lemmas (`Certified.lean`) asks for one.
 -/
 
 namespace Tamalean.Examples.DH.SignatureCheck
@@ -89,7 +89,7 @@ theorem checked :
   table := by decide
   outs := by decide
 
-/-- The model's sources: the signature source (`KU` and `KD` of `sign(?0, ?1)`). -/
+/-- The model's sources: the signature source (`KU` of `sign(?0, ?1)`). -/
 def sources : List (SourceRefinement baseRegistry) :=
   KeyedOrigin.sources checked
 

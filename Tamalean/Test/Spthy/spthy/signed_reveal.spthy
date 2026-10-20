@@ -1,0 +1,39 @@
+/*
+  Signatures that reveal the signed message, over a free carrier: `getMessage` takes a signature
+  apart, and a receiver accepts a message by matching the signature against the sender's key.
+  The signed message carries a nonce in the clear and a payload under a shared key.  A test model
+  for the signature source of a model where the attacker takes signatures apart
+  (Tamalean/Test/Sources/SignatureSource.lean).  The attacker reads every signed message, so
+  `nonce_secret` is false; a signature still comes from its signer, so `authentic` holds, and
+  the payload needs the shared key, so `payload_secret` holds.
+*/
+theory SignedReveal
+begin
+
+functions: sign/2, getMessage/1, pk/1, senc/2, sdec/2
+equations: getMessage(sign(m, k)) = m, sdec(senc(m, k), k) = m
+
+rule Register_key:
+  [ Fr(~sk) ] --> [ !Ltk($A, ~sk), !Pk($A, pk(~sk)), Out(pk(~sk)) ]
+
+rule Register_shared:
+  [ Fr(~k) ] --> [ !Shared($A, $B, ~k) ]
+
+rule Send:
+  [ !Ltk(A, sk), !Shared(A, B, k), Fr(~n), Fr(~s) ]
+  --[ Sent(A, ~n), Secret(~s) ]->
+  [ Out(sign(<~n, senc(~s, k)>, sk)) ]
+
+rule Receive:
+  [ !Pk(A, pk(sk)), In(sign(<n, c>, sk)) ] --[ Received(A, n) ]-> [ ]
+
+lemma authentic:
+  "All A n #i. Received(A, n) @ #i ==> Ex #j. Sent(A, n) @ #j & #j < #i"
+
+lemma payload_secret:
+  "All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)"
+
+lemma nonce_secret:
+  "All A n #i. Sent(A, n) @ #i ==> not (Ex #j. K(n) @ #j)"
+
+end

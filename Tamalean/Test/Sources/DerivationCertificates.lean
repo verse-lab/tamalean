@@ -588,4 +588,11 @@ info: 'Tamalean.Core.KeyedOrigin.originKU_exact' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms KeyedOrigin.originKU_exact
 
+/--
+info: 'Tamalean.Core.KeyedOrigin.sources_exact' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms KeyedOrigin.sources_exact
+
 end Tamalean.Test.Sources.DerivationCertificates
