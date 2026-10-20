@@ -33,9 +33,9 @@ tests first, and what the construction's state carries, except for the formulas 
   class's step, whose actions the leaf observes: one of the negated action's value would be equal
   to it as an open action, which the closer `openContra` refutes (`SolvedBuilt.evalT_notAction`).
   A negated action at a class without a node holds where those names are faithful and every
-  rule that logs a `KU` or a `K` logs nothing else (`attackerActionsAloneB`), as the attacker's
-  rules do: the check finds a `KU` or a `K` observed at the class, which the step at its time
-  point logs, and logs alone (`SolvedBuilt.evalT_notAction_stepless`).
+  rule that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), as
+  the attacker's rules do: the check finds a `KU` or a `K` observed at the class, which the step
+  at its time point logs, and logs alone (`SolvedBuilt.evalT_notAction_stepless`).
 * **Connectives.**  `⊤` holds, and the leaf has no `⊥` that is not a seeded lemma: the check
   reads it as not opened.  A conjunction, a disjunction and an existential hold where their parts
   and the instance the leaf has do: the check finds the parts, or an instance, in the leaf
@@ -44,13 +44,13 @@ tests first, and what the construction's state carries, except for the formulas 
   conditions the opening adds.
 
 **What is left**: the seeded lemmas, which the check exempts; the universals, which the check
-finds saturated; and the kinds `FormulaLeft` lists: the negated time equalities, the negated
-actions at a class without a node where a rule logs a `KU` or a `K` together with another action,
-an ordering one slot of which has no time point, and an existential the leaf opens only at
-instances that capture a variable.  The statement asks that no name of the leaf and none of the
-rules has a prime (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`): every context the
-checker reaches from a seed of the scope has none (`Search.Reached.namesUnprimed`).  It takes the
-three as hypotheses (`SolvedBuilt.evalT_formulas`), which
+finds saturated; and the kinds `FormulaLeft` lists: the negated time equalities, an ordering one
+slot of which has no time point, and an existential the leaf opens only at instances that capture
+a variable.  The statement asks that no name of the leaf and none of the rules has a prime
+(`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`): every context the checker reaches from a
+seed of the scope has none (`Search.Reached.namesUnprimed`); and that every rule that logs a `KU`
+or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), which the scope asks of a
+model.  It takes the three as hypotheses (`SolvedBuilt.evalT_formulas`), which
 `Tamalean/Core/Search/Completeness.lean` states as gaps of the construction.
 -/
 
@@ -1344,18 +1344,10 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry D X cert gs s)
     rw [hPB]
   exact h.evalT_ne_of_notAction hfaith hopen hX hB hrep hBA
 
-/-- **Every rule of the registry that logs a `KU` or a `K` logs nothing else**, as the
-attacker's rules do; a protocol rule logs no built-in action
-(`GProtocolRule.actionsProtocolOnly`), so only a rule of the attacker's role can fail it. -/
-def attackerActionsAloneB (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all fun lr => lr.rule.actions.all fun ap => match ap with
-    | .KU _ | .K _ => lr.rule.actions.length == 1
-    | _ => true
-
 /-- **A step that logs a `KU` or a `K` logs that action alone**, where every rule of the registry
-that logs one logs nothing else (`attackerActionsAloneB`). -/
+that logs one logs nothing else (`GRuleRegistry.attackerActionsAloneB`). -/
 theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig}
-    (halone : attackerActionsAloneB registry = true) {w : List (StepD Sig)} {k : Nat}
+    (halone : registry.attackerActionsAloneB = true) {w : List (StepD Sig)} {k : Nat}
     {l : List (GAction Sig)} (hl : (labelsD registry w)[k]? = some l) {a : GAction Sig}
     (ha : a ∈ l) (hka : (∃ t, a = .KU t) ∨ (∃ t, a = .K t)) : l = [a] := by
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hl)
@@ -1378,14 +1370,15 @@ theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig}
 
 /-- **A negated action of a solved leaf at a class without a node holds on the built trace**,
 where the construction's names are faithful (`OpenNamesFaithful`) and every rule that logs a `KU`
-or a `K` logs nothing else (`attackerActionsAloneB`).  The check finds an action observed at the
+or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`).  The check finds an action
+observed at the
 class, which is a `KU` or a `K`, the class having no step; the step at the class's time point
 logs it (`SolvedBuilt.evalT_action`), and so logs nothing else.  An action of that step with the
 negated action's value would have the value of the observed one, which the closer `openContra`
 refutes (`SolvedBuilt.evalT_ne_of_notAction`). -/
 theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry D X cert gs s)
     (hfaith : OpenNamesFaithful registry (readCtx X))
-    (halone : attackerActionsAloneB registry = true)
+    (halone : registry.attackerActionsAloneB = true)
     (hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst)
     (hopen : openContra registry (readCtx X) = false)
@@ -1483,21 +1476,17 @@ end Disequations
 
 /-- **The formulas of a solved leaf other than its universals whose truth on the built trace
 this file does not prove**, the leaf being `X` over the registry `registry` and the slots with a
-time point `placed`: a negated time equality; a negated action at a class without a node where a
-rule of the registry logs a `KU` or a `K` together with another action
-(`attackerActionsAloneB`); an ordering one slot of which has no time point; an existential of a
-time point over a body that is not a conjunction of atoms, at every slot at which the leaf has
-its instance a renaming that captures a variable; and an existential of a message, at every
-metavariable at which the leaf has its instance and the sort conditions of its sort a
-substitution that captures one.  No name of the leaf and none of the rules has a prime, so the
-construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and the disequations
-and the negated actions at a class with a node hold (`SolvedBuilt.evalT_formulas`). -/
+time point `placed`: a negated time equality; an ordering one slot of which has no time point; an
+existential of a time point over a body that is not a conjunction of atoms, at every slot at
+which the leaf has its instance a renaming that captures a variable; and an existential of a
+message, at every metavariable at which the leaf has its instance and the sort conditions of its
+sort a substitution that captures one.  No name of the leaf and none of the rules has a prime, so
+the construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and every rule
+that logs a `KU` or a `K` logs nothing else (`GRuleRegistry.attackerActionsAloneB`), so the
+disequations and the negated actions hold (`SolvedBuilt.evalT_formulas`). -/
 def FormulaLeft (registry : GRuleRegistry Sig) (X : Ctx Sig) (placed : List TimeMetaId) :
     NNFFormula Sig → Prop
   | .atom false (.tEq _ _) => True
-  | .atom false (.action _ u) =>
-      attackerActionsAloneB registry = false ∧ ¬ ∃ t m, Constraint.node t m ∈ X ∧
-        classRep (slotClasses X) t.val = classRep (slotClasses X) u.val
   | .atom true (.tLt i j) => i ∉ placed ∨ j ∉ placed
   | .exT bound body => conjSignedAtoms body = none ∧
       ∀ p, Constraint.formula (body.subst (fun y => .metaVar y)
@@ -1547,7 +1536,8 @@ seeded lemmas the leaf has, its universals and the formulas left (`FormulaLeft`)
 the construction gives a time point to every slot of its steps, facts and observed actions, and
 no name of the leaf and none of the registry's rules has a prime (`Ctx.unprimedNamesB`,
 `GRuleRegistry.unprimedNamesB`), so that the construction's names are faithful
-(`openNamesFaithful_of_unprimedNamesB`).
+(`openNamesFaithful_of_unprimedNamesB`), and every rule that logs a `KU` or a `K` logs nothing
+else (`GRuleRegistry.attackerActionsAloneB`).
 
 By induction on the nesting of the formula: an atom by its kind (`SolvedBuilt.evalT_action`,
 `SolvedBuilt.evalT_equation`, `SolvedBuilt.eq_of_tEq`, `SolvedBuilt.lt_of_tLt`,
@@ -1569,6 +1559,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
     (hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst)
     (hnames : registry.unprimedNamesB = true) (hnx : (readCtx X).unprimedNamesB = true)
+    (halone : registry.attackerActionsAloneB = true)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
@@ -1659,10 +1650,8 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
                       classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val
                   · obtain ⟨t', m, hm, hrep⟩ := hn
                     exact h.evalT_notAction hf hplaced hu hopen hψ hm hrep
-                  · cases halone : attackerActionsAloneB registry
-                    · exact hbase _ hψ fun _ => ⟨halone, hn⟩
-                    · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
-                        fun t' m hm hr => hn ⟨t', m, hm, hr⟩
+                  · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
+                      fun t' m hm hr => hn ⟨t', m, hm, hr⟩
               | mEq p q =>
                   exact h.evalT_disequation (openNamesFaithful_of_unprimedNamesB hnames hnx) hψ
               | tEq i j => exact hbase _ hψ fun _ => trivial

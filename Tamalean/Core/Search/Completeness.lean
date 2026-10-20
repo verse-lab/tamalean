@@ -865,6 +865,13 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   `B'`, … (`SolvedForm.publicName`), so these names are none the rules mention.  A rule written
   in the frontend with a Lean string such as `"A'"` for a name is outside. -/
   names : registry.unprimedNamesB = true
+  /-- Every rule that logs a `KU` or a `K` logs no other action
+  (`GRuleRegistry.attackerActionsAloneB`), as Tamarin's reserved names make it: no protocol rule
+  may log `K` or `KU` (`GProtocolRule.actionsProtocolOnly`), and each of the attacker's rules logs
+  one action.  So the step at a class of a solved leaf without a node, whose action the leaf
+  observes as a `KU` or a `K`, logs nothing else, and a negated action at the class holds.  A
+  registry with an attacker rule of its own that logs `K(x)` and `Leak(x)` is outside. -/
+  actionsAlone : registry.attackerActionsAloneB = true
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
@@ -1547,13 +1554,14 @@ on the layout (`SolvedForm.formulas_of_leafFailure`), the search does not close 
 `orderClash` or `openContra` (`OpenReachable.orderClash_eq_false`,
 `OpenReachable.openContra_eq_false`), its nodes' actions are observed at their slots (the
 invariant, `Reached.actionsUnified`), every slot of its steps, facts and observed
-actions has a time point (`BuiltFromSolved.placed`), and no name of the rules has a prime
-(`ModelScope.names`), nor one of the leaf (the invariant, `Reached.namesUnprimed`). -/
+actions has a time point (`BuiltFromSolved.placed`), no name of the rules has a prime
+(`ModelScope.names`), nor one of the leaf (the invariant, `Reached.namesUnprimed`), and every rule
+that logs a `KU` or a `K` logs nothing else (`ModelScope.actionsAlone`). -/
 theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
-    (hnames : registry.unprimedNamesB = true)
+    (hnames : registry.unprimedNamesB = true) (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
@@ -1571,7 +1579,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   have hnx := hB.1.invariant.namesUnprimed.expand.unprimedNamesB
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.evalT_formulas hform hlay hclash hopen hu hplaced hnames hnx hlem huniv hleft
+  exact h.evalT_formulas hform hlay hclash hopen hu hplaced hnames hnx halone hlem huniv hleft
 
 /-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
 each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
@@ -1704,22 +1712,17 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   `orderClash`), a disequation (the check finds its sides not `equated`, and the valuation then
   gives them two values) and a negated action at a class with a node (the step there is the
   class's, whose actions the leaf observes, and the closer `openContra` refutes an observation of
-  the negated action's value), or at a class without one where every rule that logs a `KU` or a
-  `K` logs nothing else (`SolvedForm.attackerActionsAloneB`: the check finds a `KU` or a `K`
-  observed at the class, which the step there logs alone), and the conjunctions, disjunctions and
-  existentials the check finds opened, at an instance that captures no variable.  The
-  disequations and the negated actions hold because the construction's names for the variables
-  the leaf leaves open are faithful (`SolvedForm.openNamesFaithful_of_unprimedNamesB`): no name
-  of the rules has a prime (`ModelScope.names`), and no name of a context the checker reaches
-  from a seed of the scope has one (`Reached.namesUnprimed`), since the data of the reductions
-  `Reached` follows have none (`Reduction.dataUnprimed`, which the search's moves meet,
-  `SearchNamesUnprimed.of_scope`), nor do the sources' cases (`PrimeFreeSources`, which the
-  frontend's derived sources meet) and the source table's leaves (`TableScope`).  What is left:
-  * a negated action at a class without a node, where a rule of the registry logs a `KU` or a
-    `K` together with another action: the step at the class's time point logs the class's
-    actions, and such a rule may log the negated action's value too.  A protocol rule logs no
-    `KU` and no `K` (`GProtocolRule.actionsProtocolOnly`) and the attacker's rules log one action
-    each, so only a registry with an attacker rule of its own has one;
+  the negated action's value), or at a class without one (every rule that logs a `KU` or a `K`
+  logs nothing else, `ModelScope.actionsAlone`: the check finds a `KU` or a `K` observed at the
+  class, which the step there logs alone), and the conjunctions, disjunctions and existentials
+  the check finds opened, at an instance that captures no variable.  The disequations and the
+  negated actions hold because the construction's names for the variables the leaf leaves open
+  are faithful (`SolvedForm.openNamesFaithful_of_unprimedNamesB`): no name of the rules has a
+  prime (`ModelScope.names`), and no name of a context the checker reaches from a seed of the
+  scope has one (`Reached.namesUnprimed`), since the data of the reductions `Reached` follows have
+  none (`Reduction.dataUnprimed`, which the search's moves meet, `SearchNamesUnprimed.of_scope`),
+  nor do the sources' cases (`PrimeFreeSources`, which the frontend's derived sources meet) and
+  the source table's leaves (`TableScope`).  What is left:
   * the negated time equalities: the check finds the slots in two classes, and left is that the
     construction gives two classes two time points, which its state does not record
     (`SolvedForm.Built.Sound`: a time point of a class with one step tests only the step's rule
@@ -2172,7 +2175,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   exact List.all_eq_true.mpr fun c hc => by
     cases c with
     | formula ψ =>
-        exact hB.formulas S hc (hB.evalT_formulas hT S.model.names
+        exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
           (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
           (cons.universalsHold l w rz hB hfaith) (cons.formulasLeft l w rz hB) ψ
           (Ctx.mem_expand_of_mem hc rfl))

@@ -940,11 +940,7 @@ theorem modelScope : ModelScope registry refs D where
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
-
-/-- MinimalPSK's rules that log a `KU` or a `K` log nothing else, so a negated action at a class
-without a node holds on the built trace where the construction's names are faithful
-(`SolvedForm.SolvedBuilt.evalT_notAction_stepless`). -/
-example : Refutation.SolvedForm.attackerActionsAloneB registry = true := by decide +kernel
+  actionsAlone := by decide +kernel
 
 /-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
 patterns. -/
@@ -1062,6 +1058,9 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 /-- The model's rules have no name with a prime. -/
 example : FstLemma.registry.unprimedNamesB = true := by decide +kernel
 
+/-- The model's rules that log a `KU` or a `K`, the attacker's, log nothing else. -/
+example : FstLemma.registry.attackerActionsAloneB = true := by decide +kernel
+
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
@@ -1122,6 +1121,9 @@ Its rules and the seed of its lemma `ni_agreement_init`, whose names `'I'` and `
 reads from Lean strings, have no name with a prime. -/
 
 example : Tamalean.Examples.DH.DH.registry.unprimedNamesB = true := by decide +kernel
+
+/-- No rule of the Diffie–Hellman example logs a `KU` or a `K` together with another action. -/
+example : Tamalean.Examples.DH.DH.registry.attackerActionsAloneB = true := by decide +kernel
 
 /-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
