@@ -1156,6 +1156,20 @@ open Tamalean.Core.Refutation.Checker in
 #guard !(pairSeed (.concrete (.func .pair [.const "a", .const "b"]))).namesOnlyB &&
   (pairSeed (.func .pair [.concrete (.const "a"), .concrete (.const "b")])).namesOnlyB
 
+/-! The equation of `.concrete ⟨'a', 'b'⟩` with `⟨?0, ?1⟩` is one the search has no move for: the
+checker does not decompose it (`checkDecomposeTermEqReduction`), and its heads do not clash as
+`sortedClash` reads them (`HeadsClash`).  `EquationMoves.equation` no longer asks for a move for
+it: a context the checker reaches from a seed of the scope writes names only (`Reached.namesOnly`),
+and this one does not. -/
+
+open Tamalean.Core.Refutation.Checker in
+#guard
+  let p : FstLemma.protocolSig.GTermPattern := .concrete (.func .pair [.const "a", .const "b"])
+  let q : FstLemma.protocolSig.GTermPattern := .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+  let ctx : Ctx FstLemma.protocolSig := [.formula (.atom true (.mEq p q))]
+  (checkDecomposeTermEqReduction FstLemma.registry (Supply.ofCtx ctx) ctx p q).isNone &&
+    !HeadsClash FstLemma.registry ctx p q && !ctx.namesOnlyB
+
 /-- The model's rules that log a `KU` or a `K`, the attacker's, log nothing else. -/
 example : FstLemma.registry.attackerActionsAloneB = true := by decide +kernel
 

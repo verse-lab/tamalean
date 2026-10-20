@@ -1,6 +1,7 @@
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Theory.FreshSubstSound
 import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Core.Search.Invariant.NamesOnly
 
 /-!
 # An equation the leaf does not satisfy, and the decomposition the search takes
@@ -15,7 +16,10 @@ equations of their arguments, where the carrier normalizes argument-wise at the 
 equation of the two sides as resolved (`decomposeResolved`).  This file shows that where the
 search has no move, no equation of the leaf fails so, unless one of them is of a shape the
 checker does not decompose, or is a metavariable's whose resolved equation the leaf has already
-(`EquationUnanswered`; `not_equation_of_noMove`).
+(`EquationUnanswered`; `not_equation_of_noMove`).  At a leaf that writes names only as concrete
+terms, as every leaf the search reaches does (`Reached.namesOnly`), no side of an equation is a
+compound term written as one concrete term, which the checker compares as a whole and so neither
+splits nor closes: its sides after the definitions write names only (`resolvedIn_namesOnly`).
 
 * **Comparing open terms does not depend on the offset of the encoding** above the fresh names
   of the two sides (`openEq_iff_offset`): under the open-comparison law, renaming the encoding's
@@ -176,25 +180,39 @@ def HeadsClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : Sig.GTermPa
 
 /-- **An equation of the leaf the search does not answer**: its sides differ after the
 definitions, as the search reads them (`equated`), and the checker does not decompose it
-(`checkDecomposeTermEqReduction`: two applications of different heads or arities, a closed
-compound term, or two applications of a head at which the carrier does not normalize
-argument-wise; two sides that are applications as recorded are read as recorded), while their
-heads after the definitions do not clash as `sortedClash` reads them (`HeadsClash`); or a side is
-a metavariable `?m` after the definitions, the leaf has already the equation of `?m` with the
-other side's resolution, which its definitions do not read as `?m`'s, and `?m` does not occur in
-the other side below argument-wise heads only, as `occursClash` reads it (`occursPair`). -/
+(`checkDecomposeTermEqReduction`: two applications of different heads or arities, or of a head
+at which the carrier does not normalize argument-wise, a name against an application, or two
+names; two sides that are applications as recorded are read as recorded), while their heads after
+the definitions do not clash as `sortedClash` reads them (`HeadsClash`), and its sides after the
+definitions write names only as concrete terms, so that neither is a compound term written as one
+concrete term; or a side is a metavariable `?m` after the definitions, the leaf has already the
+equation of `?m` with the other side's resolution, which its definitions do not read as `?m`'s,
+and `?m` does not occur in the other side below argument-wise heads only, as `occursClash` reads
+it (`occursPair`). -/
 def EquationUnanswered (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) : Prop :=
   ∃ p q, Constraint.eqTerm p q ∈ readCtx ctx ∧
     equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false ∧
     ((checkDecomposeTermEqReduction registry next ctx p q = none ∧
-        HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q) = false) ∨
+        HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q) = false ∧
+        (resolvedIn registry ctx p).namesOnly = true ∧
+        (resolvedIn registry ctx q).namesOnly = true) ∨
       (∃ m, resolvedIn registry ctx p = .metaVar m ∧
         Constraint.eqTerm (.metaVar m) (resolvedIn registry ctx q) ∈ readCtx ctx ∧
         occursPair registry.theory.argwise (.metaVar m) (resolvedIn registry ctx q) = false) ∨
       (∃ m, resolvedIn registry ctx q = .metaVar m ∧
         Constraint.eqTerm (resolvedIn registry ctx p) (.metaVar m) ∈ readCtx ctx ∧
         occursPair registry.theory.argwise (resolvedIn registry ctx p) (.metaVar m) = false))
+
+/-- **The sides of an equation of a leaf that writes names only write names only after the
+definitions**: the definitions of such a leaf write names only (`ctxDefs_namesOnly`), so that
+neither side resolves to a compound term written as one concrete term. -/
+theorem resolvedIn_namesOnly {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (hn : NamesOnly ctx)
+    {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx) :
+    (resolvedIn registry ctx p).namesOnly = true ∧ (resolvedIn registry ctx q).namesOnly = true := by
+  have h := hn.expand _ hp
+  simp only [Constraint.namesOnly_eqTerm, Bool.and_eq_true] at h
+  exact ⟨hn.expand.resolveN registry.theory _ h.1, hn.expand.resolveN registry.theory _ h.2⟩
 
 /-- **Two sides of an equation of the leaf whose heads clash close it** (`sortedClash`). -/
 theorem leafCloses_of_headsClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -397,15 +415,18 @@ theorem equated_resolveN {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (p q : S
   simp only [equated, resolveN_ctxDefs_resolveN]
 
 /-- **Where the search has no move, every equation of the leaf holds after the definitions**, as
-the search reads them, unless one is unanswered (`EquationUnanswered`): by induction on the size
-of the two sides after the definitions, the decomposition of an equation that fails, which the
-search proposes, adds nothing the leaf lacks, so the leaf has the equations of the arguments,
-one of which fails, and is smaller; and of a metavariable's equation, the leaf has the resolved
-one. -/
+the search reads them, at a leaf that writes names only as concrete terms, unless one is
+unanswered (`EquationUnanswered`): by induction on the size of the two sides after the
+definitions, the decomposition of an equation that fails, which the search proposes, adds nothing
+the leaf lacks, so the leaf has the equations of the arguments, one of which fails, and is
+smaller; and of a metavariable's equation, the leaf has the resolved one.  An equation the
+checker does not decompose has sides that write names only after the definitions
+(`resolvedIn_namesOnly`). -/
 theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
-    (hlc : leafCloses registry ctx = false) (hu : ¬EquationUnanswered registry ctx next) :
+    (hlc : leafCloses registry ctx = false) (hnames : NamesOnly ctx)
+    (hu : ¬EquationUnanswered registry ctx next) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -417,7 +438,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
   cases hcs : checkDecomposeTermEqReduction registry next ctx p q with
   | none =>
       cases hc : HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q)
-      · exact hu ⟨p, q, hp, hne, .inl ⟨hcs, hc⟩⟩
+      · exact hu ⟨p, q, hp, hne, .inl ⟨hcs, hc, resolvedIn_namesOnly hnames hp⟩⟩
       · rw [leafCloses_of_headsClash hp hc] at hlc
         cases hlc
   | some cs =>

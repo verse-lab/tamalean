@@ -208,8 +208,8 @@ equation whose sides the check finds `equated`, and a negated action that its sl
 in a class with a node or an observed action, are closed by `openContra`; a constraint the check
 finds at no step's instance is one of the leaf itself, not of a node's record.  In
 `InstanceProgress.lean`, that the check reports no such constraint that is a fact of a node at
-its slot, at a leaf that writes names only as concrete terms: so no premise the leaf records
-loosely, by the invariant.
+its slot, at a leaf that writes names only as concrete terms, as every leaf the search reaches
+does (`Reached.namesOnly`): so no premise the leaf records loosely, by the invariant.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
@@ -466,7 +466,7 @@ definitions, which change as the context grows: at a leaf that passes the check'
 equations they give that edges join and actions are observed after the definitions, as the
 construction reads the leaf (`SolvedForm.edgesJoin_of_edgesUnified`,
 `SolvedForm.actionsObserved_of_actionsUnified`), and that a premise recorded loosely is one of
-its node's instance, at a leaf that writes names only as concrete terms
+its node's instance, the leaf writing names only as concrete terms
 (`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`). -/
 structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   noRule : NoRule ctx
@@ -4404,12 +4404,17 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   of one argument-wise head, or the equation of a side that is a metavariable after the
   definitions with the other side as resolved; where the leaf has those already, one argument
   equation fails and is smaller, and two heads that clash close the leaf (`sortedClash`), as does
-  a metavariable below argument-wise heads in the other side (`occursClash`).  Left: an equation
-  the checker does not decompose whose heads do not clash as `sortedClash` reads them (two
-  applications of one head at which the carrier is not argument-wise, or a closed compound
-  term), and a metavariable's whose resolved equation the leaf has already, which its
-  definitions do not read.  No model is known in the scope where it fails (a lemma that applies a
-  destructor, outside it, does).  Discharged by a move or a closer for each. -/
+  a metavariable below argument-wise heads in the other side (`occursClash`).  No side of an
+  equation is a compound term written as one concrete term, such as `.concrete (h('a'))`
+  against `h(?x)`, which the checker compares as a whole and so neither splits nor closes: the
+  leaf writes names only as concrete terms (`Reached.namesOnly`), and so do its sides after the
+  definitions (`resolvedIn_namesOnly`).  Left: an equation the checker does not decompose whose
+  heads do not clash as `sortedClash` reads them (in the scope, where the carrier is
+  argument-wise at every constructor and fixes names, two applications of one head and two
+  arities, or two names, which `atomDistinctClash` closes where neither is a fresh name written
+  as a concrete term), and a metavariable's whose resolved equation the leaf has already, which
+  its definitions do not read.  No model is known in the scope where it fails (a lemma that
+  applies a destructor, outside it, does).  Discharged by a move or a closer for each. -/
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
     EquationUnanswered registry l.ctx l.next → HasMove registry refs D l
@@ -4420,13 +4425,14 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **no open leaf has a fact in a state or a conclusion of its own
   that no instance of a step of its slot's class has, where no node at its slot has it and the
-  leaf observes a sending (`K`) at the fact's slot or the search has a source table; nor any
-  constraint of its own that none has, where the leaf writes a compound ground term as one
-  concrete term** (`NotOfStepLeft`).  Everywhere else it is proved
-  (`notOfStepLeft_of_leafFailure`).  The check reports only a constraint of the leaf itself
-  (`SolvedForm.mem_of_notOfStep`).  At a leaf that writes names only as concrete terms, it
-  reports none that is a fact of a node at its slot under every solution of the equations
-  (`OfNodeAt`): a conclusion that a chain records next to its step's node, a copy of a node's
+  leaf observes a sending (`K`) at the fact's slot or the search has a source table**
+  (`NotOfStepLeft`).  Everywhere else it is proved (`notOfStepLeft_of_leafFailure`).  The check
+  reports only a constraint of the leaf itself (`SolvedForm.mem_of_notOfStep`).  It reports none
+  that is a fact of a node at its slot under every solution of the equations (`OfNodeAt`): the
+  leaf writes names only as concrete terms (`Reached.namesOnly`), so that such a fact and the
+  node's have one pattern after the definitions, which is how the check compares facts
+  (`SolvedForm.resFact_eq_of_factsUnified`).  Such facts are a conclusion that a chain records
+  next to its step's node, a copy of a node's
   premise along an equation (`rewriteFact`), and every premise and fresh name taken that the leaf
   records loosely, the copies that `splitEq` and `splitAtoms` make (the invariant's
   `ConsumptionsTied`).  It reports a fact in a state only at a slot in the class of a node's
@@ -4450,13 +4456,9 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     with equations have one;
   * a conclusion that a source case records at a slot of its own, read through the case
     (`concludedOnTheWay`), which the check does not report where the certificate has the case and
-    no merge puts the slot in a step's class;
-  * a leaf that writes a compound ground term as one concrete term, at which a node's fact and a
-    copy of it can have one value and two patterns: the check compares facts as patterns after
-    the definitions.  No model of the frontend writes one.
+    no merge puts the slot in a step's class.
   No model is known where it fails.  Discharged by the sending step's node at the slot of `inLog`
-  (Tamarin adds it at once), by the certificate's source cases, and by a check that compares
-  facts as the condition on equations compares terms (`equated`). -/
+  (Tamarin adds it at once), and by the certificate's source cases. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
     NotOfStepLeft D.table l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
@@ -4735,7 +4737,8 @@ ordering (`hasMove_of_unordered`); a `KD` of a message variable that the leaf co
 `KU` of it is closed (`leafCloses_of_kuBeforeKD`); a sort condition the leaf does not meet is
 closed (`leafCloses_of_sort`); and a fresh name nodes of two classes take has a move, where the
 search restates every consumption of it (`hasMove_of_freshTwice`); and an equation the leaf does
-not satisfy has one where the search answers every equation (`not_equation_of_noMove`); and an
+not satisfy has one where the search answers every equation, the leaf writing names only as
+concrete terms (`not_equation_of_noMove`); and an
 action observed at a step that no instance logs has its origin, which the search's last tier
 proposes at a slot with a node, where the search answers it (`hasMove_of_foreignAction`); and two
 rules at one class of slots have `nodeEq`
@@ -4754,8 +4757,9 @@ Some cases are proved (`GraphProgress.lean`): two instances of one rule at one c
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
 or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; and a constraint the
 check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and,
-at a leaf that writes names only as concrete terms, a fact in a state or a conclusion that no node
-at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`),
+the leaf writing names only as concrete terms (`Reached.namesOnly`), a fact in a state or a
+conclusion that no node at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in
+`InstanceProgress.lean`),
 which, without a source table, is at a slot where the leaf observes a sending
 (`notOfStepLeft_of_leafFailure`, from `SearchReachable.factsPlaced`, in `QuietSlots.lean`).  The
 first two gaps are removed; the others are narrowed to what is left.  Others in
@@ -4810,8 +4814,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           · exact eqs.equation l a b ho hf hu
           · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
             obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) hu _ a b hab
-              hne le_rfl
+            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen)
+              ho.invariant.namesOnly hu _ a b hab hne le_rfl
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c =>
@@ -4831,7 +4835,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | notOfStep c =>
           exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf)
             (notOfStepLeft_of_leafFailure S.model.theory.1 ho.invariant.noDestructor
-              ho.invariant.consumptionsTied
+              ho.invariant.consumptionsTied ho.invariant.namesOnly
               (fun ht => hl.factsPlaced S.criteria.noEagerSubstitution S.model.theory.2.2
                 S.model.theory.2.1 ht (fun _ hc => hc.bindersIn S.toAnyCriteriaScope)
                 (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)

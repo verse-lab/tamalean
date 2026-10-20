@@ -10,8 +10,8 @@ reports a premise, a fresh name taken, a conclusion or a fact in a state of the 
 instance of a step of its slot's class has it after the leaf's definitions.  Such a constraint
 is one of the leaf itself, not of a node's record (`SolvedForm.mem_of_notOfStep`).  This module
 shows that the check reports no constraint that is a fact of a node at its slot (`OfNodeAt`), at
-a leaf that writes names only as concrete terms (`NamesOnly`)
-(`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`).  By the invariant of reached contexts,
+a leaf that writes names only as concrete terms (`NamesOnly`), as every leaf the search reaches
+does (`Search.Reached.namesOnly`) (`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`).  By the invariant of reached contexts,
 every premise and every fresh name taken that a leaf records loosely is such a fact
 (`Search.ConsumptionsTied`).  So the check reports at most a fact in a state or a conclusion
 that no node at its slot has, and a fact in a state only at a slot in the class of a node's slot
@@ -26,7 +26,9 @@ patterns (`List.contains`).  Two patterns with one value under every valuation a
 when every concrete term of both is a name (`GTermPattern.eq_of_eval_eq`).  A pattern that
 writes a compound ground term as one concrete term, `.concrete (pair(a, b))` for
 `pair(.concrete a, .concrete b)`, has the value of another pattern.  No model of the frontend
-writes one: its concrete terms are public names.
+writes one: its concrete terms are public names, and the scope asks it of the rules and the seed
+(`Search.ModelScope.namesOnly`, `Search.SeedScope.namesOnly`), which every context the checker
+reaches keeps (`Search.Reached.namesOnly`).
 -/
 namespace Tamalean.Core
 
@@ -211,11 +213,11 @@ def OfNodeAt (C : Ctx Sig) : Constraint Sig → Prop
   | _ => True
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
-is known**: the leaf writes a compound ground term as one concrete term (`NamesOnly`); or the
-constraint is a fact of no node at its slot (`OfNodeAt`) and is a fact in a state, at a slot in
-the class of the slot of a node, or a conclusion. -/
+is known**, at a leaf that writes names only as concrete terms: the constraint is a fact of no
+node at its slot (`OfNodeAt`) and is a fact in a state, at a slot in the class of the slot of a
+node, or a conclusion. -/
 def NotOfStepUnanswered (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
-  ¬NamesOnly ctx ∨ ¬OfNodeAt ctx c ∧
+  ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ ∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∨
       ∃ F s, c = .conclusionAt F s)
@@ -459,21 +461,19 @@ theorem leafFailure_ne_notOfStep_of_ofNodeAt {registry : GRuleRegistry Sig}
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
 constraint for which the gap is stated (`NotOfStepUnanswered`), where every premise the leaf
 records loosely is a premise of a node at its slot (`ConsumptionsTied`, a conjunct of the
-invariant of reached contexts): at a leaf that writes names only, a constraint that is a fact of
-a node at its slot is not reported (`leafFailure_ne_notOfStep_of_ofNodeAt`); a premise and a
-fresh name taken are such facts; and a fact in a state is reported only at a slot whose class has
-a step, which is a node of the leaf (`node_of_stepAt`). -/
+invariant of reached contexts) and the leaf writes names only as concrete terms (`NamesOnly`,
+another conjunct): a constraint that is a fact of a node at its slot is not reported
+(`leafFailure_ne_notOfStep_of_ofNodeAt`); a premise and a fresh name taken are such facts; and a
+fact in a state is reported only at a slot whose class has a step, which is a node of the leaf
+(`node_of_stepAt`). -/
 theorem notOfStepUnanswered_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
-    (htied : ConsumptionsTied l.ctx) {c : Constraint Sig}
+    (htied : ConsumptionsTied l.ctx) (hnames : NamesOnly l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepUnanswered l.ctx c := by
-  by_cases hnames : NamesOnly l.ctx
-  swap
-  · exact .inl hnames
-  refine .inr ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hnd hnames hc hf, ?_⟩
+  refine ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hnd hnames hc hf, ?_⟩
   obtain ⟨cert, hcn, -, hmem, h⟩ := notOfStep_cases hf
   rcases h with ⟨F, s, rfl, hno⟩ | ⟨t, s, rfl, hno⟩ | ⟨F, s, rfl, -⟩ | ⟨F, s, rfl, hst, -⟩
   · exact absurd (htied.1 F s hmem) fun hc =>
