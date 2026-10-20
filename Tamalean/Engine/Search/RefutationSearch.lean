@@ -1525,10 +1525,16 @@ Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', an
 instances leave.  The search's last tier (`backstopMoves`) lifts two limits: with
 `chainBound := false` the instances past `reuseChainBound` are candidates too, and with
 `capped := false` the matcher matches a guard modulo AC past `dealCap` too.  `next` is the supply
-of `ctx`. -/
+of `ctx`.
+
+The universals of `exempt` are not instantiated, but they stay in the context: whether an
+instance adds something, and what its residual keeps, is read off the whole context.  The solved
+check exempts the seeded lemmas so (`SolvedForm.formulaGoals`): it does not ask that they be
+saturated, and it reads an instance that says only what a seeded lemma says as not new, as the
+search does. -/
 def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
-    (chainBound : Bool := true) (next : Supply := Supply.ofCtx ctx) (capped : Bool := true) :
-    Option (Reduction Sig) :=
+    (chainBound : Bool := true) (next : Supply := Supply.ofCtx ctx) (capped : Bool := true)
+    (exempt : List (NNFFormula Sig) := []) : Option (Reduction Sig) :=
   -- the context as it is read; the checker's moves are computed on the context as it is
   let rc := readCtx ctx
   let clauses := (formulaList rc).filterMap fun φ => (guardedOf φ).map (φ, ·)
@@ -1553,7 +1559,8 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
   let obs := ((reuseObs rc defs n).filter fun (A, _, _, _) => candidate A).map
     fun (A, s, src, e) => (A, s, src,
       if modE && e then some (Thunk.mk fun _ => normActPat T (resolveAct defs n A)) else none)
-  clauses.findSome? fun (φ, g) =>
+  -- the universals to instantiate: those `exempt` does not name
+  (clauses.filter fun (φ, _) => !exempt.contains φ).findSome? fun (φ, g) =>
         -- a free metavariable of a guard stands for its value under the definitions, which the
         -- observations it is matched against may carry instead of it
         let free := ((g.guards.flatMap (fun (G, _) => G.metas)
