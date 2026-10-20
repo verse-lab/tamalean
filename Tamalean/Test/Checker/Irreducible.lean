@@ -638,7 +638,7 @@ normal forms that it does not rewrite (`NormalApplication`), so the node of such
 an irreducible application (`Reduction.constructionNormal`).  The model's criteria have normal
 deduction, and their evidence names the two symbols.  A construction at `mult` concludes a product
 in normal form only up to the arrangement of its factors: its node gets the condition up to that
-arrangement. -/
+arrangement (§11). -/
 
 section Constructions
 
@@ -745,6 +745,122 @@ example : Search.tableGoals registry.theory R.checkerData =
 
 end Renaming
 
+/-! ## 11. The normal-form condition up to the arrangement of AC factors
+
+The normal form of a product of two normal forms in which nothing cancels is a product of the
+same factors, sorted (`DHCarrier.normal_mult`): `mult(~1, ~0)` normalizes to `mult(~0, ~1)`.  So it
+is no normal form (§1), but it meets the condition that ignores the order and the bracketing of
+the factors (`Constraint.irreducibleAC`, Tamarin's condition N1, which holds modulo AC): its normal
+form is its canonical arrangement (`GTheory.acCanon`, the AC engine at `mult`).  On the traces
+normal deduction keeps, a construction at `mult` concludes such a product, so its node gets the
+condition (`Reduction.constructionNormal`), and the closer by heads reads it: the case of the
+`exp` entry in which the attacker built the exponentiation as a product is refuted by heads. -/
+
+section AC
+
+/-- **What the condition means**, decided on valuations: the product of `~1` and `~0` meets it in
+either order, where only one order is a normal form (§1). -/
+example :
+    ((Constraint.irreducibleAC (multP (mv 0) (mv 1))).holdsB registry [] tv iv π,
+     (Constraint.irreducibleAC (multP (mv 1) (mv 0))).holdsB registry [] tv iv π)
+      = (true, true) := by decide
+
+/-- A product that cancels does not meet it, `~0 · ~0⁻¹` is `one`; nor does a product of two
+inverses, whose normal form has one inverse, `(~0 · ~1)⁻¹`, where the product has two. -/
+example :
+    ((Constraint.irreducibleAC (multP (mv 0) (invP (mv 0)))).holdsB registry [] tv iv π,
+     (Constraint.irreducibleAC (multP (invP (mv 0)) (invP (mv 1)))).holdsB registry [] tv iv π)
+      = (false, false) := by decide
+
+/-- A product the condition says is irreducible up to the arrangement of its factors, equated with
+the irreducible exponentiation `exp(?0, ?1)`: the normal form of the one is a product, of the
+other an exponentiation. -/
+def multVsExp : Ctx protocolSig :=
+  [.irreducible (expP (mv 0) (mv 1)), .irreducibleAC (multP (mv 2) (mv 3)),
+    eq (expP (mv 0) (mv 1)) (multP (mv 2) (mv 3))]
+
+/-- **The closer by heads reads the condition**: against an irreducible exponentiation, a pair,
+and a name the context sorts fresh. -/
+example : (irreducibleHead registry multVsExp,
+    irreducibleHead registry
+      [.irreducibleAC (multP (mv 2) (mv 3)), eq (multP (mv 2) (mv 3)) (pairP (mv 0) (mv 1))],
+    irreducibleHead registry
+      [.irreducibleAC (multP (mv 2) (mv 3)), isFresh 0, eq (multP (mv 2) (mv 3)) (mv 0)]) =
+    (true, true, true) := by decide
+
+/-- **Refused**: two such products may be equal; and a condition on a metavariable says nothing of
+its head. -/
+example : (irreducibleHead registry
+      [.irreducibleAC (multP (mv 0) (mv 1)), .irreducibleAC (multP (mv 2) (mv 3)),
+        eq (multP (mv 0) (mv 1)) (multP (mv 2) (mv 3))],
+    irreducibleHead registry
+      [.irreducible (expP (mv 0) (mv 1)), .irreducibleAC (mv 2),
+        eq (expP (mv 0) (mv 1)) (mv 2)]) = (false, false) := by decide
+
+/-- The search's irreducibility test reads the condition through the closer by heads. -/
+example : irreducibleClash registry multVsExp = true := by decide
+
+theorem multVsExp_unrealized (dt : GDetailedTrace protocolSig) :
+    CtxRealized registry dt multVsExp → False :=
+  irreducibleHead_sound registry multVsExp (by decide)
+
+/-- **Decomposition does not read it**: two products irreducible up to the arrangement of their
+factors are equal with their arguments swapped, `mult(a, b) = mult(b, a)`. -/
+example : checkReduction registry []
+    [.irreducibleAC (multP (mv 0) (mv 1)), .irreducibleAC (multP (mv 2) (mv 3)),
+      eq (multP (mv 0) (mv 1)) (multP (mv 2) (mv 3))]
+    (.irreducibleEq (multP (mv 0) (mv 1)) (multP (mv 2) (mv 3)) (multP (mv 0) (mv 1))
+      (multP (mv 2) (mv 3))) = none := by decide
+
+/-- **The evidence names `mult`** for the condition up to the arrangement of the factors. -/
+example : R.checkerData.constructionNormalAC = [.mult] := by decide
+
+/-- A step of `ku_mult` that would conclude the irreducible exponentiation `exp(?0, ?1)`. -/
+def multConcludesExp : Ctx protocolSig :=
+  [.node ⟨0⟩ (kuNode .mult [mv 2, mv 3]), .irreducible (expP (mv 0) (mv 1)),
+    eq (expP (mv 0) (mv 1)) (multP (mv 2) (mv 3))]
+
+/-- **Accepted**: one case, with the node's conclusion irreducible up to the arrangement of its
+factors. -/
+example : checkReductionR registry [] R.checkerData multConcludesExp (.constructionNormal ⟨0⟩) =
+    some [.irreducibleAC (multP (mv 2) (mv 3)) :: multConcludesExp] := by decide
+
+/-- The closer by heads then closes the case: an irreducible exponentiation is no product. -/
+def multPlan : LeafPlan protocolSig :=
+  .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]
+
+example : checkLeafPlan registry [] R.checkerData multConcludesExp multPlan = some [] := by decide
+
+/-- **What the kernel accepts, no trace the criteria keep realizes** (`checkLeafPlan_sound`). -/
+theorem multConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
+    CtxRealized registry dt multConcludesExp → False :=
+  checkLeafPlan_sound registry [] R (fun _ h => nomatch h) hv hn multPlan multConcludesExp []
+    (by decide) (fun _ h => nomatch h)
+
+/-- **Refused**: at a node of `ku_mult` whose argument is a product, which may be no normal form,
+and with the data of no criteria. -/
+example : checkReductionR registry [] R.checkerData
+    [.node ⟨0⟩ (kuNode .mult [multP (mv 2) (mv 3), mv 1])] (.constructionNormal ⟨0⟩) = none := by
+  decide
+
+example : checkReductionR registry [] {} multConcludesExp (.constructionNormal ⟨0⟩) = none := by
+  decide
+
+/-- **The renaming at a use** reads the condition as it reads `irreducible` (§10). -/
+example :
+    ((Constraint.irreducibleAC (multP (mv 0) (mv 1))).renameSafe registry.theory productUse id [],
+     (Constraint.irreducibleAC (multP (mv 0) (mv 1))).renameSafe registry.theory productUse id
+        [⟨0⟩, ⟨1⟩]) = (false, true) := by decide
+
+/-- **Over the free carrier**, whose canonicalization is the identity, the condition is the
+normal-form condition itself (`irreducibleAC_free_iff`). -/
+example (p : protocolSig.GTermPattern) (tv : protocolSig.TermValuation) :
+    IrreducibleAC (GTheory.free protocolSig) p tv ↔ Irreducible (GTheory.free protocolSig) p tv :=
+  irreducibleAC_free_iff p tv
+
+end AC
+
 /-! ## The axioms -/
 
 /--
@@ -792,6 +908,38 @@ info: 'Tamalean.Core.Refutation.Checker.SourceEntry.covers' depends on axioms: [
 -/
 #guard_msgs in
 #print axioms SourceEntry.covers
+
+/--
+info: 'Tamalean.Theories.DHGroup.DHCarrier.normal_mult_acCanon' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.DHGroup.DHCarrier.normal_mult_acCanon
+
+/--
+info: 'Tamalean.Core.AC.acNorm_head' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.AC.acNorm_head
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.Irreducible.irreducibleAC' depends on axioms: [propext]
+-/
+#guard_msgs in
+#print axioms Irreducible.irreducibleAC
+
+/--
+info: 'Tamalean.Test.Checker.Irreducible.multVsExp_unrealized' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms multVsExp_unrealized
+
+/--
+info: 'Tamalean.Test.Checker.Irreducible.multConcludesExp_unrealized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms multConcludesExp_unrealized
 
 /--
 info: 'Tamalean.Test.Checker.Irreducible.vsPair_unrealized' depends on axioms: [propext, Classical.choice, Quot.sound]
