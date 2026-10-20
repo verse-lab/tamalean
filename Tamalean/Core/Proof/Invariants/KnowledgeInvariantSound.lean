@@ -40,7 +40,9 @@ arise:
   atom (`hatom`).
 
 `G` must be monotone in the position.  Each case hypothesis receives the induction hypothesis
-as `Below`, already lifted to the current position.
+as `Below`, already lifted to the current position.  `knowledge_induction_steps` is the same
+induction for a goal that names steps: its construction case also gets the step's rule and
+instance, and its receipt case the step of `irecv`.
 
 Two consequences of the trace discipline that almost every instance needs are proved here
 too, generically: a reachable `KU t` was *logged* as a `KU t` action at an earlier step
@@ -473,8 +475,14 @@ The cases, one per attacker rule that concludes `KU` or `KD` (the step is `q < p
   closes the case with `Below` once its `P` passes from `norm a` to `norm (u(a, b))`.  For
   `unions = []` it is vacuous: pass `(by simp)`.
 
-`coerce` (`KD T` to `KU T`) is closed here: its premise is the same term, known earlier. -/
-theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+`coerce` (`KD T` to `KU T`) is closed here: its premise is the same term, known earlier.
+
+`knowledge_induction_steps` is the same induction, with more of the steps given to two cases:
+`hctor` also gets the rule of the construction step and its instance, and `hout` gets the step of
+`irecv` that received the output.  An instance needs them when its goal names a step: the
+signature source (`KeyedOrigin.origin`) records the construction of the keyed term and the
+receipt of the honest output. -/
+theorem knowledge_induction_steps {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
     (hstd : registry.StandardWith thys unions)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     (hs : ProtocolSplit registry axioms ps thys unions)
@@ -487,11 +495,14 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List S
       ∀ (f : Sig.FunSym) (as : List Sig.GTerm), Sig.isDestructor f = false →
       (∀ a ∈ as, KUAt registry dt q (registry.theory.normTerm a)) →
       GAction.KU (registry.theory.normTerm (.func f as)) ∈ (dt[q]'hq).label →
-      P (registry.theory.normTerm (.func f as)) → G p)
+      P (registry.theory.normTerm (.func f as)) →
+      (dt[q]'hq).lawfulRule.rule = AttackerRules.kuApplyRule Sig f →
+      as = (List.range (Sig.funArity f)).map (fun n => (dt[q]'hq).valuation ⟨n⟩) → G p)
     (hout : ∀ p, Below registry dt P G p → ∀ r (hr : r < dt.length), r < p →
       (dt[r]'hr).lawfulRule ∈ ps → (dt[r]'hr).sideConditionsHold →
       (∃ s, GSteps registry initialState (dt.take r) s ∧ ∀ f ∈ (dt[r]'hr).premise, f ∈ s) →
-      ∀ T, GFact.Out T ∈ (dt[r]'hr).conclusion → P T → G p)
+      ∀ T, GFact.Out T ∈ (dt[r]'hr).conclusion → P T →
+      (∃ q, ∃ hq : q < dt.length, r < q ∧ q < p ∧ GFact.KD T ∈ (dt[q]'hq).conclusion) → G p)
     (hkd : ∀ p, Below registry dt P G p → ∀ q (hq : q < dt.length), q < p →
       ∀ ax ∈ axioms, (dt[q]'hq).lawfulRule = AttackerRules.kdApply Sig ax →
       (∀ a ∈ ax.rule.args, ax.rule.rhs.occursIn a = true →
@@ -574,7 +585,7 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List S
         simp only [AttackerRules.kuApplyRule, List.mem_map]
         exact ⟨.metaVar ⟨n⟩, ⟨n, hn, rfl⟩, rfl⟩
       rw [hT] at hP hlab
-      exact hctor p below q hq hqp f as hnd hargs hlab hP
+      exact hctor p below q hq hqp f as hnd hargs hlab hP h has
   · -- a `KD T` fact
     obtain ⟨q, hq, hqp, hconcl, hrule, _⟩ := fact_origin hpre hKD
     obtain ⟨s0, _, hpre0, htrans⟩ := hsteps.decompose hq
@@ -594,7 +605,7 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List S
       obtain ⟨r, hr, hrq, hOutC, hrrule, hrside⟩ := fact_origin hpre0 hOut
       obtain ⟨sr, _, hprer, htransr⟩ := hsteps.decompose hr
       exact hout p below r hr (Nat.lt_trans hrq hqp) (out_producer hs hrrule hOutC) hrside
-        ⟨sr, hprer, htransr.premise_avail⟩ T hOutC hP
+        ⟨sr, hprer, htransr.premise_avail⟩ T hOutC hP ⟨q, hq, hrq, hqp, hconcl⟩
     · -- `kdApply ax`: the carrier was known after `q` steps
       have hT : T = registry.theory.normTerm (ax.rule.rhs.eval (dt[q]'hq).valuation) := by
         rw [GStep.conclusion, h] at hconcl
@@ -683,6 +694,61 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List S
           by simp [hth]⟩
       rw [hT] at hP
       exact hkdUnion p below q hq hqp u hu hnd _ _ hKD hP
+
+/-- **Strong induction over attacker knowledge** (`knowledge_induction_steps`, whose docstring
+lists the cases), for an instance that needs neither the rule of a construction step nor the
+receipt of an output. -/
+theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+    (hstd : registry.StandardWith thys unions)
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
+    (hs : ProtocolSplit registry axioms ps thys unions)
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (P : Sig.GTerm → Prop) (G : Nat → Prop)
+    (hmono : ∀ p p', p ≤ p' → G p → G p')
+    (hatom : ∀ p q (hq : q < dt.length), q < p → ∀ T, P T → (T.IsConst ∨ T.IsFresh) →
+      GAction.KU T ∈ (dt[q]'hq).label → G p)
+    (hctor : ∀ p, Below registry dt P G p → ∀ q (hq : q < dt.length), q < p →
+      ∀ (f : Sig.FunSym) (as : List Sig.GTerm), Sig.isDestructor f = false →
+      (∀ a ∈ as, KUAt registry dt q (registry.theory.normTerm a)) →
+      GAction.KU (registry.theory.normTerm (.func f as)) ∈ (dt[q]'hq).label →
+      P (registry.theory.normTerm (.func f as)) → G p)
+    (hout : ∀ p, Below registry dt P G p → ∀ r (hr : r < dt.length), r < p →
+      (dt[r]'hr).lawfulRule ∈ ps → (dt[r]'hr).sideConditionsHold →
+      (∃ s, GSteps registry initialState (dt.take r) s ∧ ∀ f ∈ (dt[r]'hr).premise, f ∈ s) →
+      ∀ T, GFact.Out T ∈ (dt[r]'hr).conclusion → P T → G p)
+    (hkd : ∀ p, Below registry dt P G p → ∀ q (hq : q < dt.length), q < p →
+      ∀ ax ∈ axioms, (dt[q]'hq).lawfulRule = AttackerRules.kdApply Sig ax →
+      (∀ a ∈ ax.rule.args, ax.rule.rhs.occursIn a = true →
+        KDAt registry dt q (registry.theory.normTerm (a.eval (dt[q]'hq).valuation))) →
+      (∀ a ∈ ax.rule.args, ax.rule.rhs.occursIn a = false →
+        KUAt registry dt q (registry.theory.normTerm (a.eval (dt[q]'hq).valuation))) →
+      P (registry.theory.normTerm (ax.rule.rhs.eval (dt[q]'hq).valuation)) → G p)
+    (hkdTheory : ∀ p, Below registry dt P G p → ∀ q, q < dt.length → q < p →
+      ∀ f ∈ thys, Sig.isDestructor f = false →
+      ∀ (as : List Sig.GTerm) (i : Nat) (hi : i < as.length),
+      KDAt registry dt q (registry.theory.normTerm (as[i]'hi)) →
+      (∀ j (hj : j < as.length), j ≠ i →
+        KUAt registry dt q (registry.theory.normTerm (as[j]'hj))) →
+      (∀ a ∈ as, KnownAt registry dt q (registry.theory.normTerm a)) →
+      P (registry.theory.normTerm (.func f as)) → G p)
+    (hkdPath : ∀ p, Below registry dt P G p → ∀ q (hq : q < dt.length), q < p →
+      ∀ ax ∈ axioms, ∀ d ∈ AttackerRules.pathDestructions Sig ax.rule,
+      (dt[q]'hq).lawfulRule.rule = AttackerRules.kdRule Sig ax.rule.rhs d →
+      KDAt registry dt q (registry.theory.normTerm (d.carrier.eval (dt[q]'hq).valuation)) →
+      (∀ k ∈ d.keys,
+        KUAt registry dt q (registry.theory.normTerm (k.eval (dt[q]'hq).valuation))) →
+      P (registry.theory.normTerm (ax.rule.rhs.eval (dt[q]'hq).valuation)) → G p)
+    (hkdUnion : ∀ p, Below registry dt P G p → ∀ q, q < dt.length → q < p →
+      ∀ u ∈ unions, Sig.isDestructor u = false → ∀ a b : Sig.GTerm,
+      KDAt registry dt q (registry.theory.normTerm (.func u [a, b])) →
+      P (registry.theory.normTerm a) → G p) :
+    ∀ p T, P T → KnownAt registry dt p T → G p :=
+  knowledge_induction_steps hstd hs htr P G hmono hatom
+    (fun p below q hq hqp f as hnd hargs hlab hP _ _ =>
+      hctor p below q hq hqp f as hnd hargs hlab hP)
+    (fun p below r hr hrp hmem hside hpre T hOut hP _ =>
+      hout p below r hr hrp hmem hside hpre T hOut hP)
+    hkd hkdTheory hkdPath hkdUnion
 
 /-- `knowledge_induction`'s case for destruction rules below the root holds vacuously when no
 axiom has such a rule: when the rhs of every axiom sits directly below the root of its one

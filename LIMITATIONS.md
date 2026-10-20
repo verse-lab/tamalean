@@ -233,10 +233,12 @@ What this is, and is not:
   exponents refute it in Lean's context too (§4.1). Nothing is proved about
   progress: a leaf with an equation between exponents is not solved, and no
   trace is built from it. The exists-trace lemma `exec` of `dh.spthy` is still
-  proved by a trace written by hand: `certify` (at fuel 60 and 100) is stuck
-  at a leaf where Bob's fresh exponent is equated with `~x·~y` by a
-  decomposition (no equation in the group is involved). Of its other open
-  leaves, some say that a tower `exp(exp(…), …)` is irreducible, which the
+  proved by a trace written by hand. Over the base model `certify` finds the
+  honest run at fuel 52 and 60 (§6). Before the signature source recorded its
+  derivations, `certify` (at fuel 60 and 100) was stuck at a leaf where Bob's
+  fresh exponent is equated with `~x·~y` by a decomposition (no equation in
+  the group is involved). Of its other open leaves then, some say that a
+  tower `exp(exp(…), …)` is irreducible, which the
   search's irreducibility test does not see; some sort a product of fresh
   names fresh (`~x·~y⁻¹`), which the search closes since it reads the
   degrees of the group (below); and some fail
@@ -2320,11 +2322,15 @@ Limitations:
     source refines `KU` of an honest fresh name only), and the attack also needs
     the reader's nonce chosen as a sum of others: an equation between sums,
     which the search solves for a variable where it reaches one (§1.2), and
-    does not reach here. `dh.spthy`'s `exec` stops likewise at `KU` of a
-    signature,
-    which its sources decline there (at the default fuel the search runs out
-    first), and the Diffie–Hellman sources record no derivation and have no
-    moves through `exp`;
+    does not reach here. `dh.spthy`'s `exec` over the base model is found at
+    fuel 52, with the names of its formula unfolded (`simp only
+    [Properties.execFormula, Properties.agreed]`): the signature source
+    records how the attacker receives each signed message and lifts it to
+    `KU` (`KeyedOrigin`), so the construction replays the honest run. It
+    takes about 1.0M heartbeats, five times the default, so no test pins it;
+    at the default fuel the search runs out first. The other Diffie–Hellman
+    sources, the exposure analysis's, record no derivation and have no moves
+    through `exp`;
   - a leaf at a bound or out of fuel is tried like any other, and usually has
     a premise that no step supplies;
   - the trace is checked against the lemma by the witness evaluator, in the

@@ -151,6 +151,7 @@ import Tamalean.Core.Theory.LayerAtomsSound
 import Tamalean.Core.Proof.Invariants.TheoryExposureSound
 import Tamalean.Core.Proof.Invariants.ACLayerAtoms
 import Tamalean.Core.Proof.Invariants.KeyedOriginSound
+import Tamalean.Core.Proof.Derivations.KeyedOriginExact
 import Tamalean.Core.Normalized.TraceReplay
 import Tamalean.Core.Normalized.UnionDeconstruction
 import Tamalean.Core.Normalized.TraceEvalSound
