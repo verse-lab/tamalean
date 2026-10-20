@@ -22,9 +22,10 @@ leaf in Lean's context too.
 
 * a leaf one of the tests Lean's automation stands in for closes (`SearchCloser.inLean`) is
   closed in Lean's context: the syntactic closer, the sort and head clashes, the time-point
-  closers, the occurs check, the test on irreducible applications (`irreducibleClash`), a sort
-  condition no term meets (`sortConflict`) and a group term no term it is equated with or sorted
-  as meets (`groupConflict`), which the kernel has no closer for, and,
+  closers, the occurs check, the test on irreducible applications (`irreducibleClash`) where the
+  reflected closer that compares an irreducible application's head (`irreducibleHead`) does not
+  close the leaf, a sort condition no term meets (`sortConflict`) and a group term no term it is
+  equated with or sorted as meets (`groupConflict`), which the kernel has no closer for, and,
   where the carrier is constructor-structural (a destructor layer over a free base, whose normal
   forms of the terms the checker sees are constructor trees) or the theory has a lemma set for
   Lean's context, the three that compare terms modulo the theory;
@@ -34,7 +35,9 @@ leaf in Lean's context too.
   normalizer's, which `grind` then sees through `T.normTerm` as an uninterpreted function; a step
   that takes one fresh name at two of its premises (`freshTwiceClash`), whose two premises the
   realized leaf states as one fact, without its multiplicity; and a criterion's forbidden
-  pattern, which no lemma states as a fact about steps.
+  pattern, which no lemma states as a fact about steps; and a leaf the irreducibility test closes
+  first, where the comparison of heads closes it (`irreducibleHead`), which the kernel decides
+  in a few steps.
 
 A leaf that only a closer specific to an equational theory closes goes to Lean's context when the
 theory has its own lemma set there (`CriteriaData.theoryLeaves`, which the tactics set when the
@@ -90,6 +93,7 @@ inductive SearchCloser where
   | groupConflict
   | freshTwice
   | pattern (k : Nat)
+  | irreducibleHead
   deriving DecidableEq, Inhabited, Repr
 
 /-- The test, on `ctx` (`syntactic` is `checkCloserF`, with the freshness flags `checkCloserT`
@@ -121,6 +125,7 @@ def SearchCloser.holds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (wh
       match D.patterns[k]? with
       | some p => p whole
       | none => false
+  | .irreducibleHead => Checker.irreducibleHead registry ctx
 
 /-- The name of the test, as the search calls it. -/
 def SearchCloser.name : SearchCloser → String
@@ -140,15 +145,18 @@ def SearchCloser.name : SearchCloser → String
   | .groupConflict => "a group term no term it is equated with or sorted as meets"
   | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
+  | .irreducibleHead => "irreducibleHead"
 
 /-- The reflected closer the kernel runs for the test, if it has one: the comparisons modulo the
-theory, the step that takes one fresh name twice, and the forbidden patterns. -/
+theory, the step that takes one fresh name twice, the forbidden patterns, and the comparison of
+an irreducible application's head. -/
 def SearchCloser.named? : SearchCloser → Option NamedCloser
   | .clashEquation => some .clashEquation
   | .openContra => some .openContra
   | .atomDistinct => some .atomDistinct
   | .freshTwice => some .freshTwice
   | .pattern k => some (.pattern k)
+  | .irreducibleHead => some .irreducibleHead
   | _ => none
 
 /-- A test that is a reflected closer is that closer: on every context, it holds exactly when the
@@ -213,15 +221,16 @@ def SearchCloser.inLean (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c
   | .clashEquation | .atomDistinct => D.theoryLeaves || registry.theory.constructorStructural
   | .openContra =>
       D.theoryLeaves || registry.theory.constructorStructural || openContraSyn registry ctx
-  | .freshTwice | .pattern _ => false
+  | .freshTwice | .pattern _ | .irreducibleHead => false
   | _ => true
 
 /-- The first test, in the leaf closer's order, then the sort and the group conflicts, the step
-that takes one fresh name twice, and the criteria's patterns, that `ok` admits and that closes
-`ctx`. -/
+that takes one fresh name twice, the comparison of an irreducible application's head, and the
+criteria's patterns, that `ok` admits and that closes `ctx`. -/
 def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (ok : SearchCloser → Bool) : Option SearchCloser :=
   (closerOrder ++ [SearchCloser.sortConflict, .groupConflict, .freshTwice] ++
+      [SearchCloser.irreducibleHead] ++
     (List.range D.patterns.length).map SearchCloser.pattern).find?
     fun c =>
     ok c && c.holds registry D ctx
@@ -229,10 +238,19 @@ def firstCloser (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx
 /-- **The oracle**: the hint of a leaf `ctx`, with the test that judges it closed: in Lean's
 context if a test Lean's automation stands in for closes it (`SearchCloser.inLean`), else by the
 first reflected closer that does (`SearchCloser.named?`).  `none`: the search does not judge the
-leaf closed. -/
+leaf closed.
+
+One exception: a leaf whose first such test is the irreducibility test (`irreducibleClash`) is
+closed by the reflected closer that compares the heads (`irreducibleHead`) where that closes it.
+The kernel decides it by heads and sorts, where a proof in Lean's context reads the theory's
+lemma set, about 30 ms a leaf. -/
 def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (LeafHint × SearchCloser) :=
   match firstCloser registry D ctx (·.inLean registry D ctx) with
+  | some .irreducible =>
+      if SearchCloser.irreducibleHead.holds registry D ctx then
+        some (.closer .irreducibleHead, .irreducibleHead)
+      else some (.lean, .irreducible)
   | some c => some (.lean, c)
   | none =>
       (firstCloser registry D ctx (·.named?.isSome)).bind fun c =>

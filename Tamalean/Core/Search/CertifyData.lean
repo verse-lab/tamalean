@@ -58,6 +58,7 @@ theorem SearchCloser.inLean_or_named (registry : GRuleRegistry Sig) (D : Criteri
 /-- The oracle's tests, in its order. -/
 abbrev oracleTests (D : CriteriaData Sig) : List SearchCloser :=
   closerOrder ++ [SearchCloser.sortConflict, .groupConflict, .freshTwice] ++
+    [SearchCloser.irreducibleHead] ++
     (List.range D.patterns.length).map SearchCloser.pattern
 
 /-- **The oracle hints a leaf one of its tests closes**: in Lean's context, or by the first
@@ -67,7 +68,9 @@ theorem leafHint_isSome {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
     (leafHint registry D ctx).isSome = true := by
   unfold leafHint
   cases h1 : firstCloser registry D ctx (·.inLean registry D ctx) with
-  | some c' => simp
+  | some c' =>
+      cases c' <;> try simp
+      split <;> simp
   | none =>
       have hin : c.inLean registry D ctx = false := by
         unfold firstCloser at h1
@@ -103,7 +106,7 @@ theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} {D : CriteriaDa
   rcases Bool.or_eq_true_iff.mp h with h | h
   · rw [leafCloses_eq_any registry D ctx, List.any_eq_true] at h
     obtain ⟨c, hc, hh⟩ := h
-    exact leafHint_isSome (List.mem_append_left _ hc) hh
+    exact leafHint_isSome (List.mem_append_left _ (List.mem_append_left _ hc)) hh
   · obtain ⟨p, hp, hpc⟩ := List.any_eq_true.mp h
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hp
     refine leafHint_isSome (c := .pattern k)

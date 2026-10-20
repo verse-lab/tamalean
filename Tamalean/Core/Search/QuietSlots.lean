@@ -2538,7 +2538,7 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     intro t s r h
     unfold tableKuLog? at h
     ia_cases h
-  have hsplit : ∀ t r, kuSplit? registry ctx memo t = some r → InstanceOK ctx r := by
+  have hsplit : ∀ t r, kuSplit? registry D ctx memo t = some r → InstanceOK ctx r := by
     intro t r h
     unfold kuSplit? at h
     dsimp only at h
@@ -2555,7 +2555,7 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       cases F with
       | KU t =>
           dsimp only at h
-          cases hk : kuSplit? registry ctx memo t with
+          cases hk : kuSplit? registry D ctx memo t with
           | some r₀ => rw [hk] at h; cases h; exact hsplit _ _ hk
           | none =>
               rw [hk] at h
