@@ -1535,6 +1535,64 @@ theorem SolvedBuilt.sort_ok (h : SolvedBuilt registry D X cert gs s) {so : VarSo
       · rename_i n hn; rw [hn]; trivial
       · cases this
 
+/-- **A statement of a context that no step lies between two slots holds** where no time point
+lies strictly between theirs (`adjEdges`, which reads it). -/
+theorem evalT_of_isAdjacency {T : GTheory Sig} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig} {ψ : NNFFormula Sig}
+    (ha : isAdjacency ψ = true) (hψ : Constraint.formula ψ ∈ ctx)
+    (hadj : ∀ e ∈ adjEdges ctx, ∀ k, ¬ (iv e.1 < k ∧ k < iv e.2)) : ψ.evalT T dt tv iv := by
+  unfold isAdjacency at ha
+  obtain ⟨e, he⟩ := List.exists_mem_of_ne_nil _ (by simpa using ha)
+  simp only [adjEdges, List.mem_filterMap, List.mem_singleton] at he
+  obtain ⟨c, hc, hce⟩ := he
+  split at hce
+  · rename_i k₀ a k' k'' b
+    split_ifs at hce with hg
+    obtain ⟨rfl, rfl, hak, hbk⟩ := hg
+    cases hce
+    simp only [Constraint.formula.injEq] at hc
+    subst hc
+    have he : (a, b) ∈ adjEdges ctx := List.mem_filterMap.mpr ⟨_, hψ, by simp [hak, hbk]⟩
+    intro k
+    simp only [NNFFormula.evalT, FormulaAtom.evalT, TimeValuation.set, hak, hbk, ↓reduceIte]
+    by_contra hcon
+    simp only [not_or, Classical.not_not] at hcon
+    exact hadj _ he k hcon
+  · cases hce
+
+/-- **The orderings of a solved leaf's expansion hold on the built trace**: the leaf's own, and
+those an edge or a chain adds; the construction gives their slots time points (`needsTimePoint`),
+and keeps the orderings with the time points it records (`SolvedBuilt.lt_of_tLt`). -/
+theorem SolvedBuilt.lt_of_tLt_readCtx (h : SolvedBuilt registry D X cert gs s)
+    (htimed : ∀ c ∈ X, needsTimePoint c = true → ∀ t ∈ c.timeMetas,
+      t ∈ (leafRealization registry X s).times.map Prod.fst) :
+    ∀ a b, Constraint.formula (.atom true (.tLt a b)) ∈ readCtx X →
+      (leafRealization registry X s).iv a < (leafRealization registry X s).iv b := by
+  intro a b hc
+  -- the ordering is the leaf's, or one an edge or a chain of it adds: its slots have time points
+  have hab : a ∈ (leafRealization registry X s).times.map Prod.fst ∧
+      b ∈ (leafRealization registry X s).times.map Prod.fst := by
+    rcases Ctx.mem_expand hc with hc' | ⟨s', n, -, hn⟩ | ⟨s', k, t, l, he, hce⟩
+    · have ht := htimed _ hc' rfl
+      exact ⟨ht a (by simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+        FormulaAtom.toTrace, TraceFormula.timeMetas]), ht b (by simp [Constraint.timeMetas,
+        NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+        TraceFormula.timeMetas])⟩
+    · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
+        List.mem_map, false_or] at hn
+      rcases hn with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+      · cases F <;> simp [Node.recordPremise] at hF
+      · cases hF
+    · simp only [Constraint.ltIdx, Constraint.formula.injEq, NNFFormula.atom.injEq,
+        FormulaAtom.tLt.injEq, true_and] at hce
+      obtain ⟨rfl, rfl⟩ := hce
+      rcases he with he | he
+      · have ht := htimed _ he rfl
+        exact ⟨ht _ (by simp [Constraint.timeMetas]), ht _ (by simp [Constraint.timeMetas])⟩
+      · have ht := htimed _ he rfl
+        exact ⟨ht _ (by simp [Constraint.timeMetas]), ht _ (by simp [Constraint.timeMetas])⟩
+  exact h.lt_of_tLt hc hab.1 hab.2
+
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
 seeded lemmas the leaf has and its universals do.  The leaf `X` passes the check's conditions on
 formulas and on the layout, the closers `orderClash` and `openContra` do not close it, its nodes'
@@ -1569,8 +1627,13 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
+    (hadjacent : ∀ e ∈ adjEdges (readCtx X), ∀ k, ¬ ((leafRealization registry X s).iv e.1 < k ∧
+      k < (leafRealization registry X s).iv e.2))
     (huniv : ∀ ψ, Constraint.formula ψ ∈ readCtx X → lemmas.contains ψ = false →
-      isUniversal ψ = true →
+      isUniversal ψ = true → isAdjacency ψ = false →
+      (∀ φ, φ.nesting < ψ.nesting → Constraint.formula φ ∈ readCtx X →
+        φ.evalT registry.theory (traceOfD registry s.steps.reverse)
+          (leafRealization registry X s).tv (leafRealization registry X s).iv) →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv) :
     ∀ ψ, Constraint.formula ψ ∈ readCtx X →
@@ -1579,61 +1642,12 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
   have hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst :=
     fun c hc hk => htimed c hc (by simp [needsTimePoint, hk])
-  -- a universal holds
-  have hall : ∀ φ, Constraint.formula φ ∈ readCtx X → isUniversal φ = true →
-      φ.evalT registry.theory (traceOfD registry s.steps.reverse)
-        (leafRealization registry X s).tv (leafRealization registry X s).iv := by
-    intro φ hφ hu
-    cases hl : lemmas.contains φ
-    · exact huniv φ hφ hl hu
-    · exact hlem φ (List.contains_iff_mem.mp hl) hφ
   -- the orderings, time equalities and adjacencies of the leaf hold
-  have hlt : ∀ a b, Constraint.formula (.atom true (.tLt a b)) ∈ readCtx X →
-      (leafRealization registry X s).iv a < (leafRealization registry X s).iv b := by
-    intro a b hc
-    -- the ordering is the leaf's, or one an edge or a chain of it adds: its slots have time points
-    have hab : a ∈ (leafRealization registry X s).times.map Prod.fst ∧
-        b ∈ (leafRealization registry X s).times.map Prod.fst := by
-      rcases Ctx.mem_expand hc with hc' | ⟨s', n, -, hn⟩ | ⟨s', k, t, l, he, hce⟩
-      · have ht := htimed _ hc' rfl
-        exact ⟨ht a (by simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-          FormulaAtom.toTrace, TraceFormula.timeMetas]), ht b (by simp [Constraint.timeMetas,
-          NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
-          TraceFormula.timeMetas])⟩
-      · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
-          List.mem_map, false_or] at hn
-        rcases hn with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
-        · cases F <;> simp [Node.recordPremise] at hF
-        · cases hF
-      · simp only [Constraint.ltIdx, Constraint.formula.injEq, NNFFormula.atom.injEq,
-          FormulaAtom.tLt.injEq, true_and] at hce
-        obtain ⟨rfl, rfl⟩ := hce
-        rcases he with he | he
-        · have ht := htimed _ he rfl
-          exact ⟨ht _ (by simp [Constraint.timeMetas]), ht _ (by simp [Constraint.timeMetas])⟩
-        · have ht := htimed _ he rfl
-          exact ⟨ht _ (by simp [Constraint.timeMetas]), ht _ (by simp [Constraint.timeMetas])⟩
-    exact h.lt_of_tLt hc hab.1 hab.2
+  have hlt := h.lt_of_tLt_readCtx htimed
   have heq : ∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ readCtx X →
       (leafRealization registry X s).iv a = (leafRealization registry X s).iv b :=
     fun a b hc => SolvedBuilt.eq_of_tEq hc
-  have hadj : ∀ e ∈ adjEdges (readCtx X), ∀ k, ¬ ((leafRealization registry X s).iv e.1 < k ∧
-      k < (leafRealization registry X s).iv e.2) := by
-    intro e he k hk
-    simp only [adjEdges, List.mem_filterMap] at he
-    obtain ⟨c, hc, hce⟩ := he
-    split at hce
-    · rename_i k₀ a k' k'' b
-      split_ifs at hce with hg
-      obtain ⟨rfl, rfl, hak, hbk⟩ := hg
-      cases hce
-      have hholds := hall _ hc rfl
-      simp only [NNFFormula.evalT, FormulaAtom.evalT] at hholds
-      have := hholds k
-      simp only [TimeValuation.set, hak, hbk, ↓reduceIte] at this
-      simp only at hk
-      omega
-    · simp at hce
+  have hadj := hadjacent
   -- by induction on the nesting
   suffices H : ∀ n ψ, ψ.nesting < n → Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
@@ -1706,8 +1720,14 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
           rcases hop with hop | hop
           · exact .inl (ih a (by omega) hop)
           · exact .inr (ih b (by omega) hop)
-      | allM so x body => exact huniv _ hψ hl rfl
-      | allT i body => exact huniv _ hψ hl rfl
+      | allM so x body =>
+          cases ha : isAdjacency (NNFFormula.allM so x body)
+          · exact huniv _ hψ hl rfl ha fun φ hφn hφ => ih φ (by omega) hφ
+          · exact evalT_of_isAdjacency ha hψ hadj
+      | allT i body =>
+          cases ha : isAdjacency (NNFFormula.allT i body)
+          · exact huniv _ hψ hl rfl ha fun φ hφn hφ => ih φ (by omega) hφ
+          · exact evalT_of_isAdjacency ha hψ hadj
       | exT bound body =>
           simp only [NNFFormula.nesting] at hn
           cases hca : conjSignedAtoms body with
