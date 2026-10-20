@@ -1484,7 +1484,7 @@ theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registr
     (h : Reached registry refs D ctx₀ ctx) : UnifiedIn ctx ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ hcs hc ih =>
+  | step hr hd _ _ _ hcs hc ih =>
       exact checkReductionFromR_unified registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
 
 /-- **Every edge of a context the checker reaches joins two facts that every solution of its

@@ -1692,7 +1692,7 @@ theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence r
     (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ hn _ hcs hc ih =>
+  | step _ _ hn _ _ hcs hc ih =>
       exact checkReductionFromR_namesUnprimed registry hreg hv hg refs hsrc D ht ih hn hcs _ hc
 
 end Tamalean.Core.Refutation.Search

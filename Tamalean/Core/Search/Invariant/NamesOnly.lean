@@ -1590,7 +1590,8 @@ theorem NNFFormula.namesOnly_eq_formulaArgs :
       simp only [NNFFormula.namesOnly, SolvedForm.formulaArgs, List.all_append,
         NNFFormula.namesOnly_eq_formulaArgs a, NNFFormula.namesOnly_eq_formulaArgs b]
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
-      simp only [NNFFormula.namesOnly, SolvedForm.formulaArgs, NNFFormula.namesOnly_eq_formulaArgs b]
+      simp only [NNFFormula.namesOnly, SolvedForm.formulaArgs,
+        NNFFormula.namesOnly_eq_formulaArgs b]
 
 theorem factArgs_namesOnly {F : GFactPattern Sig} :
     (SolvedForm.factArgs F).all GTermPattern.namesOnly = F.namesOnly := by
@@ -1676,5 +1677,26 @@ theorem rulesNamesOnly_of_namesOnlyB {registry : GRuleRegistry Sig}
         cases t with
         | metaVar _ => rfl
         | concrete _ | func _ _ => simp [GTermCondition.onVariable] at this
+
+/-! ## The contexts the checker reaches -/
+
+/-- **Every context the checker reaches from a seed that writes names only writes names only**
+(`NamesOnly`): every concrete term of its nodes' instances, facts, actions, equations, sort
+conditions and formulas, and of the rules of its nodes, is a name.  On a registry whose rules
+write names only (`RulesNamesOnly`), over a carrier without a table of variants and without a
+group, with sources that keep a context writing names only (`NamesOnlySources`) and a source
+table whose leaves write names only (`TableNamesOnly`).  Every reduction `Reached` follows has
+data that write names only (`Reduction.dataNamesOnly`), and each of its cases writes names only
+(`checkReductionFromR_namesOnly`). -/
+theorem Reached.namesOnly {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hreg : RulesNamesOnly registry) (hv : registry.theory.variants = [])
+    (hg : registry.theory.groups = []) (hsrc : NamesOnlySources refs)
+    (ht : TableNamesOnly D.table) (hseed : NamesOnly ctx₀)
+    (h : Reached registry refs D ctx₀ ctx) : NamesOnly ctx := by
+  induction h with
+  | seed => exact hseed
+  | step _ _ _ hn _ hcs hc ih =>
+      exact checkReductionFromR_namesOnly registry hreg hv hg refs hsrc D ht ih hn hcs _ hc
 
 end Tamalean.Core.Refutation.Search

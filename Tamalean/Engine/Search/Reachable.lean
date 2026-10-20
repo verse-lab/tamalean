@@ -83,26 +83,29 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
 sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the checker accepts at a context it reaches
 (`checkReductionFromR`), in any order, whose data apply no destructor
-(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting) and
-have no public name with a prime (`Reduction.dataUnprimed`), from a supply that bounds the
-context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
-new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
-context has no name with a prime), the leaves of a plan whose data are such
-(`checkLeafPlanFrom_reached`) and a step tactic's cases (`checkReductionR`) are such contexts:
-the search and the plan checker carry a bounding supply down from the root's ceilings.  A plan
-whose data apply a destructor or have a name with a prime is checked, and sound, all the same:
-the completeness statements are not about its leaves. -/
+(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting),
+have no public name with a prime (`Reduction.dataUnprimed`) and write names only as concrete
+terms (`Reduction.dataNamesOnly`), from a supply that bounds the context (`Supply.Bounds`: above
+its metavariables and its slots, so the names a case takes are new).  What the search reaches
+(`SearchReachable.reached`: its moves have such data where the context has no name with a prime
+and writes names only), the leaves of a plan whose data are such (`checkLeafPlanFrom_reached`)
+and a step tactic's cases (`checkReductionR`) are such contexts: the search and the plan checker
+carry a bounding supply down from the root's ceilings.  A plan whose data apply a destructor,
+have a name with a prime or write a compound term as one concrete term is checked, and sound,
+all the same: the completeness statements are not about its leaves. -/
 inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
   /-- The seed. -/
   | seed : Reached registry refs D ctx₀ ctx₀
   /-- A case of a reduction the checker accepts at a context reached, whose data apply no
-  destructor and have no name with a prime, from a supply that bounds the context. -/
+  destructor, have no name with a prime and write names only as concrete terms, from a supply
+  that bounds the context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
       Reached registry refs D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
-      next.Bounds ctx → checkReductionFromR registry refs D next ctx r = some cases → c ∈ cases →
+      r.dataNamesOnly = true → next.Bounds ctx →
+      checkReductionFromR registry refs D next ctx r = some cases → c ∈ cases →
       Reached registry refs D ctx₀ c.2
 
 mutual
