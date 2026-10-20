@@ -1193,7 +1193,8 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_tied registry hT hnd hctx hr h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_noConsumption registry h).tied.cases hctx
   | openExistsAction φ => exact (openExistsAction_noConsumption h).tied.cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noConsumption h).tied.cases hctx
@@ -1242,6 +1243,7 @@ theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidenc
   | kuUnique t i j => exact (kuUnique_noConsumption registry h).tied.cases hctx
   | kdUnique t i j => exact (kdUnique_noConsumption registry h).tied.cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_noConsumption registry h).tied.cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

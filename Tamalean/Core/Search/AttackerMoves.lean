@@ -345,8 +345,9 @@ theorem dco_of_mem_completionMoves {registry : GRuleRegistry Sig}
 
 /-- The split before a `KU` is chased supplies no data of its own: it splits a term of the
 context on its variants where it stands (`variants t t`). -/
-theorem dco_of_kuSplit? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
-    {t : Sig.GTermPattern} {r : Reduction Sig} (h : kuSplit? registry ctx memo t = some r) :
+theorem dco_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
+    (h : kuSplit? registry D ctx memo t = some r) :
     r.dataConstructorOnly = true := by
   unfold kuSplit? at h
   dsimp only at h
@@ -357,8 +358,8 @@ theorem dco_of_kuSplit? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : M
 /-- **No `KU` is split before its chase over a carrier without a table of variants**
 (`kuSplit?`): the split reads the table. -/
 theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} (hv : registry.theory.variants = [])
-    {ctx : Ctx Sig} {memo : Memo Sig} {t : Sig.GTermPattern} :
-    kuSplit? registry ctx memo t = none := by
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {t : Sig.GTermPattern} :
+    kuSplit? registry D ctx memo t = none := by
   unfold kuSplit?
   simp [hv]
 
@@ -399,7 +400,7 @@ theorem dco_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       cases F with
       | KU t =>
           dsimp only at h
-          cases hk : kuSplit? registry ctx memo t with
+          cases hk : kuSplit? registry D ctx memo t with
           | some r₀ => rw [hk] at h; cases h; exact dco_of_kuSplit? hk
           | none =>
               rw [hk] at h

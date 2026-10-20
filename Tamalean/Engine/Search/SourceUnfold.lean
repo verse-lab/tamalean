@@ -42,6 +42,16 @@ closed.
 
 A case one of the search's closers closes at once (`leafHint`) is a closed leaf, at every step.
 
+**Goals in normal form.**  The goal of a symbol with a table of variants in the carrier says that
+the application is irreducible (`tableGoals`): `KU(exp(?0, ?1))` with
+`irreducible (exp(?0, ?1))`, Tamarin's goal in normal form.  So the cases of an entry are those of
+an exponentiation: a branch in which a step concludes a term of another head, a pair, a name, a
+signature, is closed at once by the closer that compares the heads (`irreducibleHead`), which
+the kernel evaluates; and one in which a construction at `inv` would conclude it is closed once
+the construction's node is marked irreducible too (`constructionNormal`, by the closing suffix
+of the search that drops a branch).  The symbols of a group the carrier records (`mult`, `inv`,
+xor's `⊕`) get no entry.
+
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
 (`goGreedyBudget`, with no source refinement, so that attacker facts go by the rules and by
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
@@ -76,21 +86,43 @@ variable {Sig : GProtocolSignature}
 /-- The slot of an entry's goal. -/
 def entrySlot : TimeMetaId := ⟨0⟩
 
-/-- **The bare goal** `KU(q)`: the action, logged at `entrySlot`, and nothing else; with `fresh`,
-the condition that `q` is a fresh name. -/
-def bareGoal (q : Sig.GTermPattern) (fresh : Bool := false) : Ctx Sig :=
+/-- **The bare goal** `KU(q)`: the action, logged at `entrySlot`, and nothing else; with
+`normal`, the condition that `q` is in normal form (`Constraint.irreducible`); with `fresh`, the
+condition that `q` is a fresh name. -/
+def bareGoal (q : Sig.GTermPattern) (fresh : Bool := false) (normal : Bool := false) : Ctx Sig :=
   Constraint.observed (.KU q) entrySlot ::
-    (if fresh then [.termCondition (.isFresh q)] else [])
+    ((if normal then [.irreducible q] else []) ++
+      (if fresh then [.termCondition (.isFresh q)] else []))
+
+/-- **The symbols of the groups the carrier records** (`GTheory.groups`): the operation and the
+inverse of each (Diffie–Hellman's `mult` and `inv`, xor's `⊕`). -/
+def groupSymbols (T : GTheory Sig) : List Sig.FunSym :=
+  T.groups.flatMap fun G => G.op :: G.inv.toList
 
 /-- **The goals of a model's table**: `KU(f(?0, …, ?(n−1)))` for every symbol `f` of the signature
-that is no destructor, has an argument, and is no head the criteria's data `D` splits (a
-transparent head or a union, whose `KU` is never solved); and `KU(?0)` for a fresh name `?0`. -/
-def tableGoals (D : CriteriaData Sig) : List (Ctx Sig) :=
+that is no destructor, has an argument, is no head the criteria's data `D` splits (a transparent
+head or a union, whose `KU` is never solved), and is no symbol of a group the carrier records
+(`groupSymbols`); and `KU(?0)` for a fresh name `?0`.
+
+**Goals in normal form.**  A pattern stands for the normal forms of its instances, so
+`KU(exp(?0, ?1))` alone holds of every message: `exp(t, one)` is `t`.  Where the carrier has a
+table of variants for `f` (Diffie–Hellman's `exp`), the goal also says that `f(?0, …)` is
+irreducible, as Tamarin's goal is a term in normal form (its normal-form condition N1): the
+entry then covers only the instances that are applications of `f`, and a use supplies the
+condition from the variant split the search makes before it chases the `KU`
+(`Search.kuSplit?`).  A symbol without such a table, at which the carrier normalizes
+argument-wise, needs none.  A group's symbols get no entry: no use could establish their
+condition, and Tamarin has no sources for its implicit symbols `*` and `inv` either; their `KU`
+is solved by the rules. -/
+def tableGoals (T : GTheory Sig) (D : CriteriaData Sig) : List (Ctx Sig) :=
+  let groups := groupSymbols T
   let apps := Sig.toGTermSignature.funSymbols.filterMap fun f =>
     let n := Sig.toGTermSignature.funArity f
     if Sig.toGTermSignature.isDestructor f || n == 0
-        || D.transparent.any (fun p => p.1 == f && p.2 == n) || D.unions.contains f then none
-    else some (bareGoal (.func f ((List.range n).map fun k => .metaVar ⟨k⟩)))
+        || D.transparent.any (fun p => p.1 == f && p.2 == n) || D.unions.contains f
+        || groups.contains f then none
+    else some (bareGoal (.func f ((List.range n).map fun k => .metaVar ⟨k⟩))
+      (normal := (variantsOf T f n).isSome))
   apps ++ [bareGoal (.metaVar ⟨0⟩) true]
 
 /-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/
@@ -292,7 +324,7 @@ def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ct
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
 def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : List (Unfolded Sig) :=
-  (tableGoals D).map fun goal => unfoldEntry registry D goal fuel depth
+  (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
 
 /-! ## A case, for a comparison
 

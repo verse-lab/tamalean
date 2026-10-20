@@ -163,10 +163,24 @@ theorem nrm_freshSubstStable : FreshSubstStable nrm := by
   intro σ s t h
   rw [nrm_substFresh σ s, nrm_substFresh σ t, h]
 
+/-- `top` sends canonical arguments to a canonical result. -/
+theorem top_topCanon : TopCanon (TSig := sig.toGTermSignature) top := by
+  intro f args hargs
+  have hc := canonList_iff.mp hargs
+  rcases top_cases f args with ⟨m, k, rfl, rfl, h⟩ | h
+  · rw [h]
+    exact canon_args (hc _ (List.mem_singleton_self _)) m (by simp)
+  · rw [h]
+    exact canon_func.mpr ⟨hc, h⟩
+
+/-- **The subterm law** (`SubtermNormal`): a subterm of a normal form is a normal form. -/
+theorem nrm_subtermNormal : SubtermNormal nrm :=
+  fun _ _ ht hsub => isNormalized_of_subterm top_topCanon hsub ht
+
 /-- The carrier: a weak theory, so `freshSafe = false`. -/
 def weakTheory : GTheory sig :=
   GTheory.ofNormalizerWeak nrm nrm_idempotent nrm_weak nrm_congr nrm_freshSubstStable
-    ⟨fun _ => rfl, fun _ => rfl⟩
+    ⟨fun _ => rfl, fun _ => rfl⟩ nrm_subtermNormal
 
 def weakReg : GRuleRegistry sig := { rules := [], theory := weakTheory }
 

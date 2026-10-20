@@ -47,6 +47,29 @@ theorem AC.ACSpec.equations_freshFree {TSig : GTermSignature} (A : AC.ACSpec TSi
     List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl <;> rfl
 
+end Tamalean.Core
+
+namespace Tamalean.Core.AC
+
+variable {TSig : GTermSignature}
+
+/-- A subterm of a canonical term is canonical. -/
+theorem canon_of_subterm (A : ACSpec TSig) {u t : GTerm TSig} (hsub : u.IsSubterm t)
+    (ht : Canon A t) : Canon A u := by
+  induction hsub with
+  | refl => exact ht
+  | func ha _ ih => exact ih (((canon_func A _ _).mp ht).1 _ ha)
+
+/-- **The subterm law of the AC engine**: a subterm of a normal form is a normal form. -/
+theorem acNorm_subtermNormal (A : ACSpec TSig) : SubtermNormal (acNorm A) :=
+  fun _ _ ht hsub => canon_norm_eq A _ (canon_of_subterm A hsub (canon_of_isNormalized A ht))
+
+end Tamalean.Core.AC
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 namespace GTheory
 
 @[simp] theorem free_normTerm (t : Sig.GTerm) : (free Sig).normTerm t = t := rfl
@@ -80,6 +103,7 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   freshSubstStable := Normalization.IsNormalizingFor.freshSubstStable
     (AC.acNorm_isNormalizingFor A) A.equations_freshFree
   atomsFixed := ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
+  subtermNormal := AC.acNorm_subtermNormal A
 
 /-- Outside the declared AC symbols, the AC carrier normalizes argumentwise. -/
 theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}
@@ -90,16 +114,17 @@ theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.
 /-- Build a theory from the one user-facing operation: a certified idempotent
 term normalizer.  The framework lifts it over facts and actions.  Generic
 projection matching stays disabled unless a separately verified theory-aware
-matcher is installed.  The open-comparison law and the fixed atoms are not consequences of
-normalization alone, so they are asked for (`IsNormalizingFor.freshSubstStable` gives the first
-for a faithful normalizer of fresh-free equations). -/
+matcher is installed.  The open-comparison law, the fixed atoms and the subterm law are not
+consequences of normalization alone, so they are asked for (`IsNormalizingFor.freshSubstStable`
+gives the first for a faithful normalizer of fresh-free equations). -/
 def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
     (idempotent : ∀ t, nrm (nrm t) = nrm t)
     (func_not_fresh : ∀ f args, ¬(nrm (.func f args)).IsFresh)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
       nrm (.func f as) = nrm (.func f bs))
     (fresh_subst : Normalization.FreshSubstStable nrm)
-    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c) :
+    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c)
+    (subterm_normal : SubtermNormal nrm) :
     GTheory Sig where
   normTerm := nrm
   normFact := GFact.mapTerms nrm
@@ -115,6 +140,7 @@ def ofNormalizer (nrm : Sig.GTerm → Sig.GTerm)
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
   freshSubstStable := fresh_subst
   atomsFixed := atoms_fixed
+  subtermNormal := subterm_normal
 
 /-- Like `ofNormalizer`, but only under the **weak** freshness law `NormFreshOccurs`
 (unit laws, destructor equations).  The theory is not `freshSafe`, so the closer
@@ -125,7 +151,8 @@ def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
     (func_congr : ∀ f as bs, as.map nrm = bs.map nrm →
       nrm (.func f as) = nrm (.func f bs))
     (fresh_subst : Normalization.FreshSubstStable nrm)
-    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c) :
+    (atoms_fixed : (∀ n, nrm (.fresh n) = .fresh n) ∧ ∀ c, nrm (.const c) = .const c)
+    (subterm_normal : SubtermNormal nrm) :
     GTheory Sig where
   normTerm := nrm
   normFact := GFact.mapTerms nrm
@@ -140,6 +167,7 @@ def ofNormalizerWeak (nrm : Sig.GTerm → Sig.GTerm)
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
   freshSubstStable := fresh_subst
   atomsFixed := atoms_fixed
+  subtermNormal := subterm_normal
 
 /-- The former structure field, now a theorem requiring `FreshSafe`. -/
 theorem normFunc_not_fresh (T : GTheory Sig) (h : T.FreshSafe) :

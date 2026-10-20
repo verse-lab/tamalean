@@ -43,8 +43,14 @@ search.  None of them knows a theory: what a symbol's variants are is the carrie
   instance is its own normal form (`Leaf.realC`), constructor applications with different heads
   differ, and the theory's lemma set has the rest (Diffie–Hellman's:
   `Theories/DHGroup/Leaves.lean`).
+* **The reflected closer by heads** (`irreducibleHead`).  The part of that test which compares
+  heads and sorts: an irreducible application of `f` equated with an argument-wise application
+  of another symbol, a name the context sorts, a concrete atom or argument-wise application, or
+  another irreducible application of another symbol.  It normalizes no term, so the kernel
+  evaluates it cheaply (`NamedCloser.irreducibleHead`), and a leaf it closes needs no proof in
+  Lean's context.
 
-The proofs about the two reductions are in `IrreducibleSound.lean`.
+The proofs about the two reductions and the closer are in `IrreducibleSound.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -134,6 +140,69 @@ def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
                   || (decide (res e.2 = p) && never f (res e.1)))
             || rewritingVariant T rirrs f args
       | _ => false
+
+/-! ## The reflected closer by heads -/
+
+/-- **The irreducible applications of a context, after its definitions**: for each pattern the
+context says is irreducible and that is an application, its symbol, and the pattern with the
+definitions `res` substituted, which keeps that symbol at its root. -/
+def irreducibleHeads (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig) :
+    List (Sig.FunSym × Sig.GTermPattern) :=
+  (irreducibles ctx).filterMap fun p => match p with
+    | .func f _ => some (f, res p)
+    | _ => none
+
+/-- **What the closer knows of the head of a pattern's normal forms**, by heads and sorts alone:
+`some none` where every normal form is an atom (a pattern a sort condition is on, among `sorted`,
+or a concrete atom, which the normalizer fixes); `some (some g)` where every normal form is an
+application of `g` (one of the irreducible applications `irrs`, or an application, concrete or
+not, of a symbol at which the normalizer is argument-wise); `none` where it does not know.  It
+normalizes no term. -/
+def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
+    (sorted : List Sig.GTermPattern) (q : Sig.GTermPattern) : Option (Option Sig.FunSym) :=
+  if sorted.contains q then some none else
+  match irrs.find? (fun fp => decide (fp.2 = q)) with
+  | some fp => some (some fp.1)
+  | none =>
+      match q with
+      | .func g _ => if T.argwise g then some (some g) else none
+      | .concrete (.func g _) => if T.argwise g then some (some g) else none
+      | .concrete _ => some none
+      | .metaVar _ => none
+
+/-- The normal forms of `q` are no application of `f`, by what the closer knows of their head
+(`knownHead`). -/
+def headedOtherThan (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
+    (sorted : List Sig.GTermPattern) (f : Sig.FunSym) (q : Sig.GTermPattern) : Bool :=
+  match knownHead T irrs sorted q with
+  | some (some g) => !decide (g = f)
+  | some none => true
+  | none => false
+
+/-- **The reflected closer by heads** (`NamedCloser.irreducibleHead`).  An irreducible
+application of `f` (`Constraint.irreducible`) is its own normal form, an application of `f`.  The
+closer refutes a context, read after its definitions (`ctxDefs`), in which such an application
+
+* is what a sort condition says is a fresh or a public name; or
+* is a side of an equation (`ctxEqPairs`) whose other side's normal forms are no application of
+  `f` by their head (`knownHead`): an application of another symbol at which the normalizer is
+  argument-wise, a name the context sorts, a concrete atom or a concrete argument-wise
+  application of another symbol, or another irreducible application of another symbol.
+
+It decides by heads and sorts, and normalizes no term: the part of the search's test
+`irreducibleClash` that compares heads, which the kernel evaluates (`irreducibleHead_sound`). -/
+def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  if (irreducibles ctx).isEmpty then false else
+  let T := registry.theory
+  let defs := ctxDefs T ctx
+  let res := resolveN defs (defs.length + 1)
+  let irrs := irreducibleHeads res ctx
+  let sorted := (sortConds ctx).map fun c => res (condPattern c)
+  irrs.any fun fp =>
+    sorted.contains fp.2 ||
+      (ctxEqPairs T ctx).any fun e =>
+        (decide (res e.1 = fp.2) && headedOtherThan T irrs sorted fp.1 (res e.2)) ||
+          (decide (res e.2 = fp.2) && headedOtherThan T irrs sorted fp.1 (res e.1))
 
 /-! ## Decomposition -/
 

@@ -552,6 +552,201 @@ example :
 
 end OtherSymbol
 
+/-! ## 8. The reflected closer by heads
+
+The part of the search's irreducibility test that compares heads and sorts is a reflected closer
+(`NamedCloser.irreducibleHead`): the kernel evaluates it on a leaf hinted to it, and the leaf
+needs no proof in Lean's context.  It decides an irreducible application equated with an
+argument-wise application of another symbol, a name the context sorts, a concrete atom, or
+another irreducible application of another symbol.  It normalizes no term, so it leaves to Lean's
+context what only a normal form or a variant decides. -/
+
+section Heads
+
+/-- `inv(x)`. -/
+def invP (x : Pat) : Pat := .func .inv [x]
+
+/-- **Accepted**: an irreducible exponentiation against a public name, a fresh name and a pair
+(`vsName`, `vsFresh`, `vsPair` above). -/
+example : (irreducibleHead registry vsName, irreducibleHead registry vsFresh,
+    irreducibleHead registry vsPair) = (true, true, true) := by decide
+
+/-- Against another irreducible application of another symbol. -/
+def vsInv : Ctx protocolSig :=
+  [.irreducible (expP (mv 0) (mv 1)), .irreducible (invP (mv 2)),
+    eq (expP (mv 0) (mv 1)) (invP (mv 2))]
+
+example : irreducibleHead registry vsInv = true := by decide
+
+/-- Through the context's definitions: `?2` is defined as a pair. -/
+def vsDefined : Ctx protocolSig :=
+  [.irreducible (expP (mv 0) (mv 1)), eq (mv 2) (pairP (mv 3) (mv 4)),
+    eq (expP (mv 0) (mv 1)) (mv 2)]
+
+example : irreducibleHead registry vsDefined = true := by decide
+
+/-- A sort condition on the irreducible application itself. -/
+example : irreducibleHead registry
+    [.irreducible (expP (mv 0) (mv 1)), .termCondition (.isFresh (expP (mv 0) (mv 1)))] =
+      true := by decide
+
+/-- **Refused**: `DH-neutral` and `one` are theory symbols, at which the carrier does not
+normalize argument-wise, and the closer does not normalize them; the search's test does, and the
+leaf stays in Lean's context (`vsNeutral`, `expOne` above).  A variant that rewrites the
+application is no comparison of heads either (`baseExp`). -/
+example : (irreducibleHead registry vsNeutral, irreducibleHead registry expOne,
+    irreducibleHead registry baseExp) = (false, false, false) := by decide
+
+/-- Two irreducible exponentiations may be equal, and a context without an irreducible pattern
+is none of the closer's business. -/
+example : irreducibleHead registry
+    [.irreducible (expP (mv 0) (mv 1)), .irreducible (expP (mv 2) (mv 3)),
+      eq (expP (mv 0) (mv 1)) (expP (mv 2) (mv 3))] = false := by decide
+
+example : irreducibleHead registry openCtx = false := by decide
+
+/-- A metavariable under a normal-form condition says nothing of its head: `irreducible ?2` holds
+of every value, so it is no irreducible application of `pair`, whatever `?2` is defined as. -/
+example : irreducibleHead registry
+    [.irreducible (expP (mv 0) (mv 1)), .irreducible (mv 2), eq (mv 2) (expP (mv 3) (mv 4)),
+      eq (expP (mv 0) (mv 1)) (mv 2)] = false := by decide
+
+/-- **A plan's leaf hinted to the closer**: the kernel evaluates it, and the plan leaves no
+obligation. -/
+example : checkLeafPlan registry [] {} vsPair (.leaf (.closer .irreducibleHead)) = some [] := by
+  decide
+
+/-- A leaf the closer does not close rejects the plan. -/
+example : checkLeafPlan registry [] {} vsNeutral (.leaf (.closer .irreducibleHead)) = none := by
+  decide
+
+/-- **What the kernel accepts, no trace realizes**, on every trace (`irreducibleHead_sound`). -/
+theorem vsPair_unrealized (dt : GDetailedTrace protocolSig) :
+    CtxRealized registry dt vsPair → False :=
+  irreducibleHead_sound registry vsPair (by decide)
+
+theorem vsInv_unrealized (dt : GDetailedTrace protocolSig) :
+    CtxRealized registry dt vsInv → False :=
+  irreducibleHead_sound registry vsInv (by decide)
+
+end Heads
+
+/-! ## 9. Construction nodes in normal form
+
+On the traces normal deduction keeps, a construction at `exp` or at `inv` applies its symbol to
+normal forms that it does not rewrite (`NormalApplication`), so the node of such a step concludes
+an irreducible application (`Reduction.constructionNormal`).  The model's criteria have normal
+deduction, and their evidence names the two symbols; not `mult`, whose normal products are
+products only up to the arrangement of their factors. -/
+
+section Constructions
+
+open Tamalean.Core.Refutation.Checker (Node)
+
+/-- The construction rule `ku_g`, as a rule of the registry. -/
+def kuRule (f : protocolSig.FunSym) : GLawfulProtocolRule protocolSig :=
+  { rule := AttackerRules.kuApplyRule protocolSig f, role := .attacker
+    valid := AttackerRules.kuApplyRule_valid protocolSig f }
+
+/-- A node of `ku_g` whose `k`-th argument is `args[k]`. -/
+def kuNode (f : protocolSig.FunSym) (args : List Pat) : Node protocolSig :=
+  Node.ofSubst (kuRule f) fun m => args.getD m.val (.metaVar m)
+
+/-- The model's criteria and their data. -/
+abbrev R := HasRedundancyCriteria.criteria (registry := registry)
+
+/-- **The evidence names `exp` and `inv`.** -/
+example : R.checkerData.constructionNormal = [.exp, .inv] := by decide
+
+/-- A step of `ku_inv` that would conclude the irreducible exponentiation `exp(?0, ?1)`. -/
+def invConcludesExp : Ctx protocolSig :=
+  [.node ⟨0⟩ (kuNode .inv [mv 2]), .irreducible (expP (mv 0) (mv 1)),
+    eq (expP (mv 0) (mv 1)) (invP (mv 2))]
+
+/-- **Accepted**: one case, with the node's conclusion marked irreducible. -/
+example : checkReductionR registry [] R.checkerData invConcludesExp (.constructionNormal ⟨0⟩) =
+    some [.irreducible (invP (mv 2)) :: invConcludesExp] := by decide
+
+/-- The search's closer by heads then closes the case: an irreducible exponentiation is no
+irreducible inverse. -/
+def invPlan : LeafPlan protocolSig :=
+  .reduce (.constructionNormal ⟨0⟩) [.leaf (.closer .irreducibleHead)]
+
+example : checkLeafPlan registry [] R.checkerData invConcludesExp invPlan = some [] := by decide
+
+/-- **What the kernel accepts, no trace the criteria keep realizes** (`checkLeafPlan_sound`). -/
+theorem invConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
+    CtxRealized registry dt invConcludesExp → False :=
+  checkLeafPlan_sound registry [] R (fun _ h => nomatch h) hv hn invPlan invConcludesExp []
+    (by decide) (fun _ h => nomatch h)
+
+/-- At a node of `ku_exp` too. -/
+example : checkReductionR registry [] R.checkerData
+    [.node ⟨0⟩ (kuNode .exp [mv 0, mv 1])] (.constructionNormal ⟨0⟩) =
+      some [[.irreducible (expP (mv 0) (mv 1)), .node ⟨0⟩ (kuNode .exp [mv 0, mv 1])]] := by
+  decide
+
+/-- **Refused**: at a node of `ku_mult`, which the evidence does not name; at a node whose
+argument patterns may have instances that are no normal forms under normal values (`mult(?2, ?3)`,
+which is no normal form in the wrong order); at a slot without a node; and with the data of no
+criteria, over every trace, where a construction may cancel. -/
+example : checkReductionR registry [] R.checkerData
+    [.node ⟨0⟩ (kuNode .mult [mv 0, mv 1])] (.constructionNormal ⟨0⟩) = none := by decide
+
+example : checkReductionR registry [] R.checkerData
+    [.node ⟨0⟩ (kuNode .exp [mv 0, multP (mv 2) (mv 3)])] (.constructionNormal ⟨0⟩) = none := by
+  decide
+
+example : checkReductionR registry [] R.checkerData invConcludesExp (.constructionNormal ⟨1⟩) =
+    none := by decide
+
+example : checkReductionR registry [] {} invConcludesExp (.constructionNormal ⟨0⟩) = none := by
+  decide
+
+end Constructions
+
+/-! ## 10. A goal in normal form at a use
+
+A source table's entry for `exp` has the goal `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`
+(`Search.tableGoals`).  At a use, the condition on a case's pattern is renamed with the use's
+patterns.  A metavariable of the goal under the goal's own condition renames safely whatever its
+pattern is (`SourceEntry.normalMetas`): the using context has the goal's condition, and a
+subterm of a normal form is a normal form (`GTheory.subtermNormal`). -/
+
+section Renaming
+
+/-- A use where `?1` is a product, `~x·~y`. -/
+def productUse : TermMetaId → Pat := fun m =>
+  match m.val with
+  | 0 => g
+  | 1 => multP (mv 7) (mv 8)
+  | _ => .metaVar m
+
+/-- The product is no pattern with normal-form instances by its shape, so the renaming is safe only
+where `?1` is known: a metavariable under the goal's condition. -/
+example : (Constraint.irreducible (expP (mv 0) (mv 1))).renameSafe registry.theory productUse id
+    [] = false := by decide
+
+example : (Constraint.irreducible (expP (mv 0) (mv 1))).renameSafe registry.theory productUse id
+    [⟨0⟩, ⟨1⟩] = true := by decide
+
+/-- The goal of `exp`'s entry, and its metavariables under its condition. -/
+def expGoal : Ctx protocolSig := Search.bareGoal (expP (mv 0) (mv 1)) (normal := true)
+
+example : expGoal = [Constraint.observed (.KU (expP (mv 0) (mv 1))) ⟨0⟩,
+    .irreducible (expP (mv 0) (mv 1))] := by decide
+
+example : (SourceEntry.normalMetas { goal := expGoal, plan := .leaf .lean, leaves := [] }) =
+    [⟨0⟩, ⟨1⟩] := by decide
+
+/-- **The table's goals**: `exp` gets the condition, `mult` and `inv` get no entry, and `pair`,
+which the criteria split eagerly, none either. -/
+example : Search.tableGoals registry.theory R.checkerData =
+    [expGoal, Search.bareGoal (mv 0) (fresh := true)] := by decide
+
+end Renaming
+
 /-! ## The axioms -/
 
 /--
@@ -581,5 +776,37 @@ info: 'Tamalean.Test.Checker.Irreducible.fstVariants_cover' depends on axioms: [
 -/
 #guard_msgs in
 #print axioms fstVariants_cover
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms irreducibleHead_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.constructionNormal_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms constructionNormal_extends
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.SourceEntry.covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SourceEntry.covers
+
+/--
+info: 'Tamalean.Test.Checker.Irreducible.vsPair_unrealized' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms vsPair_unrealized
+
+/--
+info: 'Tamalean.Test.Checker.Irreducible.invConcludesExp_unrealized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms invConcludesExp_unrealized
 
 end Tamalean.Test.Checker.Irreducible

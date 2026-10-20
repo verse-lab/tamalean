@@ -757,7 +757,8 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
   | defVariants x t => exact defVariants_rulesKept registry h
   | sortVariants c => exact sortVariants_rulesKept registry h
   | normalize p q => exact normalize_rulesKept registry h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact RulesKept.of_adds (freshUnique_adds registry h)
   | openExistsAction φ => exact RulesKept.of_adds (openExistsAction_adds h)
   | decomposeFormula φ => exact RulesKept.of_adds (decomposeFormula_adds h)
@@ -804,6 +805,9 @@ theorem checkReductionFromR_rulesKept (registry : GRuleRegistry Sig) [RegistryEv
   | kuUnique t i j => exact RulesKept.of_adds (kuUnique_adds registry h)
   | kdUnique t i j => exact RulesKept.of_adds (kdUnique_adds registry h)
   | kdBeforeKu t i j => exact RulesKept.of_adds (kdBeforeKu_adds registry h)
+  | constructionNormal s =>
+      obtain ⟨-, p, rfl⟩ := checkConstructionNormalReduction_eq_some h
+      exact RulesKept.of_adds (AddsNoRule.case (by simp))
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

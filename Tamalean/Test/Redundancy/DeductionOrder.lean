@@ -190,7 +190,7 @@ open DhEchoSecret
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 75 nodes, 51 leaves (29 closed in Lean's context, 22 by a reflected closer: forbidden pattern 3 ×1, forbidden pattern 1 ×12, forbidden pattern 2 ×6, forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 75 nodes, 51 leaves (23 closed in Lean's context, 28 by a reflected closer: irreducibleHead ×6, forbidden pattern 3 ×1, forbidden pattern 1 ×12, forbidden pattern 2 ×6, forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **The secrecy of a name the attacker sees only under `'g'^·`**, with protocols that echo

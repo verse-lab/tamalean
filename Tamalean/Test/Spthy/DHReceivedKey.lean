@@ -50,17 +50,31 @@ private def keyCtx : Ctx protocolSig :=
 once a normal-form condition does, nor once the path has split it, nor of `'g'^?1`, which the
 sorts leave one case. -/
 
-#guard match kuSplit? registry keyCtx {} (expP (mv 0) (mv 1)) with
+#guard match kuSplit? registry {} keyCtx {} (expP (mv 0) (mv 1)) with
   | some (.variants l r) => l == expP (mv 0) (mv 1) && r == l
   | _ => false
 
-#guard (kuSplit? registry (.irreducible (expP (mv 0) (mv 1)) :: keyCtx) {}
+#guard (kuSplit? registry {} (.irreducible (expP (mv 0) (mv 1)) :: keyCtx) {}
   (expP (mv 0) (mv 1))).isNone
 
-#guard (kuSplit? registry keyCtx { variantSplit := [(expP (mv 0) (mv 1), expP (mv 0) (mv 1))] }
+#guard (kuSplit? registry {} keyCtx { variantSplit := [(expP (mv 0) (mv 1), expP (mv 0) (mv 1))] }
   (expP (mv 0) (mv 1))).isNone
 
-#guard (kuSplit? registry keyCtx {} (expP (.concrete (.const "g")) (mv 1))).isNone
+#guard (kuSplit? registry {} keyCtx {} (expP (.concrete (.const "g")) (mv 1))).isNone
+
+/-! Where a source table has an entry for `exp` in normal form (`Search.tableGoals`), whose use
+asks the using context for the condition, `'g'^?1` is split all the same: its one case adds
+`irreducible ('g'^?1)` (`Search.tableNeedsNormal`). -/
+
+/-- An entry whose goal is `KU(exp(?0, ?1))` in normal form; its plan is not read here. -/
+private def normalExpEntry : SourceEntry protocolSig :=
+  { goal := Search.bareGoal (expP (mv 0) (mv 1)) (normal := true), plan := .leaf .lean,
+    leaves := [] }
+
+#guard match kuSplit? registry { table := [normalExpEntry] } keyCtx {}
+    (expP (.concrete (.const "g")) (mv 1)) with
+  | some (.variants l r) => l == expP (.concrete (.const "g")) (mv 1) && r == l
+  | _ => false
 
 -- The key is not secret: the attacker sends `DH-neutral` for the share, and the key is
 -- `DH-neutral`, which he constructs.  The leaves of the search still include the leaf of the

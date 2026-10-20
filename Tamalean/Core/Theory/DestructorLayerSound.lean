@@ -565,6 +565,8 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
     rfl
   fresh_occurs := destrTop_fresh_occurs R D hc hd
   acNormal := destrTop_acNormal R D hc hd
+  subtermNormal := fun _ _ ht hsub =>
+    isNormalized_of_subterm (destrTop_topCanon R D hc hd) hsub ht
   isOpaque := destrOpaque R D
   shapeSafe := destrShapeSafe R D
   gated := destrTop_gated R D hc hd

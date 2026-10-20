@@ -479,6 +479,9 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- for a part that became an element, at most once per part), every merge equates two slots
   -- the context has, and every ordering gives a slot without a step its `coerce`
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
+  -- and the normal-form condition of a construction node (`constructionNormalMove?`): the
+  -- search takes it at a node whose condition the context does not have, so once per node
+  | .constructionNormal _ => true
   -- so are the collisions of fresh values (`collisionMoves`), the only moves of these kinds a
   -- search takes, and they end too: each equates two slots, or two arguments of recorded
   -- conclusions, that the context has
@@ -601,6 +604,7 @@ def reductionTag : Reduction Sig → String
   | .producerAt _ _ => "producerAt"
   | .splitNotBefore _ _ => "splitNotBefore"
   | .chainStep _ _ _ _ => "chainStep"
+  | .constructionNormal _ => "constructionNormal"
   | .nodeEq _ _ => "nodeEq"
   | .solvePremise _ _ => "solvePremise"
   | .solveAction _ _ => "solveAction"
@@ -714,27 +718,64 @@ def suffixCandidates (registry : GRuleRegistry Sig)
       | none => []
   else []
 
+/-- **The construction nodes the context can mark irreducible**: `constructionNormal s` for each
+slot `s` with a node of the construction rule of a symbol the criteria's data name
+(`CriteriaData.constructionNormal`), whose normal-form condition the context does not have yet
+(`Checker.constructionNormalAt?`).  None over a carrier without a table of variants. -/
+def constructionNormalMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
+  if D.constructionNormal.isEmpty || registry.theory.variants.isEmpty then [] else
+  let slots := (ctx.filterMap fun c => match c with
+    | .node s _ => some s
+    | _ => none).eraseDups
+  slots.filterMap fun s =>
+    match Checker.constructionNormalAt? registry D.constructionNormal ctx s with
+    | some c => if ctx.contains c then none else some (Reduction.constructionNormal s)
+    | none => none
+
+/-- **The plans that close `ctx` by marking a construction node irreducible**, Tamarin's
+normal-form condition N1 for the instances of a construction rule: `constructionNormal s`
+(`constructionNormalMoves`) where the leaf closer closes its one case.  The node then concludes
+an irreducible application of its symbol, which the context equates with a term of another head
+(`Checker.irreducibleHead`): a `ku_inv` node that would conclude `KU(exp(?0, ?1))`, say. -/
+def constructionNormalCandidates (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : List (Plan Sig) :=
+  (constructionNormalMoves registry D ctx).filterMap fun r =>
+    match checkReductionFromR registry refs D next ctx r with
+    | some [c] => if leafCloses registry c.2 then some (.reduce r [.close .contra]) else none
+    | _ => none
+
 /-- **The closing suffix** at `ctx`, whose supply is `next`, if it closes the leaf, emitting only
 the moves the closure needs: the first plan the suffix proposes (`suffixCandidates`: its chain
 minimised, then as built) that the search keeps at `ctx` (`planKept`: the checker over the traces
 the criteria keep, with their data `D`, accepts it, the test by which the search drops a step,
-`dropStep`, and its steps' data apply no destructor).  So the minimisation needs no proof, and
-stays untrusted: a minimised chain the test refuses gives way to the chain as built, and the plan
-is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says whether the
-context's definitions are substituted (`CriteriaData.eagerSubstitution`). -/
+`dropStep`, and its steps' data apply no destructor); where it proposes none, a plan that marks a
+construction node irreducible (`constructionNormalCandidates`).  So the minimisation needs no
+proof, and stays untrusted: a minimised chain the test refuses gives way to the chain as built,
+and the plan is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says
+whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`). -/
 def tryCloseSuffixMin (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Option (Plan Sig) :=
-  (suffixCandidates registry refs next ctx D.eagerSubstitution).find?
-    (planKept registry refs D next ctx)
+  match (suffixCandidates registry refs next ctx D.eagerSubstitution).find?
+      (planKept registry refs D next ctx) with
+  | some p => some p
+  | none => (constructionNormalCandidates registry refs D next ctx).find?
+      (planKept registry refs D next ctx)
 
 /-- **The closing suffix's plan is one the checker accepts** at the context, over the traces the
 criteria keep, and its steps' data apply no destructor: it is chosen by that test. -/
 theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry refs D next ctx = some p) :
-    planKept registry refs D next ctx p = true :=
-  List.find?_some h
+    planKept registry refs D next ctx p = true := by
+  unfold tryCloseSuffixMin at h
+  split at h
+  · rename_i q hq
+    cases h
+    exact List.find?_some hq
+  · exact List.find?_some h
 
 /-! ### A substitution the kernel does not need
 
@@ -797,6 +838,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .kdBeforeKu p i j => .kdBeforeKu (rp p) i j
   | .producerAt F s => .producerAt (rf F) s
   | .chainStep s k u l => .chainStep s k u l
+  | .constructionNormal s => .constructionNormal s
   | .solveAction s A => .solveAction s (ra A)
   | .variants l r => .variants (rp l) (rp r)
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)

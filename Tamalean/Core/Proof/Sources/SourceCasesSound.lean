@@ -19,7 +19,11 @@ has (`checkReductionFromR_caseExtends`), so the cases of an entry compose with t
 a plan as theirs do.  The goal holds at the use under the use's patterns and slots
 (`Constraint.rename_holds`); the plan checker in the extending form gives a leaf that holds
 (`checkLeafPlan_extends`); a closed leaf would be realized; an open one is a case, and the
-renaming lemma puts it on the using context (`leaf_rename_holds`).
+renaming lemma puts it on the using context (`leaf_rename_holds`).  A normal-form condition of
+the goal, which the using context has, gives every metavariable under it a pattern with a
+normal-form instance there (`Irreducible.of_subst_meta`, the carrier's subterm law), so a case's
+normal-form condition on such a metavariable renames whatever the use's pattern is
+(`SourceEntry.normalMetas`).
 
 It is one theorem for every entry of every model, and for both sets of traces: over every trace
 it is the theorem at the data of no criteria (`SourceEntry.covers_all`).  A table covers an
@@ -120,13 +124,28 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [RegistryEvidence regi
   obtain rfl := Option.some.inj happ
   simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happlies
   obtain ⟨⟨⟨hgoalAt, hbelow⟩, hsafe⟩, _⟩ := happlies
-  -- the goal holds at the use, under the use's patterns and slots
+  -- the goal's normal-form conditions hold at the use, renamed: the use's pattern for each
+  -- metavariable under one has a normal-form instance, a subterm of a normal form
   have hexp := Ctx.expand_holds hv.1 henv
+  have hknown : ∀ m ∈ e.normalMetas, m.val < ctxTermCeil e.goal ∧
+      Irreducible registry.theory (u.termOf m) tv := by
+    intro m hm
+    obtain ⟨q, hq, hmq⟩ := List.mem_flatMap.mp hm
+    have hqg : Constraint.irreducible q ∈ e.goal := by
+      obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
+      cases c <;> simp at hcq
+      subst hcq
+      exact hc
+    refine ⟨le_ctxTermCeil_of_mem hqg (by simpa [Constraint.termMetas] using hmq), ?_⟩
+    have h := List.all_eq_true.mp hgoalAt _ hqg
+    rw [Bool.and_eq_true] at h
+    exact Irreducible.of_subst_meta registry.theory (Constraint.foundIn_holds hv.1 hexp h.2) hmq
+  -- the goal holds at the use, under the use's patterns and slots
   have hgoal : ∀ c ∈ e.goal, c.holds registry dt (fun m => (u.termOf m).eval tv)
       (fun x => iv (u.slotOf x)) π := fun c hc => by
     have h := List.all_eq_true.mp hgoalAt c hc
     rw [Bool.and_eq_true] at h
-    exact (Constraint.rename_holds registry dt tv iv h.1).mp
+    exact (Constraint.rename_holds registry dt tv iv (fun m hm => (hknown m hm).2) h.1).mp
       (Constraint.foundIn_holds hv.1 hexp h.2)
   -- a leaf of the plan holds under an extension
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
@@ -143,11 +162,11 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [RegistryEvidence regi
     fun x hx => hbelow.2 x.val hx
   have hsafe' : ∀ c ∈ leaf, c.renameSafe registry.theory
       (useSubst u.termOf (ctxTermCeil e.goal) next.term)
-      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) = true :=
+      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) e.normalMetas = true :=
     List.all_eq_true.mp (List.all_eq_true.mp hsafe leaf hcase)
   -- the case, renamed, holds together with the using context
   obtain ⟨tvU, ivU, htvU, hivU, hall⟩ :=
-    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv hholds hsafe'
+    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv hholds hknown hsafe'
   refine ⟨e.caseAt next ctx u leaf, List.mem_map_of_mem hcase, ?_⟩
   refine CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩
   rcases List.mem_append.mp hx with hx | hx

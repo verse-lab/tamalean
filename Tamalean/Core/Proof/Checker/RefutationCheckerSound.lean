@@ -2415,7 +2415,8 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | kuLog t s => exact kuLog_extends registry htr hnext hred henv
   | kuFact t j => exact kuFact_extends registry htr hnext hred henv
   | inLog t s => exact inLog_extends registry htr hnext hred henv
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ =>
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ =>
       simp [checkReductionFrom] at hred
   | splitNotBefore i j => exact splitNotBefore_extends registry hnext hred henv
   | chainStep s k t l => exact chainStep_caseExtends registry htr hπ hnext hred henv

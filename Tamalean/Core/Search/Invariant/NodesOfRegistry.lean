@@ -839,7 +839,8 @@ theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvide
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_nodesIn registry hctx h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_nodesIn registry h).cases hctx
   | openExistsAction φ => exact (openExistsAction_nodesIn registry h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_nodesIn registry h).cases hctx
@@ -890,6 +891,7 @@ theorem checkReductionFromR_nodesIn (registry : GRuleRegistry Sig) [RegistryEvid
   | kuUnique t i j => exact (kuUnique_nodesIn registry h).cases hctx
   | kdUnique t i j => exact (kdUnique_nodesIn registry h).cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_nodesIn registry ha h).cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

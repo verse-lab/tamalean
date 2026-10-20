@@ -2328,11 +2328,22 @@ def tableKuLog? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       then some (some r) else none
   | _ => none
 
+/-- **A source table has an entry for applications of `f` in normal form**: an entry whose goal
+is `KU(f(…))` with the condition that the application is irreducible (`tableGoals`).  Such an
+entry applies at a use only where the using context has that condition. -/
+def tableNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
+  D.table.any fun e => match e.goalAction? with
+    | some (.KU (.func g _), _) => decide (g = f) && !e.normalMetas.isEmpty
+    | _ => false
+
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
 (`GTheory.variants`) that no irreducible pattern of the context denotes (`sameValue`) and that
 the table does not leave one case by the sorts of its arguments (`oneCase`), and that the path
-has not split yet (`Memo.variantSplit`).
+has not split yet (`Memo.variantSplit`).  Where the table leaves one case but a source table has
+an entry for the symbol's applications in normal form (`tableNeedsNormal`), the split is made
+all the same: its one case adds the condition `irreducible t`, which the entry asks of the
+using context (`SourceEntry.goalAt`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2346,8 +2357,8 @@ the cases where it rewrites say to what (`DH-neutral`, a part of an argument), a
 it keeps its symbol mark it irreducible (`Constraint.irreducible`), against which the leaf test
 closes at once the cases of the rules whose conclusion never has its head
 (`irreducibleClash`). -/
-def kuSplit? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
-    (t : Sig.GTermPattern) : Option (Reduction Sig) :=
+def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (t : Sig.GTermPattern) : Option (Reduction Sig) :=
   let T := registry.theory
   if T.variants.isEmpty || memo.variantSplit.any (·.1 == t) then none else
   let rc := readCtx ctx
@@ -2360,7 +2371,8 @@ def kuSplit? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
           || (irreducibles rc).any (fun p => match p with
               | .func _ _ => sameValue T (res t) (res p)
               | _ => false)
-          || oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
+          || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
+            && !tableNeedsNormal D f)
       then none
       else some (.variants t t)
   | _ => none
@@ -2390,7 +2402,7 @@ def rawAttackerMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     if !goal then none else
     match rawAttackerMove? registry refs D ctx F s, F with
     | some r, .KU t =>
-        match kuSplit? registry ctx memo t with
+        match kuSplit? registry D ctx memo t with
         | some split => some split
         | none => (tableKuLog? registry D next ctx t s).getD (some r)
     | r?, _ => r?

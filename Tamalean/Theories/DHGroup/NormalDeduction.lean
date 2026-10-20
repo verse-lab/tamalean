@@ -78,6 +78,23 @@ def requirements : NormalDeduction.Requirements registry where
   closure := C.closure
   commutative _ _ _ _ _ := by simp [deduction, admits]
   patterns := C.patterns
+  irreducibleAt := [S.exp, S.inv]
+  irreducibleAt_sound g hg := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+    rcases hg with rfl | rfl
+    · refine ⟨C.ok.exp, fun args hlen hargs hn => ?_⟩
+      rw [C.ok.arity_exp] at hlen
+      match args, hlen with
+      | [b, x], _ =>
+          have hn' : expNormal S b x = true := by
+            simpa [deduction, normalApp, S.exp_ne_mult] using hn
+          exact C.dh.normal_exp (hargs b (by simp)) (hargs x (by simp)) hn'
+    · refine ⟨C.ok.inv, fun args hlen hargs hn => ?_⟩
+      rw [C.ok.arity_inv] at hlen
+      match args, hlen with
+      | [a], _ =>
+          have hn' : invNormal S a = true := by simpa [deduction, normalApp] using hn
+          rw [C.dh.inv_normal (hargs a (by simp)), C.dh.normal_inv (hargs a (by simp)) hn']
 
 /-- **The elimination**: the counterpart of a trace that meets the criterion. -/
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=

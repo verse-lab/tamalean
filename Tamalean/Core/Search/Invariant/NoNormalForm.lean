@@ -746,7 +746,8 @@ theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_noIrreducible registry hctx h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_noIrreducible registry h).cases hctx
   | openExistsAction φ => exact (openExistsAction_noIrreducible h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noIrreducible h).cases hctx
@@ -795,6 +796,7 @@ theorem checkReductionFromR_noIrreducible (registry : GRuleRegistry Sig)
   | kuUnique t i j => exact (kuUnique_noIrreducible registry h).cases hctx
   | kdUnique t i j => exact (kdUnique_noIrreducible registry h).cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_noIrreducible registry h).cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

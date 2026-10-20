@@ -291,7 +291,21 @@ What this is, and is not:
   a symbol with a table (the base a split named, `?b = ('g'^~a)^~c`), the
   search evaluates the definition first (`defVariants`), and the test reads
   the variant's result. The test reads the table generically, so a theory
-  that records one needs the lemmas in its lemma set for such a leaf;
+  that records one needs the lemmas in its lemma set for such a leaf. The part
+  of the test that compares heads and sorts is a reflected closer the kernel
+  evaluates (`irreducibleHead`): an irreducible application equated with an
+  argument-wise application of another symbol, a name the context sorts, a
+  concrete atom or another irreducible application of another symbol. It
+  normalizes no term, so an exponentiation equated with `DH-neutral`, one with
+  the exponent `one` or over an exponentiation stays in Lean's context;
+- a construction node is marked irreducible (`constructionNormal`, Tamarin's
+  N1 for the instances of a construction rule) only at the symbols whose
+  normal applications are their own normal forms, as the criteria's evidence
+  names them: under normal deduction `exp` and `inv`. Not at `mult`: a normal
+  product is a `mult` node only up to the arrangement of its factors
+  (`DHGroup.normal_mult`), so `irreducible (mult(?a, ?b))` does not follow. A
+  `ku_mult` node that would conclude an irreducible exponentiation is not
+  closed by heads, and stays a case of `KU(exp(?0, ?1))`'s entry (open);
 - **products have no table**: `mult` and `inv` are solved in the group only
   (`solveFor`). What answers a group term that faces another term is its
   **degree** (`SymbolGroup.degree`, `Engine/Theory/Groups.lean`): its atoms of
@@ -551,6 +565,24 @@ there yet:
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
   an entry, through a bounded number of edges) and none for a destructor;
+- **goals in normal form**: an entry of a symbol with a table of variants
+  (Diffie–Hellman's `exp`) has the goal `KU(exp(?0, ?1))` with
+  `irreducible (exp(?0, ?1))` (`Search.tableGoals`), as Tamarin's goal is a
+  term in normal form: without it the entry covers every message
+  (`exp(t, one) = t`). A use needs the condition in the using context, which
+  the variant split before a `KU` is chased adds (`Search.kuSplit?`, which
+  makes the split of a term with one case too where such an entry exists).
+  Where a use's pattern for `?1` is a product, the renaming of a case's
+  condition is safe all the same: a metavariable under the goal's own
+  condition has a normal-form value, by the carrier's subterm law
+  (`GTheory.subtermNormal`, `SourceEntry.normalMetas`). An entry declines
+  where a substitution dropped the condition (the substitute of a definition
+  must have normal-form instances by its shape to keep it), and the search
+  then solves the `KU` by the rules;
+- **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
+  **or for union symbols** (`Search.groupSymbols`): no use could establish
+  their normal-form condition, and Tamarin has no sources for its implicit
+  symbols either. A `KU` of a product is solved by the rules;
 - a case keeps its equations as constraints, where Tamarin applies the case's
   substitution;
 - an entry applies where its goal's constraints occur in the context as they
@@ -559,6 +591,41 @@ there yet:
   concludes `Fr` (`Constraint.foundIn`, `consumed_Fr_isFresh`);
 - the renaming must be safe for every case at the use
   (`Constraint.renameSafe`), which is tested at each use, not once per entry.
+
+**Open: retiring the exposure analysis.** The models over an equational builtin
+get their sources from analyses checked over every rule (`ExposureCover`,
+`InvariantCover`, `KeyedOrigin`, §3); the exposure analysis's cases record no
+derivation. For
+`certify`, the plan is to retire them model by model, once the model's lemmas
+prove with its table of checked plans computed modulo the theory instead.
+Whether `certify_all_traces` keeps the exposure analysis on a builtin model is
+undecided: it uses it as today, and nothing makes it decline. Nothing is
+retired yet, and no table over a theory is emitted (the command refuses one).
+What each model still needs, besides goals in normal form (above):
+
+- [ ] **Diffie–Hellman**: the signed example (`Examples/DH`: the hand-written
+  `ExposureLaw`, `PossibilityLaw` and `SignatureCheck` sources, read by
+  `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
+  `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
+  `DHReceivedKey.lean`: a table over the theory under normal deduction (the
+  command's refusal lifted where the criteria's forbidden patterns end the
+  chains), a closer for a chain whose end its start cannot reach, a refined
+  entry for `sign` (Tamarin's `types` lemma, by induction), and the table read
+  before the generic `KU` source;
+- [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` sources, `Secrecy.lean`,
+  `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
+  `Test/Search/DeadEndsXor.lean`, `Test/Sources/DerivationsXor.lean`): the
+  criterion that no `d_xor` follows a `d_xor`, without which a chain through
+  `d_xor` has no bound and the table is refused;
+- [ ] **multiset union**: every model under `builtins: multiset`, whose
+  frontend registers the exposure analysis's sources (`emitExposureSources`):
+  `multiset_secrecy.spthy`, `multiset_forward.spthy`, `union_elements.spthy`,
+  `union_gap.spthy`, read by `Test/Sources/MultisetSources.lean`,
+  `Test/Attacker/UnionGap.lean`, `Test/Attacker/UnionGapBefore.lean`,
+  `Test/FullAttacker/Multiset.lean`, `Test/Redundancy/UnionElements.lean` and
+  `Test/Tactics/GrindLeavesMultiset.lean`: a chain step through `d_union` to one
+  element of a known bag, and the lemma that such a chain ends at a
+  sub-multiset.
 
 ## 3. Attacker deduction
 
@@ -1325,7 +1392,9 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   `'g'^~x` among them. The cases say what the term rewrites to, or mark it irreducible,
   against which the cases of the rules whose conclusion never has its head close at once
   (`irreducibleClash`). A term whose arguments' sorts leave it one case, its own (`'g'^~x`
-  with `~x` fresh, `oneCase`), is not split, nor is one a normal-form condition marks. The
+  with `~x` fresh, `oneCase`), is not split, unless a source table has an entry for its
+  symbol in normal form (`tableNeedsNormal`), whose use needs the condition the split adds;
+  nor is one a normal-form condition marks. The
   secrecy of `Y^~x` in `dh_received_key.spthy` is false, and `certify` finds the attack, where
   it stopped at `rawChaseBound` before, its first case, a `coerce`, followed through other
   sessions' shares (`Test/Spthy/DHReceivedKey.lean`). No plan of the examples and tests
@@ -1602,7 +1671,8 @@ Currently supported:
   of the carrier's table that rewrites it, such as an exponentiation with the
   exponent `one`, the base `DH-neutral`, or a base that is an irreducible
   exponentiation (`irreducibleClash`). Patterns are compared as they stand after the
-  context's definitions are substituted;
+  context's definitions are substituted. The part of it that compares heads and
+  sorts is also a reflected closer (`irreducibleHead`, below);
 - a step that takes one fresh name at two of its premises (`freshTwiceClash`):
   a node of the context two of whose `Fr` premises have one term after the
   context's definitions, on a registry whose evidence records that only `fr`
@@ -1703,8 +1773,8 @@ leaf for every case of every reduction (`LeafPlan`, checked by `checkLeafPlan`,
 `checkLeafPlan_sound`, and over every trace by `checkLeafPlan_sound_all`): no
 closer runs on a case that is not a leaf, and each leaf has a hint, in Lean's
 context or by one named closer (`NamedCloser`: `clashEquation`, `openContra`,
-`atomDistinct`, `freshTwice`, a forbidden pattern), the only test the kernel
-evaluates there.
+`atomDistinct`, `freshTwice`, a forbidden pattern, `irreducibleHead`), the only
+test the kernel evaluates there.
 A step re-derives its one reduction (`checkReductionR_step`) and keeps every
 case: no closer prunes a case in the kernel. The search decides the hints
 (`Search.leafHint`, `Tamalean/Engine/Search/LeafHints.lean`). Its judgement
@@ -1721,7 +1791,11 @@ closer that closes the leaf:
   constructor-structural (a destructor layer over a free base, where the
   realized terms are constructor trees); and `openContra` where its
   contradiction is one of syntactic equality after the context's definitions
-  (`Search.openContraSyn`);
+  (`Search.openContraSyn`); except a leaf whose first such closer is the
+  irreducibility test (`irreducibleClash`), which goes to the reflected closer
+  that compares the heads where that closes it (`irreducibleHead`, sound by
+  `irreducibleHead_sound`): the kernel decides it by heads and sorts, where a
+  proof in Lean's context reads the theory's lemma set;
 - else by the first closer that closes it: a closer that compares terms modulo
   an equational theory without a lemma set, a step that takes one fresh name at
   two of its premises (`freshTwiceClash`, which reads the step's node after the

@@ -76,7 +76,8 @@ theorem checkReductionFrom_keeps (registry : GRuleRegistry Sig) [RegistryEvidenc
         checkNormalizeReduction_iff registry (dt := dt) (π := π) h tv iv
       rw [List.mem_singleton.mp hc] at hall
       exact hiff.mp hall
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_guarded registry h).keeps
   | openExistsAction φ => exact (openExistsAction_guarded h).keeps
   | decomposeFormula φ => exact (decomposeFormula_guarded hctx h).keeps
@@ -125,6 +126,7 @@ theorem checkReductionFromR_keeps (registry : GRuleRegistry Sig) [RegistryEviden
   | kuUnique t i j => exact (kuUnique_guarded registry h).keeps
   | kdUnique t i j => exact (kdUnique_guarded registry h).keeps
   | kdBeforeKu t i j => exact (kdBeforeKu_guarded registry h).keeps
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

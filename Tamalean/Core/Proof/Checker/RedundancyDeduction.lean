@@ -1095,7 +1095,10 @@ def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
   (`commutative`), so that the elimination of the criterion on those rules
   (`CommutativeDeconstruction`) changes no step at a theory symbol;
 * the theory's tests on the patterns of a context (`patterns`), for the criterion's forbidden
-  patterns. -/
+  patterns;
+* the theory symbols at which a normal application is its own normal form, with its arguments
+  as they stand (`irreducibleAt`), whose construction nodes the checker marks irreducible
+  (`Reduction.constructionNormal`); none by default. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -1112,6 +1115,13 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
   commutative : ∀ g ∈ registry.theory.commutative, deduction.inT g = true →
     ∀ t keys, deduction.admits g 1 t keys = false
   patterns : PatternTests registry deduction
+  irreducibleAt : List Sig.FunSym := []
+  irreducibleAt_sound : ∀ g ∈ irreducibleAt, deduction.inT g = true ∧
+      ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+        (∀ a ∈ args, registry.theory.normTerm a = a) → deduction.normalApp g args = true →
+          registry.theory.normTerm (.func g args) = .func g args := by
+    intro g hg
+    cases hg
 
 namespace Requirements
 

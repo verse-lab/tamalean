@@ -1849,7 +1849,8 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
         have h' : checkVariantsReduction registry next ctx l r = some cases := h
         rw [variants_eq_none registry hv] at h'
         cases h'
-    | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+    | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+    | constructionNormal _ => cases h
     | freshUnique n => exact freshUnique_placed registry h
     | openExistsAction φ => exact openExistsAction_placed h
     | decomposeFormula φ => exact decomposeFormula_placed h
@@ -1887,6 +1888,13 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
   | kuUnique t i j => exact kuUnique_placed registry h
   | kdUnique t i j => exact kdUnique_placed registry h
   | kdBeforeKu t i j => exact kdBeforeKu_placed registry h
+  | constructionNormal s =>
+      obtain ⟨-, p, rfl⟩ := checkConstructionNormalReduction_eq_some h
+      exact AddsPlaced.case (fun x hx u hu _ => by
+          rw [List.mem_singleton] at hx
+          subst hx
+          simp [Constraint.timeMetas] at hu)
+        (fun F s hm => by simp at hm)
   | solveAction s A =>
       simp only [checkReductionFromR, ht, tableSolveActionCases?] at h
       exact solveAction_placed registry h
@@ -2530,7 +2538,7 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     intro t s r h
     unfold tableKuLog? at h
     ia_cases h
-  have hsplit : ∀ t r, kuSplit? registry ctx memo t = some r → InstanceOK ctx r := by
+  have hsplit : ∀ t r, kuSplit? registry D ctx memo t = some r → InstanceOK ctx r := by
     intro t r h
     unfold kuSplit? at h
     dsimp only at h
@@ -2547,7 +2555,7 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       cases F with
       | KU t =>
           dsimp only at h
-          cases hk : kuSplit? registry ctx memo t with
+          cases hk : kuSplit? registry D ctx memo t with
           | some r₀ => rw [hk] at h; cases h; exact hsplit _ _ hk
           | none =>
               rw [hk] at h

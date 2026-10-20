@@ -663,6 +663,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .kuUnique _ _ _ => none
   | .kdUnique _ _ _ => none
   | .kdBeforeKu _ _ _ => none
+  | .constructionNormal _ => none
   -- one link of a chain (`KdChains.lean`)
   | .chainStep s k t l => checkChainStepAtReduction registry next ctx s k t l
   -- the variants of an application, and decomposition under irreducibility (`Irreducible.lean`)

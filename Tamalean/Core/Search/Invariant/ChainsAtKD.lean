@@ -336,7 +336,8 @@ theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvid
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_atKDKept registry h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact .of_adds (freshUnique_noChain registry h)
   | openExistsAction φ => exact .of_adds (openExistsAction_noChain h)
   | decomposeFormula φ => exact .of_adds (decomposeFormula_noChain h)
@@ -384,6 +385,7 @@ theorem checkReductionFromR_atKDKept (registry : GRuleRegistry Sig) [RegistryEvi
   | kuUnique t i j => exact .of_adds (kuUnique_noChain registry h)
   | kdUnique t i j => exact .of_adds (kdUnique_noChain registry h)
   | kdBeforeKu t i j => exact .of_adds (kdBeforeKu_noChain registry h)
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with
