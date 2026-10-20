@@ -1,0 +1,13 @@
+/* A universal guarded by `K`, with two receipts of one message: the search sends each `In`
+   premise by its own step, so the built trace has both sending steps where the leaf places them. */
+theory SolvedTwoSends
+begin
+
+rule S:
+  [ In(x) ] --[ Got(x) ]-> [ ]
+
+/* false: two sends of x before the first receipt */
+lemma sent_between:
+  "All x #a #b. Got(x) @ a & Got(x) @ b & #a < #b ==> Ex #i. K(x) @ i & #a < #i & #i < #b"
+
+end
