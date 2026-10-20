@@ -1511,9 +1511,14 @@ What does not exist:
   chain of `n` steps is `n` nodes of a plan; no source table is built from chains;
 - of Tamarin's normal-form conditions on chains, the clause of `forbiddenEdge` for two
   exponentiations is a forbidden pattern of the models with normal deduction (`kdTwice`, §8),
-  and the `illegalCoerce` end case one of every model. Its clause for xor's rules, its test of
-  the root symbols a chain's end can have (`hasImpossibleChain`), and the computed rules of a
-  chain from a union are not there. A chain that ends after one exponentiation leaves a leaf
+  and the `illegalCoerce` end case one of every model. Its clause for xor's rules and the
+  computed rules of a chain from a union are not there. Its test of the root symbols a chain's
+  end can have (`hasImpossibleChain`) is proved under Diffie–Hellman but read by no closer:
+  on a trace with normal deduction a chain from `KD(o)` ends at a term at an accessible
+  position of `o`, or at an exponentiation of the base of one (`DHGroup.chainEnd_of_deconPath`,
+  for a registry whose destructions pass `DHGroup.chainReadersB`), and the Boolean
+  `chainMayReach` (Tamarin's `possibleRootSyms`, decided by heads and positions) is sound by
+  it (`DHGroup.chainMayReach_sound`). A chain that ends after one exponentiation leaves a leaf
   that equates `('g'^~x)^?k` with a term of another root. No closer closes it; the search
   decides it by the variants of the tower (§1.2): against `h(…)` by the split of the
   equation, and against a fresh or a public name, which the equation defines, by the split
