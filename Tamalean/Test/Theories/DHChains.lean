@@ -1,0 +1,291 @@
+import Tamalean.Theories.DHGroup.Chains
+import Tamalean.Examples.DH.Model
+
+/-!
+# The heads of normal forms, and where a Diffie–Hellman chain may end
+
+What is checked here, by the kernel:
+
+* **the table of heads** of the DH group on patterns and concrete terms (`mayHead`): an
+  exponentiation over a name is no product, a product of names is no exponentiation, a
+  free constructor keeps its head, and a metavariable the context does not pin may be anything.
+  `mayBeHeaded`, which has no table, accepts every head at a symbol of the theory;
+* **the free carrier's table** (`HeadTable.all`), which is argument-wise everywhere;
+* **`chainMayReach`**, Tamarin's `possibleRootSyms`: a chain from `'g'^(~x*~y)` reaches an
+  exponentiation, never a product, and a chain from a pair reaches what the pair holds;
+* **the check on a registry** (`chainReadersB`): the destructions of a model with a deep
+  equation pass, and so do the signed Diffie–Hellman example's; a rule that concludes an
+  exponent of the term it reads fails, though `NormalDeduction.readerOkB` accepts it;
+* **the hypotheses of the closedness law** on the repository's model: its carrier has the
+  table's law, and the law and the soundness of `chainMayReach` apply to its traces;
+* the open positions of the table are the accessible ones, and the proofs' axioms.
+-/
+
+namespace Tamalean.Test.Theories.DHChains
+
+open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation.Checker
+open Tamalean.Theories.DHGroup
+
+/-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
+private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
+    (r : GLawfulProtocolRule S) : GRuleRegistry S where
+  rules := registry.rules ++ [r]
+  theory := registry.theory
+  constructorOnly := false
+  constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+tamarin_theory DhChains
+builtins: diffie-hellman
+functions: h/1, enc/2, dec/2, w/1
+equations: dec(enc(w(x), k), k) = x
+rule Send: [Fr(~x), Fr(~y), Fr(~k)] --> [Out(<'g'^(~x*~y), h(~k)>), Out(enc(w(~x), ~k))]
+end
+
+namespace Chains
+
+open DhChains
+
+private abbrev S := protocolSig
+private abbrev P := S.GTermPattern
+private abbrev T := registry.theory
+private abbrev H := heads theorySymbols
+
+private def mv (n : Nat) : P := .metaVar ⟨n⟩
+private def g : P := .concrete (.const "g")
+private def expP (b e : P) : P := .func .exp [b, e]
+private def multP (a b : P) : P := .func .mult [a, b]
+private def invP (a : P) : P := .func .inv [a]
+private def pairP (a b : P) : P := .func .pair [a, b]
+private def hP (a : P) : P := .func .h [a]
+
+/-- **The carrier has the law of the DH table**: a model's carrier is the DH group with the
+model's destructor equations on top. -/
+theorem headsLaw : H.Law T := headsLaw_withDestructors _ _ _ _
+
+/-! ### `mayHead` -/
+
+/-- **An exponentiation over a name is no product and no inverse**: its normal form is the name
+(at the exponent `one`) or an `exp` node.  Over an unsorted base it may be anything, the base's
+value at the exponent `one`. -/
+example : mayHead T H [⟨0⟩] .exp (expP (mv 0) (mv 1)) = true ∧
+    mayHead T H [⟨0⟩] .mult (expP (mv 0) (mv 1)) = false ∧
+    mayHead T H [⟨0⟩] .inv (expP (mv 0) (mv 1)) = false ∧
+    mayHead T H [⟨0⟩] .h (expP (mv 0) (mv 1)) = false ∧
+    mayHead T H [] .mult (expP (mv 0) (mv 1)) = true ∧
+    mayHead T H [] .h (expP (mv 0) (mv 1)) = true := by decide +kernel
+
+/-- `mayBeHeaded`, which reads no table, accepts a product there. -/
+example : mayBeHeaded T [⟨0⟩] .mult (expP (mv 0) (mv 1)) = true := by decide +kernel
+
+/-- **A product or an inverse of names is a Lankford normal form**: a product, an inverse, or
+`one`, never an exponentiation or a free constructor. -/
+example : mayHead T H [⟨0⟩, ⟨1⟩] .mult (multP (mv 0) (mv 1)) = true ∧
+    mayHead T H [⟨0⟩, ⟨1⟩] .one (multP (mv 0) (invP (mv 1))) = true ∧
+    mayHead T H [⟨0⟩, ⟨1⟩] .exp (multP (mv 0) (mv 1)) = false ∧
+    mayHead T H [⟨0⟩] .pair (invP (mv 0)) = false := by decide +kernel
+
+/-- …but a product of an exponentiation with an unpinned term may be the exponentiation. -/
+example : mayHead T H [⟨0⟩] .exp (multP (expP g (mv 0)) (mv 1)) = true := by decide +kernel
+
+/-- **A free constructor keeps its head**, whatever its arguments: the carrier is argument-wise
+there. -/
+example : mayHead T H [] .pair (pairP (mv 0) (mv 1)) = true ∧
+    mayHead T H [] .h (pairP (mv 0) (mv 1)) = false ∧
+    mayHead T H [] .exp (hP (expP (mv 0) (mv 1))) = false := by decide +kernel
+
+/-- **A concrete term is walked, not normalized**: `'g'^(~1*~2)` may be an exponentiation, and
+is no product. -/
+example : mayHead T H [] .exp (.concrete (.func .exp [.const "g", .func .mult [.fresh 1, .fresh 2]]))
+      = true ∧
+    mayHead T H [] .mult
+      (.concrete (.func .exp [.const "g", .func .mult [.fresh 1, .fresh 2]])) = false ∧
+    mayHead T H [] .h (.concrete (.fresh 1)) = false := by decide +kernel
+
+/-- **The soundness of `mayHead`**, at the pattern `?0^?1` with `?0` a name: its normal form is
+no product. -/
+example (tv : S.TermValuation) (h0 : IsAtomNorm T (tv ⟨0⟩)) (bs : List S.GTerm) :
+    T.normTerm ((expP (mv 0) (mv 1)).eval tv) ≠ .func .mult bs :=
+  mayHead_sound (atoms := [⟨0⟩]) (fun m hm => by simp at hm; subst hm; exact h0) headsLaw .mult
+    _ (by decide +kernel) bs
+
+/-! ### `chainMayReach` -/
+
+/-- **A chain from `'g'^(?0*?1)` reaches an exponentiation, never a product**, where `?0` and
+`?1` are names: nothing reads an exponent.  From the pair the model sends, it reaches the pair,
+`h`, and an exponentiation, and nothing else; from an unpinned term, anything. -/
+example : chainMayReach T H [⟨0⟩, ⟨1⟩] (expP g (multP (mv 0) (mv 1))) .exp = true ∧
+    chainMayReach T H [⟨0⟩, ⟨1⟩] (expP g (multP (mv 0) (mv 1))) .mult = false ∧
+    chainMayReach T H [⟨0⟩, ⟨1⟩] (pairP (expP g (multP (mv 0) (mv 1))) (hP (mv 2))) .h = true ∧
+    chainMayReach T H [⟨0⟩, ⟨1⟩, ⟨2⟩] (pairP (expP g (multP (mv 0) (mv 1))) (hP (mv 2))) .enc
+      = false ∧
+    chainMayReach T H [⟨0⟩, ⟨1⟩] (pairP (expP g (multP (mv 0) (mv 1))) (hP (mv 2))) .enc
+      = true := by decide +kernel
+
+/-- …and from an exponentiation whose base is an inverse, the inverse's argument is open: a
+chain may end at `h`. -/
+example : chainMayReach T H [⟨0⟩] (expP (invP (hP (mv 1))) (mv 0)) .h = true ∧
+    chainMayReach T H [⟨0⟩, ⟨1⟩] (expP (invP (hP (mv 1))) (mv 0)) .pair = false := by
+  decide +kernel
+
+/-! ### The check on the registry -/
+
+/-- **The model's destructions pass**: `kd_dec` reads `enc(w(?0), ?1)` and concludes `?0`, two
+argument-wise levels down; the rule one level down reads `w(?0)`. -/
+example : chainReadersB theorySymbols registry registryNormalDeduction.normal.inT = true := by
+  decide +kernel
+
+/-- A destruction that concludes the exponent of what it reads. -/
+private def exponentRule : GLawfulProtocolRule S where
+  rule := { name := "kd_exponent"
+            params := [⟨0⟩, ⟨1⟩]
+            premises := [.KD (hP (expP (mv 0) (mv 1))), .KU (mv 1)]
+            actions := []
+            conclusions := [.KD (mv 1)]
+            sideConditions := [] }
+  role := .attacker
+  valid := by decide +kernel
+
+/-- **It fails the check**: an instance concludes `~y` from `KD(h('g'^~y))`.  The check of the
+criterion's elimination accepts it, as the conclusion is among its `KU` premises. -/
+example : chainReaderOkB theorySymbols (withRule registry exponentRule)
+      registryNormalDeduction.normal.inT exponentRule = false ∧
+    NormalDeduction.readerOkB (withRule registry exponentRule)
+      registryNormalDeduction.normal.inT exponentRule = true := by
+  decide +kernel
+
+/-! ### The law on the model's traces -/
+
+/-- **The closedness law on the model's traces** that meet normal deduction. -/
+theorem chainEnd {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
+    (hn : normalDeduction registryNormalDeduction.tests dt)
+    {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat} (hpath : DeconPath dt π i k j l)
+    {o t : S.GTerm} (ho : dt.conclusion? i k = some (.KD o))
+    (ht : dt.premise? j l = some (.KD t)) : ChainEnd theorySymbols o t :=
+  chainEnd_of_deconPath registryNormalDeduction (by decide +kernel) htr hn hpath ho ht
+
+/-- The valuation of `?0` and `?1` at the names `~x` and `~y`. -/
+private def names (x y : Nat) : S.TermValuation := fun m => .fresh (if m.val = 0 then x else y)
+
+/-- **No chain from `'g'^(~x*~y)` on the model's traces ends at a product.** -/
+theorem no_product {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt)
+    (hn : normalDeduction registryNormalDeduction.tests dt)
+    {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat} (hpath : DeconPath dt π i k j l)
+    (x y : Nat) (bs : List S.GTerm)
+    (ho : dt.conclusion? i k =
+      some (.KD (T.normTerm ((expP g (multP (mv 0) (mv 1))).eval (names x y)))))
+    (ht : dt.premise? j l = some (.KD (.func .mult bs))) : False :=
+  chainMayReach_sound registryNormalDeduction (by decide +kernel) headsLaw htr hn
+    (atoms := [⟨0⟩, ⟨1⟩]) (fun _ _ => .inl (by rw [names, registry.theory.atomsFixed.1]; trivial))
+    (by decide +kernel) hpath ho ht
+
+end Chains
+
+/-! ## The free carrier -/
+
+tamarin_theory Free
+functions: h/1
+rule Send: [Fr(~k)] --> [Out(<h(~k), ~k>)]
+end
+
+namespace FreeHeads
+
+open Free
+
+private abbrev P := protocolSig.GTermPattern
+
+/-- **The free carrier is argument-wise at every symbol**, so the table that rules nothing out
+decides every root by the pattern's head. -/
+example : mayHead registry.theory (HeadTable.all _) [] .h (.func .h [.metaVar ⟨0⟩]) = true ∧
+    mayHead registry.theory (HeadTable.all _) [] .pair (.func .h [.metaVar ⟨0⟩]) = false ∧
+    chainMayReach registry.theory (HeadTable.all _) [⟨0⟩]
+      (.func .pair [.func .h [.metaVar ⟨0⟩], .metaVar ⟨0⟩]) .h = true := by
+  decide +kernel
+
+end FreeHeads
+
+/-- The free carrier has the law of every table. -/
+example : (HeadTable.all Free.protocolSig.toGTermSignature).Law (GTheory.free Free.protocolSig) :=
+  HeadTable.law_free _
+
+/-! ## The repository's model -/
+
+open Tamalean.Examples.DH in
+/-- **The signed Diffie–Hellman example**: its carrier, with the signature check as a ground
+equation, has the table's law, and its destructions pass the check. -/
+example : (heads DH.theorySymbols).Law DH.registry.theory ∧
+    chainReadersB DH.theorySymbols DH.registry DH.registryNormalDeduction.normal.inT = true :=
+  ⟨headsLaw_withGround _ _ _ _ _ _ _, by decide +kernel⟩
+
+/-! ## Open and accessible positions -/
+
+section Positions
+
+open DhChains
+
+private abbrev Tm := protocolSig.GTerm
+
+/-- The base of an exponentiation is open, its exponent is not. -/
+example : (heads theorySymbols).Open (.fresh 1 : Tm) (.func .exp [.fresh 1, .fresh 2]) :=
+  .arg (i := 0) rfl (by decide) (.refl _)
+
+example : ¬ Accessible theorySymbols.exp (.fresh 2 : Tm) (.func .exp [.fresh 1, .fresh 2]) := by
+  intro h
+  rcases HeadTable.open_func (open_of_accessible (S := theorySymbols) h) with h | ⟨i, a, hi, ho, ha⟩
+  · cases h
+  · match i, hi with
+    | 0, hi =>
+        injection hi with hi
+        subst hi
+        cases ha
+    | 1, _ =>
+        simp [heads] at ho
+        exact ho rfl
+    | _ + 2, hi => simp at hi
+
+end Positions
+
+/-! ## Axioms -/
+
+-- Lean's axioms only.
+run_meta do
+  for thm in [``Tamalean.Theories.DHGroup.chainEnd_of_deconPath,
+      ``Tamalean.Theories.DHGroup.chainMayReach_sound,
+      ``Tamalean.Theories.DHGroup.top_headsClosed,
+      ``Tamalean.Theories.DHGroup.theory_headsLaw,
+      ``Tamalean.Theories.DHGroup.headsLaw_withDestructors,
+      ``Tamalean.Theories.DHGroup.headsLaw_withGround,
+      ``Tamalean.Theories.DHGroup.open_iff_accessible,
+      ``Tamalean.Theories.DHGroup.openSubB_spec,
+      ``Tamalean.Theories.DHGroup.DHCarrier.ginv_inv_normal,
+      ``Tamalean.Core.Refutation.Checker.mayHead_sound,
+      ``Tamalean.Core.Refutation.Checker.mayOpen_sound,
+      ``Tamalean.Core.Refutation.Checker.mayHeadT_sound,
+      ``Tamalean.Core.Refutation.Checker.mayOpenT_sound,
+      ``Tamalean.Core.HeadTable.law_free,
+      ``Tamalean.Core.HeadTable.Closed.law,
+      ``Tamalean.Core.HeadTable.Closed.withDestructors,
+      ``Tamalean.Core.HeadTable.Closed.withGround,
+      ``Chains.headsLaw, ``Chains.chainEnd, ``Chains.no_product] do
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
+
+/--
+info: 'Tamalean.Theories.DHGroup.chainEnd_of_deconPath' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.DHGroup.chainEnd_of_deconPath
+
+/--
+info: 'Tamalean.Theories.DHGroup.chainMayReach_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Theories.DHGroup.chainMayReach_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.mayHead_sound' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Checker.mayHead_sound
+
+end Tamalean.Test.Theories.DHChains

@@ -102,6 +102,7 @@ import Tamalean.Test.Tactics.Priority.AesopFirst
 import Tamalean.Test.Tactics.Priority.Check
 import Tamalean.Test.Tactics.Priority.EngineFirst
 import Tamalean.Test.Theories.AlienHeadSanity
+import Tamalean.Test.Theories.DHChains
 import Tamalean.Test.Theories.DHFactorInvariant
 import Tamalean.Test.Theories.DHGroundLayer
 import Tamalean.Test.Theories.DHGroupFreshSubterm
