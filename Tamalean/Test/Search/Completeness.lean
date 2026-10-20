@@ -577,6 +577,12 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.placed' depends on axioms
 #print axioms BuiltFromSolved.placed
 
 /--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.timed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.timed
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.states' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -833,6 +839,14 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends o
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq
 
 /--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext, Quot.sound]
