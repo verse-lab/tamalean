@@ -21,7 +21,7 @@ splits the term on the variants of `exp` first, where it stands (`Reduction.vari
 `Search.kuSplit?`): the cases where `?Y` is `DH-neutral` or an exponentiation say what the key is,
 and the one where `?Y^~x` keeps its symbol marks it irreducible (`Constraint.irreducible`), against
 which the rules of other heads close at once.  The attack is found: `certify` reports the one
-where the attacker sends `DH-neutral`.
+where the attacker sends `'g'`.
 
 A term the sorts of its arguments leave one case, `'g'^~x` with `~x` fresh, is not split: its
 split would only mark it (`Checker.oneCase`).
@@ -76,20 +76,23 @@ private def normalExpEntry : SourceEntry protocolSig :=
   | some (.variants l r) => l == expP (.concrete (.const "g")) (mv 1) && r == l
   | _ => false
 
--- The key is not secret: the attacker sends `DH-neutral` for the share, and the key is
--- `DH-neutral`, which he constructs.  The leaves of the search still include the leaf of the
--- attack where he sends `'g'`.  Past the leaf budget the search now also explores the case of
--- `DH-neutral`, by the steps that cost no fuel, and `certify` builds the trace from that leaf
--- first.
+-- The key is not secret: the attacker sends `'g'` for the share, and the key is `'g'^~x`, which
+-- he receives; or he sends `DH-neutral`, and the key is `DH-neutral`, which he constructs.  The
+-- leaves of the search include the leaves of both attacks, and `certify` builds the trace from the
+-- first leaf in the order of the goal tables that gives one (`Search.leavesByPriority`): since
+-- the search's last tier answers the `KU` that nothing explains (`Search.explainMoves`), that is
+-- the leaf where he sends `'g'`.
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
-attack trace (6 steps; ~n is a fresh name, $c a public name):
-  0. ku_DH_neutral: [] --[KU(DH_neutral())]-> [KU(DH_neutral())]
-  1. isend: [KU(DH_neutral())] --[K(DH_neutral())]-> [In(DH_neutral())]
+attack trace (8 steps; ~n is a fresh name, $c a public name):
+  0. pub: [] --[KU($g)]-> [KU($g)]
+  1. isend: [KU($g)] --[K($g)]-> [In($g)]
   2. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
   3. Init_1: [Fr(~1)] --[]-> [Init(~1), Out(exp($g, ~1))]
-  4. Init_2: [Init(~1), In(DH_neutral())] --[InitKey(DH_neutral())]-> []
-  5. isend: [KU(DH_neutral())] --[K(DH_neutral())]-> [In(DH_neutral())]
+  4. Init_2: [Init(~1), In($g)] --[InitKey(exp($g, ~1))]-> []
+  5. irecv: [Out(exp($g, ~1))] --[]-> [KD(exp($g, ~1))]
+  6. coerce: [KD(exp($g, ~1))] --[KU(exp($g, ~1))]-> [KU(exp($g, ~1))]
+  7. isend: [KU(exp($g, ~1))] --[K(exp($g, ~1))]-> [In(exp($g, ~1))]
 -/
 #guard_msgs in
 example : Lemmas.key_secret := by
