@@ -173,7 +173,7 @@ right-hand side.
   primitive" threat models). All prove trace-invariant authentication and secrecy.
 * **Ours**: MinimalPSK (nonce secrecy, injective agreement, several more) fully automatic;
   `dh.spthy` over Tamarin's full DH theory (`Tamalean.Examples.DH`), its five security lemmas
-  by `certify`, `exec` by a witness trace (`witness`) and `types` by hand; and LAK06,
+  and `exec` by `certify` (`exec` by a trace it builds) and `types` by hand; and LAK06,
   Tamarin's xor case study, over Tamarin's xor theory (`Tamalean.Examples.Xor`), its four lemmas
   settled as Tamarin settles them: `helpingSecrecy` by `certify`, `noninjectiveagreementTAG`
   by an invariant proof, `executable` by a witness trace, and `noninjectiveagreementREADER`

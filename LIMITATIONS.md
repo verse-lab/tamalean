@@ -232,21 +232,9 @@ What this is, and is not:
   the degrees of the group close it (below), and the coefficients of the
   exponents refute it in Lean's context too (§4.1). Nothing is proved about
   progress: a leaf with an equation between exponents is not solved, and no
-  trace is built from it. The exists-trace lemma `exec` of `dh.spthy` is still
-  proved by a trace written by hand. Over the base model `certify` finds the
-  honest run at fuel 52 and 60 (§6). Before the signature source recorded its
-  derivations, `certify` (at fuel 60 and 100) was stuck at a leaf where Bob's
-  fresh exponent is equated with `~x·~y` by a decomposition (no equation in
-  the group is involved). Of its other open leaves then, some say that a
-  tower `exp(exp(…), …)` is irreducible, which the
-  search's irreducibility test does not see; some sort a product of fresh
-  names fresh (`~x·~y⁻¹`), which the search closes since it reads the
-  degrees of the group (below); and some fail
-  the solved check on a fact whose exponent is a solution substituted into a
-  product, `~x·(~y·~z·~x⁻¹)·~y⁻¹`, which is `~z` modulo the theory but not as
-  written: the solved check compares a step's facts with its instance
-  syntactically (these leaves were counted before the search rewrote such a
-  product into its normal form, §6, and have not been counted since);
+  trace is built from it. The exists-trace lemma `exec` of `dh.spthy` needs
+  no such leaf: `certify 52` builds its trace from the first leaf of its
+  search that gives one (§6);
 - **equations between sums are solved only for a variable among the
   summands.** Under xor a metavariable that occurs among the summands of the
   two sides an odd number of times, and nowhere else in them, is solved for:
@@ -2296,7 +2284,7 @@ Limitations:
   Its limits:
   - a fact that a source case without a recorded derivation solved (§3) fails
     the solved check, and the leaf is reported as unverifiable;
-  - **over an equational builtin, one attack and one witness so far.** A
+  - **over an equational builtin, one attack and two witnesses so far.** A
     model with a builtin
     has no derived sources. `certify` finds Tamarin's attack on the xor
     pair-gap model (`Tamalean/Test/Attacker/XorGap.lean`: the attacker receives
@@ -2305,12 +2293,27 @@ Limitations:
     source (§3). The rule has three `Fr` premises and two outputs, so its
     instances at one step are among those the search leaves two and the
     construction takes for one. The search takes about 0.3 s there, with 55
-    open leaves: it explores every branch before a trace is built, and the
-    branches in which a fresh name would be a sum are not closed. It also
+    open leaves: for an attack on an all-traces lemma it explores every branch
+    before a trace is built, and the branches in which a fresh name would be a
+    sum are not closed. For an exists-trace lemma, and the negation of a lemma,
+    the search instead stops at the first leaf whose trace the kernel's
+    Boolean accepts (`Search.hunt`), as Tamarin stops at its first solved
+    constraint system; where none does, the plan search runs again and gives
+    its report. It
     builds the witness of an exists-trace lemma of a one-time pad over xor
     (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
     protocol facts only, once the equation between the ciphertext and the
-    pattern that reads it is solved (§1.2). The other
+    pattern that reads it is solved (§1.2), and the 23-step witness of
+    `dh.spthy`'s `exec` (`Examples/DH/Certified.lean`): the signature source
+    records how the attacker receives each signed message and lifts it to
+    `KU` (`KeyedOrigin`), so the construction replays the honest run. A goal
+    over every trace of a model with ground equations, such as `exec`, is
+    searched for
+    over the model without them (`GroundBase`, which `tamarin_theory`
+    declares), whose sources the search has, and the kernel checks the trace
+    over the model with them. `exec` needs fuel 29: at the default fuel the
+    first branch runs out before it solves the chain to Alice's share, and the
+    plan search then explores the rest. The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
     sources are the exposure analysis's (§3), whose cases record no derivation,
@@ -2322,15 +2325,7 @@ Limitations:
     source refines `KU` of an honest fresh name only), and the attack also needs
     the reader's nonce chosen as a sum of others: an equation between sums,
     which the search solves for a variable where it reaches one (§1.2), and
-    does not reach here. `dh.spthy`'s `exec` over the base model is found at
-    fuel 52, with the names of its formula unfolded (`simp only
-    [Properties.execFormula, Properties.agreed]`): the signature source
-    records how the attacker receives each signed message and lifts it to
-    `KU` (`KeyedOrigin`), so the construction replays the honest run. It
-    takes about 1.0M heartbeats, five times the default, so no test pins it;
-    at the default fuel the search runs out first. The other Diffie–Hellman
-    sources, the exposure analysis's, record no derivation and have no moves
-    through `exp`;
+    does not reach here;
   - a leaf at a bound or out of fuel is tried like any other, and usually has
     a premise that no step supplies;
   - the trace is checked against the lemma by the witness evaluator, in the

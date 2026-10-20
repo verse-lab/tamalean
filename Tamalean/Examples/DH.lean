@@ -2,7 +2,6 @@ import Tamalean.Examples.DH.Model
 import Tamalean.Examples.DH.Modulo
 import Tamalean.Examples.DH.Properties
 import Tamalean.Examples.DH.SourcesGroup
-import Tamalean.Examples.DH.Trace
 import Tamalean.Examples.DH.Types
 import Tamalean.Examples.DH.SignatureCheck
 import Tamalean.Examples.DH.ExposureLaw

@@ -4,14 +4,23 @@ import Tamalean.Examples.DH.Modulo
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
-# `dh.spthy`'s security lemmas, found by the plan search
+# `dh.spthy`'s security lemmas and `exec`, found by the search
 
-`certify` finds the refutation plans of these lemmas of `dh.spthy` and the kernel checks
-them, over `DH.baseRegistry`, on the formulas of `Properties.lean`; the result is then
+`certify` finds the refutation plans of the five security lemmas of `dh.spthy` and the kernel
+checks them, over `DH.baseRegistry`, on the formulas of `Properties.lean`; the result is then
 transferred to the upstream statements, which are the same formulas' statements against the full
 attacker of `DH.registry` (`Modulo.holds_full_of_base`: the conservativity of the verify
 equation, then the bridge to the attacker that also applies destructors).  `Lemmas.lean`
 collects all seven lemmas.
+
+The exists-trace lemma `exec` is proved by a trace that `certify` builds, with no trace written
+out: the search for a proof of the formula's negation stops at the first leaf whose trace
+satisfies the formula (`Search.witnessData`).  It runs over `DH.baseRegistry`, whose sources
+it has (`GroundBase`, which the frontend declares), and the kernel checks the trace over
+`DH.registry` itself, so no transfer is needed: a trace of the registry's attacker is one of the
+full attacker's (the inclusion).  The trace has 23 steps: the honest run, with each message
+relayed by the attacker's `irecv`, `coerce` and `isend`.  It needs fuel 29: at the default fuel
+the first branch runs out before it solves the chain to Alice's share.
 
 The `…_base` theorems are intermediate statements, against the attacker of the base model, which
 is where the search and the checker work, and over the base model's equations; a lemma of
@@ -103,5 +112,28 @@ equations. -/
 theorem forward_secrecy : Properties.forwardSecrecy :=
   Modulo.holds_full_of_base (by decide) (by decide)
     ((ModuloTheory.holds_iff DH.baseRegistry _).mp forwardSecrecy_base)
+
+/-- **`lemma exec`** of `dh.spthy`, against the full attacker and modulo all of its equations:
+some trace of the protocol has both roles commit on one key.  By a trace that `certify` builds
+and the kernel checks. -/
+theorem exec : Properties.exec := by
+  certify 52
+
+/-- `exec`, unfolded: a valid trace of the full attacker modulo `dhE` in which the class of
+`Commit("R", "I", <a, <b, k>>)` occurs at `i` and that of `Commit("I", "R", <a, <b, k>>)`
+at `j`. -/
+theorem exec_unfolded :
+    existsTraceE DH.registry.withDestructorConstructions.rules Modulo.dhE fun dt =>
+      ∃ (a b k : DH.protocolSig.GTerm) (i j : Nat),
+        dt.actionAtIdx Modulo.dhE
+          (Quotient.mk (actionSetoid (Sig := DH.protocolSig) Modulo.dhE)
+            (.ProtoAction .Commit
+              [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]])) i ∧
+        dt.actionAtIdx Modulo.dhE
+          (Quotient.mk (actionSetoid (Sig := DH.protocolSig) Modulo.dhE)
+            (.ProtoAction .Commit
+              [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
+  obtain ⟨dt, htr, hfu, a, -, b, -, k, -, i, j, hi, hj⟩ := exec
+  exact ⟨dt, htr, hfu, a, b, k, i, j, hi, hj⟩
 
 end Tamalean.Examples.DH.Certified
