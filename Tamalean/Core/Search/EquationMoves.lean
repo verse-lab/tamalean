@@ -209,7 +209,8 @@ definitions**: the definitions of such a leaf write names only (`ctxDefs_namesOn
 neither side resolves to a compound term written as one concrete term. -/
 theorem resolvedIn_namesOnly {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (hn : NamesOnly ctx)
     {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx) :
-    (resolvedIn registry ctx p).namesOnly = true ∧ (resolvedIn registry ctx q).namesOnly = true := by
+    (resolvedIn registry ctx p).namesOnly = true ∧
+      (resolvedIn registry ctx q).namesOnly = true := by
   have h := hn.expand _ hp
   simp only [Constraint.namesOnly_eqTerm, Bool.and_eq_true] at h
   exact ⟨hn.expand.resolveN registry.theory _ h.1, hn.expand.resolveN registry.theory _ h.2⟩

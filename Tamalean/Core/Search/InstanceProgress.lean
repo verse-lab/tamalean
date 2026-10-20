@@ -10,8 +10,9 @@ reports a premise, a fresh name taken, a conclusion or a fact in a state of the 
 instance of a step of its slot's class has it after the leaf's definitions.  Such a constraint
 is one of the leaf itself, not of a node's record (`SolvedForm.mem_of_notOfStep`).  This module
 shows that the check reports no constraint that is a fact of a node at its slot (`OfNodeAt`), at
-a leaf that writes names only as concrete terms (`NamesOnly`), as every leaf the search reaches
-does (`Search.Reached.namesOnly`) (`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`).  By the invariant of reached contexts,
+a leaf that writes names only as concrete terms (`NamesOnly`)
+(`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`), as every leaf the search reaches does
+(`Search.Reached.namesOnly`).  By the invariant of reached contexts,
 every premise and every fresh name taken that a leaf records loosely is such a fact
 (`Search.ConsumptionsTied`).  So the check reports at most a fact in a state or a conclusion
 that no node at its slot has, and a fact in a state only at a slot in the class of a node's slot
