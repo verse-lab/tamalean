@@ -33,7 +33,7 @@ checker does not decompose, or is a metavariable's whose resolved equation the l
   already, its occurring in the other side below argument-wise heads only does
   (`occursClash`, `leafCloses_of_occursPair`).
 
-A context's expansion has its definitions (`ctxDefs_expand`).
+A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -42,37 +42,6 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open AttackerMoves FormulaMoves
 
 variable {Sig : GProtocolSignature}
-
-/-! ## The definitions of a context's expansion -/
-
-/-- The expansion of a context has its equations, in its order. -/
-theorem ctxEqPairs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
-    ctxEqPairs T ctx.expand = ctxEqPairs T ctx := by
-  rcases Ctx.expand_eq_flatMap_or ctx with he | he
-  swap
-  · rw [he]
-  rw [he]
-  unfold ctxEqPairs
-  rw [List.flatMap_assoc]
-  congr 1
-  funext c
-  cases c
-  case node s n =>
-    refine List.flatMap_eq_nil_iff.mpr fun d hd => ?_
-    simp only [Constraint.expandOne, Node.record, List.mem_cons, List.mem_append, List.mem_map,
-      List.mem_flatMap] at hd
-    rcases hd with rfl | ⟨F, -, hF⟩ | ⟨_, -, rfl⟩
-    · rfl
-    · unfold Node.recordPremise at hF
-      split at hF <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at hF <;>
-        rcases hF with rfl | rfl <;> rfl
-    · rfl
-  all_goals simp [Constraint.expandOne, Constraint.ltIdx]
-
-/-- The definitions of a context are its expansion's. -/
-theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
-    ctxDefs T ctx.expand = ctxDefs T ctx := by
-  simp only [ctxDefs, ctxEqPairs_expand]
 
 /-- **Resolving an application resolves its arguments.** -/
 theorem resolveN_func_map (defs : List (TermMetaId × Sig.GTermPattern))
