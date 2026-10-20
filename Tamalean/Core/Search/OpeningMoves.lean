@@ -482,9 +482,17 @@ theorem nrw_of_mem_backstopMoves {registry : GRuleRegistry Sig}
     · split at h
       · split at h
         · split at h
-          · refine key _ (fun _ hr => ?_) h
-            obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
-            rfl
+          · split at h
+            · refine key _ (fun _ hr => ?_) h
+              rcases AttackerMoves.mem_explainMoves hr with
+                ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
+              · rfl
+              · exact nrw_premiseMove
+              · rfl
+              · rfl
+            · refine key _ (fun _ hr => ?_) h
+              obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
+              rfl
           · refine key _ (fun _ hr => ?_) h
             rcases AttackerMoves.mem_supplyMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
             · rfl

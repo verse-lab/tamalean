@@ -823,12 +823,34 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_act
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_actionMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_explainMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplainedKD
+#print axioms AttackerMoves.acceptedMoves_ne_nil_of_explainMoves
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplainedKD' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_unexplainedKD
+
+/--
+info: 'Tamalean.Core.Refutation.Search.kdPlaced_of_leafFailure' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms kdPlaced_of_leafFailure
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.certificate_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms SearchReachable.certificate_eq
 
 /--
 info: 'Tamalean.Core.Refutation.Search.sourcesAddSlots_of_scope' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -843,12 +865,12 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.chasedLast_of_stepConcluded
 #print axioms AttackerMoves.chasedLast_of_stepConcluded
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms AttackerMoves.acceptedMoves_ne_nil_of_unexplained
+#print axioms acceptedMoves_ne_nil_of_unexplained
 
 /--
 info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1374,7 +1396,7 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (6, 6) -/
+/-- info: (4, 4) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 
