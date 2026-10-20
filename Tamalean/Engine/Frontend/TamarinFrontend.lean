@@ -1369,9 +1369,11 @@ sources' certificates from the same theorem: an instance of `CertifiedSources`, 
 `ExactSources`, proved by `derivedDefaultSourcesStructural_exact` (the derivation each of
 their cases records runs), and an instance of `StepRecordingSources`, proved by
 `derivedDefaultSourcesStructural_recordsSteps` (each case records the attacker steps of its
-derivation in the context), and an instance of `DestructorFreeSources`, proved by
+derivation in the context), an instance of `DestructorFreeSources`, proved by
 `derivedDefaultSourcesStructural_destructorFree` (a case for a fact and a context without
-destructors applies none).  Otherwise it registers which
+destructors applies none), and an instance of `PrimeFreeSources`, proved by
+`derivedDefaultSourcesStructural_primeFree` (a case for a fact and a context whose names have no
+prime has none).  Otherwise it registers which
 checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
 does a `local instance` in a file that wants other sources.  The sources are proof aids: the
@@ -1408,6 +1410,9 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
         s!"rfl {checked}")
     emitCmd (s!"instance : Tamalean.Core.DestructorFreeSources ({build} {checked}) :=\n" ++
       s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_destructorFree {args} " ++
+        s!"rfl {checked}")
+    emitCmd (s!"instance : Tamalean.Core.PrimeFreeSources ({build} {checked}) :=\n" ++
+      s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree {args} " ++
         s!"rfl {checked}")
   else
     let failed : List String ← do

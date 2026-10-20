@@ -189,8 +189,9 @@ theorem SubstUnprimed.shadowT {σ : TermMetaId → Sig.GTermPattern}
   · exact hσ y
 
 theorem NNFFormula.unprimed_subst :
-    ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern} (ρ : TimeMetaId → TimeMetaId),
-      SubstUnprimed σ → φ.unprimed = true → (φ.subst σ ρ).unprimed = true
+    ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern}
+      (ρ : TimeMetaId → TimeMetaId), SubstUnprimed σ → φ.unprimed = true →
+        (φ.subst σ ρ).unprimed = true
   | .tt, _, _, _, _ => rfl
   | .ff, _, _, _, _ => rfl
   | .atom _ a, _, ρ, hσ, h => FormulaAtom.unprimed_subst hσ ρ a h
@@ -417,14 +418,16 @@ theorem Node.σ_unprimedB {n : Node Sig} (h : n.inst.all GTermPattern.unprimed =
   | some p => exact (List.all_eq_true.mp h) p (List.mem_of_getElem? hm)
 
 theorem Node.unprimed_iff {n : Node Sig} :
-    n.unprimed = true ↔ ruleUnprimed n.rule = true ∧ n.inst.all GTermPattern.unprimed = true := by
+    n.unprimed = true ↔
+      ruleUnprimed n.rule = true ∧ n.inst.all GTermPattern.unprimed = true := by
   simp only [Node.unprimed, Bool.and_eq_true]
 
 theorem Node.premise_unprimed {n : Node Sig} (h : n.unprimed = true) {F : GFactPattern Sig}
     (hF : F ∈ n.premises) : F.unprimed = true := by
   obtain ⟨hr, hi⟩ := Node.unprimed_iff.mp h
   obtain ⟨F₀, hF₀, rfl⟩ := List.mem_map.mp hF
-  exact GFactPattern.unprimed_subst (Node.σ_unprimedB hi) F₀ ((ruleUnprimed_iff.mp hr).1 F₀ hF₀)
+  exact GFactPattern.unprimed_subst (Node.σ_unprimedB hi) F₀
+    ((ruleUnprimed_iff.mp hr).1 F₀ hF₀)
 
 theorem Node.action_unprimed {n : Node Sig} (h : n.unprimed = true) {A : GActionPattern Sig}
     (hA : A ∈ n.actions) : A.unprimed = true := by
