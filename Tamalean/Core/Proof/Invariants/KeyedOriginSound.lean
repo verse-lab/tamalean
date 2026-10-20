@@ -549,12 +549,12 @@ include hk hπ henv hnext hq in
 /-- **The honest case is realized** where the attacker received the keyed term before the query:
 its output was in a state before, and its recorded conclusion, `KD(sym(m, k))`, was concluded by
 a step before. -/
-theorem sentCase_realize (d : DerivationShape)
+theorem sentCase_realize
     (h : ReachableFactBefore registry dt (iv querySlot) (GFact.Out (.func V.sym
           [registry.theory.normTerm (m.eval tv), registry.theory.normTerm (k.eval tv)])) ∧
       ConcludedBefore dt (iv querySlot) (GFact.KD (.func V.sym
           [registry.theory.normTerm (m.eval tv), registry.theory.normTerm (k.eval tv)]))) :
-    CtxRealized registry dt ((sentCase V.sym m k d).materialize querySlot next.slot ctx) := by
+    CtxRealized registry dt ((sentCase V.sym m k).materialize querySlot next.slot ctx) := by
   refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl ?_
   · intro F hF
     simp only [sentCase, List.mem_singleton] at hF
@@ -569,24 +569,7 @@ theorem sentCase_realize (d : DerivationShape)
     exact h.2
 
 include hπ henv hnext hq in
-/-- **The construction case of `KD` is realized** where `KU(m)` and `KU(k)` were in states before
-the query. -/
-theorem builtCaseKD_realize
-    (h : ReachableFactBefore registry dt (iv querySlot)
-        (GFact.KU (registry.theory.normTerm (m.eval tv))) ∧
-      ReachableFactBefore registry dt (iv querySlot)
-        (GFact.KU (registry.theory.normTerm (k.eval tv)))) :
-    CtxRealized registry dt ((builtCaseKD m k).materialize querySlot next.slot ctx) := by
-  refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
-    (fun _ h => by cases h) (fun _ h => by cases h)
-  intro F hF
-  simp only [builtCaseKD, List.mem_cons, List.not_mem_nil, or_false] at hF
-  rcases hF with rfl | rfl
-  · rw [evalT_KU]; exact h.1
-  · rw [evalT_KU]; exact h.2
-
-include hπ henv hnext hq in
-/-- **The construction case of `KU` is realized** where `KU(m)` and `KU(k)` were in states before
+/-- **The construction case is realized** where `KU(m)` and `KU(k)` were in states before
 the query and a step before it fired `sym`'s construction rule at `m` and `k`: that step is the
 node the case records (`BuiltBefore`). -/
 theorem builtCaseKU_realize
@@ -604,7 +587,7 @@ theorem builtCaseKU_realize
   refine FactSourceCase.realized_of_reachable_sameValuation _ tv iv hπ henv hnext hq ?_ rfl
     (fun _ h => by cases h) ?_
   · intro F hF
-    simp only [builtCaseKU, builtCaseKD, List.mem_cons, List.not_mem_nil, or_false] at hF
+    simp only [builtCaseKU, List.mem_cons, List.not_mem_nil, or_false] at hF
     rcases hF with rfl | rfl
     · rw [evalT_KU]; exact h.1
     · rw [evalT_KU]; exact h.2.1
@@ -628,41 +611,20 @@ theorem refinedKU_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GT
     slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
   rw [evalT_KU, eval_keyed hk] at hF
   rcases source hk htr hfu _ _ (.inl ⟨state, hpre, hF⟩) with h | h
-  · exact ⟨_, List.mem_cons_self .., sentCase_realize hk m k tv iv hπ henv hnext hq _ h⟩
+  · exact ⟨_, List.mem_cons_self .., sentCase_realize hk m k tv iv hπ henv hnext hq h⟩
   · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
       builtCaseKU_realize m k tv iv hπ henv hnext hq h⟩
-
-/-- The certificate of `refinedKD`: the attacker received the keyed term, or built it. -/
-theorem refinedKD_sound (hk : Checked V registry thys axioms ps P) (m k : Sig.GTermPattern) :
-    (refinedKD hk m k).Sound := by
-  intro dt htr hfu next ctx cs hnext hcs querySlot hknow hreal
-  simp only [Option.some.injEq] at hcs
-  subst cs
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨state, hpre, hF⟩ := henv _ hknow
-  have hq : querySlot.val < ctxSlotCeil ctx :=
-    slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
-  rw [evalT_KD, eval_keyed hk] at hF
-  rcases source hk htr hfu _ _ (.inr ⟨state, hpre, hF⟩) with h | h
-  · exact ⟨_, List.mem_cons_self .., sentCase_realize hk m k tv iv hπ henv hnext hq _ h⟩
-  · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
-      builtCaseKD_realize m k tv iv hπ henv hnext hq ⟨h.1, h.2.1⟩⟩
 
 /-- The certificate of `originKU`. -/
 theorem originKU_sound (hk : Checked V registry thys axioms ps P) : (originKU hk).Sound :=
   fun _ => (registry.rawSources_sound _).withRefined (refinedKU_sound hk _ _)
 
-/-- The certificate of `originKD`. -/
-theorem originKD_sound (hk : Checked V registry thys axioms ps P) : (originKD hk).Sound :=
-  fun _ => (registry.rawSources_sound _).withRefined (refinedKD_sound hk _ _)
-
 /-- **The keyed-origin sources are sound.** -/
 theorem sources_sound (hk : Checked V registry thys axioms ps P) :
     ∀ r ∈ sources hk, r.Sound := by
-  simp only [sources, List.mem_cons, List.not_mem_nil, or_false]
-  rintro r (rfl | rfl)
-  · exact originKU_sound hk
-  · exact originKD_sound hk
+  simp only [sources, List.mem_singleton]
+  rintro r rfl
+  exact originKU_sound hk
 
 end Origin
 

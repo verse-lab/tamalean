@@ -2412,7 +2412,13 @@ Limitations:
     pattern that reads it is solved (§1.2), and the 23-step witness of
     `dh.spthy`'s `exec` (`Examples/DH/Certified.lean`): the signature source
     records how the attacker receives each signed message and lifts it to
-    `KU` (`KeyedOrigin`), so the construction replays the honest run. A goal
+    `KU` (`KeyedOrigin`), so the construction replays the honest run. The
+    signature source refines `KU` of a signature only: a construction case for
+    its `KD` could not name the output that echoes the built signature, so it
+    would record no derivation, and no plan of `dh.spthy`'s five security
+    lemmas used one. A model whose attacker takes signatures apart
+    (`getMessage(sign(m, k)) = m`) leaves a `KD` of a signature to its other
+    sources. A goal
     over every trace of a model with ground equations, such as `exec`, is
     searched for
     over the model without them (`GroundBase`, which `tamarin_theory`
