@@ -217,7 +217,8 @@ same object the kernel will check.
 `Reduction` is the reified vocabulary of *sound trace-metatheory primitives*:
 `producer`/`producerAt` (source case-split, of the frontmost occurrence of a
 fact or of the one at a named slot),
-`freshUnique` (fresh-value uniqueness), `chainUnique`/`consumerCollide`
+`freshUnique` (fresh-value uniqueness: the steps that take one name are one, and so are
+the steps of `fr` that generate it), `chainUnique`/`consumerCollide`
 (linear-lineage collision), `solvePremise`/`edgeUnique` (a premise solved by an
 edge from the step that supplies it; two edges into one premise, or out of one
 linear conclusion, made one), `solveAction` (an action solved at its slot: by the
@@ -345,10 +346,10 @@ Three distinct shallow roles, none of which is the "real" proof search:
    A substitution is dropped from the plan where the steps below it check on
    the context as it was, spelled as before it (`respell`), so a plan keeps
    only the substitutions its steps need. Before every other move
-   it identifies two steps that consume one fresh name (`freshUnique`, then
-   `nodeEq` for the equations between the two rule
-   instances), as Tamarin's simplifier enforces the uniqueness of `Fr` facts
-   (DG4, DG3) and unifies the instances of the nodes it merges, and a step
+   it identifies two steps that consume one fresh name, and two steps of `fr`
+   that generate one (`freshUnique`, then `nodeEq` for the equations between
+   the two rule instances), as Tamarin's simplifier enforces the uniqueness of
+   `Fr` facts (DG4, DG3) and unifies the instances of the nodes it merges, and a step
    that takes one fresh name twice is a closed leaf (`freshTwiceClash`);
    it merges two slots logging one `KU`, orders a `KD` before a logged `KU` of
    one message at every slot (for a `KD` that a step concludes, of every message,

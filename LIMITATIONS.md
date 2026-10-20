@@ -1230,7 +1230,9 @@ matching conclusions/actions may also create duplicate branches.
 
 `freshUnique` equates every pair of slots whose fresh premise names the same
 nonce (syntactically, or after substituting the context's definitions under a
-carrier that keeps equations), so no pair has to be selected.
+carrier that keeps equations), and every pair of slots of `fr` steps that
+generate it (after the definitions, under every carrier), so no pair has to be
+selected.
 
 These gaps do not block any of the `minimal.spthy` security lemmas: the secrecy
 and agreement tiers (including injective agreement) are proved by `certify`
@@ -2213,11 +2215,16 @@ Limitations:
   chase of its own. A branch in which one `Fr` fact is consumed at two
   different premise positions of one step is closed by a closer
   (`freshTwiceClash`), where Tamarin identifies the two Fresh instances that
-  supply them (DG4) and finds two edges out of one linear conclusion (DG3);
-  two `fr` steps of one name are not identified by a move of their own, and
-  need none here: an `fr` step comes with an edge into the premise it
-  supplies, and the consumers of one name are one step. Two steps that consume
-  one linear fact with no fresh name to identify them are not merged;
+  supply them (DG4) and finds two edges out of one linear conclusion (DG3).
+  Two `fr` steps of one name are identified too, DG4 itself: `freshUnique` on
+  the name equates the steps that generate it as well as those that take it,
+  the generated names compared after the context's definitions. Usually the
+  collision of the steps that take the name has merged them already, since an
+  `fr` step comes with an edge into the premise it supplies, or edge
+  uniqueness has; the search takes the move on the generated name last among
+  the collisions (`pendingGenerated`), where neither did, as where a lemma
+  observes the built-in `Fresh` itself. Two steps that consume one linear fact
+  with no fresh name to identify them are not merged;
 - **equations are kept, not substituted**, except by the search over an
   equational builtin (next item). The one a new node's unification
   with its goal leaves is kept too (§1.2): where a part of the rule's pattern faces a
@@ -2942,7 +2949,12 @@ constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
 eager `freshUnique`, where the search restates every consumption of it
 recorded under a metavariable the definitions rename
-(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`). An equation
+(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`);
+and so has a fresh name two `fr` steps of two classes generate, the eager
+`freshUnique` on the name, which equates the steps that generate it, under
+every carrier (`hasMove_of_freshGenerated`): the steps the check reports are
+nodes that take the name or nodes that generate it
+(`freshTwice_takesOrGenerates`). An equation
 the leaf does not satisfy has a move, the decomposition of the smallest that
 fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
 where the search has no move, the case of a decomposition adds nothing the leaf
@@ -2972,7 +2984,7 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
 | `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; `kdBeforeKu`'s `KD` in a state without its `coerce` (the checker accepts it, the search does not propose it); a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns). The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`) |
 | `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
-| `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
+| `freshTwice` | a move for a fresh name that nodes of two classes take, where the leaf records a consumption of it under a metavariable defined as a term, which the search does not restate (`UnrestatedFresh`). It goes away when the search substitutes the definitions eagerly for every model, as Tamarin does (`substSystem`; today only over Diffie–Hellman, xor and multiset union, `CriteriaData.eagerSubstitution`), which is separate work. Every other case has a move, the eager `freshUnique`: on nodes that take the name, after the restatements (`hasMove_of_freshTwice`), and on two `fr` steps that generate it, under every carrier (`hasMove_of_freshGenerated`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`). The statement about the lemma excludes that seed: a closed lemma whose seed has a negated action at a slot that nothing guards, as `All #i #j. A()@#i & not (B()@#j) ==> F`, passes the seed's checks, but the witness evaluator does not decide its negation (`LemmaScope.negationDecided`). That condition does not give that every negated action of the seed is at a slot with an observed action: the seed of `All #i. A()@#i \| B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards (both in `Test/Search/Completeness.lean`). Left is an invariant of the search's paths: every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
