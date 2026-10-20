@@ -128,7 +128,7 @@ theorem Constraint.replaceP_holds (registry : GRuleRegistry Sig) (dt : GDetailed
   | node s n => exact node_replaceP_holds registry dt (h tv) iv s n
   | edge s k u l => exact Iff.rfl
   | chain s k u l => exact Iff.rfl
-  | irreducible p₀ => exact Iff.rfl
+  | irreducible p₀ | irreducibleAC p₀ => exact Iff.rfl
 
 /-! ## The names of the case -/
 
@@ -269,7 +269,7 @@ theorem Constraint.mem_termMetas_replaceP {p q : Sig.GTermPattern}
           rw [hi] at hmx
           exact GTermPattern.mem_metas_replaceP hq t hmx
   | edge s k u l | chain s k u l => exact hm
-  | irreducible p₀ => exact hm
+  | irreducible p₀ | irreducibleAC p₀ => exact hm
 
 /-- **A constraint with `p` replaced by `q` has the slots it had.** -/
 theorem Constraint.timeMetas_replaceP (p q : Sig.GTermPattern) (c : Constraint Sig) :
@@ -278,7 +278,7 @@ theorem Constraint.timeMetas_replaceP (p q : Sig.GTermPattern) (c : Constraint S
   | formula φ => exact formula_timeMetas_replace p q φ
   | termCondition cond => cases cond <;> rfl
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | ruleAt _ _ | conclusionAt _ _
-  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => rfl
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => rfl
 
 /-! ## The reduction -/
 

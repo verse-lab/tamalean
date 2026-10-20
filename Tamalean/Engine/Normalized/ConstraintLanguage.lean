@@ -82,6 +82,18 @@ inductive Constraint (Sig : GProtocolSignature) where
   context, where the constraint is the hypothesis that the instance is its own normal form
   (`Leaf.realC`).  It holds of every pattern under the free theory. -/
   | irreducible (p : Sig.GTermPattern)
+  /-- **The normal-form condition up to the arrangement of AC factors**: the instance of `p`,
+  under the valuation with its values normalized first, has for its normal form its own
+  canonical arrangement (`GTheory.acCanon`: the factors of the theory's AC symbols flattened and
+  sorted).  It ignores the order and the bracketing of an AC symbol's factors, as Tamarin's
+  condition N1 does: Tamarin keeps AC applications flattened and sorted (`fAppAC`), and calls a
+  term normal when no rewrite rule applies to it modulo AC.  A product of two normal forms in
+  which nothing cancels meets it, though the normalizer may rearrange its factors, so it is the
+  condition the construction node of `mult` gets (`Reduction.constructionNormal`).  An
+  application under it has a normal form headed by its symbol, which the closer by heads reads
+  (`Checker.irreducibleHead`).  An irreducible pattern meets it, and over a carrier without AC
+  symbols, whose canonicalization is the identity, it says what `irreducible` says. -/
+  | irreducibleAC (p : Sig.GTermPattern)
   deriving DecidableEq
 
 namespace Constraint
@@ -127,6 +139,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .edge _ _ _ _ => []
   | .chain _ _ _ _ => []
   | .irreducible p => p.metas
+  | .irreducibleAC p => p.metas
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -138,6 +151,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .edge s _ t _ => [s, t]
   | .chain s _ t _ => [s, t]
   | .irreducible _ => []
+  | .irreducibleAC _ => []
 
 end Constraint
 
@@ -250,7 +264,7 @@ def Constraint.constructorOnly : Constraint Sig → Bool
   | .ruleAt R _ => ruleConstructorOnly R
   | .node _ n => n.constructorOnly
   | .edge .. | .chain .. => true
-  | .irreducible p => p.constructorOnly
+  | .irreducible p | .irreducibleAC p => p.constructorOnly
 
 /-- **The context applies no destructor symbol** (`Constraint.constructorOnly`).  The check the
 completeness statements ask of the context a search starts from, the lemma's seed. -/

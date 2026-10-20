@@ -76,6 +76,7 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
         | .chain s k t l =>
             s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
         | .irreducible p => s!"{pr.pat p} is irreducible"
+        | .irreducibleAC p => s!"{pr.pat p} is irreducible modulo AC"
       let slots := match c with
         | .formula φ => φ.freeTimeMetas
         | c => c.timeMetas

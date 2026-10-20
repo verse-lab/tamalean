@@ -165,6 +165,8 @@ private def collect (pr : Printer Sig) : Ctx Sig → Raw
       { r with notes := s!"(#{s.val}, {k}) ~~> (#{t.val}, {l})" :: r.notes }
     -- the normal-form condition: a note
     | .irreducible p => { r with notes := s!"irreducible {pr.pat p}" :: r.notes }
+    -- the normal-form condition up to the arrangement of AC factors: a note
+    | .irreducibleAC p => { r with notes := s!"irreducible modulo AC {pr.pat p}" :: r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }

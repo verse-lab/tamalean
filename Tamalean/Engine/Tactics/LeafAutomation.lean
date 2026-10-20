@@ -255,6 +255,10 @@ private def Builder.isArgwise (b : Builder) (f : Expr) : MetaM Bool := do
 private def Builder.normTerm (b : Builder) (t : Expr) : Expr :=
   mkApp3 (mkConst ``GTheory.normTerm) b.sig b.theory t
 
+/-- The carrier's AC canonicalization of `t` (`GTheory.acCanon`). -/
+private def Builder.acCanon (b : Builder) (t : Expr) : Expr :=
+  mkApp3 (mkConst ``GTheory.acCanon) b.sig b.theory t
+
 private def Builder.normConcrete (b : Builder) (t : Expr) : MetaM Expr := do
   if let some v := (← b.cache.concrete.get)[t]? then return v
   let v ← kernelNormalize (b.normTerm t)
@@ -453,6 +457,10 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       -- the instance of `p` under the normal forms is its own normal form
       let t ← bEval b p
       mkEq (b.normTerm t) t
+  | Constraint.irreducibleAC _ p =>
+      -- the normal form of the instance is its canonical arrangement
+      let t ← bEval b p
+      mkEq (b.normTerm t) (b.acCanon t)
   | _ => throwError "realize: expected a literal constraint{indentExpr c}"
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/

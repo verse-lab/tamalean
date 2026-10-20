@@ -28,6 +28,11 @@ What a theory has to supply beyond `NormalizerCert`:
   from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
   destructor and ground layers keep.
 
+The carrier of a rewrite theory (`GTheory.ofRTheory`) takes the AC engine at `ac` for its AC
+canonicalization (`GTheory.acCanon`), with its law (`ACCanonical`) from `acNormal` and the AC
+engine's head law: so the normal-form condition up to the arrangement of AC factors needs nothing
+more of a theory.
+
 `RTheory.ofAC A` is the degenerate instance (no rules) and `GTheory.ofRTheory` of it
 has definitionally the same `normTerm` as `GTheory.ofACSpec A`.
 

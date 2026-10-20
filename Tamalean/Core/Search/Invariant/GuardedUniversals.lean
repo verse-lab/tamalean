@@ -95,6 +95,9 @@ section
 @[simp] theorem Constraint.guardOK_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).guardOK = true := rfl
 
+@[simp] theorem Constraint.guardOK_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).guardOK = true := rfl
+
 end
 
 @[simp] theorem guardedIn_nil : GuardedIn ([] : Ctx Sig) := nofun
@@ -1012,6 +1015,7 @@ theorem substitute_guarded {x : TermMetaId} {t : Sig.GTermPattern} (hctx : Guard
             exact this
           · exact this
     | irreducible p => simp only [Constraint.substitute]; split <;> rfl
+    | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
     | _ => rfl
   unfold checkSubstituteReduction at h
   repeat' split at h

@@ -6,10 +6,12 @@ import Tamalean.Engine.Proof.Constraints.AtomDistinct
 Tamarin solves an equation modulo an equational theory in two steps: the rule instances it adds
 are variants, normal forms by its condition N1, and the equations between normal forms are solved
 modulo AC.  Here the semantics normalizes, so a pattern's instance is a normal form only when a
-branch says so: `Constraint.irreducible p`.  Two checked reductions read it, and one test of the
-search.  None of them knows a theory: what a symbol's variants are is the carrier's table
-(`GTheory.variants`, `SymbolVariants`; Diffie–Hellman's `exp` has one,
-`Tamalean.Theories.DHGroup.expVariants`).
+branch says so: `Constraint.irreducible p`, or `Constraint.irreducibleAC p` where the instance is
+a normal form only up to the arrangement of the factors of the theory's AC symbols, as Tamarin's
+N1 reads it (a product of two normal forms in which nothing cancels).  Two checked reductions read
+the first, the closer by heads reads both, and so does one test of the search.  None of them
+knows a theory: what a symbol's variants are is the carrier's table (`GTheory.variants`,
+`SymbolVariants`; Diffie–Hellman's `exp` has one, `Tamalean.Theories.DHGroup.expVariants`).
 
 * **The variants of an application** (`checkVariantsReduction`, the reduction `variants l r`).
   The equation between `l` and `r` of the context, whose side `l` resolves to `f(a₁, …, aₙ)`
@@ -42,13 +44,15 @@ search.  None of them knows a theory: what a symbol's variants are is the carrie
   closes is closed in Lean's context, where an irreducible pattern is the hypothesis that its
   instance is its own normal form (`Leaf.realC`), constructor applications with different heads
   differ, and the theory's lemma set has the rest (Diffie–Hellman's:
-  `Theories/DHGroup/Leaves.lean`).
+  `Theories/DHGroup/Leaves.lean`).  It reads a condition up to the arrangement of AC factors
+  only through the closer by heads.
 * **The reflected closer by heads** (`irreducibleHead`).  The part of that test which compares
   heads and sorts: an irreducible application of `f` equated with an argument-wise application
   of another symbol, a name the context sorts, a concrete atom or argument-wise application, or
-  another irreducible application of another symbol.  It normalizes no term, so the kernel
-  evaluates it cheaply (`NamedCloser.irreducibleHead`), and a leaf it closes needs no proof in
-  Lean's context.
+  another irreducible application of another symbol.  An application irreducible up to the
+  arrangement of AC factors counts as one of its symbol too: its normal form is its canonical
+  arrangement, which keeps the head.  It normalizes no term, so the kernel evaluates it cheaply
+  (`NamedCloser.irreducibleHead`), and a leaf it closes needs no proof in Lean's context.
 
 The proofs about the two reductions and the closer are in `IrreducibleSound.lean`.
 -/
@@ -67,6 +71,22 @@ def irreducibles (ctx : Ctx Sig) : List Sig.GTermPattern :=
     | .irreducible p => some p
     | _ => none
 
+/-- The patterns the context says are irreducible up to the arrangement of AC factors
+(`Constraint.irreducibleAC`). -/
+def acIrreducibles (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .irreducibleAC p => some p
+    | _ => none
+
+/-- **The patterns whose normal forms keep their head**: those the context says are irreducible,
+strictly or up to the arrangement of AC factors.  The normal form of an application among them is
+an application of its symbol: its own instance, or its canonical arrangement
+(`GTheory.acCanon`, which keeps the head of an application). -/
+def headedPatterns (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.filterMap fun c => match c with
+    | .irreducible p | .irreducibleAC p => some p
+    | _ => none
+
 /-- The head symbol of a pattern, if it is an application. -/
 def patHead : Sig.GTermPattern → Option Sig.FunSym
   | .func f _ => some f
@@ -82,73 +102,15 @@ def variantsOf (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) :
     Option (SymbolVariants Sig.toGTermSignature) :=
   T.variants.find? fun V => decide (V.sym = f) && V.arity == n
 
-/-! ## The search's test -/
-
-/-- A variant of `f` that keeps the application: its result is `f` of its own argument patterns,
-and a normal form of the variant. -/
-def keepsApplication (f : Sig.FunSym) (c : Variant Sig.toGTermSignature) : Bool :=
-  decide (c.result = .func f c.args) && c.normal.contains c.result
-
-/-- **The arguments are those of a variant that rewrites the application**: the argument
-patterns of a variant of `f` that does not keep the application (`keepsApplication`) match
-`args` as they stand, and where such a pattern is a normal-form pattern of the variant, the
-argument is one of the irreducible patterns `irrs`. -/
-def rewritingVariant (T : GTheory Sig) (irrs : List Sig.GTermPattern) (f : Sig.FunSym)
-    (args : List Sig.GTermPattern) : Bool :=
-  match variantsOf T f args.length with
-  | none => false
-  | some V => V.cases.any fun c =>
-      !keepsApplication f c && (matchTermPatList c.args args []).isSome
-        && (c.args.zip args).all fun pa => !c.normal.contains pa.1 || irrs.contains pa.2
-
-/-- **The irreducibility test of the search**, a disjunct of its leaf closer (`checkCloserT`).
-With the context's definitions substituted (`ctxDefs`), and patterns compared as they stand:
-
-* an irreducible application is what a sort condition of the context says is a fresh or a public
-  name;
-* an irreducible application of `f` is a side of an equation of the context whose other side
-  never normalizes to an application of `f`: its shape rules that out, given the metavariables
-  the context pins to atoms (`mayBeHeaded`), or it is an irreducible application of another
-  symbol, or a closed term whose normal form is none;
-* the arguments of an irreducible application are those of a variant that rewrites it
-  (`rewritingVariant`).
-
-Untrusted: the kernel does not evaluate it.  A leaf it closes is closed in Lean's context, so a
-theory that records a table of variants gives its lemma set what refutes the last shape. -/
-def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  let irrs := irreducibles ctx
-  !irrs.isEmpty &&
-    let T := registry.theory
-    let defs := ctxDefs T ctx
-    let n := defs.length + 1
-    let res := resolveN defs n
-    let atoms := closeUnderDefs defs n (atomMetas ctx)
-    let rirrs := irrs.map res
-    -- the normal form of `t`'s value is never an application of `f`
-    let never : Sig.FunSym → Sig.GTermPattern → Bool := fun f t =>
-      !mayBeHeaded T atoms f t
-        || rirrs.any (fun q => match q with
-            | .func g _ => !decide (g = f) && decide (t = q)
-            | _ => false)
-        || (t.metas.isEmpty
-            && !decide (headOf (T.normTerm (t.eval fun _ => .const "")) = some f))
-    rirrs.any fun p => match p with
-      | .func f args =>
-          (sortConds ctx).any (fun c => decide (res (condPattern c) = p))
-            || (ctxEqPairs T ctx).any (fun e =>
-                (decide (res e.1 = p) && never f (res e.2))
-                  || (decide (res e.2 = p) && never f (res e.1)))
-            || rewritingVariant T rirrs f args
-      | _ => false
-
 /-! ## The reflected closer by heads -/
 
 /-- **The irreducible applications of a context, after its definitions**: for each pattern the
-context says is irreducible and that is an application, its symbol, and the pattern with the
-definitions `res` substituted, which keeps that symbol at its root. -/
+context says is irreducible, strictly or up to the arrangement of AC factors (`headedPatterns`),
+and that is an application, its symbol, and the pattern with the definitions `res` substituted,
+which keeps that symbol at its root. -/
 def irreducibleHeads (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig) :
     List (Sig.FunSym × Sig.GTermPattern) :=
-  (irreducibles ctx).filterMap fun p => match p with
+  (headedPatterns ctx).filterMap fun p => match p with
     | .func f _ => some (f, res p)
     | _ => none
 
@@ -180,8 +142,11 @@ def headedOtherThan (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPatte
   | none => false
 
 /-- **The reflected closer by heads** (`NamedCloser.irreducibleHead`).  An irreducible
-application of `f` (`Constraint.irreducible`) is its own normal form, an application of `f`.  The
-closer refutes a context, read after its definitions (`ctxDefs`), in which such an application
+application of `f` (`Constraint.irreducible`) is its own normal form, an application of `f`; one
+irreducible up to the arrangement of AC factors (`Constraint.irreducibleAC`) has its canonical
+arrangement for its normal form, an application of `f` too (`GTheory.acCanon` keeps the head).
+The closer refutes a context, read after its definitions (`ctxDefs`), in which such an
+application
 
 * is what a sort condition says is a fresh or a public name; or
 * is a side of an equation (`ctxEqPairs`) whose other side's normal forms are no application of
@@ -192,7 +157,7 @@ closer refutes a context, read after its definitions (`ctxDefs`), in which such 
 It decides by heads and sorts, and normalizes no term: the part of the search's test
 `irreducibleClash` that compares heads, which the kernel evaluates (`irreducibleHead_sound`). -/
 def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  if (irreducibles ctx).isEmpty then false else
+  if (headedPatterns ctx).isEmpty then false else
   let T := registry.theory
   let defs := ctxDefs T ctx
   let res := resolveN defs (defs.length + 1)
@@ -203,6 +168,70 @@ def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
       (ctxEqPairs T ctx).any fun e =>
         (decide (res e.1 = fp.2) && headedOtherThan T irrs sorted fp.1 (res e.2)) ||
           (decide (res e.2 = fp.2) && headedOtherThan T irrs sorted fp.1 (res e.1))
+
+/-! ## The search's test -/
+
+/-- A variant of `f` that keeps the application: its result is `f` of its own argument patterns,
+and a normal form of the variant. -/
+def keepsApplication (f : Sig.FunSym) (c : Variant Sig.toGTermSignature) : Bool :=
+  decide (c.result = .func f c.args) && c.normal.contains c.result
+
+/-- **The arguments are those of a variant that rewrites the application**: the argument
+patterns of a variant of `f` that does not keep the application (`keepsApplication`) match
+`args` as they stand, and where such a pattern is a normal-form pattern of the variant, the
+argument is one of the irreducible patterns `irrs`. -/
+def rewritingVariant (T : GTheory Sig) (irrs : List Sig.GTermPattern) (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Bool :=
+  match variantsOf T f args.length with
+  | none => false
+  | some V => V.cases.any fun c =>
+      !keepsApplication f c && (matchTermPatList c.args args []).isSome
+        && (c.args.zip args).all fun pa => !c.normal.contains pa.1 || irrs.contains pa.2
+
+/-- **The irreducibility test of the search**, a disjunct of its leaf closer (`checkCloserT`).
+With the context's definitions substituted (`ctxDefs`), and patterns compared as they stand:
+
+* an irreducible application is what a sort condition of the context says is a fresh or a public
+  name;
+* an irreducible application of `f` is a side of an equation of the context whose other side
+  never normalizes to an application of `f`: its shape rules that out, given the metavariables
+  the context pins to atoms (`mayBeHeaded`), or it is an irreducible application of another
+  symbol, or a closed term whose normal form is none;
+* the arguments of an irreducible application are those of a variant that rewrites it
+  (`rewritingVariant`);
+* where the context says an application is irreducible up to the arrangement of AC factors
+  (`Constraint.irreducibleAC`), the closer by heads refutes it (`irreducibleHead`): that
+  condition is read by heads only, by the closer the kernel evaluates.
+
+Untrusted: the kernel does not evaluate it.  A leaf it closes is closed in Lean's context, so a
+theory that records a table of variants gives its lemma set what refutes the last shape; one the
+closer by heads closes is closed by that closer (`Search.leafHint`). -/
+def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
+  let irrs := irreducibles ctx
+  !irrs.isEmpty &&
+    let T := registry.theory
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    let res := resolveN defs n
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
+    let rirrs := irrs.map res
+    -- the normal form of `t`'s value is never an application of `f`
+    let never : Sig.FunSym → Sig.GTermPattern → Bool := fun f t =>
+      !mayBeHeaded T atoms f t
+        || rirrs.any (fun q => match q with
+            | .func g _ => !decide (g = f) && decide (t = q)
+            | _ => false)
+        || (t.metas.isEmpty
+            && !decide (headOf (T.normTerm (t.eval fun _ => .const "")) = some f))
+    rirrs.any fun p => match p with
+      | .func f args =>
+          (sortConds ctx).any (fun c => decide (res (condPattern c) = p))
+            || (ctxEqPairs T ctx).any (fun e =>
+                (decide (res e.1 = p) && never f (res e.2))
+                  || (decide (res e.2 = p) && never f (res e.1)))
+            || rewritingVariant T rirrs f args
+      | _ => false
 
 /-! ## Decomposition -/
 

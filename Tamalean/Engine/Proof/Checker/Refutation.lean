@@ -362,13 +362,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- **A construction node in normal form**: the context records at `s` a node of the
   construction rule `ku_g` of a symbol `g` whose constructions are their own normal forms on the
   traces a model's criteria keep (`ReductionEvidence.constructionNormal`: under normal
-  deduction, `exp` and `inv`).  One case, which adds `irreducible (g(a₁, …, aₙ))` for the node's
-  argument patterns.  Tamarin instantiates a construction rule in normal form only (its
-  normal-form condition N1); here the criteria keep the traces whose constructions at those
-  symbols are normal applications (`NormalApplication`).  Accepted over a carrier with a table of
-  variants, whose closers read the condition (`Checker.irreducibleHead`), and where the node's
-  argument patterns have normal-form instances under normal values (`evalNormal`).  Sound only
-  on non-redundant traces (`Checker.checkConstructionNormalReduction`). -/
+  deduction, `exp` and `inv`), or their own normal forms up to the arrangement of AC factors
+  (`ReductionEvidence.constructionNormalAC`: under normal deduction, `mult`, whose normal form
+  sorts the factors of the product).  One case, which adds `irreducible (g(a₁, …, aₙ))` for the
+  node's argument patterns, or `irreducibleAC (g(a₁, …, aₙ))` at a symbol of the second kind.
+  Tamarin instantiates a construction rule in normal form only, modulo AC (its normal-form
+  condition N1); here the criteria keep the traces whose constructions at those symbols are
+  normal applications (`NormalApplication`).  Accepted over a carrier with a table of variants,
+  whose closers read the condition (`Checker.irreducibleHead`), and where the node's argument
+  patterns have normal-form instances under normal values (`evalNormal`).  Sound only on
+  non-redundant traces (`Checker.checkConstructionNormalReduction`). -/
   | constructionNormal (s : TimeMetaId)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose

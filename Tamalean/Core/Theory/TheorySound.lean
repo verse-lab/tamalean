@@ -104,6 +104,8 @@ def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
     (AC.acNorm_isNormalizingFor A) A.equations_freshFree
   atomsFixed := ⟨fun n => by simp [AC.acNorm], fun c => by simp [AC.acNorm]⟩
   subtermNormal := AC.acNorm_subtermNormal A
+  acCanon := AC.acNorm A
+  acCanon_law := ⟨AC.acNorm_head A, AC.acNorm_idempotent A⟩
 
 /-- Outside the declared AC symbols, the AC carrier normalizes argumentwise. -/
 theorem ofACSpec_normFunc_argwise (A : AC.ACSpec Sig.toGTermSignature) {f : Sig.FunSym}

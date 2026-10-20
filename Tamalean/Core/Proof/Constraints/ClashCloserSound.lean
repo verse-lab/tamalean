@@ -25,7 +25,7 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
   cases c with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
       | conclusionAt _ _ | node _ _
-      | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp [clashEqConstraint] at hchk
   | formula phi =>
       cases phi with

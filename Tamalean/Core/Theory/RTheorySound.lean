@@ -102,6 +102,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
   subtermNormal := R.subtermNormal
+  acCanon := AC.acNorm R.ac
+  acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
   alienOpaque := fun f => !R.alienHead || R.isOpaque f
   alienOpaque_sound := by
     intro f args hf g bs h hg

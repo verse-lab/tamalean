@@ -36,7 +36,8 @@ same reason no equation is set apart: one whose side is rewritten says what it s
 the instance of `p₀` under the normal forms of the valuation's values.  Replacing a subterm by
 one of equal value changes which term the condition says is a normal form, and no law of the
 carrier makes an instance of `q` a normal form where an instance of `p` is one.  It is never
-rewritten.
+rewritten, and neither is the condition up to the arrangement of AC factors (`irreducibleAC p₀`),
+whose canonical arrangement a replacement changes too.
 
 **What the step does not reach.**  A node's premise is its rule's pattern under its instance
 (`Node.premise?`), which the context stores nowhere.  The entries of the instance are rewritten,
@@ -86,8 +87,9 @@ def Node.replaceP (p q : Sig.GTermPattern) (n : Node Sig) : Node Sig :=
 
 /-- **A constraint with every occurrence of `p` replaced by `q`**, in every pattern it has: a
 fact's, a sort condition's, a chain's two terms, a node's instance, and a formula's
-(`replaceFormula`).  A normal-form condition is left as it is: it is about its pattern as
-written.  An edge, a chain by positions and a step's rule name no term. -/
+(`replaceFormula`).  A normal-form condition, strict or up to the arrangement of AC factors, is
+left as it is: it is about its pattern as written.  An edge, a chain by positions and a step's
+rule name no term. -/
 def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint Sig
   | .formula φ => .formula (replaceFormula p q φ)
   | .frPremise n s => .frPremise (n.replaceP p q) s
@@ -101,6 +103,7 @@ def Constraint.replaceP (p q : Sig.GTermPattern) : Constraint Sig → Constraint
   | .edge s k u l => .edge s k u l
   | .chain s k u l => .chain s k u l
   | .irreducible p₀ => .irreducible p₀
+  | .irreducibleAC p₀ => .irreducibleAC p₀
 
 /-- **The `normalize p q` reduction**: every metavariable of `q` is one of `p`, and `p` and `q`
 are equal modulo the theory (`openEq`).  One case: the context with every occurrence of `p`

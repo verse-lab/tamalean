@@ -79,12 +79,16 @@ variable {Sig : GProtocolSignature}
 @[simp] theorem Constraint.isRuleAt_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isRuleAt = false := rfl
 
+@[simp] theorem Constraint.isRuleAt_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isRuleAt = false := rfl
+
 /-- Substituting a definition keeps a step's rule, and makes no other constraint one. -/
 theorem Constraint.substitute_eq_ruleAt {T : GTheory Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {c : Constraint Sig} {R : GLawfulProtocolRule Sig} {s : TimeMetaId}
     (h : c.substitute T x t = .ruleAt R s) : c = .ruleAt R s := by
   cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
   · exact h ▸ rfl
+  · split at h <;> cases h
   · split at h <;> cases h
 
 /-- Rewriting a term keeps a step's rule, and makes no other constraint one. -/
@@ -806,8 +810,8 @@ theorem checkReductionFromR_rulesKept (registry : GRuleRegistry Sig) [RegistryEv
   | kdUnique t i j => exact RulesKept.of_adds (kdUnique_adds registry h)
   | kdBeforeKu t i j => exact RulesKept.of_adds (kdBeforeKu_adds registry h)
   | constructionNormal s =>
-      obtain ⟨-, p, rfl⟩ := checkConstructionNormalReduction_eq_some h
-      exact RulesKept.of_adds (AddsNoRule.case (by simp))
+      obtain ⟨-, p, rfl | rfl⟩ := checkConstructionNormalReduction_eq_some h
+      all_goals exact RulesKept.of_adds (AddsNoRule.case (by simp))
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

@@ -160,6 +160,27 @@ theorem irreducible_subst (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermMe
   unfold Irreducible
   rw [hsub]
 
+/-- The condition up to the arrangement of AC factors reads the same instance as `irreducible`,
+so it is kept by the same substitution (`irreducible_subst`). -/
+theorem irreducibleAC_subst (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermMetaId}
+    {t : Sig.GTermPattern} (h : T.normTerm (t.eval tv) = T.normTerm (tv x))
+    (hn : evalNormal T t = true) (p : Sig.GTermPattern) :
+    IrreducibleAC T (p.subst (substAt x t)) tv ↔ IrreducibleAC T p tv := by
+  have ht : t.eval (normVal T tv) = normVal T tv x := by
+    rw [← evalNormal_sound T (fun y => T.normTerm_idempotent (tv y)) t hn, normTerm_eval_normVal]
+    exact h
+  have hsub : (p.subst (substAt x t)).eval (fun y => T.normTerm (tv y)) =
+      p.eval (fun y => T.normTerm (tv y)) := by
+    rw [GTermPattern.eval_subst]
+    refine GTermPattern.eval_congr p fun y _ => ?_
+    unfold substAt
+    by_cases hy : y = x
+    · rw [ite_eq_left hy, hy]
+      exact ht
+    · rw [ite_eq_right hy, GTermPattern.eval_metaVar]
+  unfold IrreducibleAC
+  rw [hsub]
+
 /-! ## A constraint, and the reduction -/
 
 /-- **A constraint with `?x` replaced by `t` holds exactly when it does**, under a valuation that
@@ -194,6 +215,12 @@ theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetail
       split
       · rename_i hn
         exact irreducible_subst registry.theory h hn p
+      · exact Iff.rfl
+  | irreducibleAC p =>
+      simp only [Constraint.substitute]
+      split
+      · rename_i hn
+        exact irreducibleAC_subst registry.theory h hn p
       · exact Iff.rfl
 
 /-- The defining equation, in either orientation, is left as it is. -/
@@ -451,7 +478,7 @@ theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
           refine (key (GTermPattern.mem_metas_subst_of _ q (by simpa using hmp))).imp_left
             fun hq => ⟨p, hp, by simpa [h] using hq⟩
   | edge s k u l | chain s k u l => simp [Constraint.substitute, Constraint.termMetas] at hm
-  | irreducible p =>
+  | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute] at hm
       split at hm
       · simp only [Constraint.termMetas] at hm ⊢
@@ -469,7 +496,7 @@ theorem Constraint.mem_timeMetas_substitute (T : GTheory Sig) {x : TermMetaId}
       · exact hy
       · obtain ⟨z, hz, rfl | rfl⟩ := formula_mem_timeMetas_subst φ _ id hy <;> exact hz
       · exact hy
-  | irreducible p =>
+  | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute] at hy
       split at hy <;> exact hy
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _

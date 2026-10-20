@@ -3,11 +3,12 @@ import Tamalean.Core.Search.Invariant.NoDestructor
 /-!
 # No context the checker reaches has a normal-form condition, without a table of variants
 
-A normal-form condition (`Constraint.irreducible`) is added only by the variant splits
-(`variants`, `defVariants`, `sortVariants`), and only for a symbol the carrier has a table of
-variants for.  So over a carrier without one, no context the checker reaches from a seed without
-such a condition has one (`Reached.noNormalForm`), where the source table's leaves have none
-(`TableNoNormalForm`).
+A normal-form condition (`Constraint.irreducible`, or `Constraint.irreducibleAC` up to the
+arrangement of AC factors) is added only by the variant splits (`variants`, `defVariants`,
+`sortVariants`), for a symbol the carrier has a table of variants for, and by the marking of a
+construction node (`constructionNormal`), which only a carrier with such a table admits.  So over
+a carrier without one, no context the checker reaches from a seed without such a condition has
+one (`Reached.noNormalForm`), where the source table's leaves have none (`TableNoNormalForm`).
 
 The proof has the shape of the one for the steps a context records loosely (`NoRule.lean`): one
 syntactic lemma per checker.  A case puts constraints in front of the context none of which is a
@@ -20,9 +21,10 @@ namespace Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- The constraint is a normal-form condition (`irreducible`). -/
+/-- The constraint is a normal-form condition (`irreducible`, or `irreducibleAC` up to the
+arrangement of AC factors). -/
 def Constraint.isIrreducible : Constraint Sig → Bool
-  | .irreducible _ => true
+  | .irreducible _ | .irreducibleAC _ => true
   | _ => false
 
 @[simp] theorem Constraint.isIrreducible_formula (φ : NNFFormula Sig) :
@@ -81,6 +83,9 @@ def Constraint.isIrreducible : Constraint Sig → Bool
 @[simp] theorem Constraint.isIrreducible_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isIrreducible = true := rfl
 
+@[simp] theorem Constraint.isIrreducible_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isIrreducible = true := rfl
+
 /-- Substituting a definition keeps a normal-form condition one, and makes no other constraint
 one. -/
 @[simp] theorem Constraint.isIrreducible_substitute (T : GTheory Sig) (x : TermMetaId)
@@ -88,6 +93,7 @@ one. -/
     (c.substitute T x t).isIrreducible = c.isIrreducible := by
   cases c with
   | irreducible p => simp only [Constraint.substitute]; split <;> rfl
+  | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
   | _ => rfl
 
 /-- Rewriting a term keeps a normal-form condition one, and makes no other constraint one. -/
@@ -113,17 +119,18 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Contexts without a normal-form condition -/
 
-/-- **No normal-form condition** (`Constraint.irreducible`): only the variants of a symbol with a
-table of variants add one. -/
-def NoNormalFormCondition (ctx : Ctx Sig) : Prop := ∀ p, Constraint.irreducible p ∉ ctx
+/-- **No normal-form condition** (`Constraint.irreducible`, `Constraint.irreducibleAC`): only
+the variants of a symbol with a table of variants add one, and the marking of a construction
+node, which a carrier with such a table admits. -/
+def NoNormalFormCondition (ctx : Ctx Sig) : Prop :=
+  ∀ p, Constraint.irreducible p ∉ ctx ∧ Constraint.irreducibleAC p ∉ ctx
 
 /-- **No constraint of `X` is a normal-form condition.** -/
 def NoIrreducible (X : Ctx Sig) : Prop := ∀ c ∈ X, c.isIrreducible = false
 
 theorem NoIrreducible.noNormalFormCondition {X : Ctx Sig} (h : NoIrreducible X) :
-    NoNormalFormCondition X := fun p hp => by
-  have := h _ hp
-  simp at this
+    NoNormalFormCondition X := fun _ =>
+  ⟨fun hp => by have := h _ hp; simp at this, fun hp => by have := h _ hp; simp at this⟩
 
 /-- The scope's test on a seed, that it has no constraint but formulas (`Ctx.formulasOnlyB`),
 gives `NoIrreducible`. -/

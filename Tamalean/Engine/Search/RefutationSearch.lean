@@ -3173,7 +3173,7 @@ def formulaAnyMeta (p : TermMetaId → Bool) : NNFFormula Sig → Bool
 def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
   | .formula φ => formulaAnyMeta p φ
   | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a)
-  | .irreducible a => patAnyMeta p a
+  | .irreducible a | .irreducibleAC a => patAnyMeta p a
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ =>
       match F with
       | .In a | .Out a | .Fr a | .KD a | .KU a => patAnyMeta p a
@@ -3291,13 +3291,14 @@ def formulaPatterns : NNFFormula Sig → List Sig.GTermPattern
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => formulaPatterns b
 
 /-- **The patterns a constraint records, which a rewriting reaches** (`Constraint.replaceP`): all
-but that of a normal-form condition, which is left as it is written. -/
+but that of a normal-form condition, strict or up to the arrangement of AC factors, which is left
+as it is written. -/
 def constraintPatterns : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaPatterns φ
   | .frPremise a _ | .termCondition (.isFresh a) | .termCondition (.isConst a) => [a]
   | .factInState F _ | .premiseAt F _ | .conclusionAt F _ => factPatterns F
   | .node _ n => n.inst
-  | .irreducible _ | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => []
+  | .irreducible _ | .irreducibleAC _ | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => []
 
 mutual
 /-- **The subterms of a pattern to rewrite**, innermost first: those of its arguments, followed

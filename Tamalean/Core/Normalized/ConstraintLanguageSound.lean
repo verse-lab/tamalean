@@ -12,8 +12,10 @@ positions means a path of edges through deconstruction steps (`DeconPath`, in
 `DeconChain.lean`).  A node means that the step at its slot fires its rule with a valuation that
 agrees with its instance, up to the normalizer; what follows from that is in `NodeSound.lean`.
 The normal-form condition on a pattern (`Constraint.irreducible`) means that its instance under
-the normal forms of the valuation's values is a normal form (`Irreducible`).  The code they are
-about is in `ConstraintLanguage.lean`.
+the normal forms of the valuation's values is a normal form (`Irreducible`); the condition up to
+the arrangement of AC factors (`Constraint.irreducibleAC`), that the normal form of that instance
+is its canonical arrangement, with the factors of the theory's AC symbols flattened and sorted
+(`IrreducibleAC`).  The code they are about is in `ConstraintLanguage.lean`.
 
 A constraint's meaning takes the trace's provider assignment `π` (`Providers`, in
 `Providers.lean`), which says which earlier conclusion supplies each premise.  A realization picks
@@ -43,6 +45,47 @@ theorem Irreducible.congr_norm (T : GTheory Sig) {tv₁ tv₂ : Sig.TermValuatio
   unfold Irreducible
   rw [GTermPattern.eval_congr p (tv₁ := fun x => T.normTerm (tv₁ x))
     (tv₂ := fun x => T.normTerm (tv₂ x)) h]
+
+/-- **The normal-form condition up to the arrangement of AC factors** on `p` under `tv`
+(`Constraint.irreducibleAC`): the normal form of the instance of `p` under the valuation of the
+normal forms of `tv`'s values is that instance's canonical arrangement (`GTheory.acCanon`), the
+instance with the factors of the theory's AC symbols flattened and sorted.  Like `Irreducible`,
+it reads `tv` only through those normal forms (`IrreducibleAC.congr_norm`). -/
+def IrreducibleAC (T : GTheory Sig) (p : Sig.GTermPattern) (tv : Sig.TermValuation) : Prop :=
+  T.normTerm (p.eval fun x => T.normTerm (tv x)) = T.acCanon (p.eval fun x => T.normTerm (tv x))
+
+/-- The condition depends on the valuation only through the normal forms of the values of `p`'s
+metavariables. -/
+theorem IrreducibleAC.congr_norm (T : GTheory Sig) {tv₁ tv₂ : Sig.TermValuation}
+    (p : Sig.GTermPattern) (h : ∀ id ∈ p.metas, T.normTerm (tv₁ id) = T.normTerm (tv₂ id)) :
+    IrreducibleAC T p tv₁ ↔ IrreducibleAC T p tv₂ := by
+  unfold IrreducibleAC
+  rw [GTermPattern.eval_congr p (tv₁ := fun x => T.normTerm (tv₁ x))
+    (tv₂ := fun x => T.normTerm (tv₂ x)) h]
+
+/-- **An irreducible pattern meets the condition up to the arrangement of AC factors**: its
+instance is a normal form, which is its own canonical arrangement (`ACCanonical.normal`). -/
+theorem Irreducible.irreducibleAC {T : GTheory Sig} {p : Sig.GTermPattern}
+    {tv : Sig.TermValuation} (h : Irreducible T p tv) : IrreducibleAC T p tv := by
+  unfold Irreducible at h
+  unfold IrreducibleAC
+  have hn := T.acCanon_law.normal (p.eval fun x => T.normTerm (tv x))
+  rw [h] at hn
+  rw [h, hn]
+
+/-- **Over a carrier whose AC canonicalization is the identity** (the free carrier, and every
+carrier without AC symbols) the condition up to the arrangement of AC factors is the
+normal-form condition itself. -/
+theorem irreducibleAC_iff_of_acCanon_id {T : GTheory Sig} (hT : ∀ t, T.acCanon t = t)
+    (p : Sig.GTermPattern) (tv : Sig.TermValuation) :
+    IrreducibleAC T p tv ↔ Irreducible T p tv := by
+  unfold IrreducibleAC Irreducible
+  rw [hT]
+
+/-- …so over the free carrier. -/
+theorem irreducibleAC_free_iff (p : Sig.GTermPattern) (tv : Sig.TermValuation) :
+    IrreducibleAC (GTheory.free Sig) p tv ↔ Irreducible (GTheory.free Sig) p tv :=
+  irreducibleAC_iff_of_acCanon_id (fun _ => rfl) p tv
 
 namespace Constraint
 
@@ -80,6 +123,7 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         π (iv t) l = some (iv s, k)
   | .chain s k t l => DeconPath dt π (iv s) k (iv t) l
   | .irreducible p => Irreducible registry.theory p tv
+  | .irreducibleAC p => IrreducibleAC registry.theory p tv
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -100,7 +144,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | chain s k t l =>
       simp only [holds]
       rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
-  | irreducible _ => simp [holds]
+  | irreducible _ | irreducibleAC _ => simp [holds]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -131,6 +175,9 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | chain _ _ _ _ => simp [holds]
   | irreducible p =>
       exact Irreducible.congr_norm registry.theory p fun id hid => by
+        rw [h id (by simpa [termMetas] using hid)]
+  | irreducibleAC p =>
+      exact IrreducibleAC.congr_norm registry.theory p fun id hid => by
         rw [h id (by simpa [termMetas] using hid)]
 
 end Constraint

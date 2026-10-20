@@ -142,6 +142,9 @@ section
 @[simp] theorem Constraint.decOK_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).decOK T = true := rfl
 
+@[simp] theorem Constraint.decOK_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).decOK T = true := rfl
+
 end
 
 @[simp] theorem decidedIn_nil : DecidedIn T ([] : Ctx Sig) := nofun
@@ -839,6 +842,7 @@ theorem substitute_decided {x : TermMetaId} {t : Sig.GTermPattern} (hctx : Decid
             · exact .inr (adjacentSlots?_subst_isSome h1 hcf)
           · exact this
     | irreducible p => simp only [Constraint.substitute]; split <;> rfl
+    | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
     | _ => rfl
   unfold checkSubstituteReduction at h
   repeat' split at h

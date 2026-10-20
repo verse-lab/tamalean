@@ -549,13 +549,15 @@ section Carrier
 variable {Sig : GProtocolSignature}
 
 /-- **A carrier of the DH group with the accessible-factor law**: it normalizes at `exp`, `mult`
-and `inv` as the DH group does (`DHCarrier`), and away from a product a factor of a normal form is
-a factor of the normal form of an argument. -/
+and `inv` as the DH group does (`DHCarrier`), away from a product a factor of a normal form is
+a factor of the normal form of an argument, and its AC canonicalization is the AC engine at
+`mult` (`acCanon`), which the normal-form condition of a construction at `mult` reads. -/
 structure FactorCarrier (T : GTheory Sig) (S : Symbols Sig.toGTermSignature) : Prop where
   dh : DHCarrier T S.exp S.mult S.inv S.one S.neutral
   closed : ∀ (f : Sig.FunSym) (args : List Sig.GTerm) (u : Sig.GTerm),
     ¬ (f = S.mult ∧ args.length = 2) → AFactor S u (T.normTerm (.func f args)) →
       ∃ a ∈ args, AFactor S u (T.normTerm a)
+  acCanon : ∀ t, T.acCanon t = AC.acNorm (AC.acSpec₁ S.mult) t
 
 /-- **The carrier of a rewrite theory over the DH group has the law** when its normalizing
 constructor does. -/
@@ -569,6 +571,9 @@ theorem OverDH.factorCarrier {R : RTheory Sig.toGTermSignature}
     obtain ⟨c, hcm, hu⟩ := hc f _ u (by simpa using hf) hu
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
     exact ⟨a, ha, hu⟩
+  acCanon t := by
+    show AC.acNorm R.ac t = _
+    rw [h.ac]
 
 /-- **Tamarin's full DH theory with a model's destructor equations** has the law: the carrier of
 a model over `diffie-hellman`. -/

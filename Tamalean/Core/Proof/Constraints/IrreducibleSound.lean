@@ -45,6 +45,22 @@ theorem Irreducible.normTerm_eval {T : GTheory Sig} {p : Sig.GTermPattern}
   rw [← normTerm_eval_normVal T tv p]
   exact h
 
+/-- **The normal form of a pattern irreducible up to the arrangement of AC factors is the
+canonical arrangement of its instance under the normal forms.** -/
+theorem IrreducibleAC.normTerm_eval {T : GTheory Sig} {p : Sig.GTermPattern}
+    {tv : Sig.TermValuation} (h : IrreducibleAC T p tv) :
+    T.normTerm (p.eval tv) = T.acCanon (p.eval (normVal T tv)) := by
+  rw [← normTerm_eval_normVal T tv p]
+  exact h
+
+/-- **An application irreducible up to the arrangement of AC factors has a normal form headed by
+its symbol**: its canonical arrangement, which keeps the head (`ACCanonical.head`). -/
+theorem IrreducibleAC.head {T : GTheory Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    {tv : Sig.TermValuation} (h : IrreducibleAC T (.func f args) tv) :
+    ∃ bs, T.normTerm ((GTermPattern.func f args).eval tv) = .func f bs := by
+  rw [h.normTerm_eval, GTermPattern.eval_func]
+  exact T.acCanon_law.head _ _
+
 /-! ## Patterns that denote one term -/
 
 theorem sameValue_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
@@ -138,7 +154,9 @@ variable (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig} {ctx : Ctx Sig
 
 /-- **An irreducible application, after the definitions, has a normal form headed by its
 symbol**: the pattern is its own normal form under normal values, an application of the
-symbol, and substituting definitions that hold keeps the normal form. -/
+symbol, or, irreducible up to the arrangement of AC factors, has the canonical arrangement of
+that instance for its normal form, which keeps the head; and substituting definitions that hold
+keeps the normal form. -/
 theorem irreducibleHeads_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
     (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
@@ -150,11 +168,14 @@ theorem irreducibleHeads_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv 
     simp only [Option.some.injEq, Prod.mk.injEq] at hpq
     obtain ⟨rfl, rfl⟩ := hpq
     obtain ⟨c, hc, hcp⟩ := List.mem_filterMap.mp hp
+    rw [hres]
     cases c <;> simp at hcp
-    subst hcp
-    have hirr : Irreducible registry.theory (.func g args) tv := henv _ hc
-    rw [hres, Irreducible.normTerm_eval hirr, GTermPattern.eval_func]
-    exact ⟨_, rfl⟩
+    · subst hcp
+      have hirr : Irreducible registry.theory (.func g args) tv := henv _ hc
+      rw [Irreducible.normTerm_eval hirr, GTermPattern.eval_func]
+      exact ⟨_, rfl⟩
+    · subst hcp
+      exact IrreducibleAC.head (henv _ hc)
   · cases hpq
 
 /-- **What the closer knows of a head is so**: where `knownHead` says the normal forms are atoms,

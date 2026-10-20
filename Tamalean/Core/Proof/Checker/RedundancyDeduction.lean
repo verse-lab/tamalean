@@ -1098,7 +1098,11 @@ def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
   patterns;
 * the theory symbols at which a normal application is its own normal form, with its arguments
   as they stand (`irreducibleAt`), whose construction nodes the checker marks irreducible
-  (`Reduction.constructionNormal`); none by default. -/
+  (`Reduction.constructionNormal`); none by default;
+* the theory symbols at which a normal application is its own normal form up to the arrangement
+  of AC factors (`irreducibleACAt`): its normal form is its canonical arrangement
+  (`GTheory.acCanon`), whose construction nodes the checker marks irreducible up to that
+  arrangement (`Constraint.irreducibleAC`); none by default. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -1120,6 +1124,13 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
       ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
         (∀ a ∈ args, registry.theory.normTerm a = a) → deduction.normalApp g args = true →
           registry.theory.normTerm (.func g args) = .func g args := by
+    intro g hg
+    cases hg
+  irreducibleACAt : List Sig.FunSym := []
+  irreducibleACAt_sound : ∀ g ∈ irreducibleACAt, deduction.inT g = true ∧
+      ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
+        (∀ a ∈ args, registry.theory.normTerm a = a) → deduction.normalApp g args = true →
+          registry.theory.normTerm (.func g args) = registry.theory.acCanon (.func g args) := by
     intro g hg
     cases hg
 

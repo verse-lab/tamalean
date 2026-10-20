@@ -351,6 +351,7 @@ inductive ConstraintD where
   | edge (src k tgt l : Nat)
   | chain (src k tgt l : Nat)
   | irreducible (p : PatD)
+  | irreducibleAC (p : PatD)
   deriving Inhabited, Repr
 
 def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
@@ -369,6 +370,7 @@ def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option Con
   | .edge s k t l => some (.edge s.val k t.val l)
   | .chain s k t l => some (.chain s.val k t.val l)
   | .irreducible p => (encPat Sig p).map .irreducible
+  | .irreducibleAC p => (encPat Sig p).map .irreducibleAC
 
 /-- Encode a context. -/
 def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=

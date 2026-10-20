@@ -91,6 +91,9 @@ def Constraint.isConsumption : Constraint Sig → Bool
 @[simp] theorem Constraint.isConsumption_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isConsumption = false := rfl
 
+@[simp] theorem Constraint.isConsumption_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isConsumption = false := rfl
+
 @[simp] theorem Constraint.isConsumption_premiseAt (F : GFactPattern Sig) (s : TimeMetaId) :
     (Constraint.premiseAt F s).isConsumption = true := rfl
 
@@ -847,6 +850,7 @@ theorem substitute_eq_premiseAt {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTer
   · obtain ⟨rfl, rfl⟩ := h
     exact ⟨_, rfl, rfl⟩
   · split at h <;> cases h
+  · split at h <;> cases h
 
 theorem substitute_eq_frPremise {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {c : Constraint Sig} {n' : Sig.GTermPattern} {s : TimeMetaId}
@@ -855,6 +859,7 @@ theorem substitute_eq_frPremise {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTer
   cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.frPremise.injEq] at h
   · obtain ⟨rfl, rfl⟩ := h
     exact ⟨_, rfl, rfl⟩
+  · split at h <;> cases h
   · split at h <;> cases h
 
 /-- A premise of a node is the premise of its rule at the same place, under the node's instance:

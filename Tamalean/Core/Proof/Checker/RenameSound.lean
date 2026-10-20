@@ -7,7 +7,8 @@ import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 **The substitution lemma** (`Constraint.rename_holds`): a renamed constraint holds under `tv`,
 `iv` exactly when the constraint holds under the composed valuations, `σ`'s patterns evaluated
 under `tv` and `iv` after `ρ`, where the renaming is safe (`Constraint.renameSafe`).  A
-metavariable of a normal-form condition is safe when its substitute has a normal-form instance:
+metavariable of a normal-form condition, strict or up to the arrangement of AC factors, is safe
+when its substitute has a normal-form instance:
 by its shape (`evalNormal`), or because the caller knows it, which a normal-form condition on a
 pattern of which the substitute is a part says (`Irreducible.of_subst_meta`, the carrier's
 subterm law).
@@ -52,6 +53,21 @@ theorem irreducible_subst_iff (T : GTheory Sig) {σ : TermMetaId → Sig.GTermPa
   rw [GTermPattern.eval_subst, GTermPattern.eval_congr p (tv₁ := fun m => (σ m).eval
     (fun x => T.normTerm (tv x))) (tv₂ := fun m => T.normTerm ((σ m).eval tv)) hval]
 
+/-- The condition up to the arrangement of AC factors, substituted by `σ`, holds under `tv`
+exactly when it does under `σ`'s patterns' values, on the same terms as `irreducible_subst_iff`:
+both sides read the same instance. -/
+theorem irreducibleAC_subst_iff (T : GTheory Sig) {σ : TermMetaId → Sig.GTermPattern}
+    {p : Sig.GTermPattern} {tv : Sig.TermValuation}
+    (hn : ∀ m ∈ p.metas, Irreducible T (σ m) tv) :
+    IrreducibleAC T (p.subst σ) tv ↔ IrreducibleAC T p (fun m => (σ m).eval tv) := by
+  have hval : ∀ m ∈ p.metas,
+      (σ m).eval (normVal T tv) = T.normTerm ((σ m).eval tv) := fun m hm => by
+    rw [← normTerm_eval_normVal T tv (σ m)]
+    exact (hn m hm).symm
+  unfold IrreducibleAC
+  rw [GTermPattern.eval_subst, GTermPattern.eval_congr p (tv₁ := fun m => (σ m).eval
+    (fun x => T.normTerm (tv x))) (tv₂ := fun m => T.normTerm ((σ m).eval tv)) hval]
+
 /-- **The substitution lemma**: a constraint with its metavariables substituted by `σ` and its
 slots renamed by `ρ` holds under `tv`, `iv` exactly when the constraint holds under `σ`'s
 patterns' values and `iv` after `ρ`, where the renaming is safe, with the metavariables `known`
@@ -93,6 +109,11 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
       simp only [Constraint.renameSafe, List.all_eq_true, Bool.or_eq_true,
         List.contains_iff_mem] at hsafe
       exact irreducible_subst_iff registry.theory fun m hm => (hsafe m hm).elim (hknown m)
+        fun h => Irreducible.of_evalNormal registry.theory h tv
+  | irreducibleAC p =>
+      simp only [Constraint.renameSafe, List.all_eq_true, Bool.or_eq_true,
+        List.contains_iff_mem] at hsafe
+      exact irreducibleAC_subst_iff registry.theory fun m hm => (hsafe m hm).elim (hknown m)
         fun h => Irreducible.of_evalNormal registry.theory h tv
 
 /-- **The renaming lemma**: a leaf that holds under `tv'`, `iv'`, which give each metavariable of

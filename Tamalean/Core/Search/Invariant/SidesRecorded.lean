@@ -71,6 +71,9 @@ variable {Sig : GProtocolSignature}
 @[simp] theorem Constraint.isNode_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isNode = false := rfl
 
+@[simp] theorem Constraint.isNode_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isNode = false := rfl
+
 @[simp] theorem Constraint.isNode_node (s : TimeMetaId) (n : Node Sig) :
     (Constraint.node s n).isNode = true := rfl
 

@@ -46,8 +46,10 @@ reductions, and with the data of no criteria the checker rejects them:
   (`checkKdBeforeKuReduction_sound`);
 * the normal-form condition on a construction node (`Reduction.constructionNormal`,
   `checkConstructionNormalReduction`), Tamarin's normal-form condition N1 for the instances of a
-  construction rule, at the symbols the evidence names (`ReductionEvidence.constructionNormal`);
-  its soundness is the certificate's `ConstructionIrreducible` (`constructionNormal_extends`).
+  construction rule, at the symbols the evidence names: strict (`irreducible`) at those of
+  `ReductionEvidence.constructionNormal`, up to the arrangement of AC factors (`irreducibleAC`) at
+  those of `ReductionEvidence.constructionNormalAC`; its soundness is the certificate's
+  `ConstructionIrreducible` and `ConstructionIrreducibleAC` (`constructionNormal_extends`).
 
 The reductions take the registry's evidence (`RegistryEvidence`): the facts about the registry's
 rules that a model decides once, and that reductions sound on every trace need.  Among those
@@ -138,6 +140,9 @@ structure CriteriaData (Sig : GProtocolSignature) where
   /-- The symbols whose construction nodes the checker marks irreducible
   (`Reduction.constructionNormal`). -/
   constructionNormal : List Sig.FunSym := []
+  /-- The symbols whose construction nodes the checker marks irreducible up to the arrangement of
+  AC factors (`Reduction.constructionNormal`, `Constraint.irreducibleAC`). -/
+  constructionNormalAC : List Sig.FunSym := []
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -399,12 +404,15 @@ def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
 /-! ## Construction nodes in normal form
 
 Tamarin instantiates the attacker's construction rules in normal form only (its normal-form
-condition N1): a `c_exp` node concludes an exponentiation that nothing rewrites.  Here a node of
-`ku_g` stands for a step whose valuation applies `g` to normal forms, and the step concludes the
-normal form of that application, which need not be an application of `g`
-(`exp(b, one)` is `b`).  On the traces normal deduction keeps, a construction at `exp` or `inv`
-is its own normal form (`NormalApplication`).  The reduction says so of a node, as a normal-form
-condition the closers read (`irreducibleHead`). -/
+condition N1): a `c_exp` node concludes an exponentiation that nothing rewrites, and a `c_mult`
+node a product that nothing rewrites modulo AC.  Here a node of `ku_g` stands for a step whose
+valuation applies `g` to normal forms, and the step concludes the normal form of that application,
+which need not be an application of `g` (`exp(b, one)` is `b`).  On the traces normal deduction
+keeps, a construction at `exp` or `inv` is its own normal form, and one at `mult` is its own
+normal form up to the arrangement of its factors (`NormalApplication`): the normalizer sorts the
+factors of the product.  The reduction says so of a node, as a normal-form condition the closers
+read (`irreducibleHead`): strict at the symbols of the first kind, up to the arrangement of AC
+factors at those of the second (`Constraint.irreducibleAC`). -/
 
 /-- **The symbol among `syms` whose construction rule (`ku_g`) the rule is.** -/
 def constructionSymbol? (syms : List Sig.FunSym) (r : GProtocolRule Sig) : Option Sig.FunSym :=
@@ -417,33 +425,44 @@ def constructionSymbol? (syms : List Sig.FunSym) (r : GProtocolRule Sig) : Optio
 def constructionArgPats (n : Node Sig) (g : Sig.FunSym) : List Sig.GTermPattern :=
   (List.range (Sig.funArity g)).map fun k => n.σ ⟨k⟩
 
+/-- **The normal-form condition a construction node's conclusion gets**, for the symbols `syms`
+whose constructions are their own normal forms and `symsAC` whose constructions are their own
+normal forms up to the arrangement of AC factors: `irreducible (g(args))` at a symbol of the
+first list, `irreducibleAC (g(args))` at one of the second only. -/
+def constructionCondition (syms : List Sig.FunSym) (g : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Constraint Sig :=
+  if syms.contains g then .irreducible (.func g args) else .irreducibleAC (.func g args)
+
 /-- **The normal-form condition of a construction node at `s`**: for the first node the context
-records at `s` that is of the construction rule of a symbol `g` among `syms`, with argument
-patterns `args` whose instances are normal forms under normal values (`evalNormal`),
-`irreducible (g(args))`. -/
-def constructionNormalAt? (registry : GRuleRegistry Sig) (syms : List Sig.FunSym) (ctx : Ctx Sig)
-    (s : TimeMetaId) : Option (Constraint Sig) :=
+records at `s` that is of the construction rule of a symbol `g` among `syms` or `symsAC`, with
+argument patterns `args` whose instances are normal forms under normal values (`evalNormal`),
+the condition its conclusion gets (`constructionCondition`): `irreducible (g(args))` where `g` is
+among `syms`, and `irreducibleAC (g(args))` where it is among `symsAC` only. -/
+def constructionNormalAt? (registry : GRuleRegistry Sig) (syms symsAC : List Sig.FunSym)
+    (ctx : Ctx Sig) (s : TimeMetaId) : Option (Constraint Sig) :=
   ctx.findSome? fun c => match c with
     | .node t n =>
         if t = s then
-          match constructionSymbol? syms n.rule.rule with
+          match constructionSymbol? (syms ++ symsAC) n.rule.rule with
           | some g =>
               if (constructionArgPats n g).all (evalNormal registry.theory) then
-                some (.irreducible (.func g (constructionArgPats n g)))
+                some (constructionCondition syms g (constructionArgPats n g))
               else none
           | none => none
         else none
     | _ => none
 
-/-- **The `constructionNormal s` reduction**, for the symbols `syms` the evidence names, over a
-carrier with a table of variants: the node of `ku_g` the context records at `s` concludes an
-irreducible application of `g` (`constructionNormalAt?`): one case, which adds that condition.  A
-carrier without a table of variants has no normal-form condition in any context
-(`Reached.noNormalForm`), and this keeps it so. -/
-def checkConstructionNormalReduction (registry : GRuleRegistry Sig) (syms : List Sig.FunSym)
-    (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
+/-- **The `constructionNormal s` reduction**, for the symbols `syms` and `symsAC` the evidence
+names, over a carrier with a table of variants: the node of `ku_g` the context records at `s`
+concludes an irreducible application of `g`, or one up to the arrangement of AC factors
+(`constructionNormalAt?`): one case, which adds that condition.  A carrier without a table of
+variants has no normal-form condition in any context (`Reached.noNormalForm`), and this keeps it
+so. -/
+def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
+    (syms symsAC : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
   if registry.theory.variants.isEmpty then none else
-  (constructionNormalAt? registry syms ctx s).map fun c => [next.case [c] ctx]
+  (constructionNormalAt? registry syms symsAC ctx s).map fun c => [next.case [c] ctx]
 
 /-! ## A source table at an action goal -/
 
@@ -483,7 +502,8 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .kdBeforeKu t i j =>
       checkKdBeforeKuReduction registry D.kdBeforeKu D.transparent next ctx t i j
   | .constructionNormal s =>
-      checkConstructionNormalReduction registry D.constructionNormal next ctx s
+      checkConstructionNormalReduction registry D.constructionNormal D.constructionNormalAC next
+        ctx s
   | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
       checkSolveActionReduction registry next ctx s A
   | r => checkReductionFrom registry refs next ctx r

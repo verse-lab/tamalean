@@ -115,6 +115,24 @@ arguments to a canonical result has it (`Normalization.isNormalized_of_subterm`,
 def SubtermNormal {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ t u : GTerm TSig, nrm t = t → u.IsSubterm t → nrm u = u
 
+/-- **The laws of an AC canonicalization** `ac` of the normalizer `nrm`: the part of the
+normalizer that flattens and sorts the applications of the theory's associative-commutative
+symbols, and rewrites nothing else (`AC.acNorm` of the theory's AC declarations).
+
+* `head`: it keeps the root symbol of every application.  Flattening and sorting an application
+  of an AC symbol rebuild an application of that symbol: its bag has at least two factors.
+* `normal`: every normal form is its own canonical arrangement.  A normal form is already
+  flattened and sorted, as Tamarin's normal forms are (its terms keep AC applications flattened
+  and sorted, `fAppAC`); a rewrite theory says so as `RTheory.acNormal`.
+
+With them, "the instance's normal form is its canonical arrangement" is a normal-form condition
+that ignores the order and the bracketing of the factors (`Refutation.Checker.IrreducibleAC`):
+an application under it has a normal form headed by its symbol, and an irreducible term meets
+it. -/
+structure ACCanonical {TSig : GTermSignature} (nrm ac : GTerm TSig → GTerm TSig) : Prop where
+  head : ∀ (f : TSig.FunSym) (args : List (GTerm TSig)), ∃ bs, ac (.func f args) = .func f bs
+  normal : ∀ t, ac (nrm t) = nrm t
+
 /-- A protocol's equational theory, as the semantics will consume it.
 
 The fact and action normalizers are **fields, not derived**, on purpose.  Deriving them
@@ -206,6 +224,19 @@ structure GTheory (Sig : GProtocolSignature) where
   subtermNormal : SubtermNormal normTerm := by
     intro _ _ _ _
     rfl
+  /-- **The AC canonicalization**: the part of the normalizer that flattens and sorts the
+  applications of the theory's associative-commutative symbols (Diffie–Hellman's `mult`, xor's
+  `⊕`) and rewrites nothing else.  A normal-form condition up to the arrangement of the factors
+  reads it (`Refutation.Checker.Constraint.irreducibleAC`): the instance's normal form is its
+  canonical arrangement.  A rewrite theory's is the AC engine at its AC declarations
+  (`AC.acNorm`).  Defaults to the identity, for a carrier without AC symbols, where that
+  condition says what `irreducible` says. -/
+  acCanon : Sig.GTerm → Sig.GTerm := fun t => t
+  /-- **The AC law** (`ACCanonical`): the AC canonicalization keeps the root symbol of every
+  application, and every normal form is its own canonical arrangement.  The default proves it for
+  the identity. -/
+  acCanon_law : ACCanonical normTerm acCanon := by
+    exact ⟨fun _ args => ⟨args, rfl⟩, fun _ => rfl⟩
   /-- **The alien-head law.**  The symbols foreign to the theory: normalization at a symbol
   that is not foreign yields a foreign-headed result only by exposing a subterm of a
   normalized argument (`NormOpaqueOccurs`).  With it, the checker can rule out that a theory

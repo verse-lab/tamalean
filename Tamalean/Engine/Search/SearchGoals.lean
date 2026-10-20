@@ -665,6 +665,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .edge s k t l => s!"the edge from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
   | .chain s k t l => s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
   | .irreducible p => s!"{pr.pat p} is irreducible"
+  | .irreducibleAC p => s!"{pr.pat p} is irreducible modulo AC"
 
 /-- The slot of a constraint that is at one. -/
 def constraintSlot? : Constraint Sig → Option TimeMetaId

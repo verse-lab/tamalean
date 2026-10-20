@@ -177,7 +177,8 @@ theorem hasEntry_slotClasses {L : Ctx Sig} {x : Nat} (h : HasEntry (slotClasses 
           | .formula (.allT _ _), h₁ | .formula (.exT _ _), h₁ => exact .inl h₁
           | .frPremise _ _, h₁ | .factInState _ _, h₁ | .premiseAt _ _, h₁
           | .termCondition _, h₁ | .ruleAt _ _, h₁ | .conclusionAt _ _, h₁ | .node _ _, h₁
-          | .edge _ _ _ _, h₁ | .chain _ _ _ _, h₁ | .irreducible _, h₁ => exact .inl h₁
+          | .edge _ _ _ _, h₁ | .chain _ _ _ _, h₁ | .irreducible _, h₁
+          | .irreducibleAC _, h₁ => exact .inl h₁
         · exact .inr ⟨a, b, List.mem_cons_of_mem _ hab, hx⟩
   rcases key L [] h with ⟨_, h, -⟩ | h
   · cases h
@@ -1889,12 +1890,17 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
   | kdUnique t i j => exact kdUnique_placed registry h
   | kdBeforeKu t i j => exact kdBeforeKu_placed registry h
   | constructionNormal s =>
-      obtain ⟨-, p, rfl⟩ := checkConstructionNormalReduction_eq_some h
-      exact AddsPlaced.case (fun x hx u hu _ => by
-          rw [List.mem_singleton] at hx
-          subst hx
-          simp [Constraint.timeMetas] at hu)
-        (fun F s hm => by simp at hm)
+      obtain ⟨-, p, rfl | rfl⟩ := checkConstructionNormalReduction_eq_some h
+      · exact AddsPlaced.case (fun x hx u hu _ => by
+            rw [List.mem_singleton] at hx
+            subst hx
+            simp [Constraint.timeMetas] at hu)
+          (fun F s hm => by simp at hm)
+      · exact AddsPlaced.case (fun x hx u hu _ => by
+            rw [List.mem_singleton] at hx
+            subst hx
+            simp [Constraint.timeMetas] at hu)
+          (fun F s hm => by simp at hm)
   | solveAction s A =>
       simp only [checkReductionFromR, ht, tableSolveActionCases?] at h
       exact solveAction_placed registry h
