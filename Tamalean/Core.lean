@@ -32,6 +32,7 @@ import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Proof.Sources.DerivedSourcesSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Proof.Sources.PrimeFreeSources
+import Tamalean.Core.Proof.Sources.NamesOnlySources
 import Tamalean.Core.Proof.Matching.Determinacy
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Normalized.FreshPositionsSound

@@ -2807,12 +2807,12 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
 is known**, for the search with the source table `table`: the leaf writes a compound ground term
-as one concrete term (`Ctx.namesOnlyB`); or the constraint is a fact of no node at its slot
+as one concrete term (`NamesOnly`); or the constraint is a fact of no node at its slot
 (`OfNodeAt`), and it is either a conclusion or a fact in a state at a slot in the class of the
 slot of a node, where the leaf observes a sending (`K`) at that slot if the search has no source
 table. -/
 def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
-  ctx.namesOnlyB = false ∨ ¬OfNodeAt ctx c ∧
+  ¬NamesOnly ctx ∨ ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ (∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∧
         (table = [] → SentSlot ctx s)) ∨
