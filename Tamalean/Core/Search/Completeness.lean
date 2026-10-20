@@ -4358,7 +4358,7 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **no open leaf has a fact in a state or a conclusion of its own
   that no instance of a step of its slot's class has, where no node at its slot has it and the
-  leaf observes an action at the fact's slot or the search has a source table; nor any
+  leaf observes a sending (`K`) at the fact's slot or the search has a source table; nor any
   constraint of its own that none has, where the leaf writes a compound ground term as one
   concrete term** (`NotOfStepLeft`).  Everywhere else it is proved
   (`notOfStepLeft_of_leafFailure`).  The check reports only a constraint of the leaf itself
@@ -4369,25 +4369,23 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   records loosely, the copies that `splitEq` and `splitAtoms` make (the invariant's
   `ConsumptionsTied`).  It reports a fact in a state only at a slot in the class of a node's
   slot.  Without a source table, every fact that a leaf the search reaches places in a state is
-  a premise of a node at its slot, or is at a slot where the leaf observes an action, or is at a
+  a premise of a node at its slot (the `KD` that `kdBeforeKu` places at the slot of a logged
+  `KU` is the premise of the `coerce` it adds there: the checker adds that `KD` only with its
+  `coerce`, as Tamarin does), or is at a slot where the leaf observes a sending, or is at a
   slot that no constraint mentions but facts in a state, orderings and statements that no step
   lies between two slots (`SearchReachable.factsPlaced`).  Such a slot is in a class of its own,
   without a node (`QuietSlot.classRep_ne`).  So the facts that `kuFact` and the source cases put
   at fresh slots, and their copies, are never reported: the search instantiates a universal only
   at the slots of observations, and no other move of it equates such a slot with another or adds
   a node there.  What is left:
-  * a fact in a state at a slot with an observed action: the `KU` that `inLog` places at the slot
-    of the sending step it logs (`K t`), or a copy of it, where a merge puts the slot in the class
-    of a node's slot, or a reduction adds there a node of which the `KU` is no premise.  An
-    instance of a lemma guarded by `K` can equate the slot with a node's, and a protocol rule with
-    the action `K` can take it;
+  * a fact in a state at a slot where the leaf observes a sending: the `KU` that `inLog` places
+    at the slot of the sending step it logs (`K t`), or a copy of it, where a merge puts the slot
+    in the class of a node's slot, or a reduction adds there a node of which the `KU` is no
+    premise.  An instance of a lemma guarded by `K` can equate the slot with a node's, and a
+    protocol rule with the action `K` can take it;
   * with a source table: the leaves of its entries are any checked plan's, whose facts at fresh
     slots a merge of the plan may have put in a node's class.  Only the models over a carrier
     with equations have one;
-  * the `KD` in a state that `kdBeforeKu` places at the slot of a logged `KU`, of a term that is
-    no application of a non-transparent head, where it adds no `coerce`.  The checker accepts
-    that; the search does not propose it (`kdBeforeKuMoves` proposes a `KD` in a state only for
-    such an application, and the case adds the `coerce`, of which it is the premise);
   * a conclusion that a source case records at a slot of its own, read through the case
     (`concludedOnTheWay`), which the check does not report where the certificate has the case and
     no merge puts the slot in a step's class;
@@ -4711,7 +4709,7 @@ or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; an
 check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and,
 at a leaf that writes names only as concrete terms, a fact in a state or a conclusion that no node
 at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`),
-which, without a source table, is at a slot where the leaf observes an action
+which, without a source table, is at a slot where the leaf observes a sending
 (`notOfStepLeft_of_leafFailure`, from `SearchReachable.factsPlaced`, in `QuietSlots.lean`).  The
 first two gaps are removed; the others are narrowed to what is left.  Others in
 `AttackerMoves.lean`: an open chain has a move
