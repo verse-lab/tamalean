@@ -5,9 +5,9 @@ import Tamalean.Core.Theory.FreshSubtermSound
 # The subterm freshness law for xor
 
 `~n ⊕ 0 = ~n` and `(~n ⊕ k) ⊕ k = ~n` break the strong freshness law, so the one-disjunct
-honest-fresh `KU` source cannot exist over xor.  Iterating the two-disjunct source needs
-`NormFreshSubterm`: a fresh atom occurring in the normal form of an xor application occurred
-in a normalized argument.
+honest-fresh `KU` source cannot exist over xor.  What holds instead, and what fresh origin
+(`FreshOrigin.lean`) needs, is `NormFreshSubterm`: a fresh atom occurring in the normal form of
+an xor application occurred in a normalized argument.
 
 As for the DH group, there is no new per-theory argument: the parity list is a sublist of the
 arguments' flattened atoms — `xorTheory_alien_subterm` in `Composable.lean` — and the generic

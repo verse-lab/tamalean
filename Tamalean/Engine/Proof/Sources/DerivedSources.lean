@@ -8,41 +8,20 @@ import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Theory.RTheory
 
 /-!
-# Derived source refinement (the "prove once, instantiate per protocol" theorem)
+# Standard registries and the carrier gates of the derived sources
 
-For a **standard** registry (the default attacker rules plus protocol rules that do not
-themselves conclude `KU`/`KD`) and a **compound** attacker fact `F = KU/KD (func …)`,
-this **derives** the `RefinedSources` alternatives from the message-deduction structure —
-`coerce`/`construct` for `KU`, `received`/`deconstruct` for `KD`.  The single generic
-theorem `derivedAlternatives_sound` discharges `RefinedSources.Sound` for *every* such
-fact, so the structured (ciphertext-shaped) refinements a protocol would otherwise write
-by hand are obtained for free.
+The definitions the derived sources (`Anchoring`, `KeyedExtraction`, `ConstructorSources`)
+share:
 
-## Why compound-only, and why a standard registry
-
-* **Compound only.**  For `t = func f args`, the producers `pub` (needs a *constant*) and
-  `genFresh` (needs a *fresh atom* `Fr t`) are structurally impossible, so `KU(func …)`
-  can only arise by `coerce` or by `construct` (`kuApply`).  For an **atomic** `t` (a
-  nonce), `pub`/`genFresh` are genuine and excluding them needs a context-dependent
-  honest-freshness argument (`FreshUnique` + which honest rule consumes the `Fr`) that is
-  inherently protocol-specific — so atomic facts return `none` and fall back to a
-  user-written `SourceRefinement` (e.g. `honestFreshKU/KD`).  This is the composability
-  middle-ground: built-in machinery for the structured facts, manual lemmas only for the
-  atomic ones.
-
-* **Standard registry.**  For an arbitrary registry a rogue protocol rule could itself
-  conclude `KU(senc …)`, so the producer classification below would be false.
-  `GRuleRegistry.Standard` pins the registry to `defaultAttackerRules ++ protocolRules`
-  with the protocol rules concluding no attacker facts.
+* **Standard registries.**  For an arbitrary registry a rogue protocol rule could itself
+  conclude `KU(senc …)`, so the classification of the rules that conclude an attacker fact
+  would be false.  `GRuleRegistry.Standard` pins the registry to
+  `defaultAttackerRules ++ protocolRules` with the protocol rules concluding no attacker facts.
+* **The carrier gates** (`anchorGate`, `anchoredGate`, `anchoredGateAlong`, `derivedGateAlong`)
+  and the pattern-local carrier check `argwiseAlong` they rest on.
 
 Not to be confused with Tamarin's **auto-sources** (automatic *sources-lemma generation*,
 proved by induction to resolve partial deconstructions): that is deliberately out of scope.
-
-The theorem is fully proved: `KU` reduces to coerce/construct (pub/genFresh excluded
-structurally on a compound term); `KD` reduces to received (`irecv`) or deconstruct (a
-destruction rule of an axiom, read through its shape, `DeconShape`), the latter matched back to
-a `deconstructionRules` entry and realized by extending the trace valuation onto
-freshly-shifted carrier/key metavariables.
 
 The proofs about these definitions are in `DerivedSourcesSound.lean`.
 -/
@@ -252,7 +231,7 @@ def kdPatternsB (registry : GRuleRegistry Sig) (ok : Sig.GTermPattern → Bool) 
 /-! ### Fact patterns the law covers, the `KU` patterns, and argument closure
 
 The anchoring lemma only ever reads `KD`/`Out` patterns, so `KDPatternsOK` / `OutPatternsOK`
-suffice there.  The **message-deduction** derivation below reads more: a `coerce` step's `KU`
+suffice there.  A **message-deduction** derivation (`KeyedExtraction`) reads more: a `coerce` step's `KU`
 conclusion, a `kuApply f` step's `KU` conclusion `f(x₁,…,xₙ)` (this is the one that really
 bites — over a carrier where `f` collapses, `KU(f …)` need not have been *constructed* from
 the query's own arguments, so the `construct` branch would be unsound), and a destruction
@@ -305,106 +284,16 @@ def anchoredGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → B
   anchoredGate registry t
     || (kdPatternsB registry (GTermPattern.argwiseAlong argwise) && t.argwiseAlong argwise)
 
-/-! ## The derived alternatives (data) — compound facts only -/
+/-! ### The pattern-local gate for a derivation -/
 
-/-- Does the attacker fact `F` ground (finite deconstruction), so the derived refinement
-is meaningful?  Only then do we attach it (else `refined = none`, so the search's
-`hasRefinement` gate declines to chase and reports a missing source rather than looping). -/
-def factGrounds (registry : GRuleRegistry Sig) : GFactPattern Sig → Bool
-  | .KU t => kuGrounds registry (kdKnowledge registry) defaultFuel t
-  | .KD t => coerceable (kdKnowledge registry) t
-  | _ => false
-
-/-- The one-step message-deduction alternatives for a **compound** attacker fact.  Atomic
-`KU`/`KD` (a bare metavariable or constant) returns `none` — pub/genFresh cannot be
-generically excluded there, so those fall back to a user refinement. -/
-def derivedAlternatives (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
-    (next : Supply) : Option (List (FactSourceCase Sig)) :=
-  match F with
-  | .KU (.func f args) =>
-      -- coerce from KD, or construct from the parts.  We always list `construct`; for a
-      -- destructor-headed term it is a spurious branch that soundness never selects (the
-      -- real producer is `coerce`), so completeness of the case list is unaffected.
-      let t : Sig.GTermPattern := .func f args
-      some [{ description := "coerce", ingredientFacts := [.KD t] },
-            { description := "construct", ingredientFacts := args.map GFactPattern.KU }]
-  | .KD (.func f args) =>
-      -- received directly, or deconstructed via one deconstruction rule.  For soundness of
-      -- the one-step obligation we must list *every* matching deconstruction (no pruning),
-      -- and the parts of a rule's carrier/keys not pinned by matching `rhs` against `t`
-      -- (e.g. the decryption key) become **fresh** metavariables — allocated by shifting
-      -- the rule's metavariables above the supply's next one, `next.term` — so the realize can
-      -- extend the valuation to the producer's actual carrier without clashing with the context.
-      let t : Sig.GTermPattern := .func f args
-      let ceil := next.term
-      let receivedCase : FactSourceCase Sig := { description := "received", ingredientFacts := [.Out t] }
-      let deconCases : List (FactSourceCase Sig) :=
-        (deconstructionRules registry).filterMap fun r =>
-          let shift : TermMetaId → Sig.GTermPattern := fun id => .metaVar ⟨id.val + ceil⟩
-          match matchTermPat (r.rhs.subst shift) t [] with
-          | some σ =>
-              some { description := "deconstruct",
-                     ingredientFacts :=
-                       .KD ((r.carrier.subst shift).subst σ.toSubst) ::
-                         r.keys.map (fun k => .KU ((k.subst shift).subst σ.toSubst)) }
-          | none => none
-      some (receivedCase :: deconCases)
-  | _ => none   -- atomic / non-attacker facts: no refinement, fall back to rawSources
-
-/-! ### The pattern-local gate for the derived alternatives -/
-
-/-- **The gate.**  The old flag first (iota for the carriers that used to pass); else the three
-things the derivation reads modulo the theory are built from symbols the carrier is
-argument-wise at: every `KD` pattern of the registry (the deconstruction carriers), every `KU`
-pattern of the registry (the construction conclusions and the destruction keys), and the query
-itself. -/
+/-- **The gate.**  The three things a message-deduction derivation reads modulo the theory are
+built from symbols the carrier is argument-wise at: every `KD` pattern of the registry (the
+deconstruction carriers), every `KU` pattern of the registry (the construction conclusions and
+the destruction keys), and the query itself. -/
 def derivedGateAlong (registry : GRuleRegistry Sig) (argwise : Sig.FunSym → Bool)
     (F : GFactPattern Sig) : Bool :=
   kdPatternsB registry (GTermPattern.argwiseAlong argwise)
     && kuPatternsB registry (GTermPattern.argwiseAlong argwise)
     && okFact (GTermPattern.argwiseAlong argwise) F
-
-/-! ## Packaging + per-fact composability -/
-
-/-- **The derived refinement under the pattern-local gate** — for a carrier that is
-argument-wise at the symbols the derivation reads (`ArgwiseAt`), with the gate decided on
-the registry and the query. -/
-def derivedRefinement_along (registry : GRuleRegistry Sig) (_hstd : registry.Standard)
-    {argwise : Sig.FunSym → Bool} (_hal : ArgwiseAt registry.theory argwise)
-    (F : GFactPattern Sig) (_hgate : derivedGateAlong registry argwise F = true) :
-    RefinedSources registry F where
-  alternatives := fun next _ => derivedAlternatives registry F next
-
-/-- **Derived sources under the pattern-local gate**: the `rawSources` covering, refined
-**only when `F` grounds** (otherwise `refined = none`, so `hasRefinement` stays false and the
-fact is flagged, not chased into a loop) *and* the gate decides.
-
-The carrier enters only through its `ArgwiseAt` law, and the gate asks about the `KD`/`KU`
-patterns the derivation actually reads plus the query — so a model with equations keeps its
-derived refinement for every fact built from symbols the carrier is argument-wise at, and
-declines (to `rawSources`) only for the facts that genuinely mention a collapsing symbol.
-A free carrier is argument-wise everywhere (`GTheory.free_argwiseAt`, `argwiseAlong_all`), so
-it keeps the refinement for every grounding fact. -/
-def derivedSources_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
-    (F : GFactPattern Sig) : Sources registry F :=
-  if hgate : derivedGateAlong registry argwise F = true then
-    if factGrounds registry F then
-      { registry.rawSources F with
-          refined := some (derivedRefinement_along registry hstd hal F hgate) }
-    else
-      registry.rawSources F
-  else
-    registry.rawSources F
-
-/-- Source resolution with the pattern-local derived refinement as a **middle fallback**: a
-matching user refinement wins; else the derived one (where the fact grounds); else raw
-sources.  So manual `SourceRefinement`s are needed only for atomic / open-chain facts. -/
-def resolveSourcesDerived_along (registry : GRuleRegistry Sig) (hstd : registry.Standard)
-    {argwise : Sig.FunSym → Bool} (hal : ArgwiseAt registry.theory argwise)
-    (refs : List (SourceRefinement registry)) (F : GFactPattern Sig) : Sources registry F :=
-  match (registry.resolveSources refs F).refined with
-  | some _ => registry.resolveSources refs F          -- a user refinement matched
-  | none => derivedSources_along registry hstd hal F  -- else use the derived refinement
 
 end Tamalean.Core.DerivedSources

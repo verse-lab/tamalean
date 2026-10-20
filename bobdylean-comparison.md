@@ -73,12 +73,12 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
   this"). A signature source derived from the rules (`Tamalean/Examples/DH/SignatureCheck.lean`,
   by `KeyedOrigin`) plays the role of `types`, and all seven `dh.spthy` lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
-  `KeyedExtraction` + `AtomicSources` ≈ 4,900 lines, 139 theorems (2,690 and 53 when this
+  `KeyedExtraction` + `AtomicSources` ≈ 4,600 lines, 155 theorems (2,690 and 53 when this
   was written). DyLean has no analogue and needs none. But its correctness rests on
-  `ExtractStep.isSubterm` (`DerivedSourcesSound.lean:472-476`), which has no theory-aware
+  `ExtractStep.isSubterm` (`DerivedSourcesSound.lean:487-491`), which has no theory-aware
   analogue when a right-hand side is *constructed* rather than contained. So anchoring,
   keyed extraction and the derived sources are stated for registries without
-  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:165-166`);
+  theory-deconstruction rules (`GRuleRegistry.Standard`, `DerivedSources.lean:148-149`);
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
   over a builtin get their other sources from analyses checked over every rule
   (`ExposureCover.lean`, which builds on `AtomicSources`; `InvariantCover.lean`;

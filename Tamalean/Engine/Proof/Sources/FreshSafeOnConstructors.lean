@@ -32,8 +32,7 @@ Two carriers discharge it:
 
 Nothing here helps a base with a collapsing constructor law (`exp(x, one) = x`,
 `x ⊕ 0 = x`): there `KU(~n)` really can be concluded by a construction step, and the
-one-disjunct source lemma is false, not merely unproved.  Use
-`AtomicSources.honestFresh_KU_source_KD_or_super` for those. 
+one-disjunct source lemma is false, not merely unproved.
 
 The proofs about these definitions are in `FreshSafeOnConstructorsSound.lean`.
 -/
