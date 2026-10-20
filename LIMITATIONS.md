@@ -912,8 +912,8 @@ No fixed finite plan tree uniformly unfolds all such traces. `CyclicCover.lean`
 proves the well-founded kernel for a finite cyclic cover (back-edges are
 sound because every followed premise lies before its producer). What bounds the
 chase in a proof is a source refinement, and the framework derives such
-refinements: for standard registries (`GRuleRegistry.Standard`: `DerivedSources`,
-`Anchoring`, `KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
+refinements: for standard registries (`GRuleRegistry.Standard`: `Anchoring`,
+`KeyedExtraction`, `ConstructorSources`), and, for atomic `KU`
 facts, also over an equational builtin's rules (`StandardWith`:
 `AtomicSources`). What those refinements ask of a model is derived from the
 registry too (`RegistrySources.lean`): which terms to anchor, from the rules'
@@ -1020,10 +1020,8 @@ with the lift for a `KU` query. A case extracted from an output at a position
 that the query does not determine also states the equation of the position and
 the query (`positionEq`, `ConstructorSources.lean`), so it stands for no
 instance at which the output does not contain the queried term. The cases of
-the other sources name no derivation: the unanchored generic ones
-(`DerivedSources`), the weak fresh-name sources (`FreshSourcesWeak`), the
-sources from the analyses over every rule, and the hand-written sources of the
-Diffie–Hellman case study.
+the other sources name no derivation: the sources from the analyses over every
+rule, and the hand-written sources of the Diffie–Hellman case study.
 
 The exposure sources of the two xor models (LAK06 and the pair-gap test) have,
 in front of the analysis's cases, the cases *extracted from the outputs of the

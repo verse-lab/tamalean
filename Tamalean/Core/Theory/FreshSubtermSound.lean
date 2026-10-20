@@ -6,12 +6,11 @@ import Tamalean.Core.Theory.ACComposable
 # Normalization never invents a fresh atom — not even as a subterm
 
 `GTheory.normFreshOccurs` (`NormFreshOccurs`, `Theory.lean`) is the weak freshness law:
-if normalizing an application *is* a fresh atom, that atom sat inside an argument.  It is
-what the atomic `KU` source `honestFresh_KU_source_KD_or_super` rests on, and it covers
-exactly one step of collapse.
+if normalizing an application *is* a fresh atom, that atom sat inside an argument.  It
+covers exactly one step of collapse.
 
-Iterating that source analysis — following the "super" disjunct `KU u` with `~n ⊑ u` back
-through the trace — needs the same law for a fresh atom that merely *occurs* in the result:
+Following a fresh atom through the attacker's knowledge (`FreshOrigin.lean`) needs the same
+law for a fresh atom that merely *occurs* in the result:
 
     NormFreshSubterm nrm :=
       ∀ f args n, ~n ⊑ nrm (f args) → ∃ a ∈ args, ~n ⊑ nrm a
@@ -33,7 +32,7 @@ The concrete theories (`Tamalean/Theories/DHGroup/FreshSubterm.lean`,
 `Tamalean/Theories/Xor/FreshSubterm.lean`) are instances of the generic theorem at their
 `Composable` proofs.
 
-`NormFreshSubterm.subterm_of_norm` is the closed form the iteration actually uses: for a
+`NormFreshSubterm.subterm_of_norm` is its closed form: for a
 normalizer that fixes the atoms, `~n ⊑ nrm t → ~n ⊑ t` for *every* term `t`.
 
 The definitions it is about are in `FreshSubterm.lean`.

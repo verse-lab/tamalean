@@ -6,8 +6,8 @@ import Tamalean.Core.Proof.Sources.Deduction
 /-!
 # Derived sources for atomic attacker facts: the proofs
 
-The certificates of the atomic `KU` sources, under a fresh-safe and under a weak theory.  The code
-they are about is in `AtomicSources.lean`.
+The certificates of the atomic `KU` sources, under a fresh-safe theory.  The code they are about
+is in `AtomicSources.lean`.
 -/
 
 namespace Tamalean.Core.AtomicSources
@@ -125,76 +125,6 @@ theorem honestFresh_KU_source_KD {registry : GRuleRegistry Sig} {thys : List Sig
       hqcons hqnotGenFresh).elim
   · exact (AttackerRules.kuApply_not_producer hp hku
       (registry.step_freshSafe htr hp hfs) hconcl hfresh).elim
-
-/-- **The atomic `KU` source under a weak theory.**  Drop `FreshSafe` and the `kuApply`
-case no longer dies: with a unit, nilpotence or destructor equation a construction step
-really can *expose* the honest nonce that was sitting inside one of its arguments
-(`~n ⊕ 0 = ~n`).  What `AttackerRules.kuApply_fresh_premise` still delivers is a premise
-`KU u` of that very step with `t` a subterm of `u`, and premises are available in the
-reachable pre-state — hence the second disjunct.
-
-This is the twin of `honestFresh_KU_source_KD` that holds for **every** `GTheory`: no
-hypothesis on the normalizer at all.  A `FreshSafe` theory recovers the one-disjunct
-statement, because there the `kuApply` branch is impossible outright. -/
-theorem honestFresh_KU_source_KD_or_super {registry : GRuleRegistry Sig}
-    {thys : List Sig.FunSym} (hstd : registry.StandardWith thys) (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
-    {i : Nat} {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
-    {t : Sig.GTerm} (huse : HonestFreshUse dt t) (hKU : GFact.KU t ∈ state) :
-    ReachableFactBefore registry dt i (GFact.KD t) ∨
-      ∃ u : Sig.GTerm, ReachableFactBefore registry dt i (GFact.KU u) ∧ t.IsSubterm u := by
-  have hstateNorm : state.Normalized registry.theory :=
-    hpre.state_normalized (initialState_normalized registry.theory)
-  have hKUNorm : registry.theory.normFact (GFact.KU t) = GFact.KU t := by
-    rcases hKU with hlinear | hpersistent
-    · exact hstateNorm.1 _ hlinear
-    · exact hstateNorm.2 _ hpersistent
-  have htNorm : registry.theory.normTerm t = t := by
-    simpa [registry.theory.normFact_eq, GFact.mapTerms] using hKUNorm
-  have hfresh : t.IsFresh := HonestFreshUse.isFresh hstd.1 htr huse
-  obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hKU
-  have hthy : (dt[p]'hp).theory = registry.theory := registry.step_theory htr hp
-  rcases ku_producer_classification hstd hrule hconcl with
-      hcoerce | hpub | hgenFresh | ⟨f, hku⟩
-  · -- coerce: exactly as in the `FreshSafe` proof
-    left
-    obtain ⟨_final, hsteps⟩ := htr
-    obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-    have ht : (dt[p]'hp).theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) = t := by
-      rw [GStep.conclusion, hcoerce] at hconcl
-      have heq : t = (dt[p]'hp).theory.normTerm ((dt[p]'hp).valuation ⟨0⟩) := by
-        simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id,
-          GFactPattern.evalT, GFactPattern.eval,
-          (dt[p]'hp).theory.normFact_eq, GFact.mapTerms] using hconcl
-      exact heq.symm
-    have hKDPrem : GFact.KD t ∈ (dt[p]'hp).premise := by
-      rw [GStep.mem_premise]
-      refine ⟨.KD AttackerRules.x, ?_, ?_⟩
-      · rw [hcoerce]; simp [AttackerRules.coerce]
-      · simp [GFactPattern.evalT, GFactPattern.eval,
-          (dt[p]'hp).theory.normFact_eq, GFact.mapTerms,
-          AttackerRules.x, AttackerRules.x_id, ht]
-    exact ⟨p, hpi, state0, hpre0, by
-      simpa [registry.theory.normFact_eq, GFact.mapTerms, htNorm] using
-        htrans.premise_avail _ hKDPrem⟩
-  · exact (AttackerRules.pub_not_producer hp hpub hconcl hside hfresh).elim
-  · obtain ⟨q, hq, hqcons, hqnotGenFresh⟩ := huse
-    exact (AttackerRules.genFresh_not_producer hwf htr hfu hp hq hgenFresh hconcl
-      hqcons hqnotGenFresh).elim
-  · -- the branch the strong law used to kill: a superterm premise survives
-    right
-    obtain ⟨n, rfl⟩ : ∃ n, t = GTerm.fresh n := by
-      cases t with
-      | fresh n => exact ⟨n, rfl⟩
-      | const _ => simp [GTerm.IsFresh] at hfresh
-      | func _ _ => simp [GTerm.IsFresh] at hfresh
-    obtain ⟨u, huprem, husub⟩ := AttackerRules.kuApply_fresh_premise hp hku hconcl
-    have hunorm : registry.theory.normFact (GFact.KU u) = GFact.KU u := by
-      have := (dt[p]'hp).premise_normalized _ huprem
-      rwa [hthy] at this
-    obtain ⟨_final, hsteps⟩ := htr
-    obtain ⟨state0, _state1, hpre0, htrans⟩ := hsteps.decompose hp
-    exact ⟨u, ⟨p, hpi, state0, hpre0, by rw [hunorm]; exact htrans.premise_avail _ huprem⟩, husub⟩
 
 /-- The certificate of `honestFreshKURefined`. -/
 theorem honestFreshKURefined_sound (registry : GRuleRegistry Sig) {thys : List Sig.FunSym} (hstd : registry.StandardWith thys)

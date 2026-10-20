@@ -5,9 +5,9 @@ import Tamalean.Core.Theory.FreshSubtermSound
 # The subterm freshness law for Tamarin's full DH theory
 
 `exp(~n, one) = ~n` breaks the strong freshness law (`theory_not_freshSafe`), so the
-one-disjunct honest-fresh `KU` source cannot exist over this theory.  What the two-disjunct
-source needs in order to be *iterated* is `NormFreshSubterm`: a fresh atom occurring in the
-normal form of a DH application occurred in a normalized argument.
+one-disjunct honest-fresh `KU` source cannot exist over this theory.  What holds instead, and
+what fresh origin (`FreshOrigin.lean`) needs, is `NormFreshSubterm`: a fresh atom occurring in
+the normal form of a DH application occurred in a normalized argument.
 
 There is no new per-theory argument.  The Lankford normal form is a comb over the arguments'
 atoms — that is `rtheory_alien_subterm` in `Composable.lean`, proved once for every atom or

@@ -32,12 +32,10 @@ import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Proof.Sources.DerivedSourcesSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Proof.Matching.Determinacy
-import Tamalean.Core.Proof.Sources.FreshChase
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Normalized.FreshPositionsSound
 import Tamalean.Core.Theory.FreshSubtermSound
 import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-import Tamalean.Core.Proof.Sources.FreshSourcesWeakSound
 import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 import Tamalean.Core.Proof.Uniqueness.Lineage
 import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
