@@ -47,10 +47,16 @@ tests first, and what the construction's state carries, except for the formulas 
   the instance's slot or value (`NNFFormula.evalT_subst`), with the value's sort from the sort
   conditions the opening adds.
 
-**What is left**: the seeded lemmas, which the check exempts, and the universals, which the check
-finds saturated.  The statement takes the two as hypotheses (`SolvedBuilt.evalT_formulas`):
-`Tamalean/Core/Search/Completeness.lean` states the first as a precondition of its statements,
-and the second as a gap of the construction.  The statement also asks that every slot of the
+* **Statements that no step lies between two slots** (`Constraint.adjacent`, which `kuFact`
+  adds) hold: the construction records a time point for the second slot's class only where the
+  first's has one, at most one before it (`SolvedBuilt.adjacent`).
+
+**What is left**: the seeded lemmas, which the check exempts, and the other universals, which the
+check finds saturated.  The statement takes the two as hypotheses (`SolvedBuilt.evalT_formulas`),
+a universal's with the less nested formulas: `Tamalean/Core/Search/Completeness.lean` states the
+first as a precondition of its statements, and `UniversalsHold.lean` proves the second where the
+saturation reads a match at every value of a universal's binders at which its guards hold, which
+`Completeness.lean` states as a gap of the construction.  The statement also asks that every slot of the
 leaf that needs a time point have one (`needsTimePoint`: the construction fails where it gives
 one none); that no name of the leaf and none of the rules has a prime (`Ctx.unprimedNamesB`,
 `GRuleRegistry.unprimedNamesB`): every context the checker reaches from a seed of the scope has
@@ -1662,7 +1668,9 @@ theorem SolvedBuilt.lt_of_tLt_readCtx (h : SolvedBuilt registry D X cert gs s)
   exact h.lt_of_tLt hc hab.1 hab.2
 
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
-seeded lemmas the leaf has and its universals do.  The leaf `X` passes the check's conditions on
+seeded lemmas the leaf has do, its statements that no step lies between two slots
+(`SolvedBuilt.adjacent`), and each of its other universals where its less nested formulas do
+(`SolvedBuilt.evalT_universal`, in `UniversalsHold.lean`).  The leaf `X` passes the check's conditions on
 formulas and on the layout, the closers `orderClash` and `openContra` do not close it, its nodes'
 actions are observed at their slots (`ActionsUnified`), the construction gives a time point to
 every slot of its constraints that needs one (`needsTimePoint`: its steps, facts, observed
@@ -1679,7 +1687,9 @@ construction's names faithful), a negated ordering from the leaf's orderings, ti
 and adjacencies; a conjunction, a disjunction and an existential of a time point over a
 conjunction of atoms from the parts and the instance the check finds in the leaf (`openedIn`);
 another existential from an instance the leaf has at a capture-free substitution
-(`evalT_exT_of_instance`, `evalT_exM_of_instance`). -/
+(`evalT_exT_of_instance`, `evalT_exM_of_instance`); a statement that no step lies between two
+slots where no time point lies between theirs (`evalT_of_isAdjacency`); another universal by the
+hypothesis, with the less nested formulas. -/
 theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
     {lemmas : List (NNFFormula Sig)} {next : Supply}
     (hform : formulaFailure registry lemmas (readCtx X) next = none)

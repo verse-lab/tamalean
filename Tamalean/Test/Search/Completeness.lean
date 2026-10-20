@@ -925,6 +925,32 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends o
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_universal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_universal
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.evalT_guarded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.evalT_guarded
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.adjacent
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

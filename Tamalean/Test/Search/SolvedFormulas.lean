@@ -30,7 +30,7 @@ solved leaf of the three now realizes its leaf, and `certify` reports each attac
   `'P0'` violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`,
   which the guard does not match, since `?0` has no definition, so the check finds the universal
   saturated.  The construction gave `?0` the name `P0`, as in `SolvedNames`, and the built trace
-  falsified the universal.  This was where the gap `ConstructionGaps.universalsHold` failed.
+  falsified the universal.  This was where the gap on the universals, now `ConstructionGaps.guardsMatched`, failed.
 
 The construction now gives the `i`-th public variable a leaf leaves open the `i`-th column name
 followed by a prime: `A'`, `B'`, …, `Z'`, `AA'`, … (`SolvedForm.publicName`).  No quoted name of

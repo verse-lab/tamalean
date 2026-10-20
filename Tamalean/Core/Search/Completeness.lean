@@ -169,8 +169,9 @@ the state, and an edge goes forward between two facts that are one (`BuiltFromSo
 class, at the class's own step or, without one, at a step that logs the class's actions and
 concludes what it records, where the state has the facts the class places there
 (`SolvedForm.Group.placedB`), keeps the context's orderings with the time points recorded
-before (`SolvedForm.orderedB`), and is none of a class the context separates from the slot's by a
-negated time equality (`SolvedForm.apartB`), all carried by its state; it reads a solved leaf as
+before (`SolvedForm.orderedB`), is none of a class the context separates from the slot's by a
+negated time equality (`SolvedForm.apartB`), and leaves no step between two slots the context says
+are adjacent (`SolvedForm.adjacentB`), all carried by its state; it reads a solved leaf as
 the check does (`SolvedForm.instanceEquations_eq_nil`), and the solved check's conditions on
 equations and sorts, classes and instances, the steps' instances and observed actions relate the
 leaf's patterns to that step's values.  That the layout's depth-first order of a leaf's
@@ -192,12 +193,15 @@ finds a formula of a leaf the search reaches true where it holds (`BuiltFromSolv
 every formula of a context the checker reaches from a seed of the scope is one the witness
 evaluator decides, or a statement that no step lies between two slots
 (`Reached.decidedFormulas`, in `Invariant/DecidedFormulas.lean`).  That the formulas of a solved
-leaf hold on the built trace, but for the seeded lemmas and the universals: its connectives and
-existentials from the parts and instances the check finds in it, its orderings, time equalities
-and negated time equalities from the construction's time points, a negated ordering from the
-check's condition on the layout and the closer `orderClash`, its disequations and negated actions
-from the construction's names, which are faithful at every leaf the search reaches
-(`BuiltFromSolved.evalT_formulas`, from `FormulasHold.lean`).  That a realization of such a
+leaf hold on the built trace, but for the seeded lemmas: its connectives and existentials from the
+parts and instances the check finds in it, its orderings, time equalities, negated time equalities
+and statements that no step lies between two slots from the construction's time points, a negated
+ordering from the check's condition on the layout and the closer `orderClash`, its disequations
+and negated actions from the construction's names, which are faithful at every leaf the search
+reaches, and its guarded universals where the saturation reads a match at every value of the
+binders at which the guards hold: there it proposes nothing, so the leaf has the instance's
+residual or makes one of its disjuncts true (`BuiltFromSolved.evalT_formulas`, from
+`FormulasHold.lean` and `UniversalsHold.lean`).  That a realization of such a
 context realizes the seed (`Reached.holds_seed`, in `Invariant/SeedRealized.lean`): every case
 of a reduction keeps its context, so that the built trace satisfies the lemma's negation where a
 trace that realizes the seed does (`BuiltFromSolved.violates`).  That every leaf the search
@@ -1585,7 +1589,11 @@ theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig}
   · simp [searchCloses, leafCloses, hc] at h
 
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
-seeded lemmas the leaf has and its universals do (`SolvedForm.SolvedBuilt.evalT_formulas`): the
+seeded lemmas the leaf has do, and where the saturation reads a match of each of its guarded
+universals at every value of the binders at which the guards hold (`SolvedForm.MatchRead`;
+`SolvedForm.SolvedBuilt.evalT_formulas`, `SolvedForm.SolvedBuilt.evalT_universal`; its statements
+that no step lies between two slots hold, `SolvedForm.SolvedBuilt.adjacent`): the universals of
+the leaf are guarded, or such statements (the invariant, `Reached.guardedUniversals`), and the
 leaf passes the check's conditions on formulas and on the layout
 (`SolvedForm.formulas_of_leafFailure`), the search does not close it by `orderClash` or
 `openContra` (`OpenReachable.orderClash_eq_false`, `OpenReachable.openContra_eq_false`), its
@@ -1661,11 +1669,12 @@ where it holds (`BuiltFromSolved.formulas`), and that the facts in a state at a 
 node are in the state there (`BuiltFromSolved.states`: the construction places such a class only
 where they are), and that an edge goes forward (`BuiltFromSolved.edge_lt`: the construction
 records a time point only where it keeps the context's orderings), and that the leaf's formulas
-hold where its seeded lemmas and its universals do (`BuiltFromSolved.evalT_formulas`), and the
-seeded lemmas hold where the statements' precondition says they hold on every valid trace
-(`LemmasHold`): the built trace is one (`BuiltFromSolved.validTrace`).  So what is left of it is
-that the leaf's edges name an assignment's providers (`edgeProviders`), that the universals hold
-(`universalsHold`), and the chains that were neither ended nor unfolded (`chainsWaiting`: one
+hold where its seeded lemmas do and the saturation reads a match of each guarded universal at the
+values at which its guards hold (`BuiltFromSolved.evalT_formulas`), and the seeded lemmas hold
+where the statements' precondition says they hold on every valid trace (`LemmasHold`): the built
+trace is one (`BuiltFromSolved.validTrace`).  So what is left of it is that the leaf's edges name
+an assignment's providers (`edgeProviders`), that the saturation reads those matches
+(`guardsMatched`), and the chains that were neither ended nor unfolded (`chainsWaiting`: one
 that has ended holds with its edge, `BuiltFromSolved.holdsB_chain_of_edge`, and one that was
 unfolded along the unfoldings, `BuiltFromSolved.holdsB_chain`).  Each is a gap, to be proved and
 removed. -/
@@ -4688,7 +4697,8 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   out (`SolvedForm.admission`); for a class without a step, the state at its time point lacks a
   fact the leaf places there (a linear fact the trace consumed before the cut,
   `SolvedForm.Built.cut`); and the time point would break another ordering of the context
-  (`SolvedForm.orderedB`).  Every solved leaf of the corpus realizes its leaf.  Discharged by an
+  (`SolvedForm.orderedB`), be that of a class the context separates from it (`SolvedForm.apartB`),
+  or leave a step between two slots the context says are adjacent (`SolvedForm.adjacentB`).  Every solved leaf of the corpus realizes its leaf.  Discharged by an
   order for each leaf that passes the other conditions, with a proof that the assembly in that
   order adds each class's step as it is, or finds that the earlier step is the class's own (the
   solved check's conditions on attacker facts, the merges and the ordering, read against the
