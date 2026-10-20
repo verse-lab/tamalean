@@ -677,11 +677,13 @@ three `Fr` premises and two outputs, so two steps of it that the search identifi
 parameter by parameter (`Reduction.nodeEq`), where a merge fact by fact would keep two
 instances; a step of it that takes one fresh name at two of its premises is closed
 (`freshTwiceClash`).  The search leaves 18 leaves open, so the table is the summary of the sweep
-at the default fuel: one leaf is solved, the one with the attack. -/
+at the default fuel: two leaves are solved, each with an attack.  In the second the attacker's
+`KU(~m)` is solved by the exposure case "R outputs it", the output `~m` itself, which records its
+receipt and lift; before that case recorded a derivation, the leaf was unverifiable. -/
 
 /--
-error:   fuel 26: 18 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 18 open leaves, 1 solved, 1 with a trace, 0 of them rejected by the check
+error:   fuel 26: 18 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 18 open leaves, 2 solved, 2 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -764,8 +766,8 @@ end Tamalean.Test.Search.SolvedCheck.Raw
 fragment the check is designed for.  They have an equational builtin, and their criteria have
 union elements, which is no condition of the check; "non-redundant" is the verdict of the
 built-in criteria on the trace (`Witness.nonRedundantB`), which does not decide union elements
-either.  Their sources are the exposure analysis's, whose cases record no derivation, so a leaf
-that uses one builds no trace.  No leaf is solved, also on the searches cut short: at every
+either.  Their sources are the exposure analysis's, whose cases here record no derivation (the
+name sits under a union or a key), so a leaf that uses one builds no trace.  No leaf is solved, also on the searches cut short: at every
 fuel the one open leaf is rejected. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Multiset

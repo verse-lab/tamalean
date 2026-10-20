@@ -248,8 +248,9 @@ example : (extracted 5 (Ctx.sourceView [.eqTerm (mv 5) (mv 2), .node ⟨3⟩ ⟨
 /-! ## In the model's source
 
 The model's source (`XorPairGap.Sources.source`) has the extracted cases in front of the four
-cases of the exposure analysis, which cover and record no derivation
-(`SourceRefinement.withCases`). -/
+cases of the exposure analysis, which cover (`SourceRefinement.withCases`).  Three of those have
+the name under `xor` and record no derivation; the fourth, the output `~m` itself, records its
+receipt and lift (`extractLift []`). -/
 
 /-- The cases the model's default sources give `KU(?i)`. -/
 private def casesOf (i : Nat) : List (FactSourceCase S) :=
@@ -267,7 +268,8 @@ example : (casesOf 0).map (·.ingredientFacts) =
      [.Out (mv 0)]] := by decide +kernel
 
 example : (casesOf 0).map (shape ·.derivation) =
-    [some ("extractLiftModulo", [("d_xor_0", [0]), ("kd_fst", [])]), none, none, none, none] := by
+    [some ("extractLiftModulo", [("d_xor_0", [0]), ("kd_fst", [])]), none, none, none,
+      some ("extractLift", [])] := by
   decide +kernel
 
 example : (casesOf 0).take 1 = extracted 0 ∧ (casesOf 2).take 2 = extracted 2 := by
@@ -293,8 +295,8 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor.LAK06
 LAK06's source (`Tamalean/Examples/Xor/ExposureLaw.lean`) has the extracted cases in front of
 the analysis's as well.  Its names that reach the attacker cross no sum: the reader's challenge
 `~r0` is its own output, and the tag's nonce `~r1` is projected out of the tag's reply,
-`<~r1, h(r0 ⊕ ~r1 ⊕ ~k)>`.  So their cases record `extractLift`.  Under `h` nothing is
-reached: the reply gives no case for `~k`. -/
+`<~r1, h(r0 ⊕ ~r1 ⊕ ~k)>`.  So their cases record `extractLift`, the analysis's case of the reply
+as well as the extracted one.  Under `h` nothing is reached: the reply gives no case for `~k`. -/
 
 private abbrev L := protocolSig
 
@@ -326,7 +328,7 @@ example : (casesOf 1).map (·.ingredientFacts) = [[.Out reply],
     [.Out (.func .pair [mv 1, .func .h [.func .xor [.func .xor [mv 5, mv 1], mv 3]]])]] := by
   decide +kernel
 
-example : (casesOf 1).map (path ·.derivation) = [some [("kd_fst", 0)], none] := by
+example : (casesOf 1).map (path ·.derivation) = [some [("kd_fst", 0)], some [("kd_fst", 0)]] := by
   decide +kernel
 
 /-- The key `~k`, which the tag's step reads from `!Tag` and takes no `Fr` of, and which its reply

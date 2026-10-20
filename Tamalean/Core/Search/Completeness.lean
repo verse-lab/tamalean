@@ -260,7 +260,8 @@ search and the kernel take.  `certifyData` picks a trace by the Boolean the kern
   has no default sources, and its criteria are pairing, the merges and eager splitting only;
 * *multiset union*: the criteria add union elements, which `Witness.nonRedundantB` does not
   decide (the general form of the attack, `SearchReachable.attack_of_solved_anyCriteria`, needs
-  no criteria), and the exposure sources record no derivation;
+  no criteria), and the exposure sources record a derivation only where deconstructions that
+  need no key bring the name out of an output, not through a union;
 * *xor* and *Diffie–Hellman*: equations and sorts between sums or products, chains through
   `d_xor_0` and `d_exp_0`, and tables of variants and groups in the carrier;
 * *a lemma that applies a destructor* (`fst(x)`): its seed is outside the scope, and its search
