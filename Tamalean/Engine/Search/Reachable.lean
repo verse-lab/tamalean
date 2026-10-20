@@ -30,7 +30,8 @@ which a report reads (`Search.scopeNotes`): a seed and a leaf record every step 
 a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
 actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
 are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
-`Ctx.decidedUniversalsB`), and a model's registry has the
+`Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
+(`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), and a model's registry has the
 attacker's rules the checker and the source cases build nodes of
 (`GRuleRegistry.attackerRulesB`) and side conditions on variables only
 (`GRuleRegistry.sidesOnVariablesB`).
@@ -204,6 +205,22 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory 
   ctx.all fun c => match c with
     | .formula φ => universalsEvaluated T φ
     | _ => true
+
+/-- **No public name of the context has a prime** (`SolvedForm.unprimed`), in any pattern of its
+constraints (`SolvedForm.constraintArgs`, `SolvedForm.patUnprimed`).  No quoted name of Tamarin
+has one: its lexer reads `'…'` up to the next prime or newline.  The construction gives the public
+variables a leaf leaves open names with primes (`SolvedForm.publicName`), so that these names are
+none the leaf mentions. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
+  (ctx.flatMap SolvedForm.constraintArgs).all SolvedForm.patUnprimed
+
+/-- **No public name of a rule of the registry has a prime** (`SolvedForm.unprimed`), in its
+premises, actions and conclusions (`SolvedForm.ruleArgs`, `SolvedForm.patUnprimed`), as no quoted
+name of Tamarin has: so
+the names the construction gives the public variables a leaf leaves open (`SolvedForm.publicName`)
+are none the rules mention. -/
+def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
+  (registry.rules.flatMap SolvedForm.ruleArgs).all SolvedForm.patUnprimed
 
 /-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/
 def _root_.Tamalean.Core.GTermCondition.onVariable :

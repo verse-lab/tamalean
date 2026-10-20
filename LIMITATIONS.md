@@ -2273,7 +2273,9 @@ Limitations:
   `SolvedForm.admission`). Otherwise
   the instance of each step is its node's, and the source case that solved
   each attacker fact is recovered from the leaf's path; a variable the leaf
-  leaves open becomes a fresh name of the attacker's own, or a public name; two
+  leaves open becomes a fresh name of the attacker's own, or a public name
+  `A'`, `B'`, …, `AA'`, … (a prime, which no quoted name of Tamarin contains,
+  so the name is none the model or the lemma mentions); two
   instances of one rule at steps the leaf identifies are taken for one
   instance, parameter by parameter (`instanceEquations`, which the search's
   `nodeEq` has made the leaf's own wherever it took it); and the
@@ -2540,7 +2542,11 @@ fact one by one, and the search chases them one by one, but not through a
 last-resort schema), symbol tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
-being their rules' symbols), and a source table of checked plans: each entry's
+being their rules' symbols), rules none of whose public names has a prime
+(`GRuleRegistry.unprimedNamesB`, as no quoted name of Tamarin has: the
+construction gives the public variables a solved leaf leaves open the names
+`A'`, `B'`, …, so that these names are none a rule mentions), and a source
+table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
@@ -2562,15 +2568,17 @@ positive and negative guards, an action in which the variable occurs at an
 argument-wise position, an equation whose other side is fixed further out, or one
 through a variable bound inside it), and every binder of its formulas occurs in
 its body (`Ctx.bindersOccurB`, as in a guarded formula, whose bound variables
-occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside); with the
-universals, Tamarin's guardedness, read on the seed. The scope asks the same
+occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), and none
+of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules); with
+the universals, Tamarin's guardedness, read on the seed. The scope asks the same
 guards of the source table's goals. For the statement about a lemma
 (`LemmaScope`), the seed's part is three checks the kernel decides on the
-lemma and its reused lemmas: the lemma is closed, the context `certify` searches
-from passes the checks above (`Ctx.seedScopeB`), and the witness evaluator
-decides the lemma's negation (`TraceEval.decidesB`: every quantifier of it has
-the guards the evaluator reads, as the antecedent's actions guard the outer
-ones). The criteria (`CriteriaScope`): the four
+lemma and its reused lemmas: the lemma is closed, the context `certify`
+searches from passes the checks above, the one on names included
+(`Ctx.seedScopeB`), and the witness evaluator decides the lemma's negation
+(`TraceEval.decidesB`: every quantifier of it has the guards the evaluator
+reads, as the antecedent's actions guard the outer ones). The criteria
+(`CriteriaScope`): the four
 built-in ones with their forbidden patterns, as the data the search runs with.
 MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
@@ -2711,8 +2719,8 @@ The trace built from a solved leaf (`ConstructionGaps`):
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it that names every edge's provider is proved, `BuiltFromSolved.providers`, and so, with the order of its time points, `BuiltFromSolved.edge_lt`, that the trace realizes the edges: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
-| `universalsHold` | the leaf's universals hold on it (the check finds them saturated, `saturationMove?`, which matches a guard after the context's definitions): with faithful names, every action of the trace that a guard matches is an observation of the leaf that the saturation matches, the steps the construction adds included (`Built.Sound` records neither); the instance at such a match captures no variable (an invariant on bound slots) and the checker refutes its guards (a time equality between two slots only where they are one slot or the leaf has that equality); its residual holds; and the construction leaves no step between two slots the leaf says are adjacent | in the scope, through the construction's names: `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]` and `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j` (`SolvedUniversalNames` in `Test/Search/SolvedFormulas.lean`): the guard `Got('P0')` does not match the observation `Got(?0)`, and the construction names `?0` `P0`, so a solved leaf keeps a universal its trace falsifies. Fix: the one of `formulasLeft`, draw enough candidate names. (`SolvedUniversal` there failed while the saturation did not match a guard after the definitions; it does now, and `certify` finds that model's attack) |
-| `formulasLeft` | the leaf's other formulas whose truth is not proved hold on it (`SolvedForm.FormulaLeft`): its disequations and negated actions where the construction's names for open variables are not faithful (`SolvedForm.OpenNamesFaithful`), negated actions at a class without a node where a rule logs a `KU` or a `K` together with another action (only an attacker rule of the registry's own can, `SolvedForm.attackerActionsAloneB`), negated time equalities, an ordering one slot of which has no time point, and an existential opened only at instances that capture a variable (proved: `⊤`, observed actions, equations, time equalities, orderings between slots with time points, negated orderings, disequations, and negated actions at a class with a node, or without one where no rule logs a `KU` or a `K` with another action, where the names are faithful, `SolvedBuilt.evalT_disequation`, `SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, and the conjunctions, disjunctions and existentials the check finds opened, `SolvedForm.SolvedBuilt.evalT_formulas`; that the witness evaluator decides every formula and so finds it true is proved too, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`) | in the scope, a disequation: rules that mention the public names `A` to `Z`, `A1` and `P0` (`Test/Search/SolvedFormulas.lean`): the construction gives a public variable the name `P0` (`openNames` falls back to `P` and its number untested), so `?0 ≠ 'P0'` is false on the trace. Fix: draw enough candidate names. Outside the scope the evaluator does not decide the formulas: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
+| `universalsHold` | the leaf's universals hold on it (the check finds them saturated, `saturationMove?`, which matches a guard after the context's definitions): that the construction's names are faithful, which they are where no name of the leaf and none of the rules has a prime (`openNamesFaithful_of_unprimedNamesB`, proved; the scope asks it of the rules and the seed, and the invariant that every reached context keeps it is missing, as for `formulasLeft`); with faithful names, every action of the trace that a guard matches is an observation of the leaf that the saturation matches, the steps the construction adds included (`Built.Sound` records neither); the instance at such a match captures no variable (an invariant on bound slots) and the checker refutes its guards (a time equality between two slots only where they are one slot or the leaf has that equality); its residual holds; and the construction leaves no step between two slots the leaf says are adjacent | no model in the scope known. (`SolvedUniversal` in `Test/Search/SolvedFormulas.lean` failed while the saturation did not match a guard after the definitions, and `SolvedUniversalNames` there, `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]` with `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j`, while the construction gave the open public variable the name `P0`, which the rules mention; the saturation now matches after the definitions, the construction gives the variable the name `A'`, and `certify` finds both attacks) |
+| `formulasLeft` | the leaf's other formulas whose truth is not proved hold on it (`SolvedForm.FormulaLeft`): its disequations and negated actions where a name of the leaf has a prime (`Ctx.unprimedNamesB`; the scope excludes such names of the seed and the rules, and what is missing is the invariant that no context the checker reaches has one, which needs the same of a plan's data, of the sources' cases and of the table's entries), negated actions at a class without a node where a rule logs a `KU` or a `K` together with another action (only an attacker rule of the registry's own can, `SolvedForm.attackerActionsAloneB`), negated time equalities, an ordering one slot of which has no time point, and an existential opened only at instances that capture a variable (proved: `⊤`, observed actions, equations, time equalities, orderings between slots with time points, negated orderings, disequations, and negated actions at a class with a node, or without one where no rule logs a `KU` or a `K` with another action, where no name of the leaf and none of the rules has a prime, so that the construction's names `A'`, `B'`, … are faithful, `openNamesFaithful_of_unprimedNamesB`, `SolvedBuilt.evalT_disequation`, `SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, and the conjunctions, disjunctions and existentials the check finds opened, `SolvedForm.SolvedBuilt.evalT_formulas`; that the witness evaluator decides every formula and so finds it true is proved too, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`) | no model in the scope known (`SolvedNames` in `Test/Search/SolvedFormulas.lean`, rules that mention the public names `A` to `Z`, `A1` and `P0`, failed while the construction gave a public variable the name `P0`, so that `?0 ≠ 'P0'` was false on the trace; it gives it the name `A'` now, and `certify` finds the attack). Outside the scope the evaluator does not decide the formulas: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction derives by the source cases' derivations, not along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
 
 An open leaf that fails the solved check, by the group of its failure

@@ -168,11 +168,11 @@ frontmost by an edge, and the other at its own position: the attack has a `Start
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (6 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
-  1. Start: [Fr(~2)] --[Started(~2)]-> [St($A)]
-  2. Use: [St($A)] --[Used($A)]-> []
+  1. Start: [Fr(~2)] --[Started(~2)]-> [St($A')]
+  2. Use: [St($A')] --[Used($A')]-> []
   3. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
-  4. Start: [Fr(~1)] --[Started(~1)]-> [St($A)]
-  5. Use: [St($A)] --[Used($A)]-> []
+  4. Start: [Fr(~1)] --[Started(~1)]-> [St($A')]
+  5. Use: [St($A')] --[Used($A')]-> []
 -/
 #guard_msgs in
 example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j := by

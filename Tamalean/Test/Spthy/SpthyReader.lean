@@ -29,7 +29,8 @@ import Tamalean.Test.Spthy.MinimalSpthy
   indexed variables `x.1`, Unicode formulas, and a proof script after every lemma.  It reads
   to the same protocol rules and the same lemma formulas as `minimal.spthy` itself;
 * `err_*.spthy` — constructs the core cannot represent, and what Tamarin rejects.  Each error
-  names the construct and the file position.
+  names the construct and the file position.  Two of them have a quoted name with a newline and
+  with a prime, which no quoted name can contain.
 -/
 
 namespace Tamalean.Test.Spthy.SpthyReader
@@ -305,6 +306,81 @@ error: spthy/err_trace_word.spthy:5:16: tamarin_theory_file: expected `exists-tr
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/err_trace_word.spthy"
+
+/-! ## Quoted names
+
+A quoted name never contains a prime or a newline, in Tamarin and in the reader: Tamarin's lexer
+reads `'…'` as `many1 (noneOf "'\n")`, and the reader scans from the opening prime to the next
+prime or newline (`Spthy.lexFrom`), so a prime ends the name, and a newline before the closing
+prime is an error.  The trace construction relies on it: it gives the public variables a solved
+leaf leaves open the names `A'`, `B'`, … (`SolvedForm.publicName`), which no model or lemma read
+from a file mentions.  In `'it's'` the name `'it'` ends at the second prime, and the third opens a name
+that no prime closes.  Tamarin 1.10.0 rejects both files below too: at the newline, and at the
+`s` after `'it'`. -/
+
+/-- The quoted names the reader's lexer reads from `src`, or its error. -/
+def quotedNames (src : String) : String :=
+  let cs := src.toList.toArray
+  match Frontend.Spthy.lexFrom cs cs.size 0 #[] with
+  | .ok toks => toString ((toks.toList.filter (·.kind == .quoted)).map (·.val))
+  | .error (i, msg) => s!"error at {i}: {msg}"
+
+/-- info: "[A, B1, A, B]" -/
+#guard_msgs in
+#eval quotedNames "Got('A', 'B1', 'A''B')"
+
+/-- info: "error at 7: unterminated public name `'…'`" -/
+#guard_msgs in
+#eval quotedNames "Got('A'')"
+
+/-- info: "error at 4: unterminated public name `'…'`" -/
+#guard_msgs in
+#eval quotedNames "Got('two\nlines')"
+
+/-- info: "error at 9: unterminated public name `'…'`" -/
+#guard_msgs in
+#eval quotedNames "Got('it's')"
+
+/--
+error: spthy/err_quote_newline.spthy:3:38: tamarin_theory_file: unterminated public name `'…'`
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_quote_newline.spthy"
+
+/--
+error: spthy/err_quote_prime.spthy:3:43: tamarin_theory_file: unterminated public name `'…'`
+-/
+#guard_msgs in
+tamarin_theory_file "spthy/err_quote_prime.spthy"
+
+/-! The frontend's own syntax (`tamarin_theory … end`) reads a quoted name the same way
+(`quotedNameFn`): the name ends at the next prime, and a newline in it is an error.  It also takes
+a Lean string for a name (`"A"`), which may have a prime (`"A'"`) or, by an escape, a newline: a
+model or a lemma with a prime in such a name is outside the scope of the completeness statements
+(`GRuleRegistry.unprimedNamesB`, `Ctx.unprimedNamesB`; `Tamalean/Test/Search/Completeness.lean`
+tests a lemma with `"A'"`). -/
+
+/-- The error of the parser on the command `src`, or `ok`. -/
+def commandError (src : String) : Lean.Elab.Command.CommandElabM String := do
+  match Lean.Parser.runParserCategory (← Lean.getEnv) `command src with
+  | .ok _ => return "ok"
+  | .error e => return e
+
+/-- info: "ok" -/
+#guard_msgs in
+#eval commandError "tamarin_theory Q\nrule R: [ ] --[ A('x') ]-> [ ]\nend"
+
+/-- info: "<input>:2:22: newline in Tamarin public name" -/
+#guard_msgs in
+#eval commandError "tamarin_theory Q\nrule R: [ ] --[ A('two\nlines') ]-> [ ]\nend"
+
+/-- info: "<input>:2:22: expected ')'" -/
+#guard_msgs in
+#eval commandError "tamarin_theory Q\nrule R: [ ] --[ A('it's') ]-> [ ]\nend"
+
+/-- info: "ok" -/
+#guard_msgs in
+#eval commandError "tamarin_theory Q\nrule R: [ ] --[ A(\"it's\") ]-> [ ]\nend"
 
 /-! ## Models without derived sources
 

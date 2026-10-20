@@ -5,10 +5,11 @@ import Tamalean.Test.Search.SolvedCheckHarness
 /-!
 # Formulas of a solved leaf and the built trace
 
-Two models in the scope of the completeness statements, each with a false lemma (Tamarin 1.10.0
-falsifies both) whose search reached a leaf that the solved check accepted, while the trace the
+Three models in the scope of the completeness statements, each with a false lemma (Tamarin 1.10.0
+falsifies them) whose search reached a leaf that the solved check accepted, while the trace the
 construction built from it did not realize it: a formula of the leaf was false on the trace.
-`certify` stayed sound, since the witness check rejected the trace, but found no attack.
+`certify` stayed sound, since the witness check rejected the trace, but found no attack.  Every
+solved leaf of the three now realizes its leaf, and `certify` reports each attack.
 
 * **A universal whose guard's variable a definition fixes** (`SolvedUniversal`): the negation of
   the lemma has `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, and a leaf had `?0 = 'c'` and three
@@ -19,17 +20,23 @@ construction built from it did not realize it: a formula of the leaf was false o
   (`Search.saturationMove?`), so it takes the universal's instances at those steps.  Every
   solved leaf now realizes its leaf, and `certify` finds the attack that the model's comment
   names: two steps of `P` and one of `Q`, whose one `E('c')` stands for both `E` of the lemma.
-* **The construction's public names** (`SolvedNames`): the rules mention every name the
-  construction tries for one public variable (`A` to `Z`, `A1`), and `P0`; the construction falls
-  back to `P` and the variable's number, `P0`, which the leaf's `?0 ≠ 'P0'` excludes.  This is
-  where the gap `ConstructionGaps.formulasLeft` fails (`Tamalean/Core/Search/Completeness.lean`).
+* **The construction's public names, in a disequation** (`SolvedNames`): the rules mention every
+  name the construction tried for one public variable (`A` to `Z`, `A1`), and `P0`; the
+  construction fell back to `P` and the variable's number, `P0`, which the leaf's `?0 ≠ 'P0'`
+  excludes.  This was where the gap `ConstructionGaps.formulasLeft` failed
+  (`Tamalean/Core/Search/Completeness.lean`).
+* **The construction's public names, in a universal** (`SolvedUniversalNames`).  The lemma
+  `All x #i. Got(x) @ i ==> Ex #j. Got('P0') @ j` is false: one step of `Pub` at a name other than
+  `'P0'` violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`,
+  which the guard does not match, since `?0` has no definition, so the check finds the universal
+  saturated.  The construction gave `?0` the name `P0`, as in `SolvedNames`, and the built trace
+  falsified the universal.  This was where the gap `ConstructionGaps.universalsHold` failed.
 
-A third model fails the same way with a universal (`SolvedUniversalNames`).  Its lemma
-`All x #i. Got(x) @ i ==> Ex #j. Got('P0') @ j` is false: one step of `Pub` at the name `'A'`
-violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`, which the
-guard does not match, since `?0` has no definition, so the check finds the universal saturated.
-The construction names `?0` `P0`, as in `SolvedNames`, and the built trace falsifies the
-universal.  This is where the gap `ConstructionGaps.universalsHold` fails.
+The construction now gives the `i`-th public variable a leaf leaves open the `i`-th column name
+followed by a prime: `A'`, `B'`, …, `Z'`, `AA'`, … (`SolvedForm.publicName`).  No quoted name of
+Tamarin contains a prime, so the name is none the rules or the lemma mention, and the
+construction does not test it against them.  In both models it gives `?0` the name `A'`: the step
+of `Pub` at `A'` falsifies the lemma, and `certify` reports it.
 -/
 
 namespace Tamalean.Test.Search.SolvedFormulas
@@ -71,11 +78,19 @@ namespace SolvedNames
 
 /--
 error: 1 open leaf
-  1. solved: builds yes, checks no, non-redundant yes, realizes no ($?0 ≠ $P0 does not hold: )  ← NOT AS THE CHECK SAYS
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : Lemmas.only_p := by solved_table
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (1 steps; ~n is a fresh name, $c a public name):
+  0. Pub: [] --[Got($A'), Cs($A, $B, $C, $D, $E, $F, $G, $H, $I, $J, $K, $L, $M, $N, $O, $P, $Q, $R, $S, $T, $U, $V, $W, $X, $Y, $Z, $A1, $P0, $P1, $P2, $P3)]-> []
+-/
+#guard_msgs in
+example : Lemmas.only_p := by certify
 
 end SolvedNames
 
@@ -83,11 +98,19 @@ namespace SolvedUniversalNames
 
 /--
 error: 1 open leaf
-  1. solved: builds yes, checks no, non-redundant yes, realizes no ((∀#1. ¬Got($P0) @ #1) does not hold: )  ← NOT AS THE CHECK SAYS
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example : Lemmas.some_p0 := by solved_table
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (1 steps; ~n is a fresh name, $c a public name):
+  0. Pub: [] --[Got($A'), Cs($A, $B, $C, $D, $E, $F, $G, $H, $I, $J, $K, $L, $M, $N, $O, $P, $Q, $R, $S, $T, $U, $V, $W, $X, $Y, $Z, $A1, $P0)]-> []
+-/
+#guard_msgs in
+example : Lemmas.some_p0 := by certify
 
 end SolvedUniversalNames
 

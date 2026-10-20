@@ -25,7 +25,10 @@ tests first, and what the construction's state carries, except for the formulas 
   (`SolvedBuilt.not_lt_of_notBefore`).
 * **Disequations and negated actions.**  The check finds the sides of `a ≠ b` not `equated`, and
   where the construction's names for the variables the leaf leaves open are faithful
-  (`OpenNamesFaithful`) the valuation gives them two values (`SolvedBuilt.evalT_disequation`).  A
+  (`OpenNamesFaithful`) the valuation gives them two values (`SolvedBuilt.evalT_disequation`).
+  The names are faithful wherever no name the leaf or the rules mention has a prime
+  (`openNamesFaithful_of_unprimedNamesB`): every public name the construction gives has one
+  (`publicName`: `A'`, `B'`, …), and two variables get two names (`openNames_injective`).  A
   negated action at a class with a node is not logged by the step at the class's time point, the
   class's step, whose actions the leaf observes: one of the negated action's value would be equal
   to it as an open action, which the closer `openContra` refutes (`SolvedBuilt.evalT_notAction`).
@@ -41,12 +44,12 @@ tests first, and what the construction's state carries, except for the formulas 
   conditions the opening adds.
 
 **What is left**: the seeded lemmas, which the check exempts; the universals, which the check
-finds saturated; and the kinds `FormulaLeft` lists: the disequations where the construction's
-names for open variables are not faithful (`OpenNamesFaithful`), the negated time equalities, the
-negated actions where those names are not faithful or, at a class without a node, where a rule
-logs a `KU` or a `K` together with another action, an ordering one slot of which has no time
-point, and an existential the leaf opens only at instances that capture a variable.  The
-statement takes the three as hypotheses
+finds saturated; and the kinds `FormulaLeft` lists: the disequations of a leaf that mentions a
+name with a prime (`Ctx.unprimedNamesB`), the negated time equalities, the negated actions of such
+a leaf or, at a class without a node, where a rule logs a `KU` or a `K` together with another
+action, an ordering one slot of which has no time point, and an existential the leaf opens only at
+instances that capture a variable.  The statement asks that no name of the rules has a prime
+(`GRuleRegistry.unprimedNamesB`), and takes the three as hypotheses
 (`SolvedBuilt.evalT_formulas`), which `Tamalean/Core/Search/Completeness.lean` states as gaps of
 the construction.
 -/
@@ -510,11 +513,11 @@ end Existentials
 
 The construction gives a variable the leaf's definitions leave open a name of its own
 (`openNames`): a fresh name above every fresh name of the leaf and the rules, or, for a variable
-the leaf sorts public, a public name.  Where those names are faithful (`OpenNamesFaithful`: two
-variables get two names, and no public name the construction gives is one the leaf or the rules
-mention), two patterns of the leaf that the check does not find `equated` have two values: their
-encodings differ, and putting the names back in for the encoding's atoms is a renaming of atoms
-that keeps them apart (`GTerm.eq_of_substFresh_eq`). -/
+the leaf sorts public, a public name with a prime.  Where those names are faithful
+(`OpenNamesFaithful`: two variables get two names, and no public name the construction gives is
+one the leaf or the rules mention), two patterns of the leaf that the check does not find
+`equated` have two values: their encodings differ, and putting the names back in for the
+encoding's atoms is a renaming of atoms that keeps them apart (`GTerm.eq_of_substFresh_eq`). -/
 
 section Names
 
@@ -780,11 +783,151 @@ def usedNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List String :=
 /-- **The construction's names for the variables a leaf leaves open are faithful**: two variables
 get two names, and no public name it gives is one the leaf or the rules mention.  `openNames`
 gives a fresh name above every fresh name of the leaf and the rules to a variable the leaf does
-not sort public, and to one it sorts public a public name among `A`, …, `Z`, `A1`, … that they
-do not mention, and else `P` followed by the variable's number, untested. -/
+not sort public, and to the `i`-th one it sorts public the `i`-th primed name `A'`, `B'`, …
+(`publicName`).  So two variables always get two names (`openNames_injective`), and the names are
+faithful wherever no name the leaf or the rules mention has a prime
+(`openNamesFaithful_of_unprimed`). -/
 def OpenNamesFaithful (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   (∀ m m' : TermMetaId, openNames registry ctx m = openNames registry ctx m' → m = m') ∧
     ∀ m c, openNames registry ctx m = .const c → c ∉ usedNames registry ctx
+
+/-! ### The primed names -/
+
+/-- The number a column name stands for, plus one: its letters read as the digits of bijective
+base 26, `A` as 1 and `Z` as 26. -/
+def columnValue (cs : List Char) : Nat := cs.foldl (fun v c => v * 26 + (c.toNat - 64)) 0
+
+/-- The letter `columnLetter k` is the character `65 + k`, for `k` below 26. -/
+theorem columnLetter_toNat : ∀ k : Fin 26, (columnLetter k.val).toNat = 65 + k.val := by decide
+
+/-- Reading one more letter multiplies by 26 and adds the letter's digit. -/
+theorem columnValue_append (cs : List Char) (c : Char) :
+    columnValue (cs ++ [c]) = columnValue cs * 26 + (c.toNat - 64) := by
+  simp [columnValue, List.foldl_append]
+
+/-- **The letters of a column name read back to its number**, plus one, with enough fuel. -/
+theorem columnValue_columnLetters :
+    ∀ fuel n, n < fuel → columnValue (columnLetters fuel n) = n + 1
+  | 0, n, h => absurd h (Nat.not_lt_zero _)
+  | fuel + 1, n, h => by
+      unfold columnLetters
+      split
+      · rename_i hn
+        have := columnLetter_toNat ⟨n, hn⟩
+        simp only [columnValue, List.foldl_cons, List.foldl_nil] at this ⊢
+        omega
+      · rename_i hn
+        have hlt : n / 26 - 1 < fuel := by omega
+        have := columnLetter_toNat ⟨n % 26, Nat.mod_lt _ (by decide)⟩
+        simp only at this
+        rw [columnValue_append, columnValue_columnLetters fuel _ hlt, this]
+        omega
+
+/-- **Two indices get two primed names.** -/
+theorem publicName_injective {i j : Nat} (h : publicName i = publicName j) : i = j := by
+  have hl := List.append_cancel_right (String.ofList_injective h)
+  have := congrArg columnValue hl
+  rw [columnValue_columnLetters _ _ (Nat.lt_succ_self _),
+    columnValue_columnLetters _ _ (Nat.lt_succ_self _)] at this
+  omega
+
+/-- **Every primed name has a prime.** -/
+theorem unprimed_publicName (i : Nat) : unprimed (publicName i) = false := by
+  simp [unprimed, publicName, String.toList_ofList]
+
+/-- **Two variables get two names** from `openNames`: two variables the leaf sorts public get the
+primed names of two indices, two others two fresh names, and a public name is no fresh one. -/
+theorem openNames_injective (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    ∀ m m' : TermMetaId, openNames registry ctx m = openNames registry ctx m' → m = m' := by
+  intro m m' h
+  unfold openNames at h
+  split at h <;> split at h
+  · rename_i _ i hi _ j hj
+    have hij := publicName_injective (GTerm.const.inj h)
+    subst hij
+    obtain ⟨_, hm, -⟩ := List.idxOf?_eq_some_iff.mp hi
+    obtain ⟨_, hm', -⟩ := List.idxOf?_eq_some_iff.mp hj
+    have hv : m.val = m'.val := hm.symm.trans hm'
+    cases m; cases m'; simp only at hv; rw [hv]
+  · cases h
+  · cases h
+  · have := GTerm.fresh.inj h
+    have hv : m.val = m'.val := by omega
+    cases m; cases m'; simp only at hv; rw [hv]
+
+/-- A public name `openNames` gives is a primed name. -/
+theorem openNames_const {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : TermMetaId}
+    {c : String} (h : openNames registry ctx m = .const c) : ∃ i, c = publicName i := by
+  unfold openNames at h
+  split at h
+  · rename_i i _
+    exact ⟨i, (GTerm.const.inj h).symm⟩
+  · cases h
+
+/-- **The construction's names are faithful where no name the leaf or the rules mention has a
+prime**: two variables get two names (`openNames_injective`), and every public name it gives has
+a prime (`unprimed_publicName`), so it is none of those names. -/
+theorem openNamesFaithful_of_unprimed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : (usedNames registry ctx).all unprimed = true) : OpenNamesFaithful registry ctx := by
+  refine ⟨openNames_injective registry ctx, fun m c hc hmem => ?_⟩
+  obtain ⟨i, rfl⟩ := openNames_const hc
+  have := List.all_eq_true.mp h _ hmem
+  rw [unprimed_publicName] at this
+  cases this
+
+section Unprimed
+
+variable {TSig : GTermSignature}
+
+/-- `termsUnprimed` is `termUnprimed` of every term. -/
+theorem termsUnprimed_eq (ts : List (GTerm TSig)) : termsUnprimed ts = ts.all termUnprimed := by
+  induction ts with
+  | nil => rfl
+  | cons t ts ih => simp [termsUnprimed, ih]
+
+/-- `patsUnprimed` is `patUnprimed` of every pattern. -/
+theorem patsUnprimed_eq (ps : List (GTermPattern TSig)) : patsUnprimed ps = ps.all patUnprimed := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [patsUnprimed, ih]
+
+/-- **`termUnprimed` tests every public name of the term** (`termConsts`). -/
+theorem termUnprimed_eq (t : GTerm TSig) : termUnprimed t = (termConsts t).all unprimed := by
+  induction t using GTerm.inductionOn with
+  | fresh n => simp [termUnprimed, termConsts]
+  | const c => simp [termUnprimed, termConsts]
+  | func f args ih =>
+      rw [termConsts_func, termUnprimed, termsUnprimed_eq, List.all_flatMap, Bool.eq_iff_iff,
+        List.all_eq_true, List.all_eq_true]
+      exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
+        fun h a ha => by rw [ih a ha]; exact h a ha⟩
+
+/-- **`patUnprimed` tests every public name of the pattern** (`patConsts`). -/
+theorem patUnprimed_eq (p : GTermPattern TSig) : patUnprimed p = (patConsts p).all unprimed := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => simp [patUnprimed, patConsts]
+  | concrete t => simp [patUnprimed, patConsts, termUnprimed_eq]
+  | func f args ih =>
+      rw [patConsts_func, patUnprimed, patsUnprimed_eq, List.all_flatMap, Bool.eq_iff_iff,
+        List.all_eq_true, List.all_eq_true]
+      exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
+        fun h a ha => by rw [ih a ha]; exact h a ha⟩
+
+end Unprimed
+
+/-- **The construction's names are faithful where no name of the leaf and no name of the rules
+has a prime** (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), the two checks the scope of
+the completeness statements asks of a seed and of a model (`openNamesFaithful_of_unprimed`). -/
+theorem openNamesFaithful_of_unprimedNamesB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hr : registry.unprimedNamesB = true) (hc : ctx.unprimedNamesB = true) :
+    OpenNamesFaithful registry ctx := by
+  refine openNamesFaithful_of_unprimed ?_
+  unfold usedNames
+  rw [List.all_flatMap, List.all_append]
+  unfold Ctx.unprimedNamesB at hc
+  unfold GRuleRegistry.unprimedNamesB at hr
+  simp only [← patUnprimed_eq]
+  exact Bool.and_eq_true_iff.mpr ⟨hc, hr⟩
 
 /-- The name `openNames` gives a variable is a public name, or the fresh name `openBase` up. -/
 theorem openNames_cases (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) :
@@ -1352,19 +1495,23 @@ end Disequations
 
 /-- **The formulas of a solved leaf other than its universals whose truth on the built trace
 this file does not prove**, the leaf being `X` over the registry `registry` and the slots with a
-time point `placed`: a disequation, where the construction's names are not faithful
-(`OpenNamesFaithful`); a negated time equality; a negated action where those names are not
-faithful, or at a class without a node where a rule of the registry logs a `KU` or a `K` together
-with another action (`attackerActionsAloneB`); an ordering one slot of which has no time point; an
+time point `placed`: a disequation, where a name the leaf mentions has a prime
+(`Ctx.unprimedNamesB`), so that the construction's names need not be faithful; a negated time
+equality; a negated action where a name the leaf mentions has a prime, or at a class without a
+node where a rule of the registry logs a `KU` or a `K` together with another action
+(`attackerActionsAloneB`); an ordering one slot of which has no time point; an
 existential of a time point over a body that is not a conjunction of atoms, at every slot at
 which the leaf has its instance a renaming that captures a variable; and an existential of a
 message, at every metavariable at which the leaf has its instance and the sort conditions of its
-sort a substitution that captures one. -/
+sort a substitution that captures one.  Where no name of the leaf and none of the rules has a
+prime, the construction's names are faithful (`openNamesFaithful_of_unprimedNamesB`), and the
+disequations and the negated actions at a class with a node hold
+(`SolvedBuilt.evalT_formulas`). -/
 def FormulaLeft (registry : GRuleRegistry Sig) (X : Ctx Sig) (placed : List TimeMetaId) :
     NNFFormula Sig → Prop
-  | .atom false (.mEq _ _) => ¬ OpenNamesFaithful registry (readCtx X)
+  | .atom false (.mEq _ _) => (readCtx X).unprimedNamesB = false
   | .atom false (.tEq _ _) => True
-  | .atom false (.action _ u) => ¬ OpenNamesFaithful registry (readCtx X) ∨
+  | .atom false (.action _ u) => (readCtx X).unprimedNamesB = false ∨
       attackerActionsAloneB registry = false ∧ ¬ ∃ t m, Constraint.node t m ∈ X ∧
         classRep (slotClasses X) t.val = classRep (slotClasses X) u.val
   | .atom true (.tLt i j) => i ∉ placed ∨ j ∉ placed
@@ -1413,12 +1560,14 @@ theorem SolvedBuilt.sort_ok (h : SolvedBuilt registry D X cert gs s) {so : VarSo
 seeded lemmas the leaf has, its universals and the formulas left (`FormulaLeft`) do.  The leaf
 `X` passes the check's conditions on formulas and on the layout, the closers `orderClash` and
 `openContra` do not close it, its nodes' actions are observed at their slots (`ActionsUnified`),
-and the construction gives a time point to every slot of its steps, facts and observed actions.
+the construction gives a time point to every slot of its steps, facts and observed actions, and
+no name of the registry's rules has a prime (`GRuleRegistry.unprimedNamesB`).
 
 By induction on the nesting of the formula: an atom by its kind (`SolvedBuilt.evalT_action`,
 `SolvedBuilt.evalT_equation`, `SolvedBuilt.eq_of_tEq`, `SolvedBuilt.lt_of_tLt`,
 `not_lt_of_notBefore`, `SolvedBuilt.evalT_disequation`, `SolvedBuilt.evalT_notAction`,
-`SolvedBuilt.evalT_notAction_stepless`), a
+`SolvedBuilt.evalT_notAction_stepless`, the last three where no name of the leaf has a prime
+either, so that the construction's names are faithful, `openNamesFaithful_of_unprimedNamesB`), a
 negated ordering from the leaf's orderings, time equalities and
 adjacencies; a conjunction, a disjunction and an existential of a time point over a conjunction
 of atoms from the parts and the instance the check finds in the leaf (`openedIn`); another
@@ -1434,6 +1583,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
     (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified X)
     (hplaced : ∀ c ∈ X, placesAtSlots c = true → ∀ t ∈ c.timeMetas,
       t ∈ (leafRealization registry X s).times.map Prod.fst)
+    (hnames : registry.unprimedNamesB = true)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry s.steps.reverse)
         (leafRealization registry X s).tv (leafRealization registry X s).iv)
@@ -1519,8 +1669,10 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
           | false =>
               cases a with
               | action A t =>
-                  by_cases hf : OpenNamesFaithful registry (readCtx X)
-                  · by_cases hn : ∃ t' m, Constraint.node t' m ∈ X ∧
+                  cases hnx : (readCtx X).unprimedNamesB
+                  · exact hbase _ hψ fun _ => .inl hnx
+                  · have hf := openNamesFaithful_of_unprimedNamesB hnames hnx
+                    by_cases hn : ∃ t' m, Constraint.node t' m ∈ X ∧
                         classRep (slotClasses X) t'.val = classRep (slotClasses X) t.val
                     · obtain ⟨t', m, hm, hrep⟩ := hn
                       exact h.evalT_notAction hf hplaced hu hopen hψ hm hrep
@@ -1528,11 +1680,10 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
                       · exact hbase _ hψ fun _ => .inr ⟨halone, hn⟩
                       · exact h.evalT_notAction_stepless hf halone hplaced hopen hψ
                           fun t' m hm hr => hn ⟨t', m, hm, hr⟩
-                  · exact hbase _ hψ fun _ => .inl hf
               | mEq p q =>
-                  by_cases hf : OpenNamesFaithful registry (readCtx X)
-                  · exact h.evalT_disequation hf hψ
-                  · exact hbase _ hψ fun _ => hf
+                  cases hnx : (readCtx X).unprimedNamesB
+                  · exact hbase _ hψ fun _ => hnx
+                  · exact h.evalT_disequation (openNamesFaithful_of_unprimedNamesB hnames hnx) hψ
               | tEq i j => exact hbase _ hψ fun _ => trivial
               | tLt i j =>
                   have hrep : classRep (slotClasses (readCtx X)) i.val =

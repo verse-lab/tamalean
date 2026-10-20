@@ -1,0 +1,4 @@
+theory ErrQuotePrime
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n, 'it's') ]-> [ ]
+end

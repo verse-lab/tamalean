@@ -195,11 +195,11 @@ that violates it too (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`)
 The redundancy elimination of the statement's criteria changes the trace built from a leaf of the
 search (5 steps) into the one below.
 attack trace (5 steps; ~n is a fresh name, $c a public name):
-  0. pub: [] --[KU($A)]-> [KU($A)]
+  0. pub: [] --[KU($A')]-> [KU($A')]
   1. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   2. Start: [Fr(~0)] --[Started(~0)]-> []
-  3. isend: [KU($A)] --[K($A)]-> [In($A)]
-  4. Accept: [In($A)] --[Accepted($A)]-> []
+  3. isend: [KU($A')] --[K($A')]-> [In($A')]
+  4. Accept: [In($A')] --[Accepted($A')]-> []
 -/
 #guard_msgs in
 example : acceptedFirst.HoldsNonRedundant registry (pubFirstCriteria registry) := by
@@ -208,11 +208,11 @@ example : acceptedFirst.HoldsNonRedundant registry (pubFirstCriteria registry) :
 -- The negation is proved by the eliminated trace, through the bridge: the kernel checks it, and
 -- the statistics show it.
 /--
-  0. pub: [] --[KU($A)]-> [KU($A)]
+  0. pub: [] --[KU($A')]-> [KU($A')]
   1. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   2. Start: [Fr(~0)] --[Started(~0)]-> []
-  3. isend: [KU($A)] --[K($A)]-> [In($A)]
-  4. Accept: [In($A)] --[Accepted($A)]-> []
+  3. isend: [KU($A')] --[K($A')]-> [In($A')]
+  4. Accept: [In($A')] --[Accepted($A')]-> []
 -/
 #guard_msgs (substring := true) in
 set_option tamalean.certifyStats true in
@@ -240,9 +240,9 @@ removes the violation; the goal is proved by the trace as built (5 steps; ~n is 
 public name):
   0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
   1. Start: [Fr(~0)] --[Started(~0)]-> []
-  2. pub: [] --[KU($A)]-> [KU($A)]
-  3. isend: [KU($A)] --[K($A)]-> [In($A)]
-  4. Accept: [In($A)] --[Accepted($A)]-> []
+  2. pub: [] --[KU($A')]-> [KU($A')]
+  3. isend: [KU($A')] --[K($A')]-> [In($A')]
+  4. Accept: [In($A')] --[Accepted($A')]-> []
 -/
 #guard_msgs in
 theorem known_late : ¬ ModuloTheory.Holds registry knownFirst := by

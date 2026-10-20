@@ -82,11 +82,13 @@ variables, the attacker's rules the checker and the source cases build nodes of,
 derivations and the attacker steps of them (a construction's step as a node), keep a context
 without destructors and have no last-resort schema of a protocol fact or an output, a source
 table of checked plans whose goals are as a seed is and whose cases record a step at their goal's
-slot (`TableScope`), and symbol tables with every fact and action symbol (`TablesComplete`,
-`ModelScope`).  The seed, the context the search starts from: it records
-every step as a node, has no constraint but formulas, applies no destructor, its universals are
-guarded by actions other than `KU` and `Fresh`, its existentials and universals are guarded as the
-witness evaluator reads them, and every binder of its formulas occurs in its body (`SeedScope`):
+slot (`TableScope`), symbol tables with every fact and action symbol (`TablesComplete`), and no
+public name of a rule with a prime, which no quoted name of Tamarin has and every name the
+construction gives an open public variable has (`ModelScope`).  The seed, the context the search
+starts from: it records every step as a node, has no constraint but formulas, applies no
+destructor, its universals are guarded by actions other than `KU` and `Fresh`, its existentials
+and universals are guarded as the witness evaluator reads them, every binder of its formulas
+occurs in its body, and no public name of it has a prime (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope
 over any criteria (`AnyCriteriaScope`), on which the invariant and the general form of the attack
 hold; the criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which
@@ -827,6 +829,12 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   enums are their rules' symbols.  So the plan the search finds is transported to the tactic
   (`Checker.encodeLeafPlan_isSome`). -/
   tables : TablesComplete registry
+  /-- No public name of a rule has a prime (`GRuleRegistry.unprimedNamesB`), as no quoted name
+  of Tamarin has: its lexer reads `'…'` up to the next prime or newline, and so does the `.spthy`
+  reader.  The construction gives the public variables a solved leaf leaves open the names `A'`,
+  `B'`, … (`SolvedForm.publicName`), so these names are none the rules mention.  A rule written
+  in the frontend with a Lean string such as `"A'"` for a name is outside. -/
+  names : registry.unprimedNamesB = true
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
@@ -863,6 +871,12 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   guarded formula, whose bound variables occur in its guards.  The negation `∃x. ⊥` of the lemma
   `All x. T` is outside. -/
   bindersOccur : ctx₀.bindersOccurB = true
+  /-- No public name of it has a prime (`Ctx.unprimedNamesB`), as no quoted name of Tamarin
+  has, in the lemma or in the lemmas seeded with it.  The construction gives the public variables
+  a solved leaf leaves open the names `A'`, `B'`, … (`SolvedForm.publicName`), so these names are
+  none the seed mentions.  A lemma stated in the frontend with a Lean string such as `"A'"` for a
+  name is outside. -/
+  names : ctx₀.unprimedNamesB = true
 
 /-- **The scope over any criteria**: a model (`ModelScope`) and a seed (`SeedScope`), with no
 condition on the criteria whose data `D` the search runs with.  The invariant holds on it
@@ -1485,12 +1499,14 @@ seeded lemmas the leaf has, its universals and the formulas left (`SolvedForm.Fo
 on the layout (`SolvedForm.formulas_of_leafFailure`), the search does not close it by
 `orderClash` or `openContra` (`OpenReachable.orderClash_eq_false`,
 `OpenReachable.openContra_eq_false`), its nodes' actions are observed at their slots (the
-invariant, `Reached.actionsUnified`), and every slot of its steps, facts and observed
-actions has a time point (`BuiltFromSolved.placed`). -/
+invariant, `Reached.actionsUnified`), every slot of its steps, facts and observed
+actions has a time point (`BuiltFromSolved.placed`), and no name of the rules has a prime
+(`ModelScope.names`). -/
 theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hT : registry.theory.constructorStructural = true)
+    (hnames : registry.unprimedNamesB = true)
     (hB : BuiltFromSolved registry refs D lemmas ctx₀ l w rz)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
@@ -1507,7 +1523,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   have hu := hB.1.invariant.actionsUnified
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, gs, s, h, rfl, rfl⟩ := hB.solvedBuilt hT
-  exact h.evalT_formulas hform hlay hclash hopen hu hplaced hlem huniv hleft
+  exact h.evalT_formulas hform hlay hclash hopen hu hplaced hnames hlem huniv hleft
 
 /-- **The trace built from a solved leaf is a valid trace of the model**: it replays and generates
 each fresh name once (`SolvedForm.sound_of_buildRealized`).  So a lemma that holds on every valid
@@ -1594,16 +1610,21 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   Pa(n) @ #a & Pa(n) @ #b ==> #a = #b | (Ex #p. Pa(n) @ #p & not(#p = #a) & not(#p = #b))`
   reached a solved leaf with five steps of `P` and the universal `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨
   #4 = #3`, where `?0 = 'c'`, which the built trace falsified at the three steps of `P` chased for
-  `S`.  It fails today in the scope through the construction's names: with the rule
-  `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]`, the search on the false lemma
-  `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j` reaches a solved leaf with the observation
-  `Got(?0)` and the universal `∀#1. ¬Got('P0') @ #1`, which the guard does not match, since `?0`
-  has no definition.  The construction names `?0` `P0` (`openNames` falls back to `P` and the
-  variable's number untested, as for `formulasLeft`), and the built trace falsifies the universal
-  (`SolvedUniversalNames` in `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the
-  construction, the one `formulasLeft` needs: draw enough candidate names (`publicNames
-  (pub.length + used.length)`), so that the names are faithful (`SolvedForm.OpenNamesFaithful`).
-  What is left after it:
+  `S`.  It also failed in the scope through the construction's names, before they had primes:
+  with the rule `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]`, the search on the
+  false lemma `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j` reaches a solved leaf with the
+  observation `Got(?0)` and the universal `∀#1. ¬Got('P0') @ #1`, which the guard does not match,
+  since `?0` has no definition.  The construction gave `?0` the name `P0`, which the rules
+  mention, and the built trace falsified the universal.  It now gives `?0` the name `A'`
+  (`SolvedForm.publicName`: no quoted name of Tamarin has a prime), the built trace realizes the
+  leaf, and `certify` reports the attack (`SolvedUniversalNames` in
+  `Tamalean/Test/Search/SolvedFormulas.lean`).  No model in the scope is known where it fails.
+  What is left:
+  * the construction's names are faithful at the leaf (`SolvedForm.OpenNamesFaithful`): they are
+    where no name of the leaf and none of the rules has a prime (proved:
+    `SolvedForm.openNamesFaithful_of_unprimedNamesB`).  The scope asks that of the rules and the
+    seed (`ModelScope.names`, `SeedScope.names`); what is missing is that every context the
+    checker reaches keeps it, the invariant on names that `formulasLeft` lacks too;
   * every step of the built trace with an action that a guard can match is the step of a class
     with a node, whose actions the leaf observes at its slot (`Reached.actionsUnified`), or an
     `isend` the construction adds for an `In` premise the trace lacks, whose `K` a guard can
@@ -1622,7 +1643,7 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   * the statements that no step lies between two slots (`Constraint.adjacent`, which `kuFact`
     adds) hold: no guard decides them, and the construction must place no step between the two
     time points.
-  Discharged by the fix to the construction's names and those proofs. -/
+  Discharged by the invariant on names and those proofs. -/
   universalsHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
@@ -1632,17 +1653,29 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   `SolvedForm.SolvedBuilt.evalT_formulas`): `⊤`, the observed actions, equations and time
   equalities, an ordering whose slots have time points (the construction keeps the leaf's
   orderings), a negated ordering (the check's condition on the layout, and the closer
-  `orderClash`), where the construction's names for the variables the leaf leaves open are
-  faithful (`SolvedForm.OpenNamesFaithful`) a disequation (the check finds its sides not
-  `equated`, and the valuation then gives them two values) and a negated action at a class with
-  a node (the step there is the class's, whose actions the leaf observes, and the closer
+  `orderClash`), where no name the leaf mentions has a prime (`Ctx.unprimedNamesB`; the scope asks
+  it of the rules, `ModelScope.names`), so that the construction's names for the variables the
+  leaf leaves open are faithful (`SolvedForm.openNamesFaithful_of_unprimedNamesB`), a disequation
+  (the check finds its sides not `equated`, and the valuation then gives them two values) and a
+  negated action at a class with a node (the step there is the class's, whose actions the leaf
+  observes, and the closer
   `openContra` refutes an observation of the negated action's value), or at a class without one
   where every rule that logs a `KU` or a `K` logs nothing else (`SolvedForm.attackerActionsAloneB`:
   the check finds a `KU` or a `K` observed at the class, which the step there logs alone), and
   the conjunctions, disjunctions and existentials the check finds opened, at an instance that
   captures no variable.  What is left:
-  * a disequation, and a negated action, where those names are not faithful: two variables get
-    one name, or a public name is one the leaf or the rules mention;
+  * a disequation, and a negated action, of a leaf that mentions a name with a prime.  The scope
+    asks that no name of the seed and none of the rules has one (`SeedScope.names`,
+    `ModelScope.names`).  What is missing is an invariant of the contexts the checker reaches:
+    that no name of such a context has a prime.  `Reached` takes every reduction the checker
+    accepts whose data apply no destructor, so the data of a plan written by hand can bring in
+    any name; the invariant needs that their names have no prime (as
+    `Reduction.dataConstructorOnly` asks that they apply no destructor), and that the names of
+    the sources' cases and of the source table's entries have none, and then a proof by
+    induction over `Reached`, one lemma per checker, as for the other conjuncts of the invariant
+    (`Invariant`).  The search's moves, which build their data from the context, and the
+    frontend's sources, which it derives from the rules, are expected to meet those conditions;
+    neither is proved;
   * a negated action at a class without a node, where a rule of the registry logs a `KU` or a
     `K` together with another action: the step at the class's time point logs the class's
     actions, and such a rule may log the negated action's value too.  A protocol rule logs no
@@ -1663,15 +1696,13 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     check's reading (`openedIn`) does not exclude.  The change would be in the check: read an
     existential as opened only at an instance that captures no variable (`captureFree`), which
     every opening the checker accepts adds (`checkOpenExistsMsg`, `openExistsGeneral`).
-  It fails today in the scope for a disequation: where the rules mention the public names `A` to
-  `Z` and `A1`, every name the construction tries for one public variable, and `P0`, the
-  valuation gives the public variable `?0` the name `P0` (`openNames` falls back to `P` and the
-  variable's number without testing it), so a leaf's `?0 ≠ 'P0'` is false on the built trace
-  (`SolvedNames` in `Tamalean/Test/Search/SolvedFormulas.lean`).  The fix is in the
-  construction: draw as many candidate names as there are public variables and names used
-  (`publicNames`), so that every public variable gets one the leaf and the rules do not use;
-  then the names are faithful, as `publicNames` lists distinct names.  No other model in the
-  scope is known where it fails.  Discharged by the fix and those proofs. -/
+  It failed in the scope for a disequation before the construction's names had primes: where the
+  rules mention the public names `A` to `Z` and `A1`, every name the construction then tried for
+  one public variable, and `P0`, the valuation gave the public variable `?0` the name `P0`, so a
+  leaf's `?0 ≠ 'P0'` was false on the built trace.  The construction now gives `?0` the name `A'`
+  (`SolvedForm.publicName`), and `certify` reports the attack (`SolvedNames` in
+  `Tamalean/Test/Search/SolvedFormulas.lean`).  No model in the scope is known where it fails.
+  Discharged by the invariant on names and those proofs. -/
   formulasLeft : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       FormulaLeft registry l.ctx (rz.times.map Prod.fst) ψ →
@@ -2100,7 +2131,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   exact List.all_eq_true.mpr fun c hc => by
     cases c with
     | formula ψ =>
-        exact hB.formulas S hc (hB.evalT_formulas hT
+        exact hB.formulas S hc (hB.evalT_formulas hT S.model.names
           (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
           (cons.universalsHold l w rz hB) (cons.formulasLeft l w rz hB) ψ
           (Ctx.mem_expand_of_mem hc rfl))
@@ -4930,18 +4961,21 @@ statements from a seed hold of the lemma, the gap between the seed and the lemma
 (`EvaluatorGap.of_certifySeed`), and the seed's part of the scope a check on the lemma
 (`LemmaScope`). -/
 
-/-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates. -/
+/-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
+the last is that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the names
+the construction gives open public variables are none of the lemma's. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.noRuleB && ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
-    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB
+    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
+    ctx.unprimedNamesB
 
 /-- A seed that passes the checks is in the seed's part of the scope. -/
 theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩ := h
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩ := h
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts
@@ -5015,7 +5049,7 @@ condition on them a Boolean the kernel evaluates:
 * `φ` is closed, as a Tamarin lemma is;
 * the context `certify` searches from, the seed of `φ` with the lemmas seeded into it
   (`Seed.certifySeed`), passes the checks of the seed's part of the scope (`Ctx.seedScopeB`,
-  `SeedScope`);
+  `SeedScope`), among them that none of its public names has a prime (`Ctx.unprimedNamesB`);
 * the witness evaluator decides `φ`'s negation (`TraceEval.decidesB`): every quantifier of it has
   the guards the evaluator reads, as the antecedent's actions guard the outer ones. -/
 structure LemmaScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))

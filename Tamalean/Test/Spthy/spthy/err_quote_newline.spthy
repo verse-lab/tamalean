@@ -1,0 +1,5 @@
+theory ErrQuoteNewline
+begin
+rule Start: [ Fr(~n) ] --[ Start(~n, 'two
+lines') ]-> [ ]
+end

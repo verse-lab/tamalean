@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.Completeness
 import Tamalean.Examples.Minimal.Properties
+import Tamalean.Examples.DH.Properties
 import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -22,9 +23,11 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   (`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`, the instances the frontend
   registers); its criteria meet the criteria's part (`CriteriaScope`); and the seed of one of
   its lemmas meets the seed's part (`SeedScope`);
-* that a lemma that applies a destructor, mentions `KU`, or has an existential without a guard
-  the witness evaluator reads, is outside the scope: its seed fails the check the scope asks of
-  it, while a lemma without any of these, over the same model, passes;
+* that a lemma that applies a destructor, mentions `KU`, has an existential without a guard
+  the witness evaluator reads, or a name with a prime, is outside the scope: its seed fails the
+  check the scope asks of it, while a lemma without any of these, over the same model, passes;
+* that the Diffie–Hellman example (`Tamalean/Examples/DH`), outside the scope by its carrier, has
+  no name with a prime in its rules and in the seed of one of its lemmas;
 * that a true lemma whose negation has `⊥` among its parts, which is in the scope, is proved:
   the search closes `⊥` by its instance with no binding;
 * that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
@@ -824,6 +827,20 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless'
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.publicName_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.publicName_injective
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -878,7 +895,7 @@ groups, argument-wise at every constructor, rules without destructors whose side
 variables, the attacker's rules and the construction rule of every constructor, exact sources that
 record the attacker steps of their derivations and keep a context without destructors (the instances
 the frontend registers), whose last-resort schemas are of `KU`, no source table, and symbol tables
-with every fact and action symbol. -/
+with every fact and action symbol, and no public name with a prime. -/
 theorem modelScope : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
@@ -892,6 +909,7 @@ theorem modelScope : ModelScope registry refs D where
   lastResort := by decide +kernel
   table := TableScope.nil
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
 
 /-- MinimalPSK's rules that log a `KU` or a `K` log nothing else, so a negated action at a class
 without a node holds on the built trace where the construction's names are faithful
@@ -936,8 +954,9 @@ current refutation goal (`SeedScope`): it records every step as a node (`Ctx.noR
 constraint but formulas (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
 its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
-(`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); and every binder
-of its formulas occurs in its body (`Ctx.bindersOccurB`). -/
+(`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); every binder
+of its formulas occurs in its body (`Ctx.bindersOccurB`); and none of its public names has a prime
+(`Ctx.unprimedNamesB`). -/
 elab "seed_in_scope" : tactic => do
   let g ← getMainGoal
   g.withContext do
@@ -950,11 +969,12 @@ elab "seed_in_scope" : tactic => do
     let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
     let universals ← kernelWhnf (← mkAppM ``Ctx.decidedUniversalsB #[theory, ctx])
     let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
+    let names ← kernelWhnf (← mkAppM ``Ctx.unprimedNamesB #[ctx])
     throwError m!"noRule: {noRule}, formulas: {formulas}, noDestructor: {noDestructor}, \
       guarded: {guarded}, existentials: {existentials}, universals: {universals}, \
-      binders: {binders}"
+      binders: {binders}, names: {names}"
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
   refute_enter
@@ -981,7 +1001,7 @@ example : FstLemma.registry.constructorOnlyB = true ∧
 observation, which a later definition makes `fst(⟨?1, ?2⟩)`, a term that is no normal form, and on
 which `certify` gets stuck. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: false, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
@@ -990,17 +1010,32 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
   refute_enter
   seed_in_scope
 
+/-! **A lemma with a name that has a prime is outside the scope**: the construction gives the
+public variables a leaf leaves open the names `A'`, `B'`, …, and the name `A'` of the lemma could
+be one of them.  No quoted name of Tamarin has a prime; the frontend takes a Lean string for a
+name too, and a Lean string can have one. -/
+
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: false -/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant FstLemma.registry
+    (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = "A'")) := by
+  refute_enter
+  seed_in_scope
+
+/-- The model's rules have no name with a prime. -/
+example : FstLemma.registry.unprimedNamesB = true := by decide +kernel
+
 /-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
 does not decide such a universal. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
@@ -1024,7 +1059,7 @@ end
 has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
 not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
@@ -1034,7 +1069,7 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
 by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma with an attack. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
@@ -1043,10 +1078,25 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 
 /-! So is a time point that only an equality with one bound further out guards. -/
 
-/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true -/
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
+  refute_enter
+  seed_in_scope
+
+/-! ## The Diffie–Hellman example's names
+
+The Diffie–Hellman example is outside the scope by its carrier, which has an equational builtin.
+Its rules and the seed of its lemma `ni_agreement_init`, whose names `'I'` and `'R'` the frontend
+reads from Lean strings, have no name with a prime. -/
+
+example : Tamalean.Examples.DH.DH.registry.unprimedNamesB = true := by decide +kernel
+
+/-- error: noRule: true, formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true -/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.DH.registry
+    Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
   refute_enter
   seed_in_scope
 
@@ -1066,7 +1116,7 @@ private def falsumSeed : Ctx FstLemma.protocolSig :=
 
 #guard falsumSeed.noRuleB && falsumSeed.formulasOnlyB && falsumSeed.constructorOnlyB &&
   falsumSeed.guardedUniversalsB && falsumSeed.guardedExistentialsB FstLemma.registry.theory &&
-  falsumSeed.bindersOccurB
+  falsumSeed.bindersOccurB && falsumSeed.unprimedNamesB
 
 /-- The search's state after its first `n` steps from a context, down the first case of each. -/
 private def walk : Nat → Supply → Ctx FstLemma.protocolSig → Memo FstLemma.protocolSig →
