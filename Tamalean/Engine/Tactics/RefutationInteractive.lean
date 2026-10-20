@@ -2302,7 +2302,8 @@ syntax (name := chaseStx)
 syntax (name := originStx)
   "origin " colGt ident (ppSpace colGt num)? (" using " term)? : tactic
 
-/-- `collide n [using refs]` — the two consumers of `Fr(?n)` are one step (`freshUnique`). -/
+/-- `collide n [using refs]` — the steps that consume `Fr(?n)` are one step, and so are the steps
+of `fr` that generate `?n` (`freshUnique`). -/
 syntax (name := collideStx) "collide " colGt num (" using " term)? : tactic
 
 /-- `close_suffix [using refs]` — close the leaf by the saturation suffix. -/

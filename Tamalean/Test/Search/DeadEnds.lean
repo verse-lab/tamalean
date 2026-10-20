@@ -317,13 +317,13 @@ path from the goal (18 steps):
   8. `chase Out` — case-split the sources of Out(senc(pair($1, ~?2), ~?6)) → case 2 of 2: i1Send at #15
   9. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #19
   10. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #21
-  11. `collide 6` — the two consumers of Fr(~?6) coincide
+  11. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
   12. #11 and #21 are one step: its nodes have one rule, and equal parameters
   13. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
   14. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
   15. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
   16. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
-  17. `collide 6` — the two consumers of Fr(~?6) coincide
+  17. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
   18. #21 and #31 are one step: its nodes have one rule, and equal parameters
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
@@ -439,7 +439,7 @@ path from the goal (10 steps):
   6. `chase KU 1` — case-split the sources of KU(~?4) → Out(~?4) at #16
   7. `chase Out 1` — case-split the sources of Out(~?4) → revealPsk at #18
   8. `chase Psk 1` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #19
-  9. `collide 4` — the two consumers of Fr(~?4) coincide
+  9. `collide 4` — the steps that take Fr(~?4) coincide, and so do those that generate it
   10. #14 and #19 are one step: its nodes have one rule, and equal parameters
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
@@ -744,7 +744,7 @@ info: refute: 37 leaf goal(s) remain open — finish with `realize`/`rstep`, or 
   31. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#17, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
   32. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#10, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
   33. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(~?0) logged at #3 and #9: one step, #3 = #9
-  34. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the two consumers of Fr(~?0) coincide
+  34. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the steps that take Fr(~?0) coincide, and so do those that generate it
   35. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(xor(?4, ?5)) logged at #3 and #9: one step, #3 = #9
   36. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(zero()) logged at #3 and #9: one step, #3 = #9
   37. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(pair(?4, ?5)) logged at #3 and #9: one step, #3 = #9
