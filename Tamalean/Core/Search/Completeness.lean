@@ -4432,11 +4432,10 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   leaf writes names only as concrete terms (`Reached.namesOnly`), so that such a fact and the
   node's have one pattern after the definitions, which is how the check compares facts
   (`SolvedForm.resFact_eq_of_factsUnified`).  Such facts are a conclusion that a chain records
-  next to its step's node, a copy of a node's
-  premise along an equation (`rewriteFact`), and every premise and fresh name taken that the leaf
-  records loosely, the copies that `splitEq` and `splitAtoms` make (the invariant's
-  `ConsumptionsTied`).  It reports a fact in a state only at a slot in the class of a node's
-  slot.  Without a source table, every fact that a leaf the search reaches places in a state is
+  next to its step's node, a copy of a node's premise along an equation (`rewriteFact`), and
+  every premise and fresh name taken that the leaf records loosely, the copies that `splitEq` and
+  `splitAtoms` make (the invariant's `ConsumptionsTied`).  It reports a fact in a state only at a
+  slot in the class of a node's slot.  Without a source table, every fact that a leaf the search reaches places in a state is
   a premise of a node at its slot (the `KD` that `kdBeforeKu` places at the slot of a logged
   `KU` is the premise of the `coerce` it adds there: the checker adds that `KD` only with its
   `coerce`, as Tamarin does), or is at a slot where the leaf observes a sending, or is at a
