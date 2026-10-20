@@ -2110,11 +2110,14 @@ def placesAtSlots : Constraint Sig → Bool
   | _ => false
 
 /-- **The constraints of a context whose slots the realization must give time points**: those that
-place something at a slot (`placesAtSlots`), and the negated time equalities, whose truth reads
-the time points of their two slots. -/
+place something at a slot (`placesAtSlots`), and those whose truth reads the time points of
+their slots, the orderings, the negated time equalities, the edges and the chains.  A slot of
+the context's other atoms needs none: those of a time equality are one class, and the negated
+orderings hold where the context's orderings do (`not_lt_of_notBefore`). -/
 def needsTimePoint (c : Constraint Sig) : Bool :=
   placesAtSlots c || match c with
-    | .formula (.atom false (.tEq _ _)) => true
+    | .formula (.atom true (.tLt _ _)) | .formula (.atom false (.tEq _ _)) | .edge .. | .chain .. =>
+        true
     | _ => false
 
 /-- **The first slot of the context `ctx` whose class the trace under construction places

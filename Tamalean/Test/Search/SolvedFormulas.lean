@@ -23,8 +23,8 @@ solved leaf of the three now realizes its leaf, and `certify` reports each attac
 * **The construction's public names, in a disequation** (`SolvedNames`): the rules mention every
   name the construction tried for one public variable (`A` to `Z`, `A1`), and `P0`; the
   construction fell back to `P` and the variable's number, `P0`, which the leaf's `?0 ≠ 'P0'`
-  excludes.  This was where the gap `ConstructionGaps.formulasLeft` failed
-  (`Tamalean/Core/Search/Completeness.lean`).
+  excludes.  This was where the gap `ConstructionGaps.formulasLeft` failed, which is now proved
+  and removed (`SolvedForm.SolvedBuilt.evalT_formulas`).
 * **The construction's public names, in a universal** (`SolvedUniversalNames`).  The lemma
   `All x #i. Got(x) @ i ==> Ex #j. Got('P0') @ j` is false: one step of `Pub` at a name other than
   `'P0'` violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`,
