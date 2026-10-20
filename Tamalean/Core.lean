@@ -56,6 +56,7 @@ import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Normalized.Providers
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.GoalReader
+import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Search.ReachedSound

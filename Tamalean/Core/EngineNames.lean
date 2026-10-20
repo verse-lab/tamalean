@@ -155,6 +155,8 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Leaf.adjacent_le, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ctxRealized_elim, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ctxRealized_sublist, .theorem),
+    (`Tamalean.Core.Refutation.Seed.holdsNonRedundant_of_seedOf, .theorem),
+    (`Tamalean.Core.Refutation.Seed.holds_of_seedOf, .theorem),
     (`Tamalean.Core.ReusableLemma.Holds, .definition),
     (`Tamalean.Core.ReusableLemma.ofFullAttacker, .definition),
     (`Tamalean.Core.ReusableLemma.ofFullAttacker_holds, .theorem),

@@ -2486,7 +2486,23 @@ registry's rules, so that the plan and those leaves encode
 (`mem_leavesByPriority`), a trace is taken exactly when the kernel's
 Boolean is true on it (`leafTrace_eq_ok`), and a trace always encodes
 (`encodeWitness_isSome`), so that a leaf that gives an attack makes
-`certifyData` return one (`certifyData_trace`). Each statement is proved
+`certifyData` return one (`certifyData_trace`). These statements start from
+any seed `ctx₀`. From the last one, `certify_never_stuck` states the same of
+the lemma `φ` that `certify` is given: `certify` searches from the seed of the
+lemma, `Seed.seedOf φ`, with the reused lemmas seeded into it
+(`Seed.certifySeed`, in `Tamalean/Engine/Search/Seed.lean`), which the tactic
+computes by evaluating `seedOf φ` in the kernel and checks against the seed it
+reflects from the goal (`enterSeed`). A trace of the model realizes that seed
+exactly where it violates a closed lemma (`Seed.seedOf_spec`, in
+`Tamalean/Core/Search/SeedSound.lean`), the theorem by which `certify` enters
+the goal. So the gap between the seed and the lemma is closed there
+(`EvaluatorGap.of_certifySeed`), where the witness evaluator decides the
+lemma's negation, and the statement about the lemma takes the seed's part of
+the scope as checks the kernel decides on the lemma (`LemmaScope`). The seeded
+lemmas, which the solved check exempts, hold on the built trace where the
+reused lemmas hold on every valid trace (`LemmasHold`, `LemmasHold.of_reused`:
+the certificates `certify` takes; trivially where none is reused), a
+precondition of the statements, not a gap. Each statement is proved
 from hypotheses, one for each gap, every one a field marked
 `TODO (completeness gap)` with the smallest model where it fails today and
 what would discharge it. A gap is closed by proving its field and removing
@@ -2537,11 +2553,18 @@ through a variable bound inside it), and every binder of its formulas occurs in
 its body (`Ctx.bindersOccurB`, as in a guarded formula, whose bound variables
 occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside); with the
 universals, Tamarin's guardedness, read on the seed. The scope asks the same
-guards of the source table's goals. The criteria (`CriteriaScope`): the four
+guards of the source table's goals. For the statement about a lemma
+(`LemmaScope`), the seed's part is three checks the kernel decides on the
+lemma and its reused lemmas: the lemma is closed, the context `certify` searches
+from passes the checks above (`Ctx.seedScopeB`), and the witness evaluator
+decides the lemma's negation (`TraceEval.decidesB`: every quantifier of it has
+the guards the evaluator reads, as the antecedent's actions guard the outer
+ones). The criteria (`CriteriaScope`): the four
 built-in ones with their forbidden patterns, as the data the search runs with.
 MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
-its nonce secrecy is in it.
+its nonce secrecy is in it, and in the scope of the statement about the
+lemma.
 
 **The invariant** (`Invariant`), over every context the checker reaches from
 the seed by reductions it accepts, in any plan, written by hand or not, whose
@@ -2672,17 +2695,14 @@ slot without a step and the step the leaf orders after it. The preference is the
 first order the layout tries; where it leaves a class without a time point, the
 layout tries the other orders.
 
-The trace built from a solved leaf (`ConstructionGaps`, and `EvaluatorGap`
-for the last row):
+The trace built from a solved leaf (`ConstructionGaps`):
 
 | Hypothesis | The gap | Where it fails today |
 |---|---|---|
 | `edgeProviders` | the leaf's edges name the providers of a provider assignment of it, at their time points (that the greedy providers are then a provider assignment of it that names every edge's provider is proved, `BuiltFromSolved.providers`, and so, with the order of its time points, `BuiltFromSolved.edge_lt`, that the trace realizes the edges: the greedy choice keeps an assignment it can be completed to; without such an assignment it can fail, an edge into a later premise taking the only linear conclusion an earlier one has) | no model known |
-| `seededLemmas` | the seeded lemmas the leaf has hold on it (the solved check exempts them; every other formula of the leaf holds where the next two rows do, `BuiltFromSolved.evalT_formulas`, in `Tamalean/Core/Search/FormulasHold.lean`): a precondition the statements lack, that the lemmas the tactic seeds hold on every valid trace, from which the row follows in one line | only where a seeded lemma is false |
 | `universalsHold` | the leaf's universals hold on it (the check finds them saturated, `saturationMove?`, which matches a guard after the context's definitions): with faithful names, every action of the trace that a guard matches is an observation of the leaf that the saturation matches, the steps the construction adds included (`Built.Sound` records neither); the instance at such a match captures no variable (an invariant on bound slots) and the checker refutes its guards (a time equality between two slots only where they are one slot or the leaf has that equality); its residual holds; and the construction leaves no step between two slots the leaf says are adjacent | in the scope, through the construction's names: `Pub: [ ] --[ Got($x), Cs('A', …, 'Z', 'A1', 'P0') ]-> [ ]` and `All x #i. Got(x) @ #i ==> Ex #j. Got('P0') @ #j` (`SolvedUniversalNames` in `Test/Search/SolvedFormulas.lean`): the guard `Got('P0')` does not match the observation `Got(?0)`, and the construction names `?0` `P0`, so a solved leaf keeps a universal its trace falsifies. Fix: the one of `formulasLeft`, draw enough candidate names. (`SolvedUniversal` there failed while the saturation did not match a guard after the definitions; it does now, and `certify` finds that model's attack) |
 | `formulasLeft` | the leaf's other formulas whose truth is not proved hold on it (`SolvedForm.FormulaLeft`): its disequations and negated actions where the construction's names for open variables are not faithful (`SolvedForm.OpenNamesFaithful`), negated actions at a class without a node where a rule logs a `KU` or a `K` together with another action (only an attacker rule of the registry's own can, `SolvedForm.attackerActionsAloneB`), negated time equalities, an ordering one slot of which has no time point, and an existential opened only at instances that capture a variable (proved: `⊤`, observed actions, equations, time equalities, orderings between slots with time points, negated orderings, disequations, and negated actions at a class with a node, or without one where no rule logs a `KU` or a `K` with another action, where the names are faithful, `SolvedBuilt.evalT_disequation`, `SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, and the conjunctions, disjunctions and existentials the check finds opened, `SolvedForm.SolvedBuilt.evalT_formulas`; that the witness evaluator decides every formula and so finds it true is proved too, `BuiltFromSolved.formulas`, from `Reached.decidedFormulas`) | in the scope, a disequation: rules that mention the public names `A` to `Z`, `A1` and `P0` (`Test/Search/SolvedFormulas.lean`): the construction gives a public variable the name `P0` (`openNames` falls back to `P` and its number untested), so `?0 ≠ 'P0'` is false on the trace. Fix: draw enough candidate names. Outside the scope the evaluator does not decide the formulas: `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, false, which Tamarin rejects as unguarded, keeps `∃y. ¬ Other(y) @ #i` at its solved leaf, an existential without a guard, which the scope excludes (`TimeEq` in `Test/Semantics/GuardedEqualities.lean`; a variable an equality guards is decided) |
 | `chainsWaiting` | the leaf's chains that were neither ended nor unfolded hold on it: a path of deconstruction steps. On a solved leaf these start at a message variable they wait at, which the construction derives by the source cases' derivations, not along the chain (a chain that has ended, the leaf having the edge from its start to its end, holds with the edge, `BuiltFromSolved.holdsB_chain_of_edge`; one that was unfolded holds along its unfoldings, `BuiltFromSolved.holdsB_chain`: every chain of a reached context starts at a step of `irecv` or of a deconstruction rule, `Reached.chainStarts`, so the edge from its start goes into the `KD` premise of a deconstruction step) | no model known |
-| `seedNegation` | a trace that realizes the seed satisfies the lemma's negation, as the witness evaluator finds: the statements do not relate the seed to the lemma, which the tactic builds it from (that the built trace realizes the seed, as it realizes the leaf, is proved, `Reached.holds_seed`, and so that it passes the check, `BuiltFromSolved.violates`) | no model in the scope known; outside it, as `formulasLeft` |
 
 An open leaf that fails the solved check, by the group of its failure
 (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`,
@@ -2792,7 +2812,7 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name two `fr` steps generate, or consumed under a pattern the search does not restate (`UnrestatedFresh`); nodes of two classes that take it otherwise have one, the eager `freshUnique` |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
-| `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`), so a condition of the scope that the seed's formulas are closed is needed, with an invariant of the search's paths that every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
+| `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`). The statement about the lemma excludes that seed: a closed lemma whose seed has a negated action at a slot that nothing guards, as `All #i #j. A()@#i & not (B()@#j) ==> F`, passes the seed's checks, but the witness evaluator does not decide its negation (`LemmaScope.negationDecided`). That condition does not give that every negated action of the seed is at a slot with an observed action: the seed of `All #i. A()@#i \| B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards (both in `Test/Search/Completeness.lean`). Left is an invariant of the search's paths: every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
 | `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
 | `unexplained` | a move where the search withholds every move for a `KU`: a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have) (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved, past `rawChaseBound` in the search's last tier; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained; the leaf places every `KU` reported, in a state or logged at a slot without a rule, a step's premise being a node's, `kuPlaced_of_leafFailure`; and every case of the sources of the scope adds a fact or a step, `sourcesAddSlots_of_scope`) |
 | `uninstantiated` | a move where the search's saturation finds no instance and the check finds one: a seeded lemma, which the check does not read (where the saturation finds one, proved: `acceptedMoves_ne_nil_of_saturation`, and past `reuseChainBound`, in the search's last tier, `acceptedMoves_ne_nil_of_backstopInstance`; where the path's bookkeeping withholds every instance, the search asks as the check does, without the path's instances and loggings, `saturationStep?`) |
