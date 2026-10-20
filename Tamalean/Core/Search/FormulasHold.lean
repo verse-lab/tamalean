@@ -611,6 +611,25 @@ theorem evalT_exM_of_instance {so : VarSort} {x k : TermMetaId} {body : NNFFormu
   rw [hfun]
   exact h
 
+/-- **An existential of a message holds where an instance of its body at a term does**, at a
+capture-free substitution: the body at the term's value, which a message has, whatever it is. -/
+theorem evalT_exM_of_term_instance {x : TermMetaId} {t : Sig.GTermPattern}
+    {body : NNFFormula Sig} (hcf : body.captureFree (substAt x t) id = true)
+    (h : (body.subst (substAt x t) id).evalT T dt tv iv) :
+    (NNFFormula.exM .msg x body).evalT T dt tv iv := by
+  rw [NNFFormula.evalT_subst T dt body _ _ tv iv hcf] at h
+  refine ⟨t.eval tv, trivial, ?_⟩
+  refine (NNFFormula.evalT_normalizeTv T dt body _ iv).mpr ?_
+  have hfun : (fun y => T.normTerm (TermValuation.set tv x (T.normTerm (t.eval tv)) y)) =
+      fun y => T.normTerm ((substAt x t y).eval tv) := by
+    funext y
+    by_cases hy : y = x
+    · subst hy
+      simp [TermValuation.set, substAt, T.normTerm_idempotent]
+    · simp [TermValuation.set, substAt, hy]
+  rw [hfun]
+  exact h
+
 end Existentials
 
 /-! ## Open terms the check does not equate have two values
@@ -1825,12 +1844,28 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry D X cert gs s)
               exact evalT_exT_of_instance hcf (ih _ (by rw [NNFFormula.nesting_subst]; omega) hp)
       | exM so x body =>
           simp only [NNFFormula.nesting] at hn
-          -- the check finds an instance at a capture-free substitution, with its sort conditions
-          simp only [openedIn, List.any_eq_true, List.mem_range, Bool.and_eq_true,
-            List.contains_iff_mem] at hop
-          obtain ⟨k, -, ⟨hk, hsort⟩, hcf⟩ := hop
-          exact evalT_exM_of_instance hcf (h.sort_ok hsort)
-            (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
+          simp only [openedIn, Bool.or_eq_true] at hop
+          rcases hop with hop | hop
+          · -- the check finds an instance at a capture-free substitution, with its sort
+            -- conditions
+            simp only [List.any_eq_true, List.mem_range, Bool.and_eq_true,
+              List.contains_iff_mem] at hop
+            obtain ⟨k, -, ⟨hk, hsort⟩, hcf⟩ := hop
+            exact evalT_exM_of_instance hcf (h.sort_ok hsort)
+              (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
+          · -- an existential of a message, at a side of one of the leaf's equations
+            cases so with
+            | msg =>
+                simp only [List.any_eq_true] at hop
+                obtain ⟨c, -, hc⟩ := hop
+                split at hc
+                · simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
+                    Bool.and_eq_true, List.contains_iff_mem] at hc
+                  rcases hc with ⟨hk, hcf⟩ | ⟨hk, hcf⟩ <;>
+                    exact evalT_exM_of_term_instance hcf
+                      (ih _ (by rw [NNFFormula.nesting_subst]; omega) hk)
+                · cases hc
+            | fresh | pub => cases hop
 
 end Formulas
 

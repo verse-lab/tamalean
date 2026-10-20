@@ -1297,7 +1297,14 @@ existential counts as opened only at an instance whose substitution is capture-f
 (`NNFFormula.captureFree`: the name substituted in is bound nowhere inside the body), as the
 checker's openings ask (`checkOpenExistsMsg`, `openExistsGeneral`); an instance at a
 conjunction of atoms has no binder to capture it.  An atom and a universal are other
-conditions'. -/
+conditions'.
+
+**An existential of a message whose witness the context defines.**  A substitution
+(`Reduction.substitute`) replaces the witness `?k` of an instance by the term `t` that the
+context's equation `?k = t` defines it as, and leaves that equation as it is.  The instance is
+then the body at `t`, which is opened as well: for an existential of the sort `msg`, which puts no
+sort condition on its witness, an instance at a side of one of the context's equations counts
+too. -/
 def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
   | .ff => false
   | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
@@ -1311,9 +1318,16 @@ def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
             fun j => if j = bound then p else j)) &&
           body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j)
   | .exM s x body =>
-      (List.range (ctxTermCeil ctx)).any fun k =>
+      ((List.range (ctxTermCeil ctx)).any fun k =>
         ctx.contains (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
-          (sortConditions s ⟨k⟩).all ctx.contains && body.captureFree (openMsgSubst x ⟨k⟩) id
+          (sortConditions s ⟨k⟩).all ctx.contains && body.captureFree (openMsgSubst x ⟨k⟩) id) ||
+        match s with
+        | .msg => ctx.any fun c => match c with
+            | .formula (.atom true (.mEq a b)) => [a, b].any fun t =>
+                ctx.contains (.formula (body.subst (substAt x t) id)) &&
+                  body.captureFree (substAt x t) id
+            | _ => false
+        | _ => false
   | _ => true
 
 /-- **The formulas whose opening the search takes with progress wherever the leaf has not opened
@@ -1335,15 +1349,16 @@ def opensWithProgress : NNFFormula Sig → Bool
 `openExistsAction` on `∃#i. A@#i`, `openExistsFormula` on other time existentials,
 `openExistsMsg` on message existentials.  `some none` when `phi` is such a formula and solved
 (opened on this path, or an existential whose witness is present); `none` when it is none of
-them (an atom, a universal).  A formula whose opening progresses (`opensWithProgress`) is solved
-only where the context has opened it too, as the solved check reads it (`openedIn`): a reduction
-that rewrites the context (a substitution, a rewriting, a solution in a group, the variants of a
-definition) can leave the formula without the parts the path's opening added. -/
+them (an atom, a universal).  A formula is solved only where the context has opened it too, as the
+solved check reads it (`openedIn`): a reduction that rewrites the context (a substitution, a
+rewriting, a solution in a group, the variants of a definition) can leave the formula without the
+parts the path's opening added, or the existential's instance without its witness.  So the
+search opens again a formula the check reads as not opened, whatever its path did. -/
 def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
     Option (Option (Reduction Sig)) :=
   let ctx := readCtx ctx
   let solved := memo.opened.contains phi &&
-    (!opensWithProgress phi || openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups phi)
+    openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups phi
   let move := fun (r : Reduction Sig) => some (if solved then none else some r)
   match phi with
   | .and _ _ | .or _ _ => move (.decomposeFormula phi)

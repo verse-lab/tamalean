@@ -1519,6 +1519,166 @@ theorem rewriteFact_placed (hctx : FactsPlaced ctx) {F : GFactPattern Sig}
       · cases he
     · cases h
 
+/-! ### The reductions that rewrite the context
+
+A substitution (`Reduction.substitute`) and a rewriting into a normal form (`Reduction.normalize`)
+give a case that is the context with every constraint rewritten, where the search substitutes a
+context's definitions as soon as it has them (`CriteriaData.eagerSubstitution`).  A rewritten
+constraint has the slots it had and keeps them quiet where it did, and a fact in a state, a
+node's premise and an observed action are rewritten alike, so the case keeps every fact placed. -/
+
+/-- A constraint that keeps its slots quiet keeps them quiet with `?x` replaced: an ordering and
+a statement that no step lies between two slots name no term. -/
+theorem substitute_keepsQuiet (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    {c : Constraint Sig} (h : c.keepsQuiet = true) : (c.substitute T x t).keepsQuiet = true := by
+  unfold Constraint.keepsQuiet at h
+  split at h
+  · rfl
+  · simp [Constraint.substitute, substFormula, definesAt, NNFFormula.captureFree,
+      NNFFormula.subst, FormulaAtom.subst, Constraint.keepsQuiet]
+  · simp [Constraint.substitute, substFormula, definesAt, NNFFormula.captureFree,
+      NNFFormula.subst, FormulaAtom.subst, Constraint.keepsQuiet] at h ⊢
+    obtain ⟨rfl, rfl⟩ := h
+    simp [shadowI]
+  · cases h
+
+/-- A constraint that keeps its slots quiet keeps them quiet with `p` replaced by `q`. -/
+theorem replaceP_keepsQuiet (p q : Sig.GTermPattern) {c : Constraint Sig}
+    (h : c.keepsQuiet = true) : (c.replaceP p q).keepsQuiet = true := by
+  unfold Constraint.keepsQuiet at h
+  split at h
+  · rfl
+  · simp [Constraint.replaceP, replaceFormula, Constraint.keepsQuiet]
+  · simp [Constraint.replaceP, replaceFormula, Constraint.keepsQuiet]
+    simpa using h
+  · cases h
+
+theorem substitute_eq_factInState {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
+    (h : Constraint.substitute T x t c = .factInState F' s) :
+    ∃ F, c = .factInState F s ∧ F' = F.subst (substAt x t) := by
+  cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.factInState.injEq] at h
+  · obtain ⟨rfl, rfl⟩ := h
+    exact ⟨_, rfl, rfl⟩
+  · split at h <;> cases h
+  · split at h <;> cases h
+
+theorem replaceP_eq_factInState {p q : Sig.GTermPattern} {c : Constraint Sig}
+    {F' : GFactPattern Sig} {s : TimeMetaId} (h : Constraint.replaceP p q c = .factInState F' s) :
+    ∃ F, c = .factInState F s ∧ F' = F.replaceP p q := by
+  cases c with
+  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
+  | factInState F s₀ =>
+      simp only [Constraint.replaceP, Constraint.factInState.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨_, rfl, rfl⟩
+  | _ => simp [Constraint.replaceP] at h
+
+/-- A rewriting rewrites an observed action. -/
+theorem replaceP_observed (p q : Sig.GTermPattern) (A : GActionPattern Sig) (s : TimeMetaId) :
+    Constraint.replaceP p q (Constraint.observed A s) =
+      Constraint.observed (A.replaceP p q) s := by
+  simp [Constraint.replaceP, Constraint.observed, replaceFormula]
+
+/-- **A substituted context keeps every fact placed**, where it has the defining equation
+(`hdef`) and the constraints `Y` it states in front name no slot and place no fact: a fact in a
+state is substituted with the node whose premise it is (`PremiseOfNode.substitute`), with the
+action observed at its slot, and with the constraints that mention its slot. -/
+theorem factsPlaced_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
+    (hY : ∀ c ∈ Y, c.timeMetas = [] ∧ ∀ F s, c ≠ .factInState F s)
+    (hdef : ∀ θ, Unifies θ (Y ++ ctx.map (Constraint.substitute registry.theory x t)) →
+      θ x = t.eval θ)
+    (hctx : FactsPlaced ctx) :
+    FactsPlaced (Y ++ ctx.map (Constraint.substitute registry.theory x t)) := by
+  intro F' s hm
+  rcases List.mem_append.mp hm with hm | hm
+  · exact absurd rfl ((hY _ hm).2 F' s)
+  obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
+  obtain ⟨F, rfl, rfl⟩ := substitute_eq_factInState hce
+  rcases hctx F s hc with hp | ⟨u, hu⟩ | hq
+  · exact .inl (PremiseOfNode.substitute registry hdef hp)
+  · refine .inr (.inl ⟨u.subst (substAt x t), ?_⟩)
+    have hm := List.mem_append_right Y
+      (List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hu)
+    rw [substitute_observed registry.theory x t (.K u) s] at hm
+    exact hm
+  · refine .inr (.inr fun c' hc' hs => ?_)
+    rcases List.mem_append.mp hc' with hc' | hc'
+    · rw [(hY _ hc').1] at hs; cases hs
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
+      exact substitute_keepsQuiet _ x t
+        (hq c₀ hc₀ (Constraint.mem_timeMetas_substitute _ hs))
+
+/-- **The case of a substitution keeps every fact placed**: the context substituted, with the
+equation it records, or with the equation stated in front (`checkSubstituteReduction`). -/
+theorem substitute_placed {x : TermMetaId} {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hctx : FactsPlaced ctx) (h : checkSubstituteReduction registry next ctx x t = some cases) :
+    ∀ c ∈ cases, FactsPlaced c.2 := by
+  unfold checkSubstituteReduction at h
+  split at h
+  · cases h
+  · split at h
+    · rename_i hm
+      cases h
+      intro c hc
+      rw [List.mem_singleton.mp hc]
+      refine factsPlaced_substitute registry (Y := []) (by simp) (fun θ hθ => ?_) hctx
+      simp only [Bool.or_eq_true, List.contains_iff_mem] at hm
+      rcases hm with hm | hm
+      · have hc := List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hm
+        rw [show Constraint.substitute registry.theory x t (Constraint.eqTerm (.metaVar x) t) =
+          Constraint.eqTerm (.metaVar x) t by
+            simp [Constraint.substitute, substFormula, definesAt, Constraint.eqTerm]] at hc
+        exact hθ _ _ hc
+      · have hc := List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hm
+        rw [show Constraint.substitute registry.theory x t (Constraint.eqTerm t (.metaVar x)) =
+          Constraint.eqTerm t (.metaVar x) by
+            simp [Constraint.substitute, substFormula, definesAt, Constraint.eqTerm]] at hc
+        exact (hθ _ _ hc).symm
+    · split at h
+      · cases h
+        intro c hc
+        rw [List.mem_singleton.mp hc]
+        refine factsPlaced_substitute registry (fun c hc => ?_) (fun θ hθ =>
+          hθ _ _ List.mem_cons_self) hctx
+        rw [List.mem_singleton.mp hc]
+        exact ⟨by simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas],
+          fun _ _ h => nomatch h⟩
+      · cases h
+
+/-- **The case of a rewriting keeps every fact placed**, on a context without destructors over a
+structural carrier: a fact in a state is rewritten with the node whose premise it is
+(`PremiseOfNode.normalize`), with the action observed at its slot, and with the constraints that
+mention its slot, which keep their slots (`Constraint.timeMetas_replaceP`). -/
+theorem normalize_placed (hT : registry.theory.constructorStructural = true)
+    (hnd : NoDestructor ctx) {p q : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hpq : (Reduction.normalize p q).dataConstructorOnly = true) (hctx : FactsPlaced ctx)
+    (h : checkNormalizeReduction registry next ctx p q = some cases) :
+    ∀ c ∈ cases, FactsPlaced c.2 := by
+  unfold checkNormalizeReduction at h
+  dsimp only at h
+  split at h
+  · rename_i hc
+    cases h
+    intro c hc'
+    rw [List.mem_singleton.mp hc']
+    intro F' s hm
+    obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
+    obtain ⟨F, rfl, rfl⟩ := replaceP_eq_factInState hde
+    have hF : F.constructorOnly = true := hnd _ hd
+    rcases hctx F s hd with hp | ⟨u, hu⟩ | hq
+    · exact .inl (PremiseOfNode.normalize registry hT hnd hpq hc hF hp)
+    · refine .inr (.inl ⟨u.replaceP p q, ?_⟩)
+      have hm := List.mem_map_of_mem (f := Constraint.replaceP p q) hu
+      rw [replaceP_observed p q (.K u) s] at hm
+      exact hm
+    · refine .inr (.inr fun c' hc' hs => ?_)
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
+      rw [Constraint.timeMetas_replaceP] at hs
+      exact replaceP_keepsQuiet p q (hq c₀ hc₀ hs)
+  · cases h
+
 end Checkers
 
 /-! ## Formulas: the openings, the decompositions and the instances -/
@@ -1954,8 +2114,7 @@ namespace QuietWalk
 open FormulaMoves (mem_of_mem_dedupFirstAux searchAccept searchAccept_fst)
 open AttackerMoves (mem_of_mem_dedupFirst mem_of_mem_kuDiscipline mem_of_partition
   mem_of_mem_filterMap_searchAccept)
-open OpeningMoves (substitutionMove?_eq_none normalizationMove?_eq_none groupSolveMove?_eq_none
-  variantEquationMoves_eq_nil evaluationMove?_eq_none)
+open OpeningMoves (groupSolveMove?_eq_none variantEquationMoves_eq_nil evaluationMove?_eq_none)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction that is no instance. -/
@@ -2673,16 +2832,55 @@ theorem ia_of_mem_deferredMoves {registry : GRuleRegistry Sig}
     · exact key _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
   · exact key _ (fun _ hr => ia_of_mem_producerMoves (List.mem_filter.mp hr).1) h
 
+/-- The substitution the search takes is no instance. -/
+theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : substitutionMove? registry D ctx next = some m) : InstanceOK ctx m.1 := by
+  unfold substitutionMove? at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  simp only at h
+  split at h
+  · cases h
+  obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hx
+  split at hx
+  · cases hx
+  split at hx
+  · split at hx
+    · cases hx
+    · cases hx; trivial
+  · cases hx
+
+/-- The rewriting the search takes is no instance. -/
+theorem ia_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : normalizationMove? registry ctx memo next = some m) : InstanceOK ctx m.1 := by
+  unfold normalizationMove? at h
+  simp only at h
+  split at h
+  · cases h
+  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
+  split at hp
+  · cases hp
+  split at hp
+  · split at hp
+    · cases hp
+    · cases hp; trivial
+  · cases hp
+
 /-- **Every instance that `rankedMoves` offers binds slots of observations of the context or
-of the formula** (`InstanceOK`), without eager substitution, over a carrier without a group or a
-table of variants, after a step that did not rewrite the context: the three tiers that rewrite
-it offer nothing there, the saturation binds such slots (`ia_of_saturationStep?`), the instance
-of `⊥` binds none, and every other generator proposes no instance. -/
+of the formula** (`InstanceOK`), over a carrier without a group or a table of variants: the
+tiers that rewrite the context offer a substitution or a rewriting, no instance, the saturation
+binds such slots (`ia_of_saturationStep?`), the instance of `⊥` binds none, and every other
+generator proposes no instance. -/
 theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = false)
+    {memo : Memo Sig} {next : Supply}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
-    (hm : memo.rewritten = false) {m : Reduction Sig × List (Supply × Ctx Sig)}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry refs D ctx memo next) : InstanceOK ctx m.1 := by
   have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
       m ∈ rs.filterMap (searchAccept registry refs D next ctx) →
@@ -2691,12 +2889,12 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
-    rw [substitutionMove?_eq_none he] at hm'
-    cases hm'
+    rw [List.mem_singleton.mp h]
+    exact ia_of_substitutionMove? hm'
   split at h
   · rename_i m' hm'
-    rw [normalizationMove?_eq_none hm] at hm'
-    cases hm'
+    rw [List.mem_singleton.mp h]
+    exact ia_of_normalizationMove? hm'
   dsimp only at h
   split at h
   · rename_i ms hms
@@ -2774,42 +2972,56 @@ end QuietWalk
 
 /-- **Every fact that a leaf the search reaches places in a state is placed** (`FactsPlaced`):
 it is a premise of a node at its slot, or the leaf observes a sending (`K`) at its slot, or its
-slot is quiet.  This holds without eager substitution, over a carrier without a group or a table of
-variants, and without a source table, from a seed of formulas only, where every context the
-checker reaches has its binders occurring.  The search rewrites no context there
-(`OpeningMoves.rewritesCtx_of_mem_rankedMoves`), so every case of its moves is the context with
-constraints in front; its instances bind slots of observations or of the formula
-(`QuietWalk.instanceOK_of_mem_rankedMoves`); and every case of every such move keeps the facts
+slot is quiet.  This holds over a structural carrier without a group or a table of variants, and
+without a source table, from a seed of formulas only, where no context the checker reaches has a
+destructor.  A move that does not rewrite the context gives cases with constraints in front of
+it: the search's instances bind slots of observations or of the formula
+(`QuietWalk.instanceOK_of_mem_rankedMoves`), and every case of every such move keeps the facts
 placed (`checkReductionFromR_placed`, `FactsPlaced.append`), with the supply bounding the leaf
-(`SearchReachable.bounds`). -/
+(`SearchReachable.bounds`).  A move that rewrites it is a substitution, whose case substitutes
+every constraint (`substitute_placed`), or a rewriting into a normal form (`normalize_placed`); a
+carrier without a group has no solution in a group. -/
 theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
+    (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : D.table = [])
-    (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
+    (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
     (hseed : ctx₀.formulasOnlyB = true)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : FactsPlaced l.ctx := by
-  have htb : TableBinders D.table := fun e he' => by rw [ht] at he'; cases he'
   induction hl with
   | root => exact factsPlaced_of_formulasOnlyB hseed
   | @step l r cases k c hl' _ hhead hk ih =>
       have hm := List.mem_of_head? hhead
-      have hrw := (SearchReachable.opened he hg hv htb hb hsn hso hl').1
       have hmr : (r, cases) ∈ rankedMoves registry refs D l.ctx l.memo l.next := by
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
-      have hnrw : r.rewritesCtx = false :=
-        OpeningMoves.rewritesCtx_of_mem_rankedMoves he hg hv hrw (m := (r, cases)) hmr
-      have hi : InstanceOK l.ctx r :=
-        QuietWalk.instanceOK_of_mem_rankedMoves he hg hv hrw (m := (r, cases)) hmr
       have hpr := mem_acceptedMoves_pruned hm
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
-      obtain ⟨X, hX, hkq, hp⟩ :=
-        checkReductionFromR_placed registry hv refs D ht hl'.bounds ih hnrw hi hcs c hc
       dsimp only
-      rw [hX]
-      exact FactsPlaced.append hl'.bounds ih hkq hp
+      cases hnrw : r.rewritesCtx
+      · -- the case puts constraints in front of the context
+        have hi : InstanceOK l.ctx r :=
+          QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr
+        obtain ⟨X, hX, hkq, hp⟩ :=
+          checkReductionFromR_placed registry hv refs D ht hl'.bounds ih hnrw hi hcs c hc
+        rw [hX]
+        exact FactsPlaced.append hl'.bounds ih hkq hp
+      · -- the case rewrites the context: a substitution, or a rewriting into a normal form
+        cases r <;> simp only [Reduction.rewritesCtx, reduceCtorEq] at hnrw
+        case substitute x t =>
+          have h' : checkSubstituteReduction registry l.next l.ctx x t = some cs := by
+            simpa [checkReductionFromR, checkReductionFrom] using hcs
+          exact substitute_placed registry ih h' c hc
+        case solveFor a b x t =>
+          have h' : checkSolveForReduction registry l.next l.ctx a b x t = some cs := by
+            simpa [checkReductionFromR, checkReductionFrom] using hcs
+          simp [checkSolveForReduction, hg] at h'
+        case normalize p q =>
+          have h' : checkNormalizeReduction registry l.next l.ctx p q = some cs := by
+            simpa [checkReductionFromR, checkReductionFrom] using hcs
+          exact normalize_placed registry hT (hnd _ (hl'.reached hsn hso))
+            (dataConstructorOnly_of_mem_acceptedMoves hm) ih h' c hc
 
 /-! ## What the condition on the steps' instances leaves -/
 

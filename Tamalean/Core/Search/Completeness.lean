@@ -218,8 +218,9 @@ does (`Reached.namesOnly`): so no premise the leaf records loosely, by the invar
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
-every other existential the leaf has not opened (`OpeningMoves.lean`): the search rewrites no
-context in the scope, so what its path opened stays opened, and the binders of a context the
+every other existential the leaf has not opened (`OpeningMoves.lean`): the search reads a
+formula as opened only where the check does (`formulaMove?`, `openedIn`), so that a formula
+whose instance its eager substitution changed is opened again, and the binders of a context the
 checker reaches occur in their bodies (`Reached.bindersOccur`), so the opening is capture-free
 and adds an instance at the supply's next name.
 In `AttackerMoves.lean`, that the search's moves are those of its tiers (`rankedMoves`: every
@@ -463,9 +464,9 @@ data `D`: the four built-in ones, pairing on the transparent heads `heads`, fres
 (`fresh`), both merges, and deconstruction before construction (`order`), without union elements
 and without normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their
 data, as `RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_builtin`), with a
-source table or not; the fields below are what the statements read of it.  The search does not
-substitute definitions as soon as it has them (`CriteriaData.eagerSubstitution`), which only the
-equational builtins switch on.  Its forbidden patterns include those of pairing and of fresh
+source table or not; the fields below are what the statements read of it.  Whether the search
+substitutes definitions as soon as it has them (`CriteriaData.eagerSubstitution`) does not
+matter.  Its forbidden patterns include those of pairing and of fresh
 names (`illegalCoerce`, `kdFresh`), with which the search closes a leaf, so that the solved
 check does not test them. -/
 structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
@@ -485,8 +486,6 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   kdBeforeKu : order.isSome = true ∧ D.kdBeforeKu = true
   /-- No union elements. -/
   unions : D.unions = []
-  /-- No eager substitution of definitions. -/
-  noEagerSubstitution : D.eagerSubstitution = false
   /-- Pairing's forbidden pattern, a `coerce` of a transparent application, among the data's. -/
   illegalCoerce : ForbiddenPattern.resolvedStepCheck registry.theory
     (illegalCoerceShape registry heads) ∈ D.patterns
@@ -529,7 +528,6 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
   freshNames := ⟨rfl, rfl⟩
   kdBeforeKu := ⟨rfl, rfl⟩
   unions := rfl
-  noEagerSubstitution := rfl
   illegalCoerce := by
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
       (mem_patterns_extend_left (mem_patterns_extend_right ?_))))
@@ -4828,8 +4826,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf)
             (notOfStepLeft_of_leafFailure S.model.theory.1 ho.invariant.noDestructor
               ho.invariant.consumptionsTied ho.invariant.namesOnly
-              (fun ht => hl.factsPlaced S.criteria.noEagerSubstitution S.model.theory.2.2
-                S.model.theory.2.1 ht (fun _ hc => hc.bindersIn S.toAnyCriteriaScope)
+              (fun ht => hl.factsPlaced S.model.theory.1 S.model.theory.2.2
+                S.model.theory.2.1 ht
+                (fun _ hc => (hc.invariant S.toAnyCriteriaScope).noDestructor)
                 (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                 (SearchNamesOnly.of_scope S.toAnyCriteriaScope) S.seed.formulas) hf))
       | notBefore i j =>
@@ -4883,10 +4882,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 · -- a formula the leaf has not opened: its opening
                   simp only [not_forall, Bool.not_eq_true] at hall
                   obtain ⟨φ, hmem, hop⟩ := hall
-                  exact acceptedMoves_ne_nil_of_not_openedIn_any S.criteria.noEagerSubstitution
-                    S.model.theory.2.2 S.model.theory.2.1
-                    (S.model.table.bindersOccur S.model.theory.1 S.model.rules S.model.theory.2.1
-                      S.model.theory.2.2)
+                  exact acceptedMoves_ne_nil_of_not_openedIn_any
                     (fun _ h => h.bindersIn S.toAnyCriteriaScope)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     (SearchNamesOnly.of_scope S.toAnyCriteriaScope) hl hmem hop
@@ -4920,10 +4916,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · subst hφ
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
-                · exact acceptedMoves_ne_nil_of_unopened_msg S.criteria.noEagerSubstitution
-                    S.model.theory.2.2 S.model.theory.2.1
-                    (S.model.table.bindersOccur S.model.theory.1 S.model.rules S.model.theory.2.1
-                      S.model.theory.2.2)
+                · exact acceptedMoves_ne_nil_of_unopened_msg
                     (fun _ h => h.bindersIn S.toAnyCriteriaScope)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     (SearchNamesOnly.of_scope S.toAnyCriteriaScope) hl hf hφ hp

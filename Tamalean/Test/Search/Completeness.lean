@@ -411,20 +411,6 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_not_openedIn_any'
 #print axioms acceptedMoves_ne_nil_of_not_openedIn_any
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.opened' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms SearchReachable.opened
-
-/--
-info: 'Tamalean.Core.Refutation.Search.OpeningMoves.rewritesCtx_of_mem_rankedMoves' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms OpeningMoves.rewritesCtx_of_mem_rankedMoves
-
-/--
 info: 'Tamalean.Core.Refutation.Search.Reached.bindersOccur' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
