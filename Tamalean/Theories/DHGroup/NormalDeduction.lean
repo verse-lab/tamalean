@@ -9,7 +9,8 @@ trace has a counterpart that meets the criterion of normal deduction under Diffi
 (`normalDeduction (deduction S inT)`, `Deduction.lean`), with the same labels apart from `KU`
 actions:
 
-* its constructions at `exp`, `mult` and `inv` are in normal form (Tamarin's N1);
+* its constructions at `exp`, `mult` and `inv` are in normal form (Tamarin's N1), at `mult` up to
+  the arrangement of the factors, which the normalizer sorts;
 * its deconstructions at theory symbols are `d_exp_0` of an exponentiation and `d_inv_0` of an
   inverse: none at the exponent, none of a product (the rules Tamarin has variants for);
 * no `d_exp_0` reads the `KD` that another concluded (Tamarin's `forbiddenEdge` for `d_exp`).
@@ -95,6 +96,17 @@ def requirements : NormalDeduction.Requirements registry where
       | [a], _ =>
           have hn' : invNormal S a = true := by simpa [deduction, normalApp] using hn
           rw [C.dh.inv_normal (hargs a (by simp)), C.dh.normal_inv (hargs a (by simp)) hn']
+  irreducibleACAt := [S.mult]
+  irreducibleACAt_sound g hg := by
+    rw [List.mem_singleton] at hg
+    subst hg
+    refine ⟨C.ok.mult, fun args hlen hargs hn => ?_⟩
+    rw [C.ok.arity_mult] at hlen
+    match args, hlen with
+    | [a, b], _ =>
+        have hn' : multNormal S a b = true := by simpa [deduction, normalApp] using hn
+        exact C.dh.normal_mult_acCanon C.factors.carrier.acCanon (hargs a (by simp))
+          (hargs b (by simp)) hn'
 
 /-- **The elimination**: the counterpart of a trace that meets the criterion. -/
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=

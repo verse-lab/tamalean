@@ -636,8 +636,9 @@ end Heads
 On the traces normal deduction keeps, a construction at `exp` or at `inv` applies its symbol to
 normal forms that it does not rewrite (`NormalApplication`), so the node of such a step concludes
 an irreducible application (`Reduction.constructionNormal`).  The model's criteria have normal
-deduction, and their evidence names the two symbols; not `mult`, whose normal products are
-products only up to the arrangement of their factors. -/
+deduction, and their evidence names the two symbols.  A construction at `mult` concludes a product
+in normal form only up to the arrangement of its factors: its node gets the condition up to that
+arrangement. -/
 
 section Constructions
 
@@ -687,13 +688,10 @@ example : checkReductionR registry [] R.checkerData
       some [[.irreducible (expP (mv 0) (mv 1)), .node ⟨0⟩ (kuNode .exp [mv 0, mv 1])]] := by
   decide
 
-/-- **Refused**: at a node of `ku_mult`, which the evidence does not name; at a node whose
-argument patterns may have instances that are no normal forms under normal values (`mult(?2, ?3)`,
-which is no normal form in the wrong order); at a slot without a node; and with the data of no
-criteria, over every trace, where a construction may cancel. -/
-example : checkReductionR registry [] R.checkerData
-    [.node ⟨0⟩ (kuNode .mult [mv 0, mv 1])] (.constructionNormal ⟨0⟩) = none := by decide
-
+/-- **Refused**: at a node whose argument patterns may have instances that are no normal forms
+under normal values (`mult(?2, ?3)`, which is no normal form in the wrong order); at a slot
+without a node; and with the data of no criteria, over every trace, where a construction may
+cancel. -/
 example : checkReductionR registry [] R.checkerData
     [.node ⟨0⟩ (kuNode .exp [mv 0, multP (mv 2) (mv 3)])] (.constructionNormal ⟨0⟩) = none := by
   decide

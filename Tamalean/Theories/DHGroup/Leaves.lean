@@ -99,18 +99,21 @@ variable {TSig : GTermSignature}
 
 /-- **A rewrite theory over the DH group** at `S`: its equations contain the DH group's, and at
 `exp`, `mult` and `inv`, which are symbols of its theory, it normalizes as the DH group does;
-`one` and `DH-neutral` are symbols of its theory too, and normal forms. -/
+`one` and `DH-neutral` are symbols of its theory too, and normal forms; and its AC part is the DH
+group's, `mult` (`ac`). -/
 structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
   equations : eqs S ⊆ R.equations
   top : ∀ f args, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.top f args = top S f args
   inTheory : ∀ f, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.isOpaque f = false
   consts : ∀ f, (f = S.one ∨ f = S.neutral) → R.top f [] = .func f [] ∧ R.isOpaque f = false
+  ac : R.ac = AC.acSpec₁ S.mult
 
 theorem rtheory_overDH (S : Symbols TSig) : OverDH (rtheory S) S where
   equations := fun _ h => h
   top _ _ _ := rfl
   inTheory f hf := by rcases hf with rfl | rfl | rfl <;> simp [rtheory, opaqueGate]
   consts f hf := by rcases hf with rfl | rfl <;> exact ⟨rfl, by simp [rtheory, opaqueGate]⟩
+  ac := rfl
 
 /-- A layer of destructor equations keeps the DH group. -/
 theorem OverDH.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverDH R S)
@@ -129,6 +132,7 @@ theorem OverDH.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverDH
     show destrTop R D f [] = _
     rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd (h.consts f hf).2)]
     exact (h.consts f hf).1
+  ac := h.ac
 
 /-- A layer of ground equations keeps the DH group. -/
 theorem OverDH.withGround {B : RTheory TSig} {S : Symbols TSig} (h : OverDH B S)
@@ -147,6 +151,7 @@ theorem OverDH.withGround {B : RTheory TSig} {S : Symbols TSig} (h : OverDH B S)
     show groundTop B G f [] = _
     rw [groundTop_of_none B G (ruleFor_of_not_opaque B G hG (h.consts f hf).2)]
     exact (h.consts f hf).1
+  ac := h.ac
 
 end Layers
 

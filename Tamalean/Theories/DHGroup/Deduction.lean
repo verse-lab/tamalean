@@ -170,6 +170,35 @@ theorem encode_isApp {L : List (GTerm TSig)} (h : 2 ≤ L.length) :
       rw [ACU.encode_cons, ← List.dropLast_append_getLast hne, Spine.rebuild_append_one]
       exact ⟨_, _, rfl⟩
 
+/-- **The comb list of a product in which at most one factor has a denominator**: where the
+numerators and the denominators of the factors add up to the product's, and one of the factors
+has no denominator, the list the product's Lankford normal form combs (`gList`) is a permutation
+of the two lists the factors' combs are.  With two denominators it would not be: the product has
+one inverse, `inv(y₁·y₂)`, where the factors have `inv(y₁)` and `inv(y₂)`. -/
+theorem gList_perm_of_add {P Q Pa Qa Pb Qb : List (GTerm TSig)} (hP : P.Perm (Pa ++ Pb))
+    (hQ : Q.Perm (Qa ++ Qb)) (hden : Qa = [] ∨ Qb = []) (hsQ : Sorted Q) (hsQa : Sorted Qa)
+    (hsQb : Sorted Qb) :
+    (gList mult inv one P Q).Perm (gList mult inv one Pa Qa ++ gList mult inv one Pb Qb) := by
+  rcases hden with rfl | rfl
+  · -- the first factor has no denominator: the product's is the second's
+    rw [List.nil_append] at hQ
+    rw [sorted_eq_of_perm hsQ hsQb hQ, gList_nil]
+    cases Qb with
+    | nil => simpa using hP
+    | cons q qs =>
+        rw [gList_cons, gList_cons]
+        exact (perm_sortedInsert _ P).trans ((hP.cons _).trans
+          (List.perm_middle.symm.trans ((perm_sortedInsert _ Pb).symm.append_left Pa)))
+  · -- the second factor has no denominator: the product's is the first's
+    rw [List.append_nil] at hQ
+    rw [sorted_eq_of_perm hsQ hsQa hQ, gList_nil]
+    cases Qa with
+    | nil => simpa using hP
+    | cons q qs =>
+        rw [gList_cons, gList_cons]
+        exact (perm_sortedInsert _ P).trans ((hP.cons _).trans
+          ((perm_sortedInsert _ Pa).symm.append_right Pb))
+
 end Bags
 
 /-! ## The normal forms of a carrier -/
@@ -362,6 +391,82 @@ theorem normal_mult (h : DHCarrier T e m i o n) {a b : Sig.GTerm} (ha : T.normTe
     | _ :: _, _ :: _, hl =>
         simp only [List.length_cons, List.length_nil, List.length_append] at hl
         omega
+
+/-- **The bag of a normal form at `mult` is the list its Lankford normal form combs**
+(`gList`): the numerator's atoms, with the inverse of the comb of the denominator inserted where
+it sorts.  A normal form other than `one` is the comb of that list, and no element of the list is
+a product, so the AC engine reads it back as the bag (`AC.bag`). -/
+theorem bag_normal (h : DHCarrier T e m i o n) {t : Sig.GTerm} (ht : T.normTerm t = t)
+    (h1 : t ≠ .func o []) : AC.bag m t = gList m i o (gflat m i o t).1 (gflat m i o t).2 := by
+  obtain ⟨hred, hnf⟩ := h.normal_bag ht
+  have hP : ∀ v ∈ (gflat m i o t).1, IsGAtom m i o v := fun v hv => isGAtom_of_inBag (.inl hv)
+  have henc : encode m o (gList m i o (gflat m i o t).1 (gflat m i o t).2) = t := by
+    rw [← genc_def, ← gNF_of_reduced hred]
+    exact hnf
+  have hatoms := gList_acuAtoms (Q := (gflat m i o t).2) hP
+  generalize gList m i o (gflat m i o t).1 (gflat m i o t).2 = L at henc hatoms ⊢
+  match L, henc, hatoms with
+  | [], henc, _ => exact absurd (henc.symm.trans ACU.encode_nil) h1
+  | c :: cs, henc, hatoms =>
+      subst henc
+      rw [AC.bag, ACU.encode_cons, Spine.spineOf_rebuild m (hatoms c (by simp)).1]
+
+/-- **A normal product is its own normal form up to the arrangement of its factors**: where the
+carrier's AC canonicalization is the AC engine at `mult` (`hac`), and the normal forms `a` and `b`
+meet `multNormal` (neither is `one`, at most one has a denominator, nothing cancels), the normal
+form of `mult(a, b)` is the canonical arrangement of `mult(a, b)`.  Both are combs of the sorted
+bag of the factors of `a` and `b`: the normal form's bags add up (`normal_mult`), so its comb list
+is a permutation of the factors' (`gList_perm_of_add`, `bag_normal`), and it is AC-canonical, as
+every normal form is (`ACCanonical.normal`); so the AC engine sorts both alike
+(`AC.acTop_ac_congr`).  Under the DH monoid's terms the same holds without the condition on
+denominators. -/
+theorem normal_mult_acCanon (h : DHCarrier T e m i o n)
+    (hac : ∀ t, T.acCanon t = AC.acNorm (AC.acSpec₁ m) t) {a b : Sig.GTerm}
+    (ha : T.normTerm a = a) (hb : T.normTerm b = b) (hn : multNormal h.syms a b = true) :
+    T.normTerm (.func m [a, b]) = T.acCanon (.func m [a, b]) := by
+  have hd : (AC.acSpec₁ m : AC.ACSpec Sig.toGTermSignature).declFor m = some ⟨m⟩ := by
+    rw [AC.declFor_acSpec₁]
+    simp
+  -- every normal form is AC-canonical
+  have hcanon : ∀ t, T.normTerm t = t → AC.Canon (AC.acSpec₁ m) t := fun t ht => by
+    have hn := T.acCanon_law.normal t
+    rw [ht, hac] at hn
+    exact AC.canon_of_isNormalized _ hn
+  obtain ⟨⟨hp₁, hp₂⟩, x, y, hxy⟩ := h.normal_mult ha hb hn
+  have hmul := h.mul_normal ha hb
+  have hg : T.normTerm (gmul m i o a b) = gmul m i o a b := by
+    rw [← hmul, T.normTerm_idempotent]
+  simp only [multNormal, Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, List.isEmpty_iff,
+    List.all_eq_true, Bool.not_eq_true', List.contains_eq_mem, decide_eq_false_iff_not] at hn
+  obtain ⟨⟨⟨⟨ha1, hb1⟩, hden⟩, -⟩, -⟩ := hn
+  -- the bags at `mult` of the two factors and of the product
+  have hga := h.bag_normal ha ha1
+  have hgb := h.bag_normal hb hb1
+  have hgg := h.bag_normal hg (by
+    rw [hxy]
+    intro heq
+    injection heq with h1
+    exact h.syms.mult_ne_one h1)
+  have hperm := gList_perm_of_add (mult := m) (inv := i) (one := o) hp₁ hp₂ hden
+    (h.normal_bag hg).1.sorted₂ (h.normal_bag ha).1.sorted₂ (h.normal_bag hb).1.sorted₂
+  have hperm' : (AC.bag m (gmul m i o a b)).Perm (AC.bag m a ++ AC.bag m b) := by
+    rw [hgg, hga, hgb]
+    exact hperm
+  -- the canonical arrangement of `mult(a, b)`, at canonical arguments
+  rw [hmul, hac, AC.acNorm_func]
+  simp only [List.map_cons, List.map_nil]
+  rw [AC.canon_norm_eq _ a (hcanon a ha), AC.canon_norm_eq _ b (hcanon b hb)]
+  -- the normal form is an application of `mult`, which the AC engine fixes
+  have hcg := hcanon _ hg
+  rw [hxy] at hcg hperm'
+  obtain ⟨hargs, hfix⟩ := (AC.canon_func _ _ _).mp hcg
+  have hbag := AC.bag_acTop_ac _ hd (hargs x (by simp)) (hargs y (by simp))
+  rw [hfix] at hbag
+  rw [hxy, ← hfix]
+  refine AC.acTop_ac_congr _ hd (insertAll_canon ?_)
+  have h0 := (insertAll_perm (AC.bag m x ++ AC.bag m y) []).symm
+  rw [List.append_nil, ← hbag] at h0
+  exact h0.trans hperm'
 
 /-- **What a normal inverse is**: the `inv` node of its argument. -/
 theorem normal_inv (h : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : T.normTerm a = a)
