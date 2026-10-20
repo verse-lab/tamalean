@@ -1047,7 +1047,8 @@ def goGreedyBudget (registry : GRuleRegistry Sig)
           let inner := if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
             else budget
           let res := goGreedyCases registry refs D inner fuel'
-            (Memo.step registry refs ctx memo r next) cases
+            (Memo.step registry refs ctx memo r next)
+            (SolvedForm.caseExplanations registry refs next ctx r) cases
           (stepResult registry refs D next ctx r cases.length res.1,
             -- a budget this step opened is its cases' alone
             if budget.isNone then none else res.2)
@@ -1056,15 +1057,17 @@ decreasing_by exact Memo.step_lt h _ _ _ _
 
 /-- The search explores the cases of a step, each with its supply, in turn, under the budget of
 `goGreedyBudget`.  Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is,
-by the steps that cost none. -/
+by the steps that cost none.  Each case gets the step's bookkeeping `memo` with the explanation it
+adds to the certificate, the head of `anns` (`SolvedForm.caseExplanations`, `Memo.withCase`). -/
 def goGreedyCases (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (budget : Option Nat)
-    (fuel : Nat) (memo : Memo Sig) :
+    (fuel : Nat) (memo : Memo Sig) (anns : List (Option (SolvedForm.Explanation Sig))) :
     List (Supply × Ctx Sig) → List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat
   | [] => ([], budget)
   | c :: cs =>
-      let res := goGreedyBudget registry refs D budget (caseFuel budget fuel) c.1 c.2 memo
-      let rest := goGreedyCases registry refs D res.2 fuel memo cs
+      let res := goGreedyBudget registry refs D budget (caseFuel budget fuel) c.1 c.2
+        (memo.withCase anns.head?.join)
+      let rest := goGreedyCases registry refs D res.2 fuel memo anns.tail cs
       (res.1 :: rest.1, rest.2)
 termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
@@ -1161,16 +1164,20 @@ def outlineB (registry : GRuleRegistry Sig)
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
         let memo' := Memo.step registry refs ctx memo r next
+        let anns := SolvedForm.caseExplanations registry refs next ctx r
         let budget := if outer.isNone && rawMove registry refs ctx next r then some rawLeafBound
           else outer
-        let (subs, left) := cases.foldl (fun (acc : List (Outline Sig) × Option Nat) c =>
+        let (subs, left) := cases.zipIdx.foldl
+          (fun (acc : List (Outline Sig) × Option Nat) (c, k) =>
+          -- each case with the explanation it adds to the certificate, as the search has it
+          let memo'' := memo'.withCase anns[k]?.join
           match acc.2 with
           | some 0 =>
-              (acc.1 ++ [.stuck { next := Supply.ofCtx c.2, ctx := c.2, memo := memo',
+              (acc.1 ++ [.stuck { next := Supply.ofCtx c.2, ctx := c.2, memo := memo'',
                                   fuelOut := false, unexplored := true }],
                 some 0)
           | b =>
-              let (o, b') := outlineB registry refs D b fuel' c.2 memo'
+              let (o, b') := outlineB registry refs D b fuel' c.2 memo''
               (acc.1 ++ [o], b')) ([], budget)
         -- a budget this step opened is its cases' alone
         let left := if outer.isNone then none else left
@@ -1181,7 +1188,7 @@ def outlineB (registry : GRuleRegistry Sig)
             (.closed ctx (dropStep registry refs D.withoutPatterns next ctx (.reduce r ps)), left)
         | none => (.step r subs, left)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt _h _ _ _ _
+decreasing_by exact Memo.step_lt (refs := refs) (next := next) _h _ _ _ _
 
 /-- `goGreedyMin`, keeping the leaves it cannot close open instead of failing: a leaf where no
 move is accepted, or where the fuel runs out, is `stuck` (the path of an outline's leaf is the

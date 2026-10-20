@@ -847,7 +847,9 @@ theorem SearchReachable.opened {registry : GRuleRegistry Sig}
       obtain ⟨X, hX, -⟩ :=
         checkReductionFromR_adds registry hv refs D ht (hb _ (hl'.reached hsn hso))
         hnrw hcs c hc
-      refine ⟨by rw [Memo.step_rewritten]; exact hnrw, fun φ hφ hp => ?_⟩
+      refine ⟨?_, fun φ hφ hp => ?_⟩
+      · show (Memo.step registry refs l.ctx l.memo r l.next).rewritten = false
+        rw [Memo.step_rewritten]; exact hnrw
       dsimp only
       rcases Memo.mem_opened_step hnrw hφ with hφ | rfl | rfl | rfl | rfl
       · rw [hX]
