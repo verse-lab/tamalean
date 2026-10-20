@@ -568,7 +568,8 @@ def columnLetters : Nat → Nat → List Char
 /-- **The name the construction gives the `i`-th open public variable**: the column name of `i`
 followed by a prime, `A'`, …, `Z'`, `AA'`, `AB'`, ….  No quoted name of Tamarin contains a prime,
 since its lexer reads `'…'` up to the next prime or newline, and the `.spthy` reader scans the same
-way; so a name the construction gives is none that a model or a lemma read from a file mentions. -/
+way; so a name the construction gives is none that a model or a lemma read from a file mentions.
+Two indices get two names (`SolvedForm.publicName_injective`). -/
 def publicName (i : Nat) : String :=
   String.ofList (columnLetters (i + 1) i ++ ['\''])
 

@@ -827,6 +827,20 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless'
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.publicName_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.publicName_injective
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
