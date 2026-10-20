@@ -414,7 +414,7 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     {querySlot : TimeMetaId} (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (hreal : CtxRealized registry dt ctx) :
     ∃ sourceCase ∈ (terminalSites registry.theory.argwise opn unions P Rs registry.rules).map
-        (siteCase t next.term),
+        (siteCase registry.theory.argwise registry.rules t next.term),
       CtxRealized registry dt (sourceCase.materialize querySlot next.slot ctx) := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
   -- the queried name
@@ -511,7 +511,8 @@ theorem sites_realized (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     set ρ := (dt[p]'hp).valuation
     set off := next.term
     let tv' : Sig.TermValuation := fun x => if off ≤ x.val then ρ ⟨x.val - off⟩ else tv x
-    refine ⟨siteCase t off (R', q0, m'), List.mem_map.mpr ⟨_, hsite, rfl⟩, ?_⟩
+    refine ⟨siteCase registry.theory.argwise registry.rules t off (R', q0, m'),
+      List.mem_map.mpr ⟨_, hsite, rfl⟩, ?_⟩
     have hq : querySlot.val < ctxSlotCeil ctx :=
       slot_lt_ctxSlotCeil hknow (by simp [Constraint.timeMetas])
     have hagree : ∀ c ∈ ctx, ∀ id ∈ c.termMetas, tv' id = tv id := by
@@ -601,7 +602,7 @@ theorem tableAlternatives_sound (registry : GRuleRegistry Sig) (opn : OpenTable 
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {cases : List (FactSourceCase Sig)}
-    (hcases : tableAlternatives table t next ctx = some cases)
+    (hcases : tableAlternatives registry table t next ctx = some cases)
     {querySlot : TimeMetaId} (hknow : Constraint.factInState (.KU t) querySlot ∈ ctx)
     (hreal : CtxRealized registry dt ctx) :
     ∃ sourceCase ∈ cases,
