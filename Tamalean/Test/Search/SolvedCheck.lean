@@ -1290,3 +1290,71 @@ example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := 
   placement_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice
+
+/-! ## Leaves an order of the classes could refuse
+
+The construction refuses an order of the classes where a class gets no time point
+(`SolvedForm.scheduleBack`), and the gap `AssemblyMoves.blocked` asks that some order gives every
+class one, on every leaf whose constraints pass the check.  These leaves stress it: two
+extractions from one output, a pair the attacker both receives and could build, a ciphertext
+forwarded with its key, and a persistent fact whose only producer the leaf could order after its
+use (the search gives that premise its edge, so the true lemma is proved).  The construction gives
+every class a time point in each, in every order it tries. -/
+
+namespace Tamalean.Test.Search.SolvedCheck
+
+tamarin_theory_file "../Spthy/spthy/placement_probes.spthy"
+
+end Tamalean.Test.Search.SolvedCheck
+
+namespace Tamalean.Test.Search.SolvedCheck.PlacementProbes
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : Lemmas.halves := by solved_table
+
+/--
+error: 1 open leaf
+  1. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+-/
+#guard_msgs in
+example : Lemmas.halves := by placement_table
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : Lemmas.pair_forward := by solved_table
+
+/--
+error: 1 open leaf
+  1. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+-/
+#guard_msgs in
+example : Lemmas.pair_forward := by placement_table
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : Lemmas.enc_forward := by solved_table
+
+/--
+error: 1 open leaf
+  1. the leaf's orderings alone: placed, realizes yes; with backtracking: placed, realizes yes; the order of preference: placed, realizes yes
+-/
+#guard_msgs in
+example : Lemmas.enc_forward := by placement_table
+
+
+example : Lemmas.made_before := by certify
+
+end Tamalean.Test.Search.SolvedCheck.PlacementProbes

@@ -1,0 +1,51 @@
+/* Leaves that every order of the classes could refuse, if the construction assembled them as the
+   gap `AssemblyMoves.blocked` fears: two extractions from one output, a pair the attacker both
+   receives and builds, a ciphertext forwarded with its key, and a persistent fact whose only
+   producer the leaf could order after its use.  The construction gives every class a time point
+   in each, in every order it tries. */
+theory PlacementProbes
+begin
+
+builtins: symmetric-encryption
+
+rule Pair:
+  [ Fr(~a), Fr(~b) ] --[ Sent(~a, ~b) ]-> [ Out(<~a, ~b>) ]
+
+rule GetA:
+  [ In(x) ] --[ GotA(x) ]-> [ ]
+
+rule GetB:
+  [ In(y) ] --[ GotB(y) ]-> [ ]
+
+rule GetPair:
+  [ In(<x, y>) ] --[ Got(x, y) ]-> [ ]
+
+rule Enc:
+  [ Fr(~m), Fr(~k) ] --[ Enc(~m, ~k) ]-> [ Out(senc(~m, ~k)), Out(~k) ]
+
+rule GetEnc:
+  [ In(senc(m, k)), In(m) ] --[ GotEnc(m, k) ]-> [ ]
+
+rule Make:
+  [ Fr(~x) ] --[ Make(~x) ]-> [ !F(~x) ]
+
+rule Use:
+  [ !F(x) ] --[ Use(x) ]-> [ ]
+
+/* false: the pair split, and its two halves received */
+lemma halves:
+  "not (Ex a b #i #j #k. Sent(a, b) @ i & GotA(a) @ j & GotB(b) @ k)"
+
+/* false: the pair forwarded */
+lemma pair_forward:
+  "not (Ex a b #i #j. Sent(a, b) @ i & Got(a, b) @ j)"
+
+/* false: the ciphertext forwarded, and the message decrypted */
+lemma enc_forward:
+  "not (Ex m k #i #j. Enc(m, k) @ i & GotEnc(m, k) @ j)"
+
+/* true: the only step that concludes !F(x) comes before every use of it */
+lemma made_before:
+  "All x #i #j. Use(x) @ i & Make(x) @ j ==> #j < #i"
+
+end
