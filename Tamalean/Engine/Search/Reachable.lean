@@ -113,6 +113,19 @@ def _root_.Tamalean.Core.Refutation.LeafPlan.dataConstructorOnlyList : List (Lea
   | p :: ps => p.dataConstructorOnly && LeafPlan.dataConstructorOnlyList ps
 end
 
+mutual
+/-- **No public name of the data of any reduction of the plan has a prime**
+(`Reduction.dataUnprimed`): a plan whose leaves the completeness statements are about
+(`checkLeafPlanFrom_reached`). -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimed : LeafPlan Sig → Bool
+  | .leaf _ => true
+  | .reduce r ps => r.dataUnprimed && LeafPlan.dataUnprimedList ps
+/-- `LeafPlan.dataUnprimed` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimedList : List (LeafPlan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataUnprimed && LeafPlan.dataUnprimedList ps
+end
+
 /-! ## The scope's checks on a context and a registry -/
 
 /-- The constraint is a step's rule, as a context records it loosely (`ruleAt`). -/
@@ -206,21 +219,20 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory 
     | .formula φ => universalsEvaluated T φ
     | _ => true
 
-/-- **No public name of the context has a prime** (`SolvedForm.unprimed`), in any pattern of its
-constraints (`SolvedForm.constraintArgs`, `SolvedForm.patUnprimed`).  No quoted name of Tamarin
+/-- **No public name of the context has a prime** (`unprimedName`), in any pattern of its
+constraints (`SolvedForm.constraintArgs`, `GTermPattern.unprimed`).  No quoted name of Tamarin
 has one: its lexer reads `'…'` up to the next prime or newline.  The construction gives the public
 variables a leaf leaves open names with primes (`SolvedForm.publicName`), so that these names are
 none the leaf mentions. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
-  (ctx.flatMap SolvedForm.constraintArgs).all SolvedForm.patUnprimed
+  (ctx.flatMap SolvedForm.constraintArgs).all GTermPattern.unprimed
 
-/-- **No public name of a rule of the registry has a prime** (`SolvedForm.unprimed`), in its
-premises, actions and conclusions (`SolvedForm.ruleArgs`, `SolvedForm.patUnprimed`), as no quoted
-name of Tamarin has: so
-the names the construction gives the public variables a leaf leaves open (`SolvedForm.publicName`)
-are none the rules mention. -/
+/-- **No public name of a rule of the registry has a prime** (`unprimedName`), in its premises,
+actions and conclusions (`SolvedForm.ruleArgs`, `GTermPattern.unprimed`), as no quoted name of
+Tamarin has: so the names the construction gives the public variables a leaf leaves open
+(`SolvedForm.publicName`) are none the rules mention. -/
 def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
-  (registry.rules.flatMap SolvedForm.ruleArgs).all SolvedForm.patUnprimed
+  (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.unprimed
 
 /-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/
 def _root_.Tamalean.Core.GTermCondition.onVariable :

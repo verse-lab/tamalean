@@ -3,6 +3,7 @@ import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 import Tamalean.Engine.Search.PlanEncoding
 import Tamalean.Engine.Search.MatchModulo
+import Tamalean.Engine.Syntax.Names
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -1120,8 +1121,12 @@ A reduction reads most of its patterns off the context.  What a plan supplies of
 what then enters a case, are the bindings of an instance (`instantiate`) and the target of a
 rewriting (`normalize`).  The completeness statements follow only the reductions whose data apply
 no destructor (`Search.Reached`), so that a context without destructors keeps none
-(`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`).  A reduction
-whose data apply one is checked, and sound, all the same: only outside those statements. -/
+(`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`); and only
+those whose data have no public name with a prime (`Reduction.dataUnprimed`), so that a context
+whose names have none keeps none (`Search.Reached.namesUnprimed`), which the search's moves meet
+where the context's names have none (`Search.SearchNamesUnprimed`).  A reduction whose data apply
+a destructor or have such a name is checked, and sound, all the same: only outside those
+statements. -/
 
 /-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
 target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
@@ -1142,6 +1147,30 @@ def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnly : Plan Sig → Bool
 def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnlyList : List (Plan Sig) → Bool
   | [] => true
   | p :: ps => p.dataConstructorOnly && Plan.dataConstructorOnlyList ps
+end
+
+/-- **No public name of the data the reduction supplies has a prime** (`GTermPattern.unprimed`):
+the bindings of an instance, and the target of a rewriting whose source has none, the data
+`Reduction.dataConstructorOnly` reads.  Every other reduction reads the patterns it adds off the
+context, the registry's rules, its sources and source table, and new names, and passes.  The
+construction names the public variables a solved leaf leaves open `A'`, `B'`, …
+(`SolvedForm.publicName`), so that these are none of the names of a leaf that has no name with a
+prime. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataUnprimed : Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.unprimed
+  | .normalize p q => !p.unprimed || q.unprimed
+  | _ => true
+
+mutual
+/-- **No public name of the data of any reduction of the plan has a prime**
+(`Reduction.dataUnprimed`). -/
+def _root_.Tamalean.Core.Refutation.Plan.dataUnprimed : Plan Sig → Bool
+  | .close _ => true
+  | .reduce r ps => r.dataUnprimed && Plan.dataUnprimedList ps
+/-- `Plan.dataUnprimed` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataUnprimed && Plan.dataUnprimedList ps
 end
 
 /-! ## Move families

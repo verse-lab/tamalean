@@ -832,8 +832,8 @@ theorem publicName_injective {i j : Nat} (h : publicName i = publicName j) : i =
   omega
 
 /-- **Every primed name has a prime.** -/
-theorem unprimed_publicName (i : Nat) : unprimed (publicName i) = false := by
-  simp [unprimed, publicName, String.toList_ofList]
+theorem unprimed_publicName (i : Nat) : unprimedName (publicName i) = false := by
+  simp [unprimedName, publicName, String.toList_ofList]
 
 /-- **Two variables get two names** from `openNames`: two variables the leaf sorts public get the
 primed names of two indices, two others two fresh names, and a public name is no fresh one. -/
@@ -868,7 +868,7 @@ theorem openNames_const {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : Term
 prime**: two variables get two names (`openNames_injective`), and every public name it gives has
 a prime (`unprimed_publicName`), so it is none of those names. -/
 theorem openNamesFaithful_of_unprimed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : (usedNames registry ctx).all unprimed = true) : OpenNamesFaithful registry ctx := by
+    (h : (usedNames registry ctx).all unprimedName = true) : OpenNamesFaithful registry ctx := by
   refine ⟨openNames_injective registry ctx, fun m c hc hmem => ?_⟩
   obtain ⟨i, rfl⟩ := openNames_const hc
   have := List.all_eq_true.mp h _ hmem
@@ -879,36 +879,24 @@ section Unprimed
 
 variable {TSig : GTermSignature}
 
-/-- `termsUnprimed` is `termUnprimed` of every term. -/
-theorem termsUnprimed_eq (ts : List (GTerm TSig)) : termsUnprimed ts = ts.all termUnprimed := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [termsUnprimed, ih]
-
-/-- `patsUnprimed` is `patUnprimed` of every pattern. -/
-theorem patsUnprimed_eq (ps : List (GTermPattern TSig)) : patsUnprimed ps = ps.all patUnprimed := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [patsUnprimed, ih]
-
-/-- **`termUnprimed` tests every public name of the term** (`termConsts`). -/
-theorem termUnprimed_eq (t : GTerm TSig) : termUnprimed t = (termConsts t).all unprimed := by
+/-- **`GTerm.unprimed` tests every public name of the term** (`termConsts`). -/
+theorem termUnprimed_eq (t : GTerm TSig) : t.unprimed = (termConsts t).all unprimedName := by
   induction t using GTerm.inductionOn with
-  | fresh n => simp [termUnprimed, termConsts]
-  | const c => simp [termUnprimed, termConsts]
+  | fresh n => simp [termConsts]
+  | const c => simp [termConsts]
   | func f args ih =>
-      rw [termConsts_func, termUnprimed, termsUnprimed_eq, List.all_flatMap, Bool.eq_iff_iff,
+      rw [termConsts_func, GTerm.unprimed_func, List.all_flatMap, Bool.eq_iff_iff,
         List.all_eq_true, List.all_eq_true]
       exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
         fun h a ha => by rw [ih a ha]; exact h a ha⟩
 
-/-- **`patUnprimed` tests every public name of the pattern** (`patConsts`). -/
-theorem patUnprimed_eq (p : GTermPattern TSig) : patUnprimed p = (patConsts p).all unprimed := by
+/-- **`GTermPattern.unprimed` tests every public name of the pattern** (`patConsts`). -/
+theorem patUnprimed_eq (p : GTermPattern TSig) : p.unprimed = (patConsts p).all unprimedName := by
   induction p using GTermPattern.inductionOn with
-  | metaVar id => simp [patUnprimed, patConsts]
-  | concrete t => simp [patUnprimed, patConsts, termUnprimed_eq]
+  | metaVar id => simp [patConsts]
+  | concrete t => simp [patConsts, termUnprimed_eq]
   | func f args ih =>
-      rw [patConsts_func, patUnprimed, patsUnprimed_eq, List.all_flatMap, Bool.eq_iff_iff,
+      rw [patConsts_func, GTermPattern.unprimed_func, List.all_flatMap, Bool.eq_iff_iff,
         List.all_eq_true, List.all_eq_true]
       exact ⟨fun h a ha => by rw [← ih a ha]; exact h a ha,
         fun h a ha => by rw [ih a ha]; exact h a ha⟩
