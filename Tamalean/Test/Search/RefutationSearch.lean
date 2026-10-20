@@ -54,13 +54,19 @@ open Tamalean.Examples.Minimal.MinimalPSK
 private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
-/-- The tags of the moves the search accepts at `ctx`, with the number of cases each leaves. -/
-private def accepted (ctx : Ctx S) : List (String × Nat) :=
-  (acceptedMoves registry [] {} ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
+/-- The search's data here: without eager substitution, for measurements, so that the tests
+below see the moves that restate a premise along an equation; with it, as the search runs for
+every model, the search substitutes the equation first (`eager`). -/
+private def restating : CriteriaData S := { eagerSubstitution := false }
+
+/-- The tags of the moves the search accepts at `ctx` with the data `D`, with the number of cases
+each leaves. -/
+private def accepted (ctx : Ctx S) (D : CriteriaData S := restating) : List (String × Nat) :=
+  (acceptedMoves registry [] D ctx {}).map fun (r, cs) => (reductionTag r, cs.length)
 
 /-- The context after the search's first accepted move at `ctx`, which leaves one case. -/
-private def step (ctx : Ctx S) : Ctx S :=
-  match acceptedMoves registry [] {} ctx {} with
+private def step (ctx : Ctx S) (D : CriteriaData S := restating) : Ctx S :=
+  match acceptedMoves registry [] D ctx {} with
   | (_, [c]) :: _ => c.2
   | _ => ctx
 
@@ -96,6 +102,12 @@ private def renamedBack : Ctx S :=
 
 #guard accepted renamedBack == [("splitEq", 2)]
 
+/-! With eager substitution, as the search runs for every model, it substitutes the equation
+first, so that the two premises are one pattern, and then identifies the steps. -/
+#guard accepted renamed {} == [("substitute", 1)]
+#guard accepted (step renamed {}) {} == [("freshUnique", 1)]
+#guard accepted renamedBack {} == [("substitute", 1)]
+
 /-! Both moves cost no fuel; a `splitEq` on metavariables the context does not equate does. -/
 #guard ({} : Memo S).freeStep registry renamed (.freshUnique (mv 0))
 #guard ({} : Memo S).freeStep registry renamed (.splitEq ⟨1⟩ ⟨0⟩)
@@ -114,6 +126,8 @@ private def merged : Ctx S :=
 #guard mergeRenaming registry (step merged) == [(⟨5⟩, ⟨2⟩), (⟨7⟩, ⟨0⟩)]
 -- once the equations are there, the nodes are one instance, and no move is left
 #guard accepted (step merged) == []
+-- with eager substitution, the search then substitutes the younger step's names
+#guard accepted (step merged {}) {} == [("substitute", 1)]
 
 /-! A fact that is another fact of the context under a younger name is no premise to chase:
 `KU(?7)` is `KU(?0)`, and `KU(?5)`, whose twin `KU(?2)` the context does not have, stays. -/

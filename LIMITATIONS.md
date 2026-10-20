@@ -2229,12 +2229,12 @@ Limitations:
   the collisions (`pendingGenerated`), where neither did, as where a lemma
   observes the built-in `Fresh` itself. Two steps that consume one linear fact
   with no fresh name to identify them are not merged;
-- **equations are kept, not substituted**, except by the search over an
-  equational builtin (next item). The one a new node's unification
+- **equations are kept, not substituted**, except by the search (next
+  item). The one a new node's unification
   with its goal leaves is kept too (§1.2): where a part of the rule's pattern faces a
   metavariable of the context, the equation defines that metavariable, and the
-  facts recorded under it keep their spelling. Over a theory not switched over
-  to substitution, the search restates a fact in a
+  facts recorded under it keep their spelling. Where the search substitutes no
+  definition (next item), it restates a fact in a
   state along such an equation (`rewriteFact`), which gives the chase its
   query under the defined term (`KU(?m)` as `KU(exp('g', ~x))`, the form the
   source refinements match), one search step per fact. It does not restate a
@@ -2243,19 +2243,13 @@ Limitations:
   already is, and would be chased again. A restating the proof does not need
   is dropped from the plan, and costs search time only. Tamarin has none of
   these steps: it substitutes;
-- **substitution of definitions** is eager over the equational builtins only. For a
-  model over `diffie-hellman`, `xor` or `multiset` the search substitutes a definition `?x = t` of
-  the context as soon as it has one, before any other move (`substitute`,
+- **substitution of definitions** is eager, for every model. The search substitutes a
+  definition `?x = t` of the context as soon as it has one, before any other move (`substitute`,
   `substitutionMove?`), as Tamarin's simplifier applies its substitution, and
   its bookkeeping follows: a fact it has chased stays chased under the new
   spelling, and a premise an edge solves stays solved. So it restates no fact
   along such an equation (`rewriteFact`), and `forward_secrecy` of `dh.spthy`
-  takes 44 plan nodes, against 47 without the substitution. Four things differ from Tamarin:
-  - **the other theories are not switched over.** Over
-    the free theory and destructor equations the search keeps the equations
-    and restates facts along them, as before; the flag is the theory's
-    (`Leaf.LeafTheory.eagerSubstitution`). The reduction itself is checked
-    under every theory;
+  takes 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
   - **a sorted metavariable defined as an application keeps its equation**:
     `~x = 'g'^?y` is not substituted. Tamarin's sorted unification rejects the
     pair for a term in normal form; here the closers decide it, and the ones
@@ -2918,11 +2912,13 @@ to have a move, its opening: a conjunction, a disjunction and `∃#i` over atoms
 one of which is at `#i`, which the search reads as the check does
 (`acceptedMoves_ne_nil_of_unopened`); and every other existential
 (`acceptedMoves_ne_nil_of_unopened_msg`, in
-`Tamalean/Core/Search/OpeningMoves.lean`). The search takes no move that
-rewrites the context in the scope, so an instance its path added stays in the
-leaf, where the check reads the existential as opened; and every binder of a
-context the checker reaches occurs in its body (`Reached.bindersOccur`), so
-the opening is capture-free and its instance mentions the supply's next name.
+`Tamalean/Core/Search/OpeningMoves.lean`). The search reads a formula as
+opened only where the check does (`openedIn`), whatever its path opened, so a
+formula whose instance its eager substitution changed is opened again; the check
+reads an existential of a message as opened also at an instance whose witness a
+substitution replaced by its definition; and every binder of a context the
+checker reaches occurs in its body (`Reached.bindersOccur`), so the opening is
+capture-free and its instance mentions the supply's next name.
 A guarded universal with an instance the check finds has a move
 (`saturationMove?_isSome_of_uninstantiated`, in
 `Tamalean/Core/Search/FormulaMoves.lean`): the check asks the saturation on the

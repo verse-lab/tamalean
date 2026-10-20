@@ -130,10 +130,10 @@ structure CriteriaData (Sig : GProtocolSignature) where
   /-- The search substitutes a definition of the context as soon as it has one
   (`Reduction.substitute`, `Search.substitutionMove?`), as Tamarin applies the substitution of
   its equation store, where it would otherwise restate facts and observations along the
-  equation.  No checker reads it, and the reduction is a plan's to use under any theory: the
-  tactics set it on the search's copy, for the models whose theory is switched over
-  (`Leaf.LeafTheory.eagerSubstitution`). -/
-  eagerSubstitution : Bool := false
+  equation.  It does so for every model.  No checker reads it, and the reduction is a plan's to
+  use under any theory; `false` keeps the search that restates facts along an equation, for
+  measurements (`tamalean.certifySubstitution`). -/
+  eagerSubstitution : Bool := true
   /-- The source table whose cases `solveAction` takes at a slot without a node, where an entry
   applies (`tableSolveActionCases?`). -/
   table : List (SourceEntry Sig) := []
@@ -154,10 +154,10 @@ has a lemma set for Lean's context. -/
 def CriteriaData.withTheoryLeaves (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with theoryLeaves := true }
 
-/-- The same data with `eagerSubstitution` set: what the search runs with on a registry whose
-theory is switched over to substituting definitions. -/
-def CriteriaData.withEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
-  { D with eagerSubstitution := true }
+/-- The same data without `eagerSubstitution`: the search that restates facts along an equation
+instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
+def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
+  { D with eagerSubstitution := false }
 
 /-- The same data with the source table `T`: what a plan that uses the table is checked with. -/
 def CriteriaData.withTable (D : CriteriaData Sig) (T : List (SourceEntry Sig)) : CriteriaData Sig :=

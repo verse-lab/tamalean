@@ -304,7 +304,7 @@ example : XorPairGap.secret_s := by
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (18 steps):
+path from the goal (22 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
   2. `origin K` — the step that emitted K(~?2) → isend at #2
   3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
@@ -317,12 +317,16 @@ path from the goal (18 steps):
   10. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #21
   11. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
   12. #11 and #21 are one step: its nodes have one rule, and equal parameters
-  13. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
-  14. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
-  15. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
-  16. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
-  17. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  18. #21 and #31 are one step: its nodes have one rule, and equal parameters
+  13. substitute $?0 for ?9, which the context defines so
+  14. substitute $?1 for ?7, which the context defines so
+  15. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
+  16. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
+  17. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
+  18. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
+  19. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  20. #21 and #31 are one step: its nodes have one rule, and equal parameters
+  21. substitute $?0 for ?11, which the context defines so
+  22. substitute $?1 for ?10, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #3  KU(~?2)
@@ -428,7 +432,7 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
   outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (10 steps):
+path from the goal (12 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
   2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
   3. `chase Out` — case-split the sources of Out(senc(pair($1, ~?0), ~?4)) → case 2 of 2: i1Send at #8
@@ -439,6 +443,8 @@ path from the goal (10 steps):
   8. `chase Psk 1` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #19
   9. `collide 4` — the steps that take Fr(~?4) coincide, and so do those that generate it
   10. #14 and #19 are one step: its nodes have one rule, and equal parameters
+  11. substitute $?7 for ?9, which the context defines so
+  12. substitute $?5 for ?8, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  KU(pair($1, ~?0))

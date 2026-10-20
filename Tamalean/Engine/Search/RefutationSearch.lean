@@ -28,9 +28,8 @@ The solver contributes only *choice*:
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
   every proof step;
-* **eager substitution of definitions**, for a model whose theory is switched over to it
-  (`CriteriaData.eagerSubstitution`: those of the equational builtins): a definition `?x = t` of the context is
-  substituted as soon as it is there, before any other move (`substitutionMove?`, the checker's
+* **eager substitution of definitions**, for every model (`CriteriaData.eagerSubstitution`): a
+  definition `?x = t` of the context is substituted as soon as it is there, before any other move (`substitutionMove?`, the checker's
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
   (`substSystem`), and the path's bookkeeping follows it; a substitution is dropped from the plan
   where the steps below it check without it, spelled as before (`respell`);
@@ -59,8 +58,8 @@ The solver contributes only *choice*:
   (`eagerSplitMoves`), as Tamarin's `insertAction` does, and neither it nor a reachable `KU` of
   such a term is ever solved as a goal;
 * **restating a fact along an equation** (`rewriteFactMoves`): where the search does not
-  substitute a definition (a theory not switched over, or a sorted metavariable defined as an
-  application), the context keeps the equation and the facts recorded under its metavariable, so
+  substitute a definition (a sorted metavariable defined as an application, or a search without
+  eager substitution, for measurements), the context keeps the equation and the facts recorded under its metavariable, so
   a fact in a state is restated under the term the equation defines the metavariable as, and
   the chase works on that term (`KU(?m)` as `KU(exp('g', ~x))`, which the source refinements
   match).  A fact the path has explained, one
@@ -3339,9 +3338,8 @@ of one action (`chainUniqueMoves`) there is no such form, the reduction naming t
 context has it: an action with an application of a symbol of the theory inside gets no such
 collision under substitution, where it had one while a metavariable stood there.
 
-The flag is set model by model, by the theory (`Leaf.LeafTheory.eagerSubstitution`):
-Diffie–Hellman's models first, then xor's and multiset union's.  Without it the search takes
-the steps it took before. -/
+The search substitutes for every model (`CriteriaData.eagerSubstitution`); without the flag, for
+measurements, it takes the steps it took before it substituted. -/
 
 mutual
 /-- Some metavariable of the pattern satisfies `p`. -/

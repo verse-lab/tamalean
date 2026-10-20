@@ -33,10 +33,8 @@ total: 3 leaves; 3 in Lean's context, all closed; 0 by a reflected closer, of wh
   Tamalean.Test.Redundancy.UnionElements.public_element_before_union,
   Tamalean.Test.Redundancy.Pairing.mset_ku_pair_component]
 
-/- The frontend's instance, on the model of `union_elements.spthy`; over multiset union the search
-substitutes a context's definitions. -/
+/- The frontend's instance, on the model of `union_elements.spthy`. -/
 example : (inferInstance : LeafTheory registry).attrs = ["tamalean_mset", "tamalean_ac"] := rfl
-example : (inferInstance : LeafTheory registry).eagerSubstitution = true := rfl
 
 /-- The normal form, as a realized leaf writes it. -/
 local notation "N" => registry.theory.normTerm

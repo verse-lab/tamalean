@@ -337,8 +337,8 @@ Three distinct shallow roles, none of which is the "real" proof search:
    accepts, by construction, and its leaves are those the search judges closed. It contributes
    only *choice*: a move ranking, and a driver that runs one greedy search,
    once — it commits to the first applicable move, only the checker's case
-   splits branch, nothing is undone and nothing is retried. Over a theory
-   switched over to it (Diffie–Hellman, xor, multiset union), it first substitutes a definition the
+   splits branch, nothing is undone and nothing is retried. For every model
+   it first substitutes a definition the
    context has (`substitutionMove?`, the reduction `substitute`), as Tamarin's
    simplifier applies its substitution before anything else, with its
    bookkeeping following (`Memo.substitute`): what a path has chased stays
@@ -360,8 +360,9 @@ Three distinct shallow roles, none of which is the "real" proof search:
    Tamarin compares them after its substitution), and
    instantiates the context's guarded universals — the
    negated goal's and those of lemmas seeded with `certify … with [lemmas]` (or a
-   model's `DefaultLemmas`) — as Tamarin's simplifier does. Over a theory not
-   switched over to substitution the context keeps its equations as they are,
+   model's `DefaultLemmas`) — as Tamarin's simplifier does. Where it substitutes
+   no definition (a sorted metavariable defined as an application, or a search
+   without eager substitution, for measurements), the context keeps its equations,
    so the search restates a fact in a
    state along an equation of the context, for the chase to work on the defined
    term (`rewriteFact`), but not a fact the path has explained (one it chased,

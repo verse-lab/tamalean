@@ -145,7 +145,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Leaf.InState, .definition),
     (`Tamalean.Core.Refutation.Leaf.LeafTheory, .inductive),
     (`Tamalean.Core.Refutation.Leaf.LeafTheory.attrs, .definition),
-    (`Tamalean.Core.Refutation.Leaf.LeafTheory.eagerSubstitution, .definition),
     (`Tamalean.Core.Refutation.Leaf.LeafTheory.fact, .definition),
     (`Tamalean.Core.Refutation.Leaf.LeafTheory.proof, .theorem),
     (`Tamalean.Core.Refutation.Leaf.LinPremAt, .definition),

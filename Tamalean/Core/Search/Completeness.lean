@@ -465,8 +465,8 @@ data `D`: the four built-in ones, pairing on the transparent heads `heads`, fres
 and without normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their
 data, as `RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_builtin`), with a
 source table or not; the fields below are what the statements read of it.  Whether the search
-substitutes definitions as soon as it has them (`CriteriaData.eagerSubstitution`) does not
-matter.  Its forbidden patterns include those of pairing and of fresh
+substitutes definitions as soon as it has them (`CriteriaData.eagerSubstitution`, as it does for
+every model) does not matter.  Its forbidden patterns include those of pairing and of fresh
 names (`illegalCoerce`, `kdFresh`), with which the search closes a leaf, so that the solved
 check does not test them. -/
 structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)

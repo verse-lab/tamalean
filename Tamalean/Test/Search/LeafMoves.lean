@@ -517,8 +517,18 @@ end Tamalean.Test.Search.LeafMoves.Minimal
 namespace Tamalean.Test.Search.LeafMoves.Echo
 
 /-- `y = h(x)` defines `y`, so `y = h(h(x))` is no definition; on its substituted sides it is
-`h(x) = h(h(x))`, whose decomposition `x = h(x)` fails the occurs check. -/
+`h(x) = h(h(x))`, whose decomposition `x = h(x)` fails the occurs check.  The search substitutes
+the definition, so that the equation is `h(x) = h(h(x))` in the context, which the occurs check
+closes; without the substitution, for measurements, it decomposes the equation on its substituted
+sides. -/
 theorem no_fixed_point :
+    tamarinProperty All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x)) := by
+  refute_enter
+  guard_plan_steps "substitute"
+  certify_leaf
+
+set_option tamalean.certifySubstitution false in
+example :
     tamarinProperty All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x)) := by
   refute_enter
   guard_plan_steps "decomposeTermEq"

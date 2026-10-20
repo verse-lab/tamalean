@@ -71,16 +71,13 @@ theorem msetCarrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunSym} (h : R.U
 
 /-- **Multiset union's facts for the leaf tactics**, for a registry whose carrier has the union
 `u`: the carrier fact, `ACAt` at `u` and the AC instances of the union's normal form, with this
-lemma set and `tamalean_ac`.  The frontend emits it for every model over `multiset`.  Over
-multiset union the search substitutes a context's definitions (`eagerSubstitution`), as over
-Diffie–Hellman and xor. -/
+lemma set and `tamalean_ac`.  The frontend emits it for every model over `multiset`. -/
 @[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (u : Sig.FunSym)
     (h : MsetCarrier registry.theory u) : LeafTheory registry where
   fact := MsetCarrier registry.theory u ∧ ACAt registry.theory u ∧
     Std.Associative (opN registry.theory u) ∧ Std.Commutative (opN registry.theory u)
   proof := ⟨h, h.ac, opN_assoc h.ac, opN_comm h.ac⟩
   attrs := ["tamalean_mset", "tamalean_ac"]
-  eagerSubstitution := true
 
 /-! ## What the lemmas count -/
 
