@@ -276,7 +276,17 @@ What this is, and is not:
   normal form of `mult`, `irreducible (mult(?a, ?b))` fixes the order of the two
   values, which Tamarin's condition modulo AC does not. The split never states
   it of such a pattern: it names an argument whose instance need not be a
-  normal form by a new metavariable;
+  normal form by a new metavariable. Tamarin's condition modulo AC is a
+  constraint of its own (`irreducibleAC p`): the normal form of the pattern's
+  instance is that instance with the factors of the theory's AC symbols
+  flattened and sorted (the carrier's AC canonicalization, `GTheory.acCanon`,
+  the AC engine at the theory's AC symbols, with its law `ACCanonical`: it
+  keeps the root symbol of an application, and every normal form is its own
+  canonical arrangement). So it ignores the order and the bracketing of the
+  factors, and an application under it has a normal form headed by its
+  symbol, which the closer by heads reads (below). Decomposition
+  (`irreducibleEq`), the variant split and the renaming of a source table's
+  goal read only `irreducible`: `mult(a, b)` equals `mult(b, a)`;
 - the search proposes these reductions only where it has no other move, so
   it does not solve the equations of a constraint system first, as Tamarin's
   simplifier does;
@@ -299,13 +309,20 @@ What this is, and is not:
   normalizes no term, so an exponentiation equated with `DH-neutral`, one with
   the exponent `one` or over an exponentiation stays in Lean's context;
 - a construction node is marked irreducible (`constructionNormal`, Tamarin's
-  N1 for the instances of a construction rule) only at the symbols whose
-  normal applications are their own normal forms, as the criteria's evidence
-  names them: under normal deduction `exp` and `inv`. Not at `mult`: a normal
-  product is a `mult` node only up to the arrangement of its factors
-  (`DHGroup.normal_mult`), so `irreducible (mult(?a, ?b))` does not follow. A
-  `ku_mult` node that would conclude an irreducible exponentiation is not
-  closed by heads, and stays a case of `KU(exp(?0, ?1))`'s entry (open);
+  N1 for the instances of a construction rule) at the symbols whose normal
+  applications are their own normal forms, as the criteria's evidence names
+  them: under normal deduction `exp` and `inv`; and irreducible up to the
+  arrangement of AC factors (`irreducibleAC`) at the symbols whose normal
+  applications are their own normal forms up to that arrangement: under normal
+  deduction `mult`. A normal product is a `mult` node whose factors are those of
+  its two arguments (`DHGroup.normal_mult`), so its normal form is its
+  canonical arrangement (`DHGroup.DHCarrier.normal_mult_acCanon`): at most one
+  argument has a denominator, so the normal form has the arguments' inverses
+  as they stand. A product of two denominators would not meet the condition,
+  its normal form has one inverse, `(y₁·y₂)⁻¹`, where the product has two;
+  normal deduction keeps no such construction. A `ku_mult` or `ku_inv` node
+  that would conclude an irreducible exponentiation is closed by heads
+  (`irreducibleHead`), and neither is a case of `KU(exp(?0, ?1))`'s entry;
 - **products have no table**: `mult` and `inv` are solved in the group only
   (`solveFor`). What answers a group term that faces another term is its
   **degree** (`SymbolGroup.degree`, `Engine/Theory/Groups.lean`): its atoms of
@@ -1672,7 +1689,10 @@ Currently supported:
   exponent `one`, the base `DH-neutral`, or a base that is an irreducible
   exponentiation (`irreducibleClash`). Patterns are compared as they stand after the
   context's definitions are substituted. The part of it that compares heads and
-  sorts is also a reflected closer (`irreducibleHead`, below);
+  sorts is also a reflected closer (`irreducibleHead`, below), which reads the
+  condition up to the arrangement of AC factors (`irreducibleAC`) too: an
+  application under it has a normal form headed by its symbol. The test reads
+  that condition only through that closer;
 - a step that takes one fresh name at two of its premises (`freshTwiceClash`):
   a node of the context two of whose `Fr` premises have one term after the
   context's definitions, on a registry whose evidence records that only `fr`
