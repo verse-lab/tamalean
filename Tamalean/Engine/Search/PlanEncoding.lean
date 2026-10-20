@@ -139,6 +139,7 @@ inductive RedD where
   | sortVariants (fresh : Bool) (t : PatD)
   | normalize (p q : PatD)
   | chainStep (s k t l : Nat)
+  | constructionNormal (s : Nat)
   deriving Inhabited, Repr
 
 /-- A plan with every signature-specific leaf replaced by an index. -/
@@ -283,6 +284,7 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .producerAt F slot => (encFact registry F).map (.producerAt · slot.val)
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
   | .chainStep s k t l => some (.chainStep s.val k t.val l)
+  | .constructionNormal s => some (.constructionNormal s.val)
   | .nodeEq s t => some (.nodeEq s.val t.val)
   | .solvePremise t l => some (.solvePremise t.val l)
   | .solveAction s A => (encAction registry A).map (.solveAction s.val ·)

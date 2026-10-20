@@ -359,6 +359,17 @@ inductive Reduction (Sig : GProtocolSignature) where
   remaining chain.  Tamarin's `solveChain` (`Theory/Constraint/Solver/Goals.hs`).  Sound on
   every trace, with no fact about the registry. -/
   | chainStep (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+  /-- **A construction node in normal form**: the context records at `s` a node of the
+  construction rule `ku_g` of a symbol `g` whose constructions are their own normal forms on the
+  traces a model's criteria keep (`ReductionEvidence.constructionNormal`: under normal
+  deduction, `exp` and `inv`).  One case, which adds `irreducible (g(a₁, …, aₙ))` for the node's
+  argument patterns.  Tamarin instantiates a construction rule in normal form only (its
+  normal-form condition N1); here the criteria keep the traces whose constructions at those
+  symbols are normal applications (`NormalApplication`).  Accepted over a carrier with a table of
+  variants, whose closers read the condition (`Checker.irreducibleHead`), and where the node's
+  argument patterns have normal-form instances under normal values (`evalNormal`).  Sound only
+  on non-redundant traces (`Checker.checkConstructionNormalReduction`). -/
+  | constructionNormal (s : TimeMetaId)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose
@@ -374,13 +385,17 @@ automation does not close it: the comparisons of terms modulo the registry's equ
 (`clashEquation`, `openContra`, `atomDistinct`, for `atomDistinctClash`), a step that takes one
 fresh name at two of its premises (`freshTwice`, for `freshTwiceClash`, which reads the
 multiplicity of a node's premises, which a realized leaf does not state), and `pattern k`, the
-`k`-th forbidden pattern of the criteria. -/
+`k`-th forbidden pattern of the criteria.  And one a leaf need not leave to Lean's automation:
+an irreducible application equated with a term of another head or a sorted name
+(`irreducibleHead`), decided by heads and sorts, which the kernel evaluates in a few steps where
+a proof in Lean's context reads the theory's lemma set. -/
 inductive NamedCloser where
   | clashEquation
   | openContra
   | atomDistinct
   | freshTwice
   | pattern (k : Nat)
+  | irreducibleHead
   deriving DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an

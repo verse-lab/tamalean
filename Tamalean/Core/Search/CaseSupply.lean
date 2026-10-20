@@ -110,6 +110,53 @@ theorem freshUnique_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
+/-- **The one case of the normal-form condition of a construction node**: the context with one
+normal-form condition in front, over a carrier with a table of variants. -/
+theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
+    {syms : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
+    {cases : List (Supply × Ctx Sig)}
+    (h : checkConstructionNormalReduction registry syms next ctx s = some cases) :
+    registry.theory.variants ≠ [] ∧ ∃ p, cases = [next.case [.irreducible p] ctx] := by
+  unfold checkConstructionNormalReduction at h
+  split at h
+  · cases h
+  rename_i hv
+  refine ⟨fun h' => hv (by simp [h']), ?_⟩
+  cases hc : constructionNormalAt? registry syms ctx s with
+  | none => rw [hc] at h; cases h
+  | some c =>
+      rw [hc] at h
+      cases h
+      unfold constructionNormalAt? at hc
+      obtain ⟨d, -, hdc⟩ := List.exists_of_findSome?_eq_some hc
+      cases d with
+      | node t n =>
+          simp only at hdc
+          split at hdc
+          · cases hsym : constructionSymbol? syms n.rule.rule with
+            | none => rw [hsym] at hdc; cases hdc
+            | some g =>
+                rw [hsym] at hdc
+                simp only at hdc
+                split at hdc
+                · cases hdc
+                  exact ⟨_, rfl⟩
+                · cases hdc
+          · cases hdc
+      | _ => simp at hdc
+
+theorem constructionNormal_cases {syms : List Sig.FunSym} {s : TimeMetaId}
+    (h : checkConstructionNormalReduction registry syms next ctx s = some cases) :
+    CasesOf next ctx cases := by
+  unfold checkConstructionNormalReduction at h
+  split at h
+  · cases h
+  · cases hc : constructionNormalAt? registry syms ctx s with
+    | none => rw [hc] at h; cases h
+    | some c =>
+        rw [hc] at h
+        cases h
+        exact CasesOf.case
 theorem splitEq_cases {a b : TermMetaId}
     (h : checkSplitEqReduction next ctx a b = some cases) : CasesOf next ctx cases := by
   unfold checkSplitEqReduction at h
@@ -451,7 +498,8 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | defVariants x t => exact defVariants_bounded registry hnext h
   | sortVariants c => exact sortVariants_bounded registry hnext h
   | normalize p q => exact fun c hc => (normalize_bounds hnext h c hc).2.2
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_cases registry h).bounded hnext
   | openExistsAction φ => exact (openExistsAction_cases h).bounded hnext
   | decomposeFormula φ => exact (decomposeFormula_cases h).bounded hnext
@@ -498,6 +546,7 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
   | kuUnique t i j => exact (kuUnique_cases registry h).bounded hnext
   | kdUnique t i j => exact (kdUnique_cases registry h).bounded hnext
   | kdBeforeKu t i j => exact (kdBeforeKu_cases registry h).bounded hnext
+  | constructionNormal s => exact (constructionNormal_cases registry h).bounded hnext
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

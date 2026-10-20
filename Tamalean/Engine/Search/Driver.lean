@@ -479,6 +479,9 @@ def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Si
   -- for a part that became an element, at most once per part), every merge equates two slots
   -- the context has, and every ordering gives a slot without a step its `coerce`
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _ => true
+  -- and the normal-form condition of a construction node (`constructionNormalMove?`): the
+  -- search takes it at a node whose condition the context does not have, so once per node
+  | .constructionNormal _ => true
   -- so are the collisions of fresh values (`collisionMoves`), the only moves of these kinds a
   -- search takes, and they end too: each equates two slots, or two arguments of recorded
   -- conclusions, that the context has
@@ -601,6 +604,7 @@ def reductionTag : Reduction Sig → String
   | .producerAt _ _ => "producerAt"
   | .splitNotBefore _ _ => "splitNotBefore"
   | .chainStep _ _ _ _ => "chainStep"
+  | .constructionNormal _ => "constructionNormal"
   | .nodeEq _ _ => "nodeEq"
   | .solvePremise _ _ => "solvePremise"
   | .solveAction _ _ => "solveAction"
@@ -797,6 +801,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .kdBeforeKu p i j => .kdBeforeKu (rp p) i j
   | .producerAt F s => .producerAt (rf F) s
   | .chainStep s k u l => .chainStep s k u l
+  | .constructionNormal s => .constructionNormal s
   | .solveAction s A => .solveAction s (ra A)
   | .variants l r => .variants (rp l) (rp r)
   | .irreducibleEq l r p q => .irreducibleEq (rp l) (rp r) (rp p) (rp q)

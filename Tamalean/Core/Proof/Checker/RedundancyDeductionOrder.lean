@@ -1259,9 +1259,10 @@ theorem Builtin.nonRedundant_iff_deductionOrder {registry : GRuleRegistry Sig}
 
 /-- **The checker's evidence for the built-in criteria with normal deduction and deconstruction
 before construction**, with `MergeFacts`: eager splitting of every transparent head
-(`Reduction.kuImplicit`), the merges (`Reduction.kuUnique`, `Reduction.kdUnique`) and the
+(`Reduction.kuImplicit`), the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), the
 ordering of a deconstruction before a construction of one term (`Reduction.kdBeforeKu`), as
-Tamarin's simplifier orders them (`exploitUniqueMsgOrder`).  It is data; its certificate is
+Tamarin's simplifier orders them (`exploitUniqueMsgOrder`), and the normal-form condition on the
+construction nodes of the symbols the theory names (`Reduction.constructionNormal`).  It is data; its certificate is
 `Builtin.deductionOrderEvidence_sound`. -/
 @[instance_reducible]
 def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
@@ -1272,6 +1273,7 @@ def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
   kuUnique := true
   kdUnique := true
   kdBeforeKu := true
+  constructionNormal := R.deduction.irreducibleAt
 
 /-- **The certificate of `Builtin.deductionOrderEvidence`**: on the traces the criteria keep, a
 construction at a symbol of the theory concludes no pair, so eager splitting is sound
@@ -1289,6 +1291,8 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.1.2 hi hj hci hcj)
     (fun _ dt hv hn i j hi hj u hkd hku => ?_) (fun _ hu => nomatch hu)
+    (fun _ hg => R.deduction.constructionIrreducible
+      (fun _ _ hn => (Builtin.nonRedundant_iff_deductionOrder.mp hn).2.1) hg)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact transparentSplit_normal R.deduction.normal (fun _ h => h.1.1.1.1.2)
       (fun _ h => h.1.1.1.1.1.1.2) hh

@@ -969,7 +969,8 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_binders registry hT hnd hctx hr h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_binders registry h).cases hctx
   | openExistsAction φ => exact (openExistsAction_binders h).cases hctx
   | decomposeFormula φ => exact (decomposeFormula_binders hctx h).cases hctx
@@ -1017,6 +1018,7 @@ theorem checkReductionFromR_binders (registry : GRuleRegistry Sig) [RegistryEvid
   | kuUnique t i j => exact (kuUnique_binders registry h).cases hctx
   | kdUnique t i j => exact (kdUnique_binders registry h).cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_binders registry h).cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with
@@ -1064,6 +1066,7 @@ theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidenc
   | kuUnique t i j => exact kuUnique_binders registry h
   | kdUnique t i j => exact kdUnique_binders registry h
   | kdBeforeKu t i j => exact kdBeforeKu_binders registry h
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

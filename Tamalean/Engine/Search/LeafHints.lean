@@ -59,6 +59,7 @@ def NamedCloser.name : NamedCloser → String
   | .atomDistinct => "atomDistinctClash"
   | .freshTwice => "freshTwiceClash"
   | .pattern k => s!"forbidden pattern {k}"
+  | .irreducibleHead => "irreducibleHead"
 
 end Tamalean.Core.Refutation
 

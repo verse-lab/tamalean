@@ -11,7 +11,8 @@ The soundness of the two reductions that read the normal-form condition
 (`Constraint.irreducible`), in the form that extends the valuation: decomposition under
 irreducibility (`irreducibleEq_extends`), and the split on the variants of an application
 (`variants_extends`); that a realized context has a realized case follows
-(`checkIrreducibleEqReduction_sound`, `checkVariantsReduction_sound`).  The split is a covering
+(`checkIrreducibleEqReduction_sound`, `checkVariantsReduction_sound`); and the soundness of the
+reflected closer by heads (`irreducibleHead_sound`).  The split is a covering
 argument: every solution of the equation, which is a valuation realizing the context, extends to
 the new metavariables of one of the cases.  The case, and the values of its metavariables, come
 from the carrier's law (`SymbolVariants.Cover`); the case is not pruned, since its argument
@@ -127,6 +128,171 @@ theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (irreducibleEq_extends registry hnext hred henv)
+
+/-! ## The reflected closer by heads -/
+
+section Heads
+
+variable (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
+  {tv : Sig.TermValuation} {iv : TimeValuation}
+
+/-- **An irreducible application, after the definitions, has a normal form headed by its
+symbol**: the pattern is its own normal form under normal values, an application of the
+symbol, and substituting definitions that hold keeps the normal form. -/
+theorem irreducibleHeads_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {f : Sig.FunSym} {q : Sig.GTermPattern} (h : (f, q) ∈ irreducibleHeads res ctx) :
+    ∃ bs, registry.theory.normTerm (q.eval tv) = .func f bs := by
+  obtain ⟨p, hp, hpq⟩ := List.mem_filterMap.mp h
+  split at hpq
+  · rename_i g args
+    simp only [Option.some.injEq, Prod.mk.injEq] at hpq
+    obtain ⟨rfl, rfl⟩ := hpq
+    obtain ⟨c, hc, hcp⟩ := List.mem_filterMap.mp hp
+    cases c <;> simp at hcp
+    subst hcp
+    have hirr : Irreducible registry.theory (.func g args) tv := henv _ hc
+    rw [hres, Irreducible.normTerm_eval hirr, GTermPattern.eval_func]
+    exact ⟨_, rfl⟩
+  · cases hpq
+
+/-- **What the closer knows of a head is so**: where `knownHead` says the normal forms are atoms,
+the normal form is no application; where it names a symbol, the normal form is an application of
+it. -/
+theorem knownHead_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {q : Sig.GTermPattern} {o : Option Sig.FunSym}
+    (h : knownHead registry.theory (irreducibleHeads res ctx)
+      ((sortConds ctx).map fun c => res (condPattern c)) q = some o) :
+    match o with
+    | some g => ∃ bs, registry.theory.normTerm (q.eval tv) = .func g bs
+    | none => ∀ g bs, registry.theory.normTerm (q.eval tv) ≠ .func g bs := by
+  unfold knownHead at h
+  by_cases hs : ((sortConds ctx).map fun c => res (condPattern c)).contains q = true
+  · -- a sort condition is on the pattern
+    simp only [hs, ↓reduceIte, Option.some.injEq] at h
+    subst h
+    obtain ⟨c, hc, hcq⟩ := List.mem_map.mp (List.contains_iff_mem.mp hs)
+    obtain ⟨d, hd, hdc⟩ := List.mem_filterMap.mp hc
+    split at hdc
+    · rename_i cond
+      cases hdc
+      have hcond := henv _ hd
+      have hatom : IsAtomNorm registry.theory ((condPattern c).eval tv) := by
+        cases c with
+        | isFresh p =>
+            simp only [Constraint.holds, GTermCondition.evalT] at hcond
+            exact .inl hcond
+        | isConst p =>
+            simp only [Constraint.holds, GTermCondition.evalT] at hcond
+            exact .inr hcond
+      intro g bs
+      rw [← hcq, hres]
+      exact hatom.not_func
+    · cases hdc
+  simp only [hs, Bool.false_eq_true, ↓reduceIte] at h
+  cases hfind : (irreducibleHeads res ctx).find? (fun fp => decide (fp.2 = q)) with
+  | some fp =>
+      -- another irreducible application
+      rw [hfind] at h
+      simp only [Option.some.injEq] at h
+      subst h
+      have hmem := List.mem_of_find?_eq_some hfind
+      have hq : fp.2 = q := by simpa using List.find?_some hfind
+      obtain ⟨f, p⟩ := fp
+      simp only at hq
+      subst hq
+      exact irreducibleHeads_sound registry henv hres hmem
+  | none =>
+      rw [hfind] at h
+      cases q with
+      | func g args =>
+          by_cases hg : registry.theory.argwise g = true
+          · simp only [hg, ↓reduceIte, Option.some.injEq] at h
+            subst h
+            rw [GTermPattern.eval_func, registry.theory.argwise_sound g hg]
+            exact ⟨_, rfl⟩
+          · simp [hg] at h
+      | concrete t =>
+          cases t with
+          | func g args =>
+              by_cases hg : registry.theory.argwise g = true
+              · simp only [hg, ↓reduceIte, Option.some.injEq] at h
+                subst h
+                show ∃ bs, registry.theory.normTerm (.func g args) = _
+                rw [registry.theory.argwise_sound g hg]
+                exact ⟨_, rfl⟩
+              · simp [hg] at h
+          | fresh n =>
+              simp only [Option.some.injEq] at h
+              subst h
+              intro g bs
+              show registry.theory.normTerm (.fresh n) ≠ _
+              rw [registry.theory.atomsFixed.1 n]
+              exact fun h => by cases h
+          | const c =>
+              simp only [Option.some.injEq] at h
+              subst h
+              intro g bs
+              show registry.theory.normTerm (.const c) ≠ _
+              rw [registry.theory.atomsFixed.2 c]
+              exact fun h => by cases h
+      | metaVar m => cases h
+
+/-- **What `headedOtherThan` accepts is so**: the normal form of the pattern is no application
+of the symbol. -/
+theorem headedOtherThan_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {res : Sig.GTermPattern → Sig.GTermPattern}
+    (hres : ∀ p, registry.theory.normTerm ((res p).eval tv) = registry.theory.normTerm (p.eval tv))
+    {f : Sig.FunSym} {p : Sig.GTermPattern}
+    (hp : headedOtherThan registry.theory (irreducibleHeads res ctx)
+      ((sortConds ctx).map fun c => res (condPattern c)) f p = true) :
+    ∀ cs, registry.theory.normTerm (p.eval tv) ≠ .func f cs := by
+  intro cs
+  unfold headedOtherThan at hp
+  split at hp
+  · rename_i g hk
+    obtain ⟨ds, hds⟩ := knownHead_sound registry henv hres hk
+    simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hp
+    rw [hds]
+    intro heq
+    cases heq
+    exact hp rfl
+  · rename_i hk
+    exact knownHead_sound registry henv hres hk f cs
+  · cases hp
+
+/-- **The reflected closer by heads is sound**: no valuation realizes a context it refutes.  The
+irreducible application's normal form is an application of its symbol
+(`irreducibleHeads_sound`); a sort condition says the same term is an atom, or an equation of the
+context makes it the normal form of a pattern whose head is another or none
+(`headedOtherThan_sound`). -/
+theorem irreducibleHead_sound (ctx : Ctx Sig) (h : irreducibleHead registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, -, henv⟩ := hreal
+  unfold irreducibleHead at h
+  split at h
+  · cases h
+  have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
+    ((ctxDefs registry.theory ctx).length + 1)
+  simp only [List.any_eq_true, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨f, q⟩, hfq, hor⟩ := h
+  obtain ⟨bs, hq⟩ := irreducibleHeads_sound registry henv hres hfq
+  rcases hor with hs | ⟨e, he, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
+  · -- a sort condition is on the irreducible application
+    refine headedOtherThan_sound registry henv hres (f := f) (p := q) ?_ bs hq
+    unfold headedOtherThan knownHead
+    simp only [hs, ↓reduceIte]
+  · have heq := ctxEqPairs_sound registry henv e he
+    apply headedOtherThan_sound registry henv hres h2 bs
+    rw [hres, ← heq, ← hres e.1, h1, hq]
+  · have heq := ctxEqPairs_sound registry henv e he
+    apply headedOtherThan_sound registry henv hres h2 bs
+    rw [hres, heq, ← hres e.2, h1, hq]
+
+end Heads
 
 /-! ## The variants of an application -/
 

@@ -563,6 +563,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
   | .chainStep s k t l =>
       return mkAppN (mkConst ``Reduction.chainStep) #[sc.sig, timeE s, natE k, timeE t, natE l]
+  | .constructionNormal s =>
+      return mkAppN (mkConst ``Reduction.constructionNormal) #[sc.sig, timeE s]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
   | .solvePremise t l =>
       return mkAppN (mkConst ``Reduction.solvePremise) #[sc.sig, timeE t, natE l]
@@ -605,6 +607,7 @@ private def namedCloserE : NamedCloser → Expr
   | .atomDistinct => mkConst ``NamedCloser.atomDistinct
   | .freshTwice => mkConst ``NamedCloser.freshTwice
   | .pattern k => mkApp (mkConst ``NamedCloser.pattern) (natE k)
+  | .irreducibleHead => mkConst ``NamedCloser.irreducibleHead
 
 private def leafHintE : LeafHint → Expr
   | .lean => mkConst ``LeafHint.lean

@@ -14,7 +14,8 @@ import Tamalean.Core.Search.SeedSound
 A named reflected closer is sound on the valid traces the criteria keep
 (`NamedCloser.check_sound`): a comparison modulo the theory on the context's expansion, which a
 realized context realizes (`CtxRealized.expand`), by `clashEquation_sound`, `openContra_sound`
-or `atomDistinctClash_sound`; a step that takes one fresh name twice on the context, by
+or `atomDistinctClash_sound`; the comparison of an irreducible application's head on the
+expansion, by `irreducibleHead_sound`; a step that takes one fresh name twice on the context, by
 `freshTwiceClash_sound`; a forbidden pattern on the context, by its own certificate.  A
 reduction is checked as over non-redundant traces
 (`checkReductionR_sound`).  So `checkLeafPlan` is sound: if it accepts a plan in a context and
@@ -90,6 +91,8 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
         obtain ⟨q, _, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hp)
         exact q.sound hv hn ctx h hreal
       · exact absurd h (by simp)
+  | irreducibleHead =>
+      exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hv.1 hreal)
 
 /-- A named closer reads no source table. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withTable

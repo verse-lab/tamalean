@@ -951,7 +951,8 @@ theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidenc
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_sided registry hctx h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_noNode registry h).sided.cases hctx
   | openExistsAction φ => exact (openExistsAction_noNode h).sided.cases hctx
   | decomposeFormula φ => exact (decomposeFormula_noNode h).sided.cases hctx
@@ -1000,6 +1001,7 @@ theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEviden
   | kuUnique t i j => exact (kuUnique_noNode registry h).sided.cases hctx
   | kdUnique t i j => exact (kdUnique_noNode registry h).sided.cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_sided registry h).cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

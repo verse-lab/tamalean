@@ -1392,7 +1392,8 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
       rw [variants_eq_none registry hv] at h'
       cases h'
   | normalize p q => exact normalize_unified registry hT hnd hctx hr h
-  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _ => cases h
+  | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+  | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_inert registry h).unified.cases hctx
   | openExistsAction φ => exact (openExistsAction_inert h).unified.cases hctx
   | decomposeFormula φ => exact (decomposeFormula_inert h).unified.cases hctx
@@ -1440,6 +1441,7 @@ theorem checkReductionFromR_unified (registry : GRuleRegistry Sig) [RegistryEvid
   | kuUnique t i j => exact (kuUnique_inert registry h).unified.cases hctx
   | kdUnique t i j => exact (kdUnique_inert registry h).unified.cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_unified registry h).cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

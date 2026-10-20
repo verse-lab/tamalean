@@ -13,8 +13,9 @@ leaf is closed:
   on the leaf's constraints as hypotheses (`Leaf.closeLeaf`, `LeafAutomation.lean`).
 * `closer c`: the kernel evaluates the one reflected closer `c` the hint names
   (`NamedCloser.check`), and nothing else; a leaf it does not close rejects the plan.  Only the
-  comparisons modulo an equational theory, a step that takes one fresh name twice and the
-  criteria's forbidden patterns are such closers.
+  comparisons modulo an equational theory, a step that takes one fresh name twice, the
+  criteria's forbidden patterns and the closer of irreducible applications by heads
+  (`irreducibleHead`) are such closers.
 
 The reductions are checked unpruned (`checkReductionFromR`): no closer runs on a case that is not
 a leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
@@ -60,6 +61,7 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
       match D.patterns[k]? with
       | some p => p ctx
       | none => false
+  | .irreducibleHead => irreducibleHead registry ctx.expand
 
 mutual
 /-- **The checker of a plan with explicit, hinted leaves, from a supply**, over the traces

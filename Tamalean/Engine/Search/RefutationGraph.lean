@@ -421,6 +421,8 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
   | .chainStep s k t l =>
       ("", s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l}) ends there, or takes a \
         deconstruction step")
+  | .constructionNormal s =>
+      ("", s!"the construction at #{s.val} concludes an irreducible application of its symbol")
   | .nodeEq s t =>
       if s == t then
         ("", s!"the nodes at #{s.val} are one instance: equate their parameters")

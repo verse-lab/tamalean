@@ -401,9 +401,36 @@ theorem Builtin.nonRedundant_iff_deduction :
 
 end Deduction
 
+/-- **A construction at a symbol of `irreducibleAt` is its own normal form** on the traces that
+meet normal deduction: the step's construction is a normal application (`NormalApplication`), and
+the theory's normal applications at that symbol are irreducible
+(`NormalDeduction.Requirements.irreducibleAt_sound`).  The certificate the checker's
+`Reduction.constructionNormal` takes (`ConstructionIrreducible`). -/
+theorem NormalDeduction.Requirements.constructionIrreducible
+    (hr : NormalDeduction.Requirements registry) {NR : GDetailedTrace Sig → Prop}
+    (hND : ∀ dt, registry.ValidTrace dt → NR dt → normalDeduction hr.deduction dt)
+    {g : Sig.FunSym} (hg : g ∈ hr.irreducibleAt) :
+    Refutation.Checker.ConstructionIrreducible registry NR g := by
+  intro dt hv hn i hi hrule
+  have hst : dt[i]'hi ∈ dt := List.getElem_mem hi
+  have hth : (dt[i]'hi).theory = registry.theory := by
+    obtain ⟨_, hs⟩ := hv.1
+    exact hs.step_theory _ hst
+  obtain ⟨hinT, hlaw⟩ := hr.irreducibleAt_sound g hg
+  have hnorm := ((hND dt hv hn).1 _ hst).1 g hinT hrule
+  rw [hth] at hnorm
+  have h := hlaw ((constructionArgs (dt[i]'hi).valuation g).map registry.theory.normTerm)
+    (by simp [constructionArgs])
+    (fun a ha => by
+      obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+      exact registry.theory.normTerm_idempotent b) hnorm
+  simpa [constructionArgs, List.map_map, Function.comp_def] using h
+
 /-- **The checker's evidence for the built-in criteria with normal deduction**, with
-`MergeFacts`: eager splitting of every transparent head (`Reduction.kuImplicit`) and the merges
-(`Reduction.kuUnique`, `Reduction.kdUnique`).  It is data; its certificate is
+`MergeFacts`: eager splitting of every transparent head (`Reduction.kuImplicit`), the merges
+(`Reduction.kuUnique`, `Reduction.kdUnique`), and the normal-form condition on the construction
+nodes of the symbols the theory names (`Reduction.constructionNormal`,
+`NormalDeduction.Requirements.irreducibleAt`).  It is data; its certificate is
 `Builtin.deductionEvidence_sound`. -/
 @[instance_reducible]
 def Builtin.deductionEvidence (registry : GRuleRegistry Sig)
@@ -414,10 +441,12 @@ def Builtin.deductionEvidence (registry : GRuleRegistry Sig)
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
   kdUnique := true
+  constructionNormal := hr.irreducibleAt
 
 /-- **The certificate of `Builtin.deductionEvidence`**: on the traces the criteria keep, a
 construction at a symbol of the theory concludes no pair, so eager splitting is sound
-(`transparentSplit_normal`), and the merges hold. -/
+(`transparentSplit_normal`), the merges hold, and a construction at a symbol of `irreducibleAt` is
+its own normal form (`NormalDeduction.Requirements.constructionIrreducible`). -/
 theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (hr : NormalDeduction.Requirements registry)
@@ -430,6 +459,8 @@ theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.2 hi hj hci hcj)
     (fun hk => absurd hk Bool.false_ne_true) (fun _ hu => nomatch hu)
+    (fun _ hg => hr.constructionIrreducible
+      (fun _ _ hn => (Builtin.nonRedundant_iff_deduction.mp hn).2.1) hg)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact transparentSplit_normal hr.normal (fun _ h => h.1.1.1.2) (fun _ h => h.1.1.1.1.1.2) hh
 
