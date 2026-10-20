@@ -782,11 +782,13 @@ def sharedSupplier (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPatt
 without the attacker's rules the checker builds nodes of; criteria other than the four built-in
 ones (pairing, fresh names, the merges, deconstruction before construction); a leaf that records
 a step loosely, applies a destructor (a lemma's `fst(x)`, say), has a universal guarded by
-`KU` or without a guard, or an existential without a guard the witness evaluator reads; a source
-case without a derivation.  Each is a condition the scope asks of the model or of the seed that
-the leaf shows to fail.  Inside the scope a solved leaf is meant to have a non-redundant trace,
-and a leaf that is neither solved nor closed a move; outside it the check runs as it is, and a
-condition it does not test, which the scope ensures, may be what the leaf fails. -/
+`KU` or without a guard, or an existential without a guard the witness evaluator reads; a public
+name of the leaf or of the rules with a prime, which no quoted name of Tamarin has and every name
+the construction gives an open public variable has; a source case without a derivation.  Each is
+a condition the scope asks of the model or of the seed that the leaf shows to fail.  Inside the
+scope a solved leaf is meant to have a non-redundant trace, and a leaf that is neither solved nor
+closed a move; outside it the check runs as it is, and a condition it does not test, which the
+scope ensures, may be what the leaf fails. -/
 def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (unsolved : Option (SolvedForm.Failure Sig)) : List String :=
   let T := registry.theory
@@ -809,10 +811,13 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     else ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard"]
   let exGuards := if ctx.guardedExistentialsB T then []
     else ["the leaf has an existential without a guard the witness evaluator reads"]
+  let names := if ctx.unprimedNamesB && registry.unprimedNamesB then []
+    else ["a public name of the leaf or of the model's rules has a prime, as the names the \
+      construction gives the variables a leaf leaves open have"]
   let leaf := match unsolved with
     | some (.goal (.attacker (.inexact ..))) => ["a source case records no derivation"]
     | _ => []
-  steps ++ terms ++ guards ++ exGuards ++ leaf ++ builtin ++ rules ++ attacker ++ criteria
+  steps ++ terms ++ guards ++ exGuards ++ names ++ leaf ++ builtin ++ rules ++ attacker ++ criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/
 def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)

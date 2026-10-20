@@ -572,13 +572,52 @@ way; so a name the construction gives is none that a model or a lemma read from 
 def publicName (i : Nat) : String :=
   String.ofList (columnLetters (i + 1) i ++ ['\''])
 
+/-- **The name has no prime** (`'`), as no quoted name of Tamarin has.  Every name the
+construction gives an open public variable has one (`publicName`). -/
+def unprimed (c : String) : Bool := !c.toList.contains '\''
+
+section Unprimed
+
+variable {TSig : GTermSignature}
+
+mutual
+/-- **No public name of the term has a prime** (`unprimed`): `termConsts` tested name by name, by
+structural recursion, so that the kernel decides it. -/
+def termUnprimed : GTerm TSig → Bool
+  | .fresh _ => true
+  | .const c => unprimed c
+  | .func _ args => termsUnprimed args
+
+/-- `termUnprimed` of every term of the list. -/
+def termsUnprimed : List (GTerm TSig) → Bool
+  | [] => true
+  | t :: ts => termUnprimed t && termsUnprimed ts
+end
+
+mutual
+/-- **No public name of the pattern has a prime** (`unprimed`): `patConsts` tested name by name,
+by structural recursion, so that the kernel decides it. -/
+def patUnprimed : GTermPattern TSig → Bool
+  | .metaVar _ => true
+  | .concrete t => termUnprimed t
+  | .func _ args => patsUnprimed args
+
+/-- `patUnprimed` of every pattern of the list. -/
+def patsUnprimed : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => patUnprimed p && patsUnprimed ps
+end
+
+end Unprimed
+
 /-- **The names of the variables a leaf's definitions leave open**: a public name if the context
 sorts the variable public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is
 `~(b + m)`, with `b` above every fresh name of the context and the rules.  The `i`-th variable the
 context sorts public, in the order of `publicVars`, gets the `i`-th primed name (`publicName`):
 `A'`, `B'`, and so on.  The names are not tested against those of the context and the rules: they
 are distinct from every name without a prime, which is every name a model and a lemma read from
-Tamarin's syntax can mention. -/
+Tamarin's syntax can mention, and which the scope of the completeness statements asks of the rules
+and the seed (`Search.ModelScope.names`, `Search.SeedScope.names`). -/
 def openNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1

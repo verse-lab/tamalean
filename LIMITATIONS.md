@@ -2542,7 +2542,11 @@ fact one by one, and the search chases them one by one, but not through a
 last-resort schema), symbol tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums
-being their rules' symbols), and a source table of checked plans: each entry's
+being their rules' symbols), rules none of whose public names has a prime
+(`GRuleRegistry.unprimedNamesB`, as no quoted name of Tamarin has: the
+construction gives the public variables a solved leaf leaves open the names
+`A'`, `B'`, …, so that these names are none a rule mentions), and a source
+table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
@@ -2564,15 +2568,17 @@ positive and negative guards, an action in which the variable occurs at an
 argument-wise position, an equation whose other side is fixed further out, or one
 through a variable bound inside it), and every binder of its formulas occurs in
 its body (`Ctx.bindersOccurB`, as in a guarded formula, whose bound variables
-occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside); with the
-universals, Tamarin's guardedness, read on the seed. The scope asks the same
+occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), and none
+of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules); with
+the universals, Tamarin's guardedness, read on the seed. The scope asks the same
 guards of the source table's goals. For the statement about a lemma
 (`LemmaScope`), the seed's part is three checks the kernel decides on the
-lemma and its reused lemmas: the lemma is closed, the context `certify` searches
-from passes the checks above (`Ctx.seedScopeB`), and the witness evaluator
-decides the lemma's negation (`TraceEval.decidesB`: every quantifier of it has
-the guards the evaluator reads, as the antecedent's actions guard the outer
-ones). The criteria (`CriteriaScope`): the four
+lemma and its reused lemmas: the lemma is closed, the context `certify`
+searches from passes the checks above, the one on names included
+(`Ctx.seedScopeB`), and the witness evaluator decides the lemma's negation
+(`TraceEval.decidesB`: every quantifier of it has the guards the evaluator
+reads, as the antecedent's actions guard the outer ones). The criteria
+(`CriteriaScope`): the four
 built-in ones with their forbidden patterns, as the data the search runs with.
 MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of

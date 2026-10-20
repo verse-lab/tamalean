@@ -82,11 +82,13 @@ variables, the attacker's rules the checker and the source cases build nodes of,
 derivations and the attacker steps of them (a construction's step as a node), keep a context
 without destructors and have no last-resort schema of a protocol fact or an output, a source
 table of checked plans whose goals are as a seed is and whose cases record a step at their goal's
-slot (`TableScope`), and symbol tables with every fact and action symbol (`TablesComplete`,
-`ModelScope`).  The seed, the context the search starts from: it records
-every step as a node, has no constraint but formulas, applies no destructor, its universals are
-guarded by actions other than `KU` and `Fresh`, its existentials and universals are guarded as the
-witness evaluator reads them, and every binder of its formulas occurs in its body (`SeedScope`):
+slot (`TableScope`), symbol tables with every fact and action symbol (`TablesComplete`), and no
+public name of a rule with a prime, which no quoted name of Tamarin has and every name the
+construction gives an open public variable has (`ModelScope`).  The seed, the context the search
+starts from: it records every step as a node, has no constraint but formulas, applies no
+destructor, its universals are guarded by actions other than `KU` and `Fresh`, its existentials
+and universals are guarded as the witness evaluator reads them, every binder of its formulas
+occurs in its body, and no public name of it has a prime (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope
 over any criteria (`AnyCriteriaScope`), on which the invariant and the general form of the attack
 hold; the criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which
@@ -827,6 +829,12 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   enums are their rules' symbols.  So the plan the search finds is transported to the tactic
   (`Checker.encodeLeafPlan_isSome`). -/
   tables : TablesComplete registry
+  /-- No public name of a rule has a prime (`GRuleRegistry.unprimedNamesB`), as no quoted name
+  of Tamarin has: its lexer reads `'…'` up to the next prime or newline, and so does the `.spthy`
+  reader.  The construction gives the public variables a solved leaf leaves open the names `A'`,
+  `B'`, … (`SolvedForm.publicName`), so these names are none the rules mention.  A rule written
+  in the frontend with a Lean string such as `"A'"` for a name is outside. -/
+  names : registry.unprimedNamesB = true
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
@@ -863,6 +871,12 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   guarded formula, whose bound variables occur in its guards.  The negation `∃x. ⊥` of the lemma
   `All x. T` is outside. -/
   bindersOccur : ctx₀.bindersOccurB = true
+  /-- No public name of it has a prime (`Ctx.unprimedNamesB`), as no quoted name of Tamarin
+  has, in the lemma or in the lemmas seeded with it.  The construction gives the public variables
+  a solved leaf leaves open the names `A'`, `B'`, … (`SolvedForm.publicName`), so these names are
+  none the seed mentions.  A lemma stated in the frontend with a Lean string such as `"A'"` for a
+  name is outside. -/
+  names : ctx₀.unprimedNamesB = true
 
 /-- **The scope over any criteria**: a model (`ModelScope`) and a seed (`SeedScope`), with no
 condition on the criteria whose data `D` the search runs with.  The invariant holds on it
@@ -4930,18 +4944,21 @@ statements from a seed hold of the lemma, the gap between the seed and the lemma
 (`EvaluatorGap.of_certifySeed`), and the seed's part of the scope a check on the lemma
 (`LemmaScope`). -/
 
-/-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates. -/
+/-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
+the last is that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the names
+the construction gives open public variables are none of the lemma's. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.noRuleB && ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
-    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB
+    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
+    ctx.unprimedNamesB
 
 /-- A seed that passes the checks is in the seed's part of the scope. -/
 theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩ := h
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩ := h
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts
@@ -5015,7 +5032,7 @@ condition on them a Boolean the kernel evaluates:
 * `φ` is closed, as a Tamarin lemma is;
 * the context `certify` searches from, the seed of `φ` with the lemmas seeded into it
   (`Seed.certifySeed`), passes the checks of the seed's part of the scope (`Ctx.seedScopeB`,
-  `SeedScope`);
+  `SeedScope`), among them that none of its public names has a prime (`Ctx.unprimedNamesB`);
 * the witness evaluator decides `φ`'s negation (`TraceEval.decidesB`): every quantifier of it has
   the guards the evaluator reads, as the antecedent's actions guard the outer ones. -/
 structure LemmaScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
