@@ -1890,12 +1890,17 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
   | kdUnique t i j => exact kdUnique_placed registry h
   | kdBeforeKu t i j => exact kdBeforeKu_placed registry h
   | constructionNormal s =>
-      obtain ⟨-, p, rfl⟩ := checkConstructionNormalReduction_eq_some h
-      exact AddsPlaced.case (fun x hx u hu _ => by
-          rw [List.mem_singleton] at hx
-          subst hx
-          simp [Constraint.timeMetas] at hu)
-        (fun F s hm => by simp at hm)
+      obtain ⟨-, p, rfl | rfl⟩ := checkConstructionNormalReduction_eq_some h
+      · exact AddsPlaced.case (fun x hx u hu _ => by
+            rw [List.mem_singleton] at hx
+            subst hx
+            simp [Constraint.timeMetas] at hu)
+          (fun F s hm => by simp at hm)
+      · exact AddsPlaced.case (fun x hx u hu _ => by
+            rw [List.mem_singleton] at hx
+            subst hx
+            simp [Constraint.timeMetas] at hu)
+          (fun F s hm => by simp at hm)
   | solveAction s A =>
       simp only [checkReductionFromR, ht, tableSolveActionCases?] at h
       exact solveAction_placed registry h

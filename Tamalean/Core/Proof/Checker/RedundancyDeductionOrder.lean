@@ -1274,6 +1274,7 @@ def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
   kdUnique := true
   kdBeforeKu := true
   constructionNormal := R.deduction.irreducibleAt
+  constructionNormalAC := R.deduction.irreducibleACAt
 
 /-- **The certificate of `Builtin.deductionOrderEvidence`**: on the traces the criteria keep, a
 construction at a symbol of the theory concludes no pair, so eager splitting is sound
@@ -1292,6 +1293,8 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.1.2 hi hj hci hcj)
     (fun _ dt hv hn i j hi hj u hkd hku => ?_) (fun _ hu => nomatch hu)
     (fun _ hg => R.deduction.constructionIrreducible
+      (fun _ _ hn => (Builtin.nonRedundant_iff_deductionOrder.mp hn).2.1) hg)
+    (fun _ hg => R.deduction.constructionIrreducibleAC
       (fun _ _ hn => (Builtin.nonRedundant_iff_deductionOrder.mp hn).2.1) hg)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact transparentSplit_normal R.deduction.normal (fun _ h => h.1.1.1.1.2)

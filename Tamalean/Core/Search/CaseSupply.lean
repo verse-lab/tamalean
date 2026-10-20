@@ -111,18 +111,20 @@ theorem freshUnique_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
   all_goals exact CasesOf.case
 
 /-- **The one case of the normal-form condition of a construction node**: the context with one
-normal-form condition in front, over a carrier with a table of variants. -/
+normal-form condition in front, strict or up to the arrangement of AC factors, over a carrier with
+a table of variants. -/
 theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
-    {syms : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
+    {syms symsAC : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
     {cases : List (Supply × Ctx Sig)}
-    (h : checkConstructionNormalReduction registry syms next ctx s = some cases) :
-    registry.theory.variants ≠ [] ∧ ∃ p, cases = [next.case [.irreducible p] ctx] := by
+    (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
+    registry.theory.variants ≠ [] ∧ ∃ p, cases = [next.case [.irreducible p] ctx] ∨
+      cases = [next.case [.irreducibleAC p] ctx] := by
   unfold checkConstructionNormalReduction at h
   split at h
   · cases h
   rename_i hv
   refine ⟨fun h' => hv (by simp [h']), ?_⟩
-  cases hc : constructionNormalAt? registry syms ctx s with
+  cases hc : constructionNormalAt? registry syms symsAC ctx s with
   | none => rw [hc] at h; cases h
   | some c =>
       rw [hc] at h
@@ -133,25 +135,28 @@ theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
       | node t n =>
           simp only at hdc
           split at hdc
-          · cases hsym : constructionSymbol? syms n.rule.rule with
+          · cases hsym : constructionSymbol? (syms ++ symsAC) n.rule.rule with
             | none => rw [hsym] at hdc; cases hdc
             | some g =>
                 rw [hsym] at hdc
                 simp only at hdc
                 split at hdc
                 · cases hdc
-                  exact ⟨_, rfl⟩
+                  unfold constructionCondition
+                  split
+                  · exact ⟨_, .inl rfl⟩
+                  · exact ⟨_, .inr rfl⟩
                 · cases hdc
           · cases hdc
       | _ => simp at hdc
 
-theorem constructionNormal_cases {syms : List Sig.FunSym} {s : TimeMetaId}
-    (h : checkConstructionNormalReduction registry syms next ctx s = some cases) :
+theorem constructionNormal_cases {syms symsAC : List Sig.FunSym} {s : TimeMetaId}
+    (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
     CasesOf next ctx cases := by
   unfold checkConstructionNormalReduction at h
   split at h
   · cases h
-  · cases hc : constructionNormalAt? registry syms ctx s with
+  · cases hc : constructionNormalAt? registry syms symsAC ctx s with
     | none => rw [hc] at h; cases h
     | some c =>
         rw [hc] at h

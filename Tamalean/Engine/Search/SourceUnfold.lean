@@ -48,9 +48,10 @@ the application is irreducible (`tableGoals`): `KU(exp(?0, ?1))` with
 an exponentiation: a branch in which a step concludes a term of another head, a pair, a name, a
 signature, is closed at once by the closer that compares the heads (`irreducibleHead`), which
 the kernel evaluates; and one in which a construction at `inv` would conclude it is closed once
-the construction's node is marked irreducible too (`constructionNormal`, by the closing suffix
-of the search that drops a branch).  The symbols of a group the carrier records (`mult`, `inv`,
-xor's `⊕`) get no entry.
+the construction's node is marked irreducible too, as is one in which a construction at `mult`
+would, once that node is marked irreducible up to the arrangement of its factors
+(`constructionNormal`, by the closing suffix of the search that drops a branch).  The symbols of
+a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
 (`goGreedyBudget`, with no source refinement, so that attacker facts go by the rules and by

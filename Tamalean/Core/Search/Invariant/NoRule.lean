@@ -810,8 +810,8 @@ theorem checkReductionFromR_rulesKept (registry : GRuleRegistry Sig) [RegistryEv
   | kdUnique t i j => exact RulesKept.of_adds (kdUnique_adds registry h)
   | kdBeforeKu t i j => exact RulesKept.of_adds (kdBeforeKu_adds registry h)
   | constructionNormal s =>
-      obtain ⟨-, p, rfl⟩ := checkConstructionNormalReduction_eq_some h
-      exact RulesKept.of_adds (AddsNoRule.case (by simp))
+      obtain ⟨-, p, rfl | rfl⟩ := checkConstructionNormalReduction_eq_some h
+      all_goals exact RulesKept.of_adds (AddsNoRule.case (by simp))
   | solveAction s A =>
       simp only [checkReductionFromR] at h
       cases hi : tableSolveActionCases? registry D.table next ctx s A with

@@ -444,7 +444,7 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.evidence registry heads hm fresh order normal) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) Builtin.evidence_kdBeforeKu
-    (fun _ hu => nomatch hu) (fun _ hg => nomatch hg)
+    (fun _ hu => nomatch hu) (fun _ hg => nomatch hg) (fun _ hg => nomatch hg)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact (transparentSplit registry heads hf hh).weaken fun _ h =>
     ⟨trivial, Builtin.criteria_pairing h⟩
@@ -464,7 +464,7 @@ theorem Builtin.normalEvidence_sound (registry : GRuleRegistry Sig)
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
     (Builtin.evidence registry heads hm fresh order (some hn)) (fun p hp => ?_)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm) Builtin.evidence_kdBeforeKu
-    (fun _ hu => nomatch hu) (fun _ hg => nomatch hg)
+    (fun _ hu => nomatch hu) (fun _ hg => nomatch hg) (fun _ hg => nomatch hg)
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact transparentSplit_normal hn (fun _ h => Builtin.criteria_pairing h)
     (fun _ h => Builtin.inserting_normal (Builtin.withMerges_of_criteria h).1.1) hh
@@ -498,5 +498,6 @@ theorem Builtin.mergeEvidence_sound (registry : GRuleRegistry Sig)
     (Builtin.mergeEvidence registry heads hm fresh order normal) (fun _ hp => nomatch hp)
     (fun _ => Builtin.kuUnique hm) (fun _ => Builtin.kdUnique hm)
     (fun hk => absurd hk Bool.false_ne_true) (fun _ hu => nomatch hu) (fun _ hg => nomatch hg)
+    (fun _ hg => nomatch hg)
 
 end Tamalean.Core

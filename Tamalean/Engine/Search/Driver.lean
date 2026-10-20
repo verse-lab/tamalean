@@ -720,24 +720,28 @@ def suffixCandidates (registry : GRuleRegistry Sig)
 
 /-- **The construction nodes the context can mark irreducible**: `constructionNormal s` for each
 slot `s` with a node of the construction rule of a symbol the criteria's data name
-(`CriteriaData.constructionNormal`), whose normal-form condition the context does not have yet
+(`CriteriaData.constructionNormal`, and `CriteriaData.constructionNormalAC` for the condition up
+to the arrangement of AC factors), whose normal-form condition the context does not have yet
 (`Checker.constructionNormalAt?`).  None over a carrier without a table of variants. -/
 def constructionNormalMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (ctx : Ctx Sig) : List (Reduction Sig) :=
-  if D.constructionNormal.isEmpty || registry.theory.variants.isEmpty then [] else
+  if (D.constructionNormal.isEmpty && D.constructionNormalAC.isEmpty)
+    || registry.theory.variants.isEmpty then [] else
   let slots := (ctx.filterMap fun c => match c with
     | .node s _ => some s
     | _ => none).eraseDups
   slots.filterMap fun s =>
-    match Checker.constructionNormalAt? registry D.constructionNormal ctx s with
+    match Checker.constructionNormalAt? registry D.constructionNormal D.constructionNormalAC ctx
+        s with
     | some c => if ctx.contains c then none else some (Reduction.constructionNormal s)
     | none => none
 
 /-- **The plans that close `ctx` by marking a construction node irreducible**, Tamarin's
 normal-form condition N1 for the instances of a construction rule: `constructionNormal s`
 (`constructionNormalMoves`) where the leaf closer closes its one case.  The node then concludes
-an irreducible application of its symbol, which the context equates with a term of another head
-(`Checker.irreducibleHead`): a `ku_inv` node that would conclude `KU(exp(?0, ?1))`, say. -/
+an irreducible application of its symbol, or one up to the arrangement of AC factors, which the
+context equates with a term of another head (`Checker.irreducibleHead`): a `ku_inv` or a `ku_mult`
+node that would conclude `KU(exp(?0, ?1))`, say. -/
 def constructionNormalCandidates (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : List (Plan Sig) :=

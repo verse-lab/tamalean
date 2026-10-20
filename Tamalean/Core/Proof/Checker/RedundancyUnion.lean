@@ -1106,6 +1106,7 @@ theorem Builtin.unionEvidence_sound (hm : MergeFacts registry) :
     (fun _ => (Builtin.kdUnique (heads := heads) (fresh := none) (order := none)
       (normal := none) hm).weaken fun _ h => h.1)
     (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_) (fun _ hg => nomatch hg)
+    (fun _ hg => nomatch hg)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
       ⟨trivial, Builtin.criteria_pairing h.1⟩

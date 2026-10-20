@@ -131,7 +131,7 @@ theorem KDBeforeKU.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrac
 normal form.  It holds where the criteria keep only constructions that are normal applications
 (normal deduction's `NormalApplication`) and the theory's normal applications of `g` are
 irreducible: Diffie–Hellman's at `exp` and at `inv`, not at `mult`, whose normal products are
-products only up to the arrangement of their factors. -/
+products only up to the arrangement of their factors (`ConstructionIrreducibleAC`). -/
 def ConstructionIrreducible (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
     (g : Sig.FunSym) : Prop :=
   ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
@@ -146,6 +146,28 @@ theorem ConstructionIrreducible.weaken {registry : GRuleRegistry Sig}
     (hw : ∀ dt, NR' dt → NR dt) : ConstructionIrreducible registry NR' g :=
   fun dt hv hn => h dt hv (hw dt hn)
 
+/-- **What marking a construction node of `g` irreducible up to the arrangement of AC factors
+needs**: on every valid trace meeting `NR`, a step of `g`'s construction rule applies `g` to
+normal forms whose application has its canonical arrangement for its normal form
+(`GTheory.acCanon`).  It holds where the criteria keep only constructions that are normal
+applications and the theory's normal applications of `g` are normal forms up to the arrangement
+of AC factors: Diffie–Hellman's at `mult`, where nothing cancels and the normalizer only sorts
+the factors. -/
+def ConstructionIrreducibleAC (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+    (g : Sig.FunSym) : Prop :=
+  ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i : Nat) (hi : i < dt.length),
+    (dt[i]'hi).lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
+      registry.theory.normTerm (.func g ((List.range (Sig.funArity g)).map fun k =>
+          registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩))) =
+        registry.theory.acCanon (.func g ((List.range (Sig.funArity g)).map fun k =>
+          registry.theory.normTerm ((dt[i]'hi).valuation ⟨k⟩)))
+
+theorem ConstructionIrreducibleAC.weaken {registry : GRuleRegistry Sig}
+    {NR NR' : GDetailedTrace Sig → Prop} {g : Sig.FunSym}
+    (h : ConstructionIrreducibleAC registry NR g) (hw : ∀ dt, NR' dt → NR dt) :
+    ConstructionIrreducibleAC registry NR' g :=
+  fun dt hv hn => h dt hv (hw dt hn)
+
 /-- **The evidence the checker's reductions that need non-redundant traces take from the criteria
 `R`**, kept on the checker's side: the criteria themselves know no checker.  It is the data the
 kernel evaluates when it checks a plan; its certificate is `ReductionEvidenceSound`.
@@ -155,9 +177,11 @@ two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD` (`Reduct
 `kdBeforeKu` enables the ordering of a deconstruction before a construction
 (`Reduction.kdBeforeKu`); `unions` names the union symbols whose logged `KU` the checker splits
 into the elements' (`Reduction.kuImplicit` at a union); `constructionNormal` names the symbols
-whose construction nodes the checker marks irreducible (`Reduction.constructionNormal`).  Every criteria have evidence
-(`ReductionEvidence.none`); a model registers its own for its criteria (the frontend does,
-`Builtin.evidence`, `Builtin.mergeEvidence`, `Builtin.unionEvidence`).  Facts about the registry's
+whose construction nodes the checker marks irreducible (`Reduction.constructionNormal`), and
+`constructionNormalAC` those whose construction nodes it marks irreducible up to the arrangement
+of AC factors.  Every criteria have evidence (`ReductionEvidence.none`); a model registers its
+own for its criteria (the frontend does, `Builtin.evidence`, `Builtin.mergeEvidence`,
+`Builtin.unionEvidence`).  Facts about the registry's
 rules are not here but in the registry's evidence (`RegistryEvidence`), which the checker over
 every trace takes too. -/
 class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) where
@@ -177,12 +201,17 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   unions : List Sig.FunSym := []
   /-- The symbols whose construction nodes the checker marks irreducible. -/
   constructionNormal : List Sig.FunSym := []
+  /-- The symbols whose construction nodes the checker marks irreducible up to the arrangement
+  of AC factors (`Constraint.irreducibleAC`). -/
+  constructionNormalAC : List Sig.FunSym := []
 
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
 splits (`TransparentSplit`), the merges and the ordering it enables hold (`KUUnique`,
 `KDUnique`, and `KDBeforeKU` with the evidence's transparent heads), every union symbol it
-names splits into its elements (`UnionSplit`), and every construction at a symbol it names for
-the normal-form condition is irreducible (`ConstructionIrreducible`).  The
+names splits into its elements (`UnionSplit`), every construction at a symbol it names for the
+normal-form condition is irreducible (`ConstructionIrreducible`), and every one at a symbol it
+names for the condition up to the arrangement of AC factors is so (`ConstructionIrreducibleAC`).
+The
 soundness of the checker over non-redundant traces takes it; every evidence below has one, and a
 model registers one for its own (the frontend does, `Builtin.evidence_sound`,
 `Builtin.mergeEvidence_sound`, `Builtin.unionEvidence_sound`). -/
@@ -195,6 +224,8 @@ class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCrite
   unions_sound : ∀ u ∈ e.unions, UnionSplit registry R.NonRedundant u
   constructionNormal_sound : ∀ g ∈ e.constructionNormal,
       ConstructionIrreducible registry R.NonRedundant g
+  constructionNormalAC_sound : ∀ g ∈ e.constructionNormalAC,
+      ConstructionIrreducibleAC registry R.NonRedundant g
 
 /-- **No evidence**, which every criteria have: it enables no reduction. -/
 instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
@@ -204,7 +235,7 @@ instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistr
     (R : RedundancyCriteria registry) :
     @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
   ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h),
-    fun _ hu => (nomatch hu), fun _ hg => (nomatch hg)⟩
+    fun _ hu => (nomatch hu), fun _ hg => (nomatch hg), fun _ hg => (nomatch hg)⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -217,6 +248,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   freshNames := e.freshNames
   unions := e.unions
   constructionNormal := e.constructionNormal
+  constructionNormalAC := e.constructionNormalAC
 
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
@@ -227,7 +259,8 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
     fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1,
     fun u hu => (h.unions_sound u hu).weaken fun _ h => h.1,
-    fun g hg => (h.constructionNormal_sound g hg).weaken fun _ h => h.1⟩
+    fun g hg => (h.constructionNormal_sound g hg).weaken fun _ h => h.1,
+    fun g hg => (h.constructionNormalAC_sound g hg).weaken fun _ h => h.1⟩
 
 /-- …and of the same criteria without their forbidden patterns, which keep the same traces. -/
 instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
@@ -240,25 +273,27 @@ instance ReductionEvidence.withoutPatterns {registry : GRuleRegistry Sig}
   freshNames := e.freshNames
   unions := e.unions
   constructionNormal := e.constructionNormal
+  constructionNormalAC := e.constructionNormalAC
 
 instance ReductionEvidence.withoutPatterns_sound {registry : GRuleRegistry Sig}
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R] :
     @ReductionEvidenceSound Sig registry R.withoutPatterns ReductionEvidence.withoutPatterns :=
   ⟨h.transparent_sound, h.kuUnique_sound, h.kdUnique_sound, h.kdBeforeKu_sound, h.unions_sound,
-    h.constructionNormal_sound⟩
+    h.constructionNormal_sound, h.constructionNormalAC_sound⟩
 
 /-- The criteria contribute to the checker over non-redundant traces: a forbidden pattern, or
 evidence for a reduction. -/
 def _root_.Tamalean.Core.RedundancyCriteria.hasHooks {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : Bool :=
   !R.patterns.isEmpty || !e.transparent.isEmpty || e.kuUnique || e.kdUnique || e.kdBeforeKu ||
-    !e.unions.isEmpty || !e.constructionNormal.isEmpty
+    !e.unions.isEmpty || !e.constructionNormal.isEmpty || !e.constructionNormalAC.isEmpty
 
 /-! ## What the checker reads from the criteria -/
 
 /-- **The data the checker reads from the criteria `R`** and their evidence: the checks of their
-forbidden patterns, the heads, the union symbols and the symbols of irreducible constructions the
-evidence names, and the merges and the ordering it enables. -/
+forbidden patterns, the heads, the union symbols and the symbols of irreducible constructions
+(strictly, or up to the arrangement of AC factors) the evidence names, and the merges and the
+ordering it enables. -/
 def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   patterns := R.patterns.map (·.check)
@@ -269,6 +304,7 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   freshNames := e.freshNames
   unions := e.unions
   constructionNormal := e.constructionNormal
+  constructionNormalAC := e.constructionNormalAC
 
 /-! ## Reading a context after its definitions -/
 
@@ -1016,20 +1052,24 @@ theorem constructionSymbol?_eq_some {syms : List Sig.FunSym} {r : GProtocolRule 
 /-- **The condition `constructionNormalAt?` finds holds**, on the traces the evidence covers:
 the node's step applies `g` to the normal forms of its arguments, which are the instances of the
 node's argument patterns under normal values (`evalNormal`), and that application is its own
-normal form (`ConstructionIrreducible`). -/
-theorem constructionNormalAt?_holds (registry : GRuleRegistry Sig) {syms : List Sig.FunSym}
-    {NR : GDetailedTrace Sig → Prop} (hev : ∀ g ∈ syms, ConstructionIrreducible registry NR g)
+normal form (`ConstructionIrreducible`), or its own normal form up to the arrangement of AC
+factors (`ConstructionIrreducibleAC`). -/
+theorem constructionNormalAt?_holds (registry : GRuleRegistry Sig)
+    {syms symsAC : List Sig.FunSym} {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ g ∈ syms, ConstructionIrreducible registry NR g)
+    (hevAC : ∀ g ∈ symsAC, ConstructionIrreducibleAC registry NR g)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {ctx : Ctx Sig}
     {s : TimeMetaId} {c : Constraint Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (h : constructionNormalAt? registry syms ctx s = some c) : c.holds registry dt tv iv π := by
+    (h : constructionNormalAt? registry syms symsAC ctx s = some c) :
+    c.holds registry dt tv iv π := by
   unfold constructionNormalAt? at h
   obtain ⟨d, hd, hdc⟩ := List.exists_of_findSome?_eq_some h
   cases d with
   | node t n =>
       simp only at hdc
       split at hdc
-      · cases hsym : constructionSymbol? syms n.rule.rule with
+      · cases hsym : constructionSymbol? (syms ++ symsAC) n.rule.rule with
         | none => rw [hsym] at hdc; cases hdc
         | some g =>
             rw [hsym] at hdc
@@ -1039,10 +1079,8 @@ theorem constructionNormalAt?_holds (registry : GRuleRegistry Sig) {syms : List 
               cases hdc
               obtain ⟨hgs, hrg⟩ := constructionSymbol?_eq_some hsym
               obtain ⟨hlt, hrule, hparams⟩ := henv _ hd
-              have hirr := hev g hgs dt hv hn (iv t) hlt (by rw [hrule]; exact hrg)
-              show Irreducible registry.theory _ tv
-              unfold Irreducible
-              rw [GTermPattern.eval_func]
+              have hstep : (dt[iv t]'hlt).lawfulRule.rule = AttackerRules.kuApplyRule Sig g := by
+                rw [hrule]; exact hrg
               have hargs : (constructionArgPats n g).map
                   (fun p => p.eval fun x => registry.theory.normTerm (tv x)) =
                   (List.range (Sig.funArity g)).map fun k =>
@@ -1059,28 +1097,47 @@ theorem constructionNormalAt?_holds (registry : GRuleRegistry Sig) {syms : List 
                 simp only [Function.comp_apply]
                 rw [hparams _ hk', ← normTerm_eval_normVal registry.theory tv (n.σ ⟨k⟩)]
                 exact (Irreducible.of_evalNormal registry.theory hen tv).symm
-              rw [hargs]
-              exact hirr
+              unfold constructionCondition
+              by_cases hgc : syms.contains g = true
+              · rw [ite_eq_left hgc]
+                have hirr := hev g (List.contains_iff_mem.mp hgc) dt hv hn (iv t) hlt hstep
+                show Irreducible registry.theory _ tv
+                unfold Irreducible
+                rw [GTermPattern.eval_func, hargs]
+                exact hirr
+              · rw [ite_eq_right hgc]
+                have hgAC : g ∈ symsAC := by
+                  rcases List.mem_append.mp hgs with h' | h'
+                  · exact absurd (List.contains_iff_mem.mpr h') hgc
+                  · exact h'
+                have hirr := hevAC g hgAC dt hv hn (iv t) hlt hstep
+                show IrreducibleAC registry.theory _ tv
+                unfold IrreducibleAC
+                rw [GTermPattern.eval_func, hargs]
+                exact hirr
             · cases hdc
       · cases hdc
   | _ => simp at hdc
 
 /-- **The normal-form condition of a construction node, extending the valuation**, on the traces
-the evidence covers (`ConstructionIrreducible` for each symbol it names): its one case holds under
-the context's valuations (`constructionNormalAt?_holds`). -/
-theorem constructionNormal_extends (registry : GRuleRegistry Sig) {syms : List Sig.FunSym}
-    {NR : GDetailedTrace Sig → Prop} (hev : ∀ g ∈ syms, ConstructionIrreducible registry NR g)
+the evidence covers (`ConstructionIrreducible` for each symbol it names, and
+`ConstructionIrreducibleAC` for each it names for the condition up to the arrangement of AC
+factors): its one case holds under the context's valuations (`constructionNormalAt?_holds`). -/
+theorem constructionNormal_extends (registry : GRuleRegistry Sig)
+    {syms symsAC : List Sig.FunSym} {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ g ∈ syms, ConstructionIrreducible registry NR g)
+    (hevAC : ∀ g ∈ symsAC, ConstructionIrreducibleAC registry NR g)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
-    (hred : checkConstructionNormalReduction registry syms next ctx s = some cases)
+    (hred : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   unfold checkConstructionNormalReduction at hred
   split at hred
   · cases hred
-  cases hc : constructionNormalAt? registry syms ctx s with
+  cases hc : constructionNormalAt? registry syms symsAC ctx s with
   | none => rw [hc] at hred; cases hred
   | some c =>
       rw [hc] at hred
@@ -1091,7 +1148,7 @@ theorem constructionNormal_extends (registry : GRuleRegistry Sig) {syms : List S
       rcases List.mem_append.mp hx with hx | hx
       · rw [List.mem_singleton] at hx
         subst hx
-        exact constructionNormalAt?_holds registry hev hv hn henv hc
+        exact constructionNormalAt?_holds registry hev hevAC hv hn henv hc
       · exact henv x hx
 
 /-! ## A reduction that needs no non-redundant traces is checked as over every trace -/
@@ -1230,7 +1287,7 @@ theorem checkReductionFromR_caseExtends_of_needs {dt : GDetailedTrace Sig}
         henv
   | constructionNormal s =>
       exact constructionNormal_extends registry ReductionEvidenceSound.constructionNormal_sound
-        hv hn hnext hred henv
+        ReductionEvidenceSound.constructionNormalAC_sound hv hn hnext hred henv
   | _ => simp [Reduction.needsNonRedundant] at hk
 
 include hrefs
