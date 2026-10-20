@@ -2961,9 +2961,20 @@ checker's `freshUnique` compares the recorded patterns as they stand, so a fresh
 metavariable those equations define as another is restated under that one first (`splitEq`,
 whose other case the context's equations close).
 
-So an open leaf does not keep apart two steps that take one fresh name, unless the checker
-refuses their collision there (a report lists those, `SearchGoals.pendingCollisions`): no trace
-has both, and no trace can be built from a leaf that does (`SolvedForm.build`).
+The steps that generate a name are merged too, Tamarin's DG4 itself.  Two nodes that log the
+built-in `Fresh` of one name, compared after the context's definitions, at slots of two classes
+(`pendingGenerated`), are one step: `freshUnique` on the name equates them, as it equates the
+steps that take it (the checker compares the generated names after the definitions, for every
+carrier).  Usually the collision of the steps that take the name has merged them already, since
+every step that takes `Fr(~n)` comes with the step of `fr` that generated it (`withExploit`), or
+edge uniqueness has, which merges the two steps of `fr` whose conclusions supply one premise.
+So the search takes this move last among the collisions: it only matters where neither did, as
+where a lemma observes the built-in `Fresh` itself.
+
+So an open leaf does not keep apart two steps that take one fresh name, or that generate one,
+unless the checker refuses their collision there (a report lists those of the steps that take
+one, `SearchGoals.pendingCollisions`): no trace has both, and no trace can be built from a leaf
+that does (`SolvedForm.build`).
 
 The moves cost no fuel (`Memo.freeStep`) and end: none of them adds a slot, a metavariable, a
 recorded conclusion or an observation, each is taken only when it adds a constraint the context
@@ -3015,6 +3026,22 @@ def pendingFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     let members := (resolved.filter (·.1 == r)).map (·.2)
     if members.any fun (_, s) => members.any fun (_, t) => apart s t then some (r, members)
     else none
+
+/-- **The fresh names that two steps generate, pending at `ctx`**: the names the context's nodes
+generate (`freshGenerations`: a step of `fr` generates its parameter), compared after the
+context's definitions, where two steps that generate one name are at slots of two classes of the
+context's slot equations (`slotClasses`).  Each comes as the name its patterns resolve to;
+`freshUnique` on it equates the slots of all the steps that generate it (`generatingSlots`).  It
+reads the context itself, whose nodes carry their instances. -/
+def pendingGenerated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  let gens := freshGenerations ctx
+  if gens.length < 2 then [] else
+  let defs := ctxDefs registry.theory ctx
+  let cls := slotClasses (readCtx ctx)
+  let resolved := gens.map fun (t, s) => (resolveN defs (defs.length + 1) t, classRep cls s.val)
+  ((resolved.map (·.1)).eraseDups).filter fun r =>
+    let reps := (resolved.filter (·.1 == r)).map (·.2)
+    reps.any fun a => reps.any fun b => a != b
 
 /-- The equation `a = b` is one the context has: its sides are one term once its definitions
 `defs` are substituted, or equal modulo the theory then (the open comparison). -/
@@ -3098,8 +3125,9 @@ constructor-structural carrier, where the checker compares the recorded patterns
 and that is not yet restated under `?b` (one definition at a time, so that the equation the
 split adds is one the context has).  Then the collisions through a linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`).  Then `nodeEq` on two nodes of one step, which
-closes the branch where their rules differ (`nodeEqMoves`).
-Last, edge uniqueness (`edgeUniqueMoves`). -/
+closes the branch where their rules differ (`nodeEqMoves`).  Then edge uniqueness
+(`edgeUniqueMoves`).  Last, `freshUnique` on each name that two steps generate at slots of two
+classes (`pendingGenerated`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage name their chain's
@@ -3123,6 +3151,7 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
   fresh ++ chainUniqueMoves registry ctx next
     ++ consumerCollideMoves registry ctx next substituted
     ++ nodeEqMoves registry ctx ++ edgeUniqueMoves ctx
+    ++ (pendingGenerated registry ctx).map .freshUnique
 
 /-- `splitEq a b` only restates: the context's definitions already equate `?a` and `?b`, so its
 case `?a ≠ ?b` is contradictory. -/

@@ -703,7 +703,8 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
         | none => constraintText pr c
     | .goal (.premise (.unsupplied F s)) => s!"no step supplies {pr.fact F} at #{s.val}"
     | .goal (.premise (.freshTwice n s t)) =>
-        s!"the steps at #{s.val} and #{t.val} both take the fresh name {pr.pat n}"
+        s!"the steps at #{s.val} and #{t.val} both take, or both generate, the fresh name \
+          {pr.pat n}"
     | .goal (.action (.foreignAction A s)) => s!"{pr.act A} is observed at #{s.val}, whose step \
         does not log it"
     | .goal (.action (.actionWithoutStep A s)) => s!"{pr.act A} is observed at #{s.val}, which \
