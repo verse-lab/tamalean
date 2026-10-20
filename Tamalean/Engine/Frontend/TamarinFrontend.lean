@@ -10,6 +10,7 @@ import Tamalean.Engine.Theory.DestructorConservative
 import Tamalean.Engine.Theory.GroundLayer
 import Tamalean.Engine.Proof.Sources.RegistrySources
 import Tamalean.Engine.Proof.Invariants.TheoryExposure
+import Tamalean.Engine.Tactics.RegistryRecord
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -28,7 +29,9 @@ is a destructor layer over free constructors, it registers the model's two sourc
 its criteria and over every trace (`emitSourceTables`).  Every model that meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
-a `FullAttackerDiagnostic` instance.  The model's lemmas are stated against that attacker, by
+a `FullAttackerDiagnostic` instance.  Last, it records the symbol tables of each registry and the
+facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
+once per model and not once per goal.  The model's lemmas are stated against that attacker, by
 `tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds
 registry.withDestructorConstructions φ`), and the tactics take them to the registry's attacker
 through the bridge, with these requirements.
@@ -1759,6 +1762,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   let baseOk ← emitFullAttacker "baseRegistry" tables.theory
   discard <| emitFullAttacker "registry" tables.theory (ground := true)
     (sameRulesAs := if baseOk then some "baseRegistry" else none)
+  -- The symbol tables and the leaf facts of both registries, evaluated once for the tactics.
+  emitCmd "record_registry baseRegistry"
+  emitCmd "record_registry registry"
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then
 implicit pairing's. -/
@@ -1948,6 +1954,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     | _, _ => noDerivedSources "registry" (builtinWhy tables)
   -- The requirements of the bridge to its full attacker, for the tactics.
   discard <| emitFullAttacker "registry" tables.theory
+  -- The registry's symbol tables and leaf facts, evaluated once for the tactics.
+  emitCmd "record_registry registry"
   emitCmd s!"end {nm}"
   return tables
 

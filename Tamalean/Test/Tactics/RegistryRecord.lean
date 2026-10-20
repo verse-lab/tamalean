@@ -1,0 +1,131 @@
+import Tamalean.Core
+import Tamalean.Theories.DHGroup
+import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# The record of a registry
+
+The `tamarin_theory` frontend records the symbol tables of every registry it defines and the
+facts every leaf over its criteria gets (`record_registry`, `RegistryRecord`), so that `certify`
+does not evaluate them again for each goal.  These tests check:
+
+* that the frontend records each registry it defines, and that each recorded table is the
+  registry's own table, entry by entry, as the kernel decides it;
+* that a record is found only under the name of the registry it was made for: two models get
+  different records, a registry written by hand gets none until `record_registry` records it, and
+  a registry that is no constant gets none;
+* that the recorded facts are the facts the leaf tactics compute without the record, and that a
+  file that overrides an instance they are read from does not get them;
+* that `certify` proves a lemma over a recorded registry.
+-/
+
+namespace Tamalean.Test.Tactics.RegistryRecordTest
+
+tamarin_theory_file "../Spthy/spthy/two_fresh.spthy"
+tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
+
+open Lean Meta Elab Command
+open Tamalean.Core Tamalean.Core.Refutation.Interactive
+
+/-- The record of the registry `e` in one line: the number of entries of each of its tables, and
+whether each table is, by the kernel, the list of the recorded entries; or that it has none. -/
+def describeRecord (e : Expr) : MetaM MessageData := do
+  let some r ← registryRecord? e | return m!"{e}: no record"
+  let sig := (← whnfR (← inferType e)).appArg!
+  let mut parts : Array MessageData := #[]
+  for tables in r.tables, tag in [0:r.tables.size] do
+    let some entries := tables | parts := parts.push m!"table {tag} not evaluated"; continue
+    let table := symbolTableE sig e tag
+    let ty ← instantiateMVars (← inferType table)
+    let lit ← mkListLit ty.appArg! entries.toList
+    let same := (Kernel.isDefEq (← getEnv) (← getLCtx) lit table).toOption == some true
+    parts := parts.push m!"{entries.size} entries{if same then "" else " (differ)"}"
+  return m!"{e}: {MessageData.joinSep parts.toList ", "}; {r.facts.size} facts"
+
+/--
+info: TwoFresh.registry: 3 entries, 0 entries, 1 entries, 11 entries; 7 facts
+---
+info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 23 entries; 16 facts
+---
+info: TwoFresh.registry.withDestructorConstructions: no record
+-/
+#guard_msgs in
+#eval show MetaM Unit from do
+  logInfo (← describeRecord (mkConst ``TwoFresh.registry))
+  logInfo (← describeRecord (mkConst ``DHExponent.registry))
+  logInfo (← describeRecord (← mkAppM ``GRuleRegistry.withDestructorConstructions
+    #[mkConst ``TwoFresh.registry]))
+
+/-! A registry written by hand gets a record only from `record_registry`, and the record of
+another registry is not its: this one has `TwoFresh`'s rules but the last, the protocol's one
+rule, so that its tables have one rule fewer and no action. -/
+
+/-- `TwoFresh`'s registry without its last rule. -/
+def fewerRules : GRuleRegistry TwoFresh.protocolSig where
+  rules := TwoFresh.registry.rules.dropLast
+
+/--
+info: fewerRules: no record
+-/
+#guard_msgs in
+#eval show MetaM Unit from do logInfo (← describeRecord (mkConst ``fewerRules))
+
+record_registry fewerRules
+
+/--
+info: fewerRules: 3 entries, 0 entries, 0 entries, 10 entries; 0 facts
+-/
+#guard_msgs in
+#eval show MetaM Unit from do logInfo (← describeRecord (mkConst ``fewerRules))
+
+/-! The recorded facts are those `Leaf.registryFacts` and `Leaf.theoryFacts` compute for the model's
+criteria, in the same order. -/
+
+/-- info: the recorded facts are the computed ones: true -/
+#guard_msgs in
+#eval show MetaM Unit from do
+  let reg := mkConst ``DHExponent.registry
+  let sig := (← whnfR (← inferType reg)).appArg!
+  let some r ← registryRecord? reg | throwError "no record"
+  let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
+  let (tfacts, attrs, groupAttrs) ← Tamalean.Core.Refutation.Leaf.theoryFacts sig reg
+  let facts := (← Tamalean.Core.Refutation.Leaf.registryFacts sig reg (some R)) ++ tfacts
+  let same := r.factsKey == (← factsKey reg R) && r.attrs == attrs && r.groupAttrs == groupAttrs &&
+    r.facts.size == facts.size &&
+    (r.facts.zip facts).all fun ((n, ty, _), (n', ty', _)) => n == n' && ty == ty'
+  logInfo m!"the recorded facts are the computed ones: {same}"
+
+/-! A file that overrides one of the instances the facts are read from does not get the record's
+facts: here a lemma set that states nothing replaces the theory's, and the leaves' cache starts
+empty, so that the leaves compute their facts from the instance in scope. -/
+
+section
+local instance (priority := high) noLemmaSet :
+    Tamalean.Core.Refutation.Leaf.LeafTheory DHExponent.registry where
+  fact := True
+  proof := trivial
+  attrs := []
+
+/-- info: the leaves start with the record's facts: false -/
+#guard_msgs in
+#eval show MetaM Unit from do
+  let reg := mkConst ``DHExponent.registry
+  let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
+  let cache ← leafCacheFor reg (some R)
+  logInfo m!"the leaves start with the record's facts: {(← cache.facts.get).isSome}"
+end
+
+/-- info: the leaves start with the record's facts: true -/
+#guard_msgs in
+#eval show MetaM Unit from do
+  let reg := mkConst ``DHExponent.registry
+  let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
+  let cache ← leafCacheFor reg (some R)
+  logInfo m!"the leaves start with the record's facts: {(← cache.facts.get).isSome}"
+
+/-! `certify` reads the record, and the kernel checks its proof as before. -/
+
+theorem secret : TwoFresh.Lemmas.secret := by
+  certify
+
+end Tamalean.Test.Tactics.RegistryRecordTest
