@@ -120,6 +120,7 @@ import Tamalean.Core.Proof.Sources.RegistrySourcesSound
 import Tamalean.Core.Proof.Derivations.RegistrySourcesExact
 import Tamalean.Core.Proof.Derivations.RegistrySourcesDestructorFree
 import Tamalean.Core.Proof.Derivations.RegistrySourcesPrimeFree
+import Tamalean.Core.Proof.Derivations.RegistrySourcesNamesOnly
 import Tamalean.Core.FullAttacker.RenamingInvarianceSound
 import Tamalean.Core.FullAttacker.Swap
 import Tamalean.Core.FullAttacker.Requirements
