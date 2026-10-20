@@ -243,9 +243,9 @@ attack trace (6 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
   1. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
   2. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
-  3. registerPsk: [Fr(~6)] --[Register($A, $B, ~6)]-> [Psk($A, $B, ~6)]
-  4. initA: [Fr(~4), Psk($A, $B, ~6)] --[]-> [Setup_I($A, ~4, $B, ~6)]
-  5. i1Send: [Setup_I($A, ~4, $B, ~6), Fr(~2)] --[Running($R, $I, pair(pair($A, $B), ~2)), Fresh(~2)]-> [St_I_1($A, ~4, $B, ~6, ~2), Out(senc(pair($1, ~2), ~6))]
+  3. registerPsk: [Fr(~6)] --[Register($A', $B', ~6)]-> [Psk($A', $B', ~6)]
+  4. initA: [Fr(~4), Psk($A', $B', ~6)] --[]-> [Setup_I($A', ~4, $B', ~6)]
+  5. i1Send: [Setup_I($A', ~4, $B', ~6), Fr(~2)] --[Running($R, $I, pair(pair($A', $B'), ~2)), Fresh(~2)]-> [St_I_1($A', ~4, $B', ~6, ~2), Out(senc(pair($1, ~2), ~6))]
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry.withDestructorConstructions

@@ -34,9 +34,12 @@ the case's ingredients under the new spelling, and so does the explanation
 1. *The valuation.*  The context's definitions first (`ctxDefs`, `resolveN`), with the
    equations that make the instances of one step agree (`instanceEquations`).  A variable they
    leave open goes to a new fresh name when it is fresh-sorted or unsorted, and to a new public
-   name when it is public-sorted.  The names are distinct and occur nowhere in the context or in
-   the rules.  A message variable nothing constrains is thus a name of the attacker's own, as in
-   Tamarin, which he generates with `fr` and `gen_fresh` when he needs it.
+   name when it is public-sorted.  The fresh names lie above every fresh name of the context and
+   the rules.  The public names are `A'`, `B'`, …, `AA'`, … in the order of the variables
+   (`publicName`): no quoted name of Tamarin contains a prime, so they are distinct from every
+   name a model or a lemma read from Tamarin's syntax mentions.  A message variable nothing
+   constrains is thus a name of the attacker's own, as in Tamarin, which he generates with `fr`
+   and `gen_fresh` when he needs it.
 2. *The skeleton.*  One step per class of slots that has a rule (the classes are those of the
    context's slot equations), from its instance and the valuation.
 3. *The layout.*  A linear extension of the context's orderings, in which a step, or an
@@ -549,27 +552,42 @@ def ruleArgs (lr : GLawfulProtocolRule Sig) : List Sig.GTermPattern :=
   lr.rule.premises.flatMap factArgs ++ lr.rule.actions.flatMap actionArgs
     ++ lr.rule.conclusions.flatMap factArgs
 
-/-- Candidate public names: `A`, …, `Z`, then `A1`, `A2`, …. -/
-def publicNames (n : Nat) : List String :=
-  ((List.range 26).map fun k => (Char.ofNat (65 + k)).toString)
-    ++ (List.range n).map fun k => s!"A{k + 1}"
+/-- The letter `A` moved on by `k`: `A`, …, `Z` for `k` below 26. -/
+def columnLetter (k : Nat) : Char := Char.ofNat (65 + k)
+
+/-- **The letters of the column name of `n`**, in the order of a spreadsheet's columns: `A`, …,
+`Z`, `AA`, `AB`, …, `ZZ`, `AAA`, … (bijective base 26: the letters `A` to `Z` stand for the
+digits 1 to 26).  The function recurses on `fuel`, of which `n + 1` is enough, so that the kernel
+can evaluate it. -/
+def columnLetters : Nat → Nat → List Char
+  | 0, _ => []
+  | fuel + 1, n =>
+      if n < 26 then [columnLetter n]
+      else columnLetters fuel (n / 26 - 1) ++ [columnLetter (n % 26)]
+
+/-- **The name the construction gives the `i`-th open public variable**: the column name of `i`
+followed by a prime, `A'`, …, `Z'`, `AA'`, `AB'`, ….  No quoted name of Tamarin contains a prime,
+since its lexer reads `'…'` up to the next prime or newline, and the `.spthy` reader scans the same
+way; so a name the construction gives is none that a model or a lemma read from a file mentions. -/
+def publicName (i : Nat) : String :=
+  String.ofList (columnLetters (i + 1) i ++ ['\''])
 
 /-- **The names of the variables a leaf's definitions leave open**: a public name if the context
 sorts the variable public (`publicVars`), a fresh name otherwise.  The fresh name of `?m` is
-`~(b + m)`, with `b` above every fresh name of the context and the rules; the public names are
-among `publicNames`, in the order of the variables, without those of the context and the
-rules. -/
+`~(b + m)`, with `b` above every fresh name of the context and the rules.  The `i`-th variable the
+context sorts public, in the order of `publicVars`, gets the `i`-th primed name (`publicName`):
+`A'`, `B'`, and so on.  The names are not tested against those of the context and the rules: they
+are distinct from every name without a prime, which is every name a model and a lemma read from
+Tamarin's syntax can mention. -/
 def openNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let pats := ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs
   let base := pats.foldl (fun b p => max b p.freshCeil) 0
-  let used := pats.flatMap patConsts
   let pub := publicVars defs n ctx
-  let names := (publicNames pub.length).filter (!used.contains ·)
   fun m =>
     match pub.idxOf? m.val with
-    | some i => .const (names.getD i s!"P{m.val}")
+    | some i => .const (publicName i)
     | none => .fresh (base + m.val)
 
 /-- **The valuation of a leaf**: a metavariable goes to what the context's definitions resolve

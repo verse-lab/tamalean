@@ -2273,7 +2273,9 @@ Limitations:
   `SolvedForm.admission`). Otherwise
   the instance of each step is its node's, and the source case that solved
   each attacker fact is recovered from the leaf's path; a variable the leaf
-  leaves open becomes a fresh name of the attacker's own, or a public name; two
+  leaves open becomes a fresh name of the attacker's own, or a public name
+  `A'`, `B'`, …, `AA'`, … (a prime, which no quoted name of Tamarin contains,
+  so the name is none the model or the lemma mentions); two
   instances of one rule at steps the leaf identifies are taken for one
   instance, parameter by parameter (`instanceEquations`, which the search's
   `nodeEq` has made the leaf's own wherever it took it); and the

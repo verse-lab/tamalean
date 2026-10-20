@@ -1,6 +1,7 @@
 /* A universal and the construction's public names: the action of `Pub` mentions `A` to `Z` and
-   `A1`, every name the construction tries for one public variable, and `P0`, the name it falls
-   back to; the negation's universal is guarded by `Got('P0')`. */
+   `A1`, every name the construction tried for one public variable before its names had a prime,
+   and `P0`, the name it fell back to; the negation's universal is guarded by `Got('P0')`.  It now
+   gives the variable the name `A'`. */
 theory SolvedUniversalNames
 begin
 
