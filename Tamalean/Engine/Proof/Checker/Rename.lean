@@ -42,10 +42,12 @@ def Constraint.rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId �
   | .edge s k t l => .edge (ρ s) k (ρ t) l
   | .chain s k t l => .chain (ρ s) k (ρ t) l
   | .irreducible p => .irreducible (p.subst σ)
+  | .irreducibleAC p => .irreducibleAC (p.subst σ)
 
 /-- **The renaming means what it says** for the constraint: no binder of a formula captures a
 variable of what is substituted under it (`NNFFormula.captureFree`), and the substitute of every
-metavariable of a normal-form condition has a normal-form instance under normal forms.  It has one
+metavariable of a normal-form condition (`irreducible`, or `irreducibleAC` up to the arrangement
+of AC factors) has a normal-form instance under normal forms.  It has one
 when its shape says so (`evalNormal`: a metavariable has), or when the metavariable is one of
 `known`, whose substitutes the caller knows to have one: at a use of a source table's entry, the
 metavariables under the goal's own normal-form conditions, which the using context has, so that
@@ -53,7 +55,8 @@ each substitute is a subterm of a normal form (`GTheory.subtermNormal`). -/
 def Constraint.renameSafe (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId) (known : List TermMetaId) : Constraint Sig → Bool
   | .formula φ => φ.captureFree σ ρ
-  | .irreducible p => p.metas.all fun m => known.contains m || evalNormal T (σ m)
+  | .irreducible p | .irreducibleAC p =>
+      p.metas.all fun m => known.contains m || evalNormal T (σ m)
   | _ => true
 
 /-- **The metavariables of a leaf at a use**: one of the goal's (below `a`, its ceiling) is the

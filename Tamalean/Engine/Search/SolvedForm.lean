@@ -545,7 +545,7 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .ruleAt _ _ => []
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ => []
-  | .irreducible p => [p]
+  | .irreducible p | .irreducibleAC p => [p]
 
 /-- The term patterns of a rule. -/
 def ruleArgs (lr : GLawfulProtocolRule Sig) : List Sig.GTermPattern :=
@@ -652,7 +652,7 @@ def constraintSlots : Constraint Sig → List Nat
   | .termCondition _ => []
   | .node s _ => [s.val]
   | .edge s _ t _ | .chain s _ t _ => [s.val, t.val]
-  | .irreducible _ => []
+  | .irreducible _ | .irreducibleAC _ => []
 
 /-- The pattern of a rule's parameter `m` at the instance `n`. -/
 def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=

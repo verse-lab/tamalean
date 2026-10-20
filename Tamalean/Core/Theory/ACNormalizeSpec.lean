@@ -219,6 +219,21 @@ theorem topShape_acNorm (A : ACSpec TSig) (t : GTerm TSig) :
       rw [acNorm_func, topShape_acTop, List.length_map]
       rfl
 
+/-- **The AC normalizer keeps the root symbol of an application**: an application of `f` has an
+application of `f` for its canonical arrangement (`topShape_acNorm`).  At a declared symbol the
+flattened bag has at least two factors, so the rebuilt comb is an application of `f` again.  The
+head law of every AC canonicalization (`ACCanonical.head`). -/
+theorem acNorm_head (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm TSig)) :
+    ∃ bs, acNorm A (.func f args) = .func f bs := by
+  have h := topShape_acNorm A (.func f args)
+  cases hc : acNorm A (.func f args) with
+  | fresh n => rw [hc] at h; simp [Spine.topShape] at h
+  | const s => rw [hc] at h; simp [Spine.topShape] at h
+  | func g bs =>
+      rw [hc] at h
+      simp only [Spine.topShape, Option.some.injEq, Prod.mk.injEq] at h
+      exact ⟨bs, by rw [h.1]⟩
+
 /-- **No constructor application normalizes to an atom.**  This is
 `GTheory.normFunc_not_fresh` for every AC theory. -/
 theorem acTop_not_fresh (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm TSig)) :

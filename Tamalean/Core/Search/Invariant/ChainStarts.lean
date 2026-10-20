@@ -89,12 +89,16 @@ def Constraint.isChain : Constraint Sig → Bool
 @[simp] theorem Constraint.isChain_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isChain = false := rfl
 
+@[simp] theorem Constraint.isChain_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isChain = false := rfl
+
 /-- Substituting a definition makes no other constraint a chain. -/
 theorem Constraint.substitute_eq_chain {T : GTheory Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat} {u : TimeMetaId}
     {l : Nat} (h : c.substitute T x t = .chain s k u l) : c = .chain s k u l := by
   cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
   · exact h ▸ rfl
+  · split at h <;> cases h
   · split at h <;> cases h
 
 /-- Rewriting a term makes no other constraint a chain. -/

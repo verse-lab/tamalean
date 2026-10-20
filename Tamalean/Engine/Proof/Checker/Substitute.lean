@@ -31,7 +31,9 @@ as it did.  Three kinds of constraint are, or may be, left as they are:
   instance of `p` under the normal forms of the valuation's values.  `?x` is replaced in it only
   when the instance of `t` under normal forms is a normal form (`evalNormal`): then that instance
   is the normal form of `?x`'s value, and the two patterns have one instance.  Modulo
-  Diffie–Hellman, `irreducible (exp(?x, ?y))` next to `?x = exp('g', ?z)` is left as it is;
+  Diffie–Hellman, `irreducible (exp(?x, ?y))` next to `?x = exp('g', ?z)` is left as it is.  The
+  condition up to the arrangement of AC factors (`irreducibleAC p`) reads the same instance, and
+  is treated alike;
 * **a formula in which the replacement would be captured**: `?x` free below a binder of a
   variable of `t` (`NNFFormula.captureFree`).  It is left as it is, and not a reason to reject
   the reduction: a context's formulas bind variables of their own, and one clash should not keep
@@ -87,6 +89,8 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .chain s k u l => .chain s k u l
   | .irreducible p =>
       if evalNormal T t then .irreducible (p.subst (substAt x t)) else .irreducible p
+  | .irreducibleAC p =>
+      if evalNormal T t then .irreducibleAC (p.subst (substAt x t)) else .irreducibleAC p
 
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by

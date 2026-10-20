@@ -58,6 +58,8 @@ def ofRTheoryFresh (R : RTheory Sig.toGTermSignature)
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
   subtermNormal := R.subtermNormal
+  acCanon := AC.acNorm R.ac
+  acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
 
 section AgreesWithOfRTheory
 

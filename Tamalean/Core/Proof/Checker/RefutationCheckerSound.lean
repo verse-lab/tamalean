@@ -134,7 +134,7 @@ theorem copyWith_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_metaSubst1 registry.theory hab F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp [copyWith] at h
 
 /-- Replacing metavariables by terms of the same value modulo the theory does not change
@@ -188,7 +188,7 @@ theorem copyAssigned_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
       simp only [Constraint.holds] at hc ⊢
       rw [evalT_subst_congr registry.theory hσ F]; exact hc
   | factInState _ _ | formula _ | termCondition _ | ruleAt _ _ | conclusionAt _ _
-      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ =>
+      | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
       simp [copyAssigned] at h
 
 end Tamalean.Core.Refutation.Checker
@@ -766,7 +766,7 @@ private theorem consumedSlot?_mem {F : GFactPattern Sig} {ctx : Ctx Sig}
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
   | ruleAt _ _ | conclusionAt _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq
 
 /-- **Realisation of a rule body.**  With the step at `iv slot` firing, under a valuation `tv`
 that gives the instance (a pattern of the rule, with each parameter replaced as the bindings say
@@ -2262,7 +2262,7 @@ theorem freshUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
         · simp only [hn] at hc0eq; exact absurd hc0eq (by simp)
       | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
       | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
-      | irreducible _ => simp at hc0eq
+      | irreducible _ | irreducibleAC _ => simp at hc0eq
     -- the pruned pair list is nonempty, and every pair's slots consume `Fr nPat`
     by_cases hne : ((slotPairs (ctx.expand.filterMap fun c => match c with
         | .frPremise n' slot => if sameNonce registry ctx nPat n' then some slot else none
@@ -2306,7 +2306,7 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
   cases c0 with
   | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
   | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
-  | irreducible _ => simp at hc0eq
+  | irreducible _ | irreducibleAC _ => simp at hc0eq
   | formula phi =>
     cases phi with
     | atom pol a =>

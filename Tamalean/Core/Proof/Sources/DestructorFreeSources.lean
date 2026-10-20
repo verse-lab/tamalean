@@ -430,7 +430,7 @@ theorem Constraint.constructorOnly_substitute (T : GTheory Sig) {x : TermMetaId}
   | node s n => exact Node.constructorOnly_subst hc hθ
   | edge => exact hc
   | chain => exact hc
-  | irreducible p =>
+  | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute]
       split
       · exact GTermPattern.constructorOnly_subst hθ p hc
@@ -478,7 +478,7 @@ theorem Constraint.constructorOnly_replaceP {p q : Sig.GTermPattern}
   | node s n => exact Node.constructorOnly_replaceP hc h
   | edge => exact hc
   | chain => exact hc
-  | irreducible p₀ => exact hc
+  | irreducible p₀ | irreducibleAC p₀ => exact hc
 
 theorem Constraint.constructorOnly_rename {σ : TermMetaId → Sig.GTermPattern}
     (hσ : SubstNoDestructor σ) (ρ : TimeMetaId → TimeMetaId) :
@@ -498,7 +498,7 @@ theorem Constraint.constructorOnly_rename {σ : TermMetaId → Sig.GTermPattern}
         GTermPattern.constructorOnly_subst hσ _ (Node.σ_constructorOnly hc m)
   | edge => exact hc
   | chain => exact hc
-  | irreducible p => exact GTermPattern.constructorOnly_subst hσ p hc
+  | irreducible p | irreducibleAC p => exact GTermPattern.constructorOnly_subst hσ p hc
 
 end Tamalean.Core.Refutation.Checker
 

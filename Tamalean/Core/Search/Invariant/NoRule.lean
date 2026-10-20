@@ -79,12 +79,16 @@ variable {Sig : GProtocolSignature}
 @[simp] theorem Constraint.isRuleAt_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isRuleAt = false := rfl
 
+@[simp] theorem Constraint.isRuleAt_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isRuleAt = false := rfl
+
 /-- Substituting a definition keeps a step's rule, and makes no other constraint one. -/
 theorem Constraint.substitute_eq_ruleAt {T : GTheory Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {c : Constraint Sig} {R : GLawfulProtocolRule Sig} {s : TimeMetaId}
     (h : c.substitute T x t = .ruleAt R s) : c = .ruleAt R s := by
   cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
   · exact h ▸ rfl
+  · split at h <;> cases h
   · split at h <;> cases h
 
 /-- Rewriting a term keeps a step's rule, and makes no other constraint one. -/

@@ -177,7 +177,8 @@ theorem hasEntry_slotClasses {L : Ctx Sig} {x : Nat} (h : HasEntry (slotClasses 
           | .formula (.allT _ _), h₁ | .formula (.exT _ _), h₁ => exact .inl h₁
           | .frPremise _ _, h₁ | .factInState _ _, h₁ | .premiseAt _ _, h₁
           | .termCondition _, h₁ | .ruleAt _ _, h₁ | .conclusionAt _ _, h₁ | .node _ _, h₁
-          | .edge _ _ _ _, h₁ | .chain _ _ _ _, h₁ | .irreducible _, h₁ => exact .inl h₁
+          | .edge _ _ _ _, h₁ | .chain _ _ _ _, h₁ | .irreducible _, h₁
+          | .irreducibleAC _, h₁ => exact .inl h₁
         · exact .inr ⟨a, b, List.mem_cons_of_mem _ hab, hx⟩
   rcases key L [] h with ⟨_, h, -⟩ | h
   · cases h

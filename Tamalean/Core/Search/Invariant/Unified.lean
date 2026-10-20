@@ -97,6 +97,9 @@ def Constraint.isEdge : Constraint Sig → Bool
 @[simp] theorem Constraint.isEdge_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).isEdge = false := rfl
 
+@[simp] theorem Constraint.isEdge_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isEdge = false := rfl
+
 @[simp] theorem Constraint.isEdge_node (s : TimeMetaId) (n : Node Sig) :
     (Constraint.node s n).isEdge = false := rfl
 
@@ -985,6 +988,7 @@ theorem substitute_eq_edge {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPatt
   cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
   · exact h ▸ rfl
   · split at h <;> cases h
+  · split at h <;> cases h
 
 theorem substitute_eq_node {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {c : Constraint Sig} {s : TimeMetaId} {n' : Node Sig}
@@ -993,6 +997,7 @@ theorem substitute_eq_node {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPatt
   cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.node.injEq] at h
   · obtain ⟨rfl, rfl⟩ := h
     exact ⟨_, rfl, rfl⟩
+  · split at h <;> cases h
   · split at h <;> cases h
 
 /-- A solution of the equations that solves the defining equation does not see the

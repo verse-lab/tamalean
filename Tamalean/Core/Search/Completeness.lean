@@ -298,7 +298,7 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | irreducible _ =>
+    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -1153,7 +1153,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
   | conclusionAt F t =>
       exact h.holdsB_conclusionAt hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
   | node t n => exact h.holdsB_node hc (hp rfl t (by simp [Constraint.timeMetas])) htv _
-  | edge | chain | irreducible => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
+  | edge | chain | irreducible | irreducibleAC => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
 
 /-- **A fact a solved leaf places in the state at a class without a node is in the state of the
 built trace at its time point**: a time point places such a class only where the state has its
@@ -2139,7 +2139,8 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     | chain s k t i =>
         exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)
           (cons.chainsWaiting l w rz hB) hc
-    | irreducible p => exact absurd hc (hinv.noNormalForm hv p)
+    | irreducible p => exact absurd hc (hinv.noNormalForm hv p).1
+    | irreducibleAC p => exact absurd hc (hinv.noNormalForm hv p).2
     | ruleAt R t => exact absurd hc (hinv.noRule.not_mem R t)
     | factInState F s =>
         by_cases hstep : ∃ t n, Constraint.node t n ∈ l.ctx ∧
@@ -2383,7 +2384,20 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
         · cases hcv
         · cases hcv
           rcases Ctx.mem_expand hc with hc | ⟨s, n, -, hc⟩ | ⟨s, k, t, l, -, he⟩
-          · exact h _ hc
+          · exact (h _).1 hc
+          · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap,
+              List.mem_map, reduceCtorEq, false_or] at hc
+            rcases hc with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+            · cases F <;> simp [Node.recordPremise] at hF
+            · cases hF
+          · cases he
+    | irreducibleAC q =>
+        simp only at hcv
+        split at hcv
+        · cases hcv
+        · cases hcv
+          rcases Ctx.mem_expand hc with hc | ⟨s, n, -, hc⟩ | ⟨s, k, t, l, -, he⟩
+          · exact (h _).2 hc
           · simp only [Node.record, List.mem_cons, List.mem_append, List.mem_flatMap,
               List.mem_map, reduceCtorEq, false_or] at hc
             rcases hc with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
@@ -3218,7 +3232,7 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
           · rename_i hs
             cases hdv
             exact ⟨hd, by simpa using hs⟩
-      | irreducible q =>
+      | irreducible q | irreducibleAC q =>
           simp only at hdv
           split at hdv <;> cases hdv
       | _ => cases hdv
@@ -3486,7 +3500,7 @@ theorem equation_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDat
   | termCondition cond =>
       simp only at hdv
       split at hdv <;> cases hdv
-  | irreducible q =>
+  | irreducible q | irreducibleAC q =>
       simp only at hdv
       split at hdv <;> cases hdv
   | _ => cases hdv

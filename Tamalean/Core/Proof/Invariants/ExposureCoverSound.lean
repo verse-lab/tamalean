@@ -376,7 +376,7 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
       · simp at hcR
   | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _
   | conclusionAt _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hcR
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hcR
 
 private theorem evalT_KU (T : GTheory Sig) (k : Sig.GTermPattern) (tv : Sig.TermValuation) :
     (GFactPattern.KU k).evalT T tv = GFact.KU (T.normTerm (k.eval tv)) := by

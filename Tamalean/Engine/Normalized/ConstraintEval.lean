@@ -173,6 +173,9 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
   | .irreducible p =>
       decide (registry.theory.normTerm (p.eval fun x => registry.theory.normTerm (tv x)) =
         p.eval fun x => registry.theory.normTerm (tv x))
+  | .irreducibleAC p =>
+      decide (registry.theory.normTerm (p.eval fun x => registry.theory.normTerm (tv x)) =
+        registry.theory.acCanon (p.eval fun x => registry.theory.normTerm (tv x)))
 
 end Tamalean.Core.Refutation.Checker
 

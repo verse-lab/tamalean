@@ -688,6 +688,8 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
       return mkAppN (mkConst ``Constraint.chain) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .irreducible p => do
       return mkAppN (mkConst ``Constraint.irreducible) #[sc.sig, ← patE sc p]
+  | .irreducibleAC p => do
+      return mkAppN (mkConst ``Constraint.irreducibleAC) #[sc.sig, ← patE sc p]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/

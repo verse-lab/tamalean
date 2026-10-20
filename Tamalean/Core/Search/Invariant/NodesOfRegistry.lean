@@ -120,6 +120,9 @@ theorem nodeRuleIn_of_isNode {c : Constraint Sig} (h : c.isNode = false) :
 @[simp] theorem nodeRuleIn_irreducible (p : Sig.GTermPattern) :
     NodeRuleIn registry (Constraint.irreducible p) := trivial
 
+@[simp] theorem nodeRuleIn_irreducibleAC (p : Sig.GTermPattern) :
+    NodeRuleIn registry (Constraint.irreducibleAC p) := trivial
+
 /-- Substituting a definition keeps a node's rule. -/
 theorem nodeRuleIn_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     {c : Constraint Sig} (h : NodeRuleIn registry c) :

@@ -330,6 +330,14 @@ def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig
         let nv : Sig.TermValuation := fun m =>
           registry.theory.normTerm ((v.res (.metaVar m)).encodeMetas off)
         if registry.theory.normTerm (p.eval nv) == p.eval nv then none else some (.reducible p)
+    -- the condition up to the arrangement of AC factors, on the same instance: its normal form
+    -- is its canonical arrangement
+    | .irreducibleAC p =>
+        let off := (p.metas.map fun m => (v.res (.metaVar m)).freshCeil).foldl max p.freshCeil
+        let nv : Sig.TermValuation := fun m =>
+          registry.theory.normTerm ((v.res (.metaVar m)).encodeMetas off)
+        if registry.theory.normTerm (p.eval nv) == registry.theory.acCanon (p.eval nv) then none
+        else some (.reducible p)
     | _ => none).map .equations
 
 /-! ## The goals

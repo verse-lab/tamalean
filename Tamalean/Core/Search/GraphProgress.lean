@@ -268,7 +268,7 @@ theorem isNode_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ re
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | irreducible _ =>
+    | conclusionAt _ _ | irreducible _ | irreducibleAC _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -877,6 +877,8 @@ theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       exact .inr ⟨(a, b), hneq, openEq_of_equated heq⟩
     · cases hcf
   · split at hcf <;> cases hcf
+  · dsimp only at hcf
+    split at hcf <;> cases hcf
   · dsimp only at hcf
     split at hcf <;> cases hcf
   · cases hcf

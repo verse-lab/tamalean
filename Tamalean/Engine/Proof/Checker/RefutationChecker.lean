@@ -1041,6 +1041,6 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
   | premiseAt _ _ => simp at hc0eq
   | termCondition _ => simp at hc0eq
   | ruleAt _ _ | conclusionAt _ _ | node _ _
-  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ => simp at hc0eq
+  | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => simp at hc0eq
 
 end Tamalean.Core.Refutation.Checker

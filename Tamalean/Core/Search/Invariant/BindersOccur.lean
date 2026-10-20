@@ -280,6 +280,9 @@ section
 @[simp] theorem Constraint.bindersOK_irreducible (p : Sig.GTermPattern) :
     (Constraint.irreducible p).bindersOK = true := rfl
 
+@[simp] theorem Constraint.bindersOK_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).bindersOK = true := rfl
+
 end
 
 @[simp] theorem bindersIn_nil : BindersIn ([] : Ctx Sig) := nofun
@@ -849,6 +852,7 @@ theorem substitute_binders {x : TermMetaId} {t : Sig.GTermPattern} (hctx : Binde
             exact this
           · exact this
     | irreducible p => simp only [Constraint.substitute]; split <;> rfl
+    | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
     | _ => rfl
   unfold checkSubstituteReduction at h
   repeat' split at h
