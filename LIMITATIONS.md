@@ -3288,7 +3288,11 @@ destructor-free (`reachable_destructorFree`, `trace_destructorFree`,
 an equational builtin or ground equations), every such term is also proved
 well-formed (`reachable_wellFormed_of_structural`, `trace_wellFormed_of_structural`,
 `WellFormed.lean`): normalized, the value of a step's metavariable is a subterm of a
-term of one of its premises, or an atom. For any other registry arity
+term of one of its premises, or an atom. A carrier with the construction laws, which a
+layer of ground equations over such a normalizer has, gives both for every term of
+every reachable state (`reachable_constructible`, `Constructible.lean`), for a
+registry whose rules bind every variable of a conclusion at a premise position below
+symbols at which the normalizer is argument-wise. For any other registry arity
 well-formedness of trace terms is not enforced, so comments claiming that every
 term in every trace is well-formed are stronger than the semantics there. This
 needs either:
@@ -3412,7 +3416,7 @@ which default sources the frontend registers for them (§3):
 | Model | normal construction | normal deduction | pairing | eager splitting | fresh names | merges | deconstruction before construction | union elements | default sources |
 |---|---|---|---|---|---|---|---|---|---|
 | no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
-| ground equations, no equational builtin | – | – | ✓ | ✓ | – | ✓ | – | – | derived, for the model without its ground equations |
+| ground equations, no equational builtin | – | – | ✓ | ✓ | ✓, unless a rule takes a variable from below a ground equation's head alone | ✓ | ✓ | – | derived, for the model without its ground equations |
 | multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
 | Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | – | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
 
@@ -3678,8 +3682,8 @@ symbol changes no step at a theory symbol, since the theory admits no deconstruc
 construction, normal deduction, pairing, the merges and the commutative criterion
 (`Builtin.deductionCriteria`, `Builtin.nonRedundant_iff_deduction`), and the checker's
 evidence for them is eager splitting and the merges (`Builtin.deductionEvidence`). Fresh
-names need a structural normalizer and are not among them; deconstruction before
-construction comes on top of them (below).
+names are not among them, since `d_exp` concludes no subterm of its `KD` premise;
+deconstruction before construction comes on top of them (below).
 
 It has four forbidden patterns, each proved from the criterion and generic in a theory's
 tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellman's are in
@@ -3794,8 +3798,9 @@ a union. It does not forbid the `coerce` of a union whose elements are known;
 Tamarin has no such condition, and with it a known union of three sent elements
 would need a known union of two, which Tamarin's trace above does not have.
 The criterion sits on top of pairing and the merges, which is what a multiset
-model has (fresh names and deconstruction before construction need a structural
-normalizer). The construction rule at the union reads the `KU` of two terms whose
+model has: the requirements of fresh names and of deconstruction before construction
+read the union's deconstruction `d_union`, whose premise is a union, at which the
+normalizer is not argument-wise. The construction rule at the union reads the `KU` of two terms whose
 elements are the union's, each logged before with its own elements before it, so
 only a `coerce` of a union can log it before its elements
 (`elementsFirst_of_coerce`). The redundancy elimination (`unionEliminate`)
@@ -3829,16 +3834,31 @@ construction of `t` (`pub` for its constants, `ku_f` for its applications), and
 removes every other step that reads or concludes such a `KD`: the reception of such
 a message, an equality check on one, and every destruction with such a `KD`
 premise, whose conclusion has no fresh name either. It rests on every reachable
-term being destructor-free and well-formed (§7.1), so that it can be built. The
-frontend decides its requirements once per model, in the kernel
-(`FreshNames.okB`: a structural normalizer, variable origination, `pub` and every
-construction rule, and rules whose `KD` conclusion is carried by each of their `KD`
-premises), and declares the package for exactly the models that pass: those
-without an equational builtin or ground equations. Under Diffie-Hellman or xor a
+term being destructor-free and well-formed (§7.1), so that it can be built, and on
+normalization inventing no fresh name in a destructor-free term. A structural
+normalizer has both laws, and so has a layer of ground equations
+(`verify(sign(m, k), m, pk(k)) = true`) over the model's destructor equations: a
+ground equation's head normalizes to itself or to its right-hand side, a public
+constant or a nullary constructor (`GTheory.ConstructionLaws`,
+`RTheory.withGround_constructionLaws`, `Tamalean/Core/Normalized/Constructible.lean`).
+The frontend proves these laws for the model's carrier, decides the rest of the
+requirements once per model in the kernel (`FreshNames.okB`: variable origination,
+with every variable of a conclusion bound at a premise position below symbols at
+which the normalizer is argument-wise; `pub` and every construction rule; and rules
+whose `KD` conclusion each of their `KD` premises keeps below such symbols), and
+declares the package for exactly the models that pass: those without an equational
+builtin, with or without ground equations. The positions are Tamarin's own
+well-formedness condition on reducible function symbols in a rule's premises
+(`multRestrictedReport'` replaces every premise subterm with a reducible head by a
+variable and asks that the variables of the conclusions stay bound), and the check
+is needed: the rule `[In(verify(s, m, p))] --> [Out(m)]` receives `true` with `m` the
+stuck destructor application `fst('c')`, which no construction rule builds. A valid trace
+then coerces `fst('c')` and sends it, and no trace that meets the criterion logs
+`K(fst('c'))` (`Tamalean/Test/Redundancy/GroundCriteria.lean`), so the criterion would drop
+a trace that no elimination replaces. Under Diffie-Hellman or xor a
 theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message with a fresh
-name from a `KD` without one, and a ground equation (`verify(sign(m, k), m, pk(k)) =
-true`) makes the normalizer non-structural; the versions of the package for them
-are still to come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
+name from a `KD` without one; the versions of the package for them are still to
+come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, or records it as the conclusion of a step (as a step of a chain of
 deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
 name: a ground `t` without one, or a `t` that, after the context's definitions, has
@@ -3886,14 +3906,19 @@ conclusion is known. The second pass turns a construction of a `KU(t)` after a
 `KD(t)` into `coerce t`. Both keep the conclusions and labels of the steps they keep,
 in order, and the steps they drop log nothing, so they keep the earlier criteria (the
 new `coerce`s are of terms that are not pairs) and every label of the trace. The
-frontend decides its
-requirements once per model, in the kernel (`DeconstructionFirst.okB`: a structural
-normalizer, fresh names from `fr` alone, the merges' requirements, `coerce`, only the
-attacker's `coerce`, `pub`, `gen_fresh` and construction rules concluding `KU`, rules
-concluding `KD` that log nothing, and every rule reading `KD` the equality check,
-`coerce`, or a destruction whose walk down its equation is closed under the
-registry's rules, `walkClosed`), and declares the package for exactly the models that
-pass: those without an equational builtin or ground equations. A theory-deconstruction
+rebasing rests on one law of the normalizer: no construction concludes an application
+of another symbol at which normalization is argument-wise (`GTheory.KeepsArgwiseRoots`).
+A structural normalizer has it, and a layer of ground equations keeps it
+(`RTheory.withGround_keepsArgwiseRoots`: `verify(…)` normalizes to itself or to
+`true`). The frontend proves the law for the model's carrier, decides the rest of the
+requirements once per model in the kernel (`DeconstructionFirst.okB`: fresh names from
+`fr` alone, the merges' requirements, `coerce`, only the attacker's `coerce`, `pub`,
+`gen_fresh` and construction rules concluding `KU`, rules concluding `KD` that log
+nothing, and every rule reading `KD` the equality check, `coerce`, or a destruction
+whose walk down its equation is closed under the registry's rules, `walkClosed`, and
+goes through argument-wise symbols only, `walkArgwise`), and declares the package for
+exactly the models that pass: those without an equational builtin, with or without
+ground equations. A theory-deconstruction
 rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion: a model
 with normal deduction has the package with another first pass (below), and xor's version
 is still to come, as is Tamarin's chain condition N6′ (`hasForbiddenChain`) as a
