@@ -28,7 +28,7 @@ more than the proof of that needs.  What is checked here:
   it alone and a run on which the rule concludes a product with a factor nobody knows.  A
   variable that the premises have only in an exponent (`Exponents`), only as a factor of a
   product (`Splits`), or only below a destructor or the head of a ground equation (`Projects`,
-  `Verifies`); a product of terms the attacker does not know (`Names`, and as one concrete term
+  `Verifies`); a product of terms the attacker does not know (`Names`, and of public names
   `Concretes`), or knows only as the parts of a term (`Pairs`), or has as `In` premises in a
   registry where a rule other than the attacker's sends (`Sends`);
 * the accessible positions of a term, and the proofs' axioms.
@@ -534,7 +534,7 @@ example : ((registry.replay generated).map fun s =>
 
 end Names
 
-/-! ### A concrete term has no product outside an exponent -/
+/-! ### A product of public names nobody knows -/
 
 tamarin_theory Concretes
 builtins: diffie-hellman
@@ -548,8 +548,9 @@ private abbrev Term := S.GTerm
 
 private def cd : Term := .func .mult [.const "c", .const "d"]
 
-/-- `[] --> [Out('c'*'d')]`, with the product as one concrete term: the frontend writes a product
-as an application, so the rule is added as a rule of the attacker's role. -/
+/-- `[] --> [Out('c'*'d')]`, a product of two public names that no premise gives, written as the
+frontend writes it (`GTerm.toPattern`); the rule is added by hand, as a rule of the attacker's
+role. -/
 private def constants : GLawfulProtocolRule S where
   rule :=
     { name := "Constants"
