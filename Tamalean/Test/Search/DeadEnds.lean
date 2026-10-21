@@ -35,9 +35,9 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   search leaves open passes the solved check.  In the one reported, an initiator sends its nonce
   under the key, the responder takes it, and the attacker has the key revealed and decrypts the
   nonce.  The key is registered for the responder, for the initiator and for the reveal, and the
-  search identifies each `registerPsk` step with the first when it appears (steps 12 and 13 of
-  the path, and 19 and 20), and with them the `fr` steps that generate the key (steps 14 and
-  21): the leaf has one of each.  The report is that of `certify_all_traces`, which builds no
+  search identifies each `registerPsk` step with the first when it appears, and in the same step
+  the `fr` steps that generate the key (steps 11 and 12 of the path, and 17 and 18): the leaf
+  has one of each.  The report is that of `certify_all_traces`, which builds no
   trace and says so, and whose search runs without redundancy criteria, which the report says
   too; `certify` builds the attack from its leaf and prints it (`AttackExtraction`);
 * **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
@@ -306,7 +306,7 @@ example : XorPairGap.secret_s := by
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (20 steps):
+path from the goal (18 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
   2. `origin K` — the step that emitted K(~?2) → isend at #2
   3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
@@ -317,16 +317,14 @@ path from the goal (20 steps):
   8. `chase Out` — case-split the sources of Out(senc(pair($1, ~?2), ~?6)) → case 2 of 2: i1Send at #15
   9. `chase Setup_I` — case-split the sources of Setup_I($?1, ~?8, $?0, ~?6) → initA at #19
   10. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #21
-  11. `collide 6` — the two consumers of Fr(~?6) coincide → #11 = #21
+  11. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
   12. #11 and #21 are one step: its nodes have one rule, and equal parameters
-  13. the edges #22.0 → #21.0 and #12.0 → #11.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #12 = #22
-  14. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
-  15. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
-  16. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
-  17. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
-  18. `collide 6` — the two consumers of Fr(~?6) coincide
-  19. #21 and #31 are one step: its nodes have one rule, and equal parameters
-  20. the edges #32.0 → #31.0 and #22.0 → #21.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #22 = #32
+  13. `chase KU 2` — case-split the sources of KU(~?2) → case 2 of 2: Out(senc(pair($1, ~?2), ~?6)) at #23, KU(~?6) at #24
+  14. `chase KU 1` — case-split the sources of KU(~?6) → Out(~?6) at #28
+  15. `chase Out 1` — case-split the sources of Out(~?6) → revealPsk at #30
+  16. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #31
+  17. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  18. #21 and #31 are one step: its nodes have one rule, and equal parameters
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #3  KU(~?2)
@@ -432,7 +430,7 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
   outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (11 steps):
+path from the goal (10 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
   2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
   3. `chase Out` — case-split the sources of Out(senc(pair($1, ~?0), ~?4)) → case 2 of 2: i1Send at #8
@@ -441,9 +439,8 @@ path from the goal (11 steps):
   6. `chase KU 1` — case-split the sources of KU(~?4) → Out(~?4) at #16
   7. `chase Out 1` — case-split the sources of Out(~?4) → revealPsk at #18
   8. `chase Psk 1` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #19
-  9. `collide 4` — the two consumers of Fr(~?4) coincide → #14 = #19
+  9. `collide 4` — the steps that take Fr(~?4) coincide, and so do those that generate it
   10. #14 and #19 are one step: its nodes have one rule, and equal parameters
-  11. the edges #20.0 → #19.0 and #15.0 → #14.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #15 = #20
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  KU(pair($1, ~?0))
@@ -747,7 +744,7 @@ info: refute: 37 leaf goal(s) remain open — finish with `realize`/`rstep`, or 
   31. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#17, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
   32. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: the chain (#10, 0) ~~> (#9, 0) ends there, or takes a deconstruction step
   33. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(~?0) logged at #3 and #9: one step, #3 = #9
-  34. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the two consumers of Fr(~?0) coincide
+  34. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: `collide 0` — the steps that take Fr(~?0) coincide, and so do those that generate it
   35. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(xor(?4, ?5)) logged at #3 and #9: one step, #3 = #9
   36. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(zero()) logged at #3 and #9: one step, #3 = #9
   37. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: KU(pair(?4, ?5)) logged at #3 and #9: one step, #3 = #9

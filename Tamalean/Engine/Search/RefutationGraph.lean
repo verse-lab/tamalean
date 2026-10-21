@@ -374,7 +374,7 @@ def stepText (pr : Printer Sig) (ctx : Ctx Sig) : Reduction Sig → String × St
       (match n with
         | .metaVar id => s!"collide {id.val}"
         | _ => "",
-       s!"the two consumers of Fr({pr.pat n}) coincide")
+       s!"the steps that take Fr({pr.pat n}) coincide, and so do those that generate it")
   | .openExistsAction phi => ("", s!"open the witness of {pr.formula phi}")
   | .decomposeFormula phi => ("", s!"decompose {pr.formula phi}")
   | .rewriteObserved A src dst =>

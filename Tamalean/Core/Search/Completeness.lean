@@ -3417,6 +3417,120 @@ theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   intro hcls
   exact hne.2 (congrArg (·.1) (List.inj_on_of_nodup_map View.distinctSteps_classes he₁ he₂ hcls))
 
+/-- **Two steps of the check that take one fresh name are nodes that take it, and two that
+generate it are nodes that generate it**, at a leaf whose certificate has no instance of its own:
+the check reads its steps off the leaf's nodes (`withNodes_node`), and the names their `Fr`
+premises take, or that a step of `fr` concludes, after the leaf's definitions, which are its
+expansion's (`ctxDefs_expand`). -/
+theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
+    {n : Sig.GTermPattern} {s t : TimeMetaId} (hcert : cert.nodes = [])
+    (h : firstFailure registry D lemmas ctx cert next =
+      some (.goal (.premise (.freshTwice n s t)))) :
+    (TakesAt registry ctx n s ∧ TakesAt registry ctx n t) ∨
+      (GeneratesAt registry ctx n s ∧ GeneratesAt registry ctx n t) := by
+  have h : supplyFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) ctx = some (.goal (.premise (.freshTwice n s t))) := by
+    rcases firstFailure_cases h with h | h | h | h | h | h | h | h | h | h | h | ⟨_, h⟩
+    all_goals first | exact h | failure_of_other_condition h
+  rw [supplyFailure_eq] at h
+  obtain ⟨g, hg, heq⟩ := Option.map_eq_some_iff.mp h
+  cases heq
+  rcases orElse_eq_some hg with hg | hg
+  · obtain ⟨_, -, hf⟩ := Option.map_eq_some_iff.mp hg
+    cases hf
+  dsimp only at hg
+  obtain ⟨⟨⟨x, s₁⟩, ⟨y, s₂⟩⟩, hp, hcf⟩ := List.exists_of_findSome?_eq_some hg
+  dsimp only at hcf
+  split at hcf
+  swap
+  · cases hcf
+  rename_i hxy
+  cases hcf
+  simp only [Bool.and_eq_true, beq_iff_eq] at hxy
+  obtain ⟨rfl, -⟩ := hxy
+  -- a step the check keeps is a node of the leaf, with the patterns of its rule's parameters
+  have hnode : ∀ u R nd, (u, R, nd) ∈
+      (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps →
+      ∃ nn, Constraint.node u nn ∈ ctx ∧ R = nn.rule ∧
+        nd = ⟨u, nn.rule, paramPatterns nn.rule nn.σ⟩ := by
+    intro u R nd he
+    obtain ⟨r, hr⟩ := View.mem_steps_of_mem_distinctSteps he
+    obtain ⟨hn, hR, hsl, -⟩ := View.mem_nodes_of_mem_steps hr
+    dsimp only at hn hR hsl
+    obtain ⟨nn, hnn, hne⟩ := withNodes_node hcert hn
+    subst hsl hR
+    refine ⟨nn, hnn, ?_, hne⟩
+    rw [hne]
+  -- a pattern of a node's rule under the check's instance is the pattern under the node's
+  have hinst : ∀ (nn : Checker.Node Sig) (u : TimeMetaId) (p : Sig.GTermPattern),
+      (∀ m ∈ p.metas, m ∈ nn.rule.rule.params) →
+      p.subst (⟨u, nn.rule, paramPatterns nn.rule nn.σ⟩ : SolvedForm.Node Sig).inst =
+        p.subst nn.σ := fun nn u p hp =>
+    GTermPattern.subst_congr p fun m hm => inst_of_paramPatterns (hp m hm)
+  -- the check's definitions are the leaf's
+  have hdefs : ctxDefs registry.theory (readCtx ctx) = ctxDefs registry.theory ctx :=
+    ctxDefs_expand registry.theory ctx
+  -- every name the check reads as taken is a node's
+  have htaken : ∀ z u, (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).taken →
+      TakesAt registry ctx z u := by
+    intro z u hzu
+    obtain ⟨⟨u', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+    obtain ⟨F, hF, hFz⟩ := List.mem_filterMap.mp hz
+    cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hFz
+    obtain ⟨rfl, rfl⟩ := hFz
+    obtain ⟨nn, hnn, rfl, rfl⟩ := hnode _ _ _ he
+    obtain ⟨P, hP, hPF⟩ := List.mem_map.mp hF
+    cases P with
+    | Fr p =>
+        refine ⟨nn, hnn, List.mem_map.mpr ⟨p.subst nn.σ, List.mem_filterMap.mpr ⟨_, hP, rfl⟩, ?_⟩⟩
+        simp only [View.resFact, View.of, resolveFact, GFactPattern.subst,
+          GFactPattern.Fr.injEq] at hPF
+        rw [← hPF, ← resolveN_eq_subst, hinst nn u' p fun m hm =>
+          Checker.Node.mem_params_of_premise hP m (by simpa using hm)]
+    | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+        simp [View.resFact, resolveFact, GFactPattern.subst] at hPF
+  -- every name the check reads as generated is a node's
+  have hgen : ∀ z u, (z, u) ∈
+      (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap (fun x =>
+        match x with
+        | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+            ((View.of registry (readCtx ctx) (cert.withNodes ctx)).conclusions R n).filterMap
+              fun F => match F with
+                | .Fr t => some (t, s)
+                | _ => none) →
+      GeneratesAt registry ctx z u := by
+    intro z u hzu
+    obtain ⟨⟨u', R, nd⟩, he, hz⟩ := List.mem_flatMap.mp hzu
+    dsimp only at hz
+    split at hz
+    · cases hz
+    rename_i hfr
+    have hfr : R = AttackerRules.fr Sig := Classical.not_not.mp hfr
+    obtain ⟨F, hF, hFz⟩ := List.mem_filterMap.mp hz
+    cases F <;> simp only [Option.some.injEq, reduceCtorEq, Prod.mk.injEq] at hFz
+    obtain ⟨rfl, rfl⟩ := hFz
+    obtain ⟨nn, hnn, rfl, rfl⟩ := hnode _ _ _ he
+    obtain ⟨C, hC, hCF⟩ := List.mem_map.mp hF
+    have hC' := hC
+    rw [hfr] at hC'
+    simp only [AttackerRules.fr, List.mem_singleton] at hC'
+    subst hC'
+    refine ⟨nn, hnn, List.mem_map.mpr ⟨(GTermPattern.metaVar AttackerRules.x_id).subst nn.σ,
+      ?_, ?_⟩⟩
+    · unfold Checker.Node.freshGenerated
+      rw [hfr]
+      simp [AttackerRules.fr]
+    · simp only [View.resFact, View.of, resolveFact, GFactPattern.subst,
+        GFactPattern.Fr.injEq] at hCF
+      rw [← hdefs, ← hCF, ← resolveN_eq_subst, hinst nn u' _ fun m hm =>
+        Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)]
+  rcases List.mem_append.mp hp with hp | hp
+  · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+    exact .inl ⟨htaken _ _ h₁, htaken _ _ h₂⟩
+  · obtain ⟨h₁, h₂⟩ := unorderedPairs_mem hp
+    exact .inr ⟨hgen _ _ h₁, hgen _ _ h₂⟩
+
 /-- **A fresh name that nodes of two classes take has a move**, under a structural carrier, where
 the leaf records no consumption of it under a pattern the search does not restate: the leaf then
 records the name, as it resolves, at both slots (`frPremise_of_resolved`), and the search takes
@@ -3468,6 +3582,19 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
   exact SolvedForm.acceptedMoves_ne_nil_of_collision
     (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hs hp).1
     hc hm
+
+/-- **A fresh name that nodes of two classes generate has a move**: the eager `freshUnique` on
+the name, which equates the slots of the steps that generate it, as it equates those of the
+steps that take it (`acceptedMoves_ne_nil_of_generated`).  It needs nothing of the carrier: the
+checker compares the names the nodes generate after the leaf's definitions, as the check does. -/
+theorem hasMove_of_freshGenerated {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+    {n : Sig.GTermPattern} {s t : TimeMetaId}
+    (hcls : classRep (slotClasses (readCtx l.ctx)) s.val ≠
+      classRep (slotClasses (readCtx l.ctx)) t.val)
+    (hns : GeneratesAt registry l.ctx n s) (hnt : GeneratesAt registry l.ctx n t) :
+    HasMove registry refs D l :=
+  acceptedMoves_ne_nil_of_generated hns hnt hcls
 
 /-! ## An equation the leaf does not satisfy -/
 
@@ -3880,7 +4007,7 @@ theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       simp [hall]
   unfold collisionMoves
   simp only [List.mem_append]
-  exact .inl (.inr hmem)
+  exact .inl (.inl (.inr hmem))
 
 /-- **Two nodes of one class of slots, with two rules, give a move**: `nodeEq` on them, in the
 order of their slots' numbers, which the eager collision tier proposes and the checker accepts
@@ -4300,22 +4427,26 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
     suppliedModulo registry l.ctx F s = true → HasMove registry refs D l
-  /-- TODO (completeness gap): **a fresh name the steps of two classes take, or generate, has a
-  move, where a step is no node taking it, or the leaf records a consumption of it under a
-  pattern the search does not restate**.  Where nodes of two classes take it, the eager
-  `freshUnique` identifies them, under a structural carrier (`hasMove_of_freshTwice`): the
-  checker reads the consumptions recorded under the name, and the search restates one recorded
-  under a metavariable the definitions rename (`splitEq`), which it takes where the case
-  `?a ≠ ?b` closes, by `openContra`.  Every step of the check is a node, so a step that is no
-  node taking the name is one of two `fr` steps that generate it, which no move identifies.
-  Left: those, and a consumption under a metavariable defined as a term (`UnrestatedFresh`).
-  No model is known where it fails.  Discharged by a move for each of those, or invariants of the
-  contexts the search reaches that exclude them. -/
+  /-- TODO (completeness gap): **a fresh name that nodes of two classes take has a move, where
+  the leaf records a consumption of it under a metavariable defined as a term**
+  (`UnrestatedFresh`).  Everywhere else the move is proved.  Every step of the check is a node,
+  and the steps of the two classes are nodes that take the name or nodes of `fr` that generate it
+  (`freshTwice_takesOrGenerates`).  Where nodes generate it, the eager `freshUnique` on the name
+  identifies them (`hasMove_of_freshGenerated`): the checker reads the names the nodes generate
+  after the leaf's definitions, as the check does.  Where nodes take it, the eager `freshUnique`
+  identifies them too, under a structural carrier (`hasMove_of_freshTwice`): the checker reads
+  the consumptions recorded under the name, and the search restates one recorded under a
+  metavariable the definitions rename (`splitEq`), which it takes where the case `?a ≠ ?b`
+  closes, by `openContra`.  Left: a consumption recorded under a metavariable the definitions
+  define as a term, which the search does not restate.  No model is known where it fails.  It
+  goes away when the search substitutes the definitions eagerly for every model, as Tamarin does
+  (`substSystem`), and as it does today for the models over Diffie–Hellman, xor and multiset
+  union (`CriteriaData.eagerSubstitution`): then no consumption is recorded under a defined
+  metavariable.  That is separate work, after which this field is discharged. -/
   freshTwice : ∀ l n s t, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.premise (.freshTwice n s t)))) →
-    (¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
-      UnrestatedFresh registry l.ctx n) →
+    TakesAt registry l.ctx n s → TakesAt registry l.ctx n t → UnrestatedFresh registry l.ctx n →
     HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
   has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise the move is
@@ -4673,15 +4804,14 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   (leafCloses_eq_false hopen) hf (hsrc F) hm
               · exact goal.unsupplied l F s ho hf hm
           | freshTwice n s t =>
-              by_cases hres : ¬TakesAt registry l.ctx n s ∨ ¬TakesAt registry l.ctx n t ∨
-                  UnrestatedFresh registry l.ctx n
-              · exact goal.freshTwice l n s t ho hf hres
-              · simp only [not_or] at hres
-                obtain ⟨h₁, h₂, h₄⟩ := hres
-                obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-                exact hasMove_of_freshTwice S.model.theory.1 S.model.frFromFresh
-                  (leafCloses_eq_false hopen) (freshTwice_classes hff)
-                  (Classical.not_not.mp h₁) (Classical.not_not.mp h₂) h₄
+              obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+              rcases freshTwice_takesOrGenerates (certificateOf_nodes hc) hff with
+                ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
+              · by_cases hun : UnrestatedFresh registry l.ctx n
+                · exact goal.freshTwice l n s t ho hf h₁ h₂ hun
+                · exact hasMove_of_freshTwice S.model.theory.1 S.model.frFromFresh
+                    (leafCloses_eq_false hopen) (freshTwice_classes hff) h₁ h₂ hun
+              · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂
       | action f =>
           cases f with
           | foreignAction A s =>
