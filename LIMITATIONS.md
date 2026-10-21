@@ -521,7 +521,7 @@ trace), which takes the table's certificate (`TableCoversOn`, given by
 `SourceEntry.tableCoversOn` from its entries' `CheckedOn`); the step tactics
 check with the criteria's own data and read no table.
 
-**Graph sources: the format and the checker, read by no model yet.** A source in
+**Graph sources: the format, the checker, and the sources an invariant proves.** A source in
 the form of a part of a constraint graph (`GraphSource`,
 `Sources/GraphSources.lean`) is a goal and its cases at a use. The goal is a
 `KU` action, or any action, at a slot where the using context has no node, or,
@@ -544,18 +544,50 @@ source of the criteria's data that applies (`CriteriaData.graphSources`,
 `solveWithSource` does; a plan that reads graph sources is proved by
 `checkLeafPlan_sound_graph` (`…_all_graph` over every trace), which takes each
 source's certificate (`Test/Sources/GraphSources.lean`).
-Not there yet:
 
-- no model registers a graph source, and no tactic passes one: the list is empty
-  in every model's data, so no plan changes;
-- the search judges its moves with `checkReductionFromR`, which reads no graph
-  source, and builds the plan the kernel checks with it (`Search.leafPlanOf`):
-  were a graph source registered, the plan checker would take cases the search
-  did not see, and reject the plan. The step tactics read none either;
-- the completeness statements are about data without graph sources: a plan's
+The sources an invariant proves are graph sources too, with their steps as
+nodes (`Test/Sources/InvariantGraphSources.lean`): the exposure analysis
+(`Exposure.graphSource`), the keyed origin (`KeyedOrigin.graphSource`) and the
+possibility analysis of Diffie–Hellman keys (`PossCover.keyGraphSource`). Each
+answers `KU(t)` logged at a slot without a node. A case names the step that logs
+it: a `coerce`, whose `KD` premise stays open, or a construction whose
+application can normalize to `t` (`CollapseLaw`: `exp`, `mult` and `inv` under
+Diffie–Hellman, `⊕` under xor), and before it the witness the invariant finds, a
+node with its premises exploited: the step of the rule that output the name at
+a terminal site, for the exposure analysis; the receipt of an honest output of
+the keyed term or its construction, for the keyed origin. An honest
+Diffie–Hellman key has no case. Each certificate is the invariant's proof,
+which finds the witness in the trace (`exposure_origin`,
+`KeyedOrigin.source_steps`, `keyGuard_secret`), with the renaming lemma
+(`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`). On
+LAK06 the extraction from the name's own outputs goes in front of the
+analysis's cases (`TheoryExtraction.ownOutputGraphCases`,
+`GraphSource.withCases`), which keeps the certificate. A model registers its
+graph sources with their certificate (`DefaultGraphSources`,
+`CertifiedGraphSources`): `dh.spthy`'s base model, LAK06, and every model over
+multiset union whose carrier collapses no constructor to a name
+(`emitExposureSources`, `FreshSafeOnConstructors`). `certify` and
+`certify_all_traces` hand them to the search and to the plan checker, in place
+of the model's default sources (`DefaultGraphSources.refs`, none for these
+models). The search reads them as the plan checker does: its cases are the plan
+checker's reduction's (`Search.prunedCasesR` reads `checkReductionFromG`), it
+logs a `KU` in a state where a graph source applies (`tableKuLog?`,
+`sourceApplies`) and solves the logging by `solveAction` (`originMove?`), and
+the plan it returns is converted with the same cases (`Search.leafPlanOf`).
+On the Diffie–Hellman case study the five plans grow from 250 to 316 nodes,
+the collapsing constructions being cases that a forbidden pattern closes; no
+verdict changes. Not there yet:
+
+- the step tactics, `check` and the search for a trace read no graph source:
+  they read the source refinements these restate (`DefaultSources`), which
+  stay until the graph sources replace them;
+- the completeness statements are about data without graph sources
+  (`ModelScope.graphSources`): the search's moves are the checker's over the
+  traces the criteria keep only there (`checkReductionFromG_of_nil`), a plan's
   leaves are contexts the checker reaches where its data has none
   (`checkLeafPlanFrom_reached`), and the scope's table entries are checked with
-  such data (`TableScope.checked`);
+  such data (`TableScope.checked`); the models that register graph sources are
+  outside the scope;
 - no precomputed goal for a protocol premise (Tamarin's `protoGoals`): the format
   admits a premise goal, and a checked plan on it is an entry, but no table has
   one, and the premises of protocol facts are solved by the rules;
@@ -1078,32 +1110,49 @@ the name can reach the attacker, and none when there is no such output.
 - So `certify` proves the secrecy of a name that no output exposes: a key
   that only encrypts, a name sent only under a hash
   (`key_secret`, `hashed_secret`, `MultisetSources.lean`).
+- The frontend registers the same analysis as a graph source, which
+  `certify` reads in place of the sources (`emitExposureSources`, where the
+  carrier collapses no constructor to a name, `FreshSafeOnConstructors`, §1.4).
+  Its case for a name is a `coerce` whose `KD` premise is open, with the
+  step that output the name before it; the search solves the premise by a
+  chain from a received output, through the deconstructions. So it asks for
+  the key of an encryption: `certify` proves the secrecy of `~s` sent only
+  as `senc(~s ++ 'a', k)` under a secret key, which Tamarin verifies
+  (`secret_s`, `MultisetSources.lean`), and which the refinement alone did
+  not prove: its one case is that the encryption was sent.
 
 What a multiset model's sources do not do, each of which stops `certify`:
 
-- **No source follows a deconstruction under a key.** An open position is one
-  a deconstruction can bring to the root, and the message of an encryption is
-  one. For a name sent as `senc(~s ++ 'a', k)` the analysis's one case is that
-  the encryption was sent; it does not ask for the key, so the secrecy of
-  `~s` under a secret key, which Tamarin verifies, is not proved (`secret_s`,
-  `MultisetSources.lean`, with the report). The sources that follow a chain
-  of deconstructions and ask for its keys are the derived ones (`Anchoring`,
+- **No refinement follows a deconstruction under a key.** An open position
+  is one a deconstruction can bring to the root, and the message of an
+  encryption is one. For a name sent as `senc(~s ++ 'a', k)` the
+  refinement's one case is that the encryption was sent; it does not ask for
+  the key, so the tactics that read the refinements (the step tactics) do
+  not prove the secrecy of `~s`. The refinements that follow a chain of
+  deconstructions and ask for its keys are the derived ones (`Anchoring`,
   `KeyedExtraction`), which are stated for a structural carrier without union
   deconstruction: `deconShape_inversion` is false with the rule.
+- **A chain through a union has no bound.** The graph source's `coerce` has
+  its `KD` premise solved by a chain from a received output; a chain step
+  through the union deconstruction leaves the `KD` of a union of unknown
+  elements, which is again an output of some step, and the search chases
+  such outputs until its fuel runs out (`secret_s` of `union_gap.spthy`,
+  false, where the refinement's case recorded no derivation and the report
+  said so: `Tamalean/Test/Attacker/UnionGap.lean`).
 - **No source for the `KU` or `KD` of anything else.** The `KU` of a pair or
   of a union is split, and needs none. The `KU` of another application
   (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
   Diffie-Hellman or xor, and `certify`, which refuses raw sources for attacker
   facts, stops there.
-- **Most cases record no derivation.** A case records one only where
-  deconstructions that need no key bring the name out of the output: the
-  output itself, or a pair's projections (`ExposureCover.siteCase`). No
-  trace is built from a leaf that used a case under a key or a union:
-  `certify` reports no attack on a false secrecy lemma of a multiset model
-  whose name only a union deconstruction brings out, and proves no
-  exists-trace lemma there
-  (`Tamalean/Test/Attacker/UnionGap.lean` has the report, and the attack by
-  `witness`). The cases that do record one over a builtin, those extracted
+- **Most cases of the refinement record no derivation.** A case records one
+  only where deconstructions that need no key bring the name out of the
+  output: the output itself, or a pair's projections
+  (`ExposureCover.siteCase`). No trace is built from a leaf that used a case
+  under a key or a union: the search for a trace, which reads the
+  refinements, proves no exists-trace lemma there, and `certify` reports no
+  attack on a false secrecy lemma of a multiset model whose name only a union
+  deconstruction brings out (`Tamalean/Test/Attacker/UnionGap.lean`, above,
+  and the attack by `witness`). The cases that do record one over a builtin, those extracted
   from the outputs of a name's own step through a symbol of the theory
   (`TheoryExtraction`, which the xor models put in front of their exposure
   source's), are not registered for a multiset model: no move through a union
@@ -1160,6 +1209,11 @@ its covering certificate, since more cases keep a cover
 (`SourceRefinement.Sound.withCases`). A proof refutes both kinds of case; a
 trace is built from a leaf that an extracted case solved. A model states the
 moves through its theory's symbols as data (`TheoryMove`); only xor has them.
+LAK06's graph source has the same cases as steps, in front of the analysis's
+own (`TheoryExtraction.ownOutputGraphCases`, `GraphSource.withCases`): the step
+that took the name, the receipt of its output, and the chain from the receipt
+to the `coerce` of the name, which the search unfolds along the deconstruction
+rules, `d_xor_0` included.
 
 `DerivationShape.steps` (`Derivation.lean`) runs a recorded derivation on a
 ground instance and returns the attacker's steps as witness steps, which the
