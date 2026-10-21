@@ -302,7 +302,7 @@ by hand.
 -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(mun(?3, ?4))
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(mun(?24, ?25))
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.secret_s := by

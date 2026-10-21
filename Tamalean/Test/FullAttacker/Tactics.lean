@@ -444,12 +444,17 @@ theorem dh_forwardSecrecy_full :
       Properties.forwardSecrecyFormula := by
   certify
 
+-- The bridge, and the checker over non-redundant traces: with the graph sources of the model
+-- where it has them (multiset union, LAK06, `dh.spthy`), `checkLeafPlan_sound_graph`.
 open Lean Meta in
 run_meta do
-  for thm in [``ms_key_secret_full, ``lak_helpingSecrecy_full, ``xs_signed_after_key_full,
-      ``dh_niAgreementInit_full, ``dh_forwardSecrecy_full] do
+  for (thm, checker) in [(``ms_key_secret_full, ``checkLeafPlan_sound_graph),
+      (``lak_helpingSecrecy_full, ``checkLeafPlan_sound_graph),
+      (``xs_signed_after_key_full, ``checkLeafPlan_sound),
+      (``dh_niAgreementInit_full, ``checkLeafPlan_sound_graph),
+      (``dh_forwardSecrecy_full, ``checkLeafPlan_sound_graph)] do
     let consts ← proofConstants thm
-    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] do
+    for c in [``ModuloTheory.holds_withDestructorConstructions_iff, checker] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
 
 end Builtins
