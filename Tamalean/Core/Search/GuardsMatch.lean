@@ -1881,8 +1881,8 @@ def GuardsLeft (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula S
 
 /-- **The saturation reads a match of a guarded universal of a leaf at the values of its binders at
 which its guards hold** (`MatchRead`), where what is left of it holds (`GuardsLeft`), at a leaf
-that applies no destructor, where the construction's names are faithful, over a structural carrier, under a valuation `tv` that gives each variable of
-the leaf the construction's value.
+that applies no destructor, where the construction's names are faithful, over a structural
+carrier, under a valuation `tv` that gives each variable of the leaf the construction's value.
 * The guards' free variables are bound to what the leaf's definitions resolve them to
   (`guardFree`), patterns the matcher may bind, with their values.
 * Each action guard has the value of an observation of the leaf, after the definitions, at the

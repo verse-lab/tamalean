@@ -508,7 +508,8 @@ def toPatternList : List (GTerm TSig) → List (GTermPattern TSig)
 
 end
 
-@[simp] theorem toPatternList_eq (ts : List (GTerm TSig)) : toPatternList ts = ts.map toPattern := by
+@[simp] theorem toPatternList_eq (ts : List (GTerm TSig)) :
+    toPatternList ts = ts.map toPattern := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [toPatternList, ih]

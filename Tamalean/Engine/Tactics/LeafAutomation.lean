@@ -48,8 +48,9 @@ open Tamalean.Core.Refutation.Interactive
 /-! ## What the prelude evaluates once
 
 The prelude asks the kernel about the registry: whether the carrier normalizes argument-wise at a
-symbol, the names of the rules a leaf places, and the facts every leaf of the registry gets.  A `Cache` keeps the answers across the leaves of
-one tactic call, which are all of one registry and one criteria. -/
+symbol, the names of the rules a leaf places, and the facts every leaf of the registry gets.  A
+`Cache` keeps the answers across the leaves of one tactic call, which are all of one registry and
+one criteria. -/
 
 /-- The answers of the kernel about one registry, kept across the leaves of one tactic call. -/
 structure Cache where

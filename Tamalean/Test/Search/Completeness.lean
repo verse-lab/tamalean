@@ -21,9 +21,9 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   data of its criteria and its default sources, meets the model's part (`ModelScope`): its
   sources are exact, record their attacker steps, keep a context without destructors and its
   names without a prime (`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`,
-  `PrimeFreeSources`, the instances the frontend registers); its criteria meet the criteria's part (`CriteriaScope`), and the same data with
-  the search's substitution off, for measurements, do not; and the seed of one of its lemmas
-  meets the seed's part (`SeedScope`);
+  `PrimeFreeSources`, the instances the frontend registers); its criteria meet the criteria's
+  part (`CriteriaScope`), and the same data with the search's substitution off, for measurements,
+  do not; and the seed of one of its lemmas meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, has an existential without a guard
   the witness evaluator reads, or a name with a prime, is outside the scope: its seed fails the
   check the scope asks of it, while a lemma without any of these, over the same model, passes;

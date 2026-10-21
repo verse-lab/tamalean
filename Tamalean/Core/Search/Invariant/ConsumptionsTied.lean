@@ -31,9 +31,8 @@ The proof is one classification of every case of every reduction, by induction o
 * a case of the source table is a renamed leaf that keeps the conjunct (`TableTied`).
 
 The solved check reads the conjunct at a leaf (`SolvedForm.notOfStepUnanswered_of_leafFailure`,
-`InstanceProgress.lean`): at a leaf that writes names only as concrete terms, a premise the leaf
-records loosely is, after its definitions, a premise of the instance of a step of its slot's
-class.
+`InstanceProgress.lean`): at a leaf, a premise the leaf records loosely is, after its
+definitions, a premise of the instance of a step of its slot's class.
 -/
 
 namespace Tamalean.Core.Refutation.Checker

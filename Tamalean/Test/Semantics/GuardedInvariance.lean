@@ -104,7 +104,8 @@ example : ¬ kuPsk.evalT registry.theory [] (TraceFormula.dummyTV S) TraceFormul
 
 /-! ## Guarded time quantifiers -/
 
-private def registerPat : GActionPattern S := .ProtoAction .Register [A.toPattern, B.toPattern, psk.toPattern]
+private def registerPat : GActionPattern S :=
+  .ProtoAction .Register [A.toPattern, B.toPattern, psk.toPattern]
 private def revealPat : GActionPattern S := .ProtoAction .Reveal [A.toPattern]
 private def registerAt (i : Nat) : TraceFormula S := .action registerPat ⟨i⟩
 private def revealAt (i : Nat) : TraceFormula S := .action revealPat ⟨i⟩

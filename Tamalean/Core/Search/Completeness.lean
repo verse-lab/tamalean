@@ -127,8 +127,8 @@ premises recorded loosely are stated over the solutions of the equations, not af
 context's definitions, which change as the context grows; at a solved leaf they give the forms
 the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
-fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every conjunct is proved: the invariant holds
-at every context the checker reaches (`Reached.invariant`).  The source table's leaves are such
+fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every conjunct is proved:
+the invariant holds at every context the checker reaches (`Reached.invariant`).  The source table's leaves are such
 contexts, reached from the entries' goals (`TableScope.reached`), so the invariant holds there
 too, which a case of the table renames into the using context.
 
@@ -953,8 +953,9 @@ scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Re
 `Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
 `Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
 `Reached.actionsUnified`, `Reached.chainStarts`, `Reached.chainsAtKD`,
-`Reached.consumptionsTied`, `Reached.namesUnprimed`, `Reached.takersCover`), with the source table's leaves keeping it because they are contexts the
-checker reaches from their goals (`TableScope.reached`). -/
+`Reached.consumptionsTied`, `Reached.namesUnprimed`, `Reached.takersCover`), with the source
+table's leaves keeping it because they are contexts the checker reaches from their goals
+(`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (S : AnyCriteriaScope registry refs D ctx₀)
@@ -5110,9 +5111,9 @@ Some cases are proved (`GraphProgress.lean`): two instances of one rule at one c
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
 or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; and a constraint the
 check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and
-a fact in a state or a conclusion that no node at its slot has (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in
-`InstanceProgress.lean`),
-which, without a source table, is at a slot where the leaf observes a sending
+a fact in a state or a conclusion that no node at its slot has
+(`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`), which, without a
+source table, is at a slot where the leaf observes a sending
 (`notOfStepLeft_of_leafFailure`, from `SearchReachable.factsPlaced`, in `QuietSlots.lean`).  The
 first two gaps are removed; the others are narrowed to what is left.  Others in
 `AttackerMoves.lean`: an open chain has a move

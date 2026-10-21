@@ -1609,8 +1609,7 @@ whose sides wait on binders that later guards bind is read by a later pass.  Whe
 no guard, the guards left wait on each other, and there is no match.  Every pass but the last
 reads a guard, so `es.length + 1` passes suffice.  For a universal that `guardedOf` reads as
 guarded, at values of its binders at which its guards hold, the passes bind every binder to its
-value, where the leaf writes names only as concrete terms
-(`SolvedForm.mem_matchEqGuards_of_guardedOf`). -/
+value (`SolvedForm.mem_matchEqGuards_of_guardedOf`). -/
 def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool := true)
