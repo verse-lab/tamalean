@@ -56,7 +56,8 @@ check finds saturated.  The statement takes the two as hypotheses (`SolvedBuilt.
 a universal's with the less nested formulas: `Tamalean/Core/Search/Completeness.lean` states the
 first as a precondition of its statements, and `UniversalsHold.lean` proves the second where the
 saturation reads a match at every value of a universal's binders at which its guards hold, which
-`Completeness.lean` states as a gap of the construction.  The statement also asks that every slot of the
+`GuardsMatch.lean` proves where what is left of it holds, a gap of the construction that
+`Completeness.lean` states.  The statement also asks that every slot of the
 leaf that needs a time point have one (`needsTimePoint`: the construction fails where it gives
 one none); that no name of the leaf and none of the rules has a prime (`Ctx.unprimedNamesB`,
 `GRuleRegistry.unprimedNamesB`): every context the checker reaches from a seed of the scope has
