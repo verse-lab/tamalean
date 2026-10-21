@@ -787,6 +787,32 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_uns
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsupplied
 
 /--
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt
+
+/--
+info: 'Tamalean.Core.FactSourceCase.checked_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.FactSourceCase.checked_holds
+
+/--
+info: 'Tamalean.Core.FactSourceCase.mem_checked' depends on axioms: [propext]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.FactSourceCase.mem_checked
+
+/--
+info: 'Tamalean.Core.Refutation.Search.checked_placed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checked_placed
+
+/--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_supplyMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
