@@ -23,9 +23,131 @@ whole: it neither splits `.concrete (h('a')) = h(?x)` nor closes it, and two fac
 value as `.concrete (h('a'))` and as `h(.concrete 'a')` are two patterns.  This module also has
 the test that every concrete term of a syntactic object is a name (`GTerm.isName`,
 `GTermPattern.namesOnly`, …), each a structural recursion, so that the kernel decides it.
+
+# Concrete terms that pass a test
+
+Both tests are about concrete terms only: this module also has the test that every concrete term
+of a syntactic object passes a test on ground terms (`GTermPattern.allConcrete`,
+`GFactPattern.allConcrete`, …), each a structural recursion, so that the kernel decides it.
 -/
 
 namespace Tamalean.Core
+
+section AllConcrete
+
+/-! ## Concrete terms that pass a test -/
+
+namespace GTermPattern
+
+variable {TSig : GTermSignature}
+
+mutual
+/-- **Every concrete term of the pattern passes the test**, by structural recursion, so that the
+kernel decides it. -/
+def allConcrete (test : GTerm TSig → Bool) : GTermPattern TSig → Bool
+  | .metaVar _ => true
+  | .concrete t => test t
+  | .func _ args => allConcreteList test args
+
+/-- `allConcrete` of every pattern of the list. -/
+def allConcreteList (test : GTerm TSig → Bool) : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => allConcrete test p && allConcreteList test ps
+end
+
+variable {test : GTerm TSig → Bool}
+
+@[simp] theorem allConcreteList_eq (ps : List (GTermPattern TSig)) :
+    allConcreteList test ps = ps.all (allConcrete test) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [allConcreteList, ih]
+
+@[simp] theorem allConcrete_metaVar (id : TermMetaId) :
+    (metaVar (TSig := TSig) id).allConcrete test = true := rfl
+
+@[simp] theorem allConcrete_concrete (t : GTerm TSig) : (concrete t).allConcrete test = test t :=
+  rfl
+
+@[simp] theorem allConcrete_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+    (func f args).allConcrete test = args.all (allConcrete test) := by
+  rw [show (func f args).allConcrete test = allConcreteList test args from rfl,
+    allConcreteList_eq]
+
+end GTermPattern
+
+namespace GFactPattern
+
+variable {Sig : GProtocolSignature} {test : Sig.GTerm → Bool}
+
+/-- Every concrete term of an argument passes the test. -/
+def allConcrete (test : Sig.GTerm → Bool) : GFactPattern Sig → Bool
+  | .In t | .Out t | .Fr t | .KD t | .KU t => t.allConcrete test
+  | .ProtoFact _ args => args.all (GTermPattern.allConcrete test)
+
+@[simp] theorem allConcrete_In (t : Sig.GTermPattern) :
+    (In t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_Out (t : Sig.GTermPattern) :
+    (Out t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_Fr (t : Sig.GTermPattern) :
+    (Fr t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_KD (t : Sig.GTermPattern) :
+    (KD t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_KU (t : Sig.GTermPattern) :
+    (KU t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
+    (ProtoFact s args).allConcrete test = args.all (GTermPattern.allConcrete test) := rfl
+
+end GFactPattern
+
+namespace GActionPattern
+
+variable {Sig : GActionSignature} {test : Sig.GTerm → Bool}
+
+/-- Every concrete term of an argument passes the test. -/
+def allConcrete (test : Sig.GTerm → Bool) : GActionPattern Sig → Bool
+  | .Fresh t | .K t | .KU t => t.allConcrete test
+  | .ProtoAction _ args => args.all (GTermPattern.allConcrete test)
+
+@[simp] theorem allConcrete_Fresh (t : Sig.GTermPattern) :
+    (Fresh t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_K (t : Sig.GTermPattern) :
+    (K t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_KU (t : Sig.GTermPattern) :
+    (KU t).allConcrete test = t.allConcrete test := rfl
+@[simp] theorem allConcrete_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
+    (ProtoAction a args).allConcrete test = args.all (GTermPattern.allConcrete test) := rfl
+
+end GActionPattern
+
+namespace GTermCondition
+
+variable {TSig : GTermSignature}
+
+/-- Every concrete term of the condition's pattern passes the test. -/
+def allConcrete (test : GTerm TSig → Bool) : GTermCondition TSig → Bool
+  | .isFresh t | .isConst t => t.allConcrete test
+
+end GTermCondition
+
+variable {Sig : GProtocolSignature}
+
+/-- Every concrete term of a term pattern of the formula passes the test. -/
+def TraceFormula.allConcrete (test : Sig.GTerm → Bool) : TraceFormula Sig → Bool
+  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
+  | .action A _ => A.allConcrete test
+  | .mEq a b => a.allConcrete test && b.allConcrete test
+  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.allConcrete test
+  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.allConcrete test && ψ.allConcrete test
+
+/-- Every concrete term of a term pattern of the formula passes the test. -/
+def NNFFormula.allConcrete (test : Sig.GTerm → Bool) : NNFFormula Sig → Bool
+  | .tt | .ff => true
+  | .atom _ a => a.toTrace.allConcrete test
+  | .and a b | .or a b => a.allConcrete test && b.allConcrete test
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.allConcrete test
+
+end AllConcrete
 
 /-- **The name has no prime** (`'`), as no quoted name of Tamarin has.  Every name the
 construction gives an open public variable has one (`SolvedForm.publicName`). -/

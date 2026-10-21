@@ -1237,13 +1237,21 @@ def _root_.Tamalean.Core.Refutation.Plan.dataConstructorOnlyList : List (Plan Si
   | p :: ps => p.dataConstructorOnly && Plan.dataConstructorOnlyList ps
 end
 
+/-- **Every concrete term of the data the reduction supplies passes the test**
+(`GTermPattern.allConcrete`): the bindings of an instance, and the target of a rewriting whose
+source passes it, the data `Reduction.dataConstructorOnly` reads.  Every other reduction reads the
+patterns it adds off the context, the registry's rules, its sources and source table, and new
+names, and passes.  `Reduction.dataUnprimed` and `Reduction.dataNamesOnly` are its instances. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataAllConcrete (test : Sig.GTerm → Bool) :
+    Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.allConcrete test
+  | .normalize p q => !p.allConcrete test || q.allConcrete test
+  | _ => true
+
 /-- **No public name of the data the reduction supplies has a prime** (`GTermPattern.unprimed`):
-the bindings of an instance, and the target of a rewriting whose source has none, the data
-`Reduction.dataConstructorOnly` reads.  Every other reduction reads the patterns it adds off the
-context, the registry's rules, its sources and source table, and new names, and passes.  The
-construction names the public variables a solved leaf leaves open `A'`, `B'`, …
-(`SolvedForm.publicName`), so that these are none of the names of a leaf that has no name with a
-prime. -/
+`Reduction.dataAllConcrete` for `GTerm.unprimed`.  The construction names the public variables a
+solved leaf leaves open `A'`, `B'`, … (`SolvedForm.publicName`), so that these are none of the
+names of a leaf that has no name with a prime. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataUnprimed : Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.unprimed
   | .normalize p q => !p.unprimed || q.unprimed
@@ -1262,11 +1270,9 @@ def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → 
 end
 
 /-- **The data the reduction supplies write names only as concrete terms**
-(`GTermPattern.namesOnly`): the bindings of an instance, and the target of a rewriting whose
-source writes names only, the data `Reduction.dataConstructorOnly` reads.  Every other reduction
-reads the patterns it adds off the context, the registry's rules, its sources and source table,
-and new names, and passes.  The checker compares a concrete term as a whole, so that a binding
-`.concrete (h('a'))` would give the context an equation it neither splits nor closes. -/
+(`GTermPattern.namesOnly`): `Reduction.dataAllConcrete` for `GTerm.isName`.  The checker compares
+a concrete term as a whole, so that a binding `.concrete (h('a'))` would give the context an
+equation it neither splits nor closes. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataNamesOnly : Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.namesOnly
   | .normalize p q => !p.namesOnly || q.namesOnly
