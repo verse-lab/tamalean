@@ -243,32 +243,46 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory 
     | .formula φ => universalsEvaluated T φ
     | _ => true
 
+/-- **Every concrete term of the context passes the test** (`GTermPattern.allConcrete`), in any
+pattern of its constraints (`SolvedForm.constraintArgs`): what the scope of the completeness
+statements asks of a seed, for the two tests below. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.allConcreteB (test : Sig.GTerm → Bool)
+    (ctx : Ctx Sig) : Bool :=
+  (ctx.flatMap SolvedForm.constraintArgs).all (GTermPattern.allConcrete test)
+
+/-- **Every concrete term of a rule of the registry passes the test**
+(`GTermPattern.allConcrete`), in its premises, actions and conclusions (`SolvedForm.ruleArgs`):
+what the scope of the completeness statements asks of a model, for the two tests below. -/
+def _root_.Tamalean.Core.GRuleRegistry.allConcreteB (test : Sig.GTerm → Bool)
+    (registry : GRuleRegistry Sig) : Bool :=
+  (registry.rules.flatMap SolvedForm.ruleArgs).all (GTermPattern.allConcrete test)
+
 /-- **No public name of the context has a prime** (`unprimedName`), in any pattern of its
-constraints (`SolvedForm.constraintArgs`, `GTermPattern.unprimed`).  No quoted name of Tamarin
-has one: its lexer reads `'…'` up to the next prime or newline.  The construction gives the public
-variables a leaf leaves open names with primes (`SolvedForm.publicName`), so that these names are
-none the leaf mentions. -/
+constraints (`Ctx.allConcreteB` for `GTerm.unprimed`).  No quoted name of Tamarin has one: its
+lexer reads `'…'` up to the next prime or newline.  The construction gives the public variables a
+leaf leaves open names with primes (`SolvedForm.publicName`), so that these names are none the
+leaf mentions. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
   (ctx.flatMap SolvedForm.constraintArgs).all GTermPattern.unprimed
 
 /-- **No public name of a rule of the registry has a prime** (`unprimedName`), in its premises,
-actions and conclusions (`SolvedForm.ruleArgs`, `GTermPattern.unprimed`), as no quoted name of
+actions and conclusions (`GRuleRegistry.allConcreteB` for `GTerm.unprimed`), as no quoted name of
 Tamarin has: so the names the construction gives the public variables a leaf leaves open
 (`SolvedForm.publicName`) are none the rules mention. -/
 def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.unprimed
 
 /-- **The context writes names only as concrete terms** (`GTerm.isName`), in every pattern of its
-constraints (`SolvedForm.constraintArgs`, `GTermPattern.namesOnly`): no equation, fact, action,
-sort condition, formula or parameter of a node of it writes a compound ground term as one concrete
-term, such as `.concrete (h('a'))` for `h(.concrete 'a')`.  The frontend writes only names as
-concrete terms; the checker compares a concrete term as a whole, so that it neither splits
+constraints (`Ctx.allConcreteB` for `GTerm.isName`): no equation, fact, action, sort condition,
+formula or parameter of a node of it writes a compound ground term as one concrete term, such as
+`.concrete (h('a'))` for `h(.concrete 'a')`.  The frontend writes only names as concrete terms;
+the checker compares a concrete term as a whole, so that it neither splits
 `.concrete (h('a')) = h(?x)` nor closes it. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.namesOnlyB (ctx : Ctx Sig) : Bool :=
   (ctx.flatMap SolvedForm.constraintArgs).all GTermPattern.namesOnly
 
 /-- **Every rule of the registry writes names only as concrete terms**, in its premises, actions
-and conclusions (`SolvedForm.ruleArgs`, `GTermPattern.namesOnly`), as the frontend writes them. -/
+and conclusions (`GRuleRegistry.allConcreteB` for `GTerm.isName`), as the frontend writes them. -/
 def _root_.Tamalean.Core.GRuleRegistry.namesOnlyB (registry : GRuleRegistry Sig) : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.namesOnly
 
