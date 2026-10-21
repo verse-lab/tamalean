@@ -183,6 +183,64 @@ def explainMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
     | .unexplained (.KD t) s need => explainKDMoves registry refs ctx rc next t s need
     | _ => []
 
+/-- **The moves that record where a message variable comes from**, at a leaf with a `KD` of a
+message variable that nothing constrains: the reader's goals of that kind
+(`SolvedForm.orderGoals`, where the criteria order deconstruction before construction).  In a
+model whose rules bind the variables of their conclusions in their premises
+(`GRuleRegistry.Grounded`), such a variable came into the protocol in a message the attacker
+sent, so a `KU` of it comes before the step that concludes its `KD`.  Once the leaf records that
+way, the ordering moves close it: they order the step before the `KU`, and the orderings have a
+cycle (Tamarin's forbidden chain from a message variable).  The check does not need the whole
+way, so the leaf can lack it.  For every variable of these goals, the search proposes
+* the solution (`solvePremise`) of a premise of a step that carries the variable, where no edge
+  and no chain ends at the premise: an output or a persistent protocol fact, whose suppliers the
+  check counts, or an `Fr` or a `KD`, which the check takes as supplied by any step of the leaf
+  that concludes it.  Each case adds the edge, which orders the supplier before the step;
+* the sending (`inLog`) of a received message that carries the variable, where the leaf has no
+  sending of that message, with its `KU` in the state, before the step that receives it.  The case
+  adds that `KU`, which the eager moves log, and split where the message is a pair, so that the
+  `KU` of the pair's components is logged before the step.  A step that a reduction inserts by a
+  rule has its `In` premises sent already (`withExploit`), so the move is for an `In` that the
+  leaf has otherwise.
+The search's last tier proposes these moves after every other move (`backstopMoves`). -/
+def provenanceMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    List (Reduction Sig) :=
+  let rc := readCtx ctx
+  let v := SolvedForm.View.of registry rc (({} : SolvedForm.Certificate Sig).withNodes ctx)
+  -- the variables of the reader's goals of a `KD` of a message variable
+  let vars := (SolvedForm.orderGoals registry D v rc (Resolved.of registry rc)).filterMap
+    fun g => match g with
+      | .kdOfVariable t _ =>
+          match v.res t with
+          | .metaVar m => some m
+          | _ => none
+      | _ => none
+  if vars.isEmpty then [] else
+  let carries := fun (F : GFactPattern Sig) => (v.resFact F).metas.any vars.contains
+  let cls := slotClasses rc
+  -- an edge or a chain ends at premise `l` of the step at `#s`
+  let linked := fun (s : TimeMetaId) (l : Nat) => rc.any fun c => match c with
+    | .edge _ _ t l' | .chain _ _ t l' => l' == l && classRep cls t.val == classRep cls s.val
+    | _ => false
+  -- the leaf sends `t` before `#s`, with the `KU` of `t` in the state of the sending
+  let sent := fun (t : Sig.GTermPattern) (s : TimeMetaId) =>
+    (observedList rc).any fun (A, q) => match A with
+      | .K u =>
+          v.res u == v.res t && rc.contains (Constraint.ltIdx q s) &&
+            (factInStateList rc).any fun (G, q') => match G with
+              | .KU w => q' == q && v.res w == v.res t
+              | _ => false
+      | _ => false
+  ((nodePremisePositions ctx).filterMap fun (s, l, P) =>
+    let kind := match P with
+      | .Out _ | .Fr _ | .KD _ => true
+      | .ProtoFact _ _ => !P.isLinear
+      | _ => false
+    if kind && carries P && !linked s l then some (Reduction.solvePremise s l) else none) ++
+  (factInStateList rc).filterMap fun (F, s) => match F with
+    | .In t => if carries F && !sent t s then some (Reduction.inLog t s) else none
+    | _ => none
+
 /-- **The moves the loop backstops deferred**, the search's last tier.  The search consults this
 tier only where no other tier offers a move.  The tier proposes, in this order, and returns the
 first group in which `accept` keeps a move:
@@ -199,12 +257,15 @@ first group in which `accept` keeps a move:
   slot with a rule, which the earlier tiers did not propose (`actionMoves`);
 * the move for each `KU` and `KD` that nothing explains, read with the explanations of the path's
   source cases, which the bookkeeping, the criteria or the search's readings deferred
-  (`explainMoves`).
+  (`explainMoves`);
+* the moves that record where a message variable comes from, at a leaf with a `KD` of a message
+  variable that nothing constrains (`provenanceMoves`): no earlier tier proposes them.
 An earlier tier has already refused every move that these generators propose with the backstops,
 so a move that this tier accepts is one that a backstop, the bookkeeping or an earlier tier's
-reading deferred.  So no bound of the search withholds a move, and no move for a supply, an
-observed action or an attacker fact that nothing explains is withheld: past each bound, this tier
-takes the move, and a search that takes a move in another tier takes the move it took before.
+reading deferred, or one of the last group.  So no bound of the search withholds a move, and no
+move for a supply, an observed action or an attacker fact that nothing explains is withheld: past
+each bound, this tier takes the move, and a search that takes a move in another tier takes the
+move it took before.
 Every such move costs fuel (`Memo.freeStep`; an instance costs fuel after the first
 `freeSaturation` saturation steps of its path), so a path that keeps taking these moves ends when
 its fuel does. -/
@@ -233,8 +294,12 @@ def backstopMoves (registry : GRuleRegistry Sig)
                   match (supplyMoves registry refs ctx).filterMap accept with
                   | [] =>
                       match (actionMoves registry ctx).filterMap accept with
-                      -- the attacker facts that nothing explains, last
-                      | [] => (explainMoves registry refs D ctx memo next).filterMap accept
+                      -- the attacker facts that nothing explains
+                      | [] =>
+                          match (explainMoves registry refs D ctx memo next).filterMap accept with
+                          -- where a message variable comes from, last
+                          | [] => (provenanceMoves registry D ctx).filterMap accept
+                          | ms => ms
                       | ms => ms
                   | ms => ms
               | ms => ms

@@ -48,8 +48,9 @@ condition, so the reader lists them with the goals, and the check keeps its orde
 * a fact that only a source case without a derivation solved (`inexact`);
 * a universal guarded by `KU` or `Fresh` (`unrecordedGuard`), which no leaf that the search
   reaches has;
-* a `KD` of a message variable (`kdOfVariable`), for which no generator of the search proposes a
-  move yet.
+* a `KD` of a message variable (`kdOfVariable`), for which the search's last tier proposes only
+  the moves that record where the variable comes from (`Search.provenanceMoves`); where those are
+  done, no move answers it.
 
 **What is not a goal.**  The reader does not read the check's other conditions: the equations
 and the sorts (the condition on them also tests contradictions that the closers answer), the

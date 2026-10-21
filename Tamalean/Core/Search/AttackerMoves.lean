@@ -527,6 +527,41 @@ theorem dco_of_mem_explainMoves {registry : GRuleRegistry Sig}
   · rfl
   · rfl
 
+/-- **A move that records where a message variable comes from** (`provenanceMoves`) is the
+solution of a premise position of a node, or the sending of a message the expansion has received
+in a state. -/
+theorem mem_provenanceMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ provenanceMoves registry D ctx) :
+    (∃ s l P, (s, l, P) ∈ nodePremisePositions ctx ∧ r = .solvePremise s l) ∨
+      ∃ t s, Constraint.factInState (.In t) s ∈ readCtx ctx ∧ r = .inLog t s := by
+  unfold provenanceMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  rcases List.mem_append.mp h with h | h
+  · obtain ⟨⟨s, l, P⟩, hp, hr⟩ := List.mem_filterMap.mp h
+    obtain ⟨-, hrr⟩ := Option.ite_none_right_eq_some.mp hr
+    cases hrr
+    exact .inl ⟨s, l, P, hp, rfl⟩
+  · obtain ⟨⟨F, s⟩, hF, hr⟩ := List.mem_filterMap.mp h
+    dsimp only at hr
+    split at hr
+    · rename_i t
+      obtain ⟨-, hrr⟩ := Option.ite_none_right_eq_some.mp hr
+      cases hrr
+      refine .inr ⟨t, s, ?_, rfl⟩
+      obtain ⟨c, hc, hcs⟩ := List.mem_filterMap.mp hF
+      split at hcs
+      · cases hcs
+        exact hc
+      · cases hcs
+    · cases hr
+
+theorem dco_of_mem_provenanceMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ provenanceMoves registry D ctx) :
+    r.dataConstructorOnly = true := by
+  rcases mem_provenanceMoves h with ⟨_, _, _, -, rfl⟩ | ⟨_, _, -, rfl⟩ <;> rfl
+
 theorem dco_of_mem_supplyMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {ctx : Ctx Sig} {r : Reduction Sig}
     (h : r ∈ supplyMoves registry refs ctx) : r.dataConstructorOnly = true := by
@@ -561,7 +596,9 @@ theorem dco_of_mem_backstopMoves {registry : GRuleRegistry Sig}
       · split at h
         · split at h
           · split at h
-            · exact key _ (fun _ hr => dco_of_mem_explainMoves hr) h
+            · split at h
+              · exact key _ (fun _ hr => dco_of_mem_provenanceMoves hr) h
+              · exact key _ (fun _ hr => dco_of_mem_explainMoves hr) h
             · refine key _ (fun _ hr => ?_) h
               obtain ⟨_, _, rfl⟩ := mem_actionMoves hr
               rfl
@@ -987,7 +1024,8 @@ theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
 
 /-- **A move for an attacker fact that nothing explains, which the search accepts, is a move**:
 the search's last tier proposes one for every such goal of the reader (`explainMoves`), read with
-the explanations the path's bookkeeping records, after every other move. -/
+the explanations the path's bookkeeping records, after every other move but those that record
+where a message variable comes from. -/
 theorem acceptedMoves_ne_nil_of_explainMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
@@ -1007,7 +1045,39 @@ theorem acceptedMoves_ne_nil_of_explainMoves {registry : GRuleRegistry Sig}
         · split at hb
           · split at hb
             · split at hb
-              · exact filterMap_ne_nil hr ha hb
+              · split at hb
+                · rename_i hex; exact filterMap_ne_nil hr ha hex
+                · rename_i hne; exact hne hb
+              · rename_i hne; exact hne hb
+            · rename_i hne; exact hne hb
+          · rename_i hne; exact hne hb
+        · rename_i hne; exact hne hb
+      · rename_i hne; exact hne hb
+    · rename_i hne; exact hne hb
+
+/-- **A move that records where a message variable comes from, which the search accepts, is a
+move**: the search's last tier proposes the moves of `provenanceMoves` after every other move. -/
+theorem acceptedMoves_ne_nil_of_provenanceMoves {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ provenanceMoves registry D ctx)
+    (ha : searchAccept registry refs D next ctx r = some m) :
+    acceptedMoves registry refs D ctx memo next ≠ [] := by
+  rw [acceptedMoves_eq_rankedMoves]
+  intro h
+  have hb := backstopMoves_eq_nil h
+  unfold backstopMoves at hb
+  split at hb
+  · cases hb
+  · split at hb
+    · split at hb
+      · split at hb
+        · split at hb
+          · split at hb
+            · split at hb
+              · split at hb
+                · exact filterMap_ne_nil hr ha hb
+                · rename_i hne; exact hne hb
               · rename_i hne; exact hne hb
             · rename_i hne; exact hne hb
           · rename_i hne; exact hne hb

@@ -736,8 +736,9 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
 
 /-- **Why the search is stuck** at a failure it has no move for, where that is a known gap. -/
 def stuckReason (D : CriteriaData Sig) : SolvedForm.Failure Sig → Option String
-  | .normalForm (.kdOfVariable ..) => some "a known gap: no closer for a deconstruction chain \
-      from a message variable (it waits for chain goals)"
+  | .normalForm (.kdOfVariable ..) => some "a known gap: the leaf has the edges and the sendings \
+      that record where the variable comes from, and orders no `KU` of it before the step that \
+      concludes its `KD`"
   | .goal (.attacker (.openChainAt ..)) => some "a chain the search does not unfold: the checker \
       refuses the step"
   | .normalForm (.unmerged _) =>

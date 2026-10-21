@@ -25,6 +25,7 @@ import Tamalean.Core.Search.Driver
 import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
@@ -257,7 +258,10 @@ pattern needs that the definitions leave it alone, `resolveN_ctxDefs_resolveN`, 
 the checker reads as it means it (`hasMove_of_unordered`, `OrderMoves.lean`).  That a `KD` of a
 message variable concluded after a `KU` of it, as the leaf orders them, is closed: the ordering of
 the conclusion before the logging closes a cycle (`leafCloses_of_kuBeforeKD`, Tamarin's forbidden
-chain).  That a sort condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one
+chain); and that, where a move that records where such a variable comes from is pending, the
+search has a move: its last tier proposes the move, and the checker accepts it with progress
+(`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`, `ProvenanceMoves.lean`).  That a sort
+condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one
 the leaf records, since every node's side conditions are (`sort_of_firstFailure`), and the
 search's closers judge its term after the same definitions (`not_sortUndecided`).  That a fresh
 name nodes of two classes take has a move, under a structural carrier, where the leaf records no
@@ -5087,41 +5091,49 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure NormalFormMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains, which the
-  leaf orders after no `KU` of it, has a move** (`KUBeforeKD`).  Where the leaf orders a `KU` of
-  the variable, logged at another slot or in a state, before a step that it records concluding
-  the `KD` (`conclusionAt`), or with it, the leaf is closed (`leafCloses_of_kuBeforeKD`): no
-  ordering move is pending, so the conclusion is ordered before every logging of the `KU`
-  (`kdBeforeKuMoves`), and every `KU` in a state after a logging (`orderLogMoves`), which closes a
-  cycle (`cyclicOrder`).  This is Tamarin's forbidden chain from a message variable
-  (`hasForbiddenChain`).  What is left:
-  * the leaf records no conclusion of the variable's `KD`, which the ordering moves do not read.
-    The check fails a leaf this way only after the condition on attacker facts, so a step of the
-    leaf concludes every such `KD` that is in a state, or a source case with a derivation
-    explains it.  Neither need record the conclusion, and the checker accepts both.  A chase of
-    the `KD` by the rules (`producer`, where no source refinement applies) adds a step of `irecv`
-    that concludes it: a node of an attacker rule records no conclusion
-    (`Node.recordedConclusions`), and only a step of a chain has its conclusion recorded next to
-    it (`stepRecord`).  A source case of a `KD` of a variable records the steps of its derivation,
-    and the last of them concludes a term that has the query's value under the case's equations,
-    not the query's pattern.  So no invariant of the contexts the checker reaches gives the
-    recorded conclusion.  The search is not known to reach such a leaf: the frontend's sources
-    refine no `KD` of a variable, and for such a `KD` the search solves only a node's premise, by
-    a chain.  Discharged by a change to the checker that records the `KD` conclusions of every
-    attacker step a reduction adds (a node of `irecv` or of a deconstruction rule), with a
-    condition of the scope that a source case of a `KD` records the conclusion of its query;
-  * a recorded conclusion before which the leaf orders no `KU` of the variable.  In a fully
-    solved Tamarin system the variable comes from a `KU` ordered first, through the edges into
-    every premise and the `KU` of a received pair's components, so that the forbidden chain
-    closes it.  A leaf here may lack that ordering where the check needs no edge (a persistent
-    fact or an output it matches by counting), or where it takes the `KU` of a received
-    application as trivial (a pair, whose components nothing logs).  No model is known where it
-    fails: echoes that receive a pair, or store what they receive in a persistent fact, are
-    proved.  Discharged by a move that records where the variable comes from (the edge into such
-    a premise, the logging of a received pair's components), a change to the search. -/
+  /-- TODO (completeness gap): **a `KD` of a message variable nothing constrains has a move, at a
+  leaf that orders no `KU` of the variable before a step that concludes the `KD`, where the moves
+  that record where such variables come from are done** (`KUBeforeKD`, `provenanceMoves`).  Two
+  cases are proved.
+  * Where the leaf orders a `KU` of the variable, logged at another slot or in a state, before a
+    step that it records concluding the `KD` (`conclusionAt`), or with it, the leaf is closed
+    (`leafCloses_of_kuBeforeKD`).  No ordering move is pending, so the conclusion is ordered before
+    every logging of the `KU` (`kdBeforeKuMoves`), and every `KU` in a state after a logging
+    (`orderLogMoves`), which closes a cycle (`cyclicOrder`).  This is Tamarin's forbidden chain
+    from a message variable (`hasForbiddenChain`).
+  * Where a move that records where a variable of such a `KD` comes from is pending, the search
+    takes it (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`).  The search's last tier proposes
+    the solution of a premise of a step that carries the variable, where no edge and no chain ends
+    at the premise (an output, a persistent protocol fact, an `Fr` or a `KD`), and the sending of a
+    received message that carries the variable, where the leaf has no sending of it with its `KU`
+    before the step that receives it (`provenanceMoves`).  The checker accepts each move with
+    progress (`accept_of_provenanceMoves`).
+  What is left is a leaf where these moves are done.  There, every premise of a step that carries
+  such a variable has an edge or a chain into it, or is a received message that the leaf sends,
+  with its `KU` in the state, before the step, or is a linear protocol fact, which the check reads
+  by edges, or a `KU`.  The claim is that such a leaf orders a `KU` of a variable of these goals before a step that
+  concludes its `KD`, so that the leaf test closes it.  The argument walks back from such a step
+  along the leaf's orderings, which have no cycle at an open leaf.  The scope's rules bind every
+  variable of a conclusion in a premise, or sort it (`GRuleRegistry.Grounded`, which the
+  fresh-names criterion asks of the model), so a premise of each step on the way carries the
+  variable.  Its edge or its chain leads back to an earlier step that carries the variable, or that
+  concludes the `KD` of another such variable, until the walk reaches a received message.  The eager
+  moves then log the variable's `KU` before the message's sending: the ordering's loggings for the
+  variable itself, the splits for a pair, and the merges for a message that a step builds.  The
+  proof is not written.  Along the walk it needs that the facts at the two ends of an edge are one
+  after the definitions, and how each rule of the attacker concludes a `KU`.  It also needs a way
+  through the source cases of the certificate: their ingredients and the steps they record are at
+  slots without a node, where no edge leads, and the moves do not order a producer before them.  No
+  model of the scope is known where it fails: the search finds a plan for echoes that receive a
+  pair, that store what they receive in a persistent fact, or that bind the variable by an `Fr`
+  (`Tamalean/Test/Search/ProvenanceMoves.lean`).  A rule that binds a variable of an output in no
+  premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes such a
+  rule.  Discharged by the proof of the walk, with a move that orders a producer before a source
+  case's ingredient where the proof needs one. -/
   kdOfVariable : ∀ l t s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))) →
-    ¬KUBeforeKD registry (readCtx l.ctx) t → HasMove registry refs D l
+    ¬KUBeforeKD registry (readCtx l.ctx) t → provenanceMoves registry D l.ctx = [] →
+    HasMove registry refs D l
 
 /-- **The gap on the assembly**, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
 structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -5182,7 +5194,9 @@ derivation (`leafFailure_ne_inexact`); an undecided negated ordering has a move
 rules or by the source table (`acceptedMoves_ne_nil_of_actionWithoutStep`), a pending eager
 split (`hasMove_of_unsplit`), a pending merge (`hasMove_of_unmerged`), and a pending
 ordering (`hasMove_of_unordered`); a `KD` of a message variable that the leaf concludes after a
-`KU` of it is closed (`leafCloses_of_kuBeforeKD`); a sort condition the leaf does not meet is
+`KU` of it is closed (`leafCloses_of_kuBeforeKD`), and one where a move that records where the
+variable comes from is pending has that move (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`);
+a sort condition the leaf does not meet is
 closed (`leafCloses_of_sort`); and a fresh name nodes of two classes take has a move, where the
 search restates every consumption of it (`hasMove_of_freshTwice`), which it does where it
 substitutes definitions, as the scope asks (`not_unrestatedFresh_of_eager`, with the invariant's
@@ -5421,7 +5435,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | kdOfVariable t s =>
           by_cases hk : KUBeforeKD registry (readCtx l.ctx) t
           · exact closed (leafCloses_of_kuBeforeKD hf hk)
-          · exact nf.kdOfVariable l t s ho hf hk
+          · -- a move that records where a variable comes from, where one is pending
+            by_cases hp : provenanceMoves registry D l.ctx = []
+            · exact nf.kdOfVariable l t s ho hf hk hp
+            · exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil hl.bounds
+                (leafCloses_eq_false hopen) S.model.inFromSend hp
   | assembly why =>
       obtain ⟨cert, hc, -⟩ := firstFailure_of_leafFailure hf
       rcases asm.blocked l why ho hf cert hc with hp | hm
