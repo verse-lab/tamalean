@@ -39,6 +39,7 @@ import Tamalean.Test.FullAttacker.Frontend
 import Tamalean.Test.Redundancy.DeconstructionFirst
 import Tamalean.Test.Redundancy.DeductionOrder
 import Tamalean.Test.Redundancy.FreshNames
+import Tamalean.Test.Redundancy.GroundCriteria
 import Tamalean.Test.Redundancy.Merges
 import Tamalean.Test.Redundancy.NoIEquality
 import Tamalean.Test.Redundancy.NodeReaders
