@@ -1529,6 +1529,32 @@ def emitExposureSources (registry unions : String)
     s!"⟨[{source}]⟩")
   emitCmd (s!"instance : Tamalean.Core.CertifiedSources [{source}] :=\n" ++
     s!"  ⟨by simp only [List.mem_singleton, forall_eq]; exact {ns}.tableSources_sound {args}⟩")
+  -- The same analysis as a graph source, which `certify` reads in place of the source above: its
+  -- carrier collapses no constructor to a name (`GTheory.FreshSafeOnConstructors`), so the step
+  -- that logs a name's `KU` is a `coerce`.  Where that does not check, the model keeps the source
+  -- above alone.
+  let fresh := s!"{registry}_freshSafeOnConstructors"
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {fresh} : {registry}.theory.FreshSafeOnConstructors :=\n" ++
+      "  Tamalean.Core.GRuleRegistry.freshSafeOnConstructors_of_ofAC_destructors rfl\n" ++
+      "    (fun f => by cases f <;> decide)") do
+    return
+  let graph := s!"{registry}_exposureGraphSource"
+  let ck := "Tamalean.Core.Refutation.Checker"
+  emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
+    s!"  {ns}.graphSource {registry} (fun f => protocolSig.isDestructor f) {table}")
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
+      s!"  intro _ hv hn\n" ++
+      s!"  exact {ns}.graphSource_extendsOn {registry} {opn} {registry}_exposureLaw " ++
+      s!"{registry}_unionExposure {registry}_constsFixed {registry}_freshPayload " ++
+      s!"{registry}_frFromFresh ({ns}.collapseLaw_of_freshSafeOnConstructors {fresh}) " ++
+      s!"{table}_valid (fun _ => True) hv hn") do
+    return
+  emitCmd (s!"instance (priority := mid) : {ck}.DefaultGraphSources {registry} := ⟨[{graph}], []⟩")
+  emitCmd (s!"instance : {ck}.CertifiedGraphSources {registry} [{graph}] :=\n" ++
+    s!"  ⟨by simp only [List.mem_singleton, forall_eq]; intro _ hv hn; " ++
+    s!"exact {graph}_extendsOn hv hn⟩")
 
 /-! ## The requirements of the bridge to the full attacker -/
 

@@ -27,11 +27,11 @@ What is checked here:
   as data with the kernel's check of it, the default sources and their covering certificate;
 * `key_secret` and `hashed_secret`, proved by bare `certify`: a key that only encrypts, and a
   name sent only inside a hashed multiset, have no output through which they reach the attacker;
-* `secret_s`, which Tamarin verifies and `certify` does not prove: the name is sent inside a
-  multiset encrypted under a secret key.  The analysis names that output, since a decryption
-  brings the name out, and does not ask for the key.  A source that follows the deconstruction
-  under the key is what the derived sources of a model without an equational builtin have
-  (`KeyedExtraction`), and those are stated for a carrier without union deconstruction;
+* `secret_s`, which Tamarin verifies, the name sent inside a multiset encrypted under a secret
+  key, proved by bare `certify` too.  The analysis names that output, since a decryption brings
+  the name out, and does not ask for the key; but as a graph source its case is a `coerce` with
+  its `KD` premise open, and the step of `Send` before it, so the search follows the
+  deconstruction from the output and asks for the key, as Tamarin does;
 * a protocol rule that takes a union apart (`Forward`): with the model's union symbol its output
   is a back-edge to its input, and the key's secrecy is proved; without, it would be an output
   through which every name can reach the attacker;
@@ -121,24 +121,15 @@ set_option tamalean.certifyStats true in
 example : Lemmas.key_secret := by
   certify
 
-/-!
-`secret_s` is true, and Tamarin verifies it: the name is sent only as
-`senc(~s ++ 'a', k)` under a key that stays secret.  `certify` does not prove it.  The exposure
-analysis is of the positions a deconstruction can bring to the root, and the message of an
-encryption is one, so its one case for `KU(~s)` is that `Send` sent the encryption; it does not
-ask for the key.  Nothing contradicts that case, and no trace can be built from it either: the
-case records no derivation.  So the search ends with the leaf that has that case, and the report
-names the case: the leaf is not solved, since the attacker's `KU(~s)` is solved there only by a
-case that records no derivation.
--/
-
-/--
-error: certify: unverifiable: KU(~?0) at #2 was solved by the case "Send outputs it" of the source refinement for KU(?0) (#1 of the 1 in use), which records no derivation
-  no trace can be built from this leaf, and it is no attack
-attack extraction: no trace could be built from this leaf: KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "Send outputs it", which records no derivation
--/
-#guard_msgs (substring := true) in
-example : Lemmas.secret_s := by
+/-- **A name sent only under a secret key is secret**: `secret_s`, which Tamarin verifies, the
+name sent only as `senc(~s ++ 'a', k)`.  The exposure analysis is of the positions a
+deconstruction can bring to the root, and the message of an encryption is one, so its one case
+for `KU(~s)` is that `Send` sent the encryption: as a graph source, a `coerce` of `~s` whose
+`KD` premise is open, and the step of `Send` before it.  The search solves the premise by a
+chain from a received output, which reaches `~s` only through the decryption, whose key `k`
+stays secret.  The source refinement this restates said only that `Send` sent it, which no
+trace could be built from, and `certify` stopped there. -/
+theorem secret_s : Lemmas.secret_s := by
   certify
 
 end MultisetSecrecy
@@ -274,6 +265,12 @@ info: 'Tamalean.Test.Sources.MultisetSecrecy.hashed_secret' depends on axioms: [
 -/
 #guard_msgs in
 #print axioms MultisetSecrecy.hashed_secret
+
+/--
+info: 'Tamalean.Test.Sources.MultisetSecrecy.secret_s' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms MultisetSecrecy.secret_s
 
 /--
 info: 'Tamalean.Test.Sources.MultisetForward.key_secret' depends on axioms: [propext, Classical.choice, Quot.sound]
