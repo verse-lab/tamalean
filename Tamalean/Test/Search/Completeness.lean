@@ -527,6 +527,12 @@ info: 'Tamalean.Core.Refutation.Search.Reached.namesOnly' depends on axioms: [pr
 #print axioms Reached.namesOnly
 
 /--
+info: 'Tamalean.Core.Refutation.Search.Reached.takersCover' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.takersCover
+
+/--
 info: 'Tamalean.Core.Refutation.Search.SearchNames.dno_of_mem_acceptedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

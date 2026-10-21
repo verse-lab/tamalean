@@ -7,6 +7,7 @@ import Tamalean.Core.Search.QuietSlots
 import Tamalean.Core.Search.SearchNames
 import Tamalean.Core.Search.SearchNamesOnly
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
+import Tamalean.Core.Search.Invariant.TakersCover
 import Tamalean.Core.Search.PathReplays
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.Invariant.SidesRecorded
@@ -121,10 +122,12 @@ deconstruction rule (`Reached.chainStarts`), every chain between two positions t
 premise of a node at its slot that every solution makes one with it
 (`Reached.consumptionsTied`), no public name with a prime, of a pattern or of a rule of a node
 (`Reached.namesUnprimed`), so that the names the construction gives the variables a solved leaf
-leaves open, `A'`, `B'`, …, are faithful, and only names as concrete terms, in a pattern or in a
-rule of a node (`Reached.namesOnly`).  The edges, the actions and the premises recorded loosely are
-stated over the solutions of the equations, not after the context's definitions, which change as
-the context grows; at a solved leaf they give the forms the construction reads
+leaves open, `A'`, `B'`, …, are faithful, only names as concrete terms, in a pattern or in a
+rule of a node (`Reached.namesOnly`), and every node that takes a fresh name with an instance
+that covers its rule's parameters (`Reached.takersCover`).  The edges, the actions and the
+premises recorded loosely are stated over the solutions of the equations, not after the
+context's definitions, which change as the context grows; at a solved leaf they give the forms
+the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and,
 the leaf writing names only as concrete terms, one fact after the definitions
 (`SolvedForm.resFact_eq_of_factsUnified`).  Every conjunct is proved: the invariant holds
@@ -432,10 +435,12 @@ patterns are normal forms; its edges join facts that every solution of its equat
 its chains start at steps of `irecv` or of a deconstruction rule, and run between positions of
 its nodes that carry `KD`; every premise it records loosely is a premise of a node at its
 slot; no public name of it, nor of a rule of its nodes, has a prime, so that the names the
-construction gives the variables it leaves open are none it or the rules mention; and it writes
+construction gives the variables it leaves open are none it or the rules mention; it writes
 names only as concrete terms, and so do the rules of its nodes, so that no equation of it has a
-side that is a compound concrete term and two of its facts with one value are one pattern.  The
-edges, the actions and the premises recorded
+side that is a compound concrete term and two of its facts with one value are one pattern; and
+every node of it that takes a fresh name has an instance that covers its rule's parameters, so
+that the node's premises mention only metavariables of its instance.  The edges, the actions and
+the premises recorded
 loosely are stated over every solution of the equations (`Unifies`), and not after the context's
 definitions, which change as the context grows: at a leaf that passes the check's condition on
 equations they give that edges join and actions are observed after the definitions, as the
@@ -457,6 +462,7 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   consumptionsTied : ConsumptionsTied ctx
   namesUnprimed : NamesUnprimed ctx
   namesOnly : NamesOnly ctx
+  takersCover : TakersCover ctx
 
 /-! ## The scope -/
 
@@ -968,9 +974,9 @@ scope, whatever the criteria (`AnyCriteriaScope`): every conjunct is proved (`Re
 `Reached.noDestructor`, `Reached.noNormalForm`, `Reached.nodesOfRegistry`,
 `Reached.sidesRecorded`, `Reached.guardedUniversals`, `Reached.edgesUnified`,
 `Reached.actionsUnified`, `Reached.chainStarts`, `Reached.chainsAtKD`,
-`Reached.consumptionsTied`, `Reached.namesUnprimed`, `Reached.namesOnly`), with the source
-table's leaves keeping it because they are contexts the checker reaches from their goals
-(`TableScope.reached`). -/
+`Reached.consumptionsTied`, `Reached.namesUnprimed`, `Reached.namesOnly`,
+`Reached.takersCover`), with the source table's leaves keeping it because they are contexts the
+checker reaches from their goals (`TableScope.reached`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (S : AnyCriteriaScope registry refs D ctx₀)
@@ -1015,7 +1021,9 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
       M.theory.2.1 M.theory.2.2 M.sources.2.2.2.2
       (M.table.namesOnly (rulesNamesOnly_of_namesOnlyB M.namesOnly M.sides) M.theory.2.1
         M.theory.2.2)
-      (namesOnly_of_namesOnlyB S.seed.formulas S.seed.namesOnly) }
+      (namesOnly_of_namesOnlyB S.seed.formulas S.seed.namesOnly)
+    takersCover := h.takersCover M.theory.2.1 M.sources.2.1
+      (takersCoverIn_of_formulasOnlyB S.seed.formulas) }
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): no such context has
