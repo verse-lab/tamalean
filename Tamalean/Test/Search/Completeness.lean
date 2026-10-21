@@ -32,11 +32,14 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
 * that a true lemma whose negation has `⊥` among its parts, which is in the scope, is proved:
   the search closes `⊥` by its instance with no binding;
 * that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
-  (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides;
+  (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides, Tamarin's
+  guardedness among them (`TraceFormula.guardedB`);
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
-  that nothing guards, which the seed does not cover and the lemma's scope excludes, and that the
-  lemma's scope admits a negated action at a slot that only a disjunction guards, which the seed
-  covers (`GoalMoves.negatedLogged`, `SlotsCovered`);
+  that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
+  does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
+  Tamarin, and the lemma's scope, refuse its lemma; and that the seed of a guarded lemma covers its
+  slots, through a time equation of its antecedent too (`GoalMoves.negatedLogged`,
+  `SlotsCovered`, `SlotsCovered.of_certifySeed`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -155,6 +158,24 @@ info: 'Tamalean.Core.Refutation.Seed.seedOf_spec' depends on axioms: [propext, C
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.Seed.seedOf_spec
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SlotsCovered.of_certifySeed' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms SlotsCovered.of_certifySeed
+
+/--
+info: 'Tamalean.Core.Refutation.Seed.seedOf_slotsCovered' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Seed.seedOf_slotsCovered
+
+/--
+info: 'Tamalean.Core.Refutation.Seed.guardedB_simpGoal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Seed.guardedB_simpGoal
 
 /--
 info: 'Tamalean.Core.Refutation.Search.synthPlanE_leafPlanData' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1177,7 +1198,7 @@ private def nonceSecrecy : TraceFormula protocolSig :=
 /-- **MinimalPSK's nonce secrecy is a lemma of the scope** of the statement about the lemma
 (`LemmaScope`), with no reused lemma: the model's and the criteria's parts above, and the
 lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
-the scope, and the witness evaluator decides its negation. -/
+the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks. -/
 example : LemmaScope registry refs D nonceSecrecy [] [registryPairingHead]
     (some registryFreshNames) (some registryDeconstructionFirst) where
   model := modelScope
@@ -1185,6 +1206,7 @@ example : LemmaScope registry refs D nonceSecrecy [] [registryPairingHead]
   closed := by decide +kernel
   seed := by decide +kernel
   negationDecided := by decide +kernel
+  guarded := by decide +kernel
 
 end MinimalPSK
 
@@ -1406,8 +1428,8 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 `GoalMoves.negatedLogged` is left at a leaf that has opened all its formulas and has a negated
 action at a slot whose class has neither a node nor an observed action, where the search has a
-source table or the seed has a free slot it does not cover (`NegatedLeft`): from a seed that covers
-the free slots of its formulas with an action (`SlotsCovered`), without a source table, every leaf
+source table: from a seed that covers the free slots of its formulas with an action
+(`SlotsCovered`, a hypothesis of the statements from a seed), without a source table, every leaf
 the search reaches covers them (`SearchReachable.slotsCovered`), and at a leaf that has opened all
 its formulas a covered slot has a node or an observed action in its class
 (`SlotsCovered.anchored`).  The seed `[¬Finish()@#0]` of MinimalPSK does not cover `#0`, and the
@@ -1415,9 +1437,13 @@ search reaches the case at its root.  The seed of a closed lemma can be such a s
 lemma's time point has no guard: the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` (written by
 hand: the property DSL refuses the unguarded `#j`) passes every check of the seed's part of the
 scope, and has `¬B()@#1` at a slot that nothing guards, which it does not cover.  The statement
-about the lemma excludes it: the witness evaluator does not decide its negation
-(`LemmaScope.negationDecided`).  The seed of `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`,
-whose slot only the disjunction guards, until the search splits it; it covers the slot. -/
+about the lemma excludes it, as Tamarin does: `#j` is unguarded (`LemmaScope.guarded`), and the
+witness evaluator does not decide its negation (`LemmaScope.negationDecided`).  The seed of
+`All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards, until
+the search splits it; it covers the slot, but Tamarin refuses the lemma, whose antecedent is no
+conjunction of guards, and so does the statement about the lemma.  The seed of a guarded lemma
+covers its slots (`SlotsCovered.of_certifySeed`): that of `All #i #j. A()@#i & #i = #j ==> C()@#j`
+solves the time equation, and has `¬C()@#0` at the slot of its observation. -/
 
 tamarin_theory NegSlot
 rule R1:
@@ -1437,7 +1463,7 @@ private def unguarded : TraceFormula protocolSig :=
   .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] : Ctx protocolSig)
 
 #guard (unguarded.toNNF true).closed && (seedOf unguarded).seedScopeB registry.theory &&
-  !TraceEval.decidesB registry.theory (unguarded.toNNF false)
+  !TraceEval.decidesB registry.theory (unguarded.toNNF false) && !unguarded.guardedB
 
 /-- `All #i. A()@#i | B()@#i ==> C()@#i`. -/
 private def disjunctive : TraceFormula protocolSig :=
@@ -1449,7 +1475,22 @@ private def disjunctive : TraceFormula protocolSig :=
   .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig)
 
 #guard (disjunctive.toNNF true).closed && (seedOf disjunctive).seedScopeB registry.theory &&
-  TraceEval.decidesB registry.theory (disjunctive.toNNF false)
+  TraceEval.decidesB registry.theory (disjunctive.toNNF false) && !disjunctive.guardedB
+
+/-- `All #i #j. A()@#i & #i = #j ==> C()@#j`. -/
+private def timeEq : TraceFormula protocolSig :=
+  .allT ⟨0⟩ (.allT ⟨1⟩ (.imp (.and (.action (.ProtoAction .A []) ⟨0⟩) (.tEq ⟨0⟩ ⟨1⟩))
+    (.action (.ProtoAction .C []) ⟨1⟩)))
+
+#guard seedOf timeEq == ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
+  .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig)
+
+#guard (timeEq.toNNF true).closed && timeEq.guardedB
+
+open Tamalean.Core.Refutation.Search in
+/-- The seed of `All #i #j. A()@#i & #i = #j ==> C()@#j` covers its slots, as the seed of every
+closed guarded lemma does. -/
+example : SlotsCovered (seedOf timeEq) := seedOf_slotsCovered (by decide +kernel) (by decide +kernel)
 
 open Tamalean.Core.Refutation.Search in
 /-- The seed of `All #i. A()@#i | B()@#i ==> C()@#i` covers its slot: the disjunction guards it,
@@ -1470,8 +1511,8 @@ example : SlotsCovered ([.formula (.or (.atom true (.action (.ProtoAction .A [])
 open Tamalean.Core.Refutation.Search in
 /-- The seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover its slot `#1`: no node,
 no observed action and no equation of slots puts it in a class with an action, and no formula of
-the seed guards it.  The statement about the lemma excludes the lemma
-(`LemmaScope.negationDecided`). -/
+the seed guards it.  The statement about the lemma excludes the lemma (`LemmaScope.guarded`,
+`LemmaScope.negationDecided`). -/
 example : ¬SlotsCovered ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
     .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] : Ctx protocolSig) := by
   intro h

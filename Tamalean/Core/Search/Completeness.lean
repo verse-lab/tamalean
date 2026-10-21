@@ -30,6 +30,7 @@ import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Proof.Derivations.DerivationSound
 import Tamalean.Core.Proof.Sources.DestructorFreeSources
 import Tamalean.Core.Search.SeedSound
+import Tamalean.Core.Search.GuardedSeed
 import Tamalean.Core.Proof.Checker.LemmaReuseSound
 
 /-!
@@ -69,9 +70,10 @@ from them, and a fourth, of what `certify` gets, from the third:
   (`Seed.certifySeed`: `Seed.seedOf φ`, with the reused lemmas seeded into it), which a trace of
   the model realizes exactly where it violates `φ` (`Seed.seedOf_spec`).  So the last statement
   holds of the lemma, the gap between the seed and the lemma closed
-  (`EvaluatorGap.of_certifySeed`), for a lemma of the scope (`LemmaScope`: the seed's part of the
-  scope read as checks the kernel decides on the lemma) whose reused lemmas hold on every valid
-  trace.
+  (`EvaluatorGap.of_certifySeed`), and the seed covering its slots (`SlotsCovered.of_certifySeed`),
+  for a lemma of the scope (`LemmaScope`: the seed's part of the scope read as checks the kernel
+  decides on the lemma, and the lemma guarded as Tamarin asks, `TraceFormula.guardedB`) whose
+  reused lemmas hold on every valid trace.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -138,7 +140,8 @@ between what the code does and what the statement needs, collected in structures
 about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
 of the check (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`).  The
 statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
-too (`EvaluatorGap`), which the statement about the lemma does not need; and every statement takes
+too (`EvaluatorGap`), and that the seed covers the free slots of its formulas with an action
+(`SlotsCovered`), which the statement about the lemma does not need; and every statement takes
 the precondition that the seeded lemmas hold on every valid trace (`LemmasHold`).  Each field's docstring starts with `TODO (completeness gap):`
 and says what the gap is, the smallest model where it fails today, if one is known, and what would
 discharge it.  A field is about one thing: one conjunct of the invariant, one check of the trace
@@ -220,7 +223,10 @@ formulas with an action, every leaf the search reaches covers them (`SearchReach
 the search opens an existential of a slot at a slot its body guards, and instantiates a universal
 only at the slots of observations and of the free slots of its equation guards, where the checker
 may take any slot.  So at a leaf that has opened all its formulas, a negated action is in a class
-with a node or an observed action (`SlotsCovered.anchored`), which `openContra` closes.
+with a node or an observed action (`SlotsCovered.anchored`), which `openContra` closes.  In
+`GuardedSeed.lean`, that the seed of a closed lemma guarded as Tamarin asks covers them
+(`SlotsCovered.of_certifySeed`): each time point of its prefix has an action of the antecedent, or
+a time equation of it to one, so that its slot is an observation's.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
@@ -4898,13 +4904,6 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     NotOfStepLeft D.table l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
 
-/-- **Where the search's paths may leave a negated action at a slot that nothing anchors**: the
-search has a source table, or the seed has a free slot of a formula with an action that it does not
-cover (`SlotsCovered`).  Elsewhere every leaf the search reaches covers the free slots of its
-formulas with an action (`SearchReachable.slotsCovered`). -/
-def NegatedLeft (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop :=
-  D.table ≠ [] ∨ ¬SlotsCovered ctx₀
-
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions and attacker
 facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every failure on formulas has
 a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
@@ -4960,8 +4959,9 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     ForeignUnanswered l.ctx A s → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
   observed action, at a leaf that has opened all its formulas, has a move, where the search has a
-  source table or the seed leaves a slot uncovered** (`NegatedLeft`).  Everywhere else the leaf is
-  closed or has a move.
+  source table**.  Everywhere else the leaf is closed or has a move, from a seed that covers the
+  free slots of its formulas with an action (`SlotsCovered`, a hypothesis of the statements from a
+  seed), which the seed of a lemma of the scope does (`SlotsCovered.of_certifySeed`).
   * In a class with a node or an observed action, the leaf is closed
     (`SolvedForm.openContra_of_negatedLogged`).  The class's step is a node of the leaf, whose
     action the leaf observes at its slot, or the leaf observes the action in the class, and
@@ -4986,22 +4986,20 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     formulas, a covered slot is in a class with a node or an observed action
     (`SlotsCovered.anchored`).  The checker instantiates a universal at any slot, so the
     invariant does not hold of every context it reaches.
-  What is left (`NegatedLeft`):
-  * A seed with a free slot of a formula with an action that it does not cover.  The seed
-    `[¬Finish()@#0]` of MinimalPSK meets every condition the scope asks of a seed, and the search
-    has no move at its root.  The statement about the lemma excludes such a seed: the seed of
-    `All #i #j. A()@#i & not (B()@#j) ==> F` has `¬B()@#1` at a slot that nothing guards, but the
-    witness evaluator does not decide that lemma's negation (`LemmaScope.negationDecided`); the
-    seed of `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`, whose slot the disjunction guards
-    (both in `Tamalean/Test/Search/Completeness.lean`).  No seed of a lemma of the scope is known
-    that does not cover its slots: a negation the witness evaluator decides has positive guards of
-    every time point of the lemma's prefix, which are the seed's free slots.
-  * A search with a source table: an entry's leaves are any checked plan's, which can instantiate
-    a universal at any slot, so a case of the entry can bring a negated action at a slot that
-    nothing guards.  No table `source_table` emits is in the scope (`TableScope`).
-  No model in the scope is known where it fails.  Discharged by a proof that the seed of a lemma
-  of the scope covers its slots (through `Seed.seedOf`, from `LemmaScope.negationDecided`), and by
-  a source table whose leaves cover theirs, or by no source table in the scope. -/
+  What is left: a search with a source table.  An entry's leaves are any checked plan's, which can
+  instantiate a universal at any slot, so a case of the entry can bring a negated action at a slot
+  that nothing guards.  For example, an entry goal `[A()@#0, ∀#k. ¬B()@#k ∨ ¬C()@#k]` meets
+  `TableScope`, and a plan that instantiates the universal at a fresh `#5` leaves `¬B()@#5` at a
+  slot that nothing anchors.  No table `source_table` emits is in the scope (`TableScope`).  A seed
+  that does not cover its slots reaches the case with no move: the seed `[¬Finish()@#0]` of
+  MinimalPSK meets every condition the scope asks of a seed, and the search has no move at its
+  root; the statements from a seed take `SlotsCovered` for that.  The seed of a closed lemma
+  covers its slots where the lemma is guarded as Tamarin asks (`TraceFormula.guardedB`,
+  `LemmaScope.guarded`): the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` has `¬B()@#1` at a
+  slot that nothing guards, and Tamarin reports `#j` unguarded (in
+  `Tamalean/Test/Search/Completeness.lean`).  No model in the scope is known where it fails.
+  Discharged by a source table whose leaves cover their slots, or by no source table in the
+  scope. -/
   negatedLogged : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     ((∀ t N, Constraint.node t N ∈ l.ctx → sameSlot l.ctx t s = false) ∧
@@ -5009,7 +5007,7 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
       openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
         true) →
-    NegatedLeft D ctx₀ → HasMove registry refs D l
+    D.table ≠ [] → HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -5182,7 +5180,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
-    (asm : AssemblyMoves registry refs D lemmas ctx₀)
+    (asm : AssemblyMoves registry refs D lemmas ctx₀) (covers : SlotsCovered ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some f)) : HasMove registry refs D l := by
@@ -5291,21 +5289,21 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · by_cases hall : ∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
                     openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups
                       φ = true
-                · by_cases hleft : NegatedLeft D ctx₀
+                · by_cases htable : D.table ≠ []
                   · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩
-                      hall hleft
+                      hall htable
                     · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
                     · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
                   · -- without a source table, from a seed that covers its slots, the leaf covers
                     -- the negated action's slot, which at a leaf that has opened all its formulas
                     -- is in a class with a node or an observed action
-                    simp only [NegatedLeft, ne_eq, not_or, not_not] at hleft
+                    rw [ne_eq, not_not] at htable
                     obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
                     obtain ⟨-, -, hact⟩ := actionFailure_of_negatedLogged hff
                     obtain ⟨hneg, -⟩ := actionFailure_negatedLogged hact
-                    have hcov := hl.slotsCovered S.model.theory.2.2 S.model.theory.2.1 hleft.1
+                    have hcov := hl.slotsCovered S.model.theory.2.2 S.model.theory.2.1 htable
                       S.model.graphSources (fun _ hc => Reached.decided S.toAnyCriteriaScope hc)
-                      (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) hleft.2
+                      (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) covers
                     rcases hcov.anchored hall hneg with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
                     · exact absurd (.inl ⟨t, N, hN, hts⟩) hcls
                     · exact absurd (.inr ⟨B, t, Ctx.mem_expand_of_mem hB rfl, hts⟩) hcls
@@ -5415,7 +5413,9 @@ def AttackAt (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
 fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a
 plan, which the kernel checks; or it fails, at a leaf at least, and at every leaf it fails with
 it has a move that costs fuel (`OutOfFuel`: it stopped there for want of fuel), or the leaf
-gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
+gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.  The seed covers the
+free slots of its formulas with an action (`SlotsCovered`), as the seed of a lemma of the scope
+does (`SlotsCovered.of_certifySeed`): progress reads it at a negated action (`move_of_unsolved`).
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and the two statements on its model: a leaf
@@ -5431,7 +5431,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
+    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
@@ -5456,7 +5456,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             cases f with
             | some f =>
                 exact absurd hnone
-                  (hreach.move_of_unsolved S eqs graph goal nf asm hopen hf)
+                  (hreach.move_of_unsolved S eqs graph goal nf asm covers hopen hf)
             | none =>
                 exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
@@ -5521,7 +5521,8 @@ negation wanted, that the built-in criteria keep where `builtinCriteria`) is
 * or a failure, and then only where the search failed at leaves, one at least, at every one of
   which it stopped for want of fuel (`OutOfFuel`).
 
-Proved from the search's statement (`synthPlanE_never_stuck`), with no gap more, and from what
+Proved from the search's statement (`synthPlanE_never_stuck`), with no gap more (its seed covers its
+slots, `SlotsCovered`, as there), and from what
 `certifyData` is proved to take of the search: its plan, converted and encoded
 (`synthPlanE_leafPlanData`), and the trace of a leaf that gives an attack (`certifyData_trace`).
 
@@ -5537,7 +5538,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
-    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ)
+    (eval : EvaluatorGap registry refs D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
     (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
@@ -5566,7 +5567,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons hlem eval eqs graph goal nf asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval covers eqs graph goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -5588,7 +5589,8 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
 `certify` searches from the seed of the lemma `φ` it is given, with the reused lemmas seeded into
 it (`Seed.certifySeed`), and that seed means the lemma's negation (`Seed.seedOf_spec`).  So the
 statements from a seed hold of the lemma, the gap between the seed and the lemma closed
-(`EvaluatorGap.of_certifySeed`), and the seed's part of the scope a check on the lemma
+(`EvaluatorGap.of_certifySeed`), the seed covering its slots (`SlotsCovered.of_certifySeed`, for a
+lemma guarded as Tamarin asks), and the seed's part of the scope a check on the lemma
 (`LemmaScope`). -/
 
 /-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
@@ -5681,7 +5683,22 @@ condition on them a Boolean the kernel evaluates:
   (`Seed.certifySeed`), passes the checks of the seed's part of the scope (`Ctx.seedScopeB`,
   `SeedScope`), among them that none of its public names has a prime (`Ctx.unprimedNamesB`);
 * the witness evaluator decides `φ`'s negation (`TraceEval.decidesB`): every quantifier of it has
-  the guards the evaluator reads, as the antecedent's actions guard the outer ones. -/
+  the guards the evaluator reads, as the antecedent's actions guard the outer ones;
+* `φ` is guarded as Tamarin asks of a lemma (`TraceFormula.guardedB`, Tamarin's
+  `formulaToGuarded`): each block of universals is an implication whose antecedent's actions and
+  equations guard its variables, each block of existentials has a body whose actions and equations
+  guard them, and so on in every subformula.  Tamarin refuses an unguarded lemma when it loads it.
+  So the seed covers its slots (`SlotsCovered.of_certifySeed`): each time point of the lemma's
+  prefix has an action of the antecedent, or a time equation of it to one, and its slot is an
+  observation's.  `All #i #j. A()@#i & not (B()@#j) ==> F` is outside (`#j`), and so is
+  `All #i. A()@#i | B()@#i ==> C()@#i`, whose antecedent is no conjunction of guards.
+
+Tamarin's guardedness implies none of the other conditions: a lemma's closedness is another of
+Tamarin's checks; the witness evaluator reads a variable of an action at an argument-wise position
+only, as in `All x #i. A(h(x))@#i ==> B(x)@#i`, which is guarded; and the seed's part of the scope
+excludes a guard `KU`, which Tamarin admits.  That every binder of the seed's formulas occurs in its
+body (`Ctx.bindersOccurB`) follows from guardedness, through the seed's construction, which is not
+proved: the condition stays. -/
 structure LemmaScope (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (lemmas : List (ReusableLemma registry))
     (heads : List (TransparentHead registry))
@@ -5692,6 +5709,7 @@ structure LemmaScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   closed : (φ.toNNF true).closed = true
   seed : (Seed.certifySeed φ lemmas).seedScopeB registry.theory = true
   negationDecided : TraceEval.decidesB registry.theory (φ.toNNF false) = true
+  guarded : φ.guardedB = true
 
 /-- A lemma of the scope gives a seed of the scope. -/
 theorem LemmaScope.scope {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
@@ -5715,8 +5733,8 @@ from the seed of `φ` (`Seed.certifySeed`, which `certify` searches from) answer
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with: with
   enough fuel, it finds a plan or an attack.
 
-The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), and the seeded
-lemmas hold on every valid trace (`LemmasHold.of_reused`); the other gaps are hypotheses, as in
+The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), the seed covers its
+slots (`SlotsCovered.of_certifySeed`), and the seeded lemmas hold on every valid trace (`LemmasHold.of_reused`); the other gaps are hypotheses, as in
 the statement from a seed (`certifyData_never_stuck`, from which this one follows). -/
 theorem certify_never_stuck {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {φ : TraceFormula Sig}
@@ -5745,7 +5763,8 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
         certifyData registry refs D lemmas fuel (Seed.certifySeed φ lemmas) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
-    (EvaluatorGap.of_certifySeed S.closed S.negationDecided) eqs graph goal nf asm fuel lemmas
+    (EvaluatorGap.of_certifySeed S.closed S.negationDecided)
+    (SlotsCovered.of_certifySeed S.closed S.guarded) eqs graph goal nf asm fuel lemmas
     raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search
