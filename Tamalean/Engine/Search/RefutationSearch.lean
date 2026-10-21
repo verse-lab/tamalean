@@ -1406,12 +1406,13 @@ first new, useful instance (`saturationMove?`), matching the whole guard at once
 against the context's observations — also after substituting the context's definitions, and
 counting a reachable `KU t` that is not yet logged as an observation (it is logged first,
 `kuLog`), and an `In t` premise as the `K t` and `KU t` of the attacker step that sent it (added
-first, `inLog`) — and then its equations, in order (`matchEqGuards`).  Under a carrier with AC
-or rewrite equations, an observation is also matched modulo the theory, as Tamarin matches
-modulo AC on normal forms (`matchActModE`), when it does not match syntactically or its
-syntactic match leads nowhere; an instance is taken once, also when another matcher finds it at
-bindings equal modulo the theory.  Instances whose matched slots all come from earlier instances
-are bounded per path (`reuseChainBound`), so a lemma that feeds itself cannot stall the search. -/
+first, `inLog`) — and then its equations, whatever their order (`matchEqGuards`).  Under a
+carrier with AC or rewrite equations, an observation is also matched modulo the theory, as
+Tamarin matches modulo AC on normal forms (`matchActModE`), when it does not match syntactically
+or its syntactic match leads nowhere; an instance is taken once, also when another matcher finds
+it at bindings equal modulo the theory.  Instances whose matched slots all come from earlier
+instances are bounded per path (`reuseChainBound`), so a lemma that feeds itself cannot stall the
+search. -/
 
 /-- A guarded universal `∀x̄ ∀#ī. ¬G₁@#i₁ ∨ … ∨ ¬Gₖ@#iₖ ∨ ¬E₁ ∨ … ∨ ¬Eₘ ∨ ψ`: its binders, its
 action guards (the negated actions at bound slots), and its equation guards (the negated
@@ -1549,29 +1550,29 @@ def findGuardMatch {α : Type}
         | none => An.bind fun An =>
             ((modE G An.get σ).filter fun σ' => !(syn.any (same · σ'))).findSome? next
 
-/-- Every extension of a match `σ`/`ρ` of the action guards to the equation guards, read in
-order, as Tamarin's `impliedFormulas` (`Theory/Constraint/System.hs`) extends it
-(`candidateSubsts`): once one side of `s = t` has no unbound binder, the other side is matched
-against its value, syntactically, as it stands or with the context's definitions substituted,
-and, under a carrier matched modulo the theory (`modE`), modulo AC on normal forms
-(`matchModAC`, as the action guards are matched by `matchActModE`), skipping the matchers that
-equal a syntactic one modulo the theory.  Once one side of `#i = #j` is fixed, the other is
-bound to the same slot.  An equation both sides of which are fixed is left to the checker, which
-drops the negated guard only when the context proves the equation (`refutedIn`).  The matchers
-are enumerated in order, so the caller backtracks over them; like the action guards' matching
-modulo the theory, this one can miss matchers (`matchModAC`, with `capped` as there), and it
-never admits one that the checker would not accept. -/
-def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
+/-- **The matcher at one equation guard** `e`: every extension of the bindings `σ`/`ρ` to it, or
+`none` where it cannot read the guard yet, both of its sides having a binder still unbound.  Once
+one side of `s = t` has no unbound binder, the other side is matched against its value, as
+Tamarin's `impliedFormulas` (`Theory/Constraint/System.hs`) extends a match (`candidateSubsts`):
+syntactically, as it stands or with the context's definitions substituted, and, under a carrier
+matched modulo the theory (`modE`), modulo AC on normal forms (`matchModAC`, as the action guards
+are matched by `matchActModE`), skipping the matchers that equal a syntactic one modulo the
+theory.  Once one side of `#i = #j` is fixed, the other is bound to the same slot.  A guard both
+sides of which are fixed is left to the checker, which drops the negated guard only when the
+context proves the equation (`refutedIn`).  The matchers are enumerated in order, so the caller
+backtracks over them; like the action guards' matching modulo the theory, this one can miss
+matchers (`matchModAC`, with `capped` as there), and it never admits one that the checker would
+not accept. -/
+def matchEqGuard (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
-    (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool := true) :
-    List (FormulaAtom Sig) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
-      List (Bindings Sig × List (TimeMetaId × TimeMetaId))
-  | [], σ, ρ => [(σ, ρ)]
-  | .mEq s t :: es, σ, ρ =>
+    (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) :
+    FormulaAtom Sig → Option (List (Bindings Sig × List (TimeMetaId × TimeMetaId)))
+  | .mEq s t =>
       let unfixed := fun (p : Sig.GTermPattern) =>
         p.metas.any fun y => xs.contains y && (σ.lookup y).isNone
-      if !unfixed s && !unfixed t then matchEqGuards T acs modE defs n xs is capped es σ ρ
-      else if unfixed s && unfixed t then []
+      if !unfixed s && !unfixed t then some [(σ, ρ)]
+      else if unfixed s && unfixed t then none
       else
         let (pat, fixed) := if unfixed s then (s, t) else (t, s)
         let q := fixed.subst σ.toSubst
@@ -1584,16 +1585,64 @@ def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool
           (matchModAC acs.get vars (fun p q => decide (p = q) || openEq T p q) capped (patSize p)
             p (normPat T (resolveN defs n q)) σ).filter fun σ' =>
               !syn.any (sameBindingsModE T defs n · σ')
-        (syn ++ viaE).flatMap fun σ' => matchEqGuards T acs modE defs n xs is capped es σ' ρ
-  | .tEq i j :: es, σ, ρ =>
+        some ((syn ++ viaE).map (·, ρ))
+  | .tEq i j =>
       let fixed := fun (k : TimeMetaId) => !is.contains k || ρ.any (·.1 == k)
-      if fixed i && fixed j then matchEqGuards T acs modE defs n xs is capped es σ ρ
-      else if fixed i then
-        matchEqGuards T acs modE defs n xs is capped es σ ((j, lookupSlot ρ i) :: ρ)
-      else if fixed j then
-        matchEqGuards T acs modE defs n xs is capped es σ ((i, lookupSlot ρ j) :: ρ)
-      else []
-  | _ :: es, σ, ρ => matchEqGuards T acs modE defs n xs is capped es σ ρ
+      if fixed i && fixed j then some [(σ, ρ)]
+      else if fixed i then some [(σ, (j, lookupSlot ρ i) :: ρ)]
+      else if fixed j then some [(σ, (i, lookupSlot ρ j) :: ρ)]
+      else none
+  | _ => some [(σ, ρ)]
+
+/-- **One pass of the matcher over the equation guards `es`**, in order: every extension of the
+bindings `σ`/`ρ` to the guards it can read when it reaches them (`matchEqGuard`), each with the
+guards it cannot read yet, in order. -/
+def matchEqGuardsPass (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool) :
+    List (FormulaAtom Sig) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
+      List (List (FormulaAtom Sig) × Bindings Sig × List (TimeMetaId × TimeMetaId))
+  | [], σ, ρ => [([], σ, ρ)]
+  | e :: es, σ, ρ =>
+      match matchEqGuard T acs modE defs n xs is capped σ ρ e with
+      | none =>
+          (matchEqGuardsPass T acs modE defs n xs is capped es σ ρ).map fun r => (e :: r.1, r.2)
+      | some bs =>
+          bs.flatMap fun b => matchEqGuardsPass T acs modE defs n xs is capped es b.1 b.2
+
+/-- **At most `fuel` passes of the matcher over the equation guards `es`**
+(`matchEqGuardsPass`): each pass reads the guards the passes before it could not read, until it
+leaves none, or until it reads none of them, where they wait on each other and there is no
+match. -/
+def matchEqGuardsFrom (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool) :
+    Nat → List (FormulaAtom Sig) → Bindings Sig → List (TimeMetaId × TimeMetaId) →
+      List (Bindings Sig × List (TimeMetaId × TimeMetaId))
+  | 0, _, _, _ => []
+  | fuel + 1, es, σ, ρ =>
+      (matchEqGuardsPass T acs modE defs n xs is capped es σ ρ).flatMap fun r =>
+        if r.1.isEmpty then [r.2]
+        else if r.1.length < es.length then
+          matchEqGuardsFrom T acs modE defs n xs is capped fuel r.1 r.2.1 r.2.2
+        else []
+
+/-- **Every extension of a match `σ`/`ρ` of the action guards to the equation guards `es`,
+whatever their order**: the matcher passes over the guards, each pass reading, in order, the
+guards the passes before it could not read (`matchEqGuardsFrom`), until every guard is read.  A
+guard is read once one of its sides has no unbound binder (`matchEqGuard`), so a guard both of
+whose sides wait on binders that later guards bind is read by a later pass.  Where a pass reads
+no guard, the guards left wait on each other, and there is no match.  Every pass but the last
+reads a guard, so `es.length + 1` passes suffice.  For a universal that `guardedOf` reads as
+guarded, at values of its binders at which its guards hold, the passes bind every binder to its
+value, where the leaf writes names only as concrete terms
+(`SolvedForm.mem_matchEqGuards_of_guardedOf`). -/
+def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool := true)
+    (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
+    List (Bindings Sig × List (TimeMetaId × TimeMetaId)) :=
+  matchEqGuardsFrom T acs modE defs n xs is capped (es.length + 1) es σ ρ
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
 an instance with one says nothing new. -/

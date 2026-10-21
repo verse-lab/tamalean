@@ -12,9 +12,11 @@ construction built from it did not realize it: a formula of the leaf was false o
 solved leaf of the three now realizes its leaf, and `certify` reports each attack.  A fourth,
 `SolvedTwoSends`, has a universal guarded by `K` and two receipts of one message, where the
 construction could add a sending step the leaf does not record; it does not.  A fifth,
-`SolvedGuardOrder`, pins a case that still fails: two true lemmas whose universals have their
-equation guards in an order that the saturation's matcher cannot follow, so that `certify` ends
-at a solved leaf whose built trace falsifies a universal.
+`SolvedGuardOrder`, has two true lemmas whose universals have an equation guard before the
+equation guards that bind its sides.  While the saturation's matcher read the equation guards in
+one pass, in order, `certify` ended at a solved leaf whose built trace falsified a universal; the
+matcher now reads them in passes, and `certify` proves the lemmas with the equations in either
+order.
 
 * **A universal whose guard's variable a definition fixes** (`SolvedUniversal`): the negation of
   the lemma has `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, and a leaf had `?0 = 'c'` and three
@@ -149,75 +151,26 @@ end SolvedTwoSends
 
 namespace SolvedGuardOrder
 
-/-! **Equation guards that the matcher reads in an order it cannot follow** (a test of the
-current behaviour).  Each pair of lemmas states one true property, with the equations of a
-universal's antecedent in two orders.  In the negation of `out_of_order` and of
+/-! **Equation guards in either order.**  Each pair of lemmas states one true property, with the
+equations of a universal's antecedent in two orders.  In the negation of `out_of_order` and of
 `ex_out_of_order`, the universal `∀x y z #i. ¬B(x) @ #i ∨ y ≠ z ∨ y ≠ x ∨ z ≠ x ∨ …` is guarded
 (`Search.guardedOf`): `B(x)` binds `x`, and the equations bind `y` and `z` in one pass, which
 skips `y = z` while neither side is bound.  The saturation's matcher reads the equation guards in
-that order too (`Search.matchEqGuards`), and returns no match at `y = z`, both of whose sides
-have a binder no guard before it has bound.  So the saturation never takes the instance at
-`x = y = z = 'c'`, the solved check finds the universal saturated, and the trace built from the
-leaf falsifies it: `certify` reports no attack and no proof.  The universal is no seeded lemma,
-and the lemmas are in the scope of the completeness statements, so this is where
-`ConstructionGaps.guardsMatched` fails.  With the equations in the order `in_order` and
-`ex_in_order` have, each equation has a bound side when it is read, and `certify` proves the
-lemma.  The checker's acceptance of an instance (`instantiateE`) does not read the guards. -/
+passes (`Search.matchEqGuards`): the first pass leaves `y = z`, both of whose sides have a binder
+that no guard before it binds, and binds `y` and `z` by the two equations after it; the second
+pass reads `y = z`.  So the saturation takes the instance at `x = y = z = 'c'`, and `certify`
+proves the lemmas in both orders.  While the matcher read the equation guards in one pass, in
+order, it returned no match at `y = z`, and `certify` ended at a solved leaf whose built trace
+falsified the universal; the lemmas are in the scope of the completeness statements, and this
+was where `ConstructionGaps.guardsMatched` failed. -/
 
 example : Lemmas.in_order := by certify
 
-/--
-error: certify: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the formula: at ?0 = $c: at ?1 = $c: at ?2 = $c: at #0 = 0: neither side of ((((¬B(?0) @ #0 ∨ ?1 ≠ ?2) ∨ ?1 ≠ ?0) ∨ ?2 ≠ ?0) ∨ C(?1) @ #0) holds: neither side of (((¬B(?0) @ #0 ∨ ?1 ≠ ?2) ∨ ?1 ≠ ?0) ∨ ?2 ≠ ?0) holds: neither side of ((¬B(?0) @ #0 ∨ ?1 ≠ ?2) ∨ ?1 ≠ ?0) holds: neither side of (¬B(?0) @ #0 ∨ ?1 ≠ ?2) holds: B($c) occurs at step 0 (#0); and $c = $c; and $c = $c; and $c = $c; and C($c) does not occur at step 0 (#0)
-path from the goal (5 steps):
-  1. open (∃?0. (∃#0. (A(?0) @ #0 ∧ (∀#1. ¬C($c) @ #1)))) → (∃#0. (A($d) @ #0 ∧ (∀#1. ¬C($c) @ #1)))
-  2. open (∃#0. (A($d) @ #0 ∧ (∀#1. ¬C($c) @ #1))) → (A($d) @ #2 ∧ (∀#1. ¬C($c) @ #1))
-  3. decompose (A($d) @ #2 ∧ (∀#1. ¬C($c) @ #1))
-  4. `origin A` — the step that emitted A($d) → P at #2
-  5. substitute $d for ?3, which the context defines so
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #2  P
-    actions:  A($d), B($c)
-constraints: (∀#1. ¬C($c) @ #1); (∀?0. (∀?1. (∀?2. (∀#0. ((((¬B(?0) @ #0 ∨ ?1 ≠ ?2) ∨ ?1 ≠ ?0) ∨ ?2 ≠ ?0) ∨ C(?1) @ #0)))))
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
--/
-#guard_msgs in
 example : Lemmas.out_of_order := by certify
-
-/--
-error: 1 open leaf
-  1. solved: builds yes, checks no, non-redundant yes, realizes no ((∀?0. (∀?1. (∀?2. (∀#0. ((((¬B(?0) @ #0 ∨ ?1 ≠ ?2) ∨ ?1 ≠ ?0) ∨ ?2 ≠ ?0) ∨ C(?1) @ #0))))) does not hold: )  ← NOT AS THE CHECK SAYS
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
--/
-#guard_msgs in
-example : Lemmas.out_of_order := by solved_table
 
 example : Lemmas.ex_in_order := by certify
 
-/--
-error: certify: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the formula: no value of ?0 satisfies (∃?0. (∃#0. (A(?0) @ #0 ∧ (∀?1. (∀?2. (∀?3. (∀#1. (((¬B(?1) @ #1 ∨ ?2 ≠ ?3) ∨ ?2 ≠ ?1) ∨ ?3 ≠ ?1)))))))) (its candidates: [$d])
-path from the goal (2 steps):
-  1. `origin A` — the step that emitted A($d) → P at #0
-  2. substitute $d for ?0, which the context defines so
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #0  P
-    actions:  A($d), B($c)
-constraints: (∀?1. (∀?2. (∀?3. (∀#1. (((¬B(?1) @ #1 ∨ ?2 ≠ ?3) ∨ ?2 ≠ ?1) ∨ ?3 ≠ ?1)))))
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
--/
-#guard_msgs in
 example : Lemmas.ex_out_of_order := by certify
-
-/--
-error: 1 open leaf
-  1. solved: builds yes, checks no, non-redundant yes, realizes no ((∀?1. (∀?2. (∀?3. (∀#1. (((¬B(?1) @ #1 ∨ ?2 ≠ ?3) ∨ ?2 ≠ ?1) ∨ ?3 ≠ ?1))))) does not hold: )  ← NOT AS THE CHECK SAYS
-every solved leaf builds, checks, is non-redundant and realizes its leaf: no; leaves that do so although the check rejects them: 0
--/
-#guard_msgs in
-example : Lemmas.ex_out_of_order := by solved_table
 
 end SolvedGuardOrder
 

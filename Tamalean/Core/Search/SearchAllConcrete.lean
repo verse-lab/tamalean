@@ -121,62 +121,74 @@ theorem findGuardMatch_allConcrete {α : Type}
         · subst hAn
           simp at h
 
-/-- **The matching of equation guards binds patterns that pass the test**, syntactically, from
-bindings that do, for equations and definitions that do: it matches a side against the other's
+/-- **The matcher at an equation guard binds patterns that pass the test**, syntactically, from
+bindings that do, for a guard and definitions that do: it matches a side against the other's
 value, as it stands or after the definitions. -/
+theorem matchEqGuard_allConcrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsAllConcrete test defs) {n : Nat}
+    {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} {e : FormulaAtom Sig}
+    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
+    {bs : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
+    (he : e.toTrace.allConcrete test = true) (hσ : σ.AllConcrete test)
+    (h : matchEqGuard T acs false defs n xs is capped σ ρ e = some bs) :
+    ∀ b ∈ bs, b.1.AllConcrete test := by
+  cases e with
+  | mEq s t =>
+      simp only [FormulaAtom.toTrace, TraceFormula.allConcrete, Bool.and_eq_true] at he
+      have hq : ∀ (fixed : Sig.GTermPattern), fixed.allConcrete test = true →
+          (fixed.subst σ.toSubst).allConcrete test = true ∧
+            (resolveN defs n (fixed.subst σ.toSubst)).allConcrete test = true := fun fixed hf =>
+        ⟨GTermPattern.allConcrete_subst hσ.toSubst _ hf,
+          hdefs.resolveN n _ (GTermPattern.allConcrete_subst hσ.toSubst _ hf)⟩
+      simp only [matchEqGuard] at h
+      split at h
+      · cases h
+        simpa using hσ
+      · split at h
+        · cases h
+        · cases h
+          intro b hb
+          obtain ⟨σ₁, hσ₁, rfl⟩ := List.mem_map.mp hb
+          simp only [Bool.not_false, ↓reduceIte, List.append_nil, List.mem_eraseDups,
+            List.mem_append, Option.mem_toList] at hσ₁
+          split at hσ₁
+          · rcases hσ₁ with hσ₁ | hσ₁
+            · exact matchTermPat_allConcrete hσ₁ (hq t he.2).1 hσ
+            · exact matchTermPat_allConcrete hσ₁ (hq t he.2).2 hσ
+          · rcases hσ₁ with hσ₁ | hσ₁
+            · exact matchTermPat_allConcrete hσ₁ (hq s he.1).1 hσ
+            · exact matchTermPat_allConcrete hσ₁ (hq s he.1).2 hσ
+  | tEq i j =>
+      simp only [matchEqGuard] at h
+      split at h
+      · cases h
+        simpa using hσ
+      · split at h
+        · cases h
+          simpa using hσ
+        · split at h
+          · cases h
+            simpa using hσ
+          · cases h
+  | action _ _ | tLt _ _ =>
+      simp only [matchEqGuard, Option.some.injEq] at h
+      subst h
+      simpa using hσ
+
+/-- **The matching of equation guards binds patterns that pass the test**, syntactically, from
+bindings that do, for equations and definitions that do (`matchEqGuard_allConcrete`, at every
+guard the passes read, `matchEqGuards_inv`). -/
 theorem matchEqGuards_allConcrete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} (hdefs : DefsAllConcrete test defs) {n : Nat}
     {xs : List TermMetaId} {is : List TimeMetaId} {capped : Bool} :
     ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
       σ.AllConcrete test → (∀ a ∈ es, a.toTrace.allConcrete test = true) →
       ∀ σ' ρ', (σ', ρ') ∈ matchEqGuards T acs false defs n xs is capped es σ ρ →
-        σ'.AllConcrete test
-  | [], σ, ρ, hσ, _, σ', ρ', h => by
-      simp only [matchEqGuards, List.mem_singleton, Prod.mk.injEq] at h
-      obtain ⟨rfl, -⟩ := h
-      exact hσ
-  | .mEq s t :: es, σ, ρ, hσ, hes, σ', ρ', h => by
-      have hst := hes _ List.mem_cons_self
-      simp only [FormulaAtom.toTrace, TraceFormula.allConcrete, Bool.and_eq_true] at hst
-      have hes' : ∀ a ∈ es, a.toTrace.allConcrete test = true :=
-        fun a ha => hes a (List.mem_cons_of_mem _ ha)
-      have hq : ∀ (fixed : Sig.GTermPattern), fixed.allConcrete test = true →
-          (fixed.subst σ.toSubst).allConcrete test = true ∧
-            (resolveN defs n (fixed.subst σ.toSubst)).allConcrete test = true := fun fixed hf =>
-        ⟨GTermPattern.allConcrete_subst hσ.toSubst _ hf,
-          hdefs.resolveN n _ (GTermPattern.allConcrete_subst hσ.toSubst _ hf)⟩
-      simp only [matchEqGuards] at h
-      split at h
-      · exact matchEqGuards_allConcrete hdefs es σ ρ hσ hes' σ' ρ' h
-      · split at h
-        · cases h
-        · obtain ⟨σ₁, hσ₁, h⟩ := List.mem_flatMap.mp h
-          refine matchEqGuards_allConcrete hdefs es σ₁ ρ ?_ hes' σ' ρ' h
-          simp only [Bool.not_false, ↓reduceIte, List.append_nil, List.mem_eraseDups,
-            List.mem_append, Option.mem_toList] at hσ₁
-          split at hσ₁
-          · rcases hσ₁ with hσ₁ | hσ₁
-            · exact matchTermPat_allConcrete hσ₁ (hq t hst.2).1 hσ
-            · exact matchTermPat_allConcrete hσ₁ (hq t hst.2).2 hσ
-          · rcases hσ₁ with hσ₁ | hσ₁
-            · exact matchTermPat_allConcrete hσ₁ (hq s hst.1).1 hσ
-            · exact matchTermPat_allConcrete hσ₁ (hq s hst.1).2 hσ
-  | .tEq i j :: es, σ, ρ, hσ, hes, σ', ρ', h => by
-      have hes' : ∀ a ∈ es, a.toTrace.allConcrete test = true :=
-        fun a ha => hes a (List.mem_cons_of_mem _ ha)
-      simp only [matchEqGuards] at h
-      split at h
-      · exact matchEqGuards_allConcrete hdefs es σ ρ hσ hes' σ' ρ' h
-      · split at h
-        · exact matchEqGuards_allConcrete hdefs es σ _ hσ hes' σ' ρ' h
-        · split at h
-          · exact matchEqGuards_allConcrete hdefs es σ _ hσ hes' σ' ρ' h
-          · cases h
-  | .action _ _ :: es, σ, ρ, hσ, hes, σ', ρ', h
-  | .tLt _ _ :: es, σ, ρ, hσ, hes, σ', ρ', h => by
-      simp only [matchEqGuards] at h
-      exact matchEqGuards_allConcrete hdefs es σ ρ hσ
-        (fun a ha => hes a (List.mem_cons_of_mem _ ha)) σ' ρ' h
+        σ'.AllConcrete test :=
+  fun es σ ρ hσ hes σ' ρ' h =>
+    matchEqGuards_inv (E := fun a => a.toTrace.allConcrete test = true)
+      (I := fun σ _ => σ.AllConcrete test)
+      (fun _ _ _ _ he hσ hm => matchEqGuard_allConcrete hdefs he hσ hm) es σ ρ hes hσ (σ', ρ') h
 
 /-- **The equation guards of a guarded universal pass the test** where the formula does: they are
 negated equations among the disjuncts of its body. -/
