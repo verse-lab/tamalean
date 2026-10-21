@@ -51,15 +51,11 @@ tamarin_theory_file "../Spthy/spthy/solved_two_sends.spthy"
 namespace SolvedUniversal
 
 /--
-error: 8 open leaves
+error: 4 open leaves
   1. solved: builds yes, checks yes, non-redundant yes, realizes yes
   2. solved: builds yes, checks yes, non-redundant yes, realizes yes
   3. solved: builds yes, checks yes, non-redundant yes, realizes yes
   4. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  5. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  6. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  7. solved: builds yes, checks yes, non-redundant yes, realizes yes
-  8. solved: builds yes, checks yes, non-redundant yes, realizes yes
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in

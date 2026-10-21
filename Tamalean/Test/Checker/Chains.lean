@@ -610,16 +610,22 @@ private def wrapBranch : Ctx S :=
 premise had at `#3`, and the `coerce`'s at `#5`. -/
 private def merged : Ctx S := caseOf wrapBranch (.kuUnique (mv 0) ⟨3⟩ ⟨5⟩) 0
 
-/-- The search's first move at `ctx` is of the kind `tag`, has one case, and is free. -/
-private def firstMove (ctx : Ctx S) (tag : String) : Bool :=
-  match Search.acceptedMoves registry refs D ctx {} with
+/-- The search's first move at `ctx`, with the data `D'`, is of the kind `tag`, has one case,
+and is free. -/
+private def firstMove (ctx : Ctx S) (tag : String)
+    (D' : CriteriaData S := D.withoutEagerSubstitution) : Bool :=
+  match Search.acceptedMoves registry refs D' ctx {} with
   | (r, [_]) :: _ => Search.reductionTag r == tag && ({} : Search.Memo S).freeStep registry ctx r
   | _ => false
 
--- **The search's moves there are the plan's**, free: the merge of the two loggings of `KU(?0)`,
--- then the ordering of the step before the logging of `KU(?2)` at `#9`, which closes the leaf
+-- **The search's moves there are the plan's**, free, where it does not substitute the chain's
+-- definitions (for measurements): the merge of the two loggings of `KU(?0)`, then the ordering of
+-- the step before the logging of `KU(?2)` at `#9`, which closes the leaf
 #guard firstMove wrapBranch "kuUnique"
 #guard firstMove merged "kdBeforeKu"
+-- as the search runs for every model, it substitutes the chain's definitions first
+#guard firstMove wrapBranch "substitute" D
+#guard firstMove merged "substitute" D
 #guard Search.leafCloses registry (caseOf merged (.kdBeforeKu (mv 2) ⟨10⟩ ⟨9⟩) 0)
 
 -- The ordering closes the leaf, for the search and for the kernel: the logging at `#9` is before
@@ -645,7 +651,7 @@ example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 10 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table, which the frontend registers:
@@ -661,7 +667,7 @@ local instance (priority := high) : DefaultSourceTableUnderCriteria registry := 
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 23 nodes, 11 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 22 nodes, 10 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **Without the table** the attacker's `KU(~s)` has no source, so the search solves it by the
@@ -859,7 +865,7 @@ theorem secret : Lemmas.secret := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 27 nodes, 9 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 23 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -875,7 +881,7 @@ local instance (priority := high) : DefaultSourceTableUnderCriteria registry := 
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 72 nodes, 34 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 65 nodes, 29 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **Without the table**, by the rules and by chains, with a second chain for the attacker's
@@ -1115,7 +1121,7 @@ namespace ChainNested
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 14 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`** of `chain_nested.spthy`: the chain from the output of `Wrap`

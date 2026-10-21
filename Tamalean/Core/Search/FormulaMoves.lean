@@ -837,11 +837,11 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
   have hnew : ∀ {k : Constraint Sig}, (⟨l.next.slot⟩ : TimeMetaId) ∈ k.timeMetas →
       k ∉ readCtx l.ctx := fun hk => not_mem_readCtx_of_slot hb hk
   -- the search reads the formula as the check does: not opened, whatever the bookkeeping says
-  have hsolved : ∀ c : Bool, (c && (!opensWithProgress φ || openedIn (readCtx l.ctx)
-      ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ)) = false := by
-    intro c; rw [hp, hop]; simp
-  have hsolved' : ∀ c : Bool, (c && (!opensWithProgress φ || openedIn (readCtx (readCtx l.ctx))
-      ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ)) = false := by
+  have hsolved : ∀ c : Bool, (c && openedIn (readCtx l.ctx)
+      ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ) = false := by
+    intro c; rw [hop]; simp
+  have hsolved' : ∀ c : Bool, (c && openedIn (readCtx (readCtx l.ctx))
+      ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
     rw [readCtx_readCtx']; exact hsolved
   cases φ with
   | and a b =>

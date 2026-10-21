@@ -912,6 +912,34 @@ theorem tied_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
       obtain ⟨n, rfl, rfl⟩ := substitute_eq_frPremise hce
       exact key (.Fr n) s (hctx.2 n s hc)
 
+/-- **A premise of a node stays one under a substitution**, in a context that has the defining
+equation (`hdef`): a solution of its equations does not see the substitution, and solves the
+equations of the context before it; the node's premise is substituted with the node. -/
+theorem PremiseOfNode.substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx Sig}
+    (hdef : ∀ θ, Unifies θ (Y ++ ctx.map (Constraint.substitute registry.theory x t)) →
+      θ x = t.eval θ)
+    {F : GFactPattern Sig} {s : TimeMetaId} (h : PremiseOfNode ctx F s) :
+    PremiseOfNode (Y ++ ctx.map (Constraint.substitute registry.theory x t))
+      (F.subst (substAt x t)) s := by
+  set C := Y ++ ctx.map (Constraint.substitute registry.theory x t)
+  have hmem : ∀ c ∈ ctx, Constraint.substitute registry.theory x t c ∈ C :=
+    fun c hc => List.mem_append_right _ (List.mem_map_of_mem hc)
+  have hU : ∀ θ, Unifies θ C → Unifies θ ctx := fun θ hθ a b hm => by
+    have hρ := eval_substAt (hdef θ hθ)
+    have hc := hmem _ hm
+    rcases substitute_eqTerm registry.theory x t a b with he | he
+    · rw [he] at hc
+      exact hθ a b hc
+    · rw [he] at hc
+      have := hθ _ _ hc
+      rwa [GTermPattern.eval_subst_of hρ, GTermPattern.eval_subst_of hρ] at this
+  obtain ⟨n, P, hn, hP, hu⟩ := h
+  obtain ⟨P₀, hP₀, rfl⟩ := premises_subst (ρ := substAt x t) hP
+  refine ⟨_, _, hmem _ hn, hP₀, fun θ hθ => ?_⟩
+  have hρ := eval_substAt (hdef θ hθ)
+  rw [GFactPattern.eval_subst_of hρ, Node.eval_fact_subst hρ]
+  exact hu θ (hU θ hθ)
+
 theorem substitute_tied {x : TermMetaId} {t : Sig.GTermPattern} (hctx : ConsumptionsTied ctx)
     (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesTied cases := by
   unfold checkSubstituteReduction at h
@@ -1043,6 +1071,53 @@ theorem normalize_tied (hT : registry.theory.constructorStructural = true)
       obtain ⟨n, rfl, rfl⟩ := replaceP_eq_frPremise hde
       exact key (.Fr n) s (hnd _ hd) (hctx.2 n s hd)
   · cases h
+
+/-- **A premise of a node stays one under a rewriting**, of a context without destructors over
+a structural carrier, for a fact without destructors: the rewriting keeps the value of every
+pattern without destructors (`eval_eq_of_openEq`), so a solution of the rewritten context's
+equations solves the context's, and the node's premise is rewritten with the node. -/
+theorem PremiseOfNode.normalize (hT : registry.theory.constructorStructural = true)
+    (hnd : NoDestructor ctx) {p q : Sig.GTermPattern}
+    (hpq : (Reduction.normalize p q).dataConstructorOnly = true)
+    (hc : (q.metas.all (p.metas.contains ·) && openEq registry.theory p q) = true)
+    {F : GFactPattern Sig} {s : TimeMetaId} (hF : F.constructorOnly = true)
+    (h : PremiseOfNode ctx F s) :
+    PremiseOfNode (ctx.map (Constraint.replaceP p q)) (F.replaceP p q) s := by
+  simp only [Bool.and_eq_true] at hc
+  have hval : ∀ θ (P : Sig.GTermPattern), P.constructorOnly = true →
+      (P.replaceP p q).eval θ = P.eval θ := fun θ P hP => by
+    cases hp : p.constructorOnly
+    · rw [GTermPattern.replaceP_of_constructorOnly hp P hP]
+    · have hq : q.constructorOnly = true := by
+        simpa [Reduction.dataConstructorOnly, hp] using hpq
+      exact GTermPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) P
+  have hvalF : ∀ θ (F : GFactPattern Sig), F.constructorOnly = true →
+      (F.replaceP p q).eval θ = F.eval θ := fun θ F hF => by
+    cases hp : p.constructorOnly
+    · rw [GFactPattern.replaceP_of_constructorOnly hp F hF]
+    · have hq : q.constructorOnly = true := by
+        simpa [Reduction.dataConstructorOnly, hp] using hpq
+      exact GFactPattern.replaceP_eval (eval_eq_of_openEq hT hp hq hc.2 θ) F
+  set R := Constraint.replaceP p q
+  have hmem : ∀ c ∈ ctx, R c ∈ ctx.map R := fun c hc => List.mem_map_of_mem hc
+  have hU : ∀ θ, Unifies θ (ctx.map R) → Unifies θ ctx := fun θ hθ a b hm => by
+    have hab := hnd _ hm
+    simp only [Constraint.constructorOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
+      TraceFormula.constructorOnly, Bool.and_eq_true] at hab
+    have := hθ (a.replaceP p q) (b.replaceP p q) (hmem _ hm)
+    rwa [hval θ a hab.1, hval θ b hab.2] at this
+  have hinst : ∀ s n, Constraint.node s n ∈ ctx → ∀ θ, ∀ P ∈ n.inst,
+      (P.replaceP p q).eval θ = P.eval θ := fun s n hn θ P hP => by
+    have := hnd _ hn
+    simp only [Constraint.constructorOnly, Node.constructorOnly, Bool.and_eq_true,
+      List.all_eq_true] at this
+    exact hval θ P (this.2 P hP)
+  obtain ⟨n, P, hn, hP, hu⟩ := h
+  obtain ⟨P₀, hP₀, rfl⟩ := List.mem_map.mp hP
+  refine ⟨n.replaceP p q, P₀.subst (n.replaceP p q).σ, hmem _ hn,
+    List.mem_map.mpr ⟨P₀, hP₀, rfl⟩, fun θ hθ => ?_⟩
+  rw [hvalF θ F hF, Node.eval_fact_replaceP n (hinst s n hn θ)]
+  exact hu θ (hU θ hθ)
 
 end Checkers
 

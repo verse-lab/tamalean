@@ -185,8 +185,7 @@ theorem theory_dhCarrier (S : Symbols Sig.toGTermSignature) :
 the DH group: the carrier fact, `ACAt` at `mult` and the AC instances of `mult`'s normal form,
 with this lemma set and `tamalean_ac`, and the degrees (`tamalean_dh_degree`) for a leaf the
 search judged closed by them.  The frontend emits it for every model over
-`diffie-hellman`.  Over Diffie–Hellman the search substitutes a context's definitions
-(`eagerSubstitution`): the theory is the first switched over. -/
+`diffie-hellman`. -/
 @[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (e m i o n : Sig.FunSym)
     (h : DHCarrier registry.theory e m i o n) : LeafTheory registry where
   fact := DHCarrier registry.theory e m i o n ∧ ACAt registry.theory m ∧
@@ -194,7 +193,6 @@ search judged closed by them.  The frontend emits it for every model over
   proof := ⟨h, h.acAt, opN_assoc h.acAt, opN_comm h.acAt⟩
   attrs := ["tamalean_dh", "tamalean_ac"]
   groupAttrs := ["tamalean_dh_degree"]
-  eagerSubstitution := true
 
 /-! ## Equal modulo the theory -/
 

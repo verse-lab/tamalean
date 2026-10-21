@@ -23,10 +23,6 @@ for every model over a builtin that has a lemma set):
   (`SymbolGroup.DegreeLaw`), which the closer adds only on a leaf the search judged closed by
   them (`Search.groupConflict`): on the other leaves they would only cost `grind` instances.
 
-The instance also says whether the search substitutes definitions over the theory
-(`eagerSubstitution`): a switch of the search, not a fact about the carrier, kept with the one
-thing a theory hands the tactics until every theory is switched over.
-
 Each of the theory's lemmas takes the fact as a hypothesis and starts its pattern with it, so it
 fires only on a leaf whose prelude states it.
 -/
@@ -49,11 +45,5 @@ class LeafTheory (registry : GRuleRegistry Sig) where
   /-- The `grind` attributes of the theory's lemmas on the degrees of its groups, by name: for a
   leaf the search judged closed by them (`Search.groupConflict`). -/
   groupAttrs : List String := []
-  /-- The search substitutes a context's definitions as soon as it has them
-  (`Refutation.Reduction.substitute`, `CriteriaData.eagerSubstitution`), over this theory.  The
-  reduction is sound for every carrier and a plan may use it under any; the search is switched
-  over to it theory by theory, Diffie–Hellman first, and the tactics read here whether a model's
-  theory is. -/
-  eagerSubstitution : Bool := false
 
 end Tamalean.Core.Refutation.Leaf

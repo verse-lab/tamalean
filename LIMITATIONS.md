@@ -2214,9 +2214,9 @@ Limitations:
   step has one: the search equates the two nodes, parameter by parameter
   (`nodeEq`), as part of the same eager moves, as Tamarin unifies two merged rule
   instances. The moves cost no fuel.
-  What differs from Tamarin: the equations are kept, not substituted (except over Diffie–Hellman, below), so the younger step's facts stay in the context under
-  their own names, where a fact that is another fact under such a name gets no
-  chase of its own. A branch in which one `Fr` fact is consumed at two
+  The checker keeps the equations, and the search substitutes them at once, for
+  every model (below), as Tamarin applies its unifier, so the younger step's
+  facts take the older step's names. A branch in which one `Fr` fact is consumed at two
   different premise positions of one step is closed by a closer
   (`freshTwiceClash`), where Tamarin identifies the two Fresh instances that
   supply them (DG4) and finds two edges out of one linear conclusion (DG3).
@@ -2229,12 +2229,12 @@ Limitations:
   the collisions (`pendingGenerated`), where neither did, as where a lemma
   observes the built-in `Fresh` itself. Two steps that consume one linear fact
   with no fresh name to identify them are not merged;
-- **equations are kept, not substituted**, except by the search over an
-  equational builtin (next item). The one a new node's unification
+- **equations are kept, not substituted**, except by the search (next
+  item). The one a new node's unification
   with its goal leaves is kept too (§1.2): where a part of the rule's pattern faces a
   metavariable of the context, the equation defines that metavariable, and the
-  facts recorded under it keep their spelling. Over a theory not switched over
-  to substitution, the search restates a fact in a
+  facts recorded under it keep their spelling. Where the search substitutes no
+  definition (next item), it restates a fact in a
   state along such an equation (`rewriteFact`), which gives the chase its
   query under the defined term (`KU(?m)` as `KU(exp('g', ~x))`, the form the
   source refinements match), one search step per fact. It does not restate a
@@ -2243,19 +2243,13 @@ Limitations:
   already is, and would be chased again. A restating the proof does not need
   is dropped from the plan, and costs search time only. Tamarin has none of
   these steps: it substitutes;
-- **substitution of definitions** is eager over the equational builtins only. For a
-  model over `diffie-hellman`, `xor` or `multiset` the search substitutes a definition `?x = t` of
-  the context as soon as it has one, before any other move (`substitute`,
+- **substitution of definitions** is eager, for every model. The search substitutes a
+  definition `?x = t` of the context as soon as it has one, before any other move (`substitute`,
   `substitutionMove?`), as Tamarin's simplifier applies its substitution, and
   its bookkeeping follows: a fact it has chased stays chased under the new
   spelling, and a premise an edge solves stays solved. So it restates no fact
   along such an equation (`rewriteFact`), and `forward_secrecy` of `dh.spthy`
-  takes 44 plan nodes, against 47 without the substitution. Four things differ from Tamarin:
-  - **the other theories are not switched over.** Over
-    the free theory and destructor equations the search keeps the equations
-    and restates facts along them, as before; the flag is the theory's
-    (`Leaf.LeafTheory.eagerSubstitution`). The reduction itself is checked
-    under every theory;
+  takes 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
   - **a sorted metavariable defined as an application keeps its equation**:
     `~x = 'g'^?y` is not substituted. Tamarin's sorted unification rejects the
     pair for a term in normal form; here the closers decide it, and the ones
@@ -2918,11 +2912,13 @@ to have a move, its opening: a conjunction, a disjunction and `∃#i` over atoms
 one of which is at `#i`, which the search reads as the check does
 (`acceptedMoves_ne_nil_of_unopened`); and every other existential
 (`acceptedMoves_ne_nil_of_unopened_msg`, in
-`Tamalean/Core/Search/OpeningMoves.lean`). The search takes no move that
-rewrites the context in the scope, so an instance its path added stays in the
-leaf, where the check reads the existential as opened; and every binder of a
-context the checker reaches occurs in its body (`Reached.bindersOccur`), so
-the opening is capture-free and its instance mentions the supply's next name.
+`Tamalean/Core/Search/OpeningMoves.lean`). The search reads a formula as
+opened only where the check does (`openedIn`), whatever its path opened, so a
+formula whose instance its eager substitution changed is opened again; the check
+reads an existential of a message as opened also at an instance whose witness a
+substitution replaced by its definition; and every binder of a context the
+checker reaches occurs in its body (`Reached.bindersOccur`), so the opening is
+capture-free and its instance mentions the supply's next name.
 A guarded universal with an instance the check finds has a move
 (`saturationMove?_isSome_of_uninstantiated`, in
 `Tamalean/Core/Search/FormulaMoves.lean`): the check asks the saturation on the
@@ -3044,7 +3040,7 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash and whose sides after the definitions write names only, in the scope two applications of one head and two arities or two names that `atomDistinctClash` does not separate; or a metavariable's whose resolved equation the leaf has already); every other is proved to have one, and no side of an equation at a leaf the search reaches is a compound term written as one concrete term (`Reached.namesOnly`, `resolvedIn_namesOnly`) |
 | `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. A leaf the search reaches writes names only as concrete terms (`Reached.namesOnly`), so that the check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
 | `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
-| `freshTwice` | a move for a fresh name that nodes of two classes take, where the leaf records a consumption of it under a metavariable defined as a term, which the search does not restate (`UnrestatedFresh`). It goes away when the search substitutes the definitions eagerly for every model, as Tamarin does (`substSystem`; today only over Diffie–Hellman, xor and multiset union, `CriteriaData.eagerSubstitution`), which is separate work. Every other case has a move, the eager `freshUnique`: on nodes that take the name, after the restatements (`hasMove_of_freshTwice`), and on two `fr` steps that generate it, under every carrier (`hasMove_of_freshGenerated`) |
+| `freshTwice` | a move for a fresh name that nodes of two classes take, where the leaf records a consumption of it under a metavariable defined as a term, which the search does not restate (`UnrestatedFresh`), and the search does not substitute definitions (for measurements) or a node's instance does not cover a parameter of its rule (`NodeShort`, which no node the checker builds has, but which no invariant excludes yet). With eager substitution, which the search does for every model, as Tamarin does (`substSystem`), an unrestated consumption mentions a defined metavariable whose substitution is a move, or a sorted one defined as an application, which the closers close (`not_unrestatedFresh_of_eager`). Every other case has a move, the eager `freshUnique`: on nodes that take the name, after the restatements (`hasMove_of_freshTwice`), and on two `fr` steps that generate it, under every carrier (`hasMove_of_freshGenerated`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`). The statement about the lemma excludes that seed: a closed lemma whose seed has a negated action at a slot that nothing guards, as `All #i #j. A()@#i & not (B()@#j) ==> F`, passes the seed's checks, but the witness evaluator does not decide its negation (`LemmaScope.negationDecided`). That condition does not give that every negated action of the seed is at a slot with an observed action: the seed of `All #i. A()@#i \| B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards (both in `Test/Search/Completeness.lean`). Left is an invariant of the search's paths: every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): a `KD` whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`). The first is no invariant of the contexts the checker reaches: a chase of the `KD` by the rules adds a step of `irecv` whose conclusion no constraint records (only a step of a chain records it), and a source case of a `KD` of a variable records a derivation whose last step concludes another pattern of the same value. A change to the checker that records the `KD` conclusions of every attacker step, with a condition of the scope on the sources' cases of a `KD`, discharges it; the second needs a move that records where the variable comes from |

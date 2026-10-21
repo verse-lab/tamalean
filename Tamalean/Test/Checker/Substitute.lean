@@ -231,12 +231,12 @@ end Nodes
 
 section Search
 
-/-- The data of criteria that ask for eager substitution, as the tactics set it for a model over
-Diffie–Hellman. -/
-private def eager : CriteriaData S := { eagerSubstitution := true }
+/-- The data of criteria that ask for eager substitution, as the search runs for every model
+(the default). -/
+private def eager : CriteriaData S := {}
 
--- the frontend's instance for the model says so
-example : (inferInstance : Leaf.LeafTheory registry).eagerSubstitution = true := rfl
+/-- The data without eager substitution, for measurements (`tamalean.certifySubstitution`). -/
+private def restating : CriteriaData S := { eagerSubstitution := false }
 
 /-- The move, if it is the substitution of `t` for `?x`, with its cases. -/
 private def asSubstitution :
@@ -249,8 +249,8 @@ private def asSubstitution :
   some (0, expP g (mv 1), [substituted])
 #guard (Search.acceptedMoves registry [] eager solved {}).map asSubstitution ==
   [some (0, expP g (mv 1), [substituted])]
-#guard (Search.substitutionMove? registry {} solved).isNone
-#guard (Search.acceptedMoves registry [] {} solved {}).all (asSubstitution · |>.isNone)
+#guard (Search.substitutionMove? registry restating solved).isNone
+#guard (Search.acceptedMoves registry [] restating solved {}).all (asSubstitution · |>.isNone)
 -- once substituted, there is none: `?0` occurs in its defining equation only
 #guard (Search.substitutionMove? registry eager substituted).isNone
 -- it costs no fuel

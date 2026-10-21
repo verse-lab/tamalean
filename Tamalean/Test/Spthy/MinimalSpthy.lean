@@ -194,7 +194,7 @@ local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 72 nodes, 36 leaves (32 closed in Lean's context, 4 by a reflected closer: forbidden pattern 1 ×4), 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 70 nodes, 34 leaves (30 closed in Lean's context, 4 by a reflected closer: forbidden pattern 1 ×4), 1 eager splits, 0 merges, checked over non-redundant traces
 -/
 #guard_msgs in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by
