@@ -9,11 +9,11 @@ import Tamalean.Core.Search.Resolution
 A guarded universal of a solved leaf holds on the built trace where the saturation reads a match
 at every value of its binders at which its guards hold (`MatchRead`, `UniversalsHold.lean`).  A
 match the saturation reads is a run of a syntactic matcher: each action guard against an
-observation of the leaf, after its definitions (`findGuardMatch`, `matchActionPat`), then each
-equation guard in turn (`matchEqGuards`).  This file proves that the matcher finds the match at
-the binders' values, where the leaf observes each action guard's action at a slot of the guard's
-time point, and the equation guards bind the binders in their order (`matchRead_of_guardsLeft`).
-What is left of `MatchRead` is then stated by `GuardsLeft`.
+observation of the leaf, after its definitions (`findGuardMatch`, `matchActionPat`), then the
+equation guards, in passes until it has read each of them (`matchEqGuards`).  This file proves
+that the matcher finds the match at the binders' values, where the leaf observes each action
+guard's action at a slot of the guard's time point (`matchRead_of_guardsLeft`).  What is left of
+`MatchRead` is then stated by `GuardsLeft`.
 
 * **Values to patterns.**  The construction's names for the variables a leaf leaves open are
   faithful (`OpenNamesFaithful`): two variables get two names, none of which a pattern of the leaf
@@ -31,17 +31,21 @@ What is left of `MatchRead` is then stated by `GuardsLeft`.
   guard's action at the binders' values (`GuardsObservedAt`), so the run of the guards' matcher
   through these observations exists (`realRun_of_observed`), from the guards' free variables bound
   to what the definitions resolve them to (`guardFree`).
-* **The equation guards.**  Where each equation guard has a side whose binders are bound when the
-  matcher reads it (`Guarded.eqsOrdered`), the matcher matches the other side against the bound
-  side's value, or binds a slot to the bound slot's (`mem_matchEqGuards_of_ordered`).  Every
+* **The equation guards.**  At an equation guard one side of which has its binders bound, the
+  matcher matches the other side against the bound side's value, or binds a slot to the bound
+  slot's (`mem_matchEqGuard_of_eval`); it leaves a guard both of whose sides have a binder still
+  unbound to a later pass.  A pass that reads none of the guards left finds each of them waiting
+  on the binders bound so far (`matchEqGuardsPass_waits`).  `Search.guardedOf` reads a universal
+  as guarded only where its equation guards bind its binders from its action guards' binders, in
+  some order (`eqsBind_of_guardedOf`).  Guards that bind their binders so cannot all wait on the
+  binders bound so far, so the passes read every guard (`mem_matchEqGuards_of_bind`).  Every
   binder of a guarded universal is in an action guard or an equation guard
-  (`binders_of_guardedOf`), so the match binds them all.
+  (`binders_of_guardedOf`), so the match binds them all (`mem_matchEqGuards_of_guardedOf`).
 
-`Search.guardedOf` reads a universal as guarded where one pass over its equations fixes every
-binder, and that pass skips an equation neither side of which is fixed yet; the matcher returns no
-match there.  So `Guarded.eqsOrdered` fails, and `MatchRead` with it, for the universal
-`∀x y z #i. ¬B(x) @ #i ∨ y ≠ z ∨ y ≠ x ∨ z ≠ x ∨ …`, whose first equation relates two binders no
-guard before it binds (`SolvedGuardOrder` in `Tamalean/Test/Search/SolvedFormulas.lean`).
+The order of the equation guards does not matter: in `∀x y z #i. ¬B(x) @ #i ∨ y ≠ z ∨ y ≠ x ∨
+z ≠ x ∨ …`, the first pass leaves `y = z`, whose sides have binders that no guard before it binds,
+and binds `y` and `z` by the next two guards; the second pass reads `y = z`
+(`SolvedGuardOrder` in `Tamalean/Test/Search/SolvedFormulas.lean`).
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm
@@ -592,37 +596,60 @@ def eqSlots : FormulaAtom Sig → List TimeMetaId
   | .tEq i j => [i, j]
   | _ => []
 
-/-- Every binder of the pattern, among `xs`, is among `bm`. -/
-def sideBound (xs bm : List TermMetaId) (p : Sig.GTermPattern) : Bool :=
-  p.metas.all fun y => !xs.contains y || bm.contains y
+/-- **The binders `M` and the slots `S` contain every binder and every slot binder of the
+equation guard `e`**, the binders being `xs` and the slot binders `is`. -/
+structure EqWithin (xs : List TermMetaId) (is : List TimeMetaId) (M : TermMetaId → Prop)
+    (S : TimeMetaId → Prop) (e : FormulaAtom Sig) : Prop where
+  terms : ∀ y ∈ eqTermMetas e, y ∈ xs → M y
+  slots : ∀ i ∈ eqSlots e, i ∈ is → S i
 
-/-- The slot is among `bt`, where it is one of the binders `is`. -/
-def slotBound (is bt : List TimeMetaId) (i : TimeMetaId) : Bool :=
-  !is.contains i || bt.contains i
+/-- **The equation guard `e` waits on the binders `M` and the slots `S`**: each of its two sides
+has a binder outside `M`, or is a slot binder outside `S`.  The matcher cannot read such a guard
+from bindings that bind just those (`matchEqGuard`). -/
+def EqWaits (xs : List TermMetaId) (is : List TimeMetaId) (M : TermMetaId → Prop)
+    (S : TimeMetaId → Prop) : FormulaAtom Sig → Prop
+  | .mEq s t => (∃ y ∈ s.metas, y ∈ xs ∧ ¬ M y) ∧ ∃ y ∈ t.metas, y ∈ xs ∧ ¬ M y
+  | .tEq i j => (i ∈ is ∧ ¬ S i) ∧ j ∈ is ∧ ¬ S j
+  | _ => False
 
-/-- **Each equation guard of `es` has a side whose binders are bound when the matcher reads it**:
-among the binders `bm` and `bt` bound before `es`, or among those of the equation guards of `es`
-before it. -/
-def eqsOrderedFrom (xs : List TermMetaId) (is : List TimeMetaId) :
-    List TermMetaId → List TimeMetaId → List (FormulaAtom Sig) → Bool
-  | _, _, [] => true
-  | bm, bt, .mEq s t :: es =>
-      (sideBound xs bm s || sideBound xs bm t) &&
-        eqsOrderedFrom xs is (bm ++ s.metas ++ t.metas) bt es
-  | bm, bt, .tEq i j :: es =>
-      (slotBound is bt i || slotBound is bt j) && eqsOrderedFrom xs is bm (bt ++ [i, j]) es
-  | bm, bt, .action _ _ :: es | bm, bt, .tLt _ _ :: es => eqsOrderedFrom xs is bm bt es
+/-- **The equation guards `es` bind their binders from the binders `B` and the slots `BT`, in some
+order**: every set of binders `M` and of slots `S` that contains `B` and `BT`, and that each guard
+lies within or waits on, contains the binders and slots of every guard.  Where a pass of the
+matcher reads none of the guards left, they wait on the binders bound so far
+(`matchEqGuardsPass_waits`), so no pass stops the matcher where the guards bind their binders
+(`mem_matchEqGuards_of_bind`).  The equation guards of every universal `guardedOf` reads as guarded
+bind its binders from its action guards' binders (`eqsBind_of_guardedOf`). -/
+def EqsBind (xs : List TermMetaId) (is : List TimeMetaId) (B : TermMetaId → Prop)
+    (BT : TimeMetaId → Prop) (es : List (FormulaAtom Sig)) : Prop :=
+  ∀ (M : TermMetaId → Prop) (S : TimeMetaId → Prop), (∀ y ∈ xs, B y → M y) →
+    (∀ i ∈ is, BT i → S i) → (∀ e ∈ es, EqWithin xs is M S e ∨ EqWaits xs is M S e) →
+    ∀ e ∈ es, EqWithin xs is M S e
 
-/-- **The equation guards of a guarded universal bind its binders in their order**: each has a side
-whose binders the action guards bind, or the equation guards before it.  The saturation's matcher
-reads the equation guards in that order (`matchEqGuards`) and returns no match at one both of
-whose sides have a binder still unbound.  `guardedOf` reads a universal as guarded where one pass
-over its equations fixes every binder; the pass skips such an equation, and the equations after
-it can fix its binders.  So a guarded universal can fail this: `∀x y z #i. ¬B(x) @ #i ∨ y ≠ z ∨
-y ≠ x ∨ z ≠ x ∨ …` does, whose first equation relates two binders no guard before it binds
-(`SolvedGuardOrder` in `Tamalean/Test/Search/SolvedFormulas.lean`). -/
-def _root_.Tamalean.Core.Refutation.Search.Guarded.eqsOrdered (g : Guarded Sig) : Bool :=
-  eqsOrderedFrom g.xs g.is (g.guards.flatMap (·.1.metas)) (g.guards.map (·.2)) g.eqs
+/-- A guard within binders and slots is within more of them. -/
+theorem EqWithin.mono {xs : List TermMetaId} {is : List TimeMetaId} {M M' : TermMetaId → Prop}
+    {S S' : TimeMetaId → Prop} {e : FormulaAtom Sig} (h : EqWithin xs is M S e)
+    (hM : ∀ y ∈ xs, M y → M' y) (hS : ∀ i ∈ is, S i → S' i) : EqWithin xs is M' S' e :=
+  ⟨fun y hy hyx => hM y hyx (h.terms y hy hyx), fun i hi his => hS i his (h.slots i hi his)⟩
+
+/-- A guard that waits on binders and slots does not lie within them. -/
+theorem EqWaits.not_within {xs : List TermMetaId} {is : List TimeMetaId} {M : TermMetaId → Prop}
+    {S : TimeMetaId → Prop} {e : FormulaAtom Sig} (hw : EqWaits xs is M S e)
+    (hi : EqWithin xs is M S e) : False := by
+  cases e with
+  | mEq s t =>
+      obtain ⟨⟨y, hy, hyx, hyM⟩, -⟩ := hw
+      exact hyM (hi.terms y (by simp [eqTermMetas, hy]) hyx)
+  | tEq i j =>
+      obtain ⟨⟨hi', hiS⟩, -⟩ := hw
+      exact hiS (hi.slots i (by simp [eqSlots]) hi')
+  | action _ _ | tLt _ _ => exact hw
+
+/-- Guards that bind their binders from some binders and slots bind them from more of them. -/
+theorem EqsBind.mono {xs : List TermMetaId} {is : List TimeMetaId} {B B' : TermMetaId → Prop}
+    {BT BT' : TimeMetaId → Prop} {es : List (FormulaAtom Sig)} (h : EqsBind xs is B BT es)
+    (hB : ∀ y ∈ xs, B y → B' y) (hBT : ∀ i ∈ is, BT i → BT' i) : EqsBind xs is B' BT' es :=
+  fun M S hM hS hcl => h M S (fun y hy hb => hM y hy (hB y hy hb))
+    (fun i hi hb => hS i hi (hBT i hi hb)) hcl
 
 section Eqs
 
@@ -653,116 +680,139 @@ theorem iv_lookupSlot {is : List TimeMetaId} {ρ : List (TimeMetaId × TimeMetaI
 
 /-- The matcher at an equation guard both sides of which have their binders bound: it leaves
 the guard to the checker. -/
-theorem matchEqGuards_mEq_bound {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+theorem matchEqGuard_mEq_bound {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {es : List (FormulaAtom Sig)}
-    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
+    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
     (hs : (s.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false)
     (ht : (t.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false) :
-    matchEqGuards T acs modE defs n xs is capped (.mEq s t :: es) σ ρ =
-      matchEqGuards T acs modE defs n xs is capped es σ ρ := by
-  simp only [matchEqGuards, hs, ht, Bool.not_false, Bool.and_self, ↓reduceIte]
+    matchEqGuard T acs modE defs n xs is capped σ ρ (.mEq s t) = some [(σ, ρ)] := by
+  simp only [matchEqGuard, hs, ht, Bool.not_false, Bool.and_self, ↓reduceIte]
 
 /-- The matcher at an equation guard whose left side has its binders bound and whose right side
 has one still unbound: it matches the right side against the left side's value. -/
-theorem matchEqGuards_mEq_right {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+theorem matchEqGuard_mEq_right {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {es : List (FormulaAtom Sig)}
-    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
+    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
     (hs : (s.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false)
     (ht : (t.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = true) :
-    matchEqGuards T acs false defs n xs is capped (.mEq s t :: es) σ ρ =
-      (((matchTermPat t (s.subst σ.toSubst) σ).toList ++
-        (matchTermPat t (resolveN defs n (s.subst σ.toSubst)) σ).toList).eraseDups).flatMap
-          fun σ' => matchEqGuards T acs false defs n xs is capped es σ' ρ := by
-  simp only [matchEqGuards, hs, ht, Bool.not_false, Bool.not_true, Bool.and_false,
+    matchEqGuard T acs false defs n xs is capped σ ρ (.mEq s t) =
+      some ((((matchTermPat t (s.subst σ.toSubst) σ).toList ++
+        (matchTermPat t (resolveN defs n (s.subst σ.toSubst)) σ).toList).eraseDups).map
+          (·, ρ)) := by
+  simp only [matchEqGuard, hs, ht, Bool.not_false, Bool.not_true, Bool.and_false,
     Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.append_nil]
 
 /-- The matcher at an equation guard whose right side has its binders bound and whose left side
 has one still unbound: it matches the left side against the right side's value. -/
-theorem matchEqGuards_mEq_left {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+theorem matchEqGuard_mEq_left {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {es : List (FormulaAtom Sig)}
-    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
+    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
     (hs : (s.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = true)
     (ht : (t.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false) :
-    matchEqGuards T acs false defs n xs is capped (.mEq s t :: es) σ ρ =
-      (((matchTermPat s (t.subst σ.toSubst) σ).toList ++
-        (matchTermPat s (resolveN defs n (t.subst σ.toSubst)) σ).toList).eraseDups).flatMap
-          fun σ' => matchEqGuards T acs false defs n xs is capped es σ' ρ := by
-  simp only [matchEqGuards, hs, ht, Bool.not_false, Bool.not_true, Bool.and_false,
+    matchEqGuard T acs false defs n xs is capped σ ρ (.mEq s t) =
+      some ((((matchTermPat s (t.subst σ.toSubst) σ).toList ++
+        (matchTermPat s (resolveN defs n (t.subst σ.toSubst)) σ).toList).eraseDups).map
+          (·, ρ)) := by
+  simp only [matchEqGuard, hs, ht, Bool.not_false, Bool.not_true, Bool.and_false,
     Bool.and_true, Bool.false_eq_true, ↓reduceIte, List.append_nil]
 
-/-- The matcher at an equation guard between time points. -/
-theorem matchEqGuards_tEq {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+/-- The matcher at an equation guard each side of which has a binder still unbound: it does not
+read the guard yet. -/
+theorem matchEqGuard_mEq_unbound {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {i j : TimeMetaId} {es : List (FormulaAtom Sig)}
-    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)} :
-    matchEqGuards T acs modE defs n xs is capped (.tEq i j :: es) σ ρ =
-      if (!is.contains i || ρ.any (·.1 == i)) && (!is.contains j || ρ.any (·.1 == j)) then
-        matchEqGuards T acs modE defs n xs is capped es σ ρ
-      else if (!is.contains i || ρ.any (·.1 == i)) then
-        matchEqGuards T acs modE defs n xs is capped es σ ((j, lookupSlot ρ i) :: ρ)
-      else if (!is.contains j || ρ.any (·.1 == j)) then
-        matchEqGuards T acs modE defs n xs is capped es σ ((i, lookupSlot ρ j) :: ρ)
-      else [] := by
-  rw [matchEqGuards]
+    {is : List TimeMetaId} {capped : Bool} {s t : Sig.GTermPattern} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
+    (hs : (s.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = true)
+    (ht : (t.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = true) :
+    matchEqGuard T acs modE defs n xs is capped σ ρ (.mEq s t) = none := by
+  simp only [matchEqGuard, hs, ht, Bool.not_true, Bool.and_self, Bool.false_eq_true,
+    ↓reduceIte]
 
-/-- **The matcher extends a match to the equation guards that bind their binders in order**
-(`eqsOrderedFrom`): at an equation guard `s = t` one side of which has its binders bound, it
-matches the other side, if it has a binder still unbound, against the bound side's value
-(`matchTermPat_of_eval`): the guard holds, so the two sides have one value; at `#i = #j` one slot
-of which is fixed, it binds the other to the slot of the fixed one, which has its time point.  It
-binds every binder of the guards, at its value. -/
-theorem mem_matchEqGuards_of_ordered (hT : registry.theory.constructorStructural = true)
+/-- The matcher at an equation guard between time points. -/
+theorem matchEqGuard_tEq {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {i j : TimeMetaId} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)} :
+    matchEqGuard T acs modE defs n xs is capped σ ρ (.tEq i j) =
+      if (!is.contains i || ρ.any (·.1 == i)) && (!is.contains j || ρ.any (·.1 == j)) then
+        some [(σ, ρ)]
+      else if (!is.contains i || ρ.any (·.1 == i)) then some [(σ, (j, lookupSlot ρ i) :: ρ)]
+      else if (!is.contains j || ρ.any (·.1 == j)) then some [(σ, (i, lookupSlot ρ j) :: ρ)]
+      else none := by
+  rw [matchEqGuard]
+
+/-- **The matcher reads every equation guard that does not wait on the binders and slots bound so
+far** (`EqWaits`): it returns `none` only where both sides of `s = t` have a binder still unbound,
+or where neither slot of `#i = #j` is fixed. -/
+theorem waits_of_matchEqGuard_eq_none {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {modE : Bool} {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)} {e : FormulaAtom Sig}
+    (h : matchEqGuard T acs modE defs n xs is capped σ ρ e = none) :
+    EqWaits xs is (fun y => (σ.lookup y).isSome = true) (fun i => ρ.any (·.1 == i) = true) e := by
+  cases e with
+  | mEq s t =>
+      simp only [matchEqGuard] at h
+      split at h
+      · cases h
+      · split at h
+        · rename_i hboth
+          simp only [Bool.and_eq_true] at hboth
+          obtain ⟨y, hy, hyb⟩ := List.any_eq_true.mp hboth.1
+          obtain ⟨z, hz, hzb⟩ := List.any_eq_true.mp hboth.2
+          simp only [Bool.and_eq_true, List.contains_iff_mem, Option.isNone_iff_eq_none] at hyb hzb
+          exact ⟨⟨y, hy, hyb.1, by simp [hyb.2]⟩, z, hz, hzb.1, by simp [hzb.2]⟩
+        · cases h
+  | tEq i j =>
+      rw [matchEqGuard_tEq] at h
+      split at h
+      · cases h
+      · split at h
+        · cases h
+        · split at h
+          · cases h
+          · rename_i hi hj
+            simp only [Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, not_or] at hi hj
+            exact ⟨⟨by simpa using hi.1, by simpa using hi.2⟩, by simpa using hj.1,
+              by simpa using hj.2⟩
+  | action _ _ | tLt _ _ => simp [matchEqGuard] at h
+
+/-- **The matcher extends bindings at their values to an equation guard that holds, binding every
+binder and slot binder of the guard**, where it reads the guard: at `s = t` one side of which has
+its binders bound, it matches the other side, if it has a binder still unbound, against the bound
+side's value (`matchTermPat_of_eval`), the two sides having one value; at `#i = #j` one slot of
+which is fixed, it binds the other to the slot of the fixed one, which has its time point. -/
+theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = true)
     (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
     (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m) {dt : GDetailedTrace Sig}
-    {iv : TimeValuation} {w : TimeMetaId → Nat} :
-    ∀ (es : List (FormulaAtom Sig)) (bm : List TermMetaId) (bt : List TimeMetaId)
-      (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
-      eqsOrderedFrom xs is bm bt es = true →
-      (∀ e ∈ es, ∀ p ∈ eqSides e, p.namesOnly = true ∧
-        PatWithin (openBase registry own) (usedNames registry own) p ∧
-          p.constructorOnly = true) →
-      (∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv)) →
-      (∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true) →
-      (∀ y ∈ bm, y ∈ xs → (σ.lookup y).isSome = true) →
-      (∀ i ∈ bt, i ∈ is → ρ.any (·.1 == i) = true) →
-      BindsAt registry own tv θ σ → (∀ b ∈ ρ, b.1 ∈ is ∧ iv b.2 = w b.1) →
-      ∃ σ' ρ', (σ', ρ') ∈ matchEqGuards registry.theory acs false defs n xs is capped es σ ρ ∧
-        BindsAt registry own tv θ σ' ∧ (∀ b ∈ ρ', b.1 ∈ is ∧ iv b.2 = w b.1) ∧
-        (∀ y ∈ bm ++ es.flatMap eqTermMetas, y ∈ xs → (σ'.lookup y).isSome = true) ∧
-        ∀ i ∈ bt ++ es.flatMap eqSlots, i ∈ is → ρ'.any (·.1 == i) = true
-  | [], bm, bt, σ, ρ, _, _, _, _, hbm, hbt, hσ, hρ =>
-      ⟨σ, ρ, by simp [matchEqGuards], hσ, hρ, by simpa using hbm, by simpa using hbt⟩
-  | .mEq s t :: es, bm, bt, σ, ρ, hord, hsides, hhold, hfree, hbm, hbt, hσ, hρ => by
-      simp only [eqsOrderedFrom, Bool.and_eq_true, Bool.or_eq_true] at hord
-      obtain ⟨hside, hord⟩ := hord
-      obtain ⟨hsn, hsw, hsc⟩ := hsides _ List.mem_cons_self s (by simp [eqSides])
-      obtain ⟨htn, htw, htc⟩ := hsides _ List.mem_cons_self t (by simp [eqSides])
-      have hes := fun e he => hsides e (List.mem_cons_of_mem _ he)
-      have hhold' := fun e he => hhold e (List.mem_cons_of_mem _ he)
-      have hfree' := fun e he => hfree e (List.mem_cons_of_mem _ he)
+    {iv : TimeValuation} {w : TimeMetaId → Nat} {e : FormulaAtom Sig} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
+    {bs : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
+    (hsides : ∀ p ∈ eqSides e, p.namesOnly = true ∧
+      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true)
+    (hhold : e.evalT registry.theory dt θ (overT is w iv))
+    (hfree : ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true)
+    (hσ : BindsAt registry own tv θ σ) (hρ : ∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1)
+    (hm : matchEqGuard registry.theory acs false defs n xs is capped σ ρ e = some bs) :
+    ∃ b ∈ bs, BindsAt registry own tv θ b.1 ∧ (∀ c ∈ b.2, c.1 ∈ is ∧ iv c.2 = w c.1) ∧
+      Bindings.Sub σ b.1 ∧ (∀ c ∈ ρ, c ∈ b.2) ∧
+      EqWithin xs is (fun y => (b.1.lookup y).isSome = true)
+        (fun i => b.2.any (·.1 == i) = true) e := by
+  cases e with
+  | mEq s t =>
+      obtain ⟨hsn, hsw, hsc⟩ := hsides s (by simp [eqSides])
+      obtain ⟨htn, htw, htc⟩ := hsides t (by simp [eqSides])
       -- the guard holds: its sides have one value
       have hst : s.eval θ = t.eval θ := by
-        have h := hhold _ List.mem_cons_self
+        have h := hhold
         simp only [FormulaAtom.evalT, GTheory.TermEq] at h
         rwa [normTerm_eval_of_constructorOnly hT hθ s hsc,
           normTerm_eval_of_constructorOnly hT hθ t htc] at h
-      -- a side whose binders are bound has none still unbound
-      have hcov : ∀ p : Sig.GTermPattern, sideBound xs bm p = true →
-          (p.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false := by
-        intro p hp
-        refine List.any_eq_false.mpr fun y hy => ?_
-        have h := List.all_eq_true.mp hp y hy
-        cases hx : xs.contains y
-        · simp
-        · have hyx : y ∈ xs := List.contains_iff_mem.mp hx
-          have hyb : y ∈ bm := by simpa [hyx] using h
-          have := hbm y hyb hyx
-          simp [Option.isSome_iff_ne_none.mp this]
       -- every variable of a side without a binder still unbound is bound
       have hall : ∀ p : Sig.GTermPattern, p = s ∨ p = t →
           (p.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false →
@@ -773,8 +823,7 @@ theorem mem_matchEqGuards_of_ordered (hT : registry.theory.constructorStructural
           simp only [List.contains_iff_mem.mpr hyx, Bool.true_and,
             Option.isNone_iff_eq_none] at this
           exact Option.isSome_iff_ne_none.mpr this
-        · exact hfree _ List.mem_cons_self y (by
-            rcases hp with rfl | rfl <;> simp [eqTermMetas, hy]) hyx
+        · exact hfree y (by rcases hp with rfl | rfl <;> simp [eqTermMetas, hy]) hyx
       -- a side without a binder still unbound, after the bindings
       have hfixed : ∀ p : Sig.GTermPattern, p = s ∨ p = t →
           (p.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false →
@@ -795,180 +844,336 @@ theorem mem_matchEqGuards_of_ordered (hT : registry.theory.constructorStructural
           obtain ⟨r, hr, he⟩ := hlk m hm
           rw [he]
           exact (hσ _ (Bindings.mem_of_lookup hr)).2
-      -- the binders bound after the guard
-      have hnext : ∀ σ₁ : Bindings Sig, Bindings.Sub σ σ₁ →
-          (∀ y ∈ s.metas ++ t.metas, (σ₁.lookup y).isSome = true) →
-          ∀ y ∈ bm ++ s.metas ++ t.metas, y ∈ xs → (σ₁.lookup y).isSome = true := by
-        intro σ₁ hs₁ hst₁ y hy hyx
-        rw [List.append_assoc, List.mem_append] at hy
-        rcases hy with hy | hy
-        · exact hs₁.isSome (hbm y hy hyx)
-        · exact hst₁ y hy
-      have hrest : ∀ (σ' : Bindings Sig) (ρ' : List (TimeMetaId × TimeMetaId)),
-          (∀ y ∈ bm ++ s.metas ++ t.metas ++ es.flatMap eqTermMetas, y ∈ xs →
-            (σ'.lookup y).isSome = true) →
-          (∀ i ∈ bt ++ es.flatMap eqSlots, i ∈ is → ρ'.any (·.1 == i) = true) →
-          (∀ y ∈ bm ++ (FormulaAtom.mEq s t :: es).flatMap eqTermMetas, y ∈ xs →
-            (σ'.lookup y).isSome = true) ∧
-          ∀ i ∈ bt ++ (FormulaAtom.mEq s t :: es).flatMap eqSlots, i ∈ is →
-            ρ'.any (·.1 == i) = true := fun σ' ρ' h3 h4 =>
-        ⟨fun y hy hyx => h3 y (by simpa [eqTermMetas, List.append_assoc] using hy) hyx,
-          fun i hi his => h4 i (by simpa [eqSlots] using hi) his⟩
+      -- the guard's slots: it has none
+      have hnoslot : ∀ (S : TimeMetaId → Prop),
+          ∀ i ∈ eqSlots (FormulaAtom.mEq s t : FormulaAtom Sig), i ∈ is → S i :=
+        fun _ i hi => by simp [eqSlots] at hi
       cases hsu : (s.metas.any fun y => xs.contains y && (σ.lookup y).isNone) <;>
         cases htu : (t.metas.any fun y => xs.contains y && (σ.lookup y).isNone)
       · -- both sides bound: the matcher leaves the guard to the checker
-        obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es
-          (bm ++ s.metas ++ t.metas) bt σ ρ hord hes hhold' hfree'
-          (hnext σ (Bindings.Sub.refl σ) fun y hy => by
-            rcases List.mem_append.mp hy with hy | hy
-            · exact hall s (.inl rfl) hsu y hy
-            · exact hall t (.inr rfl) htu y hy) hbt hσ hρ
-        obtain ⟨h3', h4'⟩ := hrest σ' ρ' h3 h4
-        exact ⟨σ', ρ', by rw [matchEqGuards_mEq_bound hsu htu]; exact hm, h1, h2, h3', h4'⟩
+        rw [matchEqGuard_mEq_bound hsu htu, Option.some.injEq] at hm
+        subst hm
+        refine ⟨(σ, ρ), List.mem_singleton_self _, hσ, hρ, Bindings.Sub.refl σ, fun c hc => hc,
+          fun y hy _ => ?_, hnoslot _⟩
+        simp only [eqTermMetas, List.mem_append] at hy
+        rcases hy with hy | hy
+        · exact hall s (.inl rfl) hsu y hy
+        · exact hall t (.inr rfl) htu y hy
       · -- `t` has a binder still unbound: the matcher matches it against the value of `s`
+        rw [matchEqGuard_mEq_right hsu htu, Option.some.injEq] at hm
+        subst hm
         obtain ⟨hq, hqv⟩ := hfixed s (.inl rfl) hsu hsn hsw hsc
         obtain ⟨σ₁, h₁, hσ₁, hs₁, hb₁⟩ := matchTermPat_of_eval hfaith t (s.subst σ.toSubst) σ htn
           htw hq hσ (by rw [hqv, hst])
-        obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es
-          (bm ++ s.metas ++ t.metas) bt σ₁ ρ hord hes hhold'
-          (fun e he y hy hyx => hs₁.isSome (hfree' e he y hy hyx))
-          (hnext σ₁ hs₁ fun y hy => by
-            rcases List.mem_append.mp hy with hy | hy
-            · exact hs₁.isSome (hall s (.inl rfl) hsu y hy)
-            · exact hb₁ y hy) hbt hσ₁ hρ
-        obtain ⟨h3', h4'⟩ := hrest σ' ρ' h3 h4
-        refine ⟨σ', ρ', ?_, h1, h2, h3', h4'⟩
-        rw [matchEqGuards_mEq_right hsu htu]
-        exact List.mem_flatMap.mpr ⟨σ₁, by simp [h₁], hm⟩
+        refine ⟨(σ₁, ρ), List.mem_map.mpr ⟨σ₁, by simp [h₁], rfl⟩, hσ₁, hρ, hs₁, fun c hc => hc,
+          fun y hy _ => ?_, hnoslot _⟩
+        simp only [eqTermMetas, List.mem_append] at hy
+        rcases hy with hy | hy
+        · exact hs₁.isSome (hall s (.inl rfl) hsu y hy)
+        · exact hb₁ y hy
       · -- `s` has a binder still unbound: the matcher matches it against the value of `t`
+        rw [matchEqGuard_mEq_left hsu htu, Option.some.injEq] at hm
+        subst hm
         obtain ⟨hq, hqv⟩ := hfixed t (.inr rfl) htu htn htw htc
         obtain ⟨σ₁, h₁, hσ₁, hs₁, hb₁⟩ := matchTermPat_of_eval hfaith s (t.subst σ.toSubst) σ hsn
           hsw hq hσ (by rw [hqv, hst])
-        obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es
-          (bm ++ s.metas ++ t.metas) bt σ₁ ρ hord hes hhold'
-          (fun e he y hy hyx => hs₁.isSome (hfree' e he y hy hyx))
-          (hnext σ₁ hs₁ fun y hy => by
-            rcases List.mem_append.mp hy with hy | hy
-            · exact hb₁ y hy
-            · exact hs₁.isSome (hall t (.inr rfl) htu y hy)) hbt hσ₁ hρ
-        obtain ⟨h3', h4'⟩ := hrest σ' ρ' h3 h4
-        refine ⟨σ', ρ', ?_, h1, h2, h3', h4'⟩
-        rw [matchEqGuards_mEq_left hsu htu]
-        exact List.mem_flatMap.mpr ⟨σ₁, by simp [h₁], hm⟩
-      · -- both sides have a binder still unbound: the order excludes it
-        exfalso
-        rcases hside with h | h
-        · rw [hcov s h] at hsu
-          cases hsu
-        · rw [hcov t h] at htu
-          cases htu
-  | .tEq i j :: es, bm, bt, σ, ρ, hord, hsides, hhold, hfree, hbm, hbt, hσ, hρ => by
-      simp only [eqsOrderedFrom, Bool.and_eq_true, Bool.or_eq_true] at hord
-      obtain ⟨hside, hord⟩ := hord
-      have heq : overT is w iv i = overT is w iv j := hhold _ List.mem_cons_self
-      have hes := fun e he => hsides e (List.mem_cons_of_mem _ he)
-      have hhold' := fun e he => hhold e (List.mem_cons_of_mem _ he)
-      have hfree' := fun e he => hfree e (List.mem_cons_of_mem _ he)
-      -- a slot `bt` has, or that no binder names, is fixed
-      have hfix : ∀ k, slotBound is bt k = true → (!is.contains k || ρ.any (·.1 == k)) = true := by
-        intro k hk
-        simp only [slotBound, Bool.or_eq_true] at hk ⊢
-        rcases hk with hk | hk
-        · exact .inl hk
-        · cases hki : is.contains k
-          · exact .inl rfl
-          · exact .inr (hbt k (List.contains_iff_mem.mp hk) (List.contains_iff_mem.mp hki))
-      -- a slot fixed stays fixed with one more binding
-      have hmono : ∀ (b : TimeMetaId × TimeMetaId) (k : TimeMetaId),
-          (!is.contains k || ρ.any (·.1 == k)) = true →
-          (!is.contains k || (b :: ρ).any (·.1 == k)) = true := by
-        intro b k hk
-        simp only [List.any_cons, Bool.or_eq_true] at hk ⊢
-        rcases hk with hk | hk
-        · exact .inl hk
-        · exact .inr (.inr hk)
-      -- the slots bound after the guard
-      have hbt' : ∀ ρ' : List (TimeMetaId × TimeMetaId), (∀ b ∈ ρ, b ∈ ρ') →
-          (!is.contains i || ρ'.any (·.1 == i)) = true →
-          (!is.contains j || ρ'.any (·.1 == j)) = true →
-          ∀ k ∈ bt ++ [i, j], k ∈ is → ρ'.any (·.1 == k) = true := by
-        intro ρ' hsub hi' hj' k hk hkis
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk
-        rcases hk with hk | rfl | rfl
-        · obtain ⟨b, hb, hbk⟩ := List.any_eq_true.mp (hbt k hk hkis)
-          exact List.any_eq_true.mpr ⟨b, hsub b hb, hbk⟩
-        · simpa [hkis] using hi'
-        · simpa [hkis] using hj'
-      have hrest : ∀ (σ' : Bindings Sig) (ρ' : List (TimeMetaId × TimeMetaId)),
-          (∀ y ∈ bm ++ es.flatMap eqTermMetas, y ∈ xs → (σ'.lookup y).isSome = true) →
-          (∀ k ∈ bt ++ [i, j] ++ es.flatMap eqSlots, k ∈ is → ρ'.any (·.1 == k) = true) →
-          (∀ y ∈ bm ++ (FormulaAtom.tEq i j :: es).flatMap eqTermMetas, y ∈ xs →
-            (σ'.lookup y).isSome = true) ∧
-          ∀ k ∈ bt ++ (FormulaAtom.tEq i j :: es).flatMap eqSlots, k ∈ is →
-            ρ'.any (·.1 == k) = true := fun σ' ρ' h3 h4 =>
-        ⟨fun y hy hyx => h3 y (by simpa [eqTermMetas] using hy) hyx,
-          fun k hk hkis => h4 k (by simpa [eqSlots, List.append_assoc] using hk) hkis⟩
-      cases hi : (!is.contains i || ρ.any (·.1 == i)) <;>
-        cases hj : (!is.contains j || ρ.any (·.1 == j))
-      · -- neither slot fixed: the order excludes it
-        exfalso
-        rcases hside with h | h
-        · rw [hfix i h] at hi
-          cases hi
-        · rw [hfix j h] at hj
-          cases hj
-      · -- `j` fixed: the matcher binds `i` to its slot
-        have hiis : i ∈ is := by
-          simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false] at hi
-          exact List.contains_iff_mem.mp hi.1
-        have hρ' : ∀ b ∈ (i, lookupSlot ρ j) :: ρ, b.1 ∈ is ∧ iv b.2 = w b.1 := by
-          intro b hb
-          rcases List.mem_cons.mp hb with rfl | hb
-          · refine ⟨hiis, ?_⟩
-            rw [iv_lookupSlot hρ hj, ← heq]
-            simp [overT, hiis]
-          · exact hρ b hb
-        obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es bm
-          (bt ++ [i, j]) σ _ hord hes hhold' hfree' hbm
-          (hbt' _ (fun b hb => List.mem_cons_of_mem _ hb) (by simp) (hmono _ j hj)) hσ hρ'
-        obtain ⟨h3', h4'⟩ := hrest σ' ρ' h3 h4
-        exact ⟨σ', ρ', by rw [matchEqGuards_tEq, hi, hj]; simpa using hm, h1, h2, h3', h4'⟩
-      · -- `i` fixed: the matcher binds `j` to its slot
-        have hjis : j ∈ is := by
-          simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false] at hj
-          exact List.contains_iff_mem.mp hj.1
-        have hρ' : ∀ b ∈ (j, lookupSlot ρ i) :: ρ, b.1 ∈ is ∧ iv b.2 = w b.1 := by
-          intro b hb
-          rcases List.mem_cons.mp hb with rfl | hb
-          · refine ⟨hjis, ?_⟩
-            rw [iv_lookupSlot hρ hi, heq]
-            simp [overT, hjis]
-          · exact hρ b hb
-        obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es bm
-          (bt ++ [i, j]) σ _ hord hes hhold' hfree' hbm
-          (hbt' _ (fun b hb => List.mem_cons_of_mem _ hb) (hmono _ i hi) (by simp)) hσ hρ'
-        obtain ⟨h3', h4'⟩ := hrest σ' ρ' h3 h4
-        exact ⟨σ', ρ', by rw [matchEqGuards_tEq, hi, hj]; simpa using hm, h1, h2, h3', h4'⟩
+        refine ⟨(σ₁, ρ), List.mem_map.mpr ⟨σ₁, by simp [h₁], rfl⟩, hσ₁, hρ, hs₁, fun c hc => hc,
+          fun y hy _ => ?_, hnoslot _⟩
+        simp only [eqTermMetas, List.mem_append] at hy
+        rcases hy with hy | hy
+        · exact hb₁ y hy
+        · exact hs₁.isSome (hall t (.inr rfl) htu y hy)
+      · -- both sides have a binder still unbound: the matcher does not read the guard
+        rw [matchEqGuard_mEq_unbound hsu htu] at hm
+        cases hm
+  | tEq i j =>
+      have heq : overT is w iv i = overT is w iv j := hhold
+      -- the guard's variables: it has none
+      have hnoterm : ∀ (M : TermMetaId → Prop),
+          ∀ y ∈ eqTermMetas (FormulaAtom.tEq i j : FormulaAtom Sig), y ∈ xs → M y :=
+        fun _ y hy => by simp [eqTermMetas] at hy
+      -- a fixed slot is bound, where it is a slot binder
+      have hfix : ∀ (ρ' : List (TimeMetaId × TimeMetaId)) (k : TimeMetaId),
+          (!is.contains k || ρ'.any (·.1 == k)) = true → k ∈ is → ρ'.any (·.1 == k) = true := by
+        intro ρ' k hk hkis
+        rw [List.contains_iff_mem.mpr hkis, Bool.not_true, Bool.false_or] at hk
+        exact hk
+      rw [matchEqGuard_tEq] at hm
+      split at hm
       · -- both slots fixed: the matcher leaves the guard to the checker
-        obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es bm
-          (bt ++ [i, j]) σ ρ hord hes hhold' hfree' hbm (hbt' ρ (fun b hb => hb) hi hj) hσ hρ
-        obtain ⟨h3', h4'⟩ := hrest σ' ρ' h3 h4
-        exact ⟨σ', ρ', by rw [matchEqGuards_tEq, hi, hj]; simpa using hm, h1, h2, h3', h4'⟩
-  | .action A k :: es, bm, bt, σ, ρ, hord, hsides, hhold, hfree, hbm, hbt, hσ, hρ
-  | .tLt k k' :: es, bm, bt, σ, ρ, hord, hsides, hhold, hfree, hbm, hbt, hσ, hρ => by
-      obtain ⟨σ', ρ', hm, h1, h2, h3, h4⟩ := mem_matchEqGuards_of_ordered (acs := acs)
-          (defs := defs) (n := n) (capped := capped) hT hfaith hθ es bm bt σ ρ
-        (by simpa [eqsOrderedFrom] using hord) (fun e he => hsides e (List.mem_cons_of_mem _ he))
-        (fun e he => hhold e (List.mem_cons_of_mem _ he))
-        (fun e he => hfree e (List.mem_cons_of_mem _ he)) hbm hbt hσ hρ
-      exact ⟨σ', ρ', by simpa [matchEqGuards] using hm, h1, h2,
-        by simpa [eqTermMetas] using h3, by simpa [eqSlots] using h4⟩
+        rename_i hij
+        rw [Option.some.injEq] at hm
+        subst hm
+        simp only [Bool.and_eq_true] at hij
+        refine ⟨(σ, ρ), List.mem_singleton_self _, hσ, hρ, Bindings.Sub.refl σ, fun c hc => hc,
+          hnoterm _, fun k hk hkis => ?_⟩
+        simp only [eqSlots, List.mem_cons, List.not_mem_nil, or_false] at hk
+        rcases hk with rfl | rfl
+        · exact hfix ρ k hij.1 hkis
+        · exact hfix ρ k hij.2 hkis
+      · split at hm
+        · -- `i` fixed: the matcher binds `j` to its slot
+          rename_i hij hi
+          rw [Option.some.injEq] at hm
+          subst hm
+          have hj : (!is.contains j || ρ.any (·.1 == j)) = false := by
+            rw [hi, Bool.true_and, Bool.not_eq_true] at hij
+            exact hij
+          have hjis : j ∈ is := by
+            simp only [Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not, Bool.not_false] at hj
+            exact List.contains_iff_mem.mp hj.1
+          refine ⟨(σ, (j, lookupSlot ρ i) :: ρ), List.mem_singleton_self _, hσ, ?_,
+            Bindings.Sub.refl σ, fun c hc => List.mem_cons_of_mem _ hc, hnoterm _,
+            fun k hk hkis => ?_⟩
+          · intro c hc
+            rcases List.mem_cons.mp hc with rfl | hc
+            · refine ⟨hjis, ?_⟩
+              rw [iv_lookupSlot hρ hi, heq]
+              simp [overT, hjis]
+            · exact hρ c hc
+          · simp only [eqSlots, List.mem_cons, List.not_mem_nil, or_false] at hk
+            rcases hk with rfl | rfl
+            · exact List.any_eq_true.mpr (by
+                obtain ⟨c, hc, hck⟩ := List.any_eq_true.mp (hfix ρ k hi hkis)
+                exact ⟨c, List.mem_cons_of_mem _ hc, hck⟩)
+            · simp
+        · split at hm
+          · -- `j` fixed: the matcher binds `i` to its slot
+            rename_i hij hi hj
+            rw [Option.some.injEq] at hm
+            subst hm
+            have hiis : i ∈ is := by
+              simp only [Bool.not_eq_true, Bool.or_eq_false_iff, Bool.not_eq_eq_eq_not,
+                Bool.not_false] at hi
+              exact List.contains_iff_mem.mp hi.1
+            refine ⟨(σ, (i, lookupSlot ρ j) :: ρ), List.mem_singleton_self _, hσ, ?_,
+              Bindings.Sub.refl σ, fun c hc => List.mem_cons_of_mem _ hc, hnoterm _,
+              fun k hk hkis => ?_⟩
+            · intro c hc
+              rcases List.mem_cons.mp hc with rfl | hc
+              · refine ⟨hiis, ?_⟩
+                rw [iv_lookupSlot hρ hj, ← heq]
+                simp [overT, hiis]
+              · exact hρ c hc
+            · simp only [eqSlots, List.mem_cons, List.not_mem_nil, or_false] at hk
+              rcases hk with rfl | rfl
+              · simp
+              · exact List.any_eq_true.mpr (by
+                  obtain ⟨c, hc, hck⟩ := List.any_eq_true.mp (hfix ρ k hj hkis)
+                  exact ⟨c, List.mem_cons_of_mem _ hc, hck⟩)
+          · -- neither slot fixed: the matcher does not read the guard
+            cases hm
+  | action _ _ | tLt _ _ =>
+      simp only [matchEqGuard, Option.some.injEq] at hm
+      subst hm
+      exact ⟨(σ, ρ), List.mem_singleton_self _, hσ, hρ, Bindings.Sub.refl σ, fun c hc => hc,
+        fun y hy => by simp [eqTermMetas] at hy, fun i hi => by simp [eqSlots] at hi⟩
+
+/-- A slot binder bound by slot bindings is bound by slot bindings that keep them. -/
+theorem any_fst_of_sub {ρ ρ' : List (TimeMetaId × TimeMetaId)} (h : ∀ c ∈ ρ, c ∈ ρ')
+    {i : TimeMetaId} (hi : ρ.any (·.1 == i) = true) : ρ'.any (·.1 == i) = true := by
+  obtain ⟨c, hc, hci⟩ := List.any_eq_true.mp hi
+  exact List.any_eq_true.mpr ⟨c, h c hc, hci⟩
+
+/-- **A pass of the matcher over equation guards that hold, from bindings at their values**
+(`matchEqGuardsPass`): the pass extends the bindings to bindings at their values.  Every guard the
+pass reads has its binders and slot binders bound at the end, and the pass leaves the other
+guards to a later pass. -/
+theorem mem_matchEqGuardsPass_of_eval (hT : registry.theory.constructorStructural = true)
+    (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
+    (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m) {dt : GDetailedTrace Sig}
+    {iv : TimeValuation} {w : TimeMetaId → Nat} :
+    ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
+      (∀ e ∈ es, ∀ p ∈ eqSides e, p.namesOnly = true ∧
+        PatWithin (openBase registry own) (usedNames registry own) p ∧
+          p.constructorOnly = true) →
+      (∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv)) →
+      (∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true) →
+      BindsAt registry own tv θ σ → (∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1) →
+      ∃ r ∈ matchEqGuardsPass registry.theory acs false defs n xs is capped es σ ρ,
+        BindsAt registry own tv θ r.2.1 ∧ (∀ c ∈ r.2.2, c.1 ∈ is ∧ iv c.2 = w c.1) ∧
+        Bindings.Sub σ r.2.1 ∧ (∀ c ∈ ρ, c ∈ r.2.2) ∧
+        ∀ e ∈ es, e ∈ r.1 ∨ EqWithin xs is (fun y => (r.2.1.lookup y).isSome = true)
+          (fun i => r.2.2.any (·.1 == i) = true) e
+  | [], σ, ρ, _, _, _, hσ, hρ =>
+      ⟨([], σ, ρ), by simp [matchEqGuardsPass], hσ, hρ, Bindings.Sub.refl σ, fun c hc => hc,
+        by simp⟩
+  | e :: es, σ, ρ, hsides, hhold, hfree, hσ, hρ => by
+      have hsides' := fun e' he' => hsides e' (List.mem_cons_of_mem e he')
+      have hhold' := fun e' he' => hhold e' (List.mem_cons_of_mem e he')
+      cases hm : matchEqGuard registry.theory acs false defs n xs is capped σ ρ e with
+      | none =>
+          -- the guard waits: the pass leaves it
+          obtain ⟨r, hr, h1, h2, h3, h4, h5⟩ := mem_matchEqGuardsPass_of_eval (acs := acs)
+            (defs := defs) (n := n) (capped := capped) hT hfaith hθ es σ ρ hsides' hhold'
+            (fun e' he' => hfree e' (List.mem_cons_of_mem e he')) hσ hρ
+          refine ⟨(e :: r.1, r.2), ?_, h1, h2, h3, h4, fun e' he' => ?_⟩
+          · simp only [matchEqGuardsPass, hm]
+            exact List.mem_map.mpr ⟨r, hr, rfl⟩
+          · rcases List.mem_cons.mp he' with rfl | he'
+            · exact .inl List.mem_cons_self
+            · rcases h5 e' he' with h | h
+              · exact .inl (List.mem_cons_of_mem _ h)
+              · exact .inr h
+      | some bs =>
+          -- the pass reads the guard, and goes on from the extension at the guard's values
+          obtain ⟨b, hb, hb1, hb2, hb3, hb4, hb5⟩ := mem_matchEqGuard_of_eval hT hfaith hθ
+            (hsides e List.mem_cons_self) (hhold e List.mem_cons_self)
+            (hfree e List.mem_cons_self) hσ hρ hm
+          obtain ⟨r, hr, h1, h2, h3, h4, h5⟩ := mem_matchEqGuardsPass_of_eval (acs := acs)
+            (defs := defs) (n := n) (capped := capped) hT hfaith hθ es b.1 b.2 hsides' hhold'
+            (fun e' he' y hy hyx => hb3.isSome (hfree e' (List.mem_cons_of_mem e he') y hy hyx))
+            hb1 hb2
+          refine ⟨r, ?_, h1, h2, hb3.trans h3, fun c hc => h4 c (hb4 c hc), fun e' he' => ?_⟩
+          · simp only [matchEqGuardsPass, hm]
+            exact List.mem_flatMap.mpr ⟨b, hb, hr⟩
+          · rcases List.mem_cons.mp he' with rfl | he'
+            · exact .inr (hb5.mono (fun y _ hy => h3.isSome hy)
+                (fun i _ hi => any_fst_of_sub h4 hi))
+            · exact h5 e' he'
+
+/-- The guards a pass of the matcher leaves are among the ones it reads
+(`QuietWalk.matchEqGuardsPass_inv`). -/
+theorem matchEqGuardsPass_sublist {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {es : List (FormulaAtom Sig)} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
+    {r : List (FormulaAtom Sig) × Bindings Sig × List (TimeMetaId × TimeMetaId)}
+    (hr : r ∈ matchEqGuardsPass T acs modE defs n xs is capped es σ ρ) : r.1.Sublist es :=
+  (QuietWalk.matchEqGuardsPass_inv (E := fun _ => True) (I := fun _ _ => True)
+    (fun _ _ _ _ _ _ _ _ _ => trivial) es σ ρ (fun _ _ => trivial) trivial r hr).2
+
+/-- **A pass of the matcher that leaves every equation guard finds each of them waiting** on the
+binders and slots it was given (`EqWaits`): the pass leaves a guard only where the matcher cannot
+read it (`waits_of_matchEqGuard_eq_none`), and a pass that reads one leaves fewer. -/
+theorem matchEqGuardsPass_waits {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} :
+    ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
+      ∀ r ∈ matchEqGuardsPass T acs modE defs n xs is capped es σ ρ, r.1.length = es.length →
+        ∀ e ∈ es, EqWaits xs is (fun y => (σ.lookup y).isSome = true)
+          (fun i => ρ.any (·.1 == i) = true) e
+  | [], _, _, _, _, _, _, he => by simp at he
+  | e :: es, σ, ρ, r, hr, hlen, e', he' => by
+      cases hm : matchEqGuard T acs modE defs n xs is capped σ ρ e with
+      | none =>
+          simp only [matchEqGuardsPass, hm] at hr
+          obtain ⟨r', hr', rfl⟩ := List.mem_map.mp hr
+          rcases List.mem_cons.mp he' with rfl | he'
+          · exact waits_of_matchEqGuard_eq_none hm
+          · exact matchEqGuardsPass_waits es σ ρ r' hr' (by simpa using hlen) e' he'
+      | some bs =>
+          exfalso
+          simp only [matchEqGuardsPass, hm] at hr
+          obtain ⟨b, -, hr⟩ := List.mem_flatMap.mp hr
+          have := (matchEqGuardsPass_sublist hr).length_le
+          simp only [List.length_cons] at hlen
+          omega
+
+/-- **The matcher's passes extend bindings at their values to equation guards that hold and that
+bind their binders from the bound ones (`EqsBind`), and they bind every binder and slot binder of
+the guards**, within `fuel` passes, where `fuel` exceeds the number of guards.  Each pass reads
+the guards it can (`mem_matchEqGuardsPass_of_eval`).  The guards a pass leaves bind their binders
+from the bindings the pass ends with, since every guard the pass reads lies within these
+bindings.  A pass that reads none of the guards left would find each of them waiting on the
+bindings (`matchEqGuardsPass_waits`).  Their binders would then lie within the bindings, and a
+guard that waits on the bindings does not lie within them. -/
+theorem mem_matchEqGuardsFrom_of_bind (hT : registry.theory.constructorStructural = true)
+    (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
+    (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m) {dt : GDetailedTrace Sig}
+    {iv : TimeValuation} {w : TimeMetaId → Nat} :
+    ∀ (fuel : Nat) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
+      (ρ : List (TimeMetaId × TimeMetaId)), es.length < fuel →
+      EqsBind xs is (fun y => (σ.lookup y).isSome = true) (fun i => ρ.any (·.1 == i) = true) es →
+      (∀ e ∈ es, ∀ p ∈ eqSides e, p.namesOnly = true ∧
+        PatWithin (openBase registry own) (usedNames registry own) p ∧
+          p.constructorOnly = true) →
+      (∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv)) →
+      (∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true) →
+      BindsAt registry own tv θ σ → (∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1) →
+      ∃ σ' ρ', (σ', ρ') ∈ matchEqGuardsFrom registry.theory acs false defs n xs is capped fuel es
+          σ ρ ∧
+        BindsAt registry own tv θ σ' ∧ (∀ c ∈ ρ', c.1 ∈ is ∧ iv c.2 = w c.1) ∧
+        Bindings.Sub σ σ' ∧ (∀ c ∈ ρ, c ∈ ρ') ∧
+        ∀ e ∈ es, EqWithin xs is (fun y => (σ'.lookup y).isSome = true)
+          (fun i => ρ'.any (·.1 == i) = true) e
+  | 0, _, _, _, hlt, _, _, _, _, _, _ => absurd hlt (Nat.not_lt_zero _)
+  | fuel + 1, es, σ, ρ, hlt, hbind, hsides, hhold, hfree, hσ, hρ => by
+      obtain ⟨r, hr, h1, h2, h3, h4, h5⟩ := mem_matchEqGuardsPass_of_eval (acs := acs)
+        (defs := defs) (n := n) (capped := capped) hT hfaith hθ es σ ρ hsides hhold hfree hσ hρ
+      have hsl : r.1.Sublist es := matchEqGuardsPass_sublist hr
+      by_cases hemp : r.1 = []
+      · -- the pass reads every guard
+        refine ⟨r.2.1, r.2.2, ?_, h1, h2, h3, h4, fun e he => ?_⟩
+        · simp only [matchEqGuardsFrom]
+          exact List.mem_flatMap.mpr ⟨r, hr, by simp [hemp]⟩
+        · rcases h5 e he with h | h
+          · rw [hemp] at h
+            cases h
+          · exact h
+      · by_cases hlen : r.1.length < es.length
+        · -- the pass reads some guards; the next passes read the others
+          have hbind' : EqsBind xs is (fun y => (r.2.1.lookup y).isSome = true)
+              (fun i => r.2.2.any (·.1 == i) = true) r.1 := by
+            intro M S hM hS hcl e he
+            refine hbind M S (fun y hy hb => hM y hy (h3.isSome hb))
+              (fun i hi hb => hS i hi (any_fst_of_sub h4 hb)) (fun e' he' => ?_) e (hsl.subset he)
+            rcases h5 e' he' with h | h
+            · exact hcl e' h
+            · exact .inl (h.mono hM hS)
+          obtain ⟨σ', ρ', hm, k1, k2, k3, k4, k5⟩ := mem_matchEqGuardsFrom_of_bind (acs := acs)
+            (defs := defs) (n := n) (capped := capped) hT hfaith hθ fuel r.1 r.2.1 r.2.2
+            (by omega) hbind' (fun e he => hsides e (hsl.subset he))
+            (fun e he => hhold e (hsl.subset he))
+            (fun e he y hy hyx => h3.isSome (hfree e (hsl.subset he) y hy hyx)) h1 h2
+          refine ⟨σ', ρ', ?_, k1, k2, h3.trans k3, fun c hc => k4 c (h4 c hc), fun e he => ?_⟩
+          · simp only [matchEqGuardsFrom]
+            refine List.mem_flatMap.mpr ⟨r, hr, ?_⟩
+            have hne : r.1.isEmpty = false := by simpa using hemp
+            simp only [hne, hlen, Bool.false_eq_true, ↓reduceIte]
+            exact hm
+          · rcases h5 e he with h | h
+            · exact k5 e h
+            · exact h.mono (fun y _ hy => k3.isSome hy) (fun i _ hi => any_fst_of_sub k4 hi)
+        · -- the pass reads no guard: they would wait on the bindings, which they bind
+          exfalso
+          have heq : r.1.length = es.length := Nat.le_antisymm hsl.length_le (Nat.le_of_not_lt hlen)
+          have hw := matchEqGuardsPass_waits es σ ρ r hr heq
+          have hin := hbind _ _ (fun y _ h => h) (fun i _ h => h) fun e he => .inr (hw e he)
+          obtain ⟨e, he⟩ : ∃ e, e ∈ es := by
+            cases es with
+            | nil => exact absurd (List.sublist_nil.mp hsl) hemp
+            | cons e _ => exact ⟨e, List.mem_cons_self⟩
+          exact (hw e he).not_within (hin e he)
+
+/-- **The matcher extends bindings at their values to equation guards that hold and that bind
+their binders from the bound ones (`EqsBind`), whatever the order of the guards, and it binds
+every binder and slot binder of the guards** (`matchEqGuards`, `mem_matchEqGuardsFrom_of_bind`). -/
+theorem mem_matchEqGuards_of_bind (hT : registry.theory.constructorStructural = true)
+    (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {θ : Sig.TermValuation}
+    (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m) {dt : GDetailedTrace Sig}
+    {iv : TimeValuation} {w : TimeMetaId → Nat} (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId))
+    (hbind : EqsBind xs is (fun y => (σ.lookup y).isSome = true)
+      (fun i => ρ.any (·.1 == i) = true) es)
+    (hsides : ∀ e ∈ es, ∀ p ∈ eqSides e, p.namesOnly = true ∧
+      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true)
+    (hhold : ∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv))
+    (hfree : ∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true)
+    (hσ : BindsAt registry own tv θ σ) (hρ : ∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1) :
+    ∃ σ' ρ', (σ', ρ') ∈ matchEqGuards registry.theory acs false defs n xs is capped es σ ρ ∧
+      BindsAt registry own tv θ σ' ∧ (∀ c ∈ ρ', c.1 ∈ is ∧ iv c.2 = w c.1) ∧
+      Bindings.Sub σ σ' ∧ (∀ c ∈ ρ, c ∈ ρ') ∧
+      ∀ e ∈ es, EqWithin xs is (fun y => (σ'.lookup y).isSome = true)
+        (fun i => ρ'.any (·.1 == i) = true) e :=
+  mem_matchEqGuardsFrom_of_bind (acs := acs) (defs := defs) (n := n) (capped := capped) hT hfaith
+    hθ (es.length + 1) es σ ρ (Nat.lt_succ_self _) hbind hsides hhold hfree hσ hρ
 
 end Eqs
 
@@ -1120,7 +1325,231 @@ theorem binders_of_guardedOf {φ : NNFFormula Sig} {g : Guarded Sig} (h : guarde
       · cases hdp
     · cases hdp
 
+/-- **A binder `remainingUnguarded` guards lies in every set `P` that contains the binders guarded
+before it, and that each pair it reads lies within or waits on**: a side of a pair that has no
+unguarded variable lies in `P`, so the pair lies within `P`, and the binders of its other side,
+which it guards, lie in `P` too. -/
+theorem remainingUnguarded_closed {α : Type} [BEq α] [LawfulBEq α] {U : List α}
+    {P : α → Prop} :
+    ∀ (ug : List α) (ps : List (List α × List α)), (∀ y ∈ U, y ∉ ug → P y) →
+      (∀ p ∈ ps, (∀ y ∈ p.1 ++ p.2, y ∈ U → P y) ∨
+        ((∃ y ∈ p.1, y ∈ U ∧ ¬ P y) ∧ ∃ y ∈ p.2, y ∈ U ∧ ¬ P y)) →
+      ∀ y ∈ U, y ∉ remainingUnguarded ug ps → P y
+  | _, [], hug, _ => hug
+  | ug, st :: ps, hug, hps => by
+      rw [remainingUnguarded_cons]
+      refine remainingUnguarded_closed (ruStep ug st) ps ?_
+        fun p hp => hps p (List.mem_cons_of_mem _ hp)
+      -- a side with no unguarded variable lies in `P`
+      have hside : ∀ vs : List α, (!vs.any ug.contains) = true → ∀ y ∈ vs, y ∈ U → P y := by
+        intro vs hvs y hy hyU
+        refine hug y hyU fun hyug => ?_
+        simp only [Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false] at hvs
+        exact hvs y hy (List.contains_iff_mem.mpr hyug)
+      -- so the pair lies within `P`
+      have hwithin : (∀ y ∈ st.1, y ∈ U → P y) ∨ (∀ y ∈ st.2, y ∈ U → P y) →
+          ∀ y ∈ st.1 ++ st.2, y ∈ U → P y := by
+        intro hs
+        rcases hps st List.mem_cons_self with h | ⟨⟨y, hy, hyU, hyP⟩, z, hz, hzU, hzP⟩
+        · exact h
+        · rcases hs with hs | hs
+          · exact absurd (hs y hy hyU) hyP
+          · exact absurd (hs z hz hzU) hzP
+      intro y hyU hy
+      simp only [ruStep] at hy
+      split at hy
+      · rename_i hc
+        by_cases hyug : y ∈ ug
+        · have hyt : y ∈ st.2 := by
+            by_contra hyt
+            exact hy (List.mem_filter.mpr ⟨hyug, by simpa using hyt⟩)
+          exact hwithin (.inl (hside _ hc)) y (List.mem_append_right _ hyt) hyU
+        · exact hug y hyU hyug
+      · split at hy
+        · rename_i hc
+          by_cases hyug : y ∈ ug
+          · have hys : y ∈ st.1 := by
+              by_contra hys
+              exact hy (List.mem_filter.mpr ⟨hyug, by simpa using hys⟩)
+            exact hwithin (.inr (hside _ hc)) y (List.mem_append_left _ hys) hyU
+          · exact hug y hyU hyug
+        · exact hug y hyU hy
+
+/-- The pairs of variables of the equation guards between messages lie within or wait on the
+binders where the guards do. -/
+theorem mPairs_closed {xs : List TermMetaId} {is : List TimeMetaId} {M : TermMetaId → Prop}
+    {S : TimeMetaId → Prop} {es : List (FormulaAtom Sig)}
+    (hcl : ∀ e ∈ es, EqWithin xs is M S e ∨ EqWaits xs is M S e) :
+    ∀ p ∈ mPairs es, (∀ y ∈ p.1 ++ p.2, y ∈ xs → M y) ∨
+      ((∃ y ∈ p.1, y ∈ xs ∧ ¬ M y) ∧ ∃ y ∈ p.2, y ∈ xs ∧ ¬ M y) := by
+  intro p hp
+  obtain ⟨e, he, hep⟩ := List.mem_filterMap.mp hp
+  cases e with
+  | mEq s t =>
+      simp only [Option.some.injEq] at hep
+      subst hep
+      rcases hcl _ he with h | h
+      · exact .inl h.terms
+      · exact .inr h
+  | tEq _ _ | action _ _ | tLt _ _ => cases hep
+
+/-- The pairs of slots of the equation guards between time points lie within or wait on the slot
+binders where the guards do. -/
+theorem tPairs_closed {xs : List TermMetaId} {is : List TimeMetaId} {M : TermMetaId → Prop}
+    {S : TimeMetaId → Prop} {es : List (FormulaAtom Sig)}
+    (hcl : ∀ e ∈ es, EqWithin xs is M S e ∨ EqWaits xs is M S e) :
+    ∀ p ∈ tPairs es, (∀ i ∈ p.1 ++ p.2, i ∈ is → S i) ∨
+      ((∃ i ∈ p.1, i ∈ is ∧ ¬ S i) ∧ ∃ i ∈ p.2, i ∈ is ∧ ¬ S i) := by
+  intro p hp
+  obtain ⟨e, he, hep⟩ := List.mem_filterMap.mp hp
+  cases e with
+  | tEq i j =>
+      simp only [Option.some.injEq] at hep
+      subst hep
+      rcases hcl _ he with h | ⟨⟨hi, hiS⟩, hj, hjS⟩
+      · exact .inl fun k hk hkis => h.slots k (by simpa [eqSlots] using hk) hkis
+      · exact .inr ⟨⟨i, by simp, hi, hiS⟩, j, by simp, hj, hjS⟩
+  | mEq _ _ | action _ _ | tLt _ _ => cases hep
+
+/-- **A binder the pass of `bindingEqs` guards lies in every set that contains the binders guarded
+before it, and that each equation guard it keeps lies within or waits on**
+(`remainingUnguarded_closed`, at each guard it keeps). -/
+theorem bindingEqs_closed {xs : List TermMetaId} {is : List TimeMetaId} {M : TermMetaId → Prop}
+    {S : TimeMetaId → Prop} :
+    ∀ (es : List (FormulaAtom Sig)) (ugM : List TermMetaId) (ugT : List TimeMetaId),
+      (∀ y ∈ xs, y ∉ ugM → M y) → (∀ i ∈ is, i ∉ ugT → S i) →
+      (∀ e ∈ (bindingEqs ugM ugT es).1, EqWithin xs is M S e ∨ EqWaits xs is M S e) →
+      (∀ y ∈ xs, y ∉ (bindingEqs ugM ugT es).2.1 → M y) ∧
+        ∀ i ∈ is, i ∉ (bindingEqs ugM ugT es).2.2 → S i
+  | [], _, _, hM, hS, _ => ⟨hM, hS⟩
+  | e :: es, ugM, ugT, hM, hS, hcl => by
+      simp only [bindingEqs] at hcl ⊢
+      split
+      · rename_i hprog
+        simp only [hprog, ↓reduceIte] at hcl
+        have he : ∀ e' ∈ [e], EqWithin xs is M S e' ∨ EqWaits xs is M S e' := by
+          intro e' he'
+          rw [List.mem_singleton.mp he']
+          exact hcl e List.mem_cons_self
+        refine bindingEqs_closed es _ _ ?_ ?_ fun e' he' => hcl e' (List.mem_cons_of_mem _ he')
+        · rw [unguardedAfterEqs_eq']
+          exact remainingUnguarded_closed ugM _ hM (mPairs_closed he)
+        · rw [unguardedAfterEqs_eq']
+          exact remainingUnguarded_closed ugT _ hS (tPairs_closed he)
+      · rename_i hprog
+        simp only [hprog] at hcl
+        exact bindingEqs_closed es ugM ugT hM hS hcl
+
+/-- **A binder the two passes of `guardedOf` guard lies in every set that contains the binders
+guarded before them, and that each equation guard they keep lies within or waits on**: the pass
+over the antecedent's equations (`remainingUnguarded_closed`), then the pass over the others
+(`bindingEqs_closed`). -/
+theorem closed_of_passes {xs : List TermMetaId} {is : List TimeMetaId} {M : TermMetaId → Prop}
+    {S : TimeMetaId → Prop} {ugM : List TermMetaId} {ugT : List TimeMetaId}
+    {ante rest : List (FormulaAtom Sig)} (hM : ∀ y ∈ xs, y ∉ ugM → M y)
+    (hS : ∀ i ∈ is, i ∉ ugT → S i)
+    (hcl : ∀ e ∈ ante ++ (bindingEqs (unguardedAfterEqs ugM ugT ante).1
+      (unguardedAfterEqs ugM ugT ante).2 rest).1, EqWithin xs is M S e ∨ EqWaits xs is M S e) :
+    (∀ y ∈ xs, y ∉ (bindingEqs (unguardedAfterEqs ugM ugT ante).1
+        (unguardedAfterEqs ugM ugT ante).2 rest).2.1 → M y) ∧
+      ∀ i ∈ is, i ∉ (bindingEqs (unguardedAfterEqs ugM ugT ante).1
+        (unguardedAfterEqs ugM ugT ante).2 rest).2.2 → S i := by
+  have hante : ∀ e ∈ ante, EqWithin xs is M S e ∨ EqWaits xs is M S e :=
+    fun e he => hcl e (List.mem_append_left _ he)
+  refine bindingEqs_closed rest _ _ ?_ ?_ fun e he => hcl e (List.mem_append_right _ he)
+  · rw [unguardedAfterEqs_eq']
+    exact remainingUnguarded_closed ugM _ hM (mPairs_closed hante)
+  · rw [unguardedAfterEqs_eq']
+    exact remainingUnguarded_closed ugT _ hS (tPairs_closed hante)
+
+/-- **The equation guards of a universal `guardedOf` reads as guarded bind its binders from the
+binders of its action guards, whatever their order** (`EqsBind`): `guardedOf` reads it as guarded
+only where its passes over the equations leave no binder unguarded, and a binder they guard lies
+in every set that contains the binders and slots of the action guards, and that each equation
+guard lies within or waits on (`closed_of_passes`); so every binder lies in such a set. -/
+theorem eqsBind_of_guardedOf {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ = some g) :
+    EqsBind g.xs g.is (· ∈ g.guards.flatMap (·.1.metas)) (· ∈ g.guards.map (·.2)) g.eqs := by
+  unfold guardedOf at h
+  generalize hp : φ.peelAll = pa at h
+  obtain ⟨xs, is, body⟩ := pa
+  dsimp only at h
+  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
+  obtain ⟨-, -, hemp, h⟩ := h
+  have hg := (Option.some.inj h).symm
+  subst hg
+  simp only [Bool.and_eq_true, List.isEmpty_iff] at hemp
+  obtain ⟨hM₀, hT₀⟩ := hemp
+  intro M S hBM hBS hcl e _
+  have key := closed_of_passes (M := M) (S := S) (fun y hyx hy => hBM y hyx (by
+      -- a binder no action guard has is unguarded before the passes
+      by_contra hyg
+      refine hy (List.mem_filter.mpr ⟨hyx, ?_⟩)
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true]
+      refine List.any_eq_false.mpr fun ⟨G, j⟩ hGj hyG =>
+        hyg (List.mem_flatMap.mpr ⟨(G, j), hGj, ?_⟩)
+      simpa using hyG))
+    (fun i hi hni => hBS i hi (by
+      -- a slot binder no action guard is at is unguarded before the passes
+      by_contra hig
+      refine hni (List.mem_filter.mpr ⟨hi, ?_⟩)
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true]
+      refine List.any_eq_false.mpr fun ⟨G, j⟩ hGj hji =>
+        hig (List.mem_map.mpr ⟨(G, j), hGj, ?_⟩)
+      simpa using hji)) hcl
+  rw [hM₀, hT₀] at key
+  exact ⟨fun y _ hyx => key.1 y hyx List.not_mem_nil, fun i _ hi => key.2 i hi List.not_mem_nil⟩
+
 end Binders
+
+/-! ## The equation guards of a guarded universal -/
+
+section GuardedEqs
+
+variable {registry : GRuleRegistry Sig} {own : Ctx Sig} {tv : Sig.TermValuation}
+
+/-- **The matcher extends a match of the action guards of a universal that `guardedOf` reads as
+guarded to its equation guards, whatever their order, binding every binder and slot binder at its
+value**, where the equation guards hold, from bindings at their values that bind the action
+guards' binders and the guards' free variables, and from slot bindings at the binders' time points
+that bind the action guards' slots: the equation guards bind the binders from the binders of the
+action guards (`eqsBind_of_guardedOf`), so the matcher reads each of them
+(`mem_matchEqGuards_of_bind`), and every binder is in an action guard or an equation guard
+(`binders_of_guardedOf`). -/
+theorem mem_matchEqGuards_of_guardedOf (hT : registry.theory.constructorStructural = true)
+    (hfaith : OpenNamesFaithful registry own) {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {capped : Bool}
+    {θ : Sig.TermValuation} (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m)
+    {dt : GDetailedTrace Sig} {iv : TimeValuation} {w : TimeMetaId → Nat} {φ : NNFFormula Sig}
+    {g : Guarded Sig} (hg : guardedOf φ = some g) {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)}
+    (hsides : ∀ e ∈ g.eqs, ∀ p ∈ eqSides e, p.namesOnly = true ∧
+      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true)
+    (hhold : ∀ e ∈ g.eqs, e.evalT registry.theory dt θ (overT g.is w iv))
+    (hfree : ∀ e ∈ g.eqs, ∀ y ∈ eqTermMetas e, y ∉ g.xs → (σ.lookup y).isSome = true)
+    (hbm : ∀ y ∈ g.guards.flatMap (·.1.metas), y ∈ g.xs → (σ.lookup y).isSome = true)
+    (hbt : ∀ i ∈ g.guards.map (·.2), i ∈ g.is → ρ.any (·.1 == i) = true)
+    (hσ : BindsAt registry own tv θ σ) (hρ : ∀ c ∈ ρ, c.1 ∈ g.is ∧ iv c.2 = w c.1) :
+    ∃ σ' ρ', (σ', ρ') ∈ matchEqGuards registry.theory acs false defs n g.xs g.is capped g.eqs
+        σ ρ ∧
+      BindsAt registry own tv θ σ' ∧ (∀ c ∈ ρ', c.1 ∈ g.is ∧ iv c.2 = w c.1) ∧
+      Bindings.Sub σ σ' ∧ (∀ x ∈ g.xs, (σ'.lookup x).isSome = true) ∧
+      ∀ i ∈ g.is, ρ'.any (·.1 == i) = true := by
+  obtain ⟨σ', ρ', hm, h1, h2, h3, h4, h5⟩ := mem_matchEqGuards_of_bind (acs := acs)
+    (defs := defs) (n := n) (capped := capped) hT hfaith hθ g.eqs σ ρ
+    ((eqsBind_of_guardedOf hg).mono (fun y hyx hy => hbm y hy hyx) fun i hi hb => hbt i hb hi)
+    hsides hhold hfree hσ hρ
+  obtain ⟨hbM, hbT, -⟩ := binders_of_guardedOf hg
+  refine ⟨σ', ρ', hm, h1, h2, h3, fun x hx => ?_, fun i hi => ?_⟩
+  · rcases hbM x hx with h | h
+    · exact h3.isSome (hbm x h hx)
+    · obtain ⟨e, he, hxe⟩ := List.mem_flatMap.mp h
+      exact (h5 e he).terms x hxe hx
+  · rcases hbT i hi with h | h
+    · exact any_fst_of_sub h4 (hbt i h hi)
+    · obtain ⟨e, he, hie⟩ := List.mem_flatMap.mp h
+      exact (h5 e he).slots i hie hi
+
+end GuardedEqs
 
 /-! ## The patterns of a leaf -/
 
@@ -1453,17 +1882,16 @@ theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded 
 
 /-- **What is left of the saturation's reading of a match** of the guarded universal `φ` (its
 guards `g`) at the values `v`, `w` of its binders, in the context `own`:
-* its equation guards bind its binders in their order (`Guarded.eqsOrdered`), which a guarded
-  universal can fail;
 * the leaf observes the action of each action guard, at a slot of the guard's time point, one slot
   for each binder (`GuardsObservedAt`);
 * the checker reads the instance at every match the saturation reads at those slots
   (`InstanceRead`): it captures no variable, and the checker refutes each guard.
-The match itself is proved (`matchRead_of_guardsLeft`). -/
+The match itself is proved (`matchRead_of_guardsLeft`), whatever the order of the equation
+guards. -/
 def GuardsLeft (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
     (g : Guarded Sig) (tv : Sig.TermValuation) (iv : TimeValuation) (v : TermMetaId → Sig.GTerm)
     (w : TimeMetaId → Nat) : Prop :=
-  g.eqsOrdered = true ∧ ∃ slot : TimeMetaId → TimeMetaId,
+  ∃ slot : TimeMetaId → TimeMetaId,
     GuardsObservedAt registry.theory own g tv iv v w slot ∧
     ∀ σ₁ σ ρ₁ ρ, MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ → (∀ b ∈ ρ₁, b.2 = slot b.1) →
       InstanceRead registry own φ g σ ρ
@@ -1478,10 +1906,9 @@ the leaf the construction's value.
 * Each action guard has the value of an observation of the leaf, after the definitions, at the
   slot of its binder (`GuardsObservedAt`), so the guards' matcher runs through these observations
   (`realRun_of_observed`).
-* The equation guards bind the binders in their order (`Guarded.eqsOrdered`), so the matcher
-  extends the run to them (`mem_matchEqGuards_of_ordered`).
-* Every binder is in a guard (`binders_of_guardedOf`), so the match binds each, at its value; and
-  the checker reads the instance there (`GuardsLeft`). -/
+* The matcher extends the run to the equation guards, whatever their order, and binds every
+  binder, at its value (`mem_matchEqGuards_of_guardedOf`); and the checker reads the instance
+  there (`GuardsLeft`). -/
 theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {dt : GDetailedTrace Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}
@@ -1492,7 +1919,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     (hhold : GuardsHoldAt registry.theory dt g tv iv v w)
     (hleft : GuardsLeft registry (readCtx X) φ g tv iv v w) :
     MatchRead registry (readCtx X) φ g tv iv v w := by
-  obtain ⟨hord, slot, hobs, hread⟩ := hleft
+  obtain ⟨slot, hobs, hread⟩ := hleft
   -- the leaf as the check reads it
   have hnO : NamesOnly (readCtx X) := hnames.expand
   have hdO : NoDestructor (readCtx X) := hnd.expand
@@ -1539,7 +1966,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
   have hθ := normTerm_guardVal (T := registry.theory) g.xs tv v
   -- the guards and the equation guards of `φ`
   obtain ⟨-, -, -, hgd, hge⟩ := guardedOf_spec hg
-  obtain ⟨hbM, hbT, hgs⟩ := binders_of_guardedOf hg
+  obtain ⟨-, -, hgs⟩ := binders_of_guardedOf hg
   have hdis : ∀ d ∈ φ.peelAll.2.2.disjuncts, d.namesOnly = true ∧ d.constructorOnly = true ∧
       (∀ p ∈ formulaArgs d, PatWithin (openBase registry (readCtx X))
         (usedNames registry (readCtx X)) p) ∧
@@ -1642,15 +2069,12 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     rcases hρ₁ b hb with hb | ⟨p, hp, rfl⟩
     · cases hb
     · exact ⟨hgs p hp, (hobs p hp).1⟩
-  -- the equation guards
-  have hord' : eqsOrderedFrom g.xs g.is (g.guards.flatMap fun p => p.1.metas)
-      (g.guards.map fun p => p.2) g.eqs = true := hord
-  obtain ⟨σ, ρ, hmem, hσ, hρ, hbmF, hbtF⟩ := mem_matchEqGuards_of_ordered (own := readCtx X)
-    (tv := tv) (acs := Thunk.mk fun _ => acSymbols registry.theory)
+  -- the equation guards, whatever their order: every binder is bound, at its value
+  obtain ⟨σ, ρ, hmem, hσ, hρ, -, hallM, hallT⟩ := mem_matchEqGuards_of_guardedOf
+    (own := readCtx X) (tv := tv) (acs := Thunk.mk fun _ => acSymbols registry.theory)
     (defs := ctxDefs registry.theory (readCtx X))
-    (n := (ctxDefs registry.theory (readCtx X)).length + 1) (capped := true) (xs := g.xs)
-    (is := g.is) hT hfaith hθ g.eqs _ _ σ₁ ρ₁ hord' (fun e he => (heqg e he).1)
-    hhold.2
+    (n := (ctxDefs registry.theory (readCtx X)).length + 1) (capped := true) hT hfaith hθ hg
+    (fun e he => (heqg e he).1) hhold.2
     (fun e he y hy hyx => hs₁.isSome (by
       rw [lookup_guardFree (List.mem_append_right _ (List.mem_flatMap.mpr
         ⟨e, he, mem_toTrace_termMetas_of_eqTermMetas hy⟩)) hyx]
@@ -1661,17 +2085,6 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     (fun i hi _ => by
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hi
       exact hany₁ p hp) hσ₁ hρ₁'
-  -- every binder is bound, at its value
-  have hallM : ∀ x ∈ g.xs, (σ.lookup x).isSome = true := fun x hx =>
-    hbmF x (by
-      rcases hbM x hx with h | h
-      · exact List.mem_append_left _ h
-      · exact List.mem_append_right _ h) hx
-  have hallT : ∀ i ∈ g.is, ρ.any (·.1 == i) = true := fun i hi =>
-    hbtF i (by
-      rcases hbT i hi with h | h
-      · exact List.mem_append_left _ h
-      · exact List.mem_append_right _ h) hi
   have hMA : MatchAt registry (readCtx X) g tv iv v w σ₁ σ ρ₁ ρ := by
     refine ⟨hrun, hmem, ?_, fun x hx => ?_, fun i hi => ?_⟩
     · exact List.all_eq_true.mpr fun b hb => (hσ b (List.mem_of_mem_filter hb)).1.ctor

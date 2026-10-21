@@ -2338,58 +2338,142 @@ theorem lookupSlot_cases (ρ : List (TimeMetaId × TimeMetaId)) (i : TimeMetaId)
     exact .inr ⟨p, List.mem_of_find?_eq_some hp, rfl⟩
   · exact .inl rfl
 
-/-- **The slots the matching of equation guards binds**: slots it was given, or slots of the
-guards. -/
-theorem matchEqGuards_slots {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+/-- **What the matcher keeps at each equation guard, its passes keep** (`matchEqGuardsPass`): a
+property `I` of the bindings that every extension to a guard of `E` keeps (`matchEqGuard`) holds at
+the end of every pass over guards of `E` from bindings that have it, and the guards a pass leaves
+are among the ones it reads. -/
+theorem matchEqGuardsPass_inv {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
-    {is : List TimeMetaId} {capped : Bool} {P : TimeMetaId → Prop} :
+    {is : List TimeMetaId} {capped : Bool} {E : FormulaAtom Sig → Prop}
+    {I : Bindings Sig → List (TimeMetaId × TimeMetaId) → Prop}
+    (hstep : ∀ e σ ρ bs, E e → I σ ρ →
+      matchEqGuard T acs modE defs n xs is capped σ ρ e = some bs → ∀ b ∈ bs, I b.1 b.2) :
     ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
-      (∀ e ∈ ρ, P e.2) → (∀ a ∈ es, ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t) →
-      ∀ σ' ρ', (σ', ρ') ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ →
-        ∀ e ∈ ρ', P e.2
-  | [], σ, ρ, hρ, _, σ', ρ', h => by
-      simp only [matchEqGuards, List.mem_singleton, Prod.mk.injEq] at h
-      obtain ⟨-, rfl⟩ := h
-      exact hρ
-  | .mEq s t :: es, σ, ρ, hρ, hes, σ', ρ', h => by
-      have hes' : ∀ a ∈ es, ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t :=
-        fun a ha => hes a (List.mem_cons_of_mem _ ha)
-      simp only [matchEqGuards] at h
+      (∀ e ∈ es, E e) → I σ ρ →
+      ∀ r ∈ matchEqGuardsPass T acs modE defs n xs is capped es σ ρ, I r.2.1 r.2.2 ∧ r.1.Sublist es
+  | [], σ, ρ, _, hI, r, hr => by
+      simp only [matchEqGuardsPass, List.mem_singleton] at hr
+      subst hr
+      exact ⟨hI, .slnil⟩
+  | e :: es, σ, ρ, hE, hI, r, hr => by
+      have hE' : ∀ e ∈ es, E e := fun e he => hE e (List.mem_cons_of_mem _ he)
+      cases hm : matchEqGuard T acs modE defs n xs is capped σ ρ e with
+      | none =>
+          simp only [matchEqGuardsPass, hm] at hr
+          obtain ⟨r', hr', rfl⟩ := List.mem_map.mp hr
+          obtain ⟨h1, h2⟩ := matchEqGuardsPass_inv hstep es σ ρ hE' hI r' hr'
+          exact ⟨h1, .cons_cons e h2⟩
+      | some bs =>
+          simp only [matchEqGuardsPass, hm] at hr
+          obtain ⟨b, hb, hr⟩ := List.mem_flatMap.mp hr
+          obtain ⟨h1, h2⟩ := matchEqGuardsPass_inv hstep es b.1 b.2 hE'
+            (hstep e σ ρ bs (hE e List.mem_cons_self) hI hm b hb) r hr
+          exact ⟨h1, .cons e h2⟩
+
+/-- **What the matcher keeps at each equation guard, its passes to a fixpoint keep**
+(`matchEqGuardsFrom`, `matchEqGuardsPass_inv`): each pass reads guards among the ones it is
+given. -/
+theorem matchEqGuardsFrom_inv {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {E : FormulaAtom Sig → Prop}
+    {I : Bindings Sig → List (TimeMetaId × TimeMetaId) → Prop}
+    (hstep : ∀ e σ ρ bs, E e → I σ ρ →
+      matchEqGuard T acs modE defs n xs is capped σ ρ e = some bs → ∀ b ∈ bs, I b.1 b.2) :
+    ∀ (fuel : Nat) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
+      (ρ : List (TimeMetaId × TimeMetaId)), (∀ e ∈ es, E e) → I σ ρ →
+      ∀ r ∈ matchEqGuardsFrom T acs modE defs n xs is capped fuel es σ ρ, I r.1 r.2
+  | 0, _, _, _, _, _, r, hr => by simp [matchEqGuardsFrom] at hr
+  | fuel + 1, es, σ, ρ, hE, hI, r, hr => by
+      simp only [matchEqGuardsFrom] at hr
+      obtain ⟨p, hp, hr⟩ := List.mem_flatMap.mp hr
+      obtain ⟨h1, h2⟩ := matchEqGuardsPass_inv hstep es σ ρ hE hI p hp
+      split at hr
+      · rw [List.mem_singleton.mp hr]
+        exact h1
+      · split at hr
+        · exact matchEqGuardsFrom_inv hstep fuel p.1 p.2.1 p.2.2
+            (fun e he => hE e (h2.subset he)) h1 r hr
+        · cases hr
+
+/-- **What the matcher keeps at each equation guard, it keeps over the guards, whatever their
+order** (`matchEqGuards`, `matchEqGuardsFrom_inv`). -/
+theorem matchEqGuards_inv {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {E : FormulaAtom Sig → Prop}
+    {I : Bindings Sig → List (TimeMetaId × TimeMetaId) → Prop}
+    (hstep : ∀ e σ ρ bs, E e → I σ ρ →
+      matchEqGuard T acs modE defs n xs is capped σ ρ e = some bs → ∀ b ∈ bs, I b.1 b.2)
+    (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
+    (hE : ∀ e ∈ es, E e) (hI : I σ ρ) :
+    ∀ r ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ, I r.1 r.2 :=
+  matchEqGuardsFrom_inv hstep _ es σ ρ hE hI
+
+/-- **The slots the matcher binds at an equation guard**: slots it was given, or the guard's. -/
+theorem matchEqGuard_slots {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {P : TimeMetaId → Prop} {e : FormulaAtom Sig}
+    {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
+    {bs : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
+    (he : ∀ t ∈ (NNFFormula.atom false e).timeMetas, P t) (hρ : ∀ c ∈ ρ, P c.2)
+    (h : matchEqGuard T acs modE defs n xs is capped σ ρ e = some bs) :
+    ∀ b ∈ bs, ∀ c ∈ b.2, P c.2 := by
+  have hlook : ∀ k, P k → P (lookupSlot ρ k) := fun k hk => by
+    rcases lookupSlot_cases ρ k with h | ⟨c, hc, h⟩
+    · rw [h]; exact hk
+    · rw [h]; exact hρ c hc
+  cases e with
+  | mEq s t =>
+      simp only [matchEqGuard] at h
       split at h
-      · exact matchEqGuards_slots es σ ρ hρ hes' σ' ρ' h
+      · cases h
+        simpa using hρ
       · split at h
         · cases h
-        · obtain ⟨σ₁, -, h⟩ := List.mem_flatMap.mp h
-          exact matchEqGuards_slots es σ₁ ρ hρ hes' σ' ρ' h
-  | .tEq i j :: es, σ, ρ, hρ, hes, σ', ρ', h => by
-      have hes' : ∀ a ∈ es, ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t :=
-        fun a ha => hes a (List.mem_cons_of_mem _ ha)
-      have hi : P i := hes _ List.mem_cons_self i (by
+        · cases h
+          intro b hb
+          obtain ⟨σ', -, rfl⟩ := List.mem_map.mp hb
+          exact hρ
+  | tEq i j =>
+      have hi : P i := he i (by
         simp [NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
-      have hj : P j := hes _ List.mem_cons_self j (by
+      have hj : P j := he j (by
         simp [NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas])
-      have hlook : ∀ k, P k → P (lookupSlot ρ k) := fun k hk => by
-        rcases lookupSlot_cases ρ k with h | ⟨e, he, h⟩
-        · rw [h]; exact hk
-        · rw [h]; exact hρ e he
-      simp only [matchEqGuards] at h
+      simp only [matchEqGuard] at h
       split at h
-      · exact matchEqGuards_slots es σ ρ hρ hes' σ' ρ' h
+      · cases h
+        simpa using hρ
       · split at h
-        · refine matchEqGuards_slots es σ _ (fun e he => ?_) hes' σ' ρ' h
-          rcases List.mem_cons.mp he with rfl | he
+        · cases h
+          intro b hb c hc
+          rw [List.mem_singleton.mp hb] at hc
+          rcases List.mem_cons.mp hc with rfl | hc
           · exact hlook i hi
-          · exact hρ e he
+          · exact hρ c hc
         · split at h
-          · refine matchEqGuards_slots es σ _ (fun e he => ?_) hes' σ' ρ' h
-            rcases List.mem_cons.mp he with rfl | he
-            · exact hlook j hj
-            · exact hρ e he
           · cases h
-  | .action _ _ :: es, σ, ρ, hρ, hes, σ', ρ', h
-  | .tLt _ _ :: es, σ, ρ, hρ, hes, σ', ρ', h => by
-      simp only [matchEqGuards] at h
-      exact matchEqGuards_slots es σ ρ hρ (fun a ha => hes a (List.mem_cons_of_mem _ ha)) σ' ρ' h
+            intro b hb c hc
+            rw [List.mem_singleton.mp hb] at hc
+            rcases List.mem_cons.mp hc with rfl | hc
+            · exact hlook j hj
+            · exact hρ c hc
+          · cases h
+  | action _ _ | tLt _ _ =>
+      simp only [matchEqGuard, Option.some.injEq] at h
+      subst h
+      simpa using hρ
+
+/-- **The slots the matching of equation guards binds**: slots it was given, or slots of the
+guards (`matchEqGuard_slots`, `matchEqGuards_inv`). -/
+theorem matchEqGuards_slots {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)} {modE : Bool}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} {capped : Bool} {P : TimeMetaId → Prop}
+    (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
+    (hρ : ∀ e ∈ ρ, P e.2) (hes : ∀ a ∈ es, ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t)
+    (σ' : Bindings Sig) (ρ' : List (TimeMetaId × TimeMetaId))
+    (h : (σ', ρ') ∈ matchEqGuards T acs modE defs n xs is capped es σ ρ) : ∀ e ∈ ρ', P e.2 :=
+  matchEqGuards_inv (E := fun a => ∀ t ∈ (NNFFormula.atom false a).timeMetas, P t)
+    (I := fun _ ρ => ∀ c ∈ ρ, P c.2) (fun _ _ _ _ he hρ hm => matchEqGuard_slots he hρ hm)
+    es σ ρ hes hρ (σ', ρ') h
 
 /-- **The slots the matching of action guards binds**: slots it was given, or slots of the
 observations it matches; where it matches only observations of the context, those of the

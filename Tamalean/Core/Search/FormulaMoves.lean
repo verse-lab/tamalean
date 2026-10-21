@@ -1037,37 +1037,55 @@ theorem checkInLogReduction_isSome_readCtx {registry : GRuleRegistry Sig}
     show X.expand = readCtx X from rfl]
   split <;> rfl
 
-/-- **The equation guards match alike whatever `capped` says, where they are matched
+/-- **The matcher reads an equation guard alike whatever `capped` says, where it matches
 syntactically** (`modE` false): only the matching modulo the theory reads it. -/
-theorem matchEqGuards_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+theorem matchEqGuard_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} (c c' : Bool) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
+    (e : FormulaAtom Sig) :
+    matchEqGuard T acs false defs n xs is c σ ρ e =
+      matchEqGuard T acs false defs n xs is c' σ ρ e := by
+  cases e <;> simp only [matchEqGuard, Bool.not_false, ↓reduceIte]
+
+/-- A pass of the matcher over the equation guards reads them alike whatever `capped` says, where
+it matches syntactically (`matchEqGuard_capped`). -/
+theorem matchEqGuardsPass_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} (c c' : Bool) :
     ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
-      matchEqGuards T acs false defs n xs is c es σ ρ =
-        matchEqGuards T acs false defs n xs is c' es σ ρ
-  | [], σ, ρ => by simp [matchEqGuards]
-  | .mEq s t :: es, σ, ρ => by
-      simp only [matchEqGuards, Bool.not_false, ↓reduceIte, List.append_nil]
-      split
-      · exact matchEqGuards_capped c c' es σ ρ
-      · split
-        · rfl
-        · congr 1
-          funext σ'
-          exact matchEqGuards_capped c c' es σ' ρ
-  | .tEq i j :: es, σ, ρ => by
-      simp only [matchEqGuards]
-      split
-      · exact matchEqGuards_capped c c' es σ ρ
-      · split
-        · exact matchEqGuards_capped c c' es σ _
-        · split
-          · exact matchEqGuards_capped c c' es σ _
-          · rfl
-  | .action _ _ :: es, σ, ρ => by
-      simp only [matchEqGuards]; exact matchEqGuards_capped c c' es σ ρ
-  | .tLt _ _ :: es, σ, ρ => by
-      simp only [matchEqGuards]; exact matchEqGuards_capped c c' es σ ρ
+      matchEqGuardsPass T acs false defs n xs is c es σ ρ =
+        matchEqGuardsPass T acs false defs n xs is c' es σ ρ
+  | [], _, _ => rfl
+  | e :: es, σ, ρ => by
+      simp only [matchEqGuardsPass, matchEqGuard_capped c c' σ ρ e]
+      cases matchEqGuard T acs false defs n xs is c' σ ρ e with
+      | none => simp only [matchEqGuardsPass_capped c c' es σ ρ]
+      | some bs => simp only [matchEqGuardsPass_capped c c' es]
+
+/-- The passes of the matcher over the equation guards read them alike whatever `capped` says,
+where it matches syntactically (`matchEqGuardsPass_capped`, at every pass). -/
+theorem matchEqGuardsFrom_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} (c c' : Bool) :
+    ∀ (fuel : Nat) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
+      (ρ : List (TimeMetaId × TimeMetaId)),
+      matchEqGuardsFrom T acs false defs n xs is c fuel es σ ρ =
+        matchEqGuardsFrom T acs false defs n xs is c' fuel es σ ρ
+  | 0, _, _, _ => rfl
+  | fuel + 1, es, σ, ρ => by
+      simp only [matchEqGuardsFrom, matchEqGuardsPass_capped c c' es σ ρ,
+        matchEqGuardsFrom_capped c c' fuel]
+
+/-- **The equation guards match alike whatever `capped` says, where they are matched
+syntactically** (`modE` false): only the matching modulo the theory reads it
+(`matchEqGuardsFrom_capped`). -/
+theorem matchEqGuards_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
+    {is : List TimeMetaId} (c c' : Bool) (es : List (FormulaAtom Sig)) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) :
+    matchEqGuards T acs false defs n xs is c es σ ρ =
+      matchEqGuards T acs false defs n xs is c' es σ ρ :=
+  matchEqGuardsFrom_capped c c' _ es σ ρ
 
 /-- **A match of the guards against observations matched syntactically is a match against more
 observations**, whatever the matching modulo the theory, where the continuation `p'` accepts

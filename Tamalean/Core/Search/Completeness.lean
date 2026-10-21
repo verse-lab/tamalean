@@ -1768,22 +1768,20 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   (`Reached.namesOnly`), so two resolved patterns of it with one value under the construction's
   faithful names are one (`SolvedForm.eq_of_eval_openNames`), and the syntactic matcher finds the
   bindings, through the action guards (`SolvedForm.realRun_of_observed`) and then the equation
-  guards (`SolvedForm.mem_matchEqGuards_of_ordered`); every binder is in a guard
-  (`SolvedForm.binders_of_guardedOf`).  What is left (`GuardsLeft`):
-  * the equation guards bind the binders in their order (`Guarded.eqsOrdered`): each has a side
-    whose binders the action guards or the equation guards before it bind.  **This fails in the
-    scope** (`SolvedGuardOrder` in `Tamalean/Test/Search/SolvedFormulas.lean`): `guardedOf` reads
-    a universal as guarded where one pass over its equations fixes every binder, and the pass
-    skips an equation neither side of which is fixed yet, while the matcher (`matchEqGuards`)
-    returns no match there.  With the rules `P: [ ] --[ A('d'), B('c') ]-> [ ]` and
-    `Q: [ ] --[ C('e') ]-> [ ]`, the true lemma `All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j &
-    y = z & y = x & z = x` has the universal `∀x y z #j. ¬B(x) @ #j ∨ y ≠ z ∨ y ≠ x ∨ z ≠ x` in
-    its negation, whose equation `y = z` the matcher reads before `y = x` and `z = x` bind its
-    sides; the saturation never takes the instance at `x = y = z = 'c'`, and `certify` ends at a
-    solved leaf whose built trace falsifies the universal.  With the equations in the order
-    `y = x & z = x & y = z`, `certify` proves the lemma.  The checker's acceptance of an instance
-    reads no guard (`instantiateE`), so a matcher that reads the equation guards whatever their
-    order, to a fixpoint, discharges this;
+  guards, whatever their order (`SolvedForm.mem_matchEqGuards_of_guardedOf`): the matcher reads
+  them in passes (`matchEqGuards`), each pass reading the guards one side of which has its
+  binders bound, and the equation guards of a universal `guardedOf` reads as guarded bind its
+  binders from the binders of its action guards, in some order
+  (`SolvedForm.eqsBind_of_guardedOf`); every binder is in a guard
+  (`SolvedForm.binders_of_guardedOf`).  While the matcher read the equation guards
+  in one pass, in order, this failed in the scope (`SolvedGuardOrder` in
+  `Tamalean/Test/Search/SolvedFormulas.lean`): with the rules `P: [ ] --[ A('d'), B('c') ]-> [ ]`
+  and `Q: [ ] --[ C('e') ]-> [ ]`, the true lemma `All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j
+  & y = z & y = x & z = x` has the universal `∀x y z #j. ¬B(x) @ #j ∨ y ≠ z ∨ y ≠ x ∨ z ≠ x` in
+  its negation, whose equation `y = z` the matcher read before `y = x` and `z = x` bound its
+  sides; the saturation never took the instance at `x = y = z = 'c'`, and `certify` ended at a
+  solved leaf whose built trace falsified the universal.  `certify` now proves the lemma in both
+  orders.  What is left (`GuardsLeft`):
   * every step of the built trace with an action that a guard can match is the step of a class
     with a node, whose actions the leaf observes at its slot (`Reached.actionsUnified`), or an
     `isend`, the step of a class with a node of `isend` (the search chases every `In` premise to

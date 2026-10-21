@@ -1000,10 +1000,22 @@ info: 'Tamalean.Core.Refutation.SolvedForm.realRun_of_observed' depends on axiom
 #print axioms Tamalean.Core.Refutation.SolvedForm.realRun_of_observed
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_ordered' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_ordered
+#print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf
 
 /--
 info: 'Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf' depends on axioms: [propext, Quot.sound]
