@@ -581,7 +581,6 @@ run_meta do
       ``Tamalean.Core.RTheory.withGround_layerAtomsLaw, ``Tamalean.Core.RTheory.withGround_offLayerRoots,
       ``Tamalean.Core.GTheory.offLayerRoots_of_argwise,
       ``Tamalean.Core.normalConstructionCriterion_pairingEliminate,
-      ``Tamalean.Core.normalConstructionCriterion_of_structural,
       ``Tamalean.Core.transparentSplit_normal, ``Tamalean.Core.transparentSplit_of,
       ``Tamalean.Core.Builtin.normalEvidence_sound, ``Tamalean.Core.Builtin.evidence_sound,
       ``Tamalean.Core.Builtin.nonRedundant_iff_normal, ``Tamalean.Core.kuOffLayer,

@@ -11,7 +11,10 @@ pair's own construction.  That is a law about the normalizer's root alone:
     symbol at which normalization is argument-wise  (`GTheory.KeepsArgwiseRoots`).
 
 Implicit pairing's `pair` is argument-wise under every carrier, so a carrier with the law never
-turns a construction at another symbol into a pair.  Where the law holds:
+turns a construction at another symbol into a pair.  Deconstruction before construction reads the
+law too (`DeconstructionFirst.Requirements`): a `KU` of an application of an argument-wise symbol
+that came first is that symbol's own construction, whose arguments are known.  Where the law
+holds:
 
 * **A structural normalizer** (no equational builtin, no ground equation) keeps the head of every
   constructor (`GTheory.keepsArgwiseRoots_of_constructorStructural`).

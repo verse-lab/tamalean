@@ -13,8 +13,9 @@ without a fresh name.
 What is checked here, in a model whose one rule sends `h('c')`:
 
 * the model's criteria: pairing, fresh names, the merges and deconstruction before construction,
-  with the patterns `illegalCoerce` and `kdFresh`, and MinimalPSK's; a Diffie-Hellman model and a
-  model with a ground equation fail the requirements, and have pairing and the merges only;
+  with the patterns `illegalCoerce` and `kdFresh`, and MinimalPSK's and those of a model with a
+  ground equation; a Diffie-Hellman model fails the requirements (models with ground equations:
+  `GroundCriteria`);
 * the elimination on a concrete trace, by `decide`: an attacker who receives `h('c')` and
   coerces it has the reception removed and the `coerce` replaced by `pub 'c'` and `ku_h`; the
   result replays, has the same labels once `KU` actions and silent steps are dropped, and
@@ -50,9 +51,9 @@ private abbrev S := protocolSig
 
 private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
-/-- The model passes the requirements of fresh names (the frontend decided them: a structural
-normalizer, variable origination, `pub` and every construction rule, and the closure of its
-rules)… -/
+/-- The model passes the requirements of fresh names (the frontend decided them: variable
+origination through the premise positions its carrier keeps, `pub` and every construction rule,
+and the closure of its rules, with the construction laws of its structural carrier)… -/
 example : FreshNames.okB registry = true := registryFreshNames.ok
 
 /-- …so its criteria are pairing, fresh names, the merges and deconstruction before construction,
@@ -72,8 +73,8 @@ example (dt : GDetailedTrace S) :
 example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map
     (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
-/-- A Diffie-Hellman model does not: its normalizer is not structural, and its
-theory-deconstruction rules (`d_exp`) conclude no subterm of their `KD` premise.  Its forbidden
+/-- A Diffie-Hellman model does not: its theory-deconstruction rules (`d_exp`) conclude no
+subterm of their `KD` premise, and its carrier has no construction laws.  Its forbidden
 patterns are normal construction's, normal deduction's four (its rules pass the multiplication
 restriction: a product of theirs sits under an exponent), pairing's and that of the rule at the
 second argument of `mult`. -/
@@ -83,13 +84,15 @@ example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Bu
     (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
       "illegalCoerce", "kdSecondArgument"] := rfl
 
-/-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) does not pass them
-either: its normalizer is not structural.  Without its ground equations (`baseRegistry`) it
-does. -/
-example : FreshNames.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = false := by decide +kernel
+/-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) passes them too: its
+normalizer is not structural, but a ground layer over a destructor layer has the construction
+laws (`RTheory.withGround_constructionLaws`).  So it has the criteria of the model without its
+ground equations (`baseRegistry`). -/
+example : FreshNames.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = true := by decide +kernel
 
 example : (HasRedundancyCriteria.criteria
-    (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)).patterns.map (·.name) = ["illegalCoerce"] :=
+    (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)).patterns.map (·.name) =
+      ["illegalCoerce", "kdFresh"] :=
   rfl
 
 example : (HasRedundancyCriteria.criteria
@@ -349,6 +352,7 @@ run_meta do
       ``Tamalean.Core.pairingCriterion_freshEliminate,
       ``Tamalean.Core.freshNamesCriterion_conclusionOnly,
       ``Tamalean.Core.Builtin.nonRedundant_iff_order, ``Tamalean.Core.Builtin.nonRedundant_sublist,
+      ``Tamalean.Core.reachable_constructible,
       ``Tamalean.Core.reachable_wellFormed_of_structural,
       ``Tamalean.Core.trace_wellFormed_of_structural] do
     for ax in ← Lean.collectAxioms thm do
