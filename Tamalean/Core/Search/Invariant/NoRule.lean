@@ -243,6 +243,14 @@ theorem _root_.Tamalean.Core.FactSourceCase.noRule_added (sc : FactSourceCase Si
   | none => exact noRule_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it, records no step loosely**: its materialization, and
+the exploitation of its building step's premises (`FactSourceCase.checked`). -/
+theorem _root_.Tamalean.Core.FactSourceCase.noRule_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoRule (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (sc.noRule_added q k) fun s nd _ =>
+    noRule_exploitPremises registry nd s _
+
 /-! ## The rules the cases of a reduction record loosely -/
 
 /-- **Every case puts constraints in front of the context, none of them a step's rule**: the
@@ -367,7 +375,7 @@ theorem producerCases_adds [RegistryEvidence registry] (refs : List (SourceRefin
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noRule_added _ _ _⟩
+      exact ⟨_, rfl, FactSourceCase.noRule_checked registry _ _ _⟩
     · exact producerBranches_adds registry refs F slot
   · exact producerBranches_adds registry refs F slot
 

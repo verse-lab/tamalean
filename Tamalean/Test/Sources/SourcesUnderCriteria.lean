@@ -69,10 +69,12 @@ theorem sent_hc_derived : ModuloTheory.HoldsNonRedundant registry sentHc := by
 
 /-- Its plan: the sending step, whose premise is `KU(h('c'))` (`solveAction`), the derived
 sources' cases of it (`producer`), one closed by the forbidden pattern, the other by `KU('c')`
-logged before the step of `ku_h`, whose premise it is (`kuLog`). -/
+logged before the step of `ku_h`, whose premise it is: the checker logs it when it adds the
+case's node, its premises exploited (`FactSourceCase.checked`), where a `kuLog` of the case's
+ingredient `KU('c')` did before. -/
 example : ModuloTheory.HoldsNonRedundant registry sentHc := by
   refute_enter
-  guard_plan_exactly "solveAction" "producer" "kuLog"
+  guard_plan_exactly "solveAction" "producer"
   certify_leaf
 
 /-! ## The source -/

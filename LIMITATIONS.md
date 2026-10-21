@@ -1679,7 +1679,10 @@ Currently supported:
   inserts a node: a `KU` premise is logged before the step, an `In` premise gets
   the `isend` step that sent it (its edge, and its own `KU` logged before it), and
   an `Fr` premise the `fr` step that generated it (its edge), each under a fact
-  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`);
+  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`). The
+  step a source case builds its fact with (a construction's `ku_f`,
+  `FactSourceCase.built`) is exploited too (`FactSourceCase.checked`), and the
+  case no longer places its arguments' `KU` in a state as well;
 - the premise of a node by its position (`solvePremise`): a node of the
   providing step at a fresh slot, and an edge from its conclusion to the
   premise (`Constraint.edge`), which names the trace's provider of the premise

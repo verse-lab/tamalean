@@ -402,6 +402,33 @@ theorem mem_withExploit_of_mem (registry : GRuleRegistry Sig) [RegistryEvidence 
   · exact List.mem_append_left _ h
   · exact h
 
+/-- **The constraints a source case adds, as the checker adds them, keep both conjuncts where
+they stand** (`FactSourceCase.checked`): the node of the step that builds its fact has its actions
+next to it, and so do the nodes the exploitation of its premises adds. -/
+theorem unifiedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {sc : FactSourceCase Sig} {q : TimeMetaId} {k : Nat}
+    (hsub : ∀ c ∈ sc.checked registry q k, c ∈ C) :
+    UnifiedIn C (sc.checked registry q k) := by
+  simp only [FactSourceCase.checked] at hsub ⊢
+  refine unifiedIn_append.mpr ⟨Inert.unifiedIn fun c hc => ?_, unifiedIn_withExploit registry ?_
+    fun c hc => hsub c (List.mem_append_right _ hc)⟩
+  · simp only [List.mem_append, List.mem_map] at hc
+    rcases hc with (⟨e, -, rfl⟩ | hc) | hc
+    · simp [Constraint.eqTerm, Constraint.isNode, Constraint.isEdge]
+    · exact inert_materializeFrom _ _ _ c
+        (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc)
+    · exact inert_materializeConcluded _ _ _ c hc
+  · have hsub' : ∀ c ∈ FactSourceCase.materializeBuilt q
+        (k + sc.ingredientFacts.length + sc.concluded.length) sc.built, c ∈ C :=
+      fun c hc => hsub c (List.mem_append_right _ (mem_withExploit_of_mem registry hc))
+    cases hb : sc.built with
+    | none => simp [FactSourceCase.materializeBuilt]
+    | some n =>
+        rw [hb] at hsub'
+        simp only [FactSourceCase.materializeBuilt] at hsub' ⊢
+        exact unifiedIn_append.mpr ⟨unifiedIn_nodeBody fun c hc =>
+          hsub' c (List.mem_append_left _ hc), Inert.unifiedIn (by simp)⟩
+
 /-- A deconstruction rule logs no action. -/
 theorem actions_of_isDeconstruction {r : GProtocolRule Sig} (h : r.isDeconstruction = true) :
     r.actions = [] := by
@@ -670,7 +697,7 @@ theorem producerCases_unified [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, unifiedIn_added fun c hc => List.mem_append_left _ hc⟩
+      exact ⟨_, rfl, unifiedIn_checked registry fun c hc => List.mem_append_left _ hc⟩
     · exact producerBranches_unified registry refs F slot
   · exact producerBranches_unified registry refs F slot
 

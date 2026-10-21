@@ -1613,23 +1613,29 @@ theorem producerCases_progress {registry : GRuleRegistry Sig}
     · rename_i cases hcs
       unfold refinedSourceBranches at hc
       obtain ⟨sc, hsc, rfl⟩ := List.mem_map.mp hc
-      rcases hsrc refined hr cases hcs sc hsc with hi | hcn | hbt
-      · obtain ⟨G, gs, hG⟩ := List.exists_cons_of_ne_nil hi
-        refine progresses_of_fresh hb (k := .factInState G ⟨next.slot⟩) ?_
-          (d := ⟨next.slot⟩)
-          (by simp [Constraint.timeMetas]) (Nat.le_refl _)
-        simp [FactSourceCase.added, hG, FactSourceCase.materializeFrom]
-      · obtain ⟨G, gs, hG⟩ := List.exists_cons_of_ne_nil hcn
-        refine progresses_of_fresh hb
-          (k := .conclusionAt G ⟨next.slot + sc.ingredientFacts.length⟩) ?_
-          (d := ⟨next.slot + sc.ingredientFacts.length⟩) (by simp [Constraint.timeMetas])
-          (by simp)
-        simp [FactSourceCase.added, hG, FactSourceCase.materializeConcluded]
-      · obtain ⟨n, hn⟩ := Option.isSome_iff_exists.mp hbt
-        refine progresses_of_fresh hb (k := .node ⟨next.slot + sc.ingredientFacts.length +
-            sc.concluded.length⟩ n) ?_ (d := ⟨next.slot + sc.ingredientFacts.length +
-            sc.concluded.length⟩) (by simp [Constraint.timeMetas]) (by simp; omega)
-        simp [FactSourceCase.added, hn, FactSourceCase.materializeBuilt, nodeBody]
+      cases hn : sc.built with
+      | some n =>
+          -- the step that builds the fact, at a new slot
+          refine progresses_of_fresh hb (k := .node ⟨next.slot + sc.ingredientFacts.length +
+              sc.concluded.length⟩ n) ?_ (d := ⟨next.slot + sc.ingredientFacts.length +
+              sc.concluded.length⟩) (by simp [Constraint.timeMetas]) (by simp; omega)
+          simp [FactSourceCase.checked, hn, FactSourceCase.materializeBuilt, nodeBody, withExploit]
+      | none =>
+          -- no building step: every ingredient is placed in a state
+          rcases hsrc refined hr cases hcs sc hsc with hi | hcn | hbt
+          · obtain ⟨G, gs, hG⟩ := List.exists_cons_of_ne_nil hi
+            refine progresses_of_fresh hb (k := .factInState G ⟨next.slot⟩) ?_
+              (d := ⟨next.slot⟩)
+              (by simp [Constraint.timeMetas]) (Nat.le_refl _)
+            simp [FactSourceCase.checked, hG, FactSourceCase.materializeKept,
+              FactSourceCase.exploited, hn]
+          · obtain ⟨G, gs, hG⟩ := List.exists_cons_of_ne_nil hcn
+            refine progresses_of_fresh hb
+              (k := .conclusionAt G ⟨next.slot + sc.ingredientFacts.length⟩) ?_
+              (d := ⟨next.slot + sc.ingredientFacts.length⟩) (by simp [Constraint.timeMetas])
+              (by simp)
+            simp [FactSourceCase.checked, hG, FactSourceCase.materializeConcluded]
+          · rw [hn] at hbt; cases hbt
     · exact hrules c hc
   · exact hrules c hc
 

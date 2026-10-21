@@ -283,6 +283,14 @@ theorem _root_.Tamalean.Core.FactSourceCase.noChain_added (sc : FactSourceCase S
   | none => exact noChain_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`FactSourceCase.noChain_added`), and the exploitation of its building step's premises. -/
+theorem _root_.Tamalean.Core.FactSourceCase.noChain_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoChain (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (FactSourceCase.noChain_added sc q k) fun s nd _ =>
+    noChain_exploitPremises registry nd s _
+
 /-! ## The chains the cases of a reduction add -/
 
 /-- **Every case puts constraints in front of the context, none of them a chain**: the shape of
@@ -417,7 +425,7 @@ theorem producerCases_noChain [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noChain_added _ _ _⟩
+      exact ⟨_, rfl, FactSourceCase.noChain_checked registry _ _ _⟩
     · exact producerBranches_noChain registry refs F slot
   · exact producerBranches_noChain registry refs F slot
 

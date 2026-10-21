@@ -166,13 +166,14 @@ def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProto
 /-! ## What the source cases record -/
 
 /-- The context records what the explanation says: the fact at its slot, and the case's
-ingredient facts, the steps it records and its equations (`FactSourceCase.materialize`).  `ctx`
-is read as an expansion, where the node of the step the case builds its fact with is its record,
-which has the node's rule at its slot. -/
+ingredient facts but those its building step logs (`FactSourceCase.exploited`), the steps it
+records and its equations (`FactSourceCase.checked`).  `ctx` is read as an expansion, where the
+node of the step the case builds its fact with is its record, which has the node's rule at its
+slot. -/
 def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
   ctx.contains (.factInState e.fact e.slot) &&
     (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
-      ctx.contains (.factInState G ⟨e.first + i⟩) &&
+      e.case.exploited G || ctx.contains (.factInState G ⟨e.first + i⟩) &&
         ctx.contains (Constraint.ltIdx ⟨e.first + i⟩ e.slot)) &&
     (e.case.concluded.zipIdx.all fun (G, i) =>
       ctx.contains (.conclusionAt G (e.concludedSlot i)) &&

@@ -239,6 +239,14 @@ theorem noConsumption_added (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat)
   | none => exact noConsumption_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`noConsumption_added`), and the exploitation of its building step's premises. -/
+theorem noConsumption_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoConsumption (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (noConsumption_added sc q k) fun s nd _ =>
+    noConsumption_exploitPremises registry nd s _
+
 /-! ## A premise of a node -/
 
 /-- **`F` is a premise of a node of `C` at `#s`**: `C` records a node at `#s` that has a premise
@@ -436,7 +444,7 @@ theorem producerCases_noConsumption [RegistryEvidence registry]
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, noConsumption_added _ _ _⟩
+      exact ⟨_, rfl, noConsumption_checked registry _ _ _⟩
     · exact producerBranches_noConsumption registry refs F slot
   · exact producerBranches_noConsumption registry refs F slot
 

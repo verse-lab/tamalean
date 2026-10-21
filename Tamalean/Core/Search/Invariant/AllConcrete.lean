@@ -771,6 +771,14 @@ theorem FactSourceCase.AllConcrete.added {c : FactSourceCase Sig} (h : c.AllConc
       exact allConcrete_append.mpr ⟨nodeBody_allConcrete (hb n rfl) _,
         allConcrete_cons.mpr ⟨rfl, allConcrete_nil⟩⟩
 
+/-- **The constraints of a case that passes the test pass it, as the checker adds them**
+(`FactSourceCase.checked`): the exploitation of a node that passes it passes it. -/
+theorem FactSourceCase.AllConcrete.checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] {c : FactSourceCase Sig} (h : c.AllConcrete test) (q : TimeMetaId)
+    (k : Nat) : AllConcrete test (c.checked registry q k) :=
+  FactSourceCase.forall_checked registry (FactSourceCase.AllConcrete.added h q k) fun _ _ hn =>
+    exploitPremises_allConcrete registry (FactSourceCase.AllConcrete.added h q k _ hn) _ _
+
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -809,8 +817,8 @@ theorem producerCases_allConcrete [RegistryEvidence registry] (hreg : RegistryAl
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hk := (registry.resolveSources_keepsAllConcrete hsrc.keeps F).2 refined hrefined
-      exact ⟨_, rfl, FactSourceCase.AllConcrete.added (hk hreg hF next ctx.sourceView
-        cs hctx.sourceView hcs sc hsc) _ _⟩
+      exact ⟨_, rfl, FactSourceCase.AllConcrete.checked registry (hk hreg hF next
+        ctx.sourceView cs hctx.sourceView hcs sc hsc) _ _⟩
     · exact producerBranches_allConcrete registry hreg refs hsrc hF slot
   · exact producerBranches_allConcrete registry hreg refs hsrc hF slot
 

@@ -562,6 +562,13 @@ theorem guardedIn_added (sc : FactSourceCase Sig)
   | none => exact guardedIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`guardedIn_added`), and the exploitation of its building step's premises. -/
+theorem guardedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : GuardedIn (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (guardedIn_added sc q k) fun s nd _ =>
+    guardedIn_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps a context without a normal-form condition -/
 
 /-- **Every case puts constraints in front of the context, none of them a normal-form
@@ -660,7 +667,7 @@ theorem producerCases_guarded [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, guardedIn_added _ _ _⟩
+      exact ⟨_, rfl, guardedIn_checked registry _ _ _⟩
     · exact producerBranches_guarded registry refs F slot
   · exact producerBranches_guarded registry refs F slot
 

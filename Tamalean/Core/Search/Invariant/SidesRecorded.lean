@@ -412,6 +412,28 @@ theorem selfSided_added {sc : FactSourceCase Sig}
         intro hb
         exact (selfSided_nodeBody (hb n rfl) _).append (NoNode.selfSided (by simp))
 
+/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
+have the side conditions of their nodes recorded, where the node of the step that builds its fact
+is of a rule without them: the exploitation of its premises adds its nodes with theirs. -/
+theorem selfSided_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule.rule.sideConditions = [])
+    (q : TimeMetaId) (k : Nat) :
+    SelfSided (sc.checked registry q k) := by
+  simp only [FactSourceCase.checked]
+  refine SelfSided.append (selfSided_of_noNode fun c hc => ?_) (selfSided_withExploit registry ?_ _)
+  · simp only [List.mem_append, List.mem_map] at hc
+    rcases hc with (⟨e, -, rfl⟩ | hc) | hc
+    · simp [Constraint.eqTerm, Constraint.isNode]
+    · exact noNode_materializeFrom _ _ _ c
+        (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc)
+    · exact noNode_materializeConcluded _ _ _ c hc
+  · revert hb
+    cases sc.built with
+    | none => exact fun _ => selfSided_of_noNode nofun
+    | some n =>
+        intro hb
+        exact (selfSided_nodeBody (hb n rfl) _).append (NoNode.selfSided (by simp))
+
 /-- **A case that records the attacker steps of its derivation builds its fact by a node of a
 rule without side conditions**: none, or `ku_f`. -/
 theorem built_sides_of_recordsSteps {F : GFactPattern Sig} {sc : FactSourceCase Sig}
@@ -746,7 +768,7 @@ theorem producerCases_sided [RegistryEvidence registry] (hv : registry.sidesOnVa
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
         sc hsc
-      exact ⟨_, rfl, selfSided_added (built_sides_of_recordsSteps hr) _ _⟩
+      exact ⟨_, rfl, selfSided_checked registry (built_sides_of_recordsSteps hr) _ _⟩
     · exact producerBranches_sided registry hv refs hsrc F slot
   · exact producerBranches_sided registry hv refs hsrc F slot
 

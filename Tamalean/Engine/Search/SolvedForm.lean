@@ -322,10 +322,11 @@ def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate
 
 /-- `refinedSourceBranches`, each branch with its case, as the explanation of the query `F`:
 the ingredient facts are at the slots from the supply's next on. -/
-def refinedSourceBranchesA (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (querySlot : TimeMetaId) (cases : List (FactSourceCase Sig)) :
+def refinedSourceBranchesA (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (F : GFactPattern Sig) (querySlot : TimeMetaId) (cases : List (FactSourceCase Sig)) :
     List (Explanation Sig × Ctx Sig) :=
-  cases.map fun c => (⟨F, querySlot, c, next.slot⟩, c.materialize querySlot next.slot ctx)
+  cases.map fun c =>
+    (⟨F, querySlot, c, next.slot⟩, c.checked registry querySlot next.slot ++ ctx)
 
 /-- `producerCases` where a source refinement's cases solve the query, each branch with its
 case; `none` where its branches are those of the rules that produce the query, which add nothing
@@ -335,7 +336,8 @@ def explainedCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement
     Option (List (Explanation Sig × Ctx Sig)) :=
   match (registry.resolveSources refs F).refined with
   | some refined =>
-      (refined.alternatives next ctx.sourceView).map (refinedSourceBranchesA next ctx F slot)
+      (refined.alternatives next ctx.sourceView).map
+        (refinedSourceBranchesA registry next ctx F slot)
   | none => none
 
 /-- **The branches of a reduction that takes a source case, annotated**: `checkReductionFrom`'s
@@ -355,14 +357,14 @@ def annotatedBranches (registry : GRuleRegistry Sig) (refs : List (SourceRefinem
       else none
   | _ => none
 
-theorem refinedSourceBranchesA_ctx (next : Supply) (ctx : Ctx Sig) (F : GFactPattern Sig)
-    (querySlot : TimeMetaId) (cases : List (FactSourceCase Sig)) :
-    (refinedSourceBranchesA next ctx F querySlot cases).map (·.2) =
-      caseCtxs (refinedSourceBranches next ctx querySlot cases) := by
-  simp [refinedSourceBranchesA, refinedSourceBranches, caseCtxs, FactSourceCase.materialize,
-    Supply.case]
+theorem refinedSourceBranchesA_ctx (registry : GRuleRegistry Sig) (next : Supply)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (querySlot : TimeMetaId)
+    (cases : List (FactSourceCase Sig)) :
+    (refinedSourceBranchesA registry next ctx F querySlot cases).map (·.2) =
+      caseCtxs (refinedSourceBranches registry next ctx querySlot cases) := by
+  simp [refinedSourceBranchesA, refinedSourceBranches, caseCtxs, Supply.case]
 
-theorem explainedCases_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem explainedCases_ctx (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) (brs : List (Explanation Sig × Ctx Sig))
     (h : explainedCases registry refs next ctx F slot = some brs) :
@@ -383,7 +385,7 @@ theorem explainedCases_ctx (registry : GRuleRegistry Sig) [RegistryEvidence regi
 /-- **The annotated branches are the checker's**: without the annotations, they are the contexts
 of the branches `checkReductionFrom` computes.  This pins the copy above to
 `refinedSourceBranches`: a change to it that the copy does not follow fails here. -/
-theorem annotatedBranches_ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem annotatedBranches_ctx (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig)
     (r : Reduction Sig) (brs : List (Explanation Sig × Ctx Sig))
     (h : annotatedBranches registry refs next ctx r = some brs) :
@@ -762,17 +764,19 @@ def classEdges (ctx : Ctx Sig) : List (Nat × Nat) :=
   (classOrderings ctx).eraseDups
 
 /-- **The orderings a source case's derivation relies on**, between classes: from the class of
-each of its ingredient slots to the class of each slot at which it records a conclusion or a
-step (`Explanation.recordedIn`).  The derivation reads its ingredients in the state, so its steps
-come after them, which the context does not record: it orders both before the fact the case
-explains, and not one before the other.  The layout prefers this order (`constructRead`); it does
-not ask it of the time points, which keep the context's orderings only. -/
+each of its ingredient slots (but those of the ingredients its building step logs, which the
+context does not place, `FactSourceCase.exploited`) to the class of each slot at which it
+records a conclusion or a step (`Explanation.recordedIn`).  The derivation reads its
+ingredients in the state, so its steps come after them, which the context does not record: it
+orders both before the fact the case explains, and not one before the other.  The layout
+prefers this order (`constructRead`); it does not ask it of the time points, which keep the
+context's orderings only. -/
 def derivationEdges (ctx : Ctx Sig) (cert : Certificate Sig) : List (Nat × Nat) :=
   let cls := slotClasses ctx
   (cert.explanations.flatMap fun e =>
     let made := (List.range e.case.concluded.length).map (e.concludedSlot ·) ++
       (if e.case.built.isNone then [] else [e.concludedSlot e.case.concluded.length])
-    (List.range e.case.ingredientFacts.length).flatMap fun i =>
+    (e.case.ingredientFacts.zipIdx.filter (!e.case.exploited ·.1)).flatMap fun (_, i) =>
       made.filterMap fun t =>
         let a := classRep cls (e.first + i)
         let b := classRep cls t.val

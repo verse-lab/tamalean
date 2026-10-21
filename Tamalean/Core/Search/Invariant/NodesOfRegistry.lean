@@ -295,6 +295,15 @@ theorem nodesIn_added {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule
       intro hb
       exact nodesIn_append.mpr ⟨nodesIn_nodeBody (hb n rfl) _, by simp⟩
 
+/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
+have their node of a rule of the registry: the node of the step that builds its fact, and those
+the exploitation of its premises adds, of the attacker's rules. -/
+theorem nodesIn_checked [RegistryEvidence registry] (ha : AttackerRulesIn registry)
+    {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule ∈ registry.rules) (q : TimeMetaId)
+    (k : Nat) : NodesIn registry (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (nodesIn_added hb q k) fun s nd _ =>
+    nodesIn_exploitPremises ha nd s _
+
 /-- **A case that records the attacker steps of its derivation builds its fact by a node of
 `ku_f`**, for a query `KU(f(…))` without destructors, which the registry has. -/
 theorem built_mem_of_recordsSteps (ha : AttackerRulesIn registry) {F : GFactPattern Sig}
@@ -446,7 +455,7 @@ theorem producerCases_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn 
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
         sc hsc
-      exact ⟨_, rfl, nodesIn_added (built_mem_of_recordsSteps ha hF hr) _ _⟩
+      exact ⟨_, rfl, nodesIn_checked ha (built_mem_of_recordsSteps ha hF hr) _ _⟩
     · exact producerBranches_nodesIn registry ha refs hsrc F slot
   · exact producerBranches_nodesIn registry ha refs hsrc F slot
 

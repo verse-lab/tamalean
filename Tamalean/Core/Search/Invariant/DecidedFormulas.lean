@@ -371,6 +371,13 @@ theorem decidedIn_added (sc : FactSourceCase Sig)
   | none => exact decidedIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`decidedIn_added`), and the exploitation of its building step's premises. -/
+theorem decidedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : DecidedIn T (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (decidedIn_added sc q k) fun s nd _ =>
+    decidedIn_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps the formulas decided -/
 
 /-- **Every case puts constraints in front of the context, every formula among them one the
@@ -469,7 +476,7 @@ theorem producerCases_decided [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, decidedIn_added _ _ _⟩
+      exact ⟨_, rfl, decidedIn_checked registry _ _ _⟩
     · exact producerBranches_decided registry refs F slot
   · exact producerBranches_decided registry refs F slot
 

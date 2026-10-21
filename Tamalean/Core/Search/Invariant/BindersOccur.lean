@@ -401,6 +401,13 @@ theorem bindersIn_added (sc : FactSourceCase Sig)
   | none => exact bindersIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`bindersIn_added`), and the exploitation of its building step's premises. -/
+theorem bindersIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : BindersIn (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (bindersIn_added sc q k) fun s nd _ =>
+    bindersIn_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps the binders occurring -/
 
 /-- **Every case puts constraints in front of the context, each a formula whose binders occur or
@@ -499,7 +506,7 @@ theorem producerCases_binders [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, bindersIn_added _ _ _⟩
+      exact ⟨_, rfl, bindersIn_checked registry _ _ _⟩
     · exact producerBranches_binders registry refs F slot
   · exact producerBranches_binders registry refs F slot
 

@@ -649,30 +649,73 @@ theorem mem_materializeBuilt {q : TimeMetaId} {m : Nat} {b : Option (Checker.Nod
           slotsOK_nodeBody (ok := fun v => m ≤ v.val) nd (Nat.le_refl _) c h s hs⟩
       · exact ⟨rfl, .inl rfl⟩
 
-/-- **A source case keeps the context's quiet slots quiet and places its facts at quiet slots**:
-its ingredient facts at the slots from `k` on, each mentioned only by the facts and orderings of
-the case, its recorded conclusions and the step that builds its fact at later slots, its
-equations at none; where the context's slots are below `k`. -/
-theorem added_placed {ctx : Ctx Sig} {next : Supply} (hb : next.Bounds ctx)
-    (sc : FactSourceCase Sig) (q : TimeMetaId) :
-    KeepsQuiet next ctx (sc.added q next.slot) ∧
-      PlacedIn (sc.added q next.slot ++ ctx) (sc.added q next.slot) := by
-  -- what every constraint of the case is
-  have hcases : ∀ c ∈ sc.added q next.slot,
-      c.timeMetas = [] ∨ c ∈ FactSourceCase.materializeFrom q next.slot sc.ingredientFacts ∨
+/-- A constraint of a body with its node's premises exploited is one of the body, or one of the
+exploitation of the premises of the node it starts with. -/
+theorem mem_withExploit' (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {body : Ctx Sig} {base : Nat} {x : Constraint Sig} (h : x ∈ withExploit registry body base) :
+    x ∈ body ∨
+      ∃ s nd rest, body = .node s nd :: rest ∧ x ∈ exploitPremises registry nd s base := by
+  unfold withExploit at h
+  split at h
+  · rename_i s nd rest
+    rcases List.mem_append.mp h with h | h
+    · exact .inl h
+    · exact .inr ⟨s, nd, rest, rfl, h⟩
+  · exact .inl h
+
+/-- **What a constraint of a source case is, as the checker adds it** (`FactSourceCase.checked`):
+one without a slot (an equation), an ingredient fact or its ordering, or a constraint that is no
+fact and keeps its slots quiet or mentions slots after the ingredients' only: a recorded
+conclusion, the building step, and the exploitation of its premises, at slots after the case's
+own. -/
+theorem mem_checked_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) {c : Constraint Sig}
+    (hc : c ∈ sc.checked registry q k) :
+    c.timeMetas = [] ∨ c ∈ FactSourceCase.materializeFrom q k sc.ingredientFacts ∨
       (c.isFact = false ∧ (c.keepsQuiet = true ∨ ∀ s ∈ c.timeMetas,
-        next.slot + sc.ingredientFacts.length ≤ s.val)) := by
-    intro c hc
-    simp only [FactSourceCase.added, List.mem_append, List.mem_map] at hc
-    rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
-    · exact .inl (timeMetas_eqTerm _ _)
-    · exact .inr (.inl hc)
-    · exact .inr (.inr (mem_materializeConcluded hc))
+        k + sc.ingredientFacts.length ≤ s.val)) := by
+  simp only [FactSourceCase.checked, List.mem_append, List.mem_map] at hc
+  rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
+  · exact .inl (timeMetas_eqTerm _ _)
+  · exact .inr (.inl (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc))
+  · exact .inr (.inr (mem_materializeConcluded hc))
+  · rcases mem_withExploit' registry hc with hc | ⟨u, nd, rest, hbody, hc⟩
     · obtain ⟨hf, hk⟩ := mem_materializeBuilt hc
       refine .inr (.inr ⟨hf, hk.imp_right fun h s hs => ?_⟩)
       have := h s hs
       omega
-  refine ⟨fun x hx s hs hk => ?_, fun F s hm => .inr (.inr ?_)⟩
+    · -- the exploitation: no fact, at the building step's slot or from the case's ceiling on
+      refine .inr (.inr ⟨noFact_exploitPremises registry nd u _ c hc, .inr fun s hs => ?_⟩)
+      have hnode : Constraint.node u nd ∈ sc.added q k := by
+        simp only [FactSourceCase.added, List.mem_append]
+        exact .inr (hbody ▸ List.mem_cons_self)
+      have hu : k + sc.ingredientFacts.length ≤ u.val := by
+        cases hb : sc.built with
+        | none => simp [hb, FactSourceCase.materializeBuilt] at hbody
+        | some n =>
+            simp only [hb, FactSourceCase.materializeBuilt, nodeBody, List.cons_append,
+              List.cons.injEq] at hbody
+            obtain ⟨⟨rfl, -⟩, -⟩ := hbody
+            dsimp only
+            omega
+      have hceil : u.val < ctxSlotCeil (sc.added q k) :=
+        slot_lt_ctxSlotCeil hnode (by simp [Constraint.timeMetas])
+      exact slotsOK_exploitPremises (ok := fun v => k + sc.ingredientFacts.length ≤ v.val)
+        registry nd hu (fun i => by dsimp only; omega) c hc s hs
+
+/-- **A source case keeps the context's quiet slots quiet and places its facts at quiet slots**,
+as the checker adds it (`FactSourceCase.checked`): its ingredient facts at the slots from `k` on,
+each mentioned only by the facts and orderings of the case, its recorded conclusions, the step
+that builds its fact and the exploitation of that step's premises at later slots, its equations
+at none; where the context's slots are below `k`. -/
+theorem checked_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {ctx : Ctx Sig} {next : Supply} (hb : next.Bounds ctx)
+    (sc : FactSourceCase Sig) (q : TimeMetaId) :
+    KeepsQuiet next ctx (sc.checked registry q next.slot) ∧
+      PlacedIn (sc.checked registry q next.slot ++ ctx) (sc.checked registry q next.slot) := by
+  have hcases := fun c (hc : c ∈ sc.checked registry q next.slot) =>
+    mem_checked_cases registry sc q next.slot hc
+  refine ⟨fun x hx s hs hk => ?_, fun F s hm => .inr ?_⟩
   · rcases hcases x hx with h | h | ⟨-, h | h⟩
     · rw [h] at hs; cases hs
     · rw [(mem_materializeFrom h).1] at hk; cases hk
@@ -731,7 +774,7 @@ theorem producerCases_placed [RegistryEvidence registry] (hb : next.Bounds ctx)
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      obtain ⟨hk, hp⟩ := added_placed hb sc slot
+      obtain ⟨hk, hp⟩ := checked_placed registry hb sc slot
       exact ⟨_, rfl, hk, hp⟩
     · exact producerBranches_placed registry refs F slot
   · exact producerBranches_placed registry refs F slot
