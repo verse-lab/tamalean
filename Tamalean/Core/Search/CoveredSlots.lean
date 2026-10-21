@@ -1,4 +1,5 @@
 import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.GuardsMatch
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 
 /-!
@@ -975,5 +976,1288 @@ theorem SlotsCovered.anchored {ctx : Ctx Sig} {slots : List TimeMetaId} (hc : Sl
   obtain ⟨n, hn⟩ := hc _ hm rfl s (by
     simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
   exact hn.anchored hall
+
+/-! ## Every move of the search keeps the invariant -/
+
+/-- The formula needs nothing of the invariant, or anchors what it needs: an observed action, or a
+formula without an action. -/
+def _root_.Tamalean.Core.NNFFormula.plainF : NNFFormula Sig → Bool
+  | .atom true (.action _ _) => true
+  | φ => !φ.hasAction
+
+/-- **The constraint needs nothing of the invariant, or anchors what it needs**: no formula, a
+formula without an action, or an observed action, whose slot it anchors. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.plain : Constraint Sig → Bool
+  | .formula φ => φ.plainF
+  | _ => true
+
+/-- **Every constraint of `X` is plain** (`Constraint.plain`). -/
+def PlainIn (X : Ctx Sig) : Prop := ∀ c ∈ X, c.plain = true
+
+/-- A plain formula with an action is an observed action. -/
+theorem eq_observed_of_plainF {φ : NNFFormula Sig} (hp : φ.plainF = true)
+    (ha : φ.hasAction = true) : ∃ A t, φ = .atom true (.action A t) := by
+  cases φ with
+  | atom b a =>
+      cases b <;> cases a <;> simp_all [NNFFormula.plainF, NNFFormula.hasAction]
+  | _ => simp_all [NNFFormula.plainF, NNFFormula.hasAction]
+
+section
+
+@[simp] theorem Constraint.plain_observed (A : GActionPattern Sig) (s : TimeMetaId) :
+    (Constraint.observed A s).plain = true := rfl
+
+@[simp] theorem Constraint.plain_tEq (b : Bool) (s t : TimeMetaId) :
+    (Constraint.formula (.atom b (.tEq s t)) : Constraint Sig).plain = true := by
+  cases b <;> rfl
+
+@[simp] theorem Constraint.plain_tLt (b : Bool) (s t : TimeMetaId) :
+    (Constraint.formula (.atom b (.tLt s t)) : Constraint Sig).plain = true := by
+  cases b <;> rfl
+
+@[simp] theorem Constraint.plain_mEq (b : Bool) (p q : Sig.GTermPattern) :
+    (Constraint.formula (.atom b (.mEq p q)) : Constraint Sig).plain = true := by
+  cases b <;> rfl
+
+@[simp] theorem Constraint.plain_eqTerm (a b : Sig.GTermPattern) :
+    (Constraint.eqTerm a b).plain = true := rfl
+
+@[simp] theorem Constraint.plain_ltIdx (s t : TimeMetaId) :
+    (Constraint.ltIdx s t : Constraint Sig).plain = true := rfl
+
+@[simp] theorem Constraint.plain_eqIdx (s t : TimeMetaId) :
+    (Constraint.eqIdx s t : Constraint Sig).plain = true := by
+  unfold Constraint.eqIdx; split <;> rfl
+
+@[simp] theorem Constraint.plain_neIdx (s t : TimeMetaId) :
+    (Constraint.neIdx s t : Constraint Sig).plain = true := by
+  unfold Constraint.neIdx; split <;> rfl
+
+@[simp] theorem Constraint.plain_ruleAt (R : GLawfulProtocolRule Sig) (s : TimeMetaId) :
+    (Constraint.ruleAt R s).plain = true := rfl
+
+@[simp] theorem Constraint.plain_node (s : TimeMetaId) (n : Node Sig) :
+    (Constraint.node s n).plain = true := rfl
+
+@[simp] theorem Constraint.plain_termCondition (c : GTermCondition Sig.toGTermSignature) :
+    (Constraint.termCondition c : Constraint Sig).plain = true := rfl
+
+@[simp] theorem Constraint.plain_factInState (F : GFactPattern Sig) (s : TimeMetaId) :
+    (Constraint.factInState F s).plain = true := rfl
+
+@[simp] theorem Constraint.plain_frPremise (n : Sig.GTermPattern) (s : TimeMetaId) :
+    (Constraint.frPremise n s).plain = true := rfl
+
+@[simp] theorem Constraint.plain_premiseAt (F : GFactPattern Sig) (s : TimeMetaId) :
+    (Constraint.premiseAt F s).plain = true := rfl
+
+@[simp] theorem Constraint.plain_conclusionAt (F : GFactPattern Sig) (s : TimeMetaId) :
+    (Constraint.conclusionAt F s).plain = true := rfl
+
+@[simp] theorem Constraint.plain_edge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    (Constraint.edge s k t l : Constraint Sig).plain = true := rfl
+
+@[simp] theorem Constraint.plain_chain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    (Constraint.chain s k t l : Constraint Sig).plain = true := rfl
+
+@[simp] theorem Constraint.plain_irreducible (p : Sig.GTermPattern) :
+    (Constraint.irreducible p).plain = true := rfl
+
+@[simp] theorem Constraint.plain_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).plain = true := rfl
+
+end
+
+@[simp] theorem plainIn_nil : PlainIn ([] : Ctx Sig) := nofun
+
+@[simp] theorem plainIn_cons {c : Constraint Sig} {X : Ctx Sig} :
+    PlainIn (c :: X) ↔ c.plain = true ∧ PlainIn X :=
+  List.forall_mem_cons
+
+@[simp] theorem plainIn_append {X Y : Ctx Sig} : PlainIn (X ++ Y) ↔ PlainIn X ∧ PlainIn Y :=
+  List.forall_mem_append
+
+@[simp] theorem plainIn_map {α : Type} {f : α → Constraint Sig} {L : List α} :
+    PlainIn (L.map f) ↔ ∀ a ∈ L, (f a).plain = true :=
+  List.forall_mem_map
+
+theorem plainIn_filterMap {α : Type} {f : α → Option (Constraint Sig)} {L : List α}
+    (h : ∀ a ∈ L, ∀ c, f a = some c → c.plain = true) : PlainIn (L.filterMap f) := by
+  intro c hc
+  obtain ⟨a, ha, hac⟩ := List.mem_filterMap.mp hc
+  exact h a ha c hac
+
+theorem plainIn_flatMap {α : Type} {f : α → Ctx Sig} {L : List α}
+    (h : ∀ a ∈ L, PlainIn (f a)) : PlainIn (L.flatMap f) := by
+  intro c hc
+  obtain ⟨a, ha, hc⟩ := List.mem_flatMap.mp hc
+  exact h a ha c hc
+
+theorem plainIn_ite {c : Prop} [Decidable c] {A B : Ctx Sig} (hA : PlainIn A)
+    (hB : PlainIn B) : PlainIn (if c then A else B) := by
+  split <;> assumption
+
+/-- **Formulas in front of a context with the invariant keep it**, where each with an action has
+its free slots covered. -/
+theorem SlotsCovered.append {ctx X : Ctx Sig} (hctx : SlotsCovered ctx)
+    (hX : ∀ φ, Constraint.formula φ ∈ X → φ.hasAction = true →
+      ∀ s ∈ φ.freeTimeMetas, Covered (X ++ ctx) s) : SlotsCovered (X ++ ctx) := by
+  intro φ hφ ha s hs
+  rcases List.mem_append.mp hφ with hφ | hφ
+  · exact hX φ hφ ha s hs
+  · exact (hctx φ hφ ha s hs).append
+
+/-- **Plain constraints in front of a context with the invariant keep it**: an observed action
+anchors its slot. -/
+theorem SlotsCovered.append_plain {ctx X : Ctx Sig} (hctx : SlotsCovered ctx) (hX : PlainIn X) :
+    SlotsCovered (X ++ ctx) :=
+  hctx.append fun φ hφ ha s hs => by
+    obtain ⟨A, t, rfl⟩ := eq_observed_of_plainF (hX _ hφ) ha
+    have : s = t := by
+      simpa [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas] using hs
+    subst this
+    exact (Anchored.observed (List.mem_append_left ctx hφ)).covered
+
+/-! ### The constraints the reductions add -/
+
+theorem plainIn_matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
+    (off : Nat) (p : TimeMetaId) : PlainIn (matchedRuleBody lr σ off p) := by
+  simp [matchedRuleBody]
+
+theorem plainIn_unifiedEquations (u : Unified Sig) (off : Nat) :
+    PlainIn (u.equations off) :=
+  plainIn_filterMap fun e _ c hc => by
+    dsimp only at hc
+    split at hc
+    · cases hc
+    · cases hc; rfl
+
+theorem plainIn_unifiedRuleBody (lr : GLawfulProtocolRule Sig) (u : Unified Sig) (off : Nat)
+    (p : TimeMetaId) : PlainIn (unifiedRuleBody lr u off p) :=
+  plainIn_append.mpr ⟨plainIn_matchedRuleBody _ _ _ _,
+    plainIn_unifiedEquations _ _⟩
+
+theorem plainIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (n : Node Sig) (s : TimeMetaId) (base : Nat) :
+    PlainIn (exploitPremises registry n s base) := by
+  refine plainIn_flatMap fun ⟨P, l⟩ _ => ?_
+  cases P <;> simp only [exploitAt] <;>
+    first | (refine plainIn_ite ?_ ?_ <;> simp [nodeBody]) | simp
+
+theorem plainIn_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {body : Ctx Sig} (h : PlainIn body) (base : Nat) :
+    PlainIn (withExploit registry body base) := by
+  unfold withExploit
+  split
+  · exact plainIn_append.mpr ⟨h, plainIn_exploitPremises _ _ _ _⟩
+  · exact h
+
+theorem plainIn_stepRecord (lr : GLawfulProtocolRule Sig)
+    (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId) : PlainIn (stepRecord lr σ d) := by
+  simp [stepRecord]
+
+theorem plainIn_kuImplicitAdded (c : Nat) (j : TimeMetaId) :
+    ∀ (k : Nat) (as : List Sig.GTermPattern), PlainIn (kuImplicitAdded c j k as)
+  | _, [] => plainIn_nil
+  | k, _ :: as => by
+      simp only [kuImplicitAdded, plainIn_cons, Constraint.plain_observed,
+        Constraint.plain_ltIdx, true_and]
+      exact plainIn_kuImplicitAdded c j (k + 1) as
+
+theorem plainIn_coerceAtSlot (registry : GRuleRegistry Sig)
+    (heads : List (Sig.FunSym × Nat)) (t : Sig.GTermPattern) (j : TimeMetaId) :
+    PlainIn (coerceAtSlot registry heads t j) := by
+  unfold coerceAtSlot
+  split <;> simp
+
+theorem plainIn_materializeFrom (q : TimeMetaId) :
+    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
+      PlainIn (FactSourceCase.materializeFrom q k Fs)
+  | _, [] => plainIn_nil
+  | k, _ :: Fs => by
+      simp only [FactSourceCase.materializeFrom, plainIn_cons,
+        Constraint.plain_factInState, Constraint.plain_ltIdx, true_and]
+      exact plainIn_materializeFrom q (k + 1) Fs
+
+theorem plainIn_materializeConcluded (q : TimeMetaId) :
+    ∀ (k : Nat) (Fs : List (GFactPattern Sig)),
+      PlainIn (FactSourceCase.materializeConcluded q k Fs)
+  | _, [] => plainIn_nil
+  | k, _ :: Fs => by
+      simp only [FactSourceCase.materializeConcluded, plainIn_cons,
+        Constraint.plain_conclusionAt, Constraint.plain_ltIdx, true_and]
+      exact plainIn_materializeConcluded q (k + 1) Fs
+
+/-- **What a source case adds is decided**: facts in a state, recorded conclusions, equations
+and the node of the step that builds its fact. -/
+theorem plainIn_added (sc : FactSourceCase Sig)
+    (q : TimeMetaId) (k : Nat) : PlainIn (sc.added q k) := by
+  simp only [FactSourceCase.added, plainIn_append, plainIn_map,
+    Constraint.plain_eqTerm, implies_true, true_and]
+  refine ⟨⟨plainIn_materializeFrom _ _ _, plainIn_materializeConcluded _ _ _⟩, ?_⟩
+  cases sc.built with
+  | none => exact plainIn_nil
+  | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
+
+/-! ### Each reduction keeps the invariant -/
+
+/-- **Every case puts plain constraints in front of the context.** -/
+def AddsPlain (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
+  ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ PlainIn X
+
+theorem AddsPlain.case {ctx X : Ctx Sig} {next : Supply} (h : PlainIn X) :
+    AddsPlain ctx [next.case X ctx] := fun c hc => by
+  rw [List.mem_singleton.mp hc]
+  exact ⟨X, rfl, h⟩
+
+theorem AddsPlain.nil {ctx : Ctx Sig} : AddsPlain ctx [] := nofun
+
+theorem AddsPlain.append {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
+    (hA : AddsPlain ctx A) (hB : AddsPlain ctx B) :
+    AddsPlain ctx (A ++ B) := fun c hc =>
+  (List.mem_append.mp hc).elim (hA c) (hB c)
+
+/-- **Every case of a reduction keeps the invariant.** -/
+def CasesCovered (cases : List (Supply × Ctx Sig)) : Prop := ∀ c ∈ cases, SlotsCovered c.2
+
+theorem AddsPlain.cases {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
+    (h : AddsPlain ctx cases) (hctx : SlotsCovered ctx) : CasesCovered cases :=
+  fun c hc => by
+    obtain ⟨X, hX, hp⟩ := h c hc
+    rw [hX]
+    exact hctx.append_plain hp
+
+section Checkers
+
+variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+  {cases : List (Supply × Ctx Sig)}
+
+theorem copyWith_plain {a b : TermMetaId} {c d : Constraint Sig}
+    (h : copyWith a b c = some d) : d.plain = true := by
+  unfold copyWith at h
+  split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
+
+theorem copyAssigned_plain {A : List (TermMetaId × TermMetaId)} {c d : Constraint Sig}
+    (h : copyAssigned A c = some d) : d.plain = true := by
+  unfold copyAssigned at h
+  split at h <;> (try split at h) <;> first | (cases h; rfl) | cases h
+
+theorem actionOriginBranches_plain [RegistryEvidence registry] (A : GActionPattern Sig)
+    (slot : TimeMetaId) :
+    AddsPlain ctx (actionOriginBranches registry next ctx A slot) := fun c hc => by
+  simp only [actionOriginBranches, List.mem_flatMap, List.mem_filterMap] at hc
+  obtain ⟨lr, -, ap, -, hap⟩ := hc
+  split at hap
+  · cases hap
+  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hap
+    exact ⟨_, rfl, plainIn_withExploit _ (plainIn_unifiedRuleBody _ _ _ _) _⟩
+
+theorem nodeActionBranches_plain (n : Node Sig) (A : GActionPattern Sig) :
+    AddsPlain ctx (nodeActionBranches registry next ctx n A) := fun c hc => by
+  simp only [nodeActionBranches, List.mem_filterMap] at hc
+  obtain ⟨a, -, ha⟩ := hc
+  split at ha
+  · cases ha
+  · obtain ⟨eqs, -, rfl⟩ := Option.map_eq_some_iff.mp ha
+    exact ⟨_, rfl, by simp⟩
+
+theorem producerBranches_plain [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry))
+    (F : GFactPattern Sig) (slot : TimeMetaId) :
+    AddsPlain ctx (producerBranches registry refs next ctx F slot) := fun c hc => by
+  simp only [producerBranches, List.mem_flatMap, List.mem_filterMap] at hc
+  obtain ⟨lr, -, fp, -, hfp⟩ := hc
+  split at hfp
+  · cases hfp
+  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
+    exact ⟨_, rfl, plainIn_cons.mpr
+        ⟨rfl, plainIn_withExploit _ (plainIn_unifiedRuleBody _ _ _ _)
+      _⟩⟩
+
+theorem solvePremiseBranches_plain [RegistryEvidence registry] (P : GFactPattern Sig)
+    (t : TimeMetaId) (l : Nat) :
+    AddsPlain ctx (solvePremiseBranches registry next ctx P t l) := fun c hc => by
+  simp only [solvePremiseBranches, List.mem_flatMap, List.mem_filterMap] at hc
+  obtain ⟨lr, -, ⟨fp, k⟩, -, hfp⟩ := hc
+  split at hfp
+  · cases hfp
+  · obtain ⟨u, -, rfl⟩ := Option.map_eq_some_iff.mp hfp
+    exact ⟨_, rfl, plainIn_cons.mpr
+        ⟨rfl, plainIn_withExploit _ (plainIn_unifiedRuleBody _ _ _ _)
+      _⟩⟩
+
+theorem producerCases_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    (F : GFactPattern Sig) (slot : TimeMetaId) :
+    AddsPlain ctx (producerCases registry refs next ctx F slot) := by
+  unfold producerCases
+  split
+  · split
+    · intro c hc
+      simp only [refinedSourceBranches, List.mem_map] at hc
+      obtain ⟨sc, -, rfl⟩ := hc
+      exact ⟨_, rfl, plainIn_added _ _ _⟩
+    · exact producerBranches_plain registry refs F slot
+  · exact producerBranches_plain registry refs F slot
+
+theorem freshUnique_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
+    (h : checkFreshUniqueReduction registry next ctx n = some cases) : AddsPlain ctx cases := by
+  unfold checkFreshUniqueReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem splitEq_plain {a b : TermMetaId}
+    (h : checkSplitEqReduction next ctx a b = some cases) : AddsPlain ctx cases := by
+  unfold checkSplitEqReduction at h
+  split at h
+  · cases h
+  · cases h
+    intro c hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl
+    · exact ⟨_, rfl, plainIn_cons.mpr
+        ⟨rfl, plainIn_filterMap fun _ _ _ hd => copyWith_plain hd⟩⟩
+    · exact ⟨_, rfl, by simp⟩
+
+theorem consumerCollide_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
+    {chain : List (GFactPattern Sig)}
+    {off : Nat} (h : checkConsumerCollideReduction registry next ctx n chain off = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkConsumerCollideReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem splitAtoms_plain {l r : Sig.GTermPattern}
+    (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkSplitAtomsReduction at h
+  split at h
+  · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
+    intro c hc
+    obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
+    refine ⟨_, rfl, ?_⟩
+    simp only [plainIn_append]
+    refine ⟨⟨by simp, plainIn_filterMap fun _ _ _ hd => copyAssigned_plain hd⟩,
+      plainIn_flatMap fun _ _ => by simp⟩
+  · cases h
+
+
+
+theorem kuLog_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : checkKuLogReduction registry next ctx t s = some cases) : AddsPlain ctx cases := by
+  unfold checkKuLogReduction at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem kuFact_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
+    (h : checkKuFactReduction registry next ctx t j = some cases) : AddsPlain ctx cases := by
+  unfold checkKuFactReduction at h
+  split at h
+  · cases h
+    exact AddsPlain.case fun c hc => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl | rfl | rfl <;> rfl
+  · cases h
+
+theorem inLog_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
+    (h : checkInLogReduction registry next ctx t s = some cases) : AddsPlain ctx cases := by
+  unfold checkInLogReduction at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem producer_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    {F : GFactPattern Sig}
+    (h : checkProducerReduction registry refs next ctx F = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkProducerReduction at h
+  split at h
+  · cases h
+    exact producerCases_plain registry refs F _
+  · cases h
+
+theorem producerAt_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    {F : GFactPattern Sig} {slot : TimeMetaId}
+    (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkProducerAtReduction at h
+  split at h
+  · cases h
+    exact producerCases_plain registry refs F _
+  · cases h
+
+theorem openExistsAction_plain {φ : NNFFormula Sig}
+    (h : checkOpenExistsAction next ctx φ = some cases) : AddsPlain ctx cases := by
+  unfold checkOpenExistsAction at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+
+theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
+    (h : checkRewriteObservedReduction next ctx A src dst = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkRewriteObservedReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem rewriteFact_plain {F : GFactPattern Sig} {src dst : Sig.GTermPattern}
+    (h : checkRewriteFactReduction next ctx F src dst = some cases) : AddsPlain ctx cases := by
+  unfold checkRewriteFactReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem decomposeTermEq_plain {l r : Sig.GTermPattern}
+    (h : checkDecomposeTermEqReduction registry next ctx l r = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkDecomposeTermEqReduction decomposeResolved at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+
+theorem chainUnique_plain [RegistryEvidence registry] {A : GActionPattern Sig}
+    {n : Sig.GTermPattern}
+    {chain : List (GFactPattern Sig)} {off : Nat}
+    (h : checkChainUniqueReduction registry next ctx A n chain off = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkChainUniqueReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem nodeEq_plain {s t : TimeMetaId}
+    (h : checkNodeEqReduction next ctx s t = some cases) : AddsPlain ctx cases := by
+  unfold checkNodeEqReduction nodeEqBranches at h
+  repeat' split at h
+  all_goals (try cases h)
+  · exact AddsPlain.case (by simp)
+  · exact AddsPlain.nil
+
+theorem solvePremise_plain [RegistryEvidence registry] {t : TimeMetaId} {l : Nat}
+    (h : checkSolvePremiseReduction registry next ctx t l = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkSolvePremiseReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  · exact AddsPlain.case (plainIn_append.mpr ⟨plainIn_stepRecord _ _ _, by simp⟩)
+  · exact solvePremiseBranches_plain registry _ _ _
+
+theorem edgeUnique_plain {e₁ e₂ : EdgePos}
+    (h : checkEdgeUniqueReduction next ctx e₁ e₂ = some cases) : AddsPlain ctx cases := by
+  unfold checkEdgeUniqueReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals first | exact AddsPlain.nil | exact AddsPlain.case (by simp)
+
+theorem solveAction_plain [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
+    (h : checkSolveActionReduction registry next ctx s A = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkSolveActionReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  · exact nodeActionBranches_plain registry _ _
+  · exact actionOriginBranches_plain registry _ _
+
+theorem splitNotBefore_plain {i j : TimeMetaId}
+    (h : checkSplitNotBeforeReduction next ctx i j = some cases) : AddsPlain ctx cases := by
+  unfold checkSplitNotBeforeReduction at h
+  split at h
+  · cases h
+    exact AddsPlain.append (AddsPlain.case (by simp)) (AddsPlain.case (by simp))
+  · cases h
+
+theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
+    {l : Nat}
+    (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkChainStepAtReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  unfold chainStepAtBranches
+  refine AddsPlain.append ?_ ?_
+  · split
+    · exact AddsPlain.case (by simp)
+    · exact AddsPlain.nil
+  · intro c hc
+    obtain ⟨lr, -, hlr⟩ := List.mem_flatMap.mp hc
+    split at hlr
+    · obtain ⟨⟨P, kd⟩, -, hP⟩ := List.mem_filterMap.mp hlr
+      dsimp only at hP
+      split at hP
+      · split at hP
+        · cases hP
+        · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp hP
+          refine ⟨_, rfl, plainIn_cons.mpr ⟨rfl, plainIn_append.mpr ⟨plainIn_append.mpr
+            ⟨plainIn_withExploit _ (plainIn_stepRecord _ _ _) _,
+              plainIn_unifiedEquations _ _⟩, by simp⟩⟩⟩
+      · cases hP
+    · cases hlr
+
+theorem irreducibleEq_plain {l r p q : Sig.GTermPattern}
+    (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkIrreducibleEqReduction at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (by simp)
+
+theorem kuImplicit_plain {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
+    {j : TimeMetaId}
+    (h : checkKuImplicitReduction registry transparent next ctx t j = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkKuImplicitReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
+
+theorem kuUnion_plain {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
+    (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkKuUnionReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
+
+theorem kuUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
+    (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkKuUniqueReduction at h
+  split at h
+  · cases h
+    exact AddsPlain.case (by simp)
+  · cases h
+
+theorem kdUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
+    (h : checkKdUniqueReduction registry enabled next ctx t i j = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkKdUniqueReduction at h
+  split at h
+  · cases h
+    exact AddsPlain.case (by simp)
+  · cases h
+
+theorem kdBeforeKu_plain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
+    {t : Sig.GTermPattern} {i j : TimeMetaId}
+    (h : checkKdBeforeKuReduction registry enabled heads next ctx t i j = some cases) :
+    AddsPlain ctx cases := by
+  unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals (try cases h)
+  all_goals exact
+    AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
+
+
+
+
+end Checkers
+
+/-! ### Free slots and actions under substitutions -/
+
+/-- **A free slot of a substituted formula is the image of a free slot of the formula.** -/
+theorem mem_freeTimeMetas_subst : ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId) {y : TimeMetaId}, y ∈ (φ.subst σ ρ).freeTimeMetas →
+    ∃ a ∈ φ.freeTimeMetas, ρ a = y
+  | .tt, _, _, _, h | .ff, _, _, _, h => by simp [NNFFormula.subst, NNFFormula.freeTimeMetas] at h
+  | .atom b a, σ, ρ, y, h => by
+      cases a with
+      | action A i =>
+          simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
+            FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_singleton] at h ⊢
+          exact ⟨i, rfl, h.symm⟩
+      | tLt i j | tEq i j =>
+          simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
+            FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
+            or_false] at h ⊢
+          rcases h with h | h
+          · exact ⟨i, .inl rfl, h.symm⟩
+          · exact ⟨j, .inr rfl, h.symm⟩
+      | mEq _ _ =>
+          simp [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
+            FormulaAtom.toTrace, TraceFormula.timeMetas] at h
+  | .and l r, σ, ρ, y, h | .or l r, σ, ρ, y, h => by
+      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
+      rcases h with h | h
+      · obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst l σ ρ h
+        exact ⟨a, .inl ha, hay⟩
+      · obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst r σ ρ h
+        exact ⟨a, .inr ha, hay⟩
+  | .allM _ x b, σ, ρ, y, h | .exM _ x b, σ, ρ, y, h => by
+      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas] at h ⊢
+      exact mem_freeTimeMetas_subst b _ ρ h
+  | .allT i b, σ, ρ, y, h | .exT i b, σ, ρ, y, h => by
+      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, List.mem_filter,
+        decide_eq_true_eq] at h ⊢
+      obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst b σ _ h.1
+      by_cases hai : a = i
+      · subst hai
+        simp only [shadowI, ite_true] at hay
+        exact absurd hay.symm h.2
+      · simp only [shadowI, hai, ite_false] at hay
+        exact ⟨a, ⟨ha, hai⟩, hay⟩
+
+theorem hasAction_subst : ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId), (φ.subst σ ρ).hasAction = φ.hasAction
+  | .tt, _, _ | .ff, _, _ => rfl
+  | .atom b a, σ, ρ => by cases a <;> rfl
+  | .and l r, σ, ρ | .or l r, σ, ρ => by
+      simp only [NNFFormula.subst, NNFFormula.hasAction, hasAction_subst l, hasAction_subst r]
+  | .allM _ _ b, σ, ρ | .exM _ _ b, σ, ρ | .allT _ b, σ, ρ | .exT _ b, σ, ρ => by
+      simp only [NNFFormula.subst, NNFFormula.hasAction, hasAction_subst b]
+
+theorem hasAction_canonTEqAll : ∀ φ : NNFFormula Sig, (canonTEqAll φ).hasAction = φ.hasAction
+  | .tt | .ff => rfl
+  | .atom b a => by
+      cases a with
+      | tEq i j => simp only [canonTEqAll, canonTEq]; split <;> rfl
+      | _ => rfl
+  | .and l r | .or l r => by
+      simp only [canonTEqAll, NNFFormula.hasAction, hasAction_canonTEqAll l,
+        hasAction_canonTEqAll r]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [canonTEqAll, NNFFormula.hasAction, hasAction_canonTEqAll b]
+
+theorem mem_freeTimeMetas_canonTEqAll : ∀ {φ : NNFFormula Sig} {y : TimeMetaId},
+    y ∈ (canonTEqAll φ).freeTimeMetas → y ∈ φ.freeTimeMetas
+  | .atom b a, y, h => by
+      cases a with
+      | tEq i j =>
+          simp only [canonTEqAll, canonTEq] at h
+          split at h <;>
+            simp only [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas,
+              List.mem_cons, List.not_mem_nil, or_false] at h ⊢ <;>
+            rcases h with rfl | rfl <;> simp
+      | _ => exact h
+  | .and l r, y, h | .or l r, y, h => by
+      simp only [canonTEqAll, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
+      exact h.imp mem_freeTimeMetas_canonTEqAll mem_freeTimeMetas_canonTEqAll
+  | .allM _ _ b, y, h | .exM _ _ b, y, h => by
+      simp only [canonTEqAll, NNFFormula.freeTimeMetas] at h ⊢
+      exact mem_freeTimeMetas_canonTEqAll h
+  | .allT _ b, y, h | .exT _ b, y, h => by
+      simp only [canonTEqAll, NNFFormula.freeTimeMetas, List.mem_filter] at h ⊢
+      exact ⟨mem_freeTimeMetas_canonTEqAll h.1, h.2⟩
+  | .tt, _, h | .ff, _, h => h
+
+theorem orList_parts : ∀ {L : List (NNFFormula Sig)},
+    ((orList L).hasAction = true → ∃ d ∈ L, d.hasAction = true) ∧
+      ∀ {y : TimeMetaId}, y ∈ (orList L).freeTimeMetas → ∃ d ∈ L, y ∈ d.freeTimeMetas
+  | [] => ⟨fun h => by simp [orList, NNFFormula.hasAction] at h,
+      fun h => by simp [orList, NNFFormula.freeTimeMetas] at h⟩
+  | [d] => ⟨fun h => ⟨d, List.mem_singleton_self _, h⟩, fun h => ⟨d, List.mem_singleton_self _, h⟩⟩
+  | d :: e :: ds => by
+      have ih := orList_parts (L := e :: ds)
+      refine ⟨fun h => ?_, fun h => ?_⟩
+      · simp only [orList, NNFFormula.hasAction, Bool.or_eq_true] at h
+        rcases h with h | h
+        · exact ⟨d, List.mem_cons_self, h⟩
+        · obtain ⟨d', hd', h⟩ := ih.1 h
+          exact ⟨d', List.mem_cons_of_mem _ hd', h⟩
+      · simp only [orList, NNFFormula.freeTimeMetas, List.mem_append] at h
+        rcases h with h | h
+        · exact ⟨d, List.mem_cons_self, h⟩
+        · obtain ⟨d', hd', h⟩ := ih.2 h
+          exact ⟨d', List.mem_cons_of_mem _ hd', h⟩
+
+theorem hasAction_of_mem_disjuncts : ∀ {φ d : NNFFormula Sig}, d ∈ φ.disjuncts →
+    d.hasAction = true → φ.hasAction = true
+  | .or l r, d, hd, h => by
+      simp only [NNFFormula.disjuncts, List.mem_append] at hd
+      simp only [NNFFormula.hasAction, Bool.or_eq_true]
+      exact hd.imp (fun hd => hasAction_of_mem_disjuncts hd h)
+        (fun hd => hasAction_of_mem_disjuncts hd h)
+  | .tt, d, hd, h | .ff, d, hd, h | .atom _ _, d, hd, h | .and _ _, d, hd, h
+  | .allM _ _ _, d, hd, h | .exM _ _ _, d, hd, h | .allT _ _, d, hd, h | .exT _ _, d, hd, h => by
+      simp only [NNFFormula.disjuncts, List.mem_singleton] at hd
+      subst hd; exact h
+
+theorem hasAction_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId)
+    (is : List TimeMetaId), (φ.peelAllAux xs is).2.2.hasAction = true → φ.hasAction = true
+  | .allM .msg x b, xs, is, h => by
+      simp only [NNFFormula.peelAllAux] at h
+      exact hasAction_peelAllAux b _ _ h
+  | .allT i b, xs, is, h => by
+      simp only [NNFFormula.peelAllAux] at h
+      exact hasAction_peelAllAux b _ _ h
+  | .allM .fresh _ _, _, _, h | .allM .pub _ _, _, _, h | .tt, _, _, h
+  | .ff, _, _, h | .atom _ _, _, _, h | .and _ _, _, _, h | .or _ _, _, _, h
+  | .exM _ _ _, _, _, h | .exT _ _, _, _, h => by simpa [NNFFormula.peelAllAux] using h
+
+/-- **The residual of an instance**: it has an action only where the universal has, and each of
+its free slots is a free slot of the universal or the slot a binder of its prefix is bound to. -/
+theorem instantiateE_free {registry : GRuleRegistry Sig}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {c : Ctx Sig}
+    {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
+    (h : instantiateE registry defs n c φ σb ρb = some ψ) :
+    (ψ.hasAction = true → φ.hasAction = true) ∧
+      ∀ y ∈ ψ.freeTimeMetas, y ∈ φ.freeTimeMetas ∨ ∃ i ∈ φ.peelAll.2.1, y = lookupSlot ρb i := by
+  unfold instantiateE at h
+  dsimp only at h
+  split at h
+  · cases h
+    refine ⟨fun ha => ?_, fun y hy => ?_⟩
+    · obtain ⟨d', hd', ha⟩ := orList_parts.1 ha
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd'
+      simp only [Function.comp, hasAction_canonTEqAll, hasAction_subst] at ha
+      exact hasAction_peelAllAux φ [] []
+        (hasAction_of_mem_disjuncts (List.mem_filter.mp hd).1 ha)
+    · obtain ⟨d', hd', hy⟩ := orList_parts.2 hy
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd'
+      obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst d _ _ (mem_freeTimeMetas_canonTEqAll hy)
+      have hab := QuietWalk.mem_freeTimeMetas_of_mem_disjuncts (List.mem_filter.mp hd).1 ha
+      rcases QuietWalk.mem_freeTimeMetas_peelAllAux φ [] [] hab with ha' | ha'
+      · by_cases his : a ∈ φ.peelAll.2.1
+        · refine .inr ⟨a, his, ?_⟩
+          rw [← hay]
+          simp [instSlots, his]
+        · rw [← hay]
+          simp only [instSlots, his, ite_false]
+          exact .inl ha'
+      · refine .inr ⟨a, ha', ?_⟩
+        rw [← hay]
+        simp [instSlots, NNFFormula.peelAll, ha']
+  · cases h
+
+/-- **The search's instance binds every time binder of the universal**, to a slot of an
+observation of the context or a free slot of the universal: every binder of a guarded universal
+is in a guard (`SolvedForm.binders_of_guardedOf`), and the instance binds every guard's
+(`InstanceBinds`). -/
+theorem instanceObs_of_binds {ctx : Ctx Sig} {φ : NNFFormula Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)} (h : InstanceBinds ctx φ ρ) :
+    ∀ i ∈ φ.peelAll.2.1, (∃ A, Constraint.observed A (lookupSlot ρ i) ∈ readCtx ctx) ∨
+      lookupSlot ρ i ∈ φ.freeTimeMetas := by
+  intro i hi
+  rcases h.2 with hnil | ⟨g, hg, hq, he⟩
+  · rw [hnil] at hi; cases hi
+  have hkey : ∃ c ∈ ρ, c.1 = i := by
+    rw [← QuietWalk.guardedOf_is hg] at hi
+    rcases (SolvedForm.binders_of_guardedOf hg).2.1 i hi with hgi | hei
+    · obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hgi
+      exact hq q hq'
+    · obtain ⟨a, ha, hia⟩ := List.mem_flatMap.mp hei
+      cases a with
+      | tEq u v =>
+          simp only [SolvedForm.eqSlots, List.mem_cons, List.not_mem_nil, or_false] at hia
+          obtain ⟨hu, hv⟩ := he _ ha u v rfl
+          rcases hia with rfl | rfl
+          · exact hu.resolve_left (not_not.mpr hi)
+          · exact hv.resolve_left (not_not.mpr hi)
+      | _ => simp [SolvedForm.eqSlots] at hia
+  obtain ⟨c, hc, hci⟩ := QuietWalk.lookupSlot_of_key hkey
+  rw [hci]
+  exact h.1 c hc
+
+/-! ### The openings and the instances -/
+
+/-- **A slot that a present formula guards, with equalities to covered slots, is covered.** -/
+theorem Covered.of_present {ctx : Ctx Sig} {ψ : NNFFormula Sig} (hp : Present ctx ψ) :
+    ∀ {s : TimeMetaId}, Guards (Covered ctx) ψ s → Covered ctx s := by
+  induction hp with
+  | mem hm => exact fun hg => Covered.of_guards hm hg
+  | and _ _ ihl ihr =>
+      intro s hg
+      cases hg with
+      | andL h => exact ihl h
+      | andR h => exact ihr h
+      | ff _ hf =>
+          cases hf with
+          | andL hf => exact ihl (.ff _ hf)
+          | andR hf => exact ihr (.ff _ hf)
+
+/-- The atoms of a conjunction of atoms are parts of it: their free slots are its, and so are
+their actions. -/
+theorem atom_part_of_conjSignedAtoms : ∀ {body : NNFFormula Sig}
+    {atoms : List (Bool × FormulaAtom Sig)}, conjSignedAtoms body = some atoms →
+    ∀ sa ∈ atoms, (∀ y ∈ (NNFFormula.atom sa.1 sa.2).freeTimeMetas, y ∈ body.freeTimeMetas) ∧
+      ((NNFFormula.atom sa.1 sa.2).hasAction = true → body.hasAction = true)
+  | .atom b a, atoms, h, sa, hsa => by
+      simp only [conjSignedAtoms, Option.some.injEq] at h
+      subst h
+      rw [List.mem_singleton.mp hsa]
+      exact ⟨fun _ h => h, id⟩
+  | .and l r, atoms, h, sa, hsa => by
+      simp only [conjSignedAtoms] at h
+      split at h
+      · rename_i ls rs hl hr
+        simp only [Option.some.injEq] at h
+        subst h
+        rcases List.mem_append.mp hsa with hsa | hsa
+        · obtain ⟨h1, h2⟩ := atom_part_of_conjSignedAtoms hl sa hsa
+          exact ⟨fun y hy => by simp [NNFFormula.freeTimeMetas, h1 y hy],
+            fun ha => by simp [NNFFormula.hasAction, h2 ha]⟩
+        · obtain ⟨h1, h2⟩ := atom_part_of_conjSignedAtoms hr sa hsa
+          exact ⟨fun y hy => by simp [NNFFormula.freeTimeMetas, h1 y hy],
+            fun ha => by simp [NNFFormula.hasAction, h2 ha]⟩
+      · cases h
+  | .tt, _, h, _, _ | .ff, _, h, _, _ | .or _ _, _, h, _, _ | .allM _ _ _, _, h, _, _
+  | .exM _ _ _, _, h, _, _ | .allT _ _, _, h, _, _ | .exT _ _, _, h, _, _ => by
+      simp [conjSignedAtoms] at h
+
+section Checkers
+
+variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+  {cases : List (Supply × Ctx Sig)}
+
+theorem decomposeFormula_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
+    (h : checkDecomposeFormula next ctx φ = some cases) : CasesCovered cases := by
+  unfold checkDecomposeFormula at h
+  split at h
+  · rename_i hφ
+    have hφ := List.contains_iff_mem.mp hφ
+    have part : ∀ ψ, (ψ.hasAction = true → φ.hasAction = true) →
+        (∀ y ∈ ψ.freeTimeMetas, y ∈ φ.freeTimeMetas) → ∀ X, Constraint.formula ψ ∈ X →
+        ψ.hasAction = true → ∀ s ∈ ψ.freeTimeMetas, Covered (X ++ ctx) s :=
+      fun ψ ha hf X _ hψ s hs => (hctx φ hφ (ha hψ) s (hf s hs)).append
+    split at h
+    · rename_i l r
+      cases h
+      intro c hc
+      rw [List.mem_singleton.mp hc]
+      refine hctx.append fun ψ hψ => ?_
+      simp only [List.mem_cons, List.not_mem_nil, or_false, Constraint.formula.injEq] at hψ
+      rcases hψ with rfl | rfl
+      · exact part _ (fun h => by simp [NNFFormula.hasAction, h])
+          (fun y hy => by simp [NNFFormula.freeTimeMetas, hy]) _ (by simp)
+      · exact part _ (fun h => by simp [NNFFormula.hasAction, h])
+          (fun y hy => by simp [NNFFormula.freeTimeMetas, hy]) _ (by simp)
+    · rename_i l r
+      cases h
+      intro c hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl
+      · refine hctx.append fun ψ hψ => ?_
+        simp only [List.mem_singleton, Constraint.formula.injEq] at hψ
+        subst hψ
+        exact part _ (fun h => by simp [NNFFormula.hasAction, h])
+          (fun y hy => by simp [NNFFormula.freeTimeMetas, hy]) _ (by simp)
+      · refine hctx.append fun ψ hψ => ?_
+        simp only [List.mem_singleton, Constraint.formula.injEq] at hψ
+        subst hψ
+        exact part _ (fun h => by simp [NNFFormula.hasAction, h])
+          (fun y hy => by simp [NNFFormula.freeTimeMetas, hy]) _ (by simp)
+    · cases h
+  · cases h
+
+theorem openExistsMsg_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
+    (h : checkOpenExistsMsg next ctx φ = some cases) : CasesCovered cases := by
+  unfold checkOpenExistsMsg at h
+  split at h
+  · rename_i hφ
+    have hφ := List.contains_iff_mem.mp hφ
+    cases φ with
+    | exM srt x body =>
+        dsimp only at h
+        split at h
+        · cases h
+          intro c hc
+          rw [List.mem_singleton.mp hc]
+          refine hctx.append fun ψ hψ ha s hs => ?_
+          rcases List.mem_cons.mp hψ with hψ | hψ
+          · simp only [Constraint.formula.injEq] at hψ
+            subst hψ
+            rw [hasAction_subst] at ha
+            obtain ⟨a, haf, rfl⟩ := mem_freeTimeMetas_subst body _ _ hs
+            exact (hctx _ hφ ha a haf).append
+          · unfold sortConditions at hψ
+            split at hψ <;> simp at hψ
+        · cases h
+    | _ => simp at h
+  · cases h
+
+/-- **The opening of a time existential keeps the invariant**: its instance's free slots are the
+existential's and the fresh slot, which the body guards (`Guards.of_posTimeGuards`), the
+existential being one the witness evaluator decides. -/
+theorem openExistsFormula_covered (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory ctx)
+    {φ : NNFFormula Sig} (h : checkOpenExistsFormula next ctx φ = some cases) :
+    CasesCovered cases := by
+  unfold checkOpenExistsFormula at h
+  split at h
+  · rename_i hφ
+    have hφ := List.contains_iff_mem.mp hφ
+    cases φ with
+    | exT j body =>
+      dsimp only at h
+      -- what both cases add: instances of parts of the body at the fresh slot
+      have key : ∀ (X : Ctx Sig), Present (X ++ ctx)
+          (body.subst (fun y => .metaVar y) (fun i => if i = j then ⟨next.slot⟩ else i)) →
+          body.captureFree (fun y => .metaVar y) (fun i => if i = j then ⟨next.slot⟩ else i) =
+            true →
+          (∀ ψ, Constraint.formula ψ ∈ X → ∃ χ : NNFFormula Sig, ψ = χ.subst (fun y => .metaVar y)
+            (fun i => if i = j then ⟨next.slot⟩ else i) ∧
+            (∀ y ∈ χ.freeTimeMetas, y ∈ body.freeTimeMetas) ∧
+            (χ.hasAction = true → body.hasAction = true)) →
+          SlotsCovered (X ++ ctx) := by
+        intro X hpres hcf hX
+        refine hctx.append fun ψ hψ ha s hs => ?_
+        obtain ⟨χ, rfl, hχf, hχa⟩ := hX ψ hψ
+        rw [hasAction_subst] at ha
+        have hbody := hχa ha
+        have hexT : (NNFFormula.exT j body).hasAction = true := hbody
+        have hfree : ∀ a ∈ body.freeTimeMetas, a ≠ j → Covered (X ++ ctx) a := fun a ha haj =>
+          (hctx _ hφ hexT a (by simp [NNFFormula.freeTimeMetas, ha, haj])).append
+        obtain ⟨a, haf, rfl⟩ := mem_freeTimeMetas_subst χ _ _ hs
+        by_cases haj : a = j
+        · -- the fresh slot: the body guards it
+          subst haj
+          simp only [ite_true]
+          have hd := hdec _ hφ
+          simp only [Constraint.decOK, Witness.adjacentSlots?, Option.isSome_none, Bool.or_false,
+            decidesB, Bool.and_eq_true] at hd
+          have hg := (Guards.of_posTimeGuards registry.theory body a [] hd.2 hd.1).subst hcf
+          simp only [ite_true] at hg
+          refine Covered.of_present hpres (hg.mono fun b ⟨c, ⟨_, hca⟩, hcf', hcb⟩ => ?_)
+          simp only [hca, ite_false] at hcb
+          subst hcb
+          exact hfree c hcf' hca
+        · simp only [haj, ite_false]
+          exact hfree a (hχf a haf) haj
+      cases hca : conjSignedAtoms body with
+      | some atoms =>
+          simp only [hca, Option.some.injEq] at h
+          subst h
+          intro c hc
+          rw [List.mem_singleton.mp hc]
+          refine key _ (present_of_conjSignedAtoms hca fun sa hsa =>
+            List.mem_append_left _ (List.mem_map.mpr ⟨sa, hsa, rfl⟩))
+            (captureFree_of_conjSignedAtoms hca _ _) fun ψ hψ => ?_
+          obtain ⟨sa, hsa, hψ⟩ := List.mem_map.mp hψ
+          simp only [Constraint.formula.injEq] at hψ
+          subst hψ
+          obtain ⟨h1, h2⟩ := atom_part_of_conjSignedAtoms hca sa hsa
+          exact ⟨.atom sa.1 sa.2, by simp [NNFFormula.subst, FormulaAtom.subst_renameSlot], h1, h2⟩
+      | none =>
+          simp only [hca] at h
+          unfold openExistsGeneral at h
+          dsimp only at h
+          split at h
+          · rename_i hcf
+            cases h
+            intro c hc
+            rw [List.mem_singleton.mp hc]
+            refine key _ (.mem (List.mem_append_left _ List.mem_cons_self)) hcf fun ψ hψ => ?_
+            simp only [List.mem_singleton, Constraint.formula.injEq] at hψ
+            exact ⟨body, hψ, fun _ h => h, id⟩
+          · cases h
+    | _ => simp at h
+  · cases h
+
+/-- **An instance the search takes keeps the invariant**: the residual's free slots are the
+universal's, and the slots its binders are bound to, slots of observations or the universal's
+free slots (`instanceObs_of_binds`). -/
+theorem instantiate_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig} {σ : Bindings Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)} (hi : InstanceAt ctx φ ρ)
+    (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) : CasesCovered cases := by
+  unfold checkInstantiateReduction at h
+  split at h
+  · rename_i hφ
+    have hφ := List.contains_iff_mem.mp hφ
+    dsimp only at h
+    split at h
+    · cases h; exact nofun
+    · rename_i ψ _ hψ
+      cases h
+      intro c hc
+      rw [List.mem_singleton.mp hc]
+      refine hctx.append fun ψ' hψ' ha s hs => ?_
+      simp only [List.mem_singleton, Constraint.formula.injEq] at hψ'
+      subst hψ'
+      obtain ⟨hact, hfree⟩ := instantiateE_free hψ
+      rcases hfree s hs with hs | ⟨i, hi', rfl⟩
+      · exact (hctx _ hφ (hact ha) s hs).append
+      · rcases instanceObs_of_binds hi.2.2 i hi' with ⟨A, hA⟩ | hs
+        · exact (Anchored.observed (List.mem_append_right _ (observed_of_mem_expand hA))).covered
+        · exact (hctx _ hφ (hact ha) _ hs).append
+    · cases h
+  · cases h
+
+end Checkers
+
+/-! ### The rewritings -/
+
+/-- **A map of the constraints that keeps every slot keeps the invariant**: it keeps every
+equality of slots and makes none, keeps every node and observed action at its slot, and maps
+every formula to one with the same guards, actions and no new free slot. -/
+theorem SlotsCovered.map {ctx : Ctx Sig} {f : Constraint Sig → Constraint Sig}
+    (hctx : SlotsCovered ctx)
+    (hcls : ∀ a b, f (.formula (.atom true (.tEq a b))) = .formula (.atom true (.tEq a b)))
+    (hcls' : ∀ c a b, f c = .formula (.atom true (.tEq a b)) → c = .formula (.atom true (.tEq a b)))
+    (hnode : ∀ t N, ∃ N', f (.node t N) = .node t N')
+    (hobs : ∀ B t, ∃ B', f (Constraint.observed B t) = Constraint.observed B' t)
+    (hfor : ∀ ψ, ∃ ψ', f (.formula ψ) = .formula ψ' ∧ (∀ ok s, Guards ok ψ s → Guards ok ψ' s) ∧
+      ψ'.hasAction = ψ.hasAction ∧ ∀ y ∈ ψ'.freeTimeMetas, y ∈ ψ.freeTimeMetas)
+    (hnf : ∀ c, (∀ ψ, c ≠ .formula ψ) → ∀ ψ', f c ≠ .formula ψ') :
+    SlotsCovered (ctx.map f) := by
+  have hsame : ∀ a b, sameSlot (ctx.map f) a b = sameSlot ctx a b := by
+    intro a b
+    simp only [sameSlot, slotClasses_eq_foldl, slotClasses_map hcls hcls']
+  have hcov : ∀ n s, CoveredN ctx n s → CoveredN (ctx.map f) n s := by
+    intro n
+    induction n with
+    | zero =>
+        intro s h
+        rcases h with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
+        · obtain ⟨N', hN'⟩ := hnode t N
+          exact .inl ⟨t, N', hN' ▸ List.mem_map_of_mem hN, (hsame t s).trans hts⟩
+        · obtain ⟨B', hB'⟩ := hobs B t
+          exact .inr ⟨B', t, hB' ▸ List.mem_map_of_mem hB, (hsame t s).trans hts⟩
+    | succ n ih =>
+        intro s h
+        rcases h with h | ⟨ψ, hψ, hg⟩
+        · exact .inl (ih s h)
+        · obtain ⟨ψ', hψ', hgg, -, -⟩ := hfor ψ
+          exact .inr ⟨ψ', hψ' ▸ List.mem_map_of_mem hψ, (hgg _ s hg).mono fun b hb => ih b hb⟩
+  intro φ' hφ' ha s hs
+  obtain ⟨c, hc, hcφ⟩ := List.mem_map.mp hφ'
+  cases c with
+  | formula ψ =>
+      obtain ⟨ψ', hψ', -, hact, hfree⟩ := hfor ψ
+      rw [hψ'] at hcφ
+      simp only [Constraint.formula.injEq] at hcφ
+      subst hcφ
+      obtain ⟨n, hn⟩ := hctx ψ hc (hact ▸ ha) s (hfree s hs)
+      exact ⟨n, hcov n s hn⟩
+  | _ => exact absurd hcφ (hnf _ (fun _ h => by cases h) _)
+
+/-- A substitution keeps every slot of a formula, and maps none to an equality of slots. -/
+theorem eq_tEq_of_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern} {a b : TimeMetaId}
+    (h : φ.subst σ id = .atom true (.tEq a b)) : φ = .atom true (.tEq a b) := by
+  cases φ with
+  | atom b' a' => cases a' <;> simp_all [NNFFormula.subst, FormulaAtom.subst]
+  | _ => simp [NNFFormula.subst] at h
+
+theorem Guards.subst_id {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : TimeMetaId}
+    (h : Guards ok φ s) {σ : TermMetaId → Sig.GTermPattern} (hc : φ.captureFree σ id = true) :
+    Guards ok (φ.subst σ id) s :=
+  (h.subst hc).mono fun _ ⟨_, ha, _, hab⟩ => hab ▸ ha
+
+theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {next : Supply}
+    {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
+    (registry : GRuleRegistry Sig)
+    (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesCovered cases := by
+  have hsf : ∀ ψ, substFormula x t ψ = ψ ∨
+      (substFormula x t ψ = ψ.subst (substAt x t) id ∧ ψ.captureFree (substAt x t) id = true) := by
+    intro ψ
+    unfold substFormula
+    split
+    · exact .inl rfl
+    · split
+      · exact .inr ⟨rfl, ‹_›⟩
+      · exact .inl rfl
+  have hY : SlotsCovered (ctx.map (Constraint.substitute registry.theory x t)) := by
+    refine hctx.map (fun a b => ?_) (fun c a b hc => ?_) (fun s N => ⟨_, rfl⟩) (fun B s => ?_)
+      (fun ψ => ?_) (fun c hc ψ' => ?_)
+    · simp [Constraint.substitute, substFormula, definesAt, NNFFormula.captureFree,
+        NNFFormula.subst, FormulaAtom.subst]
+    · cases c with
+      | formula ψ =>
+          simp only [Constraint.substitute, Constraint.formula.injEq] at hc ⊢
+          rcases hsf ψ with h' | ⟨h', -⟩ <;> rw [h'] at hc
+          · exact hc
+          · exact eq_tEq_of_subst hc
+      | irreducible p | irreducibleAC p =>
+          simp only [Constraint.substitute] at hc; split at hc <;> cases hc
+      | _ => simp [Constraint.substitute] at hc
+    · refine ⟨B.subst (substAt x t), ?_⟩
+      simp [Constraint.substitute, Constraint.observed, substFormula, definesAt,
+        NNFFormula.captureFree, NNFFormula.subst, FormulaAtom.subst]
+    · refine ⟨substFormula x t ψ, rfl, ?_⟩
+      rcases hsf ψ with h' | ⟨h', hc⟩ <;> rw [h']
+      · exact ⟨fun _ _ h => h, rfl, fun _ h => h⟩
+      · exact ⟨fun _ _ h => h.subst_id hc, hasAction_subst _ _ _, fun y hy => by
+          obtain ⟨a, ha, rfl⟩ := mem_freeTimeMetas_subst ψ _ _ hy; exact ha⟩
+    · cases c with
+      | formula ψ => exact absurd rfl (hc ψ)
+      | irreducible p | irreducibleAC p =>
+          simp only [Constraint.substitute]; split <;> exact nofun
+      | _ => simp [Constraint.substitute]
+  unfold checkSubstituteReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  · intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact hY
+  · intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact hY.append_plain (by simp)
+
+theorem FfReach.replace {p q : Sig.GTermPattern} {φ : NNFFormula Sig} (h : FfReach φ) :
+    FfReach (replaceFormula p q φ) := by
+  induction h with
+  | ff => exact .ff
+  | andL _ ih => exact .andL ih
+  | andR _ ih => exact .andR ih
+  | or _ _ ihl ihr => exact .or ihl ihr
+  | exM _ ih => exact .exM ih
+  | exT _ ih => exact .exT ih
+
+/-- A rewriting keeps a guard: it changes no slot. -/
+theorem Guards.replace {p q : Sig.GTermPattern} {ok : TimeMetaId → Prop} {φ : NNFFormula Sig}
+    {s : TimeMetaId} (h : Guards ok φ s) : Guards ok (replaceFormula p q φ) s := by
+  induction h with
+  | action A s => exact .action _ _
+  | eqL hb => exact .eqL hb
+  | eqR hb => exact .eqR hb
+  | ff s hf => exact .ff s hf.replace
+  | andL _ ih => exact .andL ih
+  | andR _ ih => exact .andR ih
+  | or _ _ ihl ihr => exact .or ihl ihr
+  | exM _ ih => exact .exM ih
+  | exT hj _ ih => exact .exT hj ih
+  | exTVia hj _ _ ih₁ ih₂ => exact .exTVia hj ih₁ ih₂
+
+theorem replaceFormula_slots (p q : Sig.GTermPattern) : ∀ φ : NNFFormula Sig,
+    (replaceFormula p q φ).hasAction = φ.hasAction ∧
+      (replaceFormula p q φ).freeTimeMetas = φ.freeTimeMetas
+  | .tt | .ff => ⟨rfl, rfl⟩
+  | .atom b a => by cases a <;> exact ⟨rfl, rfl⟩
+  | .and l r | .or l r => by
+      simp only [replaceFormula, NNFFormula.hasAction, NNFFormula.freeTimeMetas,
+        (replaceFormula_slots p q l).1, (replaceFormula_slots p q l).2,
+        (replaceFormula_slots p q r).1, (replaceFormula_slots p q r).2, and_self]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [replaceFormula, NNFFormula.hasAction, NNFFormula.freeTimeMetas,
+        (replaceFormula_slots p q b).1, (replaceFormula_slots p q b).2, and_self]
+
+theorem normalize_covered {p q : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig}
+    {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx) (registry : GRuleRegistry Sig)
+    (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesCovered cases := by
+  have hY : SlotsCovered (ctx.map (Constraint.replaceP p q)) := by
+    refine hctx.map (fun a b => rfl) (fun c a b hc => ?_) (fun s N => ⟨_, rfl⟩)
+      (fun B s => ⟨B.replaceP p q, rfl⟩) (fun ψ => ⟨_, rfl, fun _ _ h => h.replace,
+        (replaceFormula_slots p q ψ).1, fun y hy => (replaceFormula_slots p q ψ).2 ▸ hy⟩)
+      (fun c hc ψ' => ?_)
+    · cases c with
+      | formula ψ =>
+          simp only [Constraint.replaceP, Constraint.formula.injEq] at hc ⊢
+          cases ψ with
+          | atom b' a' => cases a' <;> simp_all [replaceFormula]
+          | _ => simp [replaceFormula] at hc
+      | termCondition c => cases c <;> simp [Constraint.replaceP] at hc
+      | _ => simp [Constraint.replaceP] at hc
+    · cases c with
+      | formula ψ => exact absurd rfl (hc ψ)
+      | termCondition c => cases c <;> simp [Constraint.replaceP]
+      | _ => simp [Constraint.replaceP]
+  unfold checkNormalizeReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    intro c hc
+    rw [List.mem_singleton.mp hc]
+    exact hY
+  · cases h
+
+
+/-! ### Every reduction the search takes -/
+
+/-- **Every case of a reduction keeps the invariant**, over a carrier without a group or a table
+of variants, without a source table, from a context whose formulas the witness evaluator decides,
+where an instance binds what the search's do (`InstanceOK`). -/
+theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ht : D.table = [])
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (hctx : SlotsCovered ctx) (hdec : DecidedIn registry.theory ctx) (hi : InstanceOK ctx r)
+    (h : checkReductionFromR registry refs D next ctx r = some cases) : CasesCovered cases := by
+  have from_ : ∀ {r : Reduction Sig}, InstanceOK ctx r →
+      checkReductionFrom registry refs next ctx r = some cases → CasesCovered cases := by
+    intro r hi h
+    cases r with
+    | producer F => exact (producer_plain registry refs h).cases hctx
+    | producerAt F slot => exact (producerAt_plain registry refs h).cases hctx
+    | substitute x t => exact substitute_covered hctx registry h
+    | solveFor l r x t =>
+        have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
+        simp [checkSolveForReduction, hg] at h'
+    | normalize p q => exact normalize_covered hctx registry h
+    | defVariants x t =>
+        have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
+        rw [defVariants_eq_none registry hv] at h'
+        cases h'
+    | sortVariants c =>
+        have h' : checkSortVariantsReduction registry next ctx c = some cases := h
+        rw [sortVariants_eq_none registry hv] at h'
+        cases h'
+    | variants l r =>
+        have h' : checkVariantsReduction registry next ctx l r = some cases := h
+        rw [variants_eq_none registry hv] at h'
+        cases h'
+    | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
+    | constructionNormal _ => cases h
+    | freshUnique n => exact (freshUnique_plain registry h).cases hctx
+    | openExistsAction φ => exact (openExistsAction_plain h).cases hctx
+    | decomposeFormula φ => exact decomposeFormula_covered hctx h
+    | rewriteObserved A src dst => exact (rewriteObserved_plain h).cases hctx
+    | rewriteFact F src dst => exact (rewriteFact_plain h).cases hctx
+    | decomposeTermEq l r => exact (decomposeTermEq_plain registry h).cases hctx
+    | openExistsFormula φ => exact openExistsFormula_covered registry hctx hdec h
+    | chainUnique A n chain off => exact (chainUnique_plain registry h).cases hctx
+    | splitEq a b => exact (splitEq_plain h).cases hctx
+    | consumerCollide n chain off => exact (consumerCollide_plain registry h).cases hctx
+    | splitAtoms l r => exact (splitAtoms_plain registry h).cases hctx
+    | instantiate φ σ ρ => exact instantiate_covered registry hctx hi h
+    | openExistsMsg φ => exact openExistsMsg_covered hctx h
+    | kuLog t s => exact (kuLog_plain registry h).cases hctx
+    | kuFact t j => exact (kuFact_plain registry h).cases hctx
+    | inLog t s => exact (inLog_plain registry h).cases hctx
+    | splitNotBefore i j => exact (splitNotBefore_plain h).cases hctx
+    | nodeEq s t => exact (nodeEq_plain h).cases hctx
+    | solvePremise t l => exact (solvePremise_plain registry h).cases hctx
+    | edgeUnique e₁ e₂ => exact (edgeUnique_plain h).cases hctx
+    | solveAction s A => exact (solveAction_plain registry h).cases hctx
+    | irreducibleEq l r p q => exact (irreducibleEq_plain registry h).cases hctx
+    | chainStep s k t l => exact (chainStep_plain registry h).cases hctx
+  cases r with
+  | kuImplicit t j =>
+      simp only [checkReductionFromR] at h
+      cases hk : checkKuImplicitReduction registry D.transparent next ctx t j with
+      | none =>
+          rw [hk] at h
+          exact (kuUnion_plain registry h).cases hctx
+      | some x =>
+          rw [hk] at h
+          cases h
+          exact (kuImplicit_plain registry hk).cases hctx
+  | kuUnique t i j => exact (kuUnique_plain registry h).cases hctx
+  | kdUnique t i j => exact (kdUnique_plain registry h).cases hctx
+  | kdBeforeKu t i j => exact (kdBeforeKu_plain registry h).cases hctx
+  | constructionNormal s => exact absurd hv (checkConstructionNormalReduction_eq_some h).1
+  | solveAction s A =>
+      simp only [checkReductionFromR, ht, tableSolveActionCases?] at h
+      exact (solveAction_plain registry h).cases hctx
+  | _ =>
+      simp only [checkReductionFromR] at h
+      exact from_ hi h
+
+/-! ## The leaves the search reaches -/
+
+/-- **Every leaf the search reaches has the invariant** (`SlotsCovered`), from a seed that has it:
+every free slot of a formula of the leaf with an action is covered.  This holds over a carrier
+without a group or a table of variants, without a source table, where every context the checker
+reaches has its formulas decided by the witness evaluator: the search's instances bind slots of
+observations or free slots of the universal (`QuietWalk.instanceOK_of_mem_rankedMoves`), and
+every case of every reduction keeps the invariant (`checkReductionFromR_covered`). -/
+theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    (hg : registry.theory.groups = []) (hv : registry.theory.variants = []) (ht : D.table = [])
+    (hdec : ∀ ctx, Reached registry refs D ctx₀ ctx → DecidedIn registry.theory ctx)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hseed : SlotsCovered ctx₀)
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : SlotsCovered l.ctx := by
+  induction hl with
+  | root => exact hseed
+  | @step l r cases k c hl' _ hhead hk ih =>
+      have hm := List.mem_of_head? hhead
+      have hmr : (r, cases) ∈ rankedMoves registry refs D l.ctx l.memo l.next := by
+        rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
+      have hpr := mem_acceptedMoves_pruned hm
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
+      have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
+      exact checkReductionFromR_covered registry hg hv refs D ht ih (hdec _ (hl'.reached hsn))
+        (QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
+
 
 end Tamalean.Core.Refutation.Search
