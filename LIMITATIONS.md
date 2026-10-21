@@ -2786,7 +2786,12 @@ concrete term of a pattern of it, or of a rule of one of its nodes, is a name
 `SearchNamesOnly.of_scope`, `NamesOnlySources`, `TableScope`), so that no side of
 an equation is a compound term written as one concrete term, which the checker
 compares as a whole and so neither splits nor closes, and two facts with one
-value after the definitions are one pattern, as the check compares them. The
+value after the definitions are one pattern, as the check compares them (the
+last two conjuncts are one development, proved once for any test on the
+concrete terms a context writes, which needs no condition of the test:
+`Reached.allConcrete`, `SearchNames.dac_of_mem_acceptedMoves`,
+`AllConcreteSources`, `RegistrySources.derivedDefaultSourcesStructural_allConcrete`;
+each is its instance at its test, `GTerm.unprimed` and `GTerm.isName`). The
 edges, the actions and the premises recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context
