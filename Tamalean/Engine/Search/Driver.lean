@@ -26,10 +26,11 @@ has chased: the frontmost occurrence of a pattern is `producerMoves`' to chase, 
 and the others are chased here.  They are not chased through a last-resort schema.
 
 **A premise position is solved once per path**, whether or not the path chased its occurrence.
-A protocol fact that the search solves by position (`positional`) is chased at its position, by
-`solvePremise`: the goal's position for a fact the check reads by edges, else an open position
-of a node (`openPosition?`), and the case's edge closes the position.  So a node with two
-premises of one linear fact, `[St(x), St(x)]`, gets both positions solved: they are two goals.
+A goal at a premise position of a node, which the check reads by its edge, is chased at its
+position, by `solvePremise`, and so is a fact that the search solves by position (`positional`)
+at an open position of a node (`openPosition?`): the case's edge closes the position.  So a
+node with two premises of one linear fact, `[St(x), St(x)]`, gets both positions solved: they
+are two goals.
 
 **An occurrence that the path chased already is chased again only in the last tier.**  The path's
 bookkeeping records the occurrence each chase takes (`Memo.chasedAt`: by `producer`, at the
@@ -53,7 +54,7 @@ def producerAtMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   (SolvedForm.unsuppliedGoals registry ctx ctx).filterMap fun g => match g with
     | .unsupplied F s position =>
         if memo.chased.contains F && !chasedLast refs F then
-          match (if positional refs F then position.or (openPosition? ctx F s) else none) with
+          match position.or (if positional refs F then openPosition? ctx F s else none) with
           | some l => some (.solvePremise s l)
           | none => if memo.chasedAt.contains (F, s) then none else some (.producerAt F s)
         else none
@@ -68,7 +69,8 @@ def completionMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     ++ producerAtMoves registry refs ctx memo
 
 /-- **A step of the context supplies the occurrence of `F` at `#s` modulo the theory**, where the
-check counts the occurrence (it is not a linear fact that the step at `#s` consumes): a
+check counts the occurrence (a fact at a slot without a node, not a linear fact that a step at
+`#s` consumes): a
 conclusion that the context records, at a class other than the class of `#s` that the orderings
 let come before it, is `F` with every argument `equated` after the definitions.  The check
 counts the steps that supply an occurrence by the facts as they are after the definitions
@@ -90,16 +92,14 @@ def suppliedModulo (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPatt
       | _ => false
 
 /-- **The move that answers a goal of the reader that no step supplies an occurrence**: for the
-premise position `l` of the node at `#s` of a fact the search solves by position (`positional`),
-its solution there (`solvePremise s l`); otherwise the chase of the occurrence (`premiseMove`:
-the solution of an open position of a node for a fact solved by position, else `producer F` at
-the frontmost occurrence of `F` and `producerAt F s` at another).  None for an occurrence that a
-step of the context supplies modulo the theory (`suppliedModulo`): the chase supplies it no
-better. -/
+premise position `l` of the node at `#s`, its solution there (`solvePremise s l`), whose every
+case adds the edge into it; for a fact at a slot without a node, the chase of the occurrence
+(`premiseMove`: `producer F` at the frontmost occurrence of `F` and `producerAt F s` at another).
+None for such a fact that a step of the context supplies modulo the theory (`suppliedModulo`):
+the chase supplies it no better. -/
 def supplyMove {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) : SolvedForm.Goal Sig → Option (Reduction Sig)
-  | .unsupplied F s (some l) =>
-      some (if positional refs F then .solvePremise s l else premiseMove refs ctx F s)
+  | .unsupplied _ s (some l) => some (.solvePremise s l)
   | .unsupplied F s none =>
       if suppliedModulo registry ctx F s then none else some (premiseMove refs ctx F s)
   | _ => none

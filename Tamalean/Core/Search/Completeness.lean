@@ -226,8 +226,9 @@ In `AttackerMoves.lean`, that the search's moves are those of its tiers (`ranked
 generator proposes moves whose data apply no destructor), so that a move a tier proposes and the
 search accepts is a move, and that an open chain has one unless the search withholds the
 chain's next step, and an occurrence that no step supplies has one, which the last tier proposes
-for every such goal of the reader that no step supplies modulo the theory
-(`acceptedMoves_ne_nil_of_unsupplied`); and that no bound of the
+for every such goal of the reader: a premise position's solution
+(`acceptedMoves_ne_nil_of_unsuppliedAt`), and the chase of a fact at a slot without a node that no
+step supplies modulo the theory (`acceptedMoves_ne_nil_of_unsupplied`); and that no bound of the
 search withholds a move: past `chainDepthBound`,
 `rawChaseBound`, `reuseChainBound` and `protoChaseBound` the search takes the move in its last tier
 (`acceptedMoves_ne_nil_of_backstop`, `…_of_backstopInstance`).  In `ProgressMoves.lean`, that the search reads a chain as waiting where the
@@ -4889,27 +4890,31 @@ facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every fail
 a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
 structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an occurrence no step supplies, which a step of the leaf
-  supplies modulo the theory, has a move** (`suppliedModulo`).  Everywhere else the move is proved
-  (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`): the search's last tier proposes one for
-  every goal of the reader that no step supplies an occurrence (`supplyMoves`), whatever the
-  path's bookkeeping says, and the search accepts it with progress: every case of the sources of
-  the scope adds a step or a fact at a new slot (`sourcesAddSlots_of_scope`).
+  /-- TODO (completeness gap): **a fact at a slot without a node that no step supplies, which a
+  step of the leaf supplies modulo the theory, has a move** (`suppliedModulo`).  Everywhere else
+  the move is proved.  The check reads every premise of a node but a `KU` and a `KD` by its edge
+  (`byEdge`: a protocol fact, linear or persistent, an output, a received message, a fresh name),
+  and the failure names the position: the search's last tier proposes its solution
+  (`supplyMoves`, `solvePremise`), whose every case adds the edge into it
+  (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`).  It counts the steps that supply a fact
+  at a slot without a node, a source case's ingredient: the last tier proposes the chase of every
+  such goal of the reader, whatever the path's bookkeeping says, and the search accepts it with
+  progress: every case of the sources of the scope adds a step or a fact at a new slot
+  (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`, `sourcesAddSlots_of_scope`).
 
-  What is left: an occurrence that the check counts (no linear fact that its step consumes), of
-  which a conclusion the leaf records, at a class other than the occurrence's that the orderings
-  let come before it, is the fact modulo the theory, its arguments `equated`, and not as a
-  pattern after the definitions, which is how the check counts the steps that supply it
-  (`unsuppliedOccurrences`).  The search does not chase such an occurrence again: another chase
-  adds the same source cases at fresh names, and supplies it no better.  Over Diffie-Hellman,
-  `!Mix('g'^~n)` against a step that concludes `!Mix('g'^(~a·~k·~k⁻¹))` is such a case
-  (`Tamalean/Test/Spthy/ProductAtoms.lean`), whose leaf gives the trace that its exists-trace
-  lemma asks for.  No model in the scope is known where it fails.  Discharged by a check that
-  counts the steps that supply an occurrence modulo the theory, as it compares the instances of
-  one class (`equated`), or by a proof that the carriers of the scope compare the leaf's patterns
-  modulo the theory as patterns. -/
+  What is left: such a fact (no linear fact that a step at its slot consumes), of which a
+  conclusion the leaf records, at a class other than the fact's that the orderings let come
+  before it, is the fact modulo the theory, its arguments `equated`, and not as a pattern after
+  the definitions, which is how the check counts the steps that supply it
+  (`unsuppliedOccurrences`).  The search does not chase such a fact again: another chase adds
+  the same source cases at fresh names, and supplies it no better.  No model in the scope is
+  known where it fails: the scope's carriers compare the leaf's patterns modulo the theory as
+  patterns; the cases known are outside it (over Diffie-Hellman, `!Mix('g'^~n)` against a step
+  that concludes `!Mix('g'^(~a·~k·~k⁻¹))`, `Tamalean/Test/Spthy/ProductAtoms.lean`, is now a
+  premise position, which the check reads by its edge).  Discharged by source cases as graphs,
+  whose ingredients are premise positions of their nodes, read by edges like every other. -/
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
+    leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s none)))) →
     suppliedModulo registry l.ctx F s = true → HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
   has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise the move is
@@ -5112,9 +5117,11 @@ first two gaps are removed; the others are narrowed to what is left.  Others in
 `KD` at its positions (`chainAtKD_of_leafCloses`, from the invariant's `ChainsAtKD`), and the
 search does not read it as waiting (`chainWaitsAt?_eq_none`); that gap is removed.  An occurrence
 no step supplies has a move, which the search's last tier proposes for every goal of the reader
-that no step supplies an occurrence, whatever the path's bookkeeping says
-(`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`), but for one that a step of the leaf
-supplies modulo the theory, to which that gap is narrowed.  A `KD` or a `KU`
+that no step supplies an occurrence, whatever the path's bookkeeping says: the solution of a
+premise position without an edge (`AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt`), and the
+chase of a fact at a slot without a node (`AttackerMoves.acceptedMoves_ne_nil_of_unsupplied`),
+but for one that a step of the leaf supplies modulo the theory, to which that gap is
+narrowed.  A `KD` or a `KU`
 nothing explains has a move, which the search's last tier proposes for every such goal of the
 reader, read with the explanations the path's bookkeeping records, which are the certificate the
 check recovers from the path (`SearchReachable.certificate_eq`)
@@ -5196,11 +5203,17 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       cases f with
       | premise f =>
           cases f with
-          | unsupplied F s =>
-              cases hm : suppliedModulo registry l.ctx F s
-              · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied hl.bounds
-                  (leafCloses_eq_false hopen) hf (hsrc F) hm
-              · exact goal.unsupplied l F s ho hf hm
+          | unsupplied F s pos =>
+              cases pos with
+              | some k =>
+                  -- a premise position without an edge: its solution adds one
+                  exact AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt hl.bounds
+                    (leafCloses_eq_false hopen) hf
+              | none =>
+                  cases hm : suppliedModulo registry l.ctx F s
+                  · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied hl.bounds
+                      (leafCloses_eq_false hopen) hf (hsrc F) hm
+                  · exact goal.unsupplied l F s ho hf hm
           | freshTwice n s t =>
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
               rcases freshTwice_takesOrGenerates (certificateOf_nodes hc) hff with

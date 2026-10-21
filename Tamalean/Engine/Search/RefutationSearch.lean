@@ -1910,11 +1910,11 @@ def edgeTargets (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List (Nat × Nat) :=
     | .edge _ _ t l => some (classRep cls t.val, l)
     | _ => none
 
-/-- A premise the search solves by position: a protocol fact that no source refinement resolves
-(`GRuleRegistry.resolveSources` falls back to the registry's rules for it). -/
+/-- A premise the search solves by position: a protocol fact or an output that no source
+refinement resolves (`GRuleRegistry.resolveSources` falls back to the registry's rules for it). -/
 def positional {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
     GFactPattern Sig → Bool
-  | F@(.ProtoFact _ _) => !refs.any fun r => (matchFactPat r.pattern F []).isSome
+  | F@(.ProtoFact _ _) | F@(.Out _) => !refs.any fun r => (matchFactPat r.pattern F []).isSome
   | _ => false
 
 /-- **The open position of an occurrence**: a premise position of a node at `slot` whose premise
@@ -3655,9 +3655,18 @@ def notBeforeMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
 
 /-- A fact that a step of the leaf must conclude: a protocol fact, or an output.  (The
 attacker's knowledge is derived once for each message, by the source case that solved it, and
-the trace's construction supplies a `Fr` or an `In` itself.) -/
+the step that supplies an `Fr` or an `In` premise comes with the premise's node, `withExploit`.) -/
 def stepConcluded : GFactPattern Sig → Bool
   | .ProtoFact _ _ | .Out _ => true
+  | _ => false
+
+/-- **A premise the solved check reads by its edge**: a protocol fact, linear or persistent, an
+output, a received message or a fresh name, as Tamarin solves every premise but a `KU` by an edge
+(`DG2`).  A `KU` premise is a `KU` action before the step, logged when the step is added
+(`withExploit`), and a `KD` premise is read with the attacker facts, by its chain or its source
+case. -/
+def byEdge : GFactPattern Sig → Bool
+  | .ProtoFact _ _ | .Out _ | .In _ | .Fr _ => true
   | _ => false
 
 /-- A fact pattern with the definitions substituted. -/
@@ -3665,15 +3674,17 @@ def resolveFact (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (F : GF
     GFactPattern Sig :=
   F.subst fun m => resolveN defs n (.metaVar m)
 
-/-- **The occurrences of facts that no step of the context supplies**, among the facts a step
-must conclude (`stepConcluded`):
+/-- **The occurrences of facts that no step of the context supplies**:
 
-* **by edges**, a linear protocol fact that a node of the context has as a premise: the
-  occurrences at the premise positions no edge of the context ends at (in the class of their
-  slot).  Tamarin: every premise has an incoming edge, and a linear conclusion one outgoing edge
-  (`DG2`, `DG3`), which edge uniqueness enforces;
-* **by counting**, the others, read after the definitions are substituted and between the
-  classes of the slots:
+* **by edges**, every premise of a node that the check reads by its edge (`byEdge`: a protocol
+  fact, linear or persistent, an output, a received message or a fresh name): the premise
+  positions no edge of the context ends at (in the class of their slot).  Tamarin: every premise
+  has an incoming edge, and a linear conclusion one outgoing edge (`DG2`, `DG3`), which edge
+  uniqueness enforces;
+* **by counting**, the other occurrences of the facts a step must conclude (`stepConcluded`), the
+  facts the context places at a slot that are no premise of a node there (a source case's
+  ingredients), read after the definitions are substituted and between the classes of the
+  slots:
   * a linear fact that steps consume (`premiseAt`), when more steps consume it than conclude it
     (`conclusionAt`): its consumed occurrences, those no producer of it is ordered right before
     first;
@@ -3688,9 +3699,8 @@ counting with none.  The positions and the edges are read off the context `raw` 
 default), whose nodes the expansion `ctx` is read by; the counting reads `ctx`. -/
 def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (raw : Ctx Sig := ctx) :
     List (GFactPattern Sig × TimeMetaId × Option Nat) :=
-  -- by edges: the premise positions of linear protocol facts of the nodes
-  let positions := (nodePremisePositions raw).filter fun (_, _, P) =>
-    (P matches .ProtoFact _ _) && P.isLinear
+  -- by edges: the premise positions of the nodes but those of `KU` and `KD`
+  let positions := (nodePremisePositions raw).filter fun (_, _, P) => byEdge P
   let (byEdge, edged) :
       List (GFactPattern Sig × TimeMetaId × Option Nat) × List (GFactPattern Sig × TimeMetaId) :=
     if positions.isEmpty then ([], []) else

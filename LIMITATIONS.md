@@ -2207,11 +2207,16 @@ Limitations:
   - it is laxer on `KU` of a constructor application other than a pair, which
     is an open goal in Tamarin until a rule solves it: here it is trivial when
     its arguments' `KU` are settled, since its construction rule then derives
-    it; and on `Fr` and `In` premises without a step, which the construction
-    supplies with an `fr` or `isend` step of its own;
-  - it has edges for the premises of linear protocol facts of nodes only:
-    which step supplies another premise is found by the construction's
-    layout, and the last condition fails where there is none;
+    it;
+  - it reads every premise of a node but a `KU` and a `KD` by its edge (a
+    protocol fact, linear or persistent, an output, a received message, a fresh
+    name), and a failure names the premise position; it still counts the
+    steps that supply a fact at a slot without a node (a source case's
+    ingredient), whose supplier the construction's layout finds, and the last
+    condition fails where there is none. The construction inserts no `fr` and
+    no `isend` of its own: an `Fr` or an `In` premise brings its step as a node,
+    and a `K` at a slot without a step is a goal, whose origin
+    (`solveAction`) adds the `isend` node;
   - it rejects a universal guarded by `KU` (or the built-in `Fresh`), which it
     does not decide: the steps the construction adds log such actions, and the
     leaf does not record them. Such a leaf is reported as stuck, outside the
@@ -2539,9 +2544,9 @@ Limitations:
     (`leafCloses_of_kuBeforeKD`, §6.1). Where the leaf does not record where
     the variable comes from, the search's last tier records it
     (`provenanceMoves`): an edge into a premise that carries the variable (an
-    output, a persistent fact, an `Fr` or a `KD`), and the sending of a
-    received message that carries it, whose `KU` the eager moves then log and
-    split. Where those
+    output, a persistent fact, an `Fr` or a `KD`); a received message has its
+    sending step, with its `KU` logged, from the moment its node is added. Where
+    those
     moves are done and the leaf still orders no `KU` of the variable before a
     step that concludes its `KD`, the leaf is stuck there (deconstruction
     before construction; stuck). No model of the scope is known to reach such

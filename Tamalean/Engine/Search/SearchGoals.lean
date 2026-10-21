@@ -353,7 +353,8 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .graph (.twoRules _ _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.twoInstances _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.notBefore i j) => [.splitNotBefore i j]
-  | .goal (.premise (.unsupplied F s)) =>
+  | .goal (.premise (.unsupplied _ s (some l))) => [Reduction.solvePremise s l]
+  | .goal (.premise (.unsupplied F s none)) =>
       (match openPosition? ctx F s with
         | some l => [Reduction.solvePremise s l]
         | none => []) ++ [.producerAt F s, .producer F]
@@ -698,7 +699,9 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
             if hasRuleAt ctx s then s!"{constraintText pr c} is none of its step's instance's"
             else s!"{constraintText pr c}, which has no step"
         | none => constraintText pr c
-    | .goal (.premise (.unsupplied F s)) => s!"no step supplies {pr.fact F} at #{s.val}"
+    | .goal (.premise (.unsupplied F s (some l))) =>
+        s!"no edge ends at the premise {pr.fact F} (position {l}) of the step at #{s.val}"
+    | .goal (.premise (.unsupplied F s none)) => s!"no step supplies {pr.fact F} at #{s.val}"
     | .goal (.premise (.freshTwice n s t)) =>
         s!"the steps at #{s.val} and #{t.val} both take, or both generate, the fresh name \
           {pr.pat n}"
@@ -849,7 +852,7 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
     | some f =>
         s!"the leaf is not solved: {failureText pr raw ctx f}" ::
           match f with
-          | .goal (.premise (.unsupplied F s)) =>
+          | .goal (.premise (.unsupplied F s _)) =>
               if sharedSupplier registry ctx F s then
                 ["more steps consume this linear fact than conclude it, and no fresh name \
 identifies the steps that consume it: a `producerAt` adds a producer that the leaf can identify \

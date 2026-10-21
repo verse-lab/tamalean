@@ -134,8 +134,8 @@ theorem layoutFailure_eq (v : View Sig) (ctx : Ctx Sig) :
 the first fresh name that steps of two classes take or generate. -/
 theorem supplyFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig) :
     supplyFailure registry v ctx raw =
-      (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s, _) =>
-        PremiseFailure.unsupplied F s).orElse fun _ =>
+      (((unsuppliedOccurrences registry ctx raw).head?.map fun (F, s, l) =>
+        PremiseFailure.unsupplied F s l).orElse fun _ =>
       -- the fresh names the steps generate: the `Fr` an `fr` step concludes
       let generated := v.distinctSteps.flatMap fun (s, R, n) =>
         if R ≠ AttackerRules.fr Sig then [] else
