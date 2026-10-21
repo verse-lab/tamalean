@@ -82,6 +82,7 @@ import Tamalean.Engine.Search.RefutationGraph
 import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Search.SearchGoals
 import Tamalean.Engine.Search.Seed
+import Tamalean.Engine.Search.Guarded
 import Tamalean.Engine.Search.SolvedCheck
 import Tamalean.Engine.Search.SolvedForm
 import Tamalean.Engine.Search.SourceUnfold
