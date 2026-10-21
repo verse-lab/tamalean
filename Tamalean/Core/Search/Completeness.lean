@@ -5111,7 +5111,10 @@ structure AssemblyMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
   finds another order there, and so does the order of preference, which now also follows the
   orderings a source case's derivation relies on (`SolvedForm.derivationEdges`;
   `Tamalean/Test/Search/SolvedCheck.lean` has both).  What the field still covers is a leaf that
-  every order refuses, for which no model is known.  An order is refused where the assembly of
+  every order refuses, for which no model is known: the leaves of `PlacementProbes` there, which
+  extract twice from one output, receive a pair the attacker could build, forward a ciphertext
+  with its key, or use a persistent fact whose only producer the leaf could order after the use,
+  get every class placed in every order the construction tries.  An order is refused where the assembly of
   a class throws (a case the conditions do not cover, such as an output that a source case
   extracts from although the attacker built the message himself), or where a class gets no time
   point: the trace had what the class's step concludes from another step (the assembly adds no
