@@ -27,6 +27,10 @@ the kernel:
     deconstruction becomes `pub`, as `hasForbiddenKD` forbids the node;
 * **the pattern**: a context that records a step concluding `KD` of a public name is closed by
   `kdFresh`, and by no other closer;
+* **a lemma on `KU`, in Tamarin's reading**: under a model over Diffie–Hellman that sends
+  `h('c')`, `KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i` over non-redundant traces, which
+  `certify` proves: the `coerce` case of `KU(h('c'))` is closed by `kdFresh`.  Without fresh names
+  the trace that receives `h('c')` and coerces it is non-redundant, and it violates the lemma;
 * **a model that keeps the criteria without fresh names**: its rule takes a variable from below
   `exp` alone (`[In(x^e)] --> [Out(x)]`), which Tamarin's well-formedness check reports too: an
   instance of it sends a term with a stuck destructor that no construction builds;
@@ -209,6 +213,48 @@ theorem recvConst_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace d
 
 end Fresh
 
+/-! ## A lemma on `KU` -/
+
+tamarin_theory DhPublish
+builtins: diffie-hellman, hashing
+rule Publish: [ ] --> [ Out(h('c')) ]
+end
+
+namespace Publish
+
+open DhPublish
+
+private abbrev S := protocolSig
+
+/-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term. -/
+private abbrev kuHc : TraceFormula S :=
+  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
+    (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
+
+/-- **`KU(h('c'))` follows `KU('c')` over the non-redundant traces of a model over
+Diffie–Hellman**: `certify` solves `KU(h('c'))` by the rules that log it, and `kdFresh` closes the
+`coerce` case, whose premise `KD(h('c'))` has no fresh name. -/
+theorem ku_h_c : ModuloTheory.HoldsNonRedundant registry kuHc := by
+  certify
+
+/-- The trace that receives `h('c')` and coerces it logs `KU(h('c'))` and no `KU('c')`.  It meets
+normal deduction and deconstruction before construction, but it concludes `KD(h('c'))`, which
+fresh names rule out. -/
+private def received : GDetailedTrace S := registry.traceOf
+  [(Publish, vals []), (AttackerRules.irecv S, vals [.func .h [.const "c"]]),
+   (AttackerRules.coerce S, vals [.func .h [.const "c"]])]
+
+example : (registry.replayFrom initialState received).isSome = true ∧
+    normalDeduction registryNormalDeduction.tests received ∧
+    DeconstructionFirst (transparentTerm registry [registryPairingHead]) received ∧
+    ¬ freshNamesCriterion received := by decide +kernel
+
+/-- Its elimination constructs `h('c')` from `'c'` instead. -/
+example : names ((HasRedundancyCriteria.criteria (registry := registry)).eliminate received) =
+    ["Publish", "pub", "ku_h"] := by decide +kernel
+
+end Publish
+
 /-! ## A rule that takes a variable from below `exp` alone -/
 
 tamarin_theory DhBase
@@ -260,9 +306,23 @@ run_meta do
       ``Tamalean.Core.Builtin.deductionOrderFreshCriteria,
       ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
       ``Tamalean.Core.FreshNames.Construction.reachable,
+      ``Tamalean.Core.FreshNames.Requirements.reachable,
+      ``Tamalean.Core.DeductionOrder.kdHasFreshName_iff,
+      ``Tamalean.Core.DeductionOrder.freshFreeKD?_eq_none,
+      ``Tamalean.Core.DeductionOrder.freshFreeKD?_eq_some,
+      ``Tamalean.Core.DeductionOrder.Kept.kd_freshFree,
+      ``Tamalean.Core.DeductionOrder.FreshRequirements.facts,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_kept,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh,
       ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.kdFresh,
       ``Tamalean.Theories.DHGroup.DHCarrier.normalApp_of_normal,
       ``Tamalean.Theories.DHGroup.DHCarrier.den_of_normal,
+      ``Tamalean.Theories.DHGroup.DHCarrier.expNormal_of_normal,
+      ``Tamalean.Theories.DHGroup.DHCarrier.invNormal_of_normal,
+      ``Tamalean.Theories.DHGroup.DHCarrier.multNormal_of_normal,
+      ``Tamalean.Theories.DHGroup.gNF_closed, ``Tamalean.Theories.DHGroup.top_constructible,
+      ``Tamalean.Theories.DHGroup.top_freshFree,
+      ``Tamalean.Theories.DHGroup.DeductionRequirements.canonical,
       ``Tamalean.Theories.DHGroup.top_closed,
       ``Tamalean.Theories.DHGroup.constructionLaws_withDestructors,
       ``Tamalean.Theories.DHGroup.constructionLaws_withGround,
@@ -271,7 +331,7 @@ run_meta do
       ``DhFresh.registryDeductionFresh, ``Tamalean.Examples.DH.DH.registryDeductionFresh,
       ``Tamalean.Examples.DH.DH.baseRegistryDeductionFresh,
       ``Tamalean.Test.Spthy.DHExponent.registryDeductionFresh,
-      ``Fresh.eliminate_dexp, ``Fresh.recvConst_unrealized] do
+      ``Fresh.eliminate_dexp, ``Fresh.recvConst_unrealized, ``Publish.ku_h_c] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
