@@ -76,6 +76,8 @@ theorem generated_once :
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 4 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 2, freshUnique 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example :
@@ -96,6 +98,8 @@ theorem generated_unordered :
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 4 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 2, freshUnique 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example :

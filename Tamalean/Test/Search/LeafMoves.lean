@@ -223,19 +223,23 @@ private abbrev S := protocolSig
 private def st (n : Nat) : GFactPattern S := .ProtoFact .St [.metaVar ⟨n⟩]
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
+/-- A `Start` step at `#s` that takes the fresh name `?n`, with the `fr` step at `#f` that
+generated it and the edge into its `Fr` premise, as a reduction adds the node (`withExploit`). -/
+private def startAt (s f n : Nat) : Ctx S :=
+  [.node ⟨s⟩ ⟨Start, [mv n, mv 0]⟩, .node ⟨f⟩ ⟨AttackerRules.fr S, [mv n]⟩, .edge ⟨f⟩ 0 ⟨s⟩ 0]
+
 /-- A `Start` step at `#2`, a node, which concludes `St(?0)`, and `St(?0)` consumed at `#1` and
 at `#0`: in the state there, and a premise of the step there. -/
 private def twoUses : Ctx S :=
-  [Constraint.ltIdx ⟨2⟩ ⟨1⟩, .node ⟨2⟩ ⟨Start, [mv 1, mv 0]⟩,
-   .factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
+  [Constraint.ltIdx ⟨2⟩ ⟨1⟩] ++ startAt 2 4 1 ++
+  [.factInState (st 0) ⟨1⟩, .premiseAt (st 0) ⟨1⟩,
    .factInState (st 0) ⟨0⟩, .premiseAt (st 0) ⟨0⟩]
 
 #guard unsuppliedOccurrences registry twoUses == [(st 0, ⟨0⟩, none), (st 0, ⟨1⟩, none)]
 #guard (producerAtMoves registry [] twoUses { chased := [st 0] }).map reductionTag ==
   ["producerAt", "producerAt"]
 #guard (producerAtMoves registry [] twoUses {}).isEmpty
-#guard (unsuppliedOccurrences registry
-  (.node ⟨3⟩ ⟨Start, [mv 2, mv 0]⟩ :: twoUses)).isEmpty
+#guard (unsuppliedOccurrences registry (startAt 3 5 2 ++ twoUses)).isEmpty
 
 /-! An occurrence is chased once per path before the last tier.  The path's bookkeeping records
 the occurrence each chase takes (`Memo.chasedAt`): `producer` the frontmost, `#1` here, and

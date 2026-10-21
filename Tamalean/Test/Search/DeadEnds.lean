@@ -407,17 +407,17 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Secret($?0, $?1, ~?2), Running($I, $R, pair(pair($?1, $?0), ~?2)), Commit($R, $I, pair(pair($?1, $?0), ~?2)), Honest($?0), Honest($?1)
 constraints: (∃#1. K(~?2) @ #1)
 12 other open leaves, in the search's order:
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(?2) logged at #3 and #29: one step, #3 = #29))
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(~?2) logged at #3 and #51: one step, #3 = #51))
+  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(~?2) logged at #3 and #44: one step, #3 = #44))
+  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(~?2) logged at #3 and #73: one step, #3 = #73))
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(~?2) logged at #3 and #66: one step, #3 = #66))
   - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
@@ -434,7 +434,7 @@ error: certify_all_traces: stuck: the leaf is not solved, and the search has no 
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (12 steps):
   1. KU(pair($1, ~?0)) logged at #0 is known after it → KU(pair($1, ~?0)) at #2
-  2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → case 2 of 2: Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
+  2. `chase KU` — case-split the sources of KU(pair($1, ~?0)) → Out(senc(pair($1, ~?0), ~?4)) at #4, KU(~?4) at #5
   3. `chase Out` — case-split the sources of Out(senc(pair($1, ~?0), ~?4)) → case 2 of 2: i1Send at #8
   4. `chase Setup_I` — case-split the sources of Setup_I($?5, ~?6, $?7, ~?4) → initA at #12
   5. `chase Psk` — case-split the sources of Psk($?5, $?7, ~?4) → registerPsk at #14
@@ -511,7 +511,7 @@ example : ModuloTheory.Holds registry
 /--
 error: certify: out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
   raise it (`certify 6`) or continue by hand
-  the leaf is not solved: supplies: no step supplies St_I_1(?0, ?5, ?1, ?7, ~?2) at #0
+  the leaf is not solved: supplies: no edge ends at the premise St_I_1(?0, ?5, ?1, ?7, ~?2) (position 0) of the step at #0
 attack extraction: no trace could be built from this leaf: St_I_1(~0, ~5, ~1, ~7, ~2), needed at #0, is not in the state: no step of the leaf supplies it
 path from the goal (3 steps):
   1. decompose (((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) ∧ (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0))))

@@ -41,6 +41,8 @@ total: 8 leaves; 8 in Lean's context, 6 closed, 2 by the fallback; 0 by a reflec
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 22 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×1, atomDistinctClash ×1), 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solvePremise 5, producer 4, decomposeFormula 2, freshUnique 1, nodeEq 1, solveAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states

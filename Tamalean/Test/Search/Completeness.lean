@@ -553,12 +553,6 @@ info: 'Tamalean.Core.Refutation.Search.kd_mem_coerce_premises' depends on axioms
 #print axioms kd_mem_coerce_premises
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SentSlot.mono' depends on axioms: [propext]
--/
-#guard_msgs in
-#print axioms SentSlot.mono
-
-/--
 info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -1356,6 +1350,8 @@ move is the instance of `⊥`, which has no case. -/
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 1 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: instantiate 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **`certify` proves `All a #i. A(a) @ #i ==> T`**: it enters the goal with the negation's

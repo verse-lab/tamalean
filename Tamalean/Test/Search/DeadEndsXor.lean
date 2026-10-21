@@ -41,7 +41,7 @@ first, which runs out of fuel. -/
 /--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#58, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: supplies: no step supplies Reader(~?17) at #54
+  the leaf is not solved: supplies: no edge ends at the premise Reader(~?17) (position 0) of the step at #54
 attack extraction: no trace could be built from this leaf: Reader(~17), needed at #54, is not in the state: no step of the leaf supplies it (and none of the other 32 open leaves gives one)
 path from the goal (38 steps):
   1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, ?3))))) → acceptreader at #0

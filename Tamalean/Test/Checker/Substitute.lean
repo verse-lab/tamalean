@@ -410,6 +410,8 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 44 nodes, 14 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solvePremise 11, producer 10, decomposeFormula 2, freshUnique 2, nodeEq 2, solveAction 2, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
@@ -419,6 +421,8 @@ set_option tamalean.certifyStats true in
 set_option tamalean.certifySubstitution false in
 /--
 info: certify: plan of 47 nodes, 14 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solvePremise 11, producer 10, rewriteFact 3, decomposeFormula 2, freshUnique 2, nodeEq 2, solveAction 2, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by

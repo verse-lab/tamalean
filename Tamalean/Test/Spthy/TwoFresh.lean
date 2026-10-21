@@ -44,6 +44,8 @@ info: 'Tamalean.Test.Spthy.TwoFresh.secret' depends on axioms: [propext, Classic
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 8 nodes, 1 leaf (0 closed in Lean's context, 1 by a reflected closer: freshTwiceClash ×1), 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: producer 2, solveAction 2, freshUnique 1, nodeEq 1, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example : Lemmas.secret := by

@@ -49,10 +49,11 @@ private def written (n : Checker.Node S) (s : TimeMetaId) : Ctx S :=
 private def lone : Ctx S := written use ⟨0⟩
 
 /-- A `Start` step at `#1` that feeds the `Use` step at `#0`, both as nodes, by an edge from its
-conclusion to the premise. -/
+conclusion to the premise; the `Start` step's `Fr` premise exploited, as a reduction adds the
+node (`withExploit`): the `fr` step at `#2` that generated the name, with its edge. -/
 private def fed : Ctx S :=
-  [Constraint.eqTerm (mv 0) (mv 2), .edge ⟨1⟩ 0 ⟨0⟩ 0] ++ written start ⟨1⟩ ++
-    written use ⟨0⟩
+  [Constraint.eqTerm (mv 0) (mv 2), .edge ⟨1⟩ 0 ⟨0⟩ 0] ++
+    withExploit registry (written start ⟨1⟩) 2 ++ written use ⟨0⟩
 
 /-! ## The expansion -/
 
@@ -70,8 +71,9 @@ private def fed : Ctx S :=
 #guard openPremises registry lone == [(st 0, ⟨0⟩)]
 #guard (producerMoves registry [] {} lone {}).map reductionTag == ["solvePremise"]
 #guard (producerMoves registry [] {} (use.record ⟨0⟩) {}).map reductionTag == ["producer"]
--- the edge solves it: the open premise left is the `Fr` of `Start`
-#guard openPremises registry fed == [(.Fr (mv 1), ⟨1⟩)]
+-- the edges solve them: the one into the premise of `Use`, and the one into the `Fr` of `Start`
+-- from its `fr` step, which comes with the node
+#guard (openPremises registry fed).isEmpty
 /-- The facts the chases at `ctx` chase. -/
 private def chased (ctx : Ctx S) : List (GFactPattern S) :=
   (producerMoves registry [] {} ctx {}).filterMap fun r => match r with
@@ -96,7 +98,7 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
 
 -- the lone `Use` consumes a fact no step supplies
 #guard match SolvedForm.firstFailure registry {} [] lone {} with
-  | some (.goal (.premise (.unsupplied F s))) => F == st 0 && s == ⟨0⟩
+  | some (.goal (.premise (.unsupplied F s _))) => F == st 0 && s == ⟨0⟩
   | _ => false
 -- a `Start` feeds it: solved, with the nodes' instances
 #guard SolvedForm.solvedB registry {} [] fed {}
@@ -118,6 +120,9 @@ private def chased (ctx : Ctx S) : List (GFactPattern S) :=
 
 /--
 info: ── constraint graph (happens-before order) ──
+■ #2  fr
+    actions:  FreshBuiltin(?1)
+    ⤷ before #1  [Fr(?1)]
 ■ #1  Start
     consumes: Fr(?1)
     actions:  Started(?1)
