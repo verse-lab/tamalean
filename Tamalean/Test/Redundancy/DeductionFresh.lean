@@ -34,6 +34,9 @@ the kernel:
 * **a model that keeps the criteria without fresh names**: its rule takes a variable from below
   `exp` alone (`[In(x^e)] --> [Out(x)]`), which Tamarin's well-formedness check reports too: an
   instance of it sends a term with a stuck destructor that no construction builds;
+* **a model that has them although its rule has a variable below `exp` alone**: the rule repeats
+  the premise subterm whole (`[!Pk(A, 'g'^e)] --> [Out('g'^e)]`), as Tamarin's abstraction
+  accepts;
 * the proofs' axioms.
 -/
 
@@ -279,6 +282,34 @@ example : FreshNames.constructOkB registry = false := by decide +kernel
 
 end Base
 
+/-! ## A rule that repeats a premise subterm below `exp` whole -/
+
+tamarin_theory DhRepeat
+builtins: diffie-hellman
+rule Gen: [Fr(~e)] --> [!Pk($A, 'g'^~e)]
+rule Leak: [!Pk(A, 'g'^e)] --> [Out('g'^e)]
+end
+
+namespace Repeat
+
+open DhRepeat
+
+/-- **It has fresh names**: `Leak` has `e` below `exp` alone, but only in `'g'^e`, which its
+conclusion repeats whole and whose value is the premise's term.  Tamarin's abstraction replaces
+both occurrences by one variable and accepts the rule too. -/
+example : registry.theory.argwiseAt .exp = false := by decide +kernel
+example : FreshNames.constructOkB registry = true := by decide +kernel
+
+example : registryDeductionFresh = registryNormalDeduction.freshOrder registryFreshConstruction :=
+  rfl
+
+example : ReductionEvidence.kdBeforeKu
+      (R := HasRedundancyCriteria.criteria (registry := registry)) = true ∧
+    ReductionEvidence.freshNames (R := HasRedundancyCriteria.criteria (registry := registry))
+      = true := by decide
+
+end Repeat
+
 /-! ## The repository's models -/
 
 /-- `dh_exponent.spthy` and the signed Diffie–Hellman example have fresh names, on both of the
@@ -328,7 +359,8 @@ run_meta do
       ``Tamalean.Theories.DHGroup.constructionLaws_withGround,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.orderClosure,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.freshOrder,
-      ``DhFresh.registryDeductionFresh, ``Tamalean.Examples.DH.DH.registryDeductionFresh,
+      ``DhFresh.registryDeductionFresh, ``DhRepeat.registryDeductionFresh,
+      ``Tamalean.Examples.DH.DH.registryDeductionFresh,
       ``Tamalean.Examples.DH.DH.baseRegistryDeductionFresh,
       ``Tamalean.Test.Spthy.DHExponent.registryDeductionFresh,
       ``Fresh.eliminate_dexp, ``Fresh.recvConst_unrealized, ``Publish.ku_h_c] do
