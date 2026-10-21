@@ -1571,7 +1571,8 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
       cases e with
       | mEq s t =>
           simp only [NNFFormula.namesOnly, NNFFormula.constructorOnly, FormulaAtom.toTrace,
-            TraceFormula.namesOnly, TraceFormula.constructorOnly, Bool.and_eq_true] at hn hc
+            NNFFormula.allConcrete, TraceFormula.allConcrete, TraceFormula.constructorOnly,
+            Bool.and_eq_true] at hn hc
           simp only [eqSides, List.mem_cons, List.not_mem_nil, or_false] at hq
           rcases hq with rfl | rfl
           · exact ⟨hn.1, hpw _ (by simp [formulaArgs]), hc.1⟩

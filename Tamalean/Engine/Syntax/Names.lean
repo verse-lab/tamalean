@@ -2,6 +2,15 @@ import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Syntax.Rule
 
 /-!
+# Concrete terms that pass a test
+
+A pattern holds ground terms as concrete terms (`.concrete t`).  This module has the test that
+every concrete term of a syntactic object passes a test on ground terms (`test`): of terms
+patterns, facts, actions, side conditions and formulas (`GTermPattern.allConcrete`,
+`GFactPattern.allConcrete`, …), each a structural recursion, so that the kernel decides it.  No
+proof about it looks inside a concrete term, so that what keeps it holds for every test
+(`Search.Reached.allConcrete`); two tests are in use, below.
+
 # Public names without a prime
 
 A public name has a prime when its string contains `'`.  No quoted name of Tamarin has one: its
@@ -10,9 +19,9 @@ The construction of a trace from a solved leaf names the public variables the le
 `A'`, `B'`, … (`SolvedForm.publicName`), so that these names are none of a leaf and a model whose
 names have no prime.
 
-This module has the test on a name (`unprimedName`), and on every syntactic object that holds
-names: terms, patterns, facts, actions, side conditions and formulas (`GTerm.unprimed`,
-`GTermPattern.unprimed`, …), each a structural recursion, so that the kernel decides it.
+This module has the test on a name (`unprimedName`) and on a term (`GTerm.unprimed`), and, as
+the instance of `allConcrete` for the latter, on every syntactic object that holds names
+(`GTermPattern.unprimed`, `GFactPattern.unprimed`, …).
 
 # Concrete terms that are names
 
@@ -21,19 +30,11 @@ concrete term, `.concrete (h('a'))`.  The frontend writes only names as concrete
 written by hand in Lean can write a compound one.  The checker compares a concrete term as a
 whole: it neither splits `.concrete (h('a')) = h(?x)` nor closes it, and two facts that write one
 value as `.concrete (h('a'))` and as `h(.concrete 'a')` are two patterns.  This module also has
-the test that every concrete term of a syntactic object is a name (`GTerm.isName`,
-`GTermPattern.namesOnly`, …), each a structural recursion, so that the kernel decides it.
-
-# Concrete terms that pass a test
-
-Both tests are about concrete terms only: this module also has the test that every concrete term
-of a syntactic object passes a test on ground terms (`GTermPattern.allConcrete`,
-`GFactPattern.allConcrete`, …), each a structural recursion, so that the kernel decides it.
+the test that a term is a name (`GTerm.isName`), and, as the instance of `allConcrete` for it,
+that every concrete term of a syntactic object is a name (`GTermPattern.namesOnly`, …).
 -/
 
 namespace Tamalean.Core
-
-section AllConcrete
 
 /-! ## Concrete terms that pass a test -/
 
@@ -147,7 +148,7 @@ def NNFFormula.allConcrete (test : Sig.GTerm → Bool) : NNFFormula Sig → Bool
   | .and a b | .or a b => a.allConcrete test && b.allConcrete test
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.allConcrete test
 
-end AllConcrete
+/-! ## Public names without a prime -/
 
 /-- **The name has no prime** (`'`), as no quoted name of Tamarin has.  Every name the
 construction gives an open public variable has one (`SolvedForm.publicName`). -/
@@ -191,25 +192,16 @@ namespace GTermPattern
 
 variable {TSig : GTermSignature}
 
-mutual
-/-- **No public name of the pattern has a prime** (`unprimedName`), in its concrete terms, by
-structural recursion, so that the kernel decides it. -/
-def unprimed : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.unprimed
-  | .func _ args => unprimedList args
+/-- **No public name of the pattern has a prime**: every concrete term of it passes
+`GTerm.unprimed`. -/
+def unprimed : GTermPattern TSig → Bool := allConcrete GTerm.unprimed
 
 /-- `unprimed` of every pattern of the list. -/
-def unprimedList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => unprimed p && unprimedList ps
-end
+def unprimedList : List (GTermPattern TSig) → Bool := allConcreteList GTerm.unprimed
 
 @[simp] theorem unprimedList_eq (ps : List (GTermPattern TSig)) :
-    unprimedList ps = ps.all unprimed := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [unprimedList, ih]
+    unprimedList ps = ps.all unprimed :=
+  allConcreteList_eq ps
 
 @[simp] theorem unprimed_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).unprimed = true := rfl
@@ -217,8 +209,8 @@ end
 @[simp] theorem unprimed_concrete (t : GTerm TSig) : (concrete t).unprimed = t.unprimed := rfl
 
 @[simp] theorem unprimed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).unprimed = args.all unprimed := by
-  rw [show (func f args).unprimed = unprimedList args from rfl, unprimedList_eq]
+    (func f args).unprimed = args.all unprimed :=
+  allConcrete_func f args
 
 end GTermPattern
 
@@ -268,22 +260,11 @@ def unprimed : GTermCondition TSig → Bool
 
 end GTermCondition
 
-variable {Sig : GProtocolSignature}
+/-- No public name of a term pattern of the formula has a prime. -/
+def TraceFormula.unprimed : TraceFormula Sig → Bool := allConcrete GTerm.unprimed
 
 /-- No public name of a term pattern of the formula has a prime. -/
-def TraceFormula.unprimed : TraceFormula Sig → Bool
-  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
-  | .action A _ => A.unprimed
-  | .mEq a b => a.unprimed && b.unprimed
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.unprimed
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.unprimed && ψ.unprimed
-
-/-- No public name of a term pattern of the formula has a prime. -/
-def NNFFormula.unprimed : NNFFormula Sig → Bool
-  | .tt | .ff => true
-  | .atom _ a => a.toTrace.unprimed
-  | .and a b | .or a b => a.unprimed && b.unprimed
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.unprimed
+def NNFFormula.unprimed : NNFFormula Sig → Bool := allConcrete GTerm.unprimed
 
 /-! ## Concrete terms that are names -/
 
@@ -296,26 +277,16 @@ namespace GTermPattern
 
 variable {TSig : GTermSignature}
 
-mutual
 /-- **Every concrete term of the pattern is a name** (`GTerm.isName`): the pattern writes no
-compound ground term as one concrete term, by structural recursion, so that the kernel decides
-it. -/
-def namesOnly : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.isName
-  | .func _ args => namesOnlyList args
+compound ground term as one concrete term. -/
+def namesOnly : GTermPattern TSig → Bool := allConcrete GTerm.isName
 
 /-- `namesOnly` of every pattern of the list. -/
-def namesOnlyList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => namesOnly p && namesOnlyList ps
-end
+def namesOnlyList : List (GTermPattern TSig) → Bool := allConcreteList GTerm.isName
 
 @[simp] theorem namesOnlyList_eq (ps : List (GTermPattern TSig)) :
-    namesOnlyList ps = ps.all namesOnly := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [namesOnlyList, ih]
+    namesOnlyList ps = ps.all namesOnly :=
+  allConcreteList_eq ps
 
 @[simp] theorem namesOnly_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).namesOnly = true := rfl
@@ -323,8 +294,8 @@ end
 @[simp] theorem namesOnly_concrete (t : GTerm TSig) : (concrete t).namesOnly = t.isName := rfl
 
 @[simp] theorem namesOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).namesOnly = args.all namesOnly := by
-  rw [show (func f args).namesOnly = namesOnlyList args from rfl, namesOnlyList_eq]
+    (func f args).namesOnly = args.all namesOnly :=
+  allConcrete_func f args
 
 end GTermPattern
 
@@ -375,18 +346,9 @@ def namesOnly : GTermCondition TSig → Bool
 end GTermCondition
 
 /-- **Every concrete term of a term pattern of the formula is a name.** -/
-def TraceFormula.namesOnly : TraceFormula Sig → Bool
-  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
-  | .action A _ => A.namesOnly
-  | .mEq a b => a.namesOnly && b.namesOnly
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.namesOnly
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.namesOnly && ψ.namesOnly
+def TraceFormula.namesOnly : TraceFormula Sig → Bool := allConcrete GTerm.isName
 
 /-- **Every concrete term of a term pattern of the formula is a name.** -/
-def NNFFormula.namesOnly : NNFFormula Sig → Bool
-  | .tt | .ff => true
-  | .atom _ a => a.toTrace.namesOnly
-  | .and a b | .or a b => a.namesOnly && b.namesOnly
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.namesOnly
+def NNFFormula.namesOnly : NNFFormula Sig → Bool := allConcrete GTerm.isName
 
 end Tamalean.Core
