@@ -1246,12 +1246,12 @@ carrier's construction laws (`deductionFreshLaws`).  It returns the model's crit
 merges, the commutative criterion, deconstruction before construction with fresh names), the
 checker's evidence for them and its certificate, as terms; without fresh names' check, the
 criteria without fresh names (`Builtin.deductionOrderCriteria`), and with `tamalean.criteriaInfo`
-the frontend logs the rules that take a variable from no premise position below argument-wise
-symbols; without deconstruction before construction, the criteria with normal deduction alone
-(`Builtin.deductionCriteria`).  Otherwise the model
-keeps the criteria without normal deduction, and with `tamalean.criteriaInfo` the frontend logs
-why: the rules that fail the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated
-by the compiled code, or the other requirement that fails. -/
+the frontend logs the rules with a variable of a conclusion in no subterm that a premise has
+below argument-wise symbols; without deconstruction before construction, the criteria with
+normal deduction alone (`Builtin.deductionCriteria`).  Otherwise the model keeps the criteria
+without normal deduction, and with `tamalean.criteriaInfo` the frontend logs why: the rules that
+fail the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated by the compiled code,
+or the other requirement that fails. -/
 def emitNormalDeduction (registry : String) (theory : Option String) (ground : Bool := false)
     (head merges normalName commName : String) :
     CommandElabM (Option (String × String × String)) := do
@@ -1293,8 +1293,8 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
           catch _ => pure []
         let quoted := ", ".intercalate (rules.map fun r => s!"`{r}`")
         let why := if rules.isEmpty then "the frontend could not prove its requirements"
-          else s!"these of its rules take a variable of a conclusion from no premise position \
-            below argument-wise symbols, nor from a side condition: {quoted}"
+          else s!"these of its rules have a variable of a conclusion in no subterm that a premise \
+            has below argument-wise symbols, nor from a side condition: {quoted}"
         logInfo m!"tamarin_theory: no fresh names for `{registry}`, since {why}. Its \
           redundancy criteria are those without them."
       return some (s!"Tamalean.Core.Builtin.deductionOrderCriteria {args} {orderName}",

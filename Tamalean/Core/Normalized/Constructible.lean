@@ -18,6 +18,9 @@ a structural normalizer (`GTheory.ConstructorStructural`), which every ground eq
   gated symbols only.  Normalizing an instance of the pattern keeps the value of each of them as a
   subterm (`GTermPattern.argwiseMetas_subterm`).  So a check on a rule's patterns says where
   normalization erases no name.
+* **The subterms a pattern keeps** (`GTermPattern.argwiseSubterms`): the pattern, and those below
+  gated symbols only.  Normalizing an instance keeps the normal form of each as a subterm
+  (`GTermPattern.argwiseSubterms_subterm`).
 * **The construction laws** (`GTheory.ConstructionLaws`): normalizing a destructor-free,
   well-formed term gives a destructor-free, well-formed term, and one without a fresh name when
   the term has none.  A structural normalizer has them (`GTheory.ConstructionLaws.of_structural`).
@@ -26,16 +29,19 @@ a structural normalizer (`GTheory.ConstructorStructural`), which every ground eq
   right-hand side, which is a public constant or a nullary constructor.
 * **Reachable terms are constructible** (`reachable_constructible`): every term of every
   reachable state is destructor-free and well-formed.  It holds for a carrier with the
-  construction laws and a constructor-only registry whose rules take every metavariable of a
-  conclusion from a position of a premise that the premise keeps, or from a side condition
-  (`GProtocolRule.argwiseGrounded`).
+  construction laws and a constructor-only registry whose rules have every metavariable of a
+  conclusion in a subterm of the conclusion that a premise keeps, or from a side condition
+  (`GProtocolRule.argwiseGrounded`).  A conclusion that repeats a kept premise subterm whole
+  takes its value from the premise's term, which is reachable, so constructible.
 
 That last check is Tamarin's own well-formedness condition on reducible function symbols in a
 rule's premises (`multRestrictedReport'` in `Theory/Tools/Wellformedness.hs`).  Tamarin replaces
-every premise subterm with a reducible head by a fresh variable, and asks that the variables of
-the conclusions stay bound.  The check is needed: with `[In(verify(x, y, z))] --> [Out(y)]`, the
-attacker sends `true`, the rule takes `y` to be the stuck destructor application `fst('c')`, and no
-construction rule builds `fst('c')` (`Test/Redundancy/GroundCriteria.lean`).
+every premise subterm with a reducible head by a fresh variable, and that subterm by the same
+variable wherever a conclusion repeats it whole, and asks that the variables of the conclusions
+stay bound: it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`.  The check is needed: with
+`[In(verify(x, y, z))] --> [Out(y)]`, the attacker sends `true`, the rule takes `y` to be the
+stuck destructor application `fst('c')`, and no construction rule builds `fst('c')`
+(`Test/Redundancy/GroundCriteria.lean`).
 -/
 
 namespace Tamalean.Core
@@ -180,6 +186,105 @@ theorem argwiseMetas_eq_metas {argwise : TSig.FunSym → Bool}
             rw [ih q (hsub q (List.mem_cons_self ..)) (hco.2 q (hsub q (List.mem_cons_self ..))),
               ihq fun x hx => hsub x (List.mem_cons_of_mem _ hx)]
       exact key args fun _ h => h
+
+end GTermPattern
+
+/-! ## The subterms a pattern keeps -/
+
+namespace GTermPattern
+
+mutual
+
+/-- **The subterms of the pattern below gated symbols only**: the pattern itself, and those of the
+arguments of an application of a gated symbol.  Tamarin's abstraction of a premise
+(`abstractTerm` in `multRestrictedReport'`) keeps them: it descends through the symbols it knows
+to be irreducible, and replaces each subterm with another head by a variable. -/
+def argwiseSubterms (argwise : TSig.FunSym → Bool) :
+    GTermPattern TSig → List (GTermPattern TSig)
+  | .metaVar m => [.metaVar m]
+  | .fresh n => [.fresh n]
+  | .const c => [.const c]
+  | .func f args => .func f args :: if argwise f then argwiseSubtermsList argwise args else []
+
+/-- `argwiseSubterms` of each pattern of the list, one after the other. -/
+def argwiseSubtermsList (argwise : TSig.FunSym → Bool) :
+    List (GTermPattern TSig) → List (GTermPattern TSig)
+  | [] => []
+  | p :: ps => argwiseSubterms argwise p ++ argwiseSubtermsList argwise ps
+
+end
+
+@[simp] theorem argwiseSubtermsList_eq (argwise : TSig.FunSym → Bool)
+    (ps : List (GTermPattern TSig)) :
+    argwiseSubtermsList argwise ps = ps.flatMap (argwiseSubterms argwise) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [argwiseSubtermsList, ih]
+
+theorem argwiseSubterms_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
+    (args : List (GTermPattern TSig)) :
+    (GTermPattern.func f args).argwiseSubterms argwise =
+      .func f args :: if argwise f then args.flatMap (argwiseSubterms argwise) else [] := by
+  rw [show (GTermPattern.func f args).argwiseSubterms argwise =
+      .func f args :: if argwise f then argwiseSubtermsList argwise args else [] from rfl,
+    argwiseSubtermsList_eq]
+
+/-- **Normalizing an instance keeps the normal form of a subterm below gated symbols**: it is a
+subterm of the instance's normal form. -/
+theorem argwiseSubterms_subterm (T : GTheory Sig) (tv : Sig.TermValuation)
+    {q : Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, q ∈ p.argwiseSubterms T.argwiseAt →
+      (T.normTerm (q.eval tv)).IsSubterm (T.normTerm (p.eval tv)) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ | fresh _ | const _ =>
+      intro hq
+      simp only [argwiseSubterms, List.mem_singleton] at hq
+      subst hq
+      exact .refl _
+  | func f args ih =>
+      intro hq
+      rw [argwiseSubterms_func, List.mem_cons] at hq
+      rcases hq with rfl | hq
+      · exact .refl _
+      split at hq
+      · rename_i hf
+        obtain ⟨a, ha, hqa⟩ := List.mem_flatMap.mp hq
+        rw [GTermPattern.eval_func, T.argwiseAt_sound hf, List.map_map]
+        exact (ih a ha hqa).trans (.func (List.mem_map.mpr ⟨a, ha, rfl⟩) (.refl _))
+      · simp at hq
+
+mutual
+
+/-- **Every metavariable of the pattern lies in a subterm that `keep` admits**: the pattern is
+admitted, or it is an atom, or an application whose arguments are covered.  Tamarin's
+replacement in a conclusion (`replaceAbstracted` in `multRestrictedReport'`): it replaces a
+subterm equal to an abstracted premise subterm by that subterm's variable, and descends through
+every other application. -/
+def coveredBy (keep : GTermPattern TSig → Bool) : GTermPattern TSig → Bool
+  | .metaVar m => keep (.metaVar m)
+  | .fresh _ | .const _ => true
+  | .func f args => keep (.func f args) || coveredByList keep args
+
+/-- `coveredBy` of every pattern of the list. -/
+def coveredByList (keep : GTermPattern TSig → Bool) : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => coveredBy keep p && coveredByList keep ps
+
+end
+
+@[simp] theorem coveredByList_eq (keep : GTermPattern TSig → Bool)
+    (ps : List (GTermPattern TSig)) : coveredByList keep ps = ps.all (coveredBy keep) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [coveredByList, ih]
+
+theorem coveredBy_func (keep : GTermPattern TSig → Bool) (f : TSig.FunSym)
+    (args : List (GTermPattern TSig)) :
+    (GTermPattern.func f args).coveredBy keep =
+      (keep (.func f args) || args.all (coveredBy keep)) := by
+  rw [show (GTermPattern.func f args).coveredBy keep =
+      (keep (.func f args) || coveredByList keep args) from rfl, coveredByList_eq]
 
 end GTermPattern
 
@@ -329,34 +434,44 @@ end Ground
 
 namespace GProtocolRule
 
-/-- The metavariables the rule's premises keep, below gated symbols only. -/
-def argwisePremiseMetas (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : List TermMetaId :=
-  r.premises.flatMap fun P => P.termArgs.flatMap (GTermPattern.argwiseMetas argwise)
+/-- The subterms the rule's premises keep, below gated symbols only: what Tamarin's abstraction
+of the premises leaves. -/
+def argwisePremiseSubterms (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) :
+    List Sig.GTermPattern :=
+  r.premises.flatMap fun P => P.termArgs.flatMap (GTermPattern.argwiseSubterms argwise)
 
-/-- **Every metavariable of a conclusion comes from a position of a premise that the premise
-keeps, or from a side condition**: a premise position below gated symbols only, or a `~`/`$` side
-condition.  Tamarin's well-formedness check on reducible function symbols in premises, for the
-symbols outside the gate. -/
+/-- A subterm the rule's premises keep, or a metavariable of a `~`/`$` side condition. -/
+def argwiseKept (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) (q : Sig.GTermPattern) :
+    Bool :=
+  decide (q ∈ r.argwisePremiseSubterms argwise) || decide (q ∈ r.pinnedMetas.map .metaVar)
+
+/-- **Every metavariable of a conclusion lies in a subterm of the conclusion that a premise keeps,
+or comes from a side condition**: a subterm equal to one a premise has below gated symbols only,
+or a `~`/`$` side condition.  Tamarin's well-formedness check on reducible function symbols in
+premises, for the symbols outside the gate: it replaces every premise subterm with a reducible
+head by a variable, and that subterm by the same variable wherever a conclusion repeats it whole
+(`[!Pk(A, 'g'^e)] --> [Out('g'^e)]`). -/
 def argwiseGrounded (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Bool :=
-  (r.conclusions.flatMap GFactPattern.metas).all fun m =>
-    decide (m ∈ r.argwisePremiseMetas argwise ∨ m ∈ r.pinnedMetas)
+  r.conclusions.all fun C => C.termArgs.all (GTermPattern.coveredBy (r.argwiseKept argwise))
 
-theorem argwiseGrounded_apply {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig}
-    (h : r.argwiseGrounded argwise = true) {C : GFactPattern Sig} (hC : C ∈ r.conclusions)
-    {m : TermMetaId} (hm : m ∈ C.metas) :
-    (∃ P ∈ r.premises, ∃ p ∈ P.termArgs, m ∈ p.argwiseMetas argwise) ∨ m ∈ r.pinnedMetas := by
-  have := of_decide_eq_true (List.all_eq_true.mp h m (List.mem_flatMap.mpr ⟨C, hC, hm⟩))
-  rcases this with h1 | h1
+theorem argwiseKept_cases {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig}
+    {q : Sig.GTermPattern} (h : r.argwiseKept argwise q = true) :
+    (∃ P ∈ r.premises, ∃ p ∈ P.termArgs, q ∈ p.argwiseSubterms argwise) ∨
+      ∃ m, q = .metaVar m ∧ m ∈ r.pinnedMetas := by
+  rw [argwiseKept, Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq] at h
+  rcases h with h | h
   · left
-    obtain ⟨P, hP, hmP⟩ := List.mem_flatMap.mp h1
-    obtain ⟨p, hp, hmp⟩ := List.mem_flatMap.mp hmP
-    exact ⟨P, hP, p, hp, hmp⟩
-  · exact .inr h1
+    obtain ⟨P, hP, hqP⟩ := List.mem_flatMap.mp h
+    obtain ⟨p, hp, hqp⟩ := List.mem_flatMap.mp hqP
+    exact ⟨P, hP, p, hp, hqp⟩
+  · right
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp h
+    exact ⟨m, rfl, hm⟩
 
 end GProtocolRule
 
-/-- **Every rule of the registry takes the metavariables of its conclusions from positions its
-premises keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate). -/
+/-- **Every rule of the registry has the metavariables of its conclusions in subterms its premises
+keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate). -/
 def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.argwiseGrounded registry.theory.argwiseAt
 
@@ -367,6 +482,47 @@ theorem GTerm.Constructible.of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t)
     (h : t.Constructible) : u.Constructible :=
   ⟨GTerm.DestructorFree.of_subterm hsub h.1, GTerm.wellFormed_of_subterm hsub h.2⟩
 
+/-- **A destructor-free, well-formed pattern covered by subterms with constructible normal forms
+has a constructible normal form**, under a carrier with the construction laws.  Normalizing an
+application normalizes its arguments first (`GTheory.normFunc_congr`), and the laws keep the
+normal form of a constructor applied to constructible terms constructible. -/
+theorem GTermPattern.coveredBy_constructible {T : GTheory Sig} (hlaws : T.ConstructionLaws)
+    (tv : Sig.TermValuation) {keep : Sig.GTermPattern → Bool}
+    (hkeep : ∀ q, keep q = true → (T.normTerm (q.eval tv)).Constructible) :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true → p.wellFormed = true →
+      p.coveredBy keep = true → (T.normTerm (p.eval tv)).Constructible := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => intro _ _ hc; exact hkeep _ hc
+  | fresh n => intro _ _ _; exact hlaws.constructible (.fresh n) rfl rfl
+  | const c => intro _ _ _; exact hlaws.constructible (.const c) rfl rfl
+  | func f args ih =>
+      intro hco hwf hc
+      rw [GTermPattern.coveredBy_func, Bool.or_eq_true, List.all_eq_true] at hc
+      rcases hc with hc | hc
+      · exact hkeep _ hc
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
+      rw [GTermPattern.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
+      have hargs : ∀ a ∈ args, (T.normTerm (a.eval tv)).Constructible :=
+        fun a ha => ih a ha (hco.2 a ha) (hwf.2 a ha) (hc a ha)
+      -- the instance normalizes as the application to its arguments' normal forms
+      have hcongr : T.normTerm ((GTermPattern.func f args).eval tv) =
+          T.normTerm (.func f (args.map fun a => T.normTerm (a.eval tv))) := by
+        rw [GTermPattern.eval_func]
+        refine T.normFunc_congr f _ _ ?_
+        simp only [List.map_map]
+        exact List.map_congr_left fun a _ => (T.normTerm_idempotent _).symm
+      rw [hcongr]
+      refine hlaws.constructible _ ?_ ?_
+      · rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true]
+        refine ⟨hco.1, fun b hb => ?_⟩
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+        exact (hargs a ha).1
+      · rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, List.length_map, hwf.1]
+        refine ⟨beq_self_eq_true _, fun b hb => ?_⟩
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+        exact (hargs a ha).2
+
 /-- Every term of every fact of the state is constructible. -/
 def GState.Constructible (s : GState Sig) : Prop := ∀ f ∈ s, ∀ t ∈ f.terms, t.Constructible
 
@@ -376,9 +532,10 @@ variable {registry : GRuleRegistry Sig} (hlaws : registry.theory.ConstructionLaw
   (hco : registry.ConstructorOnly) (horig : registry.argwiseGroundedB = true)
 include hlaws hco horig
 
-/-- **A step concludes constructible facts from constructible premises.**  A metavariable of a
-conclusion is valued, once normalized, by a subterm of a premise's term or an atom, and the laws
-keep the instance's normal form constructible. -/
+/-- **A step concludes constructible facts from constructible premises.**  A subterm of a
+conclusion that a premise keeps normalizes to a subterm of the premise's term, a metavariable of a
+side condition is valued by an atom, and the laws keep the instance's normal form constructible
+(`GTermPattern.coveredBy_constructible`). -/
 theorem GTransition.conclusion_constructible {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') (hs : s.Constructible) :
     ∀ f ∈ st.conclusion, ∀ t ∈ f.terms, t.Constructible := by
@@ -399,27 +556,22 @@ theorem GTransition.conclusion_constructible {s s' : GState Sig} {st : GStep Sig
     rw [GFactPattern.constructorOnly_eq_termArgs, List.all_eq_true] at this
     exact this q hq
   have hqwf : q.wellFormed = true := C.wellFormed_eq_termArgs (hwfr.1.2 C hC) q hq
-  -- the normalized value of each metavariable of `q` is constructible
-  have hval : ∀ m ∈ q.metas, (st.theory.normTerm (st.valuation m)).Constructible := by
-    intro m hm
-    have hmC : m ∈ C.metas := by
-      rw [GFactPattern.metas_eq_termArgs]
-      exact List.mem_flatMap.mpr ⟨q, hq, hm⟩
-    rcases GProtocolRule.argwiseGrounded_apply hor hC hmC with ⟨P, hP, p, hp, hmp⟩ | hpin
-    · have hprem : P.evalT st.theory st.valuation ∈ st.premise := GStep.mem_premise.mpr ⟨P, hP, rfl⟩
-      have hterm : st.theory.normTerm (p.eval st.valuation) ∈ (P.evalT st.theory st.valuation).terms := by
-        rw [GFactPattern.terms_evalT]
-        exact List.mem_map.mpr ⟨p, hp, rfl⟩
-      have hsub := GTermPattern.argwiseMetas_subterm st.theory st.valuation p (hT ▸ hmp)
-      exact (hs _ (h.premise_mem hprem) _ hterm).of_subterm hsub
-    · rcases GProtocolRule.mem_pinnedMetas hpin with hc | hc
-      · exact ⟨GTerm.DestructorFree.of_isFresh (h.side _ hc), GTerm.wellFormed_of_isFresh (h.side _ hc)⟩
-      · exact ⟨GTerm.DestructorFree.of_isConst (h.side _ hc), GTerm.wellFormed_of_isConst (h.side _ hc)⟩
-  rw [GTermPattern.evalT_normalize_valuation, hT]
-  rw [hT] at hval
-  exact hlaws.constructible _
-    (GTermPattern.destructorFree_eval q hqco fun m hm => (hval m hm).1)
-    (GTermPattern.wellFormed_eval q hqwf fun m hm => (hval m hm).2)
+  have hcov := List.all_eq_true.mp (List.all_eq_true.mp hor C hC) q hq
+  have hlaws' : st.theory.ConstructionLaws := hT ▸ hlaws
+  refine GTermPattern.coveredBy_constructible hlaws' st.valuation (fun p hp => ?_) q hqco hqwf hcov
+  -- the normal form of each subterm the rule keeps is constructible
+  rcases GProtocolRule.argwiseKept_cases hp with ⟨P, hP, p', hp', hpp⟩ | ⟨m, rfl, hpin⟩
+  · have hprem : P.evalT st.theory st.valuation ∈ st.premise := GStep.mem_premise.mpr ⟨P, hP, rfl⟩
+    have hterm : st.theory.normTerm (p'.eval st.valuation) ∈
+        (P.evalT st.theory st.valuation).terms := by
+      rw [GFactPattern.terms_evalT]
+      exact List.mem_map.mpr ⟨p', hp', rfl⟩
+    have hsub := GTermPattern.argwiseSubterms_subterm st.theory st.valuation p' (hT ▸ hpp)
+    exact (hs _ (h.premise_mem hprem) _ hterm).of_subterm hsub
+  · show (st.theory.normTerm (st.valuation m)).Constructible
+    rcases GProtocolRule.mem_pinnedMetas hpin with hc | hc
+    · exact ⟨GTerm.DestructorFree.of_isFresh (h.side _ hc), GTerm.wellFormed_of_isFresh (h.side _ hc)⟩
+    · exact ⟨GTerm.DestructorFree.of_isConst (h.side _ hc), GTerm.wellFormed_of_isConst (h.side _ hc)⟩
 
 /-- **The invariant is preserved by every transition.** -/
 theorem GTransition.constructible {s s' : GState Sig} {st : GStep Sig}
@@ -445,8 +597,8 @@ theorem GSteps.constructible {s₀ s : GState Sig} {dt : GDetailedTrace Sig}
   | ext _ hlast ih => exact hlast.constructible hlaws hco horig ih
 
 /-- **Every term of every reachable state is constructible**: destructor-free and well-formed,
-for a carrier with the construction laws and a constructor-only registry whose rules take the
-metavariables of their conclusions from positions their premises keep. -/
+for a carrier with the construction laws and a constructor-only registry whose rules have the
+metavariables of their conclusions in subterms their premises keep. -/
 theorem reachable_constructible {tr : GDetailedTrace Sig} {state : GState Sig}
     (hpre : GSteps registry initialState tr state) :
     ∀ F ∈ state, ∀ t ∈ F.terms, t.Constructible :=
