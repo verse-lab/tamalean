@@ -235,16 +235,17 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 
 /-- **The traces the model's criteria keep**: normal construction, normal deduction right after
 it, no coerced pair, the merges, no step of the deconstruction rule at the second argument of
-`mult`, and deconstruction before construction
-(`Tamalean/Test/Redundancy/DeductionOrder.lean`). -/
+`mult`, and deconstruction before construction with fresh names
+(`Tamalean/Test/Redundancy/DeductionOrder.lean`, `Tamalean/Test/Redundancy/DeductionFresh.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction requirements.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_deductionOrder
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
 /-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering
 of deconstruction before construction). -/
@@ -282,11 +283,11 @@ private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
 private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
 private def g : S.GTermPattern := .const "g"
 
-/-- The model's patterns: normal construction's, normal deduction's four, pairing's and the
-second argument's. -/
+/-- The model's patterns: normal construction's, normal deduction's four, pairing's, the
+second argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
@@ -319,18 +320,22 @@ example : closing (dAt .exp 0 [mv 0, mv 1] ⟨1⟩) = [] ∧ closing (dAt .inv 0
 
 /-! ### `kdUnadmittedPremise` -/
 
-/-- **`d_exp_0` of a term that is no exponentiation**: a pair, a fresh name, a public name, the
-constant `'g'`, the inverse of a constant, `one`; and a metavariable that the context's
-equations define as a pair. -/
+/-- **`d_exp_0` of a term that is no exponentiation**: a pair, a fresh name, and a metavariable
+that the context's equations define as a pair. -/
 example : ∀ ctx ∈ [
     dAt .exp 0 [pairP (mv 0) (mv 1), mv 2] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) :: dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
+    Constraint.eqTerm (mv 5) (pairP (mv 0) (mv 1)) :: dAt .exp 0 [mv 5, mv 2] ⟨1⟩],
+    closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
+
+/-- …and a public name, the constant `'g'`, the inverse of a constant and `one`, whose `KD` in the
+state before the step fresh names forbid too (`kdFresh`). -/
+example : ∀ ctx ∈ [
     .termCondition (.isConst (mv 0)) :: dAt .exp 0 [mv 0, mv 2] ⟨1⟩,
     dAt .exp 0 [g, mv 2] ⟨1⟩,
     dAt .exp 0 [.func .inv [g], mv 2] ⟨1⟩,
-    dAt .exp 0 [.func .one [], mv 2] ⟨1⟩,
-    Constraint.eqTerm (mv 5) (pairP (mv 0) (mv 1)) :: dAt .exp 0 [mv 5, mv 2] ⟨1⟩],
-    closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
+    dAt .exp 0 [.func .one [], mv 2] ⟨1⟩],
+    closing ctx = ["kdUnadmittedPremise", "kdFresh"] := by decide +kernel
 
 /-- **Not what may be an exponentiation**: `'g'^?0`; a metavariable without a sort; a product,
 which is `'g'^~x` at `?0 = 'g'^~x`, `?1 = one`; an inverse, which is one at
@@ -829,16 +834,17 @@ example : DH.registryNormalDeduction =
         by decide +kernel⟩ :=
   ⟨rfl, rfl⟩
 
-/-- Their criteria are those with normal deduction. -/
+/-- Their criteria are those with normal deduction, with deconstruction before construction and
+fresh names on top. -/
 example : (HasRedundancyCriteria.criteria (registry := DHExponent.registry)).patterns.map
       (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 open Tamalean.Examples.DH in
 example : (HasRedundancyCriteria.criteria (registry := DH.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 end Models
 

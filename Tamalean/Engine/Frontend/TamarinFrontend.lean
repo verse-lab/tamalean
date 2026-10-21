@@ -1214,6 +1214,17 @@ def deductionCarrier (theory : Option String) (ground : Bool := false) : Option 
         else "Tamalean.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _")
   | _ => none
 
+/-- The proof of the construction laws (`GTheory.ConstructionLaws`) of the carrier of a model over
+Diffie-Hellman, which fresh names under deconstruction before construction take: the group with
+the model's destructor equations (`DHGroup.constructionLaws_withDestructors`), with its ground
+equations on top for the full registry of a model that has some (`ground`,
+`DHGroup.constructionLaws_withGround`).  The kernel checks the five symbols of the group, the
+destructor equations' heads and the ground equations' right-hand sides. -/
+def deductionFreshLaws (ground : Bool) : String :=
+  if ground then
+    "Tamalean.Theories.DHGroup.constructionLaws_withGround _ (by decide) _ _ (by decide) _ _ _       (by decide)"
+  else "Tamalean.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
+
 /-- **Normal deduction for a model over Diffie-Hellman**, the hook `emitRedundancyCriteria`
 calls once the model has normal construction (`normalName`) and the commutative criterion
 (`commName`).  It emits the requirements `{registry}NormalDeduction`
@@ -1226,11 +1237,18 @@ that a failure is caught here.
 
 When the kernel confirms them, it emits the requirements of deconstruction before construction
 on top (`{registry}DeductionOrder`, `DHGroup.DeductionRequirements.order`), whose one check, that
-the carrier's commutative symbols are the group's, the kernel decides here, and returns the
-model's criteria (`Builtin.deductionOrderCriteria`: normal construction, normal deduction,
-pairing, the merges, the commutative criterion, deconstruction before construction), the
-checker's evidence for them and its certificate, as terms; without that check, the criteria
-without deconstruction before construction (`Builtin.deductionCriteria`).  Otherwise the model
+the carrier's commutative symbols are the group's, the kernel decides here.  With it, it emits
+the requirements of fresh names in the same criterion (`{registry}DeductionFresh`,
+`DHGroup.DeductionRequirements.freshOrder`): fresh names' check of the rules without the part on
+the rules that read `KD` (`FreshNames.constructOkB`, which the kernel decides here), and the
+carrier's construction laws (`deductionFreshLaws`).  It returns the model's criteria
+(`Builtin.deductionOrderFreshCriteria`: normal construction, normal deduction, pairing, the
+merges, the commutative criterion, deconstruction before construction with fresh names), the
+checker's evidence for them and its certificate, as terms; without fresh names' check, the
+criteria without fresh names (`Builtin.deductionOrderCriteria`), and with `tamalean.criteriaInfo`
+the frontend logs the rules that take a variable from no premise position below argument-wise
+symbols; without deconstruction before construction, the criteria with normal deduction alone
+(`Builtin.deductionCriteria`).  Otherwise the model
 keeps the criteria without normal deduction, and with `tamalean.criteriaInfo` the frontend logs
 why: the rules that fail the multiplication restriction (`DHGroup.unrestrictedRules`), evaluated
 by the compiled code, or the other requirement that fails. -/
@@ -1249,6 +1267,36 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
       s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
       s!"  {name}.order {commName} (by decide +kernel) [{head}]")
     if order then
+      -- fresh names in the same criterion, once the carrier's laws elaborate
+      let laws := deductionFreshLaws ground
+      let constructName := s!"{registry}FreshConstruction"
+      let freshName := s!"{registry}DeductionFresh"
+      let fresh ← do
+        if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
+          if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+              s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
+              s!"  ⟨by decide +kernel, {laws}⟩") then
+            tryEmitCmd (s!"def {freshName} : Tamalean.Core.DeductionOrder.FreshRequirements " ++
+              s!"{registry} {orderName}.deduction.deduction :=\n  {name}.freshOrder {constructName}")
+          else pure false
+        else pure false
+      if fresh then
+        let fargs := s!"{orderName} {freshName}"
+        return some (s!"Tamalean.Core.Builtin.deductionOrderFreshCriteria {args} {fargs}",
+          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence {args} {merges} {fargs}",
+          s!"Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound {args} {merges} {fargs}")
+      if tamalean.criteriaInfo.get (← getOptions) then
+        let rules : List String ← do
+          try liftTermElabM do evalStrings (← elabGenerated s!"({registry}.rules.filter \
+            fun lr => !(lr.rule.grounded && \
+              lr.rule.argwiseGrounded {registry}.theory.argwiseAt)).map (·.name)")
+          catch _ => pure []
+        let quoted := ", ".intercalate (rules.map fun r => s!"`{r}`")
+        let why := if rules.isEmpty then "the frontend could not prove its requirements"
+          else s!"these of its rules take a variable of a conclusion from no premise position \
+            below argument-wise symbols, nor from a side condition: {quoted}"
+        logInfo m!"tamarin_theory: no fresh names for `{registry}`, since {why}. Its \
+          redundancy criteria are those without them."
       return some (s!"Tamalean.Core.Builtin.deductionOrderCriteria {args} {orderName}",
         s!"Tamalean.Core.Builtin.deductionOrderEvidence {args} {merges} {orderName}",
         s!"Tamalean.Core.Builtin.deductionOrderEvidence_sound {args} {merges} {orderName}")
