@@ -1322,27 +1322,31 @@ def huntBudget (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
           let inner := if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
             else budget
           let res := huntCases registry refs D want inner fuel'
-            (Memo.step registry refs ctx memo r next) next ctx r cases.length path 0 cases
+            (Memo.step registry refs ctx memo r next)
+            (SolvedForm.caseExplanations registry refs next ctx r) next ctx r cases.length path 0
+            cases
           (res.1, if budget.isNone then none else res.2)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt h _ _ _ _
 
 /-- The search for a trace through the cases of the move `r` at `ctx`, whose supply is `next`
 and which has `n` cases, from the `k`-th, in turn, under the budget of `huntBudget`, as
-`goGreedyCases` explores them.  It stops at the first case in which it finds a trace. -/
+`goGreedyCases` explores them, each with the explanation it adds to the certificate, the head
+of `anns`.  It stops at the first case in which it finds a trace. -/
 def huntCases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (want : Wanted Sig) (budget : Option Nat) (fuel : Nat)
-    (memo : Memo Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat)
-    (path : List (PathStep Sig)) (k : Nat) :
+    (memo : Memo Sig) (anns : List (Option (SolvedForm.Explanation Sig))) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) (path : List (PathStep Sig)) (k : Nat) :
     List (Supply × Ctx Sig) → Hunt Sig × Option Nat
   | [] => (.leaves [], budget)
   | c :: cs =>
-      let res := huntBudget registry refs D want budget (caseFuel budget fuel) c.1 c.2 memo
-        (⟨next, ctx, r, k, n⟩ :: path)
+      let res := huntBudget registry refs D want budget (caseFuel budget fuel) c.1 c.2
+        (memo.withCase anns.head?.join) (⟨next, ctx, r, k, n⟩ :: path)
       match res.1 with
       | .found w => (.found w, res.2)
       | .leaves ls =>
-          let rest := huntCases registry refs D want res.2 fuel memo next ctx r n path (k + 1) cs
+          let rest := huntCases registry refs D want res.2 fuel memo anns.tail next ctx r n path
+            (k + 1) cs
           match rest.1 with
           | .found w => (.found w, rest.2)
           | .leaves ls' => (.leaves (ls ++ ls'), rest.2)

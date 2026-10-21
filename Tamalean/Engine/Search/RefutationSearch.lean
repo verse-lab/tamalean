@@ -405,6 +405,74 @@ def dedupFirstAux [BEq α] (seen : List α) : List (α × β) → List (α × β
 def dedupFirst [BEq α] (l : List (α × β)) : List (α × β) :=
   dedupFirstAux [] l
 
+end Tamalean.Core.Refutation.Search
+
+/-! ## The explanations a path's source cases give
+
+The solved check recovers the certificate of an open leaf from its path (`SolvedForm.certificate`):
+the explanation of each fact a source case solved, as the later steps of the path leave it.  The
+search records the same explanations in its path's bookkeeping, case by case (`Memo.withCase`), so
+that it reads a leaf as the check does. -/
+
+namespace Tamalean.Core.Refutation.SolvedForm
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
+/-- **An explanation**: the fact `fact` in the state at `slot` was solved by the source case
+`case`, whose `i`-th ingredient fact is in the state at the slot `first + i`. -/
+structure Explanation (Sig : GProtocolSignature) where
+  fact : GFactPattern Sig
+  slot : TimeMetaId
+  case : FactSourceCase Sig
+  first : Nat
+
+/-- **The explanation with `?x` replaced by `t`**, as the checker replaces it in what the
+explanation's step recorded (`Constraint.substitute`): the fact, the case's ingredient facts, its
+equations, the defining equation staying, and its recorded steps. -/
+def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanation Sig) :
+    Explanation Sig :=
+  let θ := substAt x t
+  { e with
+    fact := e.fact.subst θ
+    case := { e.case with
+      ingredientFacts := e.case.ingredientFacts.map (·.subst θ)
+      equations := e.case.equations.map fun (a, b) =>
+        if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ)
+      concluded := e.case.concluded.map (·.subst θ)
+      built := e.case.built.map (·.subst θ) } }
+
+/-- **The explanation with every occurrence of `p` replaced by `q`**, as the checker replaces it
+in what the explanation's step recorded (`Constraint.replaceP`): the fact, the case's ingredient
+facts, its equations, and its recorded steps. -/
+def Explanation.replaceP (p q : Sig.GTermPattern) (e : Explanation Sig) : Explanation Sig :=
+  { e with
+    fact := e.fact.replaceP p q
+    case := { e.case with
+      ingredientFacts := e.case.ingredientFacts.map (·.replaceP p q)
+      equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q)
+      concluded := e.case.concluded.map (·.replaceP p q)
+      built := e.case.built.map (·.replaceP p q) } }
+
+/-- **The explanation after the move `r`**: with the definition `r` substitutes substituted in
+it (`Reduction.substitute`), or the term `r` rewrites rewritten in it (`Reduction.normalize`), as
+the checker substitutes or rewrites what the explanation's step recorded; as it is after every
+other move. -/
+def Explanation.afterMove (r : Reduction Sig) (e : Explanation Sig) : Explanation Sig :=
+  match r with
+  | .substitute x t => e.substitute x t
+  | .normalize p q => e.replaceP p q
+  | _ => e
+
+end Tamalean.Core.Refutation.SolvedForm
+
+namespace Tamalean.Core.Refutation.Search
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+variable {Sig : GProtocolSignature}
+
 /-! ## Per-path memos
 
 Three move families produce always-fresh output (new slots / freshened
@@ -471,6 +539,11 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Steps that cost no fuel taken on this path since the last that cost some: one costs none
   only while they are fewer than `freeRunBound` (`Memo.freeStep`, `Memo.step`). -/
   freeRun : Nat := 0
+  /-- The explanations of the facts that the source cases on this path solved, oldest first, each
+  as the later steps of the path leave it (`SolvedForm.Explanation.afterMove`): the certificate
+  that the solved check recovers from the path (`SolvedForm.certificateOf`).  A step's case adds
+  its own (`Memo.withCase`); the last tier reads them (`explainMoves`). -/
+  explanations : List (SolvedForm.Explanation Sig) := []
 
 /-- The times one fact-**skeleton** (metavariables erased) is chased on a path before the
 search defers its further chases.  The corpus never chases a skeleton more than twice per path
@@ -573,7 +646,8 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
 with `?x` replaced by `t` (`Reduction.substitute`).  Every pattern it records is replaced as the
 checker replaces it in the context (`Constraint.substitute`, `substFormula`): a fact this path
 has chased, an occurrence it has chased, a `KU` it has logged, a formula it has opened, an
-instance it has taken (its formula and what its binders are bound to), what instances added.  So
+instance it has taken (its formula and what its binders are bound to), what instances added,
+the explanations its source cases gave.  So
 what the path has explained stays explained under the new spelling, and gets no second chase.
 Tamarin substitutes its goals with the rest of the constraint system, and a goal keeps its status
 (`substGoals`, `Theory/Constraint/Solver/Reduction.hs`). -/
@@ -592,6 +666,7 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     inLogged := memo.inLogged.map term
     derived := memo.derived.map (Constraint.substitute T x t)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.subst θ, s)
+    explanations := memo.explanations.map (·.substitute x t)
     -- an equation split on its variants is replaced as the context's is: the defining equation
     -- stays
     variantSplit := memo.variantSplit.map fun (l, r) =>
@@ -599,7 +674,8 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
 
 /-- **The memo under a rewriting**: what the path's bookkeeping says, said of the context with
 every occurrence of `p` replaced by `q` (`Reduction.normalize`).  Every pattern it records is
-replaced as the checker replaces it in the context (`Constraint.replaceP`), so what the path has
+replaced as the checker replaces it in the context (`Constraint.replaceP`), the explanations its
+source cases gave too, so what the path has
 explained stays explained under the new spelling, as under a substitution
 (`Memo.substitute`). -/
 def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
@@ -616,6 +692,7 @@ def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
     inLogged := memo.inLogged.map term
     derived := memo.derived.map (Constraint.replaceP p q)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.replaceP p q, s)
+    explanations := memo.explanations.map (·.replaceP p q)
     variantSplit := memo.variantSplit.map fun (l, r) => (rp l, rp r) }
 
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
@@ -734,6 +811,13 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
       derived := readCtx (kids.flatMap (fun c => c.take (c.length - ctx.length)))
         ++ memo'.derived }
   else memo'
+
+/-- **The bookkeeping of a case of a step**: the step's (`Memo.step`), and the explanation the case
+adds to the certificate, where the step took a source case (`SolvedForm.caseExplanation`), after
+those of the path.  The search goes to each case with its own (`goGreedyCases`), as
+`SearchReachable` does. -/
+def Memo.withCase (memo : Memo Sig) (e : Option (SolvedForm.Explanation Sig)) : Memo Sig :=
+  { memo with explanations := memo.explanations ++ e.toList }
 
 /-! ## Terms after the context's definitions
 

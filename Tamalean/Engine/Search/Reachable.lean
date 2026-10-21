@@ -59,7 +59,8 @@ def searchCloses (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
 criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
 bookkeeping and no path, as `synthPlanE` starts; and every case of the move the search takes at
 a leaf it reaches and does not close at once (`searchCloses`), the head of `acceptedMoves`, with
-the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
+the case's supply, the bookkeeping updated by the move (`Memo.step`) with the explanation the case
+adds to the certificate (`Memo.withCase`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
 fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
 `unexplored` say why the driver stopped there, and nothing below reads them. -/
@@ -76,7 +77,9 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
       (acceptedMoves registry refs D l.ctx l.memo l.next).head? = some (r, cases) →
       cases[k]? = some c →
       SearchReachable registry refs D ctx₀
-        { next := c.1, ctx := c.2, memo := Memo.step registry refs l.ctx l.memo r l.next,
+        { next := c.1, ctx := c.2,
+          memo := (Memo.step registry refs l.ctx l.memo r l.next).withCase
+            (SolvedForm.caseExplanation registry refs l.next l.ctx r k),
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
 
 /-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence, the

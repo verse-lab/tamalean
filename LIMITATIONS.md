@@ -1363,8 +1363,8 @@ What exists:
 - a `KD` in a state that is no node's premise, which a source case with a `KD`
   ingredient leaves, is chased as any fact in a state: `producer` by the rules that
   conclude `KD`, a node of `irecv` or of a deconstruction rule, whose `KD` premise
-  `solvePremise` then solves by a chain. The search does not propose that chase (§6.1,
-  `unexplainedKD`);
+  `solvePremise` then solves by a chain. The search's last tier proposes that chase
+  where nothing explains the `KD` (`explainMoves`);
 - `Reduction.chainStep s k t l`: the chain ends, an edge from its start to its end,
   with the equations between the parts of the two `KD` terms; or its first link goes
   into the `KD` premise of a step of one of the registry's deconstruction rules, one
@@ -3011,6 +3011,19 @@ has a move, but where a step supplies it modulo the theory (the row
 reader that no step supplies an occurrence, keyed by its premise position
 where it has one, whatever the path's bookkeeping says (`supplyMoves`,
 `acceptedMoves_ne_nil_of_unsupplied`, `Tamalean/Core/Search/AttackerMoves.lean`).
+A `KU` or a `KD` that nothing explains has a move: the search's last tier
+proposes one for every such goal of the goal reader (`explainMoves`), read with
+the explanations of the path's source cases that the path's bookkeeping records,
+case by case (`Memo.withCase`), which are the certificate the check recovers from
+the path (`SearchReachable.certificate_eq`): the chase of the `KU`, of the `In`
+it is needed for, or of the `KD`, that the leaf places in a state, and, at a slot
+without a rule, the fact a logged `KU` comes from (`kuFact`) or the origin of a
+logged `K` (`solveAction`, by the rules or by an entry of the source table). Every
+`KU` and `KD` the check reports is placed so (`kuPlaced_of_leafFailure`,
+`kdPlaced_of_leafFailure`), and every case of the sources of the scope adds a fact
+or a step (`sourcesAddSlots_of_scope`), so the move progresses
+(`acceptedMoves_ne_nil_of_unexplained`, `…_of_unexplainedKD`, in
+`Tamalean/Core/Search/ProgressMoves.lean`).
 The rows below say what is left. No model in the scope is known where any of them
 fails, but `negatedLogged`, which a seed with a free slot reaches.
 
@@ -3022,8 +3035,6 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `freshTwice` | a move for a fresh name that nodes of two classes take, where the leaf records a consumption of it under a metavariable defined as a term, which the search does not restate (`UnrestatedFresh`). It goes away when the search substitutes the definitions eagerly for every model, as Tamarin does (`substSystem`; today only over Diffie–Hellman, xor and multiset union, `CriteriaData.eagerSubstitution`), which is separate work. Every other case has a move, the eager `freshUnique`: on nodes that take the name, after the restatements (`hasMove_of_freshTwice`), and on two `fr` steps that generate it, under every carrier (`hasMove_of_freshGenerated`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`). The statement about the lemma excludes that seed: a closed lemma whose seed has a negated action at a slot that nothing guards, as `All #i #j. A()@#i & not (B()@#j) ==> F`, passes the seed's checks, but the witness evaluator does not decide its negation (`LemmaScope.negationDecided`). That condition does not give that every negated action of the seed is at a slot with an observed action: the seed of `All #i. A()@#i \| B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards (both in `Test/Search/Completeness.lean`). Left is an invariant of the search's paths: every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
-| `unexplainedKD` | a move where the search withholds the chase: a `KD` in a state at no open position of a node, which no source abstracts (the search proposes no chase of it); a `KD` that a recorded conclusion settles as the search reads it; a `KD` that the path chased; a `KD` that the search does not track. Elsewhere the chase is proved: by the sources, or by a chain where no source engages, whatever the schema |
-| `unexplained` | a move where the search withholds every move for a `KU`: a source table; a fact chased or untracked, split or merged away by the criteria, an `In` sent already; a last-resort schema; a `KU` the search reads as trivial or concluded where the check does not (a variable a step takes as a fresh name the leaf does not sort fresh, a split application whose arguments' `KU` the check does not find settled, a recorded conclusion the check reads at no step of its class nor in a source case: the check reads the certificate, which the search does not have) (elsewhere the chase, or the origin of a logged `KU` or `K`, is proved, past `rawChaseBound` in the search's last tier; the search takes a logged `KU`'s fact where the leaf lacks it, as the check reads it, and a rule at the slot is a step the check reads there; nothing but a `KU` or a `KD` is reported unexplained; the leaf places every `KU` reported, in a state or logged at a slot without a rule, a step's premise being a node's, `kuPlaced_of_leafFailure`; and every case of the sources of the scope adds a fact or a step, `sourcesAddSlots_of_scope`) |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): a `KD` whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`). The first is no invariant of the contexts the checker reaches: a chase of the `KD` by the rules adds a step of `irecv` whose conclusion no constraint records (only a step of a chain records it), and a source case of a `KD` of a variable records a derivation whose last step concludes another pattern of the same value. A change to the checker that records the `KD` conclusions of every attacker step, with a condition of the scope on the sources' cases of a `KD`, discharges it; the second needs a move that records where the variable comes from |
 | `blocked` | an order of the classes that gives each class of the leaf's slots a time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it), on a leaf whose constraints pass the check (`PlacedInOrder`), or a move at the leaf, so that the field as it was before, which asked for a move, implies it. The layout backtracks over the orders, its order of preference first, so the construction succeeds wherever some order does (`constructPlaced_of_placedInOrder`, and the leaf does not fail the check at the assembly, `leafFailure_ne_assembly`). Before, the field asked in effect that the order of preference succeed, which a leaf with two steps of one instance, whose source case takes the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), refuted for the order of the leaf's orderings alone; backtracking finds another order there, and so does the order of preference with the orderings of a source case's derivation (`SolvedForm.derivationEdges`). What is left is a leaf that every order refuses: the assembly of a class throws (a case the conditions do not cover, such as an output that a source case extracts from although the attacker built the message himself), the trace had what a class's step concludes from another step, the criteria put a `coerce` in its place or left it out, the state at the cut of a class without a step lacks a fact the leaf places there, or a time point would break an ordering. No model is known for any of them |
 
@@ -3031,8 +3042,9 @@ The never-stuck statement takes none more: the path of every leaf the search
 reaches replays into its certificate, so that its check runs
 (`SearchReachable.certificate`, in `Tamalean/Core/Search/PathReplays.lean`: every
 move the search takes is checked with its pruned cases, and where it takes a
-source case the replay keeps the same cases); nor does the statement on what
-`certify` gets.
+source case the replay keeps the same cases), and that certificate is the one the
+leaf's bookkeeping records (`SearchReachable.certificate_eq`); nor does the
+statement on what `certify` gets.
 
 Outside the statements, and assumed of `certify`: that `omega` and `grind`
 close every leaf the plan hands to Lean's context (or its fallback closer

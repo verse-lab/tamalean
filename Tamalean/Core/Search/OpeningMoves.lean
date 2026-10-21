@@ -482,9 +482,17 @@ theorem nrw_of_mem_backstopMoves {registry : GRuleRegistry Sig}
     · split at h
       · split at h
         · split at h
-          · refine key _ (fun _ hr => ?_) h
-            obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
-            rfl
+          · split at h
+            · refine key _ (fun _ hr => ?_) h
+              rcases AttackerMoves.mem_explainMoves hr with
+                ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
+              · rfl
+              · exact nrw_premiseMove
+              · rfl
+              · rfl
+            · refine key _ (fun _ hr => ?_) h
+              obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
+              rfl
           · refine key _ (fun _ hr => ?_) h
             rcases AttackerMoves.mem_supplyMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
             · rfl
@@ -847,7 +855,9 @@ theorem SearchReachable.opened {registry : GRuleRegistry Sig}
       obtain ⟨X, hX, -⟩ :=
         checkReductionFromR_adds registry hv refs D ht (hb _ (hl'.reached hsn hso))
         hnrw hcs c hc
-      refine ⟨by rw [Memo.step_rewritten]; exact hnrw, fun φ hφ hp => ?_⟩
+      refine ⟨?_, fun φ hφ hp => ?_⟩
+      · show (Memo.step registry refs l.ctx l.memo r l.next).rewritten = false
+        rw [Memo.step_rewritten]; exact hnrw
       dsimp only
       rcases Memo.mem_opened_step hnrw hφ with hφ | rfl | rfl | rfl | rfl
       · rw [hX]

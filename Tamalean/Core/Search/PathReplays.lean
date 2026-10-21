@@ -10,9 +10,12 @@ the source case each chase took, which it finds by replaying the step (`annotati
 with the cases the search's pruning leaves (`mem_acceptedMoves_pruned`); where the move takes a
 source case (`producer`, `producerAt`), the annotated branches are the checker's
 (`annotatedBranches_ctx`), so the ones the replay keeps are the move's cases, and the step's is
-among them (`annotationOf_ok_of_accepted`).  So the path of every leaf the search reaches replays
+among them (`annotationOf_ok_of_accepted`), the one the search gives the case
+(`annotationOf_eq_caseExplanation`).  So the path of every leaf the search reaches replays
 (`SearchReachable.pathReplays`), and the check recovers its certificate
-(`SearchReachable.certificate`).
+(`SearchReachable.certificate`), which is the one the leaf's bookkeeping records
+(`SearchReachable.certificate_eq`): the search reads a leaf with the certificate the check
+reads it with.
 
 And where the model's sources are exact (`ExactSources`), every explanation of a certificate
 records a derivation (`SolvedForm.certificateOf_derivation`): it is a case of a refinement of the
@@ -88,21 +91,22 @@ theorem pathReplays_append_singleton {registry : GRuleRegistry Sig}
       | nil => exact hs
       | cons s' p => exact hs
 
-/-- **A step of a path the search takes replays**: its move is one `acceptedMoves` offers, whose
-cases are the checker's pruned cases (`mem_acceptedMoves_pruned`); where the move takes a source
-case (`producer`, `producerAt`), the annotated branches are the checker's
-(`annotatedBranches_ctx`), so the ones the replay keeps are the move's cases, and the step's is
-among them, the context it leads to. -/
-theorem annotationOf_ok_of_accepted {registry : GRuleRegistry Sig}
+/-- **A step of a path the search takes replays**, into the explanation the search gives the case
+(`caseExplanation`): its move is one `acceptedMoves` offers, whose cases are the checker's pruned
+cases (`mem_acceptedMoves_pruned`); where the move takes a source case (`producer`,
+`producerAt`), the annotated branches are the checker's (`annotatedBranches_ctx`), so the ones the
+replay keeps are the move's cases, and the step's is among them, the context it leads to. -/
+theorem annotationOf_eq_caseExplanation {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     {k n : Nat} {c : Supply × Ctx Sig}
     (hm : (r, cases) ∈ acceptedMoves registry refs D ctx memo next) (hk : cases[k]? = some c) :
-    ∃ a, annotationOf registry refs ⟨next, ctx, r, k, n⟩ c.2 = .ok a := by
-  unfold annotationOf
+    annotationOf registry refs ⟨next, ctx, r, k, n⟩ c.2 =
+      .ok (caseExplanation registry refs next ctx r k) := by
+  unfold annotationOf caseExplanation caseExplanations
   dsimp only
   split
-  · exact ⟨_, rfl⟩
+  · rfl
   · rename_i brs hb
     -- the move takes a source case: its cases are `prunedCases'`, which the checker over the
     -- traces the criteria keep sends there
@@ -125,7 +129,58 @@ theorem annotationOf_ok_of_accepted {registry : GRuleRegistry Sig}
     obtain ⟨⟨a, c'⟩, hac, hc'⟩ := Option.map_eq_some_iff.mp hk'
     cases hc'
     rw [hac]
-    exact ⟨some a, by simp⟩
+    simp [List.getElem?_map, hac]
+
+/-- **A step of a path the search takes replays** (`annotationOf_eq_caseExplanation`). -/
+theorem annotationOf_ok_of_accepted {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    {k n : Nat} {c : Supply × Ctx Sig}
+    (hm : (r, cases) ∈ acceptedMoves registry refs D ctx memo next) (hk : cases[k]? = some c) :
+    ∃ a, annotationOf registry refs ⟨next, ctx, r, k, n⟩ c.2 = .ok a :=
+  ⟨_, annotationOf_eq_caseExplanation hm hk⟩
+
+/-! ## The certificate is the path's bookkeeping -/
+
+/-- The later steps of a path, and one more step after them, leave an explanation as the later
+steps leave it, after that step's move. -/
+theorem Explanation.after_append_singleton (e : Explanation Sig) (later : List (PathStep Sig))
+    (st : PathStep Sig) : e.after (later ++ [st]) = (e.after later).afterMove st.move := by
+  unfold Explanation.after
+  rw [List.foldl_append]
+  rfl
+
+/-- **The certificate of a path with a step at its end**: the certificate of the path up to the
+step's context, each explanation after the step's move, and the explanation the step adds, with
+the leaf it leads to. -/
+theorem certificateOf_append_singleton {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {leaf : Ctx Sig} {st : PathStep Sig}
+    {a : Option (Explanation Sig)} (ha : annotationOf registry refs st leaf = .ok a) :
+    ∀ {p : List (PathStep Sig)} {cert : Certificate Sig},
+      certificateOf registry refs st.ctx p = .ok cert → cert.nodes = [] →
+      certificateOf registry refs leaf (p ++ [st]) =
+        .ok { explanations := cert.explanations.map (·.afterMove st.move) ++ a.toList }
+  | [], cert, h, hn => by
+      cases h
+      rw [List.nil_append, certificateOf_cons]
+      simp only [childOf, certificateOf, ha]
+      cases a <;> rfl
+  | s :: p, cert, h, hn => by
+      rw [certificateOf_cons] at h
+      rw [List.cons_append, certificateOf_cons]
+      have hchild : childOf leaf (p ++ [st]) = childOf st.ctx p := by
+        cases p <;> rfl
+      rw [hchild]
+      split at h
+      · rename_i cert' e hc hs
+        cases h
+        rw [certificateOf_append_singleton ha hc hn, hs]
+        simp only [List.map_cons, List.cons_append, Explanation.after_append_singleton]
+      · rename_i cert' hc hs
+        cases h
+        rw [certificateOf_append_singleton ha hc hn, hs]
+      · cases h
+      · cases h
 
 /-! ## The explanations record derivations -/
 
@@ -137,6 +192,7 @@ theorem Explanation.after_derivation (e : Explanation Sig) (later : List (PathSt
   | nil => rfl
   | cons st later ih =>
       rw [List.foldl_cons, ih]
+      unfold Explanation.afterMove
       split <;> rfl
 
 /-- **An explanation a step of a path adds records a derivation**, where the model's sources are
@@ -225,6 +281,35 @@ theorem SearchReachable.pathReplays {registry : GRuleRegistry Sig}
   | step _ _ hhead hk ih =>
       exact pathReplays_append_singleton ih
         (annotationOf_ok_of_accepted (List.mem_of_head? hhead) hk)
+
+/-- **The bookkeeping after a step keeps the explanations of the path**, each after the step's
+move: a substitution substitutes in them (`Memo.substitute`), a rewriting rewrites them
+(`Memo.replaceP`), and no other move changes them. -/
+theorem Memo.step_explanations (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (ctx : Ctx Sig) (memo : Memo Sig)
+    (r : Reduction Sig) (next : Supply) :
+    (Memo.step registry refs ctx memo r next).explanations =
+      memo.explanations.map (·.afterMove r) := by
+  cases r <;> (unfold Memo.step Memo.update Memo.updateBase; dsimp only; repeat' split) <;>
+    simp [Memo.substitute, Memo.replaceP, Memo.opening, Explanation.afterMove] <;>
+    (try split) <;> rfl
+
+/-- **The solved check recovers, from the path of every leaf the search reaches, the certificate
+that the leaf's bookkeeping records** (`Memo.explanations`): the root has neither, and a step's
+case adds to both the explanation the step gives it (`annotationOf_eq_caseExplanation`), after
+the others, each after the step's move. -/
+theorem SearchReachable.certificate_eq {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
+    SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations } := by
+  induction hl with
+  | root => rfl
+  | step _ _ hhead hk ih =>
+      unfold SolvedForm.certificate at ih ⊢
+      dsimp only at ih ⊢
+      rw [certificateOf_append_singleton
+        (annotationOf_eq_caseExplanation (List.mem_of_head? hhead) hk) ih rfl]
+      simp [Memo.withCase, Memo.step_explanations]
 
 /-- **The solved check recovers the certificate of every leaf the search reaches** from its
 path (`SolvedForm.certificate`). -/

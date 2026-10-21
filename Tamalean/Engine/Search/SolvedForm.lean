@@ -297,14 +297,6 @@ structure Node (Sig : GProtocolSignature) where
   rule : GLawfulProtocolRule Sig
   params : List Sig.GTermPattern
 
-/-- **An explanation**: the fact `fact` in the state at `slot` was solved by the source case
-`case`, whose `i`-th ingredient fact is in the state at the slot `first + i`. -/
-structure Explanation (Sig : GProtocolSignature) where
-  fact : GFactPattern Sig
-  slot : TimeMetaId
-  case : FactSourceCase Sig
-  first : Nat
-
 /-- **The certificate of a leaf**: the instances of its steps, and the explanations of the
 attacker facts a source case solved. -/
 structure Certificate (Sig : GProtocolSignature) where
@@ -428,32 +420,21 @@ def annotationOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
             follows it"
       | none => .error "the leaf's path does not replay: a step has no such case"
 
-/-- **The explanation with `?x` replaced by `t`**, as the checker replaces it in what the
-explanation's step recorded (`Constraint.substitute`): the fact, the case's ingredient facts, its
-equations, the defining equation staying, and its recorded steps. -/
-def Explanation.substitute (x : TermMetaId) (t : Sig.GTermPattern) (e : Explanation Sig) :
-    Explanation Sig :=
-  let θ := substAt x t
-  { e with
-    fact := e.fact.subst θ
-    case := { e.case with
-      ingredientFacts := e.case.ingredientFacts.map (·.subst θ)
-      equations := e.case.equations.map fun (a, b) =>
-        if definesAt x t (.atom true (.mEq a b)) then (a, b) else (a.subst θ, b.subst θ)
-      concluded := e.case.concluded.map (·.subst θ)
-      built := e.case.built.map (·.subst θ) } }
+/-- **The explanations the cases of a step add to the certificate**, one for each case the search's
+pruning leaves (`prunedCase`), in order: for the move `r` at `ctx`, whose supply is `next`, that
+takes a source case (`annotatedBranches`), each case's; for every other move, none.  The search
+computes them once for the step and gives each case its own (`goGreedyCases`, `Memo.withCase`),
+which is what the replay finds for the case (`annotationOf`). -/
+def caseExplanations (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : List (Option (Explanation Sig)) :=
+  match annotatedBranches registry refs next ctx r with
+  | none => []
+  | some brs => (brs.filter fun br => !prunedCase registry br.2).map fun br => some br.1
 
-/-- **The explanation with every occurrence of `p` replaced by `q`**, as the checker replaces it
-in what the explanation's step recorded (`Constraint.replaceP`): the fact, the case's ingredient
-facts, its equations, and its recorded steps. -/
-def Explanation.replaceP (p q : Sig.GTermPattern) (e : Explanation Sig) : Explanation Sig :=
-  { e with
-    fact := e.fact.replaceP p q
-    case := { e.case with
-      ingredientFacts := e.case.ingredientFacts.map (·.replaceP p q)
-      equations := e.case.equations.map fun (a, b) => (a.replaceP p q, b.replaceP p q)
-      concluded := e.case.concluded.map (·.replaceP p q)
-      built := e.case.built.map (·.replaceP p q) } }
+/-- **The explanation the `k`-th case of a step adds to the certificate** (`caseExplanations`). -/
+def caseExplanation (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (k : Nat) : Option (Explanation Sig) :=
+  (caseExplanations registry refs next ctx r)[k]?.join
 
 /-- The slot of the `i`-th recorded conclusion of an explanation's case: after its ingredient
 facts' (`FactSourceCase.added`). -/
@@ -478,10 +459,7 @@ substitute (`Reduction.substitute`) substituted in it, and each term they rewrit
 (`Reduction.normalize`) rewritten in it, in their order.  The leaf records the explanation's
 fact and ingredients under the spelling those steps gave them (`Explanation.recordedIn`). -/
 def Explanation.after (e : Explanation Sig) (later : List (PathStep Sig)) : Explanation Sig :=
-  later.foldl (fun e st => match st.move with
-    | .substitute x t => e.substitute x t
-    | .normalize p q => e.replaceP p q
-    | _ => e) e
+  later.foldl (fun e st => e.afterMove st.move) e
 
 /-- The certificate of the path `path` to the leaf `leaf`: the explanations of its steps, each
 as the later steps of the path leave it (`Explanation.after`).  Its instances are the leaf's

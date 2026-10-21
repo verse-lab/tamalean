@@ -768,9 +768,17 @@ theorem dno_of_mem_backstopMoves {registry : GRuleRegistry Sig}
     · split at h
       · split at h
         · split at h
-          · refine key _ (fun _ hr => ?_) h
-            obtain ⟨_, _, rfl⟩ := mem_actionMoves hr
-            rfl
+          · split at h
+            · refine key _ (fun _ hr => ?_) h
+              rcases mem_explainMoves hr with
+                ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
+              · rfl
+              · exact dno_premiseMove
+              · rfl
+              · rfl
+            · refine key _ (fun _ hr => ?_) h
+              obtain ⟨_, _, rfl⟩ := mem_actionMoves hr
+              rfl
           · exact key _ (fun _ hr => dno_of_mem_supplyMoves hr) h
         · exact key _ (fun _ hr => dno_of_mem_rawAttackerMoves hr) h
       · exact key _ (fun _ hr => dno_of_mem_lastResortMoves hr) h

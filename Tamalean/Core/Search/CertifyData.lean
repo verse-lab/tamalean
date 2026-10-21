@@ -348,7 +348,8 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
               checkReductionFromR_bounds registry refs D hnext hcs c hc'⟩
           have hcase := goGreedyCases_kept registry refs D hsn hso
             (if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
-              else budget) fuel' (Memo.step registry refs ctx memo r next) cases hcs
+              else budget) fuel' (Memo.step registry refs ctx memo r next)
+            (SolvedForm.caseExplanations registry refs next ctx r) cases hcs
           simp only at h
           unfold stepResult at h
           split at h
@@ -366,7 +367,8 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
                 intro i c q hc' hq
                 have hi : (goGreedyCases registry refs D
                     (if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
-                      else budget) fuel' (Memo.step registry refs ctx memo r next) cases).1[i]? =
+                      else budget) fuel' (Memo.step registry refs ctx memo r next)
+                      (SolvedForm.caseExplanations registry refs next ctx r) cases).1[i]? =
                     some (.ok q) := by
                   rw [hres, List.getElem?_map, hq]
                   rfl
@@ -403,10 +405,11 @@ bounded by its supply. -/
 theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) {ctx₀ : Ctx Sig}
     (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
-    (budget : Option Nat) (fuel : Nat) (memo : Memo Sig) (cs : List (Supply × Ctx Sig))
+    (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
+    (anns : List (Option (SolvedForm.Explanation Sig))) (cs : List (Supply × Ctx Sig))
     (hcs : ∀ c ∈ cs, Reached registry refs D ctx₀ c.2 ∧ c.1.Bounds c.2) :
     ∀ (i : Nat) (p : Plan Sig),
-      (goGreedyCases registry refs D budget fuel memo cs).1[i]? = some (.ok p) →
+      (goGreedyCases registry refs D budget fuel memo anns cs).1[i]? = some (.ok p) →
       ∃ c : Supply × Ctx Sig, cs[i]? = some c ∧ planKept registry refs D c.1 c.2 p = true := by
   intro i p hi
   match cs with
@@ -419,11 +422,11 @@ theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
           have hc := hcs c List.mem_cons_self
           exact ⟨c, rfl, goGreedyBudget_kept registry refs D hsn hso budget
-            (caseFuel budget fuel) c.1 c.2 memo hc.1 hc.2 hi⟩
+            (caseFuel budget fuel) c.1 c.2 _ hc.1 hc.2 hi⟩
       | j + 1 =>
           simp only [List.getElem?_cons_succ] at hi
-          obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry refs D hsn hso _ fuel memo cs
-            (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) j p hi
+          obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry refs D hsn hso _ fuel memo anns.tail
+            cs (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) j p hi
           exact ⟨c', by simpa using hc', hp⟩
 termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
