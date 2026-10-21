@@ -70,6 +70,7 @@ import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.FreshMoves
 import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.SearchNames
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.NoDestructor
