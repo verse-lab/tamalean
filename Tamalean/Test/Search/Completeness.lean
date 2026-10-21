@@ -22,8 +22,9 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
   sources are exact, record their attacker steps, keep a context without destructors, its names
   without a prime and its concrete terms names (`ExactSources`, `StepRecordingSources`,
   `DestructorFreeSources`, `PrimeFreeSources`, `NamesOnlySources`, the instances the frontend
-  registers); its criteria meet the criteria's part (`CriteriaScope`); and the seed of one of
-  its lemmas meets the seed's part (`SeedScope`);
+  registers); its criteria meet the criteria's part (`CriteriaScope`), and the same data with
+  the search's substitution off, for measurements, do not; and the seed of one of its lemmas
+  meets the seed's part (`SeedScope`);
 * that a lemma that applies a destructor, mentions `KU`, has an existential without a guard
   the witness evaluator reads, or a name with a prime, is outside the scope: its seed fails the
   check the scope asks of it, while a lemma without any of these, over the same model, passes;
@@ -1093,11 +1094,19 @@ theorem modelScope : ModelScope registry refs D where
   actionsAlone := by decide +kernel
 
 /-- **MinimalPSK's criteria are in the scope**: the four built-in criteria, with their forbidden
-patterns. -/
+patterns, and a search that substitutes definitions as soon as it has them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) :=
   CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+
+/-- The same data with the search's substitution of definitions off
+(`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
+scope (`CriteriaScope.eagerSubstitution`), a condition on the tool's configuration, not on the
+model. -/
+example : ¬CriteriaScope registry D.withoutEagerSubstitution [registryPairingHead]
+    (some registryFreshNames) (some registryDeconstructionFirst) :=
+  fun h => Bool.false_ne_true h.eagerSubstitution
 
 /-- MinimalPSK's nonce secrecy (`Properties.nonceSecrecyProperty`), as a formula. -/
 private def nonceSecrecy : TraceFormula protocolSig :=
@@ -1446,7 +1455,7 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 #guard_msgs in
 #eval markedFields ``GraphMoves
 
-/-- info: (4, 4) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval markedFields ``GoalMoves
 

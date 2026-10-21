@@ -2720,7 +2720,12 @@ searches from passes the checks above, the two on names included
 (`TraceEval.decidesB`: every quantifier of it has the guards the evaluator
 reads, as the antecedent's actions guard the outer ones). The criteria
 (`CriteriaScope`): the four
-built-in ones with their forbidden patterns, as the data the search runs with.
+built-in ones with their forbidden patterns, as the data the search runs with,
+and a search that substitutes a context's definitions as soon as it has them
+(`CriteriaData.eagerSubstitution`), as `certify` does by default for every
+model. This last condition is on the tool's configuration, not on a model: it
+excludes only the search with `set_option tamalean.certifySubstitution false`,
+which is there for measurements.
 MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
 its nonce secrecy is in it, and in the scope of the statement about the
@@ -2780,13 +2785,24 @@ it at a context that has no such name, which every context the checker reaches
 is, `SearchNamesUnprimed.of_scope`, since the search builds its data from the
 context; and the sources' cases and the source table's leaves keep it,
 `PrimeFreeSources`, `TableScope`), so that the names the construction gives
-the variables a solved leaf leaves open, `A'`, `B'`, …, are faithful; and every
+the variables a solved leaf leaves open, `A'`, `B'`, …, are faithful; every
 concrete term of a pattern of it, or of a rule of one of its nodes, is a name
 (`Reached.namesOnly`, in the same way: `Reduction.dataNamesOnly`,
 `SearchNamesOnly.of_scope`, `NamesOnlySources`, `TableScope`), so that no side of
 an equation is a compound term written as one concrete term, which the checker
 compares as a whole and so neither splits nor closes, and two facts with one
-value after the definitions are one pattern, as the check compares them. The
+value after the definitions are one pattern, as the check compares them; and
+every node that takes a fresh name (its rule has an `Fr` premise) has an
+instance that covers its rule's parameters, so that the node's premises mention
+only metavariables of its instance (`Reached.takersCover`, in
+`Core/Search/Invariant/TakersCover.lean`: every node a reduction adds is the
+node of an instance of its rule, or a node of `fr` or `isend` at its one
+parameter; a substitution and a rewriting keep the length of a node's instance,
+and a renaming, as a case of a source table does, rebuilds the node from its
+instance). The one node built otherwise is the step of `ku_f` that a source
+case records to build `KU(f(args))`, at the instance `args`, which is too short
+where the query applies `f` to fewer arguments than its arity, a context the
+scope does not exclude; that node takes no fresh name. The
 edges, the actions and the premises recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context
@@ -2989,12 +3005,20 @@ constructor, judges its term without destructors after the same definitions
 (`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
 eager `freshUnique`, where the search restates every consumption of it
 recorded under a metavariable the definitions rename
-(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`);
-and so has a fresh name two `fr` steps of two classes generate, the eager
+(`splitEq`) (`hasMove_of_freshTwice`, `Tamalean/Core/Search/FreshMoves.lean`).
+The search, which substitutes definitions as the scope asks, leaves no other
+consumption at a leaf without a move (`not_unrestatedFresh_of_eager`): a
+consumption under a pattern the definitions change mentions a defined
+metavariable, which the node that records the consumption mentions too, since
+its instance covers its rule's parameters (`Reached.takersCover`), so that the
+substitution of the definition is a move, or the metavariable is sorted and
+defined as an application, which the closers close. A fresh name that two
+`fr` steps of two classes generate has a move too, the eager
 `freshUnique` on the name, which equates the steps that generate it, under
 every carrier (`hasMove_of_freshGenerated`): the steps the check reports are
 nodes that take the name or nodes that generate it
-(`freshTwice_takesOrGenerates`). An equation
+(`freshTwice_takesOrGenerates`). So the gap on a fresh name that two classes
+take is removed. An equation
 the leaf does not satisfy has a move, the decomposition of the smallest that
 fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
 where the search has no move, the case of a decomposition adds nothing the leaf
@@ -3040,7 +3064,6 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash and whose sides after the definitions write names only, in the scope two applications of one head and two arities or two names that `atomDistinctClash` does not separate; or a metavariable's whose resolved equation the leaf has already); every other is proved to have one, and no side of an equation at a leaf the search reaches is a compound term written as one concrete term (`Reached.namesOnly`, `resolvedIn_namesOnly`) |
 | `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. A leaf the search reaches writes names only as concrete terms (`Reached.namesOnly`), so that the check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
 | `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
-| `freshTwice` | a move for a fresh name that nodes of two classes take, where the leaf records a consumption of it under a metavariable defined as a term, which the search does not restate (`UnrestatedFresh`), and the search does not substitute definitions (for measurements) or a node's instance does not cover a parameter of its rule (`NodeShort`, which no node the checker builds has, but which no invariant excludes yet). With eager substitution, which the search does for every model, as Tamarin does (`substSystem`), an unrestated consumption mentions a defined metavariable whose substitution is a move, or a sorted one defined as an application, which the closers close (`not_unrestatedFresh_of_eager`). Every other case has a move, the eager `freshUnique`: on nodes that take the name, after the restatements (`hasMove_of_freshTwice`), and on two `fr` steps that generate it, under every carrier (`hasMove_of_freshGenerated`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`). The statement about the lemma excludes that seed: a closed lemma whose seed has a negated action at a slot that nothing guards, as `All #i #j. A()@#i & not (B()@#j) ==> F`, passes the seed's checks, but the witness evaluator does not decide its negation (`LemmaScope.negationDecided`). That condition does not give that every negated action of the seed is at a slot with an observed action: the seed of `All #i. A()@#i \| B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards (both in `Test/Search/Completeness.lean`). Left is an invariant of the search's paths: every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
 | `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`): a `KD` whose conclusion the leaf does not record, or a recorded conclusion before which it orders no `KU` of the variable (where it orders one before, the leaf is closed: `leafCloses_of_kuBeforeKD`). The first is no invariant of the contexts the checker reaches: a chase of the `KD` by the rules adds a step of `irecv` whose conclusion no constraint records (only a step of a chain records it), and a source case of a `KD` of a variable records a derivation whose last step concludes another pattern of the same value. A change to the checker that records the `KD` conclusions of every attacker step, with a condition of the scope on the sources' cases of a `KD`, discharges it; the second needs a move that records where the variable comes from |

@@ -98,8 +98,9 @@ occurs in its body, no public name of it has a prime, and it writes names only a
 (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope
 over any criteria (`AnyCriteriaScope`), on which the invariant and the general form of the attack
-hold; the criteria: the four built-in ones with their forbidden patterns (`CriteriaScope`), which
-the strong form and the statements built on it read.  A later theory relaxes a field of the
+hold; the criteria: the four built-in ones with their forbidden patterns, with a search that
+substitutes definitions as soon as it has them, as `certify`'s does by default (`CriteriaScope`),
+which the strong form and the statements built on it read.  A later theory relaxes a field of the
 carrier, and adds its own.
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
@@ -260,8 +261,10 @@ the leaf records, since every node's side conditions are (`sort_of_firstFailure`
 search's closers judge its term after the same definitions (`not_sortUndecided`).  That a fresh
 name nodes of two classes take has a move, under a structural carrier, where the leaf records no
 consumption of it under a pattern the search does not restate (`hasMove_of_freshTwice`,
-`FreshMoves.lean`); and that, where the search substitutes definitions, a leaf with no move
-records none, where its nodes cover their rules' parameters (`not_unrestatedFresh_of_eager`).  That an equation the leaf does not satisfy has a move, the decomposition of
+`FreshMoves.lean`); and that, where the search substitutes definitions, as the scope asks, a leaf
+with no move records none (`not_unrestatedFresh_of_eager`): the nodes that take a fresh name
+cover their rules' parameters (`Reached.takersCover`).  That an equation the leaf does not satisfy
+has a move, the decomposition of
 the smallest that fails, unless one is of a shape the search does not answer
 (`not_equation_of_noMove`, `EquationMoves.lean`).  That an action observed at a step
 that no instance of its class logs has a move, its origin, which the search's last tier proposes
@@ -471,11 +474,11 @@ data `D`: the four built-in ones, pairing on the transparent heads `heads`, fres
 (`fresh`), both merges, and deconstruction before construction (`order`), without union elements
 and without normal construction (`Builtin.criteria registry heads fresh order`).  `D` is their
 data, as `RedundancyCriteria.checkerData` reads it off them (`CriteriaScope.of_builtin`), with a
-source table or not; the fields below are what the statements read of it.  Whether the search
-substitutes definitions as soon as it has them (`CriteriaData.eagerSubstitution`, as it does for
-every model) does not matter.  Its forbidden patterns include those of pairing and of fresh
-names (`illegalCoerce`, `kdFresh`), with which the search closes a leaf, so that the solved
-check does not test them. -/
+source table or not; the fields below are what the statements read of it.  The search
+substitutes definitions as soon as it has them (`eagerSubstitution`), as `certify` does by
+default: a condition on the tool's configuration, not on a model.  Its forbidden patterns
+include those of pairing and of fresh names (`illegalCoerce`, `kdFresh`), with which the search
+closes a leaf, so that the solved check does not test them. -/
 structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (heads : List (TransparentHead registry)) (fresh : Option (FreshNames.Requirements registry))
     (order : Option (DeconstructionFirst.Requirements registry)) : Prop where
@@ -499,6 +502,15 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   /-- The fresh-names criterion's forbidden pattern, a `KD` of a term without a fresh name,
   among the data's. -/
   kdFresh : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns
+  /-- The search substitutes a context's definitions as soon as it has them
+  (`CriteriaData.eagerSubstitution`), as `certify` does by default, for every model.  This is a
+  condition on the tool's configuration, not on a model: the criteria's own data have it
+  (`RedundancyCriteria.checkerData`), and only `set_option tamalean.certifySubstitution false`
+  takes it away, for measurements.  Without it, a leaf can record the consumption of a fresh
+  name that steps of two classes take under a pattern that the search does not restate
+  (`UnrestatedFresh`), and the proof that the leaf has a move does not apply
+  (`not_unrestatedFresh_of_eager`). -/
+  eagerSubstitution : D.eagerSubstitution = true
 
 /-- A check of a forbidden pattern of criteria is one of the criteria extended. -/
 theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -543,6 +555,7 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
       (mem_patterns_extend_right ?_)))
     simp [freshNamesStep, Core.kdFresh, ForbiddenPattern.ofFactResolved]
+  eagerSubstitution := rfl
 
 /-- **An entry of a source table of the scope**: its goal is as the scope asks a seed to be, with
 no constraint but formulas, no destructor, its universals decided, no public name with a prime
@@ -4463,16 +4476,11 @@ Where the search substitutes a context's definitions as soon as it has them
 (`CriteriaData.eagerSubstitution`), a leaf at which it has no move has no definition left to
 substitute: the substitution is the search's first tier (`substitutionMove?`).  A consumption of
 a fresh name that the leaf records under a pattern its definitions change mentions a defined
-metavariable `?x`.  Where a node records the consumption, its instance mentions `?x`, unless the
-instance does not cover a parameter of the node's rule (`NodeShort`), which no node the
-checker builds has (`Node.ofSubst`), but which no invariant excludes yet.  Then either the
-substitution of `?x`'s definition `t` is pending, a move, or `?x` is a sorted metavariable
-defined as an application, which the closers close (`leafCloses_of_sort`). -/
-
-/-- **A node of the context whose instance does not cover a parameter of its rule**: a node
-whose premise can mention a metavariable its instance does not. -/
-def NodeShort (ctx : Ctx Sig) : Prop :=
-  ∃ s n m, Constraint.node s n ∈ ctx ∧ m ∈ n.rule.rule.params ∧ n.inst.length ≤ m.val
+metavariable `?x`.  Where a node records the consumption, its instance mentions `?x`: a node
+that takes a fresh name has an instance that covers its rule's parameters, at every context the
+checker reaches (`Reached.takersCover`).  Then either the substitution of `?x`'s definition `t`
+is pending, a move, or `?x` is a sorted metavariable defined as an application, which the closers
+close (`leafCloses_of_sort`). -/
 
 /-- A pattern that its definitions change has a defined metavariable. -/
 theorem exists_hasDef_of_resolveN_ne {defs : List (TermMetaId × Sig.GTermPattern)}
@@ -4755,9 +4763,10 @@ theorem frPremise_of_mem_readCtx {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : Tim
 
 /-- **The leaf has a constraint that mentions a defined metavariable of a consumption it
 records, and that a substitution changes**: the consumption itself, or the node that records
-it, whose instance covers the parameters of its rule. -/
+it, whose instance covers the parameters of its rule, as the instance of every node that takes a
+fresh name does (`TakersCover`). -/
 theorem exists_constraint_of_frPremise {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : TimeMetaId}
-    (h : Constraint.frPremise p u ∈ readCtx ctx) (hshort : ¬NodeShort ctx)
+    (h : Constraint.frPremise p u ∈ readCtx ctx) (hcov : TakersCover ctx)
     {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} (hxt : x ∉ t.metas)
     (hxp : x ∈ p.metas) :
     ∃ c ∈ ctx, (∀ φ, c ≠ .formula φ) ∧ constraintAnyMeta (· == x) c = true ∧
@@ -4773,11 +4782,11 @@ theorem exists_constraint_of_frPremise {ctx : Ctx Sig} {p : Sig.GTermPattern} {u
         simp only [GFactPattern.subst, GFactPattern.Fr.injEq] at hPe
         subst hPe
         obtain ⟨m, hm, hxm⟩ := exists_of_mem_metas_subst n.σ q hxp
-        -- the parameter is one of the rule's, which the instance covers
+        -- the parameter is one of the rule's, which the instance of a node that takes a fresh
+        -- name covers
         have hmp : m ∈ n.rule.rule.params :=
           Node.mem_params_of_premise (n := n) hP m (by simpa [GFactPattern.metas] using hm)
-        have hlt : m.val < n.inst.length := Nat.lt_of_not_le fun hle =>
-          hshort ⟨u, n, m, hn, hmp, hle⟩
+        have hlt : m.val < n.inst.length := hcov u n hn ⟨q, hP⟩ m hmp
         have hσ : n.σ m = n.inst[m.val] := by
           simp [Node.σ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
         rw [hσ] at hxm
@@ -4797,7 +4806,8 @@ theorem exists_constraint_of_frPremise {ctx : Ctx Sig} {p : Sig.GTermPattern} {u
 /-- **Eager substitution leaves no consumption of a fresh name that the search does not
 restate** (`UnrestatedFresh`), at a leaf where the search has no move and that the leaf test
 leaves open, without destructors over a structural carrier argument-wise at every constructor,
-where every node's instance covers its rule's parameters (`NodeShort`).  The consumption is
+where every node that takes a fresh name has an instance that covers its rule's parameters
+(`TakersCover`, at every context the checker reaches: `Reached.takersCover`).  The consumption is
 recorded under a pattern its definitions change, so it mentions a defined metavariable `?x`
 (`exists_hasDef_of_resolveN_ne`), whose definition `t` does not mention it.  Where the search
 substitutes the definition (`substitutable`), the substitution is pending, a move
@@ -4810,7 +4820,7 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hnd : NoDestructor l.ctx) (hopen : leafCloses registry l.ctx = false)
     (hm : acceptedMoves registry refs D l.ctx l.memo l.next = [])
-    (hshort : ¬NodeShort l.ctx) : ¬UnrestatedFresh registry l.ctx n := by
+    (hcov : TakersCover l.ctx) : ¬UnrestatedFresh registry l.ctx n := by
   rintro ⟨p, u, hfp, hres, hpn, -⟩
   have hdefs : ctxDefs registry.theory (readCtx l.ctx) = ctxDefs registry.theory l.ctx :=
     ctxDefs_expand _ _
@@ -4822,7 +4832,7 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig}
   have hxt := not_mem_metas_defsSubst (ctxDefs_acyclic _ _) hdef
   generalize ht : defsSubst (ctxDefs registry.theory (readCtx l.ctx)) x = t at hmem hxt
   rw [hdefs] at hmem
-  obtain ⟨c, hc, hcf, hxc, hch⟩ := exists_constraint_of_frPremise (T := registry.theory) hfp hshort
+  obtain ⟨c, hc, hcf, hxc, hch⟩ := exists_constraint_of_frPremise (T := registry.theory) hfp hcov
     hxt hxp
   cases hsort : (appliesSymbol t && (atomMetas l.ctx).contains x)
   · -- the substitution is pending
@@ -4970,34 +4980,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
   unsupplied : ∀ l F s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.premise (.unsupplied F s)))) →
     suppliedModulo registry l.ctx F s = true → HasMove registry refs D l
-  /-- TODO (completeness gap): **a fresh name that nodes of two classes take has a move, where
-  the leaf records a consumption of it under a pattern the search does not restate**
-  (`UnrestatedFresh`), and the search does not substitute definitions or a node's instance
-  does not cover a parameter of its rule (`NodeShort`).  Everywhere else the move is proved.
-  Every step of the check is a node, and the steps of the two classes are nodes that take the
-  name or nodes of `fr` that generate it (`freshTwice_takesOrGenerates`).  Where nodes generate
-  it, the eager `freshUnique` on the name identifies them (`hasMove_of_freshGenerated`): the
-  checker reads the names the nodes generate after the leaf's definitions, as the check does.
-  Where nodes take it, the eager `freshUnique` identifies them too, under a structural carrier
-  (`hasMove_of_freshTwice`): the checker reads the consumptions recorded under the name, and the
-  search restates one recorded under a metavariable the definitions rename (`splitEq`), which it
-  takes where the case `?a ≠ ?b` closes, by `openContra`.  A consumption recorded under a
-  pattern the search does not restate (`UnrestatedFresh`) mentions a defined metavariable, whose
-  substitution is a move where the search substitutes definitions
-  (`CriteriaData.eagerSubstitution`, as it does for every model), or which is sorted and defined
-  as an application, which the closers close (`not_unrestatedFresh_of_eager`), where the node
-  that records it covers its rule's parameters.  Left: such a consumption where the search does
-  not substitute definitions (for measurements), or where a node's instance does not cover a
-  parameter of its rule (`NodeShort`), which no node the checker builds has (`Node.ofSubst`), but
-  which no invariant of the contexts it reaches excludes yet.  No model is known where it fails.
-  Discharged, for the search that substitutes definitions, by an invariant that every node
-  covers its rule's parameters. -/
-  freshTwice : ∀ l n s t, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l =
-      .ok (some (.goal (.premise (.freshTwice n s t)))) →
-    TakesAt registry l.ctx n s → TakesAt registry l.ctx n t →
-      ((D.eagerSubstitution = false ∨ NodeShort l.ctx) ∧ UnrestatedFresh registry l.ctx n) →
-    HasMove registry refs D l
   /-- TODO (completeness gap): **an action observed at a step that no instance of its class logs
   has a move, where the search does not answer it** (`ForeignUnanswered`).  Otherwise the move is
   proved (`hasMove_of_foreignAction`).  At a slot with a node, the search's last tier proposes the
@@ -5159,7 +5141,8 @@ ordering (`hasMove_of_unordered`); a `KD` of a message variable that the leaf co
 `KU` of it is closed (`leafCloses_of_kuBeforeKD`); a sort condition the leaf does not meet is
 closed (`leafCloses_of_sort`); and a fresh name nodes of two classes take has a move, where the
 search restates every consumption of it (`hasMove_of_freshTwice`), which it does where it
-substitutes definitions (`not_unrestatedFresh_of_eager`); and an equation the leaf does
+substitutes definitions, as the scope asks (`not_unrestatedFresh_of_eager`, with the invariant's
+`Reached.takersCover`); and an equation the leaf does
 not satisfy has one where the search answers every equation, the leaf writing names only as
 concrete terms (`not_equation_of_noMove`); and an
 action observed at a step that no instance logs has its origin, which the search's last tier
@@ -5285,18 +5268,12 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               rcases freshTwice_takesOrGenerates (certificateOf_nodes hc) hff with
                 ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
               · by_cases hun : UnrestatedFresh registry l.ctx n
-                · by_cases hgap : D.eagerSubstitution = false ∨ NodeShort l.ctx
-                  · exact goal.freshTwice l n s t ho hf h₁ h₂ ⟨hgap, hun⟩
-                  · -- with eager substitution, no such consumption is left where the search has
-                    -- no move
-                    intro hm
-                    have he : D.eagerSubstitution = true := by
-                      cases hd : D.eagerSubstitution
-                      · exact absurd (.inl hd) hgap
-                      · rfl
-                    have hshort : ¬NodeShort l.ctx := fun h => hgap (.inr h)
-                    exact not_unrestatedFresh_of_eager he S.model.theory.1 S.model.argwise
-                      ho.invariant.noDestructor (leafCloses_eq_false hopen) hm hshort hun
+                · -- with eager substitution, no such consumption is left where the search has no
+                  -- move
+                  intro hm
+                  exact not_unrestatedFresh_of_eager S.criteria.eagerSubstitution S.model.theory.1
+                    S.model.argwise ho.invariant.noDestructor (leafCloses_eq_false hopen) hm
+                    ho.invariant.takersCover hun
                 · exact hasMove_of_freshTwice S.model.theory.1 S.model.frFromFresh
                     (leafCloses_eq_false hopen) (freshTwice_classes hff) h₁ h₂ hun
               · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂
