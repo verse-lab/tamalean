@@ -106,17 +106,70 @@ the elimination replaces), or it does not touch `KD`, or it is closed (`kdClosed
 def ruleOkB (argwise : Sig.FunSym → Bool) (r : GLawfulProtocolRule Sig) : Bool :=
   decide (r = AttackerRules.coerce Sig) || noKD r.rule || kdClosed argwise r.rule
 
-/-- **What fresh names need of a registry's rules**, decided once per model: variable
-origination, every metavariable of a conclusion from a premise position the premise keeps
-(`GRuleRegistry.argwiseGroundedB`, at the carrier's gate `GTheory.argwiseAt`), `pub`, the
-construction rule of every constructor, and every rule `ruleOkB`. -/
-def okB (registry : GRuleRegistry Sig) : Bool :=
+/-- **What building `KU t` from public names needs of a registry's rules**, decided once per
+model: variable origination, every metavariable of a conclusion from a premise position the
+premise keeps (`GRuleRegistry.argwiseGroundedB`, at the carrier's gate `GTheory.argwiseAt`), `pub`,
+and the construction rule of every constructor.  With the carrier's construction laws, every term
+of a reachable state is then one the construction rules build (`Construction.reachable`). -/
+def constructOkB (registry : GRuleRegistry Sig) : Bool :=
   decide registry.Grounded && registry.argwiseGroundedB &&
     decide (AttackerRules.pub Sig ∈ registry.rules) &&
     Sig.funSymbols.all (fun f => match h : Sig.isDestructor f with
       | false => decide (AttackerRules.kuApply Sig f h ∈ registry.rules)
-      | true => true) &&
-    registry.rules.all (ruleOkB registry.theory.argwiseAt)
+      | true => true)
+
+/-- **What fresh names need of a registry's rules**, decided once per model: what building `KU t`
+from public names needs (`constructOkB`), and every rule `ruleOkB`. -/
+def okB (registry : GRuleRegistry Sig) : Bool :=
+  constructOkB registry && registry.rules.all (ruleOkB registry.theory.argwiseAt)
+
+/-- **A registry's evidence that the attacker can build every term of a reachable state without a
+fresh name from public names**: the check of its rules (`constructOkB`), decided by the kernel, and
+the construction laws of its carrier (`GTheory.ConstructionLaws`).  Fresh names take it with the
+check of the rules that read `KD` (`Requirements`); under a theory with normal deduction, whose
+deconstructions conclude no subterm of their `KD` premise, deconstruction before construction
+takes it instead (`DeductionOrder.FreshRequirements`). -/
+structure Construction (registry : GRuleRegistry Sig) : Type where
+  ok : constructOkB registry = true
+  laws : registry.theory.ConstructionLaws
+
+namespace Construction
+
+variable {registry : GRuleRegistry Sig} (hc : Construction registry)
+include hc
+
+private theorem parts : registry.Grounded ∧ registry.argwiseGroundedB = true ∧
+    AttackerRules.pub Sig ∈ registry.rules ∧
+    ∀ f ∈ Sig.funSymbols, (match h : Sig.isDestructor f with
+      | false => decide (AttackerRules.kuApply Sig f h ∈ registry.rules)
+      | true => true) = true := by
+  have h := hc.ok
+  simp only [constructOkB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+  obtain ⟨⟨⟨hg, ho⟩, hp⟩, hk⟩ := h
+  exact ⟨hg, ho, hp, hk⟩
+
+theorem grounded : registry.Grounded := hc.parts.1
+
+theorem argwiseGrounded : registry.argwiseGroundedB = true := hc.parts.2.1
+
+theorem pub_mem : AttackerRules.pub Sig ∈ registry.rules := hc.parts.2.2.1
+
+theorem kuApply_mem (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
+    AttackerRules.kuApply Sig f hf ∈ registry.rules := by
+  have h := hc.parts.2.2.2 f (Sig.funSymbols_complete f)
+  split at h
+  · exact of_decide_eq_true h
+  · rename_i h'
+    rw [hf] at h'
+    cases h'
+
+/-- **Every term of a reachable state is one the construction rules build**: destructor-free and
+well-formed (`reachable_constructible`). -/
+theorem reachable {pre : GDetailedTrace Sig} {s : GState Sig}
+    (hpre : GSteps registry initialState pre s) : ∀ F ∈ s, ∀ t ∈ F.terms, t.Constructible :=
+  reachable_constructible hc.laws hc.grounded.constructorOnly hc.argwiseGrounded hpre
+
+end Construction
 
 /-- **A registry's evidence that it passes the package's requirements**: the check of its rules
 (`okB`), decided by the kernel, and the construction laws of its carrier
@@ -131,43 +184,34 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
 namespace Requirements
 
 variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+
+/-- What building `KU t` from public names needs, which fresh names' requirements include. -/
+def construction : Construction registry :=
+  ⟨by have h := hr.ok; simp only [okB, Bool.and_eq_true] at h; exact h.1, hr.laws⟩
+
 include hr
 
-private theorem parts : registry.Grounded ∧ registry.argwiseGroundedB = true ∧
-    AttackerRules.pub Sig ∈ registry.rules ∧
-    (∀ f ∈ Sig.funSymbols, (match h : Sig.isDestructor f with
-      | false => decide (AttackerRules.kuApply Sig f h ∈ registry.rules)
-      | true => true) = true) ∧
-    ∀ r ∈ registry.rules, ruleOkB registry.theory.argwiseAt r = true := by
-  have h := hr.ok
-  simp only [okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨hg, ho⟩, hp⟩, hk⟩, hrules⟩ := h
-  exact ⟨hg, ho, hp, hk, hrules⟩
+theorem grounded : registry.Grounded := hr.construction.grounded
 
-theorem grounded : registry.Grounded := hr.parts.1
+theorem argwiseGrounded : registry.argwiseGroundedB = true := hr.construction.argwiseGrounded
 
-theorem argwiseGrounded : registry.argwiseGroundedB = true := hr.parts.2.1
-
-theorem pub_mem : AttackerRules.pub Sig ∈ registry.rules := hr.parts.2.2.1
+theorem pub_mem : AttackerRules.pub Sig ∈ registry.rules := hr.construction.pub_mem
 
 theorem kuApply_mem (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
-    AttackerRules.kuApply Sig f hf ∈ registry.rules := by
-  have h := hr.parts.2.2.2.1 f (Sig.funSymbols_complete f)
-  split at h
-  · exact of_decide_eq_true h
-  · rename_i h'
-    rw [hf] at h'
-    cases h'
+    AttackerRules.kuApply Sig f hf ∈ registry.rules :=
+  hr.construction.kuApply_mem f hf
 
 theorem ruleOk {r : GLawfulProtocolRule Sig} (hmem : r ∈ registry.rules) :
-    ruleOkB registry.theory.argwiseAt r = true :=
-  hr.parts.2.2.2.2 r hmem
+    ruleOkB registry.theory.argwiseAt r = true := by
+  have h := hr.ok
+  simp only [okB, Bool.and_eq_true, List.all_eq_true] at h
+  exact h.2 r hmem
 
 /-- **Every term of a reachable state is one the construction rules build**: destructor-free and
 well-formed (`reachable_constructible`). -/
 theorem reachable {pre : GDetailedTrace Sig} {s : GState Sig}
     (hpre : GSteps registry initialState pre s) : ∀ F ∈ s, ∀ t ∈ F.terms, t.Constructible :=
-  reachable_constructible hr.laws hr.grounded.constructorOnly hr.argwiseGrounded hpre
+  hr.construction.reachable hpre
 
 end Requirements
 
@@ -444,11 +488,13 @@ theorem kuFreeLabels_constructKU (t : Sig.GTerm) :
   exact key _ fun st hst => (constructStep_of_mem registry t st hst).label_isKU
 
 /-- **The construction runs** from any state, for a normal form without fresh names that is
-destructor-free and well-formed, and ends with `KU t`.  Its arguments are normal forms too
+destructor-free and well-formed, in a registry with `pub` and the construction rule of every
+constructor, and ends with `KU t`.  Its arguments are normal forms too
 (`GTheory.subtermNormal`), so the construction of each of them concludes what the construction
 rule of the application reads, and that rule concludes the normal form of the application, which
 is `t`. -/
-theorem constructKU_runs (hr : Requirements registry) :
+theorem constructKU_runs (hpub : AttackerRules.pub Sig ∈ registry.rules)
+    (hku : ∀ f (hf : Sig.isDestructor f = false), AttackerRules.kuApply Sig f hf ∈ registry.rules) :
     ∀ (t : Sig.GTerm), registry.theory.normTerm t = t → t.freshFree = true →
       t.constructorOnly = true → t.wellFormed = true →
       ∀ s : GState Sig, ∃ s', GSteps registry s (constructKU registry t) s' ∧ s.Le s' ∧
@@ -467,7 +513,7 @@ theorem constructKU_runs (hr : Requirements registry) :
         rw [hconst c]
         trivial
       obtain ⟨s', htr, hle⟩ := GTransition.of_available (registry := registry)
-        (st := pubStep registry c) hr.pub_mem rfl hside (ConstructStep.pub c).noLinearPremise
+        (st := pubStep registry c) hpub rfl hside (ConstructStep.pub c).noLinearPremise
         (by intro f hf; simp [pubStep, AttackerRules.pub, GStep.premise, filterPersistent] at hf)
       refine ⟨s', GSteps.single htr, hle, htr.concluded_mem ?_ (by simp)⟩
       rw [GStep.conclusion]
@@ -506,7 +552,7 @@ theorem constructKU_runs (hr : Requirements registry) :
       have hcr : (kuStep registry f hf args).lawfulRule.rule = AttackerRules.kuApplyRule Sig f :=
         rfl
       obtain ⟨s₂, g₂, le₂, hc₂⟩ := fire_available registry
-        (st := kuStep registry f hf args) (hr.kuApply_mem f hf) rfl
+        (st := kuStep registry f hf args) (hku f hf) rfl
         (by rw [hcr]; rfl) (ConstructStep.ku f hf args).noLinearPremise
         (by
           intro F hF
@@ -770,7 +816,7 @@ theorem freshBlock_spec (hr : Requirements registry) {pre : GDetailedTrace Sig}
     -- and a normal form
     have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
       simp only [coerceTerm, hth, registry.theory.normTerm_idempotent]
-    obtain ⟨t', g, le, hKU⟩ := constructKU_runs registry hr _ hnorm hff hco hwf t
+    obtain ⟨t', g, le, hKU⟩ := constructKU_runs registry hr.pub_mem hr.kuApply_mem _ hnorm hff hco hwf t
     refine ⟨t', g, hst.upToFreshFreeKD_of_concluded hle le fun f hf => ?_⟩
     rw [coerce_mem_conclusion hc] at hf
     subst hf
@@ -932,8 +978,8 @@ instance of which has a fresh name, is realized by no trace the criterion keeps:
 without fresh names, or a `t` that after the context's definitions has no fresh name and
 public-sorted variables only.  A step concludes the fact, which the criterion forbids: a
 public-sorted variable is valued as a public constant, and the normal form of a destructor-free
-instance without a fresh name has none either (the carrier's construction laws). -/
-def kdFresh (hr : Requirements registry) {Pre : GDetailedTrace Sig → Prop} :
+instance without a fresh name has none either (the carrier's construction laws, `laws`). -/
+def kdFresh (laws : registry.theory.ConstructionLaws) {Pre : GDetailedTrace Sig → Prop} :
     ForbiddenPattern registry (fun dt => Pre dt ∧ freshNamesCriterion dt) :=
   ForbiddenPattern.ofFactResolved "kdFresh" kdFreshShape
     fun {dt} hn tv res isPub hres hpub F hbad st hst hF => by
@@ -949,13 +995,13 @@ def kdFresh (hr : Requirements registry) {Pre : GDetailedTrace Sig → Prop} :
             · rename_i hmetas
               simp only [Bool.and_eq_true] at hbad
               have hnone : ∀ m ∈ p.metas, False := by simp [List.isEmpty_iff.mp hmetas]
-              exact hr.laws.freshFree _
+              exact laws.freshFree _
                 (GTermPattern.destructorFree_eval p hbad.2 fun m hm => (hnone m hm).elim)
                 (GTermPattern.freshFree_eval p hbad.1 fun m hm => (hnone m hm).elim)
             · simp only [Bool.and_eq_true, List.all_eq_true] at hbad
               obtain ⟨⟨hq, hco⟩, hm⟩ := hbad
               rw [← hres p, GTermPattern.evalT_normalize_valuation]
-              exact hr.laws.freshFree _
+              exact laws.freshFree _
                 (GTermPattern.destructorFree_eval _ hco fun m hmq =>
                   GTerm.DestructorFree.of_isConst (hpub m (hm m hmq)))
                 (GTermPattern.freshFree_eval _ hq fun m hmq =>
@@ -984,7 +1030,7 @@ def freshNamesStep (hr : Requirements registry) (Pre : GDetailedTrace Sig → Pr
   establishes dt _ _ := freshEliminate_criterion dt
   preserves := hpre
   labels _ hv _ := kuFreeLabels_freshEliminate hr hv.1
-  patterns := [kdFresh hr]
+  patterns := [kdFresh hr.laws]
 
 /-- **Fresh names after pairing**, as the built-in criteria assemble them: its elimination keeps
 pairing's criterion, since it inserts no `coerce`. -/
