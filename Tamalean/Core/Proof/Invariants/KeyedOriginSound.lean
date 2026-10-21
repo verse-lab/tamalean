@@ -285,11 +285,12 @@ theorem outOK_sound (hcar : Carrier T V) (ρ : Sig.TermValuation) (sf : TermMeta
 /-! ## The invariant -/
 
 /-- The attacker received `S` before `p`: an output `Out(S)` is in a state reached before `p`,
-and a step before `p` concluded `KD(S)`, as the receipt of the output (`irecv`) does. -/
+and a step of `irecv` before `p`, the receipt of the output, concluded `KD(S)`. -/
 def ReceivedBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (S : Sig.GTerm)
     (p : Nat) : Prop :=
   (∃ i, i < p ∧ ∃ s, GSteps registry initialState (dt.take i) s ∧ GFact.Out S ∈ s) ∧
-    ConcludedBefore dt p (GFact.KD S)
+    ∃ q, ∃ hq : q < dt.length, q < p ∧ (dt[q]'hq).lawfulRule = AttackerRules.irecv Sig ∧
+      GFact.KD S ∈ (dt[q]'hq).conclusion
 
 /-- The attacker built `sym(m, k)` before `p`: a step before `p` fired the construction rule of
 `sym` (`AttackerRules.kuApplyLawful`, Tamarin's `[KU(m), KU(k)] → KU(sym(m, k))`), the normal
@@ -311,8 +312,8 @@ def Goal (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (sym : Sig.Fun
 theorem Goal.mono {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {sym : Sig.FunSym} {m k : Sig.GTerm} :
     ∀ p p', p ≤ p' → Goal registry dt sym m k p → Goal registry dt sym m k p' := by
-  rintro p p' hle (⟨⟨i, hip, h⟩, hc⟩ | ⟨b, hb, hbp, h⟩)
-  · exact .inl ⟨⟨i, Nat.lt_of_lt_of_le hip hle, h⟩, hc.mono hle⟩
+  rintro p p' hle (⟨⟨i, hip, h⟩, q, hq, hqp, hc⟩ | ⟨b, hb, hbp, h⟩)
+  · exact .inl ⟨⟨i, Nat.lt_of_lt_of_le hip hle, h⟩, q, hq, Nat.lt_of_lt_of_le hqp hle, hc⟩
   · exact .inr ⟨b, hb, Nat.lt_of_lt_of_le hbp hle, h⟩
 
 section Origin
@@ -429,10 +430,10 @@ theorem origin (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
       simpa using this _ hF
     rcases outOK_sound hcar _ _ tp hok hsub with heq | ⟨x, hx, hsx⟩
     · -- the honest output of `sym(m, k)` itself, received at `q'`
-      obtain ⟨q', hq', hrq', hq'p, hKD⟩ := hrecv
+      obtain ⟨q', hq', hrq', hq'p, hirecv, hKD⟩ := hrecv
       obtain ⟨s, hs, hmemOut⟩ := avail_after htr hr hOut
       exact .inl ⟨⟨r + 1, by omega, s, hs, by rw [heq]; exact hmemOut⟩,
-        ⟨q', hq', hq'p, by rw [heq]; exact hKD⟩⟩
+        ⟨q', hq', hq'p, hirecv, by rw [heq]; exact hKD⟩⟩
     · exact hsafe x hx hsx
   · -- deconstruction: the result sits in the carrier
     intro p below q hq hqp ax hax _ hcarK _ hsub
@@ -510,8 +511,9 @@ theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
     and_true] at hSn
   obtain ⟨hmn, hkn⟩ := hSn
   rcases origin hk htr hfu m k q _ (.refl _) hK with
-    ⟨⟨i, hiq, s, hs, hmem⟩, hcon⟩ | ⟨b, hb, hbq, hth, hside, hrule, hargs, hKUm, hKUk⟩
-  · refine .inl ⟨⟨i, hiq, s, hs, ?_⟩, hcon⟩
+    ⟨⟨i, hiq, s, hs, hmem⟩, q', hq', hq'q, -, hKD⟩ |
+      ⟨b, hb, hbq, hth, hside, hrule, hargs, hKUm, hKUk⟩
+  · refine .inl ⟨⟨i, hiq, s, hs, ?_⟩, q', hq', hq'q, hKD⟩
     rw [GTheory.normFact_eq]
     simpa [GFact.mapTerms, hk.carrier.argw _ hk.carrier.sym_argw, hmn, hkn] using hmem
   · have hreach : ∀ t, registry.theory.normTerm t = t → KUAt registry dt b t →
@@ -521,6 +523,32 @@ theorem source (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace S
       rw [GTheory.normFact_eq]
       simpa [GFact.mapTerms, htn] using hmem
     exact .inr ⟨hreach m hmn hKUm, hreach k hkn hKUk, b, hb, hbq, hth, hside, hrule, hargs⟩
+
+/-- **The source, by its steps**: if `sym(m, k)` is attacker knowledge after `q` steps, then before
+`q` a step of `irecv` received the keyed term, the normal form of its parameter being
+`sym(m, k)`, or a step of `sym`'s construction rule built it at `m` and `k`.  What the graph
+source names as nodes (`KeyedOriginGraphSound.lean`). -/
+theorem source_steps (hk : Checked V registry thys axioms ps P) {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (m k : Sig.GTerm) {q : Nat}
+    (hK : KnownAt registry dt q (.func V.sym [m, k])) :
+    (∃ r, ∃ hr : r < dt.length, r < q ∧ (dt[r]'hr).lawfulRule = AttackerRules.irecv Sig ∧
+      registry.theory.normTerm ((dt[r]'hr).valuation ⟨0⟩) = .func V.sym [m, k]) ∨
+    (∃ b, ∃ hb : b < dt.length, b < q ∧ (dt[b]'hb).theory = registry.theory ∧
+      (dt[b]'hb).sideConditionsHold ∧
+      (dt[b]'hb).lawfulRule = AttackerRules.kuApplyLawful Sig V.sym ∧
+      (List.range (Sig.funArity V.sym)).map
+        (fun i => registry.theory.normTerm ((dt[b]'hb).valuation ⟨i⟩)) = [m, k]) := by
+  rcases origin hk htr hfu m k q _ (.refl _) hK with
+    ⟨-, r, hr, hrq, hirecv, hKD⟩ | ⟨b, hb, hbq, hth, hside, hrule, hargs, -, -⟩
+  · refine .inl ⟨r, hr, hrq, hirecv, ?_⟩
+    have hT := registry.step_theory htr hr
+    obtain ⟨F, hF, hFe⟩ := GStep.mem_conclusion.mp hKD
+    rw [hirecv] at hF
+    simp only [AttackerRules.irecv, List.mem_singleton] at hF
+    subst hF
+    rw [hT, evalT_KD, GFact.KD.injEq] at hFe
+    simpa [AttackerRules.x, AttackerRules.x_id] using hFe
+  · exact .inr ⟨b, hb, hbq, hth, hside, hrule, hargs⟩
 
 /-! ## Packaged as source refinements -/
 

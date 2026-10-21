@@ -502,7 +502,9 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} {thys unions : 
       (dt[r]'hr).lawfulRule ∈ ps → (dt[r]'hr).sideConditionsHold →
       (∃ s, GSteps registry initialState (dt.take r) s ∧ ∀ f ∈ (dt[r]'hr).premise, f ∈ s) →
       ∀ T, GFact.Out T ∈ (dt[r]'hr).conclusion → P T →
-      (∃ q, ∃ hq : q < dt.length, r < q ∧ q < p ∧ GFact.KD T ∈ (dt[q]'hq).conclusion) → G p)
+      (∃ q, ∃ hq : q < dt.length, r < q ∧ q < p ∧
+        (dt[q]'hq).lawfulRule = AttackerRules.irecv Sig ∧ GFact.KD T ∈ (dt[q]'hq).conclusion) →
+      G p)
     (hkd : ∀ p, Below registry dt P G p → ∀ q (hq : q < dt.length), q < p →
       ∀ ax ∈ axioms, (dt[q]'hq).lawfulRule = AttackerRules.kdApply Sig ax →
       (∀ a ∈ ax.rule.args, ax.rule.rhs.occursIn a = true →
@@ -605,7 +607,7 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} {thys unions : 
       obtain ⟨r, hr, hrq, hOutC, hrrule, hrside⟩ := fact_origin hpre0 hOut
       obtain ⟨sr, _, hprer, htransr⟩ := hsteps.decompose hr
       exact hout p below r hr (Nat.lt_trans hrq hqp) (out_producer hs hrrule hOutC) hrside
-        ⟨sr, hprer, htransr.premise_avail⟩ T hOutC hP ⟨q, hq, hrq, hqp, hconcl⟩
+        ⟨sr, hprer, htransr.premise_avail⟩ T hOutC hP ⟨q, hq, hrq, hqp, h, hconcl⟩
     · -- `kdApply ax`: the carrier was known after `q` steps
       have hT : T = registry.theory.normTerm (ax.rule.rhs.eval (dt[q]'hq).valuation) := by
         rw [GStep.conclusion, h] at hconcl
