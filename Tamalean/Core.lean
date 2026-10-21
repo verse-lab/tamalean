@@ -24,6 +24,7 @@ import Tamalean.Core.FullAttacker.Registry
 import Tamalean.Core.FullAttacker.Inclusion
 import Tamalean.Core.Theory.DestructorConservativeSound
 import Tamalean.Core.Normalized.ConstructorLaws
+import Tamalean.Core.Normalized.Constructible
 import Tamalean.Core.Proof.Sources.ConstructorSourcesSound
 import Tamalean.Core.Theory.RTheoryFreshSound
 import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
