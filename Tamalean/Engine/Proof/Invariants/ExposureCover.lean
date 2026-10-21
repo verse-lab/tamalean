@@ -1,4 +1,5 @@
 import Tamalean.Engine.Proof.Sources.AtomicSources
+import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Engine.Proof.Constraints.OpenEquality
 
 /-!
@@ -60,7 +61,21 @@ Diffie-Hellman symbols do not, and are no union symbols.  Without union symbols 
 what it was, and its check fails at a union deconstruction, whose site is then neither a
 back-edge nor an output's.
 
-The proofs about these definitions are in `ExposureCoverSound.lean`.
+## As a graph source
+
+The analysis is also a graph source of `KU(?0)` (`graphSource`, `GraphSources.lean`), whose cases
+are parts of a constraint graph: where the context pins `?0` as a name that an honest rule `Rs`
+consumed, one case per step that can log the `KU` of a fresh name at the goal and per terminal
+site of `Rs`'s analysis (`graphCases`).  The step at the goal is a `coerce`, whose `KD` premise
+is left open, or a construction whose application can normalize to a fresh name, which the
+carrier says (`CollapseLaw`: a symbol it leaves out never does; under xor `x ⊕ y` can be `~n`).
+The witness is the site's step, as a node before the goal (`siteGraphCase`): the rule of the
+site, with the queried name at the site where the rule pins it fresh.  Where a case of the
+fact-state source records a derivation (`siteCase`), the graph source leaves the `coerce`'s `KD`
+premise open: what solves it is left to the search, and a leaf where it stays open is not solved.
+
+The proofs about these definitions are in `ExposureCoverSound.lean`, and those about the graph
+source in `ExposureGraphSound.lean`.
 -/
 
 namespace Tamalean.Core.Exposure
@@ -487,5 +502,78 @@ def tableSources (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     { raw with
       refined :=
         some (tableRefined registry opn hlaw hunion hconst hpayload hwf table htable t) }
+
+/-! ## The analysis as a graph source -/
+
+/-- **The collapse law of a carrier**: an application of a symbol that `collapse` leaves out
+never normalizes to a fresh name.  Every symbol at which the carrier normalizes argument-wise has
+it (`collapseLaw_of_argwise`), and so has every constructor of a carrier without a collapsing
+constructor law (`collapseLaw_of_freshSafeOnConstructors`).  The symbols of xor and of
+Diffie-Hellman do not: `x ⊕ y` and `inv(inv(x))` can be a fresh name. -/
+def CollapseLaw (T : GTheory Sig) (collapse : Sig.FunSym → Bool) : Prop :=
+  ∀ f, collapse f = false → ∀ args, ¬ (T.normTerm (.func f args)).IsFresh
+
+/-- **An action `KU p` of the rule `R` that can log a fresh name that the rule `Rs` consumed**,
+by the collapse law `collapse`: a metavariable the rule sorts no public name, and whose `Fr` it
+takes only if it is `Rs` (two steps that take one fresh name are one, `fresh_consumed_unique`);
+an application of arguments of a symbol `collapse` names (one without arguments exposes no name,
+`ExposureLaw`); a fresh name; no public name. -/
+def nameStep (collapse : Sig.FunSym → Bool) (Rs R : GLawfulProtocolRule Sig) :
+    Sig.GTermPattern → Bool
+  | .metaVar x =>
+      !decide (GTermCondition.isConst (.metaVar x) ∈ R.rule.sideConditions) &&
+        !(decide (GFactPattern.Fr (.metaVar x) ∈ R.rule.premises) && !decide (R = Rs))
+  | .func f ps => collapse f && !ps.isEmpty
+  | .fresh _ => true
+  | .const _ => false
+
+/-- **The instance of a site's witness**: the queried name, `?0`, at the site where the rule pins
+it fresh (`pinned`), and a new metavariable `?(1 + x)` for every other parameter `x`. -/
+def siteWitnessSubst (pinned : Bool) (m : TermMetaId) : TermMetaId → Sig.GTermPattern :=
+  fun x => if pinned && decide (x = m) then .metaVar ⟨0⟩ else .metaVar ⟨1 + x.val⟩
+
+/-- **The graph case of a step at the goal and a terminal site**: the step at `#0` that logs
+`KU(?0)` (`goalStepCase`), its parameters above the site's, its premises exploited above the
+site's; and the site's step at `#1`, before it, its premises exploited from `#2`
+(`witnessCase`), with the instance `siteWitnessSubst`. -/
+def siteGraphCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (step : GLawfulProtocolRule Sig × Sig.GTermPattern)
+    (site : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) : Ctx Sig :=
+  let pinned := decide (GTermCondition.isFresh (.metaVar site.2.2) ∈ site.1.rule.sideConditions)
+  goalStepCase registry (.metaVar ⟨0⟩) step.2 step.1 (1 + Node.paramCeil site.1)
+      (2 + 2 * site.1.rule.premises.length) ++
+    witnessCase registry site.1 (siteWitnessSubst pinned site.2.2) ⟨1⟩ 2
+
+/-- **The cases of the graph source at `KU(t)`**, in the context `ctx`: where the registry logs
+every `KU` it concludes (`RegistryEvidence.kuConcluded`) and the context pins `t` as a name that
+an honest rule `Rs` consumed (`AtomicSources.honestFreshSlot?`, read on the context's source view
+as the fact-state source reads it), the cases of every step that can log the name at the goal
+(`goalSteps` by `nameStep`) and every terminal site of `Rs`'s entry of the table, step by step;
+`none` where the context pins no such name or the table has no entry for `Rs`. -/
+def graphCases (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (collapse : Sig.FunSym → Bool) (table : List (ExposureEntry Sig)) (t : Sig.GTermPattern)
+    (ctx : Ctx Sig) : Option (List (Ctx Sig)) :=
+  if !E.kuConcluded then none else
+  let view := ctx.sourceView
+  match AtomicSources.honestFreshSlot? t view with
+  | none => none
+  | some s =>
+    match ruleAtSlot? view s with
+    | none => none
+    | some Rs =>
+      -- the name comparison first: cheap, and it fails for every entry but one
+      match table.find? (fun e => e.rule.rule.name == Rs.rule.name && decide (e.rule = Rs)) with
+      | none => none
+      | some e =>
+          some ((goalSteps registry (nameStep collapse Rs)).flatMap fun st =>
+            e.sites.map (siteGraphCase registry st))
+
+/-- **The exposure analysis as a graph source** of `KU(?0)`, from a precomputed table: the cases
+of `graphCases` at the use's term for `?0`.  Its certificate is `graphSource_extendsOn`
+(`ExposureGraphSound.lean`). -/
+def graphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (collapse : Sig.FunSym → Bool) (table : List (ExposureEntry Sig)) : GraphSource Sig where
+  goal := kuGoal (.metaVar ⟨0⟩)
+  cases := fun u ctx => graphCases registry collapse table (u.termOf ⟨0⟩) ctx
 
 end Tamalean.Core.Exposure
