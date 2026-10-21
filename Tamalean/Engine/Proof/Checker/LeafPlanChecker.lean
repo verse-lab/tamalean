@@ -17,9 +17,11 @@ leaf is closed:
   criteria's forbidden patterns and the closer of irreducible applications by heads
   (`irreducibleHead`) are such closers.
 
-The reductions are checked unpruned (`checkReductionFromR`): no closer runs on a case that is not
-a leaf.  The checker returns the obligations in the order of the plan's leaves, or `none` when it
-rejects the plan.  It takes the data `D` of the criteria and the evidence of the registry
+The reductions are checked unpruned (`checkReductionFromG`): no closer runs on a case that is not
+a leaf.  `solveAction` and `solvePremise` take the cases of the data's graph sources first, where
+one applies (`CriteriaData.graphSources`), and every reduction is otherwise `checkReductionFromR`'s.
+The checker returns the obligations in the order of the plan's leaves, or `none` when it rejects
+the plan.  It takes the data `D` of the criteria and the evidence of the registry
 (`RegistryEvidence`); over every trace, the data of no criteria (`checkLeafPlan_sound_all`).
 
 **New names.**  The checker carries the supply of new slots and metavariables down the plan
@@ -75,7 +77,7 @@ def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .leaf .lean => some [ctx]
   | .leaf (.closer c) => if c.check registry D ctx then some [] else none
   | .reduce r cases =>
-      match checkReductionFromR registry refs D next ctx r with
+      match checkReductionFromG registry refs D next ctx r with
       | none => none
       | some ctxs => checkLeafPlanListFrom registry refs D ctxs cases
 /-- Companion of `checkLeafPlanFrom`: each case, from its supply, with its sub-plan, the

@@ -567,7 +567,7 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntr
 /-- **The source table's part of the scope**: each entry is a checked plan, the kernel's verdict
 on its plan from its goal (`checkLeafPlan`, the first part of the entry's certificate,
 `SourceEntry.CheckedOn.checks`, which `source_table` emits), with no sources and with criteria
-data without a table (as a table is computed: with its criteria's own data,
+data without a table or graph sources (as a table is computed: with its criteria's own data,
 `RedundancyCriteria.checkerData`, or the data of no criteria), under any evidence of the
 registry; each entry is in the scope (`SourceEntry.inScopeB`); and every binder of each entry's
 goal occurs in its body (`Ctx.bindersOccurB`).  So an entry's leaves are
@@ -581,9 +581,10 @@ node's side condition unrecorded.  So no table `source_table` emits is in the sc
 the entry of a fresh name, whose goal sorts it fresh.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) : Prop where
   /-- Each entry's leaves are the plan checker's on its plan from its goal, with no sources and
-  criteria data without a table. -/
+  criteria data without a table or graph sources. -/
   checked : ∀ e ∈ table, ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-    D.table = [] ∧ @checkLeafPlan Sig registry E [] D e.goal e.plan = some e.leafCtxs
+    D.table = [] ∧ D.graphSources = [] ∧
+      @checkLeafPlan Sig registry E [] D e.goal e.plan = some e.leafCtxs
   /-- Each entry is in the scope (`SourceEntry.inScopeB`). -/
   entries : ∀ e ∈ table, e.inScopeB = true
   /-- Each entry's goal has the existentials and universals the witness evaluator decides, as
@@ -639,17 +640,17 @@ theorem TableScope.goal_unprimedNamesB (ht : TableScope registry table) {e : Sou
   exact this.1.2
 
 /-- **The leaves of an entry of a table of the scope are contexts the checker reaches from the
-entry's goal**, with no sources and criteria data without a table: the plan checker returns them
-for the entry's plan (`TableScope.checked`), whose data apply no destructor
+entry's goal**, with no sources and criteria data without a table or graph sources: the plan
+checker returns them for the entry's plan (`TableScope.checked`), whose data apply no destructor
 (`checkLeafPlan_reached`). -/
 theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig} (he : e ∈ table)
     {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
       D.table = [] ∧ @Reached Sig registry E [] D e.goal leaf := by
-  obtain ⟨E, D, hD, hchk⟩ := ht.checked e he
+  obtain ⟨E, D, hD, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, hD, checkLeafPlan_reached hin.1.1.1.2 hin.2 hchk leaf
+  exact ⟨E, D, hD, checkLeafPlan_reached hS hin.1.1.1.2 hin.2 hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
 
 /-- No leaf of a table of the scope applies a destructor (`Reached.noDestructor`, from the entry's

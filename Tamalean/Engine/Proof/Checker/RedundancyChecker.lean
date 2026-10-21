@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Engine.Proof.Sources.SourceCases
+import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Engine.Normalized.ConstraintLanguage
@@ -56,6 +57,14 @@ rules that a model decides once, and that reductions sound on every trace need. 
 reductions are where a `KD` premise comes from (`Reduction.solvePremise` on a `KD` premise) and
 one link of a chain (`Reduction.chainStep`); what closes a chain's branches is often the
 criteria, whose merges and ordering read the steps a chain adds.
+
+**Graph sources.**  The plan checker takes `checkReductionFromG`: `solveAction` at a slot without a
+node and `solvePremise` take the cases of the first graph source of the data that applies
+(`CriteriaData.graphSources`, `graphActionCases?`, `graphPremiseCases?`), as Tamarin's
+`solveWithSource` solves a goal by a precomputed source before the rules, and every other
+reduction, and these where no source applies, are `checkReductionFromR`'s: the table, then the
+rules.  No model registers a graph source yet, so the search, which judges its moves with
+`checkReductionFromR`, reads none, and with none the two are one (`checkReductionFromG_of_nil`).
 
 **The search's judgement.**  `checkReductionPrunedR`, `checkCloserR` and `checkPlanR` are the
 search's: it builds its plans with them, run compiled, dropping the cases the syntactic closer
@@ -143,6 +152,11 @@ structure CriteriaData (Sig : GProtocolSignature) where
   /-- The symbols whose construction nodes the checker marks irreducible up to the arrangement of
   AC factors (`Reduction.constructionNormal`, `Constraint.irreducibleAC`). -/
   constructionNormalAC : List Sig.FunSym := []
+  /-- The graph sources whose cases the plan checker's `solveAction` and `solvePremise` take
+  first, where one applies (`checkReductionFromG`), before the table's and the rules'.  The
+  criteria's own data has none (`RedundancyCriteria.checkerData`), nor does any model's yet; a plan
+  checked with some is proved by `checkLeafPlan_sound_graph`, which takes their certificates. -/
+  graphSources : List (GraphSource Sig) := []
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -162,6 +176,11 @@ def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData 
 /-- The same data with the source table `T`: what a plan that uses the table is checked with. -/
 def CriteriaData.withTable (D : CriteriaData Sig) (T : List (SourceEntry Sig)) : CriteriaData Sig :=
   { D with table := T }
+
+/-- The same data with the graph sources `S`: what a plan that uses them is checked with. -/
+def CriteriaData.withGraphSources (D : CriteriaData Sig) (S : List (GraphSource Sig)) :
+    CriteriaData Sig :=
+  { D with graphSources := S }
 
 /-! ## Reading a context after its definitions
 
@@ -513,6 +532,49 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
       checkSolveActionReduction registry next ctx s A
   | r => checkReductionFrom registry refs next ctx r
+
+/-- **One reduction of a plan over the traces the criteria keep, with graph sources first**:
+`solveAction` at a slot without a node takes the cases of the first graph source of the data
+that applies at the action (`graphActionCases?`), and `solvePremise` those of the first that
+applies at the premise (`graphPremiseCases?`), as Tamarin's `solveWithSource` solves a goal by a
+precomputed source before the rules; where none applies, and for every other reduction,
+`checkReductionFromR`: the table, then the rules.  The plan checker takes it
+(`checkLeafPlanFrom`); with no graph source it is `checkReductionFromR`
+(`checkReductionFromG_of_nil`). -/
+def checkReductionFromG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
+  | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).orElse fun _ =>
+      checkReductionFromR registry refs D next ctx (.solveAction s A)
+  | .solvePremise t l => (graphPremiseCases? registry D.graphSources next ctx t l).orElse fun _ =>
+      checkReductionFromR registry refs D next ctx (.solvePremise t l)
+  | r => checkReductionFromR registry refs D next ctx r
+
+/-- **A reduction other than `solveAction` and `solvePremise` reads no graph source.** -/
+theorem checkReductionFromG_of_ne {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig} (h₁ : ∀ s A, r ≠ .solveAction s A)
+    (h₂ : ∀ t l, r ≠ .solvePremise t l) :
+    checkReductionFromG registry refs D next ctx r =
+      checkReductionFromR registry refs D next ctx r := by
+  cases r <;> first | rfl | exact absurd rfl (h₁ _ _) | exact absurd rfl (h₂ _ _)
+
+/-- **With no graph source, a plan's reduction is `checkReductionFromR`'s**: what the search
+judges its moves with, and what the contexts the checker reaches are stated with
+(`Search.Reached`). -/
+theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} (hS : D.graphSources = [])
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
+    checkReductionFromG registry refs D next ctx r =
+      checkReductionFromR registry refs D next ctx r := by
+  cases r with
+  | solveAction s A =>
+      show (graphActionCases? registry D.graphSources next ctx s A).orElse _ = _
+      rw [hS]; rfl
+  | solvePremise t l =>
+      show (graphPremiseCases? registry D.graphSources next ctx t l).orElse _ = _
+      rw [hS]; rfl
+  | _ => rfl
 
 /-- **One reduction over the traces the criteria keep, on a context by itself**:
 `checkReductionFromR` from the context's ceilings (`Supply.ofCtx`), the cases without their
