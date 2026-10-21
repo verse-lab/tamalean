@@ -1063,12 +1063,17 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
       "AttackerRules.kdApply protocolSig sndAxiom],\n" ++
     "    Tamalean.Core.AttackerRules.kuApply protocolSig .pair (by decide), by decide +kernel⟩")
   let (ps, thys, unions, roots) := split
+  -- Each requirement is tried once its carrier's law elaborates: a model over an equational
+  -- builtin fails the law at once, and does not wait for the kernel's check of its rules.
+  let lawThen (law : String) (ty : String) (cmd : String) : CommandElabM Bool := do
+    if ← tryEmitCmd s!"example : ({registry}).theory.{ty} :=\n  {law}" then tryEmitCmd cmd
+    else pure false
   let freshName := s!"{registry}FreshNames"
-  let fresh ← tryEmitCmd
+  let fresh ← lawThen laws "ConstructionLaws"
     (s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
       s!"  ⟨by decide +kernel, {laws}⟩")
   let orderName := s!"{registry}DeconstructionFirst"
-  let order ← tryEmitCmd
+  let order ← lawThen roots "KeepsArgwiseRoots"
     (s!"def {orderName} : Tamalean.Core.DeconstructionFirst.Requirements {registry} :=\n" ++
       s!"  ⟨by decide +kernel, {roots}⟩")
   let normalName := s!"{registry}NormalConstruction"

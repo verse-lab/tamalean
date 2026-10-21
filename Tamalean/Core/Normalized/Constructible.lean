@@ -48,19 +48,21 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace GTheory
 
-/-- **The symbols at which the carrier's normalizer is known to be argument-wise**: those of its
-gate (`GTheory.argwise`), and every constructor when the normalizer is structural. -/
+/-- **The symbols at which the carrier's normalizer is known to be argument-wise**: every
+constructor when the normalizer is structural, and those of its gate (`GTheory.argwise`).  The
+flag comes first: the kernel evaluates it at once, and the gate of a carrier built from a rewrite
+theory only by evaluating the theory's opacity. -/
 def argwiseAt (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
-  T.argwise f || (T.constructorStructural && !Sig.isDestructor f)
+  (T.constructorStructural && !Sig.isDestructor f) || T.argwise f
 
 /-- At a gated symbol, normalization is argument-wise. -/
 theorem argwiseAt_sound (T : GTheory Sig) {f : Sig.FunSym} (h : T.argwiseAt f = true)
     (args : List Sig.GTerm) :
     T.normTerm (.func f args) = .func f (args.map T.normTerm) := by
   simp only [argwiseAt, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | ⟨hs, hd⟩
-  · exact T.argwise_sound f h args
+  rcases h with ⟨hs, hd⟩ | h
   · exact (T.constructorStructural_sound hs).2.2 f hd args
+  · exact T.argwise_sound f h args
 
 /-- Under a structural normalizer every constructor is gated. -/
 theorem argwiseAt_of_structural (T : GTheory Sig) (h : T.constructorStructural = true)
@@ -74,10 +76,10 @@ theorem KeepsArgwiseRoots.atGate {T : GTheory Sig} (h : T.KeepsArgwiseRoots) {g 
     (hg : Sig.isDestructor g = false) {f : Sig.FunSym} (hf : T.argwiseAt f = true)
     {vs bs : List Sig.GTerm} (heq : T.normTerm (.func g vs) = .func f bs) : g = f := by
   simp only [argwiseAt, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at hf
-  rcases hf with hf | ⟨hs, -⟩
-  · exact h g hg f hf vs bs heq
+  rcases hf with ⟨hs, -⟩ | hf
   · rw [(T.constructorStructural_sound hs).2.2 g hg vs] at heq
     injection heq
+  · exact h g hg f hf vs bs heq
 
 end GTheory
 
