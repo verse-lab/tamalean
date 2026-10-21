@@ -1031,7 +1031,7 @@ theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (h : Reached registry refs D ctx₀ ctx) : SelfSided ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ hcs hc ih =>
+  | step _ _ _ _ _ hcs hc ih =>
       exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec D ht ih hcs _ hc
 
 /-- **Every node of a context the checker reaches has its side conditions recorded**, on a

@@ -2779,7 +2779,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
     (he : D.eagerSubstitution = false) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : D.table = [])
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
     (hseed : ctx₀.formulasOnlyB = true)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : FactsPlaced l.ctx := by
   have htb : TableBinders D.table := fun e he' => by rw [ht] at he'; cases he'
@@ -2787,7 +2787,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
   | root => exact factsPlaced_of_formulasOnlyB hseed
   | @step l r cases k c hl' _ hhead hk ih =>
       have hm := List.mem_of_head? hhead
-      have hrw := (SearchReachable.opened he hg hv htb hb hsn hl').1
+      have hrw := (SearchReachable.opened he hg hv htb hb hsn hso hl').1
       have hmr : (r, cases) ∈ rankedMoves registry refs D l.ctx l.memo l.next := by
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
       have hnrw : r.rewritesCtx = false :=
@@ -2806,13 +2806,12 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
 /-! ## What the condition on the steps' instances leaves -/
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
-is known**, for the search with the source table `table`: the leaf writes a compound ground term
-as one concrete term (`Ctx.namesOnlyB`); or the constraint is a fact of no node at its slot
-(`OfNodeAt`), and it is either a conclusion or a fact in a state at a slot in the class of the
-slot of a node, where the leaf observes a sending (`K`) at that slot if the search has no source
-table. -/
+is known**, for the search with the source table `table`, at a leaf that writes names only as
+concrete terms: the constraint is a fact of no node at its slot (`OfNodeAt`), and it is either a
+conclusion or a fact in a state at a slot in the class of the slot of a node, where the leaf
+observes a sending (`K`) at that slot if the search has no source table. -/
 def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
-  ctx.namesOnlyB = false ∨ ¬OfNodeAt ctx c ∧
+  ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ (∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∧
         (table = [] → SentSlot ctx s)) ∨
@@ -2820,8 +2819,9 @@ def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constrai
 
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
 constraint for which the gap is stated (`NotOfStepLeft`), where every premise the leaf records
-loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table,
-every fact it places in a state is placed (`FactsPlaced`).  A fact at a quiet slot is in a class
+loosely is a premise of a node at its slot (`ConsumptionsTied`), the leaf writes names only as
+concrete terms (`NamesOnly`), and, without a source table, every fact it places in a state is
+placed (`FactsPlaced`).  A fact at a quiet slot is in a class
 without a node (`QuietSlot.classRep_ne`), and a fact of a node at its slot is not reported
 (`notOfStepUnanswered_of_leafFailure`); what is left is a fact at a slot where the leaf observes a
 sending, the `KU` of `inLog` or a copy of it. -/
@@ -2829,20 +2829,19 @@ theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
-    (htied : ConsumptionsTied l.ctx) (hplaced : D.table = [] → FactsPlaced l.ctx)
-    {c : Constraint Sig}
+    (htied : ConsumptionsTied l.ctx) (hnames : NamesOnly l.ctx)
+    (hplaced : D.table = [] → FactsPlaced l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepLeft D.table l.ctx c := by
   have hmem := mem_of_notOfStep hf
-  rcases notOfStepUnanswered_of_leafFailure hT hnd htied hf with h | ⟨hno, h | h⟩
-  · exact .inl h
+  obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hnames hf
   · obtain ⟨F, s, rfl, hcls⟩ := h
-    refine .inr ⟨hno, .inl ⟨F, s, rfl, hcls, fun ht => ?_⟩⟩
+    refine ⟨hno, .inl ⟨F, s, rfl, hcls, fun ht => ?_⟩⟩
     rcases hplaced ht F s hmem with htie | hsent | hq
     · exact absurd htie hno
     · exact hsent
     · obtain ⟨u, n, hn, hrep⟩ := hcls
       exact absurd hrep (hq.classRep_ne hn)
-  · exact .inr ⟨hno, .inr h⟩
+  · exact ⟨hno, .inr h⟩
 
 end Tamalean.Core.Refutation.Search

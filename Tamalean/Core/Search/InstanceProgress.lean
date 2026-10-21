@@ -1,5 +1,6 @@
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
+import Tamalean.Core.Search.Invariant.NamesOnly
 
 /-!
 # A constraint at a step that none of its class's instances has
@@ -9,8 +10,9 @@ reports a premise, a fresh name taken, a conclusion or a fact in a state of the 
 instance of a step of its slot's class has it after the leaf's definitions.  Such a constraint
 is one of the leaf itself, not of a node's record (`SolvedForm.mem_of_notOfStep`).  This module
 shows that the check reports no constraint that is a fact of a node at its slot (`OfNodeAt`), at
-a leaf that writes names only as concrete terms (`Ctx.namesOnlyB`)
-(`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`).  By the invariant of reached contexts,
+a leaf that writes names only as concrete terms (`NamesOnly`)
+(`SolvedForm.leafFailure_ne_notOfStep_of_ofNodeAt`), as every leaf the search reaches does
+(`Search.Reached.namesOnly`).  By the invariant of reached contexts,
 every premise and every fresh name taken that a leaf records loosely is such a fact
 (`Search.ConsumptionsTied`).  So the check reports at most a fact in a state or a conclusion
 that no node at its slot has, and a fact in a state only at a slot in the class of a node's slot
@@ -25,64 +27,19 @@ patterns (`List.contains`).  Two patterns with one value under every valuation a
 when every concrete term of both is a name (`GTermPattern.eq_of_eval_eq`).  A pattern that
 writes a compound ground term as one concrete term, `.concrete (pair(a, b))` for
 `pair(.concrete a, .concrete b)`, has the value of another pattern.  No model of the frontend
-writes one: its concrete terms are public names.
+writes one: its concrete terms are public names, and the scope asks it of the rules and the seed
+(`Search.ModelScope.namesOnly`, `Search.SeedScope.namesOnly`), which every context the checker
+reaches keeps (`Search.Reached.namesOnly`).
 -/
 namespace Tamalean.Core
 
-/-! ## Patterns whose concrete terms are names -/
+/-! ## Patterns whose concrete terms are names
 
-/-- The term is a name: a fresh name or a public name. -/
-def GTerm.isName {TSig : GTermSignature} : GTerm TSig → Bool
-  | .fresh _ | .const _ => true
-  | .func _ _ => false
+The test is the syntax layer's (`GTermPattern.namesOnly`, `Tamalean/Engine/Syntax/Names.lean`). -/
 
 namespace GTermPattern
 
 variable {TSig : GTermSignature}
-
-mutual
-
-/-- **Every concrete term of the pattern is a name** (`GTerm.isName`): the pattern writes no
-compound ground term as one concrete term. -/
-def namesOnly : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.isName
-  | .func _ args => namesOnlyList args
-
-/-- `namesOnly` of every pattern of the list. -/
-def namesOnlyList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => namesOnly p && namesOnlyList ps
-
-end
-
-@[simp] theorem namesOnlyList_eq (ps : List (GTermPattern TSig)) :
-    namesOnlyList ps = ps.all namesOnly := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [namesOnlyList, ih]
-
-@[simp] theorem namesOnly_metaVar (m : TermMetaId) :
-    (metaVar (TSig := TSig) m).namesOnly = true := rfl
-
-@[simp] theorem namesOnly_concrete (t : GTerm TSig) : (concrete t).namesOnly = t.isName := rfl
-
-@[simp] theorem namesOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).namesOnly = args.all namesOnly := by
-  simp [namesOnly]
-
-/-- **A substitution by patterns whose concrete terms are names keeps a pattern so.** -/
-theorem namesOnly_subst {σ : TermMetaId → GTermPattern TSig} (hσ : ∀ m, (σ m).namesOnly = true) :
-    ∀ p : GTermPattern TSig, p.namesOnly = true → (p.subst σ).namesOnly = true := by
-  intro p
-  induction p using inductionOn with
-  | metaVar m => intro _; exact hσ m
-  | concrete t => intro h; exact h
-  | func f args ih =>
-      intro h
-      simp only [subst_func, namesOnly_func, List.all_eq_true, List.mem_map] at h ⊢
-      rintro _ ⟨q, hq, rfl⟩
-      exact ih q hq (h q hq)
 
 /-- A name and a valuation's value of a metavariable differ for some valuation. -/
 theorem exists_eval_ne_concrete (m : TermMetaId) (t : GTerm TSig) :
@@ -210,23 +167,6 @@ namespace GFactPattern
 
 variable {Sig : GProtocolSignature}
 
-/-- **Every concrete term of the fact is a name** (`GTermPattern.namesOnly`). -/
-def namesOnly : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.namesOnly
-  | .ProtoFact _ args => args.all GTermPattern.namesOnly
-
-/-- A substitution by patterns whose concrete terms are names keeps a fact so. -/
-theorem namesOnly_subst {σ : TermMetaId → Sig.GTermPattern}
-    (hσ : ∀ m, (σ m).namesOnly = true) (F : GFactPattern Sig) (hF : F.namesOnly = true) :
-    (F.subst σ).namesOnly = true := by
-  cases F with
-  | In t | Out t | Fr t | KD t | KU t =>
-      exact GTermPattern.namesOnly_subst hσ t hF
-  | ProtoFact s args =>
-      simp only [namesOnly, subst, List.all_eq_true, List.mem_map] at hF ⊢
-      rintro _ ⟨q, hq, rfl⟩
-      exact GTermPattern.namesOnly_subst hσ q (hF q hq)
-
 /-- **Two facts whose concrete terms are names, with one value under every valuation, are one
 fact** (`GTermPattern.eq_of_eval_eq`). -/
 theorem eq_of_eval_eq (F G : GFactPattern Sig) (hF : F.namesOnly = true)
@@ -252,144 +192,6 @@ end GFactPattern
 
 end Tamalean.Core
 
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
-variable {Sig : GProtocolSignature}
-
-/-- **The constraint writes names only as concrete terms** where the condition on the steps'
-instances reads it (`GTermPattern.namesOnly`): a positive equation, of which the definitions are
-read; a premise, a fresh name taken, a fact in a state and a conclusion; and a node, in its
-instance and its rule's premises and conclusions.  Every other constraint is so. -/
-def Constraint.namesOnly : Constraint Sig → Bool
-  | .formula (.atom true (.mEq a b)) => a.namesOnly && b.namesOnly
-  | .premiseAt F _ | .factInState F _ | .conclusionAt F _ => F.namesOnly
-  | .frPremise t _ => t.namesOnly
-  | .node _ n => n.inst.all GTermPattern.namesOnly &&
-      n.rule.rule.premises.all GFactPattern.namesOnly &&
-      n.rule.rule.conclusions.all GFactPattern.namesOnly
-  | _ => true
-
-/-- **The context writes names only as concrete terms** (`Constraint.namesOnly`): no equation,
-fact or node of it writes a compound ground term as one concrete term, such as
-`.concrete (pair(a, b))` for `pair(.concrete a, .concrete b)`.  A model of the frontend writes
-only public names as concrete terms. -/
-def Ctx.namesOnlyB (ctx : Ctx Sig) : Bool := ctx.all Constraint.namesOnly
-
-/-! ## Definitions read off equations that write names only -/
-
-/-- The parts an equation splits into write names only where its sides do. -/
-theorem alignArgwise_namesOnly (argwise : Sig.FunSym → Bool) :
-    ∀ (n : Nat) (l r : Sig.GTermPattern), l.namesOnly = true → r.namesOnly = true →
-      ∀ p ∈ alignArgwise argwise n l r, p.1.namesOnly = true ∧ p.2.namesOnly = true := by
-  intro n
-  induction n with
-  | zero =>
-      intro l r hl hr p hp
-      simp only [alignArgwise, List.mem_singleton] at hp
-      subst hp
-      exact ⟨hl, hr⟩
-  | succ n ih =>
-      intro l r hl hr p hp
-      simp only [alignArgwise, List.mem_cons] at hp
-      rcases hp with rfl | hp
-      · exact ⟨hl, hr⟩
-      · split at hp
-        · rename_i f as g bs
-          split_ifs at hp with hc
-          · obtain ⟨⟨x, y⟩, hxy, hp⟩ := List.mem_flatMap.mp hp
-            have hx := (List.of_mem_zip hxy).1
-            have hy := (List.of_mem_zip hxy).2
-            simp only [GTermPattern.namesOnly_func, List.all_eq_true] at hl hr
-            exact ih x y (hl x hx) (hr y hy) p hp
-          · simp at hp
-        · simp at hp
-
-/-- A definition read off a part whose sides write names only writes names only. -/
-theorem orientWith_namesOnly (defs : List (TermMetaId × Sig.GTermPattern))
-    {p : Sig.GTermPattern × Sig.GTermPattern} (hp : p.1.namesOnly = true ∧ p.2.namesOnly = true)
-    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith defs p = some d) :
-    d.2.namesOnly = true := by
-  obtain ⟨l, r⟩ := p
-  cases l with
-  | metaVar a =>
-      cases r with
-      | metaVar b =>
-          simp only [orientWith] at hd
-          split_ifs at hd <;> first | (simp at hd; done) | (cases hd; rfl)
-      | concrete t => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.2
-      | func f as => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.2
-  | concrete t =>
-      cases r with
-      | metaVar b => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.1
-      | concrete _ => simp [orientWith] at hd
-      | func _ _ => simp [orientWith] at hd
-  | func f as =>
-      cases r with
-      | metaVar b => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.1
-      | concrete _ => simp [orientWith] at hd
-      | func _ _ => simp [orientWith] at hd
-
-/-- The definitions `addDef` keeps write names only where the parts they are read off do. -/
-theorem foldl_addDef_namesOnly :
-    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
-      (defs : List (TermMetaId × Sig.GTermPattern)),
-      (∀ p ∈ ps, p.1.namesOnly = true ∧ p.2.namesOnly = true) →
-      (∀ d ∈ defs, d.2.namesOnly = true) → ∀ d ∈ ps.foldl addDef defs, d.2.namesOnly = true
-  | [], _, _, hdefs => hdefs
-  | p :: ps, defs, hps, hdefs => by
-      refine foldl_addDef_namesOnly ps (addDef defs p)
-        (fun q hq => hps q (List.mem_cons_of_mem _ hq)) fun d hd => ?_
-      unfold addDef at hd
-      split at hd
-      · exact hdefs d hd
-      · rename_i d' hor
-        split_ifs at hd
-        · exact hdefs d hd
-        · rcases List.mem_cons.mp hd with rfl | hd
-          · exact orientWith_namesOnly defs (hps p List.mem_cons_self) hor
-          · exact hdefs d hd
-
-/-- **Every definition of a context whose positive equations write names only writes names
-only.** -/
-theorem ctxDefs_namesOnly (T : GTheory Sig) {ctx : Ctx Sig}
-    (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
-      a.namesOnly = true ∧ b.namesOnly = true) :
-    ∀ d ∈ ctxDefs T ctx, d.2.namesOnly = true :=
-  foldl_addDef_namesOnly _ [] (fun p hp => by
-    obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp (List.mem_reverse.mp hp)
-    split at hp
-    · rename_i a b
-      obtain ⟨ha, hb⟩ := h a b hc
-      exact alignArgwise_namesOnly T.argwise alignDepth a b ha hb p hp
-    · simp at hp) (by simp)
-
-/-- Substituting definitions that write names only, any number of times, keeps a pattern
-writing names only. -/
-theorem resolveN_namesOnly {defs : List (TermMetaId × Sig.GTermPattern)}
-    (hdefs : ∀ d ∈ defs, d.2.namesOnly = true) :
-    ∀ (k : Nat) (p : Sig.GTermPattern), p.namesOnly = true →
-      (resolveN defs k p).namesOnly = true := by
-  have hσ : ∀ m, (defsSubst defs m).namesOnly = true := fun m => by
-    unfold defsSubst
-    split
-    · rename_i d hfind
-      exact hdefs d (List.mem_of_find?_eq_some hfind)
-    · rfl
-  intro k
-  induction k with
-  | zero => intro p hp; exact hp
-  | succ k ih =>
-      intro p hp
-      simp only [resolveN]
-      split
-      · exact hp
-      · exact ih _ (GTermPattern.namesOnly_subst hσ p hp)
-
-end Tamalean.Core.Refutation.Checker
-
-
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
@@ -412,11 +214,11 @@ def OfNodeAt (C : Ctx Sig) : Constraint Sig → Prop
   | _ => True
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
-is known**: the leaf writes a compound ground term as one concrete term (`Ctx.namesOnlyB`); or
-the constraint is a fact of no node at its slot (`OfNodeAt`) and is a fact in a state, at a slot
-in the class of the slot of a node, or a conclusion. -/
+is known**, at a leaf that writes names only as concrete terms: the constraint is a fact of no
+node at its slot (`OfNodeAt`) and is a fact in a state, at a slot in the class of the slot of a
+node, or a conclusion. -/
 def NotOfStepUnanswered (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
-  ctx.namesOnlyB = false ∨ ¬OfNodeAt ctx c ∧
+  ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ ∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∨
       ∃ F s, c = .conclusionAt F s)
@@ -433,22 +235,19 @@ variable {Sig : GProtocolSignature}
 /-! ## The facts of a leaf that writes names only, after its definitions -/
 
 /-- At a context that writes names only, the definitions of its expansion write names only. -/
-theorem defs_namesOnly (T : GTheory Sig) {ctx : Ctx Sig} (h : ctx.namesOnlyB = true) :
-    ∀ d ∈ ctxDefs T (readCtx ctx), d.2.namesOnly = true :=
-  ctxDefs_namesOnly T fun a b hab => by
-    have hm := mem_of_mem_expand_atom (a := .mEq a b) (fun _ _ h => by cases h) hab
-    have := List.all_eq_true.mp h _ hm
-    simpa [Constraint.namesOnly] using this
+theorem defs_namesOnly (T : GTheory Sig) {ctx : Ctx Sig} (h : NamesOnly ctx) :
+    DefsNamesOnly (ctxDefs T (readCtx ctx)) :=
+  ctxDefs_namesOnly T h.expand
 
 /-- A fact that writes names only, after the definitions of a context that writes names only,
 writes names only. -/
 theorem resFact_namesOnly {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {cert : Certificate Sig} (h : ctx.namesOnlyB = true) {F : GFactPattern Sig}
+    {cert : Certificate Sig} (h : NamesOnly ctx) {F : GFactPattern Sig}
     (hF : F.namesOnly = true) :
     ((View.of registry (readCtx ctx) cert).resFact F).namesOnly = true := by
   simp only [View.resFact, resolveFact, View.of]
-  exact GFactPattern.namesOnly_subst (fun m => resolveN_namesOnly
-    (defs_namesOnly registry.theory h) _ _ rfl) F hF
+  exact GFactPattern.namesOnly_subst (fun m =>
+    (defs_namesOnly registry.theory h).resolveN _ _ rfl) F hF
 
 /-- **At a leaf that passes the condition on equations and writes names only, two facts that
 write names only and that every solution of the leaf's equations makes one are one after the
@@ -456,7 +255,7 @@ leaf's definitions**: they have one value under every valuation (`unifies_resolv
 facts that write names only with that are one (`GFactPattern.eq_of_eval_eq`). -/
 theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hnames : ctx.namesOnlyB = true)
+    (hnd : NoDestructor ctx) (hnames : NamesOnly ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     {F G : GFactPattern Sig} (hF : F.namesOnly = true) (hG : G.namesOnly = true)
     (hu : FactsUnified ctx F G) :
@@ -469,18 +268,14 @@ theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 
 /-- A premise or a conclusion of a node of a context that writes names only writes names
 only. -/
-theorem node_fact_namesOnly {ctx : Ctx Sig} (h : ctx.namesOnlyB = true) {s : TimeMetaId}
+theorem node_fact_namesOnly {ctx : Ctx Sig} (h : NamesOnly ctx) {s : TimeMetaId}
     {n : Checker.Node Sig} (hn : Constraint.node s n ∈ ctx) {P₀ : GFactPattern Sig}
     (hP₀ : P₀ ∈ n.rule.rule.premises ∨ P₀ ∈ n.rule.rule.conclusions) :
     (P₀.subst n.σ).namesOnly = true := by
-  have := List.all_eq_true.mp h _ hn
-  simp only [Constraint.namesOnly, Bool.and_eq_true, List.all_eq_true] at this
-  obtain ⟨⟨hi, hp⟩, hc⟩ := this
-  refine GFactPattern.namesOnly_subst (fun m => ?_) P₀ (hP₀.elim (hp _) (hc _))
-  simp only [Checker.Node.σ, List.getD_eq_getElem?_getD]
-  cases hm : n.inst[m.val]? with
-  | none => rfl
-  | some p => exact hi p (List.mem_of_getElem? hm)
+  have hno : n.namesOnly = true := h _ hn
+  rcases hP₀ with hP₀ | hP₀
+  · exact Node.premise_namesOnly hno (List.mem_map_of_mem hP₀)
+  · exact Node.conclusion_namesOnly hno (List.mem_map_of_mem hP₀)
 
 /-- **A premise of a node at `#s` that every solution makes one with `F` is, after the leaf's
 definitions, a premise of the instance of a step of the class of `#s`**, as the check reads it,
@@ -488,7 +283,7 @@ at a leaf that passes the condition on equations and writes names only: the node
 such a step (`mem_stepsAt_of_node`). -/
 theorem premise_of_premiseOfNode {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hnames : ctx.namesOnlyB = true)
+    (hnd : NoDestructor ctx) (hnames : NamesOnly ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
       (readCtx ctx) = none)
     {F : GFactPattern Sig} {s : TimeMetaId} (hF : F.namesOnly = true)
@@ -508,7 +303,7 @@ definitions, a conclusion of the instance of a step of the class of `#s`**, as t
 it, at a leaf that passes the condition on equations and writes names only. -/
 theorem conclusion_of_conclusionOfNode {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor ctx) (hnames : ctx.namesOnlyB = true)
+    (hnd : NoDestructor ctx) (hnames : NamesOnly ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
       (readCtx ctx) = none)
     {F : GFactPattern Sig} {s : TimeMetaId} (hF : F.namesOnly = true)
@@ -653,11 +448,11 @@ theorem leafFailure_ne_notOfStep_of_ofNodeAt {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
-    (hnames : l.ctx.namesOnlyB = true) {c : Constraint Sig} (hc : OfNodeAt l.ctx c) :
+    (hnames : NamesOnly l.ctx) {c : Constraint Sig} (hc : OfNodeAt l.ctx c) :
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c))) := by
   intro hf
   obtain ⟨cert, -, heq, hmem, h⟩ := notOfStep_cases hf
-  have hcn := List.all_eq_true.mp hnames c hmem
+  have hcn := hnames c hmem
   rcases h with ⟨F, s, rfl, hno⟩ | ⟨t, s, rfl, hno⟩ | ⟨F, s, rfl, hno⟩ | ⟨F, s, rfl, -, hno⟩
   · exact hno (premise_of_premiseOfNode hT hnd hnames heq hcn hc)
   · exact hno (premise_of_premiseOfNode hT hnd hnames heq hcn hc)
@@ -667,20 +462,19 @@ theorem leafFailure_ne_notOfStep_of_ofNodeAt {registry : GRuleRegistry Sig}
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
 constraint for which the gap is stated (`NotOfStepUnanswered`), where every premise the leaf
 records loosely is a premise of a node at its slot (`ConsumptionsTied`, a conjunct of the
-invariant of reached contexts): at a leaf that writes names only, a constraint that is a fact of
-a node at its slot is not reported (`leafFailure_ne_notOfStep_of_ofNodeAt`); a premise and a
-fresh name taken are such facts; and a fact in a state is reported only at a slot whose class has
-a step, which is a node of the leaf (`node_of_stepAt`). -/
+invariant of reached contexts) and the leaf writes names only as concrete terms (`NamesOnly`,
+another conjunct): a constraint that is a fact of a node at its slot is not reported
+(`leafFailure_ne_notOfStep_of_ofNodeAt`); a premise and a fresh name taken are such facts; and a
+fact in a state is reported only at a slot whose class has a step, which is a node of the leaf
+(`node_of_stepAt`). -/
 theorem notOfStepUnanswered_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
-    (htied : ConsumptionsTied l.ctx) {c : Constraint Sig}
+    (htied : ConsumptionsTied l.ctx) (hnames : NamesOnly l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepUnanswered l.ctx c := by
-  cases hnames : l.ctx.namesOnlyB
-  · exact .inl hnames
-  refine .inr ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hnd hnames hc hf, ?_⟩
+  refine ⟨fun hc => leafFailure_ne_notOfStep_of_ofNodeAt hT hnd hnames hc hf, ?_⟩
   obtain ⟨cert, hcn, -, hmem, h⟩ := notOfStep_cases hf
   rcases h with ⟨F, s, rfl, hno⟩ | ⟨t, s, rfl, hno⟩ | ⟨F, s, rfl, -⟩ | ⟨F, s, rfl, hst, -⟩
   · exact absurd (htied.1 F s hmem) fun hc =>

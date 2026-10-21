@@ -134,7 +134,10 @@ What this is not:
   context (§3.2), and a sorted metavariable equated with an application of a
   symbol with a table of variants is evaluated by them (`defVariants`, below);
 - a concrete term is compared as a whole: a pattern-level application of the
-  rule against a concrete term of the goal is kept as an equation;
+  rule against a concrete term of the goal is kept as an equation. In the scope
+  of the completeness statements every concrete term of a context the checker
+  reaches is a name (`Reached.namesOnly`), and over a structural carrier
+  `sortedClash` closes an application of a constructor against a name;
 - on its own it does not shorten the plans of the corpus. Of the 158 plans
   `certify` finds in it, 152 have the size they had: every plan over xor and
   over multiset union, and every plan over a model without an equational
@@ -2667,9 +2670,10 @@ constructor, whose node a source case records, only `isend` concluding `In`,
 only `fr` concluding `Fr`, and every rule that logs a `KU` concluding it
 (`kuConcludedB`), sources that record a derivation in every case,
 record its attacker steps, a construction's step as a node (§3), keep a
-context without destructors, and keep its names without a prime
-(`ExactSources`, `StepRecordingSources`, `DestructorFreeSources`,
-`PrimeFreeSources`: the frontend registers the four for the sources it derives),
+context without destructors, keep its names without a prime, and keep it
+writing names only as concrete terms (`ExactSources`, `StepRecordingSources`,
+`DestructorFreeSources`, `PrimeFreeSources`, `NamesOnlySources`: the frontend
+registers the five for the sources it derives),
 with no last-resort schema of a protocol fact or an
 output (`noStepFactLastResortB`: the check counts the occurrences of such a
 fact one by one, and the search chases them one by one, but not through a
@@ -2679,7 +2683,10 @@ the tactic (`TablesComplete`; the frontend's models have them, their enums
 being their rules' symbols), rules none of whose public names has a prime
 (`GRuleRegistry.unprimedNamesB`, as no quoted name of Tamarin has: the
 construction gives the public variables a solved leaf leaves open the names
-`A'`, `B'`, …, so that these names are none a rule mentions), no rule that logs
+`A'`, `B'`, …, so that these names are none a rule mentions), rules that write
+names only as concrete terms (`GRuleRegistry.namesOnlyB`, as the frontend writes
+them: a closed term is a pattern built from symbols, `h(.concrete 'a')`, never one
+concrete term `.concrete (h('a'))`, which the checker compares as a whole), no rule that logs
 a `KU` or a `K` together with another action (`GRuleRegistry.attackerActionsAloneB`,
 Tamarin's reserved names: no protocol rule logs `K` or `KU`, and each of the
 attacker's rules logs one action), and a source
@@ -2687,9 +2694,10 @@ table of checked plans: each entry's
 leaves are the plan checker's on its plan from its goal, with no sources and
 criteria data without a table (the first part of the certificate
 `source_table` emits), its goal is as a seed is (no constraint but formulas, no
-destructor, its universals decided, no public name with a prime; every binder of
-its formulas occurs in its body), its plan's data apply no destructor and have no
-name with a prime, and each of its cases contains a
+destructor, its universals decided, no public name with a prime, only names as
+concrete terms; every binder of its formulas occurs in its body), its plan's data
+apply no destructor, have no name with a prime and write names only, and each of
+its cases contains a
 node at the slot of its goal, as each case of a precomputed source of Tamarin
 does (`TableScope`). The entries' leaves are then contexts the checker reaches from
 their goals, at which the invariant below holds, as a case of the table needs.
@@ -2706,13 +2714,14 @@ positive and negative guards, an action in which the variable occurs at an
 argument-wise position, an equation whose other side is fixed further out, or one
 through a variable bound inside it), and every binder of its formulas occurs in
 its body (`Ctx.bindersOccurB`, as in a guarded formula, whose bound variables
-occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), and none
-of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules); with
+occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), none
+of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules), and it
+writes names only as concrete terms (`Ctx.namesOnlyB`, as for the rules); with
 the universals, Tamarin's guardedness, read on the seed. The scope asks the same
 guards of the source table's goals. For the statement about a lemma
 (`LemmaScope`), the seed's part is three checks the kernel decides on the
 lemma and its reused lemmas: the lemma is closed, the context `certify`
-searches from passes the checks above, the one on names included
+searches from passes the checks above, the two on names included
 (`Ctx.seedScopeB`), and the witness evaluator decides the lemma's negation
 (`TraceEval.decidesB`: every quantifier of it has the guards the evaluator
 reads, as the antecedent's actions guard the outer ones). The criteria
@@ -2725,14 +2734,16 @@ lemma.
 
 **The invariant** (`Invariant`), over every context the checker reaches from
 the seed by reductions it accepts, in any plan, written by hand or not, whose
-data apply no destructor, taken from a supply that bounds the context (above its
+data apply no destructor, have no public name with a prime and write names only
+as concrete terms, taken from a supply that bounds the context (above its
 metavariables and slots, so that the names a case takes are new) (`Reached`;
 the search's leaves are such contexts, `SearchReachable.reached`, proved, and so
 are a plan's leaves: both carry a bounding supply down from the root, every case
 of a checked reduction being bounded by its supply,
 `checkReductionFromR_bounds`). The data are
 what a plan supplies of its own and a case then contains: the bindings of an
-instance and the target of a rewriting (`Reduction.dataConstructorOnly`). The
+instance and the target of a rewriting (`Reduction.dataConstructorOnly`,
+`Reduction.dataUnprimed`, `Reduction.dataNamesOnly`). The
 checker does not refuse other data, and a plan with them is sound; its leaves
 are just outside the statements. The search skips such moves (`acceptedMoves`),
 which no lemma of the tests and examples proposes. The invariant is what the
@@ -2775,7 +2786,13 @@ it at a context that has no such name, which every context the checker reaches
 is, `SearchNamesUnprimed.of_scope`, since the search builds its data from the
 context; and the sources' cases and the source table's leaves keep it,
 `PrimeFreeSources`, `TableScope`), so that the names the construction gives
-the variables a solved leaf leaves open, `A'`, `B'`, …, are faithful. The
+the variables a solved leaf leaves open, `A'`, `B'`, …, are faithful; and every
+concrete term of a pattern of it, or of a rule of one of its nodes, is a name
+(`Reached.namesOnly`, in the same way: `Reduction.dataNamesOnly`,
+`SearchNamesOnly.of_scope`, `NamesOnlySources`, `TableScope`), so that no side of
+an equation is a compound term written as one concrete term, which the checker
+compares as a whole and so neither splits nor closes, and two facts with one
+value after the definitions are one pattern, as the check compares them. The
 edges, the actions and the premises recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context
@@ -2915,9 +2932,9 @@ takes two slots of one class of the context's time-point equalities for one
 time point (`leafFailure_ne_disequation`, `openContra_of_negatedLogged`),
 every carrier having the open comparison's law (`GTheory.freshSubstStable`);
 and a constraint the check finds at no step's instance is proved to be one of
-the leaf itself, not of a node's record (`mem_of_notOfStep`), and, at a leaf
-that writes names only as concrete terms, no fact of a node at its slot under
-every solution of the equations (`notOfStepUnanswered_of_leafFailure`, in
+the leaf itself, not of a node's record (`mem_of_notOfStep`), and, the leaf
+writing names only as concrete terms (`Reached.namesOnly`), no fact of a node at
+its slot under every solution of the equations (`notOfStepUnanswered_of_leafFailure`, in
 `Tamalean/Core/Search/InstanceProgress.lean`): every premise a reached context
 records loosely, the copies of `splitEq` and `splitAtoms`, is such a fact
 (`Reached.consumptionsTied`). Without a source table, the check reports no fact
@@ -2975,7 +2992,10 @@ fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
 where the search has no move, the case of a decomposition adds nothing the leaf
 lacks, so the leaf has the argument equations, one of which fails and is
 smaller; heads that clash close the leaf (`sortedClash`), and so does a
-metavariable below argument-wise heads (`occursClash`). An action observed at a
+metavariable below argument-wise heads (`occursClash`); and no side of an
+equation is a compound term written as one concrete term, which the checker
+neither splits nor closes, since the leaf and its definitions write names only
+(`resolvedIn_namesOnly`). An action observed at a
 step that no instance of its class logs has a move, its origin: at a slot with
 a node the search's last tier proposes it for every such goal of the goal
 reader (`actionMoves`), and each of its cases adds an equation the leaf lacks;
@@ -2996,8 +3016,8 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 
 | Hypothesis | The gap |
 |---|---|
-| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; a source case's conclusion the certificate does not read; and any constraint at a leaf that writes a compound ground term as one concrete term (the check compares facts as patterns). The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
+| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash and whose sides after the definitions write names only, in the scope two applications of one head and two arities or two names that `atomDistinctClash` does not separate; or a metavariable's whose resolved equation the leaf has already); every other is proved to have one, and no side of an equation at a leaf the search reaches is a compound term written as one concrete term (`Reached.namesOnly`, `resolvedIn_namesOnly`) |
+| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. A leaf the search reaches writes names only as concrete terms (`Reached.namesOnly`), so that the check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
 | `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `freshTwice` | a move for a fresh name that nodes of two classes take, where the leaf records a consumption of it under a metavariable defined as a term, which the search does not restate (`UnrestatedFresh`). It goes away when the search substitutes the definitions eagerly for every model, as Tamarin does (`substSystem`; today only over Diffie–Hellman, xor and multiset union, `CriteriaData.eagerSubstitution`), which is separate work. Every other case has a move, the eager `freshUnique`: on nodes that take the name, after the restatements (`hasMove_of_freshTwice`), and on two `fr` steps that generate it, under every carrier (`hasMove_of_freshGenerated`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
@@ -3903,7 +3923,9 @@ What these tests still do not read, so that an open leaf can have it:
   loggings of terms that are equal only modulo Diffie-Hellman or xor are not merged
   (Tamarin compares normal forms modulo AC);
 - a term the context holds as one concrete term rather than as a pattern
-  application is not looked into: no test sees a pair there;
+  application is not looked into: no test sees a pair there (a context the
+  checker reaches from a seed of the scope of the completeness statements holds
+  only names as concrete terms, `Reached.namesOnly`);
 - for a `KD` in a state, the ordering is proposed for an application of a symbol
   that is no transparent head; such a `KD` and a logged `KU` of one fresh name, of
   one variable or of one pair are not ordered by the search (the reduction accepts
