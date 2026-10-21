@@ -7,7 +7,7 @@ import Tamalean.Engine.Theory.NormalizationSpec
 # Freshness of rewrite carriers: the syntactic test
 
 `Equations.noFreshCollapse`: no equation of a theory has a side that can evaluate to a fresh atom
-(`GTermPattern.neverFresh`, `GTerm.notFreshB`), and the empty destructor rules
+(`GTermPattern.neverFresh`), and the empty destructor rules
 (`DestructorRules.empty`).  The proofs about these definitions are in `RTheoryFreshSound.lean`.
 -/
 
@@ -30,12 +30,11 @@ def GTerm.notFreshB {TSig : GTermSignature} : GTerm TSig → Bool
   | _ => true
 
 /-- **The syntactic test on one side of an equation**: a pattern that can never evaluate
-to a fresh atom.  A bare metavariable can (`x := ~n`), a concrete fresh atom is one, and
-an application never is. -/
+to a fresh atom.  A bare metavariable can (`x := ~n`), a fresh name is one, and a public
+name and an application never are. -/
 def GTermPattern.neverFresh {TSig : GTermSignature} : GTermPattern TSig → Bool
-  | .metaVar _ => false
-  | .concrete t => t.notFreshB
-  | .func _ _ => true
+  | .metaVar _ | .fresh _ => false
+  | .const _ | .func _ _ => true
 
 namespace Normalization
 

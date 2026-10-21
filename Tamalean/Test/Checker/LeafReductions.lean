@@ -32,7 +32,7 @@ variable {Sig : GProtocolSignature}
 /-- `In(m)` is in the state at `#0` and at `#3`: `producer` asks for the producer of the
 frontmost occurrence, at `#0`, and `producerAt` for the one at the slot it names. -/
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩, .factInState F ⟨3⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
@@ -43,7 +43,7 @@ example :
   rfl
 
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩, .factInState F ⟨3⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
@@ -65,7 +65,7 @@ example (registry : GRuleRegistry Sig) (F : GFactPattern Sig) (s : TimeMetaId)
 
 /-- It is refused at a slot where the context does not place the fact. -/
 example :
-    let F : GFactPattern Sig := .In (.concrete (.const "m"))
+    let F : GFactPattern Sig := .In (.const "m")
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
     checkReduction registry [] [.factInState F ⟨0⟩, .premiseAt F ⟨3⟩] (.producerAt F ⟨3⟩) =
       none := by
@@ -123,7 +123,7 @@ open Tamalean.Test.Checker.OpenEquality (sig freeReg acReg)
 
 private abbrev P := sig.GTermPattern
 private def mv (i : Nat) : P := .metaVar ⟨i⟩
-private def g : P := .concrete (.const "g")
+private def g : P := .const "g"
 private def pr (s t : P) : P := .func .pair [s, t]
 private def un (s t : P) : P := .func .mun [s, t]
 

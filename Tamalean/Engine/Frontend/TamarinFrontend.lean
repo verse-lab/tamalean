@@ -565,11 +565,11 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       return s!".metaVar ⟨{k}⟩"
   | ``constT =>
       let s := stx[0].isStrLit?.getD ""
-      return s!".concrete (.const {s.quote})"
+      return s!".const {s.quote}"
   | `tamarinQuotedNameT =>
       let raw := stx[0].getAtomVal
       let s := raw.toSlice.drop 1 |>.dropEnd 1 |>.toString
-      return s!".concrete (.const {s.quote})"
+      return s!".const {s.quote}"
   | ``appT =>
       let f := stx[0].getId.toString
       let args := stx[2].getSepArgs
@@ -1432,22 +1432,11 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
 /-! ## The default sources of a model over multiset union -/
 
 mutual
-/-- A ground term as the Lean source the frontend writes for it. -/
-partial def termSrc {TSig : GTermSignature} : GTerm TSig → String
-  | .fresh n => s!".fresh {n}"
-  | .const c => s!".const {c.quote}"
-  | .func f ts => s!".func .{ctorId (TSig.funName f)} [{", ".intercalate (termsSrc ts)}]"
-
-partial def termsSrc {TSig : GTermSignature} : List (GTerm TSig) → List String
-  | [] => []
-  | t :: ts => termSrc t :: termsSrc ts
-end
-
-mutual
 /-- A term pattern as the Lean source the frontend writes for it (`genTerm`'s spelling). -/
 partial def patternSrc {TSig : GTermSignature} : GTermPattern TSig → String
   | .metaVar m => s!".metaVar ⟨{m.val}⟩"
-  | .concrete t => s!".concrete ({termSrc t})"
+  | .fresh n => s!".fresh {n}"
+  | .const c => s!".const {c.quote}"
   | .func f ps => s!".func .{ctorId (TSig.funName f)} [{", ".intercalate (patternsSrc ps)}]"
 
 partial def patternsSrc {TSig : GTermSignature} : List (GTermPattern TSig) → List String

@@ -39,7 +39,7 @@ open Tamalean.Test.Reuse.Lemmas (guardPlanSteps)
 abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-def g : Pat := .concrete (.const "g")
+def g : Pat := .const "g"
 def expP (b e : Pat) : Pat := .func .exp [b, e]
 def multP (a b : Pat) : Pat := .func .mult [a, b]
 def oneP : Pat := .func .one []

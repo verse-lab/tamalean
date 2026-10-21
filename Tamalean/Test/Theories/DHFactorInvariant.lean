@@ -556,7 +556,7 @@ private def constants : GLawfulProtocolRule S where
       params := []
       premises := []
       actions := []
-      conclusions := [.Out (.concrete cd)] }
+      conclusions := [.Out (cd.toPattern)] }
   role := .attacker
 
 private def withConstants : GRuleRegistry S := withRule registry constants

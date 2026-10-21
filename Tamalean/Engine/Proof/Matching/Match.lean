@@ -58,7 +58,8 @@ mutual
 schema's meta variables. -/
 def matchTermPat : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → Option (Bindings Sig)
   | .metaVar p, q, σ => σ.bind p q
-  | .concrete t, .concrete t', σ => if t = t' then some σ else none
+  | .fresh n, .fresh m, σ => if n = m then some σ else none
+  | .const c, .const d, σ => if c = d then some σ else none
   | .func f xs, .func g ys, σ => if f = g then matchTermPatList xs ys σ else none
   | _, _, _ => none
 

@@ -73,7 +73,8 @@ its path. -/
 def collectSub (moves : List (KeyedMove Sig)) :
     Sig.GTermPattern → List (Reached Sig Sig.GTermPattern)
   | .metaVar x => [⟨.metaVar x, [], []⟩]
-  | .concrete c => [⟨.concrete c, [], []⟩]
+  | .fresh n => [⟨.fresh n, [], []⟩]
+  | .const c => [⟨.const c, [], []⟩]
   | .func g args => ⟨.func g args, [], []⟩ :: collectSubArgs moves g args.length args 0 args
 
 /-- The argument walk: descend only into positions some move selects, prefixing that move's
@@ -107,11 +108,10 @@ is bound.  Unlike matching it never fails; each binding is an equation the evalu
 whenever `p` and `t` evaluate alike (`alignBind_eval`). -/
 def alignBind : Sig.GTermPattern → Sig.GTermPattern → Bindings Sig → Bindings Sig
   | .metaVar x, t, σ => if (σ.lookup x).isSome then σ else (x, t) :: σ
-  | .concrete _, _, σ => σ
+  | .fresh _, _, σ | .const _, _, σ => σ
   | .func f ps, .func g ts, σ =>
       if f = g ∧ ps.length = ts.length then alignBindList ps ts σ else σ
-  | .func _ _, .metaVar _, σ => σ
-  | .func _ _, .concrete _, σ => σ
+  | .func _ _, .metaVar _, σ | .func _ _, .fresh _, σ | .func _ _, .const _, σ => σ
 
 /-- `alignBind`, argument by argument. -/
 def alignBindList :

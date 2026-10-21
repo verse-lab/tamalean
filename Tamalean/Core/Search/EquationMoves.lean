@@ -313,13 +313,13 @@ theorem checkDecomposeTermEq_cases {registry : GRuleRegistry Sig} {next : Supply
           cases h
           subst hQ
           exact .inr (.inr (.inl ⟨a, hP, rfl⟩))
-      | concrete t =>
+      | fresh _ | const _ =>
           cases Q with
           | metaVar b =>
               dsimp only at h
               cases h
               exact .inr (.inr (.inr ⟨b, hQ, by rw [show resolvedIn registry ctx p = _ from hP]⟩))
-          | concrete _ => cases h
+          | fresh _ | const _ => cases h
           | func _ _ => cases h
       | func f as =>
           cases Q with
@@ -327,7 +327,7 @@ theorem checkDecomposeTermEq_cases {registry : GRuleRegistry Sig} {next : Supply
               dsimp only at h
               cases h
               exact .inr (.inr (.inr ⟨b, hQ, by rw [show resolvedIn registry ctx p = _ from hP]⟩))
-          | concrete _ => cases h
+          | fresh _ | const _ => cases h
           | func g bs =>
               dsimp only at h
               split at h

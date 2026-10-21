@@ -102,17 +102,14 @@ theorem sv_sound (hcar : Carrier T V) (env : TermMetaId → SF) (ρ : Sig.TermVa
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => exact henv m
-  | concrete t =>
-      cases t with
-      | const c =>
-          show Free V.sym _
-          rw [GTermPattern.eval_concrete, hcar.const]
-          exact free_const c
-      | fresh n =>
-          show Free V.sym _
-          rw [GTermPattern.eval_concrete, hcar.fresh]
-          exact free_fresh n
-      | func _ _ => trivial
+  | const c =>
+      show Free V.sym _
+      rw [GTermPattern.eval_const, hcar.const]
+      exact free_const c
+  | fresh n =>
+      show Free V.sym _
+      rw [GTermPattern.eval_fresh, hcar.fresh]
+      exact free_fresh n
   | func f ps ih =>
       simp only [sv, svL_eq]
       split_ifs with hf hw
@@ -145,7 +142,7 @@ theorem sdec_sound (hcar : Carrier T V) (ρ : Sig.TermValuation) :
       intro a h e he
       simp only [sdec, List.mem_singleton] at he
       subst he; simpa using h
-  | concrete t => intro a h e he; simp [sdec] at he
+  | fresh _ | const _ => intro a h e he; simp [sdec] at he
   | func f ps ih =>
       intro a h e he
       simp only [sdec] at he
@@ -218,7 +215,7 @@ theorem reach_sub (hcar : Carrier T V) (ρ : Sig.TermValuation) (x : TermMetaId)
       simp only [reach, decide_eq_true_eq] at h
       subst h
       exact .refl _
-  | concrete t => intro h; simp [reach] at h
+  | fresh _ | const _ => intro h; simp [reach] at h
   | func f ps ih =>
       intro h
       simp only [reach, Bool.and_eq_true] at h
@@ -238,16 +235,14 @@ theorem inner_sound (hcar : Carrier T V) (ρ : Sig.TermValuation) (sf : TermMeta
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => intro h hsub; exact ⟨x, h, hsub⟩
-  | concrete t =>
+  | const c =>
       intro h hsub
-      cases t with
-      | const c =>
-          rw [GTermPattern.eval_concrete, hcar.const] at hsub
-          exact absurd hsub GTerm.IsSubterm.not_const
-      | fresh n =>
-          rw [GTermPattern.eval_concrete, hcar.fresh] at hsub
-          exact absurd hsub GTerm.IsSubterm.not_fresh
-      | func _ _ => simp [inner] at h
+      rw [GTermPattern.eval_const, hcar.const] at hsub
+      exact absurd hsub GTerm.IsSubterm.not_const
+  | fresh n =>
+      intro h hsub
+      rw [GTermPattern.eval_fresh, hcar.fresh] at hsub
+      exact absurd hsub GTerm.IsSubterm.not_fresh
   | func f ps ih =>
       intro h hsub
       simp only [inner, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
@@ -285,8 +280,7 @@ theorem outOK_sound (hcar : Carrier T V) (ρ : Sig.TermValuation) (sf : TermMeta
           obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ha
           exact .inr (inner_sound hcar ρ sf q ((innerL_iff sf ps).mp h q hq) hsub')
       · exact .inr (inner_sound hcar ρ sf _ h hsub)
-  | metaVar x => exact .inr (inner_sound hcar ρ sf _ h hsub)
-  | concrete t => exact .inr (inner_sound hcar ρ sf _ h hsub)
+  | metaVar x | fresh _ | const _ => exact .inr (inner_sound hcar ρ sf _ h hsub)
 
 /-! ## The invariant -/
 

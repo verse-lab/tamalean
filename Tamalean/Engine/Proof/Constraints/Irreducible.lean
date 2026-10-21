@@ -48,8 +48,8 @@ knows a theory: what a symbol's variants are is the carrier's table (`GTheory.va
   only through the closer by heads.
 * **The reflected closer by heads** (`irreducibleHead`).  The part of that test which compares
   heads and sorts: an irreducible application of `f` equated with an argument-wise application
-  of another symbol, a name the context sorts, a concrete atom or argument-wise application, or
-  another irreducible application of another symbol.  An application irreducible up to the
+  of another symbol, a name the context sorts, a name, or another irreducible application of
+  another symbol.  An application irreducible up to the
   arrangement of AC factors counts as one of its symbol too: its normal form is its canonical
   arrangement, which keeps the head.  It normalizes no term, so the kernel evaluates it cheaply
   (`NamedCloser.irreducibleHead`), and a leaf it closes needs no proof in Lean's context.
@@ -116,10 +116,10 @@ def irreducibleHeads (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Si
 
 /-- **What the closer knows of the head of a pattern's normal forms**, by heads and sorts alone:
 `some none` where every normal form is an atom (a pattern a sort condition is on, among `sorted`,
-or a concrete atom, which the normalizer fixes); `some (some g)` where every normal form is an
-application of `g` (one of the irreducible applications `irrs`, or an application, concrete or
-not, of a symbol at which the normalizer is argument-wise); `none` where it does not know.  It
-normalizes no term. -/
+or a name, which the normalizer fixes); `some (some g)` where every normal form is an
+application of `g` (one of the irreducible applications `irrs`, or an application of a symbol
+at which the normalizer is argument-wise); `none` where it does not know.  It normalizes no
+term. -/
 def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
     (sorted : List Sig.GTermPattern) (q : Sig.GTermPattern) : Option (Option Sig.FunSym) :=
   if sorted.contains q then some none else
@@ -128,8 +128,7 @@ def knownHead (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
   | none =>
       match q with
       | .func g _ => if T.argwise g then some (some g) else none
-      | .concrete (.func g _) => if T.argwise g then some (some g) else none
-      | .concrete _ => some none
+      | .fresh _ | .const _ => some none
       | .metaVar _ => none
 
 /-- The normal forms of `q` are no application of `f`, by what the closer knows of their head
@@ -151,8 +150,8 @@ application
 * is what a sort condition says is a fresh or a public name; or
 * is a side of an equation (`ctxEqPairs`) whose other side's normal forms are no application of
   `f` by their head (`knownHead`): an application of another symbol at which the normalizer is
-  argument-wise, a name the context sorts, a concrete atom or a concrete argument-wise
-  application of another symbol, or another irreducible application of another symbol.
+  argument-wise, a name the context sorts, a name, or another irreducible application of another
+  symbol.
 
 It decides by heads and sorts, and normalizes no term: the part of the search's test
 `irreducibleClash` that compares heads, which the kernel evaluates (`irreducibleHead_sound`). -/
@@ -260,11 +259,9 @@ def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (
 mutual
 
 /-- A pattern whose instance under a valuation of normal forms is a normal form: a
-metavariable, a concrete normal form, or an application at an argument-wise symbol of such
-patterns. -/
+metavariable, a name, or an application at an argument-wise symbol of such patterns. -/
 def evalNormal (T : GTheory Sig) : Sig.GTermPattern → Bool
-  | .metaVar _ => true
-  | .concrete t => decide (T.normTerm t = t)
+  | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => T.argwise f && evalNormalList T args
 
 /-- `evalNormal` on a list of patterns. -/
@@ -286,7 +283,8 @@ def variantSubst (T : GTheory Sig) (k : Nat) (cargs args : List Sig.GTermPattern
 
 /-- **The head the normal form of a variant's argument pattern has**, when it surely has one: the
 pattern's own head when the carrier normalizes argument-wise there or the pattern is a
-normal-form pattern of the variant, and the head of its normal form when it is closed. -/
+normal-form pattern of the variant, and the head of its normal form when it is closed.  A name
+is its own normal form, with no head. -/
 def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
     Sig.GTermPattern → Option Sig.FunSym
   | .func g as =>
@@ -294,8 +292,7 @@ def variantArgHead (T : GTheory Sig) (c : Variant Sig.toGTermSignature) :
       else if (GTermPattern.func g as).metas.isEmpty then
         headOf (T.normTerm ((GTermPattern.func g as).eval fun _ => .const ""))
       else none
-  | .concrete t => headOf (T.normTerm t)
-  | .metaVar _ => none
+  | .fresh _ | .const _ | .metaVar _ => none
 
 /-- **A variant no solution reaches**: an equation of an argument with the variant's argument
 pattern cannot hold.  The two clash by the theory's clash test, or the pattern's normal form has

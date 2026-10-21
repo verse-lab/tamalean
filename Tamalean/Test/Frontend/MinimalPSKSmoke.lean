@@ -122,7 +122,7 @@ example : badFreshRule.actionsProtocolOnly = false := rfl
 
 /-- `Fresh(~n)` is the protocol's own action, declared by the block like `Running`. -/
 example : i1SendRule.actions =
-    [.ProtoAction .Running [.concrete (.const "R"), .concrete (.const "I"),
+    [.ProtoAction .Running [.const "R", .const "I",
       .func .pair [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .metaVar ⟨4⟩]],
      .ProtoAction .Fresh [.metaVar ⟨4⟩]] := rfl
 example : i1SendRule.actionsProtocolOnly = true := rfl

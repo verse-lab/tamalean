@@ -64,18 +64,18 @@ example : I_1_sendRule =
     { name := "I_1_send", params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩, ⟨4⟩]
       premises := [.ProtoFact .Setup_I [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩],
         .Fr (.metaVar ⟨4⟩)]
-      actions := [.ProtoAction .Running [.concrete (.const "R"), .concrete (.const "I"),
+      actions := [.ProtoAction .Running [.const "R", .const "I",
           .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨2⟩, .metaVar ⟨4⟩]]],
         .ProtoAction .Fresh [.metaVar ⟨4⟩]]
       conclusions := [.ProtoFact .St_I_1 [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩,
           .metaVar ⟨3⟩, .metaVar ⟨4⟩],
-        .Out (.func .senc [.func .pair [.concrete (.const "1"), .metaVar ⟨4⟩], .metaVar ⟨3⟩])]
+        .Out (.func .senc [.func .pair [.const "1", .metaVar ⟨4⟩], .metaVar ⟨3⟩])]
       sideConditions := [.isFresh (.metaVar ⟨1⟩), .isFresh (.metaVar ⟨4⟩)] } := rfl
 
 /-- `R_1_receive`: the responder learns `n` by decrypting; `n` has no sort condition. -/
 example : R_1_receiveRule.premises =
     [.ProtoFact .Setup_R [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩],
-     .In (.func .senc [.func .pair [.concrete (.const "1"), .metaVar ⟨4⟩], .metaVar ⟨3⟩])] :=
+     .In (.func .senc [.func .pair [.const "1", .metaVar ⟨4⟩], .metaVar ⟨3⟩])] :=
   rfl
 example : R_1_receiveRule.sideConditions = [.isFresh (.metaVar ⟨1⟩)] := rfl
 
@@ -83,7 +83,7 @@ example : R_1_receiveRule.sideConditions = [.isFresh (.metaVar ⟨1⟩)] := rfl
 example : A_2_receiveRule.actions =
     [.ProtoAction .Finish [],
      .ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨2⟩, .metaVar ⟨4⟩],
-     .ProtoAction .Commit [.concrete (.const "I"), .concrete (.const "R"),
+     .ProtoAction .Commit [.const "I", .const "R",
        .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨2⟩, .metaVar ⟨4⟩]]],
      .ProtoAction .Honest [.metaVar ⟨0⟩], .ProtoAction .Honest [.metaVar ⟨2⟩]] := rfl
 

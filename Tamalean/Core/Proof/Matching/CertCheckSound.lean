@@ -19,8 +19,8 @@ variable {Sig : GProtocolSignature}
 
 `GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert` are `DerivedSources.argwiseAlong`
 verbatim (`GTerm.argwiseAlongCert_eq` in `RefutationChecker`): every function symbol occurring in the
-term — inside a `concrete` subterm too — satisfies `argwise`; metavariables and atoms pass.
-`concreteNormal` adds the atom side, decided on the carrier. -/
+term satisfies `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side,
+decided on the carrier. -/
 
 namespace GTerm
 
@@ -61,8 +61,11 @@ variable {TSig : GTermSignature}
 @[simp] theorem argwiseAlongCert_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).argwiseAlongCert argwise = true := rfl
 
-@[simp] theorem argwiseAlongCert_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
-    (concrete t).argwiseAlongCert argwise = t.argwiseAlongCert argwise := rfl
+@[simp] theorem argwiseAlongCert_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
+    (fresh (TSig := TSig) n).argwiseAlongCert argwise = true := rfl
+
+@[simp] theorem argwiseAlongCert_const (argwise : TSig.FunSym → Bool) (c : String) :
+    (const (TSig := TSig) c).argwiseAlongCert argwise = true := rfl
 
 @[simp] theorem argwiseAlongCert_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
@@ -82,8 +85,11 @@ variable {TSig : GTermSignature}
 @[simp] theorem concreteNormal_metaVar (nrm : GTerm TSig → GTerm TSig) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).concreteNormal nrm = true := rfl
 
-@[simp] theorem concreteNormal_concrete (nrm : GTerm TSig → GTerm TSig) (t : GTerm TSig) :
-    (concrete t).concreteNormal nrm = decide (nrm t = t) := rfl
+@[simp] theorem concreteNormal_fresh (nrm : GTerm TSig → GTerm TSig) (n : Nat) :
+    (fresh n).concreteNormal nrm = decide (nrm (.fresh n) = .fresh n) := rfl
+
+@[simp] theorem concreteNormal_const (nrm : GTerm TSig → GTerm TSig) (c : String) :
+    (const c).concreteNormal nrm = decide (nrm (.const c) = .const c) := rfl
 
 @[simp] theorem concreteNormal_func (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
@@ -131,7 +137,7 @@ theorem GTheory.ofACSpec_argwiseFuncs (A : AC.ACSpec Sig.toGTermSignature) :
 
 /-- **The law.**  Normalizing an instance of a class pattern is instantiating at the
 normalized valuation — pattern-local: nothing is assumed about symbols the pattern does
-not mention, and its concrete subterms are normal forms by the decided check. -/
+not mention, and its names are normal forms by the decided check. -/
 theorem GTermPattern.normTerm_eval_of_argwiseNormal (T : GTheory Sig)
     {argwise : Sig.FunSym → Bool} (hfun : T.ArgwiseFuncs argwise) (ρ : Sig.TermValuation) :
     ∀ p : Sig.GTermPattern, p.argwiseNormal T.normTerm argwise = true →
@@ -139,9 +145,14 @@ theorem GTermPattern.normTerm_eval_of_argwiseNormal (T : GTheory Sig)
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; rfl
-  | concrete t =>
+  | fresh n =>
       intro ht
-      simp only [GTermPattern.argwiseNormal, GTermPattern.concreteNormal_concrete,
+      simp only [GTermPattern.argwiseNormal, GTermPattern.concreteNormal_fresh,
+        Bool.and_eq_true, decide_eq_true_eq] at ht
+      exact ht.2
+  | const c =>
+      intro ht
+      simp only [GTermPattern.argwiseNormal, GTermPattern.concreteNormal_const,
         Bool.and_eq_true, decide_eq_true_eq] at ht
       exact ht.2
   | func f args ih =>
@@ -278,8 +289,7 @@ theorem GTermPattern.argwiseAlongCert_all {TSig : GTermSignature} :
     ∀ p : GTermPattern TSig, p.argwiseAlongCert (fun _ => true) = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar _ => rfl
-  | concrete t => exact GTerm.argwiseAlongCert_all t
+  | metaVar _ | fresh _ | const _ => rfl
   | func f args ih =>
       rw [GTermPattern.argwiseAlongCert_func, Bool.and_eq_true, List.all_eq_true]
       exact ⟨rfl, fun a ha => ih a ha⟩
@@ -289,7 +299,7 @@ theorem GTermPattern.concreteNormal_id {TSig : GTermSignature} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar _ => rfl
-  | concrete t => simp
+  | fresh _ | const _ => simp
   | func f args ih => rw [GTermPattern.concreteNormal_func, List.all_eq_true]; exact ih
 
 theorem GTermPattern.argwiseNormal_free (p : Sig.GTermPattern) :

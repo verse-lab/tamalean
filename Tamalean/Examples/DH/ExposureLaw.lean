@@ -50,9 +50,9 @@ position counts as exposing, an over-approximation that costs nothing for keys).
 against the analysis by `decide` (`table_valid`), like Tamarin's precomputed sources. -/
 def table : List (ExposureEntry protocolSig) :=
   let mv (i : Nat) : protocolSig.GTermPattern := .metaVar ⟨i⟩
-  let gx : protocolSig.GTermPattern := .func Fun.exp [.concrete (.const "g"), mv 5]
+  let gx : protocolSig.GTermPattern := .func Fun.exp [.const "g", mv 5]
   let signed (tag : String) : protocolSig.GTermPattern :=
-    .func Fun.sign [.func Fun.format [.concrete (.const tag), mv 1, mv 2, mv 6, gx], mv 3]
+    .func Fun.sign [.func Fun.format [.const tag, mv 1, mv 2, mv 6, gx], mv 3]
   [⟨Register_key, [(Corrupt_Ltk, mv 1, ⟨1⟩)]⟩,
    ⟨Alice_init, []⟩,
    ⟨Alice_send, [(Alice_send, gx, ⟨5⟩), (Alice_recvAndSend, signed "1", ⟨5⟩)]⟩,

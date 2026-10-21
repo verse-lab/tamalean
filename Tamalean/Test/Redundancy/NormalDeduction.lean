@@ -280,7 +280,7 @@ private abbrev D : CriteriaData S := criteria.checkerData
 private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
 private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
 private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
-private def g : S.GTermPattern := .concrete (.const "g")
+private def g : S.GTermPattern := .const "g"
 
 /-- The model's patterns: normal construction's, normal deduction's four, pairing's and the
 second argument's. -/

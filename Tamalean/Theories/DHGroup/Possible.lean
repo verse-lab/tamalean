@@ -387,7 +387,7 @@ def prodMetas : Sig.GTermPattern → Option (List TermMetaId)
 /-- `exp(…exp(c, e₁)…, e_k)` over a constant, each `eᵢ` a product of metavariables: the
 constant and every exponent metavariable (a bare constant is the tower of height 0). -/
 def towerMetas : Sig.GTermPattern → Option (String × List TermMetaId)
-  | .concrete (.const c) => some (c, [])
+  | .const c => some (c, [])
   | .func f [b, e] =>
       if f = S.exp then
         match towerMetas b, prodMetas S e with
@@ -413,7 +413,7 @@ theorem prodMetas_nf (hcar : DHCarrier T S) {ρ : Sig.TermValuation} {ν : TermM
       refine ⟨by simp, fun h => ?_⟩
       rw [GTermPattern.eval_metaVar, hν m (by simp), coef_fresh_fresh]
       by_cases hh : h = ν m <;> simp [hh, eq_comm]
-  | concrete t => intro xs hx; simp [prodMetas] at hx
+  | fresh _ | const _ => intro xs hx; simp [prodMetas] at hx
   | func f ps ih =>
       intro xs hx hν
       match ps, ih, hx with
@@ -452,15 +452,12 @@ theorem towerMetas_nf (hcar : DHCarrier T S) {ρ : Sig.TermValuation} {ν : Term
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro c xs hx; simp [towerMetas] at hx
-  | concrete t =>
+  | const c' =>
       intro c xs hx _
-      cases t with
-      | const c' =>
-          simp only [towerMetas, Option.some.injEq, Prod.mk.injEq] at hx
-          obtain ⟨rfl, rfl⟩ := hx
-          exact .inl ⟨rfl, by rw [GTermPattern.eval_concrete, hcar.const]⟩
-      | fresh _ => simp [towerMetas] at hx
-      | func _ _ => simp [towerMetas] at hx
+      simp only [towerMetas, Option.some.injEq, Prod.mk.injEq] at hx
+      obtain ⟨rfl, rfl⟩ := hx
+      exact .inl ⟨rfl, by rw [GTermPattern.eval_const, hcar.const]⟩
+  | fresh _ => intro c xs hx _; simp [towerMetas] at hx
   | func f ps ih =>
       intro c xs hx0 hν
       match ps, ih, hx0 with

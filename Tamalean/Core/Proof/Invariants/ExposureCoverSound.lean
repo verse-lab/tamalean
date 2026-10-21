@@ -120,12 +120,8 @@ theorem sites_sound (T : GTheory Sig) (opn : OpenTable Sig) (hlaw : ExposureLaw 
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; exact ⟨m, by simp [sites], h⟩
-  | concrete t =>
-      intro hc h
-      cases t with
-      | const c => rw [GTermPattern.eval_concrete, hconst] at h; simp [exposes] at h
-      | fresh _ => simp [concretesConst] at hc
-      | func _ _ => simp [concretesConst] at hc
+  | const c => intro _ h; rw [GTermPattern.eval_const, hconst] at h; simp [exposes] at h
+  | fresh _ => intro hc; simp [concretesConst] at hc
   | func f ps ih =>
       intro hc h
       have hcs : ∀ q ∈ ps, concretesConst q = true := by
@@ -170,7 +166,7 @@ theorem strictSites_sound (T : GTheory Sig) (opn : OpenTable Sig) {unions : List
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m' => intro m hm h; simp [strictSites] at hm; subst hm; exact h
-  | concrete t => intro m hm; simp [strictSites] at hm
+  | fresh _ | const _ => intro m hm; simp [strictSites] at hm
   | func f ps ih =>
       intro m hm h
       rw [strictSites] at hm

@@ -86,7 +86,7 @@ theorem GTermPattern.wellFormed_eval {tv : TermValuation TSig} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; exact h m (by simp)
-  | concrete t => intro hc _; exact hc
+  | fresh _ | const _ => intro hc _; exact hc
   | func f args ih =>
       intro hw hm
       rw [GTermPattern.wellFormed_func, Bool.and_eq_true, List.all_eq_true] at hw
@@ -101,17 +101,15 @@ theorem GTermPattern.wellFormed_eval {tv : TermValuation TSig} :
 
 /-- **Under a structural normalizer, normalizing an instance of a constructor-only pattern
 normalizes the valuation.**  A constructor-only pattern has a non-destructor at every
-application, where the normalizer is argument-wise, and its concrete parts are destructor-free,
-where it is the identity. -/
+application, where the normalizer is argument-wise, and its names are fixed. -/
 theorem GTermPattern.normTerm_eval_of_structural {T : GTheory Sig} (hs : T.ConstructorStructural) :
     ∀ p : Sig.GTermPattern, p.constructorOnly = true → ∀ tv : Sig.TermValuation,
       T.normTerm (p.eval tv) = p.eval fun m => T.normTerm (tv m) := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ _; rfl
-  | concrete t =>
-      intro hc _
-      exact GTheory.ConstructorStructural.normTerm_id T hs t hc
+  | fresh n => intro _ _; exact T.atomsFixed.1 n
+  | const c => intro _ _; exact T.atomsFixed.2 c
   | func f args ih =>
       intro hc tv
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hc

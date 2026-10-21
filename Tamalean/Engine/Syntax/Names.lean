@@ -4,12 +4,13 @@ import Tamalean.Engine.Syntax.Rule
 /-!
 # Concrete terms that pass a test
 
-A pattern holds ground terms as concrete terms (`.concrete t`).  This module has the test that
-every concrete term of a syntactic object passes a test on ground terms (`test`): of terms
-patterns, facts, actions, side conditions and formulas (`GTermPattern.allConcrete`,
-`GFactPattern.allConcrete`, …), each a structural recursion, so that the kernel decides it.  No
-proof about it looks inside a concrete term, so that what keeps it holds for every test
-(`Search.Reached.allConcrete`); two tests are in use, below.
+The concrete terms of a pattern are its names: its leaves `fresh n` and `const s`, read as the
+ground terms `GTerm.fresh n` and `GTerm.const s`.  This module has the test that every concrete
+term of a syntactic object passes a test on ground terms (`test`): of terms patterns, facts,
+actions, side conditions and formulas (`GTermPattern.allConcrete`, `GFactPattern.allConcrete`,
+…), each a structural recursion, so that the kernel decides it.  No proof about it looks inside a
+concrete term, so that what keeps it holds for every test (`Search.Reached.allConcrete`); two
+tests are in use, below.
 
 # Public names without a prime
 
@@ -25,13 +26,10 @@ the instance of `allConcrete` for the latter, on every syntactic object that hol
 
 # Concrete terms that are names
 
-A closed term can be written as a pattern built from symbols, `h(.concrete 'a')`, or as one
-concrete term, `.concrete (h('a'))`.  The frontend writes only names as concrete terms; a model
-written by hand in Lean can write a compound one.  The checker compares a concrete term as a
-whole: it neither splits `.concrete (h('a')) = h(?x)` nor closes it, and two facts that write one
-value as `.concrete (h('a'))` and as `h(.concrete 'a')` are two patterns.  This module also has
-the test that a term is a name (`GTerm.isName`), and, as the instance of `allConcrete` for it,
-that every concrete term of a syntactic object is a name (`GTermPattern.namesOnly`, …).
+Every concrete term of a pattern is a name, a leaf of it.  This module also has the test that a
+term is a name (`GTerm.isName`), and, as the instance of `allConcrete` for it, that every
+concrete term of a syntactic object is a name (`GTermPattern.namesOnly`, …), which every pattern
+passes.
 -/
 
 namespace Tamalean.Core
@@ -47,7 +45,8 @@ mutual
 kernel decides it. -/
 def allConcrete (test : GTerm TSig → Bool) : GTermPattern TSig → Bool
   | .metaVar _ => true
-  | .concrete t => test t
+  | .fresh n => test (.fresh n)
+  | .const s => test (.const s)
   | .func _ args => allConcreteList test args
 
 /-- `allConcrete` of every pattern of the list. -/
@@ -67,7 +66,10 @@ variable {test : GTerm TSig → Bool}
 @[simp] theorem allConcrete_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).allConcrete test = true := rfl
 
-@[simp] theorem allConcrete_concrete (t : GTerm TSig) : (concrete t).allConcrete test = test t :=
+@[simp] theorem allConcrete_fresh (n : Nat) : (fresh n).allConcrete test = test (.fresh n) :=
+  rfl
+
+@[simp] theorem allConcrete_const (s : String) : (const s).allConcrete test = test (.const s) :=
   rfl
 
 @[simp] theorem allConcrete_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
@@ -206,7 +208,10 @@ def unprimedList : List (GTermPattern TSig) → Bool := allConcreteList GTerm.un
 @[simp] theorem unprimed_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).unprimed = true := rfl
 
-@[simp] theorem unprimed_concrete (t : GTerm TSig) : (concrete t).unprimed = t.unprimed := rfl
+@[simp] theorem unprimed_fresh (n : Nat) : (fresh (TSig := TSig) n).unprimed = true := rfl
+
+@[simp] theorem unprimed_const (c : String) :
+    (const (TSig := TSig) c).unprimed = unprimedName c := rfl
 
 @[simp] theorem unprimed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (func f args).unprimed = args.all unprimed :=
@@ -291,7 +296,9 @@ def namesOnlyList : List (GTermPattern TSig) → Bool := allConcreteList GTerm.i
 @[simp] theorem namesOnly_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).namesOnly = true := rfl
 
-@[simp] theorem namesOnly_concrete (t : GTerm TSig) : (concrete t).namesOnly = t.isName := rfl
+@[simp] theorem namesOnly_fresh (n : Nat) : (fresh (TSig := TSig) n).namesOnly = true := rfl
+
+@[simp] theorem namesOnly_const (c : String) : (const (TSig := TSig) c).namesOnly = true := rfl
 
 @[simp] theorem namesOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (func f args).namesOnly = args.all namesOnly :=

@@ -39,8 +39,8 @@ normalized to a term that is no longer an application of a symbol of the theory 
   construction logs the `KU` of the term it concludes, so the pattern reads that action, after
   the context's definitions, and the terms the context's equations equate the logged term with.
   A term is off the layer under every valuation when the context sorts it (a fresh name, a public
-  constant), when it is an application of a constructor outside the theory, whose root the
-  carrier keeps off the layer, or when it is closed with a normal form off the layer
+  constant), when it is a name whose normal form is off the layer, or when it is an application
+  of a constructor outside the theory, whose root the carrier keeps off the layer
   (`offLayerPattern`).  An application of a symbol of the theory to open terms may normalize to
   anything, and is not such a term.  Under Diffie-Hellman the cases "`KU(~x)` by `ku_exp`, by
   `ku_mult`, by `ku_inv`" of a fresh name have that shape, and the checker over non-redundant
@@ -988,15 +988,16 @@ theorem theoryConstructionRule_spec {r : GLawfulProtocolRule Sig}
   · cases h
 
 /-- **The pattern denotes a term off the theory's layer**, under every valuation that realizes
-the context: a term the context sorts, which stands for a fresh name or a public constant; an
-application of a constructor outside the theory, whose root the carrier keeps off the layer
-(`GTheory.OffLayerRoots`); or a closed term whose normal form is off the layer.  An application
+the context: a term the context sorts, which stands for a fresh name or a public constant; a
+name whose normal form is off the layer; or an application of a constructor outside the theory,
+whose root the carrier keeps off the layer (`GTheory.OffLayerRoots`).  An application
 of a symbol of the theory may normalize to anything, and so may an application of a destructor
 and a metavariable without a sort. -/
 def offLayerPattern (T : GTheory Sig) : ForbiddenPattern.SortedTermShape Sig := fun sorted p =>
   sorted p || match p with
     | .func f _ => !Sig.isDestructor f && !inT f
-    | .concrete t => !onLayer inT (T.normTerm t)
+    | .fresh n => !onLayer inT (T.normTerm (.fresh n))
+    | .const c => !onLayer inT (T.normTerm (.const c))
     | .metaVar _ => false
 
 /-- A pattern `offLayerPattern` accepts is valued off the layer, under a test `sorted` of terms
@@ -1021,7 +1022,7 @@ theorem offLayerPattern_sound {registry : GRuleRegistry Sig}
     | func f as =>
         simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
         exact (hn.roots f h.1 h.2 _).1
-    | concrete t => simpa using h
+    | fresh _ | const _ => simpa using h
     | metaVar _ => simp at h
 
 /-- **The forbidden pattern `kuOffLayer`**: a context that names a step of the construction rule

@@ -267,15 +267,14 @@ def unionPatternParts (u : Sig.FunSym) : Sig.GTermPattern → List Sig.GTermPatt
 
 /-- **The pattern denotes an element**: under every valuation that realizes the context `ctx`
 its normal form is no application of `u`.  That holds of a term the context gives a sort (a
-fresh name or a public name), of an application of another symbol at which the normalizer is
-argument-wise, and of a closed term whose normal form is none.  A metavariable without a sort
-may stand for a union. -/
+fresh name or a public name), of a name, and of an application of another symbol at which the
+normalizer is argument-wise.  A metavariable without a sort may stand for a union. -/
 def elementPattern (registry : GRuleRegistry Sig) (u : Sig.FunSym) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : Bool :=
   ctx.contains (.termCondition (.isFresh p)) || ctx.contains (.termCondition (.isConst p)) ||
     match p with
     | .func f _ => decide (f ≠ u) && registry.theory.argwise f
-    | .concrete t => !isUnion u (registry.theory.normTerm t)
+    | .fresh _ | .const _ => true
     | .metaVar _ => false
 
 /-- **The `kuImplicit t j` reduction at a union**: the context's logged `KU (u(a, b))` at `#j`,

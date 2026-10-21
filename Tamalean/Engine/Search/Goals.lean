@@ -242,7 +242,7 @@ def kuStanding (registry : GRuleRegistry Sig) (split : Sig.FunSym → Nat → Bo
       | .settled => .settled
       | recorded =>
           match r with
-          | .concrete (.const _) => .settled
+          | .const _ => .settled
           | .metaVar m =>
               if v.pub.contains m.val then .settled
               else if v.fresh.contains m || v.taken.any (·.1 == r) then recorded

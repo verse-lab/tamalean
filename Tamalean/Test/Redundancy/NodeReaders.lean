@@ -100,7 +100,7 @@ example : checkCloserR registry { D with patterns := [] } coercePair = false := 
 
 /-- **A step that concludes `KD` of a public constant** is forbidden (fresh names, Tamarin's
 forbidden `KD`): the pattern reads the step's conclusion `KD('c')`. -/
-private def recvConst : Ctx S := recvAt (.concrete (.const "c")) ⟨0⟩
+private def recvConst : Ctx S := recvAt (.const "c") ⟨0⟩
 
 example : D.patterns.map (· recvConst) = [false, true] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } recvConst = false := by decide +kernel

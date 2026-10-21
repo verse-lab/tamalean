@@ -31,8 +31,8 @@ private abbrev y : TermMetaId := ⟨1⟩
 private abbrev z : TermMetaId := ⟨2⟩
 private abbrev i : TimeMetaId := ⟨0⟩
 private abbrev j : TimeMetaId := ⟨1⟩
-private abbrev cA : protocolSig.GTermPattern := .concrete (.const "A")
-private abbrev cB : protocolSig.GTermPattern := .concrete (.const "B")
+private abbrev cA : protocolSig.GTermPattern := .const "A"
+private abbrev cB : protocolSig.GTermPattern := .const "B"
 
 example : L.length = 17 := by decide +kernel
 
@@ -56,8 +56,8 @@ example : ev (.allM .msg x (.allT i (.imp (.action (.ProtoAction .Honest [.metaV
 
 /-- Time: the responder commits before the initiator finishes. -/
 example : ev (.exT i (.exT j (.and (.action (.ProtoAction .Commit
-    [.concrete (.const "R"), .concrete (.const "I"),
-      .func .pair [.func .pair [cA, cB], .concrete (.fresh 3)]]) i)
+    [.const "R", .const "I",
+      .func .pair [.func .pair [cA, cB], .fresh 3]]) i)
     (.and (.action (.ProtoAction .Finish []) j) (.tLt i j))))) = some true := by decide +kernel
 
 /-- A time point guarded by an equality with one bound further out: `∃ #i. Finish() @ i ∧

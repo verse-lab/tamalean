@@ -75,10 +75,11 @@ theorem extractStep_move {registry : GRuleRegistry Sig}
   have hsome : (moveOf (Sig := Sig) ax).isSome = true := List.all_eq_true.mp hflat ax hax
   -- unfold `moveOf` against the shape forced by `hfilter`
   rw [moveOf.eq_def, hfilter] at hsome
-  rcases carrier with _ | _ | ⟨g, cargs⟩
+  rcases carrier with _ | _ | _ | ⟨g, cargs⟩
   · simp at hsome
   · simp at hsome
-  · rcases hrhs : ax.rule.rhs with y | _ | _
+  · simp at hsome
+  · rcases hrhs : ax.rule.rhs with y | _ | _ | _
     · rw [hrhs] at hsome
       dsimp only at hsome
       rcases hidx : argIdx (Sig := Sig) y cargs with _ | i
@@ -93,6 +94,7 @@ theorem extractStep_move {registry : GRuleRegistry Sig}
           cargs.map (·.eval tv), by rw [hparent]; simp, by simp, ?_⟩
         rw [List.getElem?_map, argIdx_get hidx, hchild, hrhs]
         simp [GTermPattern.eval]
+    · rw [hrhs] at hsome; simp at hsome
     · rw [hrhs] at hsome; simp at hsome
     · rw [hrhs] at hsome; simp at hsome
 
@@ -145,12 +147,7 @@ private theorem safeBelow_not_head {moves : List (ExtractMove Sig)} {atomic : Te
   intro cargs
   cases p with
   | metaVar x => rw [safeBelow] at h; simpa [GTermPattern.eval] using hat x h f cargs
-  | concrete c =>
-      rw [safeBelow] at h
-      cases c with
-      | fresh _ => simp [GTermPattern.eval]
-      | const _ => simp [GTermPattern.eval]
-      | func _ _ => simp [isAtomG] at h
+  | fresh _ | const _ => simp [GTermPattern.eval]
   | func g args =>
       rw [safeBelow, Bool.and_eq_true] at h
       simp only [Bool.not_eq_true', decide_eq_false_iff_not] at h
@@ -172,12 +169,7 @@ private theorem step_of_safe
   | metaVar x =>
       rw [outSafe] at hsafe
       exact absurd hparent (by simpa [GTermPattern.eval] using hat x hsafe m.head pargs)
-  | concrete c =>
-      rw [outSafe] at hsafe
-      cases c with
-      | fresh _ => simp [GTermPattern.eval] at hparent
-      | const _ => simp [GTermPattern.eval] at hparent
-      | func _ _ => simp [isAtomG] at hsafe
+  | fresh _ | const _ => simp [GTermPattern.eval] at hparent
   | func g args =>
       rw [outSafe] at hsafe
       rw [GTermPattern.eval_func] at hparent
@@ -210,7 +202,7 @@ private theorem chain_of_safe
       refine step_of_safe hrules hps hflat hat ?_ hstep
       cases q' with
       | metaVar x => rw [safeBelow] at hq'; rw [outSafe]; exact hq'
-      | concrete c => rw [safeBelow] at hq'; rw [outSafe]; exact hq'
+      | fresh _ | const _ => rfl
       | func g args =>
           rw [safeBelow, Bool.and_eq_true] at hq'
           rw [outSafe]; exact hq'.2

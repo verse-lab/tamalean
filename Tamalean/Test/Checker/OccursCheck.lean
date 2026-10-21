@@ -120,7 +120,7 @@ open Tamalean.Test.Checker.OpenEquality (sig acReg freeReg)
 
 private def x : sig.GTermPattern := .metaVar ⟨0⟩
 
-private def g : sig.GTermPattern := .concrete (.const "g")
+private def g : sig.GTermPattern := .const "g"
 
 /-- Under the AC carrier `pair` is argument-wise and `mun` is not. -/
 example : occursClash acReg [Constraint.eqTerm x (.func .pair [x, g])] = true := by decide

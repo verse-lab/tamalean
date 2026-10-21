@@ -35,7 +35,7 @@ theorem GTermPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro h; exact ⟨id, by simp, h⟩
-  | concrete t => intro h; simp at h
+  | fresh _ | const _ => intro h; simp at h
   | func f args ih =>
       intro h
       simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap,

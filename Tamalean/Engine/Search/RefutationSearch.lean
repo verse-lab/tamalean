@@ -230,9 +230,7 @@ def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
       | _ => false
     let atom : Sig.GTermPattern → Bool := fun p => match p with
       | .metaVar m => sorted.contains m
-      | .concrete t => match T.normTerm t with
-          | .fresh _ | .const _ => true
-          | _ => false
+      | .fresh _ | .const _ => true
       | p => app p
     let differ := fun (a b : Int) => (a - b) % G.modulus != 0
     let kinds := fun (ps : List Sig.GTermPattern) => none :: (ps.flatMap (patAtoms G)).filterMap
@@ -1847,7 +1845,7 @@ def unconstrainedMeta (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 def publicName (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (p : Sig.GTermPattern) :
     Bool :=
   match resolveN defs n p with
-  | .concrete (.const _) => true
+  | .const _ => true
   | _ => false
 
 /-- The origin moves, in three classes.  An origin on `KU` of a message variable that nothing
@@ -1869,7 +1867,7 @@ def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (R
   let unconstrained := unconstrainedMeta defs n fresh
   let freshValue := fun (p : Sig.GTermPattern) => match resolveN defs n p with
     | .metaVar m => fresh.contains m
-    | .concrete (.fresh _) => true
+    | .fresh _ => true
     | _ => false
   let kept := moves.filter fun r => match kuOriginOf r with
     | some p => !unconstrained p && !publicName defs n p
@@ -2513,7 +2511,7 @@ def rawAttackerMove? (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
         || splitsKU registry D rc t || concluded false t then none
       else
         match res t with
-        | .concrete (.const _) => none
+        | .const _ => none
         | _ => some (premiseMove refs ctx F slot)
   | _ => none
 
@@ -3400,7 +3398,7 @@ mutual
 /-- Some metavariable of the pattern satisfies `p`. -/
 def patAnyMeta (p : TermMetaId → Bool) : Sig.GTermPattern → Bool
   | .metaVar m => p m
-  | .concrete _ => false
+  | .fresh _ | .const _ => false
   | .func _ args => patAnyMetaList p args
 /-- `patAnyMeta`, on one of the patterns. -/
 def patAnyMetaList (p : TermMetaId → Bool) : List Sig.GTermPattern → Bool
@@ -3431,9 +3429,9 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
   | .node _ n => patAnyMetaList p n.inst
   | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
 
-/-- The pattern is an application of a function symbol, as a pattern or as a ground term. -/
+/-- The pattern is an application of a function symbol. -/
 def appliesSymbol : Sig.GTermPattern → Bool
-  | .func _ _ | .concrete (.func _ _) => true
+  | .func _ _ => true
   | _ => false
 
 /-- **The definitions of `ctx` the search substitutes** (`ctxDefs`, newest first): all but that
@@ -3556,8 +3554,7 @@ by the pattern itself where it is not normal (`openNormal`) and the carrier does
 argument-wise at its head; those of its arguments alone at an argument-wise head; none where it
 is normal. -/
 def redexes (T : GTheory Sig) : Sig.GTermPattern → List Sig.GTermPattern
-  | .metaVar _ => []
-  | .concrete t => if decide (T.normTerm t = t) then [] else [.concrete t]
+  | .metaVar _ | .fresh _ | .const _ => []
   | .func f args =>
       if openNormal T (.func f args) then []
       else if T.argwise f then redexesList T args

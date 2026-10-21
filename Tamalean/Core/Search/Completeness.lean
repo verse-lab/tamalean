@@ -3027,18 +3027,12 @@ theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig}
 The check fails a leaf whose sort condition's term, after the definitions, is not of the sort
 (`EquationFailure.sort`).  A condition the leaf records is one the search's closers read after
 the same definitions: a variable sorted both fresh and public, or a name of the other sort, is
-closed by `sortConflict`, an application of a head the carrier normalizes argument-wise, or a
-closed term whose normal form is one, by `sortedClash` (`leafCloses_of_sort`), unless neither
-judges its term (`SortUndecided`), which a structural carrier and a leaf without destructors
-exclude (`not_sortUndecided`).  A side condition of a step's instance the check tests too is
+closed by `sortConflict`, an application of a head the carrier normalizes argument-wise by
+`sortedClash` (`leafCloses_of_sort`), unless neither judges its term (`SortUndecided`), which a
+carrier argument-wise at every constructor and a leaf without destructors exclude
+(`not_sortUndecided`).  A side condition of a step's instance the check tests too is
 recorded (`Reached.sidesRecorded`), so the condition on equations, which comes first, has met it
 already (`sort_of_firstFailure`). -/
-
-/-- The normal form of the closed term `t` is a name of the sort the condition `c` asks for. -/
-def sortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t : Sig.GTerm) : Bool :=
-  match c, T.normTerm t with
-  | .isFresh _, .fresh _ | .isConst _, .const _ => true
-  | _, _ => false
 
 /-- The normal form of the closed term `t` is a name of the other sort than the condition `c`
 asks for. -/
@@ -3050,15 +3044,13 @@ def otherSortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t
 
 /-- **A sort condition whose term the search's closers do not judge**: after the leaf's
 definitions, an application of a head the carrier does not normalize argument-wise, a
-destructor's say, or a closed term that is no name but whose normal form is a name of the sort
-the condition asks for. -/
+destructor's say. -/
 def SortUndecided (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Prop :=
   match resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
   | .func f _ => registry.theory.argwise f = false
-  | .concrete t => sortName registry.theory c t = true
-  | .metaVar _ => False
+  | .metaVar _ | .fresh _ | .const _ => False
 
 /-- The definitions the check reads are its context's. -/
 theorem View.of_defs (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
@@ -3115,7 +3107,7 @@ theorem sortConflict_of_closed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} {t : Sig.GTerm}
     (hc : Constraint.termCondition c ∈ ctx)
     (ht : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
-      (condPattern c) = .concrete t)
+      (condPattern c) = t.toPattern)
     (hn : otherSortName registry.theory c t = true) :
     sortConflict registry ctx = true := by
   unfold sortConflict
@@ -3123,8 +3115,7 @@ theorem sortConflict_of_closed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   refine .inr ⟨_, hc, ?_⟩
   dsimp only
   rw [ht]
-  simp only [GTermPattern.metas_concrete, List.isEmpty_nil, Bool.true_and,
-    GTermPattern.eval_concrete]
+  simp only [GTerm.metas_toPattern, List.isEmpty_nil, Bool.true_and, GTerm.eval_toPattern]
   unfold otherSortName at hn
   revert hn
   cases c <;> cases registry.theory.normTerm t <;> simp
@@ -3132,7 +3123,7 @@ theorem sortConflict_of_closed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **A sort condition the leaf records, whose term after the definitions is not of its sort,
 is closed**, unless neither closer judges it (`SortUndecided`): a variable sorted both fresh and
 public, or a name of the other sort, by `sortConflict`; an application of an argument-wise
-head, or a closed term whose normal form is an application, by `sortedClash`. -/
+head by `sortedClash`. -/
 theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
     (hs : registry.theory.constructorStructural = true)
@@ -3172,15 +3163,11 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         exact ⟨q, hd, hmm ▸ hm''⟩
       · cases hdm
     · cases hdm
-  -- a closed term whose normal form is an application, or a name of the other sort
+  -- a name of the other sort
   have hclosed : ∀ t, resolveN (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = .concrete t →
-      ((headOf (registry.theory.normTerm t)).isSome = true ∨
-        otherSortName registry.theory c t = true) → leafCloses registry ctx = true := by
-    intro t ht h
-    rcases h with h | h
-    · exact leafCloses_of_sortedClash (sortedClash_of_neverAtom hc (by rw [ht]; exact h))
-    · exact leafCloses_of_sortConflict (sortConflict_of_closed hc ht h)
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = t.toPattern →
+      otherSortName registry.theory c t = true → leafCloses registry ctx = true :=
+    fun _ ht h => leafCloses_of_sortConflict (sortConflict_of_closed hc ht h)
   unfold SortUndecided at hu
   cases c with
   | isFresh p =>
@@ -3198,15 +3185,8 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
           simp only [Bool.not_eq_false'] at hm
           obtain ⟨q, hq', hqm⟩ := hpub' m hm
           exact leafCloses_of_sortConflict (sortConflict_of_both hc hq' (hq.trans hqm.symm))
-      | concrete t =>
-          cases t with
-          | fresh k => simp at hm
-          | const k => exact hclosed _ rfl (.inr (by simp [otherSortName, hco]))
-          | func f as =>
-              cases hn : registry.theory.normTerm (.func f as) with
-              | fresh k => exact absurd (by simp [sortName, hn]) hu
-              | const k => exact hclosed _ rfl (.inr (by simp [otherSortName, hn]))
-              | func g bs => exact hclosed _ rfl (.inl (by simp [hn, headOf]))
+      | fresh k => simp at hm
+      | const k => exact hclosed (.const k) rfl (by simp [otherSortName, hco])
       | func f as =>
           exact hsc f as rfl (by simpa using hu)
   | isConst p =>
@@ -3226,30 +3206,19 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
           simp only at hm
           rw [h₁] at hm
           cases hm
-      | concrete t =>
-          cases t with
-          | fresh k => exact hclosed _ rfl (.inr (by simp [otherSortName, hfr]))
-          | const k => simp at hm
-          | func f as =>
-              cases hn : registry.theory.normTerm (.func f as) with
-              | fresh k => exact hclosed _ rfl (.inr (by simp [otherSortName, hn]))
-              | const k => exact absurd (by simp [sortName, hn]) hu
-              | func g bs => exact hclosed _ rfl (.inl (by simp [hn, headOf]))
+      | fresh k => exact hclosed (.fresh k) rfl (by simp [otherSortName, hfr])
+      | const k => simp at hm
       | func f as =>
           exact hsc f as rfl (by simpa using hu)
 
-/-- **No sort condition of a leaf without destructors over a structural carrier is undecided**,
-where the leaf does not meet it: its term, after the definitions, applies no destructor, so an
-application's head is no destructor's, at which the carrier is argument-wise, and a closed term
-is its own normal form, which the check reads as the condition's sort. -/
-theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+/-- **No sort condition of a leaf without destructors is undecided**, over a carrier argument-wise
+at every constructor: its term, after the definitions, applies no destructor, so an application's
+head is no destructor's, at which the carrier is argument-wise. -/
+theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature}
-    (hs : registry.theory.constructorStructural = true)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hnd : NoDestructor ctx) (hc : Constraint.termCondition c ∈ readCtx ctx)
-    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false) :
+    (hnd : NoDestructor ctx) (hc : Constraint.termCondition c ∈ readCtx ctx) :
     ¬SortUndecided registry ctx c := by
-  have hcs := registry.theory.constructorStructural_spec hs
   have hco : (resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c)).constructorOnly =
         true := by
@@ -3261,24 +3230,12 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert :
   generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
     ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = q at hu hco
   cases q with
-  | metaVar _ => exact hu
+  | metaVar _ | fresh _ | const _ => exact hu
   | func f as =>
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
       simp only at hu
       rw [hargwise f (by simpa using hco.1)] at hu
       cases hu
-  | concrete t =>
-      have hn := registry.theory.normTerm_id_of_constructorStructural hs t hco
-      simp only [sortName, hn] at hu
-      cases c with
-      | isFresh p =>
-          simp only [condPattern] at hq
-          simp only [sortMet, View.res, View.of, hq] at hm
-          cases t <;> simp_all
-      | isConst p =>
-          simp only [condPattern] at hq
-          simp only [sortMet, View.res, View.of, hq] at hm
-          cases t <;> simp_all
 
 /-- **A step the check keeps for its class is a step of its view.** -/
 theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
@@ -4608,7 +4565,7 @@ theorem patAnyMeta_of_mem {x : TermMetaId} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro h; simp at h; subst h; simp [patAnyMeta]
-  | concrete t => intro h; simp at h
+  | fresh _ | const _ => intro h; simp at h
   | func f args ih =>
       intro h
       simp only [GTermPattern.metas_func, List.mem_flatMap] at h
@@ -4641,7 +4598,7 @@ theorem patAnyMeta_mono {p q : TermMetaId → Bool} (hpq : ∀ m, p m = true →
   intro a
   induction a using GTermPattern.inductionOn with
   | metaVar m => simpa [patAnyMeta] using hpq m
-  | concrete t => simp [patAnyMeta]
+  | fresh _ | const _ => simp [patAnyMeta]
   | func f args ih =>
       have key : ∀ as : List Sig.GTermPattern, (∀ b ∈ as, b ∈ args) →
           patAnyMetaList p as = true → patAnyMetaList q as = true := by
@@ -4912,9 +4869,6 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig}
       · rename_i f as
         rw [resolveN_func_map] at hv
         rcases hcond with rfl | rfl <;> simp [sortMet, hv]
-      · rename_i g as
-        rw [resolveN_concrete] at hv
-        rcases hcond with rfl | rfl <;> simp [sortMet, hv]
       · cases happ
     cases c' with
     | termCondition cond =>
@@ -4925,7 +4879,7 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig}
           | isFresh q => cases q <;> simp at hc'e; subst hc'e; exact .inl rfl
           | isConst q => cases q <;> simp at hc'e; subst hc'e; exact .inr rfl
         have hmet := hnotmet {} cond hcond
-        exact absurd (leafCloses_of_sort hs hcr hmet (not_sortUndecided hs hargwise hnd hcr hmet))
+        exact absurd (leafCloses_of_sort hs hcr hmet (not_sortUndecided hargwise hnd hcr))
           (by rw [hopen]; simp)
     | _ => simp at hc'e
 
@@ -5288,7 +5242,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificateOf_nodes hc)
             ho.invariant.sidesRecorded hff
           exact closed (leafCloses_of_sort S.model.theory.1 hc' hm
-            (not_sortUndecided S.model.theory.1 S.model.argwise ho.invariant.noDestructor hc' hm))
+            (not_sortUndecided S.model.argwise ho.invariant.noDestructor hc'))
       | reducible p => exact absurd hf (leafFailure_ne_reducible S ho p)
   | graph f =>
       cases f with

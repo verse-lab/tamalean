@@ -306,11 +306,11 @@ public, and a fresh name otherwise.) -/
 def sortMet (v : View Sig) : GTermCondition Sig.toGTermSignature → Bool
   | .isFresh p => match v.res p with
     | .metaVar m => !v.pub.contains m.val
-    | .concrete (.fresh _) => true
+    | .fresh _ => true
     | _ => false
   | .isConst p => match v.res p with
     | .metaVar m => v.pub.contains m.val
-    | .concrete (.const _) => true
+    | .const _ => true
     | _ => false
 
 /-- **Equations and sorts.**  Tamarin: a solved equation store, no false negated equation, and

@@ -490,10 +490,10 @@ def termConsts {TSig : GTermSignature} : GTerm TSig → List String
   | .const c => [c]
   | .func _ args => args.attach.flatMap fun ⟨a, _⟩ => termConsts a
 
-/-- The public names of a pattern's concrete parts. -/
+/-- The public names of a pattern. -/
 def patConsts {TSig : GTermSignature} : GTermPattern TSig → List String
-  | .metaVar _ => []
-  | .concrete t => termConsts t
+  | .metaVar _ | .fresh _ => []
+  | .const c => [c]
   | .func _ args => args.attach.flatMap fun ⟨a, _⟩ => patConsts a
 
 /-- The term patterns of a fact pattern. -/

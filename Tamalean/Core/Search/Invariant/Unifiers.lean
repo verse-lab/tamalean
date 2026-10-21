@@ -37,9 +37,8 @@ Three facts connect it to the definitions and to the unifications the checker ru
   value** (`eval_eq_of_openEq`), so that, in the scope, the comparison of the solved check and
   of the rewriting by `normalize` is one of values.
 
-Values, and not patterns, are compared: a pattern has more than one spelling of a ground part
-(the concrete `h(a)` and the application of `h` to the concrete `a`), which the open comparison
-identifies.  `Unifies` is the form in the free term algebra, which suffices over a structural
+Values, and not patterns, are compared.  `Unifies` is the form in the free term algebra, which
+suffices over a structural
 carrier without variants and groups, the scope of the completeness statements.  A later
 equational theory replaces it by its semantic version, the two sides' values equal modulo the
 theory; the lemmas about each reduction keep their structure.
@@ -59,7 +58,7 @@ theorem subst_subst (σ τ : TermMetaId → GTermPattern TSig) :
   intro p
   induction p using inductionOn with
   | metaVar m => rfl
-  | concrete t => rfl
+  | fresh _ | const _ => rfl
   | func f args ih =>
       simp only [subst_func, List.map_map]
       congr 1
@@ -71,7 +70,7 @@ theorem subst_congr {σ τ : TermMetaId → GTermPattern TSig} :
   intro p
   induction p using inductionOn with
   | metaVar m => intro h; exact h m (by simp)
-  | concrete t => intro _; rfl
+  | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro h
       simp only [subst_func]
@@ -84,7 +83,7 @@ theorem subst_metaVar_self : ∀ p : GTermPattern TSig, p.subst .metaVar = p := 
   intro p
   induction p using inductionOn with
   | metaVar m => rfl
-  | concrete t => rfl
+  | fresh _ | const _ => rfl
   | func f args ih =>
       simp only [subst_func]
       congr 1
@@ -373,9 +372,8 @@ Over a structural carrier without variants and groups, the scope of the complete
 the free algebra suffices; every other definition below is stated through this one, so that what
 each reduction keeps (`Invariant/Unified.lean`) keeps its structure when it is replaced.
 
-Values, and not patterns, are compared because a pattern has more than one spelling of a ground
-part: the concrete term `h(a)` and the application of `h` to the concrete `a` have one value, and a
-rewriting into a term of the same value (`Reduction.normalize`) turns one into the other. -/
+Values, and not patterns, are compared because a rewriting into a term of the same value
+(`Reduction.normalize`) changes a pattern and keeps its value. -/
 def Unifies (θ : Sig.TermValuation) (ctx : Ctx Sig) : Prop :=
   ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx → a.eval θ = b.eval θ
 
@@ -548,19 +546,19 @@ theorem orientWith_unifies {θ : Sig.TermValuation} (defs : List (TermMetaId × 
             | (simp at hd; done)
             | (cases hd; exact hp)
             | (cases hd; exact hp.symm)
-      | concrete t => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp
+      | fresh _ | const _ => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp
       | func f as => simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp
-  | concrete t =>
+  | fresh _ | const _ =>
       cases r with
       | metaVar b =>
           simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.symm
-      | concrete _ => simp [orientWith] at hd
+      | fresh _ | const _ => simp [orientWith] at hd
       | func _ _ => simp [orientWith] at hd
   | func f as =>
       cases r with
       | metaVar b =>
           simp only [orientWith, Option.some.injEq] at hd; subst hd; exact hp.symm
-      | concrete _ => simp [orientWith] at hd
+      | fresh _ | const _ => simp [orientWith] at hd
       | func _ _ => simp [orientWith] at hd
 
 /-- The definitions `addDef` keeps hold under a solution of the parts they are read off. -/
@@ -641,8 +639,7 @@ theorem unifies_expand_iff {θ : Sig.TermValuation} {ctx : Ctx Sig} :
 /-- **Two patterns without destructors that a structural carrier equates as open terms have one
 value under every valuation**: their encodings are normal forms (`normTerm_eq_of_constructorOnly`),
 so equal, and putting the valuation back in for the encoding's atoms gives each pattern's value
-(`GTermPattern.encodeMetas_substFresh`).  The two need not be one pattern: a concrete compound term
-and the application of its head to concrete arguments have one encoding. -/
+(`GTermPattern.encodeMetas_substFresh`). -/
 theorem eval_eq_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = true)
     {p q : Sig.GTermPattern} (hp : p.constructorOnly = true) (hq : q.constructorOnly = true)
     (h : openEq T p q = true) (θ : Sig.TermValuation) : p.eval θ = q.eval θ := by
@@ -698,7 +695,7 @@ theorem unifyTerm_extends (T : GTheory Sig) (sorted : List TermMetaId) :
         · split at h
           · cases h
           · cases h; exact UnifiedExtends.keep _ _
-  | .concrete s, .concrete t, u, u', h => by
+  | .fresh _, .fresh _, u, u', h | .const _, .const _, u, u', h => by
       simp only [unifyTerm] at h
       split at h
       · cases h; exact UnifiedExtends.refl _
@@ -708,8 +705,11 @@ theorem unifyTerm_extends (T : GTheory Sig) (sorted : List TermMetaId) :
       split at h
       · exact unifyTermList_extends T sorted xs ys u u' h
       · cases h; exact UnifiedExtends.keep _ _
-  | .concrete _, .metaVar _, u, u', h | .concrete _, .func _ _, u, u', h
-  | .func _ _, .metaVar _, u, u', h | .func _ _, .concrete _, u, u', h => by
+  | .fresh _, .metaVar _, u, u', h | .fresh _, .const _, u, u', h
+  | .fresh _, .func _ _, u, u', h | .const _, .metaVar _, u, u', h
+  | .const _, .fresh _, u, u', h | .const _, .func _ _, u, u', h
+  | .func _ _, .metaVar _, u, u', h | .func _ _, .fresh _, u, u', h
+  | .func _ _, .const _, u, u', h => by
       simp only [unifyTerm] at h
       cases h
       exact UnifiedExtends.keep _ _
@@ -765,7 +765,7 @@ theorem unifyTerm_equates_of (T : GTheory Sig) (sorted : List TermMetaId)
         · split at h
           · cases h
           · cases h; exact hq.2 _ List.mem_cons_self
-  | .concrete s, .concrete t, u, u', h, hq => by
+  | .fresh _, .fresh _, u, u', h, hq | .const _, .const _, u, u', h, hq => by
       simp only [unifyTerm] at h
       split at h
       · rename_i hst; subst hst; rfl
@@ -779,8 +779,11 @@ theorem unifyTerm_equates_of (T : GTheory Sig) (sorted : List TermMetaId)
         congr 1
         exact unifyTermList_equates_of T sorted xs ys u u' h hq
       · cases h; exact hq.2 _ List.mem_cons_self
-  | .concrete _, .metaVar _, u, u', h, hq | .concrete _, .func _ _, u, u', h, hq
-  | .func _ _, .metaVar _, u, u', h, hq | .func _ _, .concrete _, u, u', h, hq => by
+  | .fresh _, .metaVar _, u, u', h, hq | .fresh _, .const _, u, u', h, hq
+  | .fresh _, .func _ _, u, u', h, hq | .const _, .metaVar _, u, u', h, hq
+  | .const _, .fresh _, u, u', h, hq | .const _, .func _ _, u, u', h, hq
+  | .func _ _, .metaVar _, u, u', h, hq | .func _ _, .fresh _, u, u', h, hq
+  | .func _ _, .const _, u, u', h, hq => by
       simp only [unifyTerm] at h
       cases h
       exact hq.2 _ List.mem_cons_self

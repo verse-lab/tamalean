@@ -148,14 +148,23 @@ theorem GTermPattern.mem_metas_replaceP {p q : Sig.GTermPattern}
         exact hq m hm
       · rwa [show GTermPattern.replaceP (.metaVar id) p q = .metaVar id by
           simp [GTermPattern.replaceP, hp]] at hm
-  | concrete t =>
+  | fresh n =>
       intro hm
-      by_cases hp : (GTermPattern.concrete t : Sig.GTermPattern) = p
-      · rw [show GTermPattern.replaceP (.concrete t) p q = q by
+      by_cases hp : (GTermPattern.fresh n : Sig.GTermPattern) = p
+      · rw [show GTermPattern.replaceP (.fresh n) p q = q by
           simp [GTermPattern.replaceP, hp]] at hm
         rw [hp]
         exact hq m hm
-      · rwa [show GTermPattern.replaceP (.concrete t) p q = .concrete t by
+      · rwa [show GTermPattern.replaceP (.fresh n) p q = .fresh n by
+          simp [GTermPattern.replaceP, hp]] at hm
+  | const c =>
+      intro hm
+      by_cases hp : (GTermPattern.const c : Sig.GTermPattern) = p
+      · rw [show GTermPattern.replaceP (.const c) p q = q by
+          simp [GTermPattern.replaceP, hp]] at hm
+        rw [hp]
+        exact hq m hm
+      · rwa [show GTermPattern.replaceP (.const c) p q = .const c by
           simp [GTermPattern.replaceP, hp]] at hm
   | func f args ih =>
       intro hm

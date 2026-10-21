@@ -82,9 +82,9 @@ end
 section
 open FbPrec
 example : P1Rule.conclusions =
-    [.Out (.func .exp [.func .exp [.concrete (.const "g"), .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
+    [.Out (.func .exp [.func .exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
 example : P2Rule.conclusions =
-    [.Out (.func .mult [.func .exp [.concrete (.const "g"), .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
+    [.Out (.func .mult [.func .exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩])] := by decide +kernel
 end
 
 /-! ## `xor` -/

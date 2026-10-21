@@ -59,14 +59,15 @@ theorem alignBind_allConcrete :
       split
       · exact hσ
       · exact List.forall_mem_cons.mpr ⟨ht, hσ⟩
-  | .concrete _, _, σ, _, hσ => by simp only [alignBind]; exact hσ
+  | .fresh _, _, σ, _, hσ | .const _, _, σ, _, hσ => by simp only [alignBind]; exact hσ
   | .func f ps, .func g ts, σ, ht, hσ => by
       simp only [alignBind]
       split
       · exact alignBindList_allConcrete ps ts σ (GTermPattern.args_allConcrete ht) hσ
       · exact hσ
   | .func _ _, .metaVar _, σ, _, hσ => by simp only [alignBind]; exact hσ
-  | .func _ _, .concrete _, σ, _, hσ => by simp only [alignBind]; exact hσ
+  | .func _ _, .fresh _, σ, _, hσ | .func _ _, .const _, σ, _, hσ => by
+      simp only [alignBind]; exact hσ
 
 /-- `alignBind_allConcrete`, argument by argument. -/
 theorem alignBindList_allConcrete :
@@ -101,7 +102,7 @@ theorem collectSub_allConcrete (moves : List (KeyedMove Sig)) :
       ∀ q ∈ collectSub moves op, q.1.allConcrete test = true ∧ ∀ k ∈ q.2, k.allConcrete test = true
   | .metaVar _, _, q, hq => by
       simp only [collectSub, List.mem_singleton] at hq; subst hq; exact ⟨rfl, nofun⟩
-  | .concrete _, hop, q, hq => by
+  | .fresh _, hop, q, hq | .const _, hop, q, hq => by
       simp only [collectSub, List.mem_singleton] at hq; subst hq; exact ⟨hop, nofun⟩
   | .func g args, hop, q, hq => by
       simp only [collectSub, List.mem_cons] at hq
@@ -139,7 +140,7 @@ theorem collectPos_allConcrete (moves : List (KeyedMove Sig)) :
       ∀ q ∈ collectPos moves op, ∀ k ∈ q.2, k.allConcrete test = true
   | .metaVar _, _, q, hq => by
       simp only [collectPos, List.mem_singleton] at hq; subst hq; exact nofun
-  | .concrete _, _, q, hq => by simp [collectPos] at hq
+  | .fresh _, _, q, hq | .const _, _, q, hq => by simp [collectPos] at hq
   | .func g args, hop, q, hq => by
       simp only [collectPos] at hq
       exact collectArgs_allConcrete moves g args.length args (GTermPattern.args_allConcrete hop)
@@ -338,7 +339,7 @@ theorem compoundKUFlat_along_keepsAllConcrete (registry : GRuleRegistry Sig)
       cases h'
       exact compoundKUCases_allConcrete registry hreg axioms hF next c hc
   | metaVar _ => exact nomatch h
-  | concrete _ => exact nomatch h
+  | fresh _ | const _ => exact nomatch h
 
 end DerivedSources.Keyed
 

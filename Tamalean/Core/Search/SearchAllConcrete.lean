@@ -274,12 +274,10 @@ theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
       simp [constraintPatterns] at hp
 
 /-- **A pattern without destructors has no subterm to rewrite** over a structural carrier: it is
-a normal form, open or concrete (`normTerm_eq_of_constructorOnly`). -/
+a normal form (`normTerm_eq_of_constructorOnly`). -/
 theorem redexes_eq_nil {T : GTheory Sig} (hT : T.constructorStructural = true) :
     ∀ p : Sig.GTermPattern, p.constructorOnly = true → redexes T p = []
-  | .metaVar _, _ => by simp [redexes]
-  | .concrete t, hp => by
-      simp [redexes, normTerm_eq_of_constructorOnly hT t hp]
+  | .metaVar _, _ | .fresh _, _ | .const _, _ => by simp [redexes]
   | .func f args, hp => by
       have hn : openNormal T (.func f args) = true := by
         unfold openNormal

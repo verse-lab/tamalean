@@ -175,9 +175,9 @@ def execFormula : TraceFormula protocolSig :=
   .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exM .msg ⟨2⟩ <| .exT ⟨0⟩ <| .exT ⟨1⟩ <|
     .and
       (.action (.ProtoAction .Commit
-        [.concrete (.const "R"), .concrete (.const "I"), agreed]) ⟨0⟩)
+        [.const "R", .const "I", agreed]) ⟨0⟩)
       (.action (.ProtoAction .Commit
-        [.concrete (.const "I"), .concrete (.const "R"), agreed]) ⟨1⟩)
+        [.const "I", .const "R", agreed]) ⟨1⟩)
 
 /-- `lemma exec: exists-trace "Ex A B k #i #j. Commit('R','I',<A,B,k>) @ #i &
 Commit('I','R',<A,B,k>) @ #j"` — executability, an *exists-trace* lemma: some run makes both

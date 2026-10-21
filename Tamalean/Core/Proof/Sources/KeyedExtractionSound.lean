@@ -334,10 +334,11 @@ theorem extractStepKeys_move {registry : GRuleRegistry Sig}
     simp at hd
   · -- the real case: the outermost rule of one declared axiom
     rw [keyedMoveOf.eq_def, hfilter] at hsome
-    rcases hcar : carrier with _ | _ | ⟨g, cargs⟩ <;> rw [hcar] at hsome hfilter
+    rcases hcar : carrier with _ | _ | _ | ⟨g, cargs⟩ <;> rw [hcar] at hsome hfilter
     · simp at hsome
     · simp at hsome
-    rcases hrhs' : ax.rule.rhs with y | _ | _ <;> rw [hrhs'] at hsome hchild
+    · simp at hsome
+    rcases hrhs' : ax.rule.rhs with y | _ | _ | _ <;> rw [hrhs'] at hsome hchild
     case _ =>
       dsimp only at hsome
       rcases hidx : patIdx (Sig := Sig) (.metaVar y) cargs with _ | i <;>
@@ -362,6 +363,8 @@ theorem extractStepKeys_move {registry : GRuleRegistry Sig}
         apply List.filterMap_congr
         intro j _
         rw [List.getElem?_map]
+    case _ =>
+      simp at hsome
     case _ =>
       simp at hsome
     case _ =>
@@ -480,7 +483,7 @@ theorem collectPos_keys_ok {moves : List (KeyedMove Sig)} {ok : Sig.GTermPattern
       simp only [List.mem_singleton] at hq
       subst hq
       simp at hk
-  | concrete t => intro _ q hq; rw [collectPos] at hq; simp at hq
+  | fresh _ | const _ => intro _ q hq; rw [collectPos] at hq; simp at hq
   | func f args ih =>
       intro hok q hq k hk
       rw [collectPos] at hq
@@ -523,8 +526,7 @@ theorem pathTerms_ok {ok : Sig.GTermPattern → Bool} (harg : ArgClosed ok) :
             | some b =>
                 simp only [hi] at ha
                 exact pathTerms_ok harg rest (harg f args hp b (List.mem_of_getElem? hi)) a ha
-        | metaVar _ => simp at ha
-        | concrete _ => simp at ha
+        | metaVar _ | fresh _ | const _ => simp at ha
 
 /-- A path with the registry's rules in place of the walk's moves passes through the same terms:
 `pathTerms` reads the arguments a path selects, not its rules. -/
@@ -541,8 +543,7 @@ theorem pathTerms_rulePath (rules : List Nat) :
           cases hi : args[i]? with
           | none => simp only [pathTerms, hi]
           | some a => simp only [pathTerms, hi, ih]
-      | metaVar _ => rfl
-      | concrete _ => rfl
+      | metaVar _ | fresh _ | const _ => rfl
 
 /-- **The simulation lemma.**  A keyed ground chain from an evaluated pattern to a *fresh atom*
 is tracked exactly by the collecting walk: the chain ends at a reachable metavariable position
@@ -551,7 +552,7 @@ every term on the position's path (`pathTerms`), evaluated, is the end or a term
 deconstructs, which meets `P` (`ExtractableAbove`).
 
 Requires: flat-keyed axioms (each ground step is a move, `extractStepKeys_move`); walk
-well-formedness (reachable concretes are constants, so a chain never enters them); and
+well-formedness (reachable names are public names, so a chain never ends at one); and
 **atomic values at every collected position** (so a chain never continues below a
 metavariable). -/
 theorem chain_collect {registry : GRuleRegistry Sig}
@@ -579,16 +580,13 @@ theorem chain_collect {registry : GRuleRegistry Sig}
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
         exact absurd hparent (by
           simpa [GTermPattern.eval] using hatom ⟨x, [], []⟩ (by simp [collectPos]) m.head pargs)
-  | concrete t =>
-      intro hwf _ keys hchain
-      cases t with
-      | fresh n => simp [posWF] at hwf
-      | const s =>
-          rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
-          · simp [GTermPattern.eval, GTerm.IsFresh] at hcfresh
-          · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
-            simp [GTermPattern.eval] at hparent
-      | func g gargs => simp [posWF] at hwf
+  | fresh n => intro hwf; simp [posWF] at hwf
+  | const s =>
+      intro _ _ keys hchain
+      rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
+      · simp [GTermPattern.eval, GTerm.IsFresh] at hcfresh
+      · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
+        simp [GTermPattern.eval] at hparent
   | func f args ih =>
       intro hwf hatom keys hchain
       rcases hchain.head_cases with ⟨rfl, rfl⟩ | ⟨mid, ks₁, ks₂, hPo, hstep, hrest, rfl⟩

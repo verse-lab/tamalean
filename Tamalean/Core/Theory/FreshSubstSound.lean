@@ -135,17 +135,16 @@ namespace GTermPattern
   rw [show (GTermPattern.func f args).freshFree = freshFreeList args from rfl,
     freshFreeList_eq]
 
-/-- Replacing fresh atoms commutes with evaluating a pattern whose concrete parts carry
-none: the replacement then only reaches the valuation's values. -/
+/-- Replacing fresh atoms commutes with evaluating a pattern that has none: the replacement
+then only reaches the valuation's values. -/
 theorem eval_substFresh (σ : Nat → GTerm TSig) (tv : TermValuation TSig) :
     ∀ p : GTermPattern TSig, p.freshFree = true →
       (p.eval tv).substFresh σ = p.eval (fun id => (tv id).substFresh σ) := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro _; rfl
-  | concrete t =>
-      intro h
-      exact GTerm.substFresh_of_freshFree σ t h
+  | fresh n => intro h; simp [freshFree] at h
+  | const c => intro _; rfl
   | func f args ih =>
       intro h
       rw [freshFree_func, List.all_eq_true] at h
@@ -184,15 +183,18 @@ theorem freshCeil_le_of_mem {p : GTermPattern TSig} :
       · exact Nat.le_max_left _ _
       · exact Nat.le_trans (freshCeil_le_of_mem h) (Nat.le_max_right _ _)
 
-/-- Every fresh atom of the concrete parts lies below the ceiling. -/
+/-- Every fresh atom of the pattern lies below the ceiling. -/
 theorem freshBelow_of_freshCeil_le {bound : Nat} :
     ∀ p : GTermPattern TSig, p.freshCeil ≤ bound → p.freshBelow bound = true := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro _; rfl
-  | concrete t =>
+  | fresh n =>
       intro h
-      exact GTerm.freshBelow_of_freshCeil_le t h
+      simp only [freshCeil] at h
+      simp only [freshBelow, decide_eq_true_eq]
+      omega
+  | const c => intro _; rfl
   | func f args ih =>
       intro h
       rw [freshBelow_func, List.all_eq_true]
@@ -210,13 +212,12 @@ theorem encodeMetas_substFresh (off : Nat) (tv : TermValuation TSig) :
       intro _
       simp only [encodeMetas, GTerm.substFresh_fresh, eval_metaVar, Nat.le_add_right,
         ↓reduceIte, Nat.add_sub_cancel_left]
-  | concrete t =>
+  | fresh n =>
       intro h
-      apply GTerm.substFresh_of_freshBelow _ t h
-      intro n hn
-      simp only [ite_eq_right_iff]
-      intro h
-      omega
+      simp only [freshBelow, decide_eq_true_eq] at h
+      simp only [encodeMetas, GTerm.substFresh_fresh, eval_fresh, show ¬off ≤ n by omega,
+        ↓reduceIte]
+  | const c => intro _; rfl
   | func f args ih =>
       intro h
       rw [freshBelow_func, List.all_eq_true] at h

@@ -191,7 +191,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branch of eager splitting -/
 
-private def pairPat : S.GTermPattern := .func .pair [.concrete one, .metaVar ⟨0⟩]
+private def pairPat : S.GTermPattern := .func .pair [one.toPattern, .metaVar ⟨0⟩]
 
 /-- A logged `KU(<'1', ?0>)` at `#0`. -/
 private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
@@ -199,7 +199,7 @@ private def splitCtx : Ctx S := [Constraint.observed (.KU pairPat) ⟨0⟩]
 /-- **Over non-redundant traces the pair splits** into its components' `KU`, logged at fresh
 slots before it: one branch. -/
 example : checkReductionR registry [] criteria.checkerData splitCtx (.kuImplicit pairPat ⟨0⟩) =
-    some [[Constraint.observed (.KU (.concrete one)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+    some [[Constraint.observed (.KU (one.toPattern)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] :=
   rfl
 
@@ -290,7 +290,7 @@ private def splitVarCtx : Ctx S := [Constraint.eqTerm v pairPat, Constraint.obse
 
 /-- **It splits as the pair it is**: one branch, with the components' `KU` before it. -/
 example : checkReductionR registry [] criteria.checkerData splitVarCtx (.kuImplicit pairPat ⟨0⟩) =
-    some [[Constraint.observed (.KU (.concrete one)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+    some [[Constraint.observed (.KU (one.toPattern)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitVarCtx] := by
   decide
 
@@ -319,7 +319,7 @@ example : (Search.eagerSplitMoves registry criteria.checkerData splitVarCtx.tail
   decide
 
 example : (Search.eagerSplitMoves registry criteria.checkerData
-    ([Constraint.observed (.KU (.concrete one)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
+    ([Constraint.observed (.KU (one.toPattern)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++
         splitVarCtx)).isEmpty = true := by
   decide

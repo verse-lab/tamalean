@@ -1136,7 +1136,7 @@ theorem encodeMetas_eq_eval (off : Nat) :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => rfl
-  | concrete t => rfl
+  | fresh _ | const _ => rfl
   | func f args ih =>
       simp only [GTermPattern.encodeMetas_func, GTermPattern.eval_func]
       congr 1

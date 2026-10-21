@@ -48,16 +48,13 @@ open Tamalean.Core.Refutation.Interactive
 /-! ## What the prelude evaluates once
 
 The prelude asks the kernel about the registry: whether the carrier normalizes argument-wise at a
-symbol, the normal forms of the concrete terms a leaf mentions, the names of the rules it places,
-and the facts every leaf of the registry gets.  A `Cache` keeps the answers across the leaves of
+symbol, the names of the rules a leaf places, and the facts every leaf of the registry gets.  A `Cache` keeps the answers across the leaves of
 one tactic call, which are all of one registry and one criteria. -/
 
 /-- The answers of the kernel about one registry, kept across the leaves of one tactic call. -/
 structure Cache where
   /-- `T.argwise f`, per symbol. -/
   argwise : IO.Ref (Std.HashMap Expr Bool)
-  /-- The normal form of each concrete term. -/
-  concrete : IO.Ref (Std.HashMap Expr Expr)
   /-- The name of each rule, as a string literal (`none`: it does not evaluate to one). -/
   ruleNames : IO.Ref (Std.HashMap Expr (Option Expr))
   /-- The facts every leaf gets (`registryFacts`, `theoryFacts`), once computed: name,
@@ -75,7 +72,7 @@ structure Cache where
 
 /-- An empty cache. -/
 def Cache.new : IO Cache := do
-  return { argwise := ← IO.mkRef {}, concrete := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
+  return { argwise := ← IO.mkRef {}, ruleNames := ← IO.mkRef {},
            facts := ← IO.mkRef none, attrs := ← IO.mkRef #[], groupAttrs := ← IO.mkRef #[],
            groupFacts := ← IO.mkRef none, records := ← IO.mkRef {} }
 
@@ -259,12 +256,6 @@ private def Builder.normTerm (b : Builder) (t : Expr) : Expr :=
 private def Builder.acCanon (b : Builder) (t : Expr) : Expr :=
   mkApp3 (mkConst ``GTheory.acCanon) b.sig b.theory t
 
-private def Builder.normConcrete (b : Builder) (t : Expr) : MetaM Expr := do
-  if let some v := (← b.cache.concrete.get)[t]? then return v
-  let v ← kernelNormalize (b.normTerm t)
-  b.cache.concrete.modify (·.insert t v)
-  return v
-
 mutual
 /-- `Leaf.realTerm T nv p` on the literal pattern `p`, unfolded. -/
 private partial def bTerm (b : Builder) (env : Env) (p : Expr) : MetaM Expr := do
@@ -274,7 +265,8 @@ private partial def bTerm (b : Builder) (env : Env) (p : Expr) : MetaM Expr := d
       match env.terms.lookup (← idOf id) with
       | some t => pure t
       | none => pure (mkApp b.nv id)
-  | GTermPattern.concrete _ t => b.normConcrete t
+  | GTermPattern.fresh tsig n => pure (mkApp2 (mkConst ``GTerm.fresh) tsig n)
+  | GTermPattern.const tsig c => pure (mkApp2 (mkConst ``GTerm.const) tsig c)
   | GTermPattern.func tsig f args =>
       let app := mkApp3 (mkConst ``GTerm.func) tsig f (← bTerms b env tsig args)
       if ← b.isArgwise f then pure app else pure (b.normTerm app)
@@ -292,7 +284,8 @@ private partial def bEval (b : Builder) (p : Expr) : MetaM Expr := do
   let p ← literal p
   match_expr p with
   | GTermPattern.metaVar _ id => pure (mkApp b.nv id)
-  | GTermPattern.concrete _ t => pure t
+  | GTermPattern.fresh tsig n => pure (mkApp2 (mkConst ``GTerm.fresh) tsig n)
+  | GTermPattern.const tsig c => pure (mkApp2 (mkConst ``GTerm.const) tsig c)
   | GTermPattern.func tsig f args =>
       let as ← (← peelList args).mapM (bEval b)
       pure (mkApp3 (mkConst ``GTerm.func) tsig f

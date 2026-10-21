@@ -28,7 +28,7 @@ theorem normEval_congr (T : GTheory Sig) {tv₁ tv₂ : Sig.TermValuation} :
   | metaVar id =>
       intro h
       exact h id (by simp)
-  | concrete _ =>
+  | fresh _ | const _ =>
       intro _
       rfl
   | func f args ih =>
@@ -128,19 +128,19 @@ theorem orientWith_sound (T : GTheory Sig) (tv : Sig.TermValuation)
             | (simp at hd; done)
             | (cases hd; simpa using hp)
             | (cases hd; simpa using hp.symm)
-      | concrete t => simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp
+      | fresh _ | const _ => simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp
       | func f as => simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp
-  | concrete t =>
+  | fresh _ | const _ =>
       cases r with
       | metaVar b =>
           simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp.symm
-      | concrete _ => simp [orientWith] at hd
+      | fresh _ | const _ => simp [orientWith] at hd
       | func _ _ => simp [orientWith] at hd
   | func f as =>
       cases r with
       | metaVar b =>
           simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp.symm
-      | concrete _ => simp [orientWith] at hd
+      | fresh _ | const _ => simp [orientWith] at hd
       | func _ _ => simp [orientWith] at hd
 
 theorem addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation)

@@ -83,7 +83,7 @@ example : revealAfter.neg.bridgeableB = revealAfter.bridgeableB :=
 /-! ## No `KU` atom -/
 
 /-- `∃ #i. KU(~psk) @ #i`. -/
-private def kuPsk : TraceFormula S := .exT ⟨0⟩ (.action (.KU (.concrete psk)) ⟨0⟩)
+private def kuPsk : TraceFormula S := .exT ⟨0⟩ (.action (.KU (psk.toPattern)) ⟨0⟩)
 
 example : kuPsk.bridgeableB = false := by decide
 example : kuPsk.mentionsKU = true := by decide
@@ -104,8 +104,8 @@ example : ¬ kuPsk.evalT registry.theory [] (TraceFormula.dummyTV S) TraceFormul
 
 /-! ## Guarded time quantifiers -/
 
-private def registerPat : GActionPattern S := .ProtoAction .Register [.concrete A, .concrete B, .concrete psk]
-private def revealPat : GActionPattern S := .ProtoAction .Reveal [.concrete A]
+private def registerPat : GActionPattern S := .ProtoAction .Register [A.toPattern, B.toPattern, psk.toPattern]
+private def revealPat : GActionPattern S := .ProtoAction .Reveal [A.toPattern]
 private def registerAt (i : Nat) : TraceFormula S := .action registerPat ⟨i⟩
 private def revealAt (i : Nat) : TraceFormula S := .action revealPat ⟨i⟩
 

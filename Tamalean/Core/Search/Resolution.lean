@@ -15,7 +15,7 @@ often as there are definitions reaches a pattern they leave alone, and `resolveN
 (`resolveN_fixed`).  So resolving a resolved pattern changes nothing (`resolveN_resolveN`): the
 checker's reductions that read a context after its definitions accept what the search proposes
 under the resolved pattern.  And substituting definitions keeps a constant and the head of an
-application (`resolveN_concrete`, `resolveN_func`).
+application (`resolveN_fresh`, `resolveN_const`, `resolveN_func`).
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -32,7 +32,7 @@ theorem exists_of_mem_metas_subst (σ : TermMetaId → Sig.GTermPattern) {x : Te
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro h; exact ⟨id, by simp, h⟩
-  | concrete t => intro h; simp at h
+  | fresh _ | const _ => intro h; simp at h
   | func f args ih =>
       intro h
       simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.mem_flatMap,
@@ -51,7 +51,7 @@ theorem mem_metas_subst_of_mem (σ : TermMetaId → Sig.GTermPattern) {m x : Ter
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
       subst hm
       exact hx
-  | concrete t => intro hm; simp at hm
+  | fresh _ | const _ => intro hm; simp at hm
   | func f args ih =>
       intro hm hx
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
@@ -65,7 +65,7 @@ theorem subst_eq_self {σ : TermMetaId → Sig.GTermPattern} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro h; exact h id (by simp)
-  | concrete t => intro _; rfl
+  | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro h
       simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and]
@@ -73,9 +73,15 @@ theorem subst_eq_self {σ : TermMetaId → Sig.GTermPattern} :
       exact List.map_congr_left fun a ha => ih a ha fun m hm =>
         h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
 
-/-- A substitution of definitions leaves a constant alone. -/
-theorem resolveN_concrete (defs : List (TermMetaId × Sig.GTermPattern)) (t : Sig.GTerm) :
-    ∀ n, resolveN defs n (.concrete t) = .concrete t
+/-- A substitution of definitions leaves a fresh name alone. -/
+theorem resolveN_fresh (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) :
+    ∀ n, resolveN defs n (.fresh k) = .fresh k
+  | 0 => rfl
+  | n + 1 => by simp [resolveN]
+
+/-- A substitution of definitions leaves a public name alone. -/
+theorem resolveN_const (defs : List (TermMetaId × Sig.GTermPattern)) (c : String) :
+    ∀ n, resolveN defs n (.const c) = .const c
   | 0 => rfl
   | n + 1 => by simp [resolveN]
 

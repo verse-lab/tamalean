@@ -231,7 +231,7 @@ example (tv tv' : S.TermValuation) (iv iv' : TimeValuation) :
 
 /-- `∃ #i. Reveal(sdec('a', 'b')) @ #i`. -/
 private def revealsStuck : TraceFormula S :=
-  .exT ⟨0⟩ (.action (.ProtoAction .Reveal [.concrete stuck]) ⟨0⟩)
+  .exT ⟨0⟩ (.action (.ProtoAction .Reveal [stuck.toPattern]) ⟨0⟩)
 
 example : revealsStuck.stuckInvariantB = false := by decide
 example : revealsStuck.bridgeableB = true ∧ revealsStuck.constructorOnly = false ∧
@@ -246,7 +246,7 @@ example : revealsStuck.evalT registry.theory withStuck (TraceFormula.dummyTV S)
 example : ¬ revealsStuck.evalT registry.theory withStandIn (TraceFormula.dummyTV S)
     TraceFormula.dummyIV := by
   have hno : ∀ k < withStandIn.length, ∀ h : k < withStandIn.length,
-      (GActionPattern.ProtoAction .Reveal [.concrete stuck] : GActionPattern S).evalT
+      (GActionPattern.ProtoAction .Reveal [stuck.toPattern] : GActionPattern S).evalT
         registry.theory (TraceFormula.dummyTV S) ∉ withStandIn[k].label := by
     decide
   simp only [revealsStuck, TraceFormula.evalT, GDetailedTrace.actionAtIdx]
@@ -258,7 +258,7 @@ example : ¬ revealsStuck.evalT registry.theory withStandIn (TraceFormula.dummyT
 /-- `∃ $X #i. Reveal(X) @ #i & not (X = 'B')`. -/
 private def revealsPubOtherThanB : TraceFormula S :=
   .exM .pub ⟨0⟩ (.exT ⟨0⟩ (.and (.action (.ProtoAction .Reveal [.metaVar ⟨0⟩]) ⟨0⟩)
-    (.neg (.mEq (.metaVar ⟨0⟩) (.concrete (.const "B"))))))
+    (.neg (.mEq (.metaVar ⟨0⟩) (.const "B")))))
 
 example : revealsPubOtherThanB.stuckInvariantB = false := by decide
 example : revealsPubOtherThanB.bridgeableB = true ∧
@@ -281,7 +281,7 @@ example : ¬ revealsPubOtherThanB.evalT registry.theory withStuck (TraceFormula.
     decide
   simp only [revealsPubOtherThanB, TraceFormula.evalT, GDetailedTrace.actionAtIdx,
     TimeValuation.set, TermValuation.set, ↓reduceIte,
-    GTermPattern.eval_metaVar, GTermPattern.eval_concrete]
+    GTermPattern.eval_metaVar, GTermPattern.eval_const]
   rintro ⟨t, hpub, k, ⟨hk, hm⟩, hne⟩
   rw [hlabel k hk hk] at hm
   simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,

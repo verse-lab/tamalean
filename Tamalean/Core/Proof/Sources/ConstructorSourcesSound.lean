@@ -94,7 +94,7 @@ theorem collectSub_keys_ok {moves : List (KeyedMove Sig)} {ok : Sig.GTermPattern
       simp only [List.mem_singleton] at hq
       subst hq
       simp at hk
-  | concrete t =>
+  | fresh _ | const _ =>
       intro _ q hq k hk
       rw [collectSub] at hq
       simp only [List.mem_singleton] at hq
@@ -116,7 +116,7 @@ ground keys are the collected key patterns, evaluated, and every term on the pos
 a variable position.
 
 Requires flat-keyed axioms (each ground step is a move), walk well-formedness (reachable
-concretes are constants, so a chain never enters them) and atomic values at the variable
+names are public names, so a chain never continues below one) and atomic values at the variable
 positions (so a chain never continues below a variable). -/
 theorem chain_collectSub {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
@@ -144,16 +144,14 @@ theorem chain_collectSub {registry : GRuleRegistry Sig}
         exact absurd hparent (by
           simpa [GTermPattern.eval] using
             hatom ⟨.metaVar x, [], []⟩ (by simp [collectSub]) x rfl m.head pargs)
-  | concrete t =>
-      intro hwf _ c keys hchain
+  | fresh n => intro hwf; simp [posWF] at hwf
+  | const s =>
+      intro _ _ c keys hchain
       rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, -, hstep, _, rfl⟩
-      · exact ⟨⟨.concrete t, [], []⟩, by simp [collectSub], hc, by simp [hk],
+      · exact ⟨⟨.const s, [], []⟩, by simp [collectSub], hc, by simp [hk],
           by simp [pathTerms, hc], fun _ => by simp [pathTerms]⟩
       · obtain ⟨m, _, pargs, hparent, _, _, _⟩ := extractStepKeys_move hrules hps hflat hstep
-        cases t with
-        | fresh n => simp [posWF] at hwf
-        | const s => simp [GTermPattern.eval] at hparent
-        | func g gargs => simp [posWF] at hwf
+        simp [GTermPattern.eval] at hparent
   | func f args ih =>
       intro hwf hatom c keys hchain
       rcases hchain.head_cases with ⟨hc, hk⟩ | ⟨mid, ks₁, ks₂, hPo, hstep, hrest, rfl⟩
@@ -229,7 +227,8 @@ theorem alignBind_eval {val tv : Sig.TermValuation} :
       · rcases List.mem_cons.mp hb with rfl | hb
         · simpa using h
         · exact hσ b hb
-  | .concrete _, _, σ, _, hσ, b, hb => by rw [alignBind] at hb; exact hσ b hb
+  | .fresh _, _, σ, _, hσ, b, hb | .const _, _, σ, _, hσ, b, hb => by
+      rw [alignBind] at hb; exact hσ b hb
   | .func f ps, .func g ts, σ, h, hσ, b, hb => by
       rw [alignBind] at hb
       split at hb
@@ -237,7 +236,8 @@ theorem alignBind_eval {val tv : Sig.TermValuation} :
         exact alignBindList_eval ps ts σ h.2 hσ b hb
       · exact hσ b hb
   | .func _ _, .metaVar _, σ, _, hσ, b, hb => by rw [alignBind] at hb; exact hσ b hb
-  | .func _ _, .concrete _, σ, _, hσ, b, hb => by rw [alignBind] at hb; exact hσ b hb
+  | .func _ _, .fresh _, σ, _, hσ, b, hb | .func _ _, .const _, σ, _, hσ, b, hb => by
+      rw [alignBind] at hb; exact hσ b hb
 
 theorem alignBindList_eval {val tv : Sig.TermValuation} :
     ∀ (ps ts : List Sig.GTermPattern) (σ : Bindings Sig),
@@ -364,11 +364,12 @@ theorem compoundKD_analysis_law (registry : GRuleRegistry Sig)
     fun k hk => (hkeysb k hk).mono hble
   -- the reached position is the query: not a variable, and no clash
   have hnotvar : isVarPos q.1 = false := by
-    rcases hq1 : q.1 with x | c | ⟨g, gargs⟩
+    rcases hq1 : q.1 with x | n | c | ⟨g, gargs⟩
     · exfalso
       rw [hq1, GTermPattern.eval_metaVar] at hcval
       exact hatomop q hqmem x hq1 f (args.map (·.eval tvN)) (by
         rw [← hcval, ht, GTermPattern.eval_func])
+    · rfl
     · rfl
     · rfl
   have hnoclash : q.1.clash t = false := by
@@ -622,8 +623,7 @@ theorem compoundKUFlat_along_sound (registry : GRuleRegistry Sig)
   rw [outputsPosWFAlong, Bool.and_eq_true, keyedGateAlong] at hwfout
   obtain ⟨hkeyed, hwalk⟩ := hwfout
   cases t with
-  | metaVar _ => simp at hcases
-  | concrete _ => simp at hcases
+  | metaVar _ | fresh _ | const _ => simp at hcases
   | func f args =>
       simp only [Option.some.injEq] at hcases
       subst hcases

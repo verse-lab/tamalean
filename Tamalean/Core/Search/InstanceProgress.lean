@@ -41,9 +41,9 @@ namespace GTermPattern
 
 variable {TSig : GTermSignature}
 
-/-- A name and a valuation's value of a metavariable differ for some valuation. -/
-theorem exists_eval_ne_concrete (m : TermMetaId) (t : GTerm TSig) :
-    ∃ θ : TermValuation TSig, (metaVar m).eval θ ≠ (concrete t).eval θ := by
+/-- A ground term and a valuation's value of a metavariable differ for some valuation. -/
+theorem exists_eval_ne_toPattern (m : TermMetaId) (t : GTerm TSig) :
+    ∃ θ : TermValuation TSig, (metaVar m).eval θ ≠ t.toPattern.eval θ := by
   by_cases ht : t = .fresh 0
   · exact ⟨fun _ => .fresh 1, by simp [ht]⟩
   · exact ⟨fun _ => .fresh 0, by simpa using fun h => ht h.symm⟩
@@ -64,38 +64,42 @@ theorem eq_of_eval_eq : ∀ p q : GTermPattern TSig, p.namesOnly = true → q.na
           have := h fun x => if x = m then .fresh 0 else .fresh 1
           have hne' : m' ≠ m := fun e => hne (e ▸ rfl)
           simp [hne'] at this
-      | concrete t =>
-          obtain ⟨θ, hθ⟩ := exists_eval_ne_concrete m t
+      | fresh n =>
+          obtain ⟨θ, hθ⟩ := exists_eval_ne_toPattern m (.fresh n)
+          exact absurd (h θ) hθ
+      | const c =>
+          obtain ⟨θ, hθ⟩ := exists_eval_ne_toPattern m (.const c)
           exact absurd (h θ) hθ
       | func g bs =>
           have := h fun _ => .fresh 0
           simp at this
-  | concrete t =>
-      intro q hp _ h
+  | fresh n =>
+      intro q _ _ h
+      have h₀ := h fun _ => .fresh 0
       cases q with
       | metaVar m' =>
-          obtain ⟨θ, hθ⟩ := exists_eval_ne_concrete m' t
+          obtain ⟨θ, hθ⟩ := exists_eval_ne_toPattern m' (.fresh n)
           exact absurd (h θ).symm hθ
-      | concrete t' =>
-          have := h fun _ => .fresh 0
-          simp only [eval_concrete] at this
-          rw [this]
-      | func g bs =>
-          have := h fun _ => .fresh 0
-          simp only [eval_concrete, eval_func] at this
-          subst this
-          simp [GTerm.isName] at hp
+      | fresh n' => simp only [eval_fresh, GTerm.fresh.injEq] at h₀; rw [h₀]
+      | const _ | func _ _ => simp at h₀
+  | const c =>
+      intro q _ _ h
+      have h₀ := h fun _ => .fresh 0
+      cases q with
+      | metaVar m' =>
+          obtain ⟨θ, hθ⟩ := exists_eval_ne_toPattern m' (.const c)
+          exact absurd (h θ).symm hθ
+      | const c' => simp only [eval_const, GTerm.const.injEq] at h₀; rw [h₀]
+      | fresh _ | func _ _ => simp at h₀
   | func f args ih =>
       intro q hp hq h
       cases q with
       | metaVar m' =>
           have := h fun _ => .fresh 0
           simp at this
-      | concrete t' =>
+      | fresh _ | const _ =>
           have := h fun _ => .fresh 0
-          simp only [eval_concrete, eval_func] at this
-          subst this
-          simp [GTerm.isName] at hq
+          simp at this
       | func g bs =>
           have hfg : f = g := by
             have := h fun _ => .fresh 0

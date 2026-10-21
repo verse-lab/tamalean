@@ -18,7 +18,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-! ## Equality modulo the theory is exact for distinct fresh names -/
 
 /-- Encoding leaves a pattern alone under a replacement that fixes the encoding atoms, when
-its concrete parts mention no fresh name. -/
+it mentions no fresh name. -/
 theorem encodeMetas_substFresh_self (off : Nat) (ρ : Nat → Sig.GTerm) :
     ∀ p : Sig.GTermPattern, p.freshCeil = 0 →
       (∀ m ∈ p.metas, ρ (off + m.val) = .fresh (off + m.val)) →
@@ -28,10 +28,8 @@ theorem encodeMetas_substFresh_self (off : Nat) (ρ : Nat → Sig.GTerm) :
   | metaVar m =>
       intro _ h
       simpa [GTermPattern.encodeMetas] using h m (by simp)
-  | concrete t =>
-      intro h _
-      apply GTerm.substFresh_of_freshBelow (bound := 0) (fun n hn => absurd hn (Nat.not_lt_zero n))
-      exact GTerm.freshBelow_of_freshCeil_le t (by simpa [GTermPattern.freshCeil] using h)
+  | fresh n => intro h; simp [GTermPattern.freshCeil] at h
+  | const c => intro _ _; rfl
   | func f args ih =>
       intro h hρ
       rw [GTermPattern.encodeMetas_func, GTerm.substFresh_func]
@@ -51,7 +49,7 @@ theorem encodeMetas_substFresh_self (off : Nat) (ρ : Nat → Sig.GTerm) :
       exact List.map_congr_left hid
 
 /-- **The renaming.**  Under a valuation sending the metavariables of `ps` to fresh names,
-distinct ones to distinct names, with no concrete fresh name in `ps`, one renaming of fresh
+distinct ones to distinct names, with no fresh name in `ps`, one renaming of fresh
 atoms to fresh atoms carries every term normalizing like a `p ∈ ps` to `p`'s encoding, modulo
 the theory: the valuation is an atom renaming, which `FreshSubstStable` lets us undo. -/
 theorem encode_rename (T : GTheory Sig)
@@ -109,7 +107,7 @@ theorem encode_rename (T : GTheory Sig)
   exact hstep
 
 /-- **Exactness.**  If every metavariable of `p` and `q` denotes a fresh name, distinct ones
-denote distinct names, and neither side mentions a concrete fresh name, then `p` and `q`
+denote distinct names, and neither side mentions a fresh name, then `p` and `q`
 denote equal terms modulo the theory only if the open comparison identifies them. -/
 theorem openEq_of_freshInjective (T : GTheory Sig)
     {p q : Sig.GTermPattern} (hp : p.freshCeil = 0) (hq : q.freshCeil = 0)

@@ -38,8 +38,8 @@ that gate the raw extraction chain is pushed down to normal forms, where the wal
 A free carrier admits every symbol (`GTheory.free_argwise`), so the gate is vacuous there
 (`GTerm.argwiseAlong_all`) and a free model decides exactly what it always did.
 
-Conservative by design (a failing check never means "not self-anchored"): a non-flat carrier, or a
-compound `.concrete` subterm inside an output, makes the check return `false`.
+Conservative by design (a failing check never means "not self-anchored"): a non-flat carrier
+makes the check return `false`.
 
 The proofs about these definitions are in `AnchoringSound.lean`.
 -/
@@ -97,7 +97,7 @@ included — is headed by `f`. -/
 def safeBelow (moves : List (ExtractMove Sig)) (atomic : TermMetaId → Bool) (f : Sig.FunSym) :
     Sig.GTermPattern → Bool
   | .metaVar x => atomic x
-  | .concrete c => isAtomG c
+  | .fresh _ | .const _ => true
   | .func g args => !decide (g = f) && safeArgs moves atomic f g args.length 0 args
 
 /-- The argument walk: only positions some move selects are descended into. -/
@@ -116,7 +116,7 @@ the root may legitimately be the queried term. -/
 def outSafe (moves : List (ExtractMove Sig)) (atomic : TermMetaId → Bool) (f : Sig.FunSym) :
     Sig.GTermPattern → Bool
   | .metaVar x => atomic x
-  | .concrete c => isAtomG c
+  | .fresh _ | .const _ => true
   | .func g args => safeArgs moves atomic f g args.length 0 args
 
 variable {registry : GRuleRegistry Sig}

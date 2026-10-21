@@ -179,7 +179,7 @@ def feedRule : GLawfulProtocolRule sig where
       params := []
       premises := []
       actions := []
-      conclusions := [.In (.concrete (.const "c"))] }
+      conclusions := [.In (.const "c")] }
   role := .attacker
 
 def badRegistry : GRuleRegistry sig := { rules := [feedRule, badRule], theory := theory }

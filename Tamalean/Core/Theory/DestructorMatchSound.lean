@@ -66,7 +66,7 @@ theorem dmatch_extends : ∀ {p : GTermPattern TSig} {t : GTerm TSig} {σ σ' : 
         · exact (Option.some.inj h) ▸ DBind.Extends.refl σ
         · cases h
       · next hx => exact (Option.some.inj h) ▸ DBind.Extends.cons σ hx t
-  | .concrete c, t, σ, σ', h => by
+  | .fresh _, t, σ, σ', h | .const _, t, σ, σ', h => by
       simp only [dmatch] at h
       split at h
       · exact (Option.some.inj h) ▸ DBind.Extends.refl σ
@@ -114,7 +114,7 @@ theorem dmatch_sound : ∀ {p : GTermPattern TSig} {t : GTerm TSig} {σ σ' : DB
       · obtain rfl := Option.some.inj h
         simp only [GTermPattern.eval_metaVar]
         exact DBind.toVal_of_lookup (hρ x t (DBind.lookup?_cons_self σ x t))
-  | .concrete c, t, σ, σ', h, ρ, _ => by
+  | .fresh _, t, σ, σ', h, ρ, _ | .const _, t, σ, σ', h, ρ, _ => by
       simp only [dmatch] at h
       split at h
       · next hct => simpa using hct
@@ -166,9 +166,9 @@ theorem dmatch_complete : ∀ (p : GTermPattern TSig) (tv : TermValuation TSig) 
           subst this
           exact ⟨σ, by simp, hσ, hx⟩
       | none => exact ⟨(x, tv x) :: σ, rfl, hσ.cons x, DBind.lookup?_cons_self σ x _⟩
-  | .concrete c, tv, σ, hσ => by
-      simp only [GTermPattern.eval_concrete, dmatch, GTermPattern.metas, List.not_mem_nil,
-        false_implies, implies_true, and_true]
+  | .fresh _, tv, σ, hσ | .const _, tv, σ, hσ => by
+      simp only [GTermPattern.eval_fresh, GTermPattern.eval_const, dmatch, GTermPattern.metas,
+        List.not_mem_nil, false_implies, implies_true, and_true]
       exact ⟨σ, by simp, hσ⟩
   | .func f ps, tv, σ, hσ => by
       simp only [GTermPattern.eval_func, dmatch, GTermPattern.metas, GTermPattern.metasList_eq,
@@ -200,7 +200,7 @@ theorem eval_subterm_of_mem_metas (tv : TermValuation TSig) :
   | .metaVar y, x, hx => by
       simp only [GTermPattern.metas, List.mem_singleton] at hx
       subst hx; exact .refl _
-  | .concrete _, x, hx => by simp [GTermPattern.metas] at hx
+  | .fresh _, x, hx | .const _, x, hx => by simp [GTermPattern.metas] at hx
   | .func f ps, x, hx => by
       simp only [GTermPattern.metas, GTermPattern.metasList_eq, List.mem_flatMap] at hx
       obtain ⟨p, hp, hx⟩ := hx

@@ -479,11 +479,11 @@ def sortedWitness (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option LeafWi
   let viaSort := conds.findSome? fun (k, p) => match p with
     | .func f _ => if T.argwise f then some (LeafWitness.sortFunc k []) else none
     | .metaVar x => (defChain T eqs x).map (.sortFunc k)
-    | .concrete _ => none
+    | .fresh _ | .const _ => none
   -- an argument of a theory's application that is an atom: a public constant, or a metavariable
   -- with a sort condition
   let atomArg : Sig.GTermPattern → Option (Option Nat) := fun p => match p with
-    | .concrete (.const _) => some none
+    | .const _ => some none
     | .metaVar m => conds.findSome? fun (k, q) => match q with
         | .metaVar m' => if m' == m then some (some k) else none
         | _ => none

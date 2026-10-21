@@ -17,7 +17,7 @@ private def pskT : Term := .fresh 7
 
 /-- The `i1Send` output message with the nonce and key as metas:
 `senc(<$1, ?0>, ?1)`. -/
-def msg1 : TermPattern := sencP (pairP (.concrete (.const "1")) (mv 0)) (mv 1)
+def msg1 : TermPattern := sencP (pairP (.const "1") (mv 0)) (mv 1)
 
 private def val : protocolSig.TermValuation := fun id =>
   if id = ⟨0⟩ then nT else pskT
@@ -32,8 +32,8 @@ example : ¬ msg1.metaLt ⟨1⟩ := by decide
 
 -- Substitution: fix the nonce, keep the key meta
 example :
-    msg1.subst (fun id => if id = ⟨0⟩ then .concrete nT else .metaVar id) =
-      sencP (pairP (.concrete (.const "1")) (.concrete nT)) (mv 1) := by
+    msg1.subst (fun id => if id = ⟨0⟩ then nT.toPattern else .metaVar id) =
+      sencP (pairP (.const "1") (nT.toPattern)) (mv 1) := by
   decide
 
 -- Well-formedness respects function arities
@@ -54,7 +54,7 @@ example : (GFactPattern.ofFact (GFact.ProtoFact (Sig := protocolSig) .Psk [nT, p
 -- Action patterns: Running($R, $I, <<?2,?3>,?0>)
 def runningPat : GActionPattern protocolSig :=
   .ProtoAction .Running
-    [.concrete (.const "R"), .concrete (.const "I"), pairP (pairP (mv 2) (mv 3)) (mv 0)]
+    [.const "R", .const "I", pairP (pairP (mv 2) (mv 3)) (mv 0)]
 
 example : runningPat.wellFormed = true := rfl
 example : runningPat.metas = [⟨2⟩, ⟨3⟩, ⟨0⟩] := rfl

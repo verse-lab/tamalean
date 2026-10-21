@@ -71,8 +71,7 @@ error: the seed of the lemma is the reflected seed:
                   { val := 1 }))).or
           (NNFFormula.atom false
             (FormulaAtom.mEq
-              (GTermPattern.func SeedShapes.Fun.pair
-                [GTermPattern.metaVar { val := 0 }, GTermPattern.concrete (GTerm.const "c")])
+              (GTermPattern.func SeedShapes.Fun.pair [GTermPattern.metaVar { val := 0 }, GTermPattern.const "c"])
               (GTermPattern.metaVar { val := 1 })))))]
 -/
 #guard_msgs in
@@ -204,8 +203,7 @@ The seed of the lemma:
 The reflected seed:
   [Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.concrete (GTerm.const "")])
-          { val := 0 })),
+        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.const ""]) { val := 0 })),
     Constraint.formula NNFFormula.ff]
 -/
 #guard_msgs in

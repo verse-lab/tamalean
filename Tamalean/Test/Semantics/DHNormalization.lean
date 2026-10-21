@@ -82,7 +82,7 @@ private def seedRuleData : GProtocolRule protocolSig where
   premises := []
   actions := []
   conclusions := [
-    .ProtoFact .Sk [.concrete agentA, .concrete noncanonicalKey]]
+    .ProtoFact .Sk [agentA.toPattern, noncanonicalKey.toPattern]]
 
 private def seedRule : GLawfulProtocolRule protocolSig where
   rule := seedRuleData
@@ -93,12 +93,12 @@ private def consumeRuleData : GProtocolRule protocolSig where
   name := "dh_normalization_consume"
   params := []
   premises := [
-    .ProtoFact .Sk [.concrete agentA, .concrete noncanonicalKey]]
+    .ProtoFact .Sk [agentA.toPattern, noncanonicalKey.toPattern]]
   actions := [
     .ProtoAction .Commit
-      [.concrete roleI, .concrete roleR, .concrete noncanonicalKey]]
-  conclusions := [.Out (.concrete noncanonicalKey)]
-  sideConditions := [.isFresh (.concrete x)]
+      [roleI.toPattern, roleR.toPattern, noncanonicalKey.toPattern]]
+  conclusions := [.Out (noncanonicalKey.toPattern)]
+  sideConditions := [.isFresh (x.toPattern)]
 
 private def consumeRule : GLawfulProtocolRule protocolSig where
   rule := consumeRuleData
@@ -254,8 +254,8 @@ private def formulaQuery : TraceFormula protocolSig :=
   .and
     (.action
       (.ProtoAction .Commit
-        [.concrete roleI, .concrete roleR, .concrete noncanonicalKey]) ⟨0⟩)
-    (.mEq (.concrete noncanonicalKey) (.concrete canonicalKey))
+        [roleI.toPattern, roleR.toPattern, noncanonicalKey.toPattern]) ⟨0⟩)
+    (.mEq (noncanonicalKey.toPattern) (canonicalKey.toPattern))
 
 private def noTerms : protocolSig.TermValuation := fun _ => g
 private def atConsumer : TimeValuation := fun _ => 1
@@ -272,7 +272,7 @@ example : formulaQuery.evalT normalizationRegistry.theory
 
 -- Message quantifiers canonicalize their witness before binding it.
 private def quantifiedEquality : TraceFormula protocolSig :=
-  .exM .msg ⟨0⟩ (.mEq (.metaVar ⟨0⟩) (.concrete canonicalKey))
+  .exM .msg ⟨0⟩ (.mEq (.metaVar ⟨0⟩) (canonicalKey.toPattern))
 
 example : quantifiedEquality.evalT normalizationRegistry.theory
     [seedStep, consumeStep] noTerms atConsumer := by
@@ -286,7 +286,7 @@ private def observedConstraint :
     Tamalean.Core.Refutation.Checker.Constraint protocolSig :=
   Tamalean.Core.Refutation.Checker.Constraint.observed
     (.ProtoAction .Commit
-      [.concrete roleI, .concrete roleR, .concrete noncanonicalKey]) ⟨0⟩
+      [roleI.toPattern, roleR.toPattern, noncanonicalKey.toPattern]) ⟨0⟩
 
 example (π : Nat → Nat → Option (Nat × Nat)) : observedConstraint.holds normalizationRegistry
     [seedStep, consumeStep] noTerms atConsumer π := by
@@ -296,7 +296,7 @@ example (π : Nat → Nat → Option (Nat × Nat)) : observedConstraint.holds no
 private def equalityConstraint :
     Tamalean.Core.Refutation.Checker.Constraint protocolSig :=
   Tamalean.Core.Refutation.Checker.Constraint.eqTerm
-    (.concrete noncanonicalKey) (.concrete canonicalKey)
+    (noncanonicalKey.toPattern) (canonicalKey.toPattern)
 
 example (π : Nat → Nat → Option (Nat × Nat)) : equalityConstraint.holds normalizationRegistry
     [seedStep, consumeStep] noTerms atConsumer π := by

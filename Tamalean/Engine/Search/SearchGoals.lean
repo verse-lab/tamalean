@@ -231,7 +231,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   -- Tamarin's trivial `KU` goals: a message variable nothing constrains, or a public name
   let trivialKU := fun (t : Sig.GTermPattern) => unconstrainedMeta defs n fresh t ||
     match resolveN defs n t with
-    | .concrete (.const _) => true
+    | .const _ => true
     | _ => false
   let formulas := (formulaList rc).eraseDups.filterMap fun φ =>
     (formulaMove? rc memo φ).map fun m => match m with
@@ -505,7 +505,8 @@ mutual
 `sigil` (`~` fresh, `$` public, or nothing). -/
 def sortedPat (sigil : TermMetaId → String) : GTermPattern TSig → String
   | .metaVar id => s!"{sigil id}?{id.val}"
-  | .concrete t => t.toString
+  | .fresh n => s!"~{n}"
+  | .const s => s!"${s}"
   | .func f args => s!"{TSig.funName f}({String.intercalate ", " (sortedPats sigil args)})"
 
 /-- `sortedPat` on each pattern. -/
@@ -567,7 +568,7 @@ def displayCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig :=
     | .formula (.atom true (.mEq a b)) => resolveN defs n a != resolveN defs n b
     | .termCondition (.isFresh p) | .termCondition (.isConst p) =>
         match resolveN defs n p with
-        | .metaVar _ | .concrete _ => false
+        | .metaVar _ | .fresh _ | .const _ => false
         | _ => true
     | _ => true
 

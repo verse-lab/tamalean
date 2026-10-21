@@ -15,7 +15,7 @@ theorem GTermPattern.eval_constructorOnly {tv : Sig.TermValuation}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro _; simpa [GTermPattern.eval] using htv id
-  | concrete t => intro hp; simpa [GTermPattern.eval] using hp
+  | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro hp
       rw [GTermPattern.constructorOnly_func] at hp

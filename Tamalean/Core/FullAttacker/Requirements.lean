@@ -66,7 +66,7 @@ mutual
 /-- No application in the pattern is headed by one of the symbols `bad`. -/
 def GTermPattern.avoidsHeads (bad : TSig.FunSym → Bool) : GTermPattern TSig → Bool
   | .metaVar _ => true
-  | .concrete _ => true
+  | .fresh _ | .const _ => true
   | .func f ps => !bad f && GTermPattern.avoidsHeadsList bad ps
 
 def GTermPattern.avoidsHeadsList (bad : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
@@ -99,7 +99,7 @@ theorem GTermPattern.avoidsHeads_false :
     ∀ p : GTermPattern TSig, p.avoidsHeads (fun _ => false) = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar _ | concrete _ => rfl
+  | metaVar _ | fresh _ | const _ => rfl
   | func f ps ih =>
       rw [GTermPattern.avoidsHeads_func_eq]
       simpa using ih
@@ -110,7 +110,7 @@ theorem GTermPattern.avoidsHeads_or {a b : TSig.FunSym → Bool} :
       p.avoidsHeads (fun f => a f || b f) = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar _ | concrete _ => intros; rfl
+  | metaVar _ | fresh _ | const _ => intros; rfl
   | func f ps ih =>
       intro ha hb
       obtain ⟨ha1, ha2⟩ := GTermPattern.avoidsHeads_func ha
@@ -123,7 +123,7 @@ theorem GTermPattern.avoidsHeads_of_patAvoids {heads : TSig.FunSym → Bool} :
     ∀ p : GTermPattern TSig, patAvoids heads p = true → p.avoidsHeads heads = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar _ | concrete _ => intro _; rfl
+  | metaVar _ | fresh _ | const _ => intro _; rfl
   | func f ps ih =>
       intro h
       rw [show patAvoids heads (.func f ps) = (!heads f && patAvoidsList heads ps) from rfl,
@@ -137,7 +137,7 @@ theorem GTermPattern.avoidsHeads_of_patConstructor {isOp hasRule : TSig.FunSym �
       p.avoidsHeads (fun f => !isOp f) = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar _ | concrete _ => intro _; rfl
+  | metaVar _ | fresh _ | const _ => intro _; rfl
   | func f ps ih =>
       intro h
       rw [show patConstructor isOp hasRule (.func f ps) =
@@ -153,11 +153,7 @@ theorem patAvoids_of_patConstructor {isOp hasRule heads : TSig.FunSym → Bool}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar _ => intro _; rfl
-  | concrete t =>
-      intro h
-      cases t with
-      | fresh _ | const _ => rfl
-      | func _ _ => simp [patConstructor] at h
+  | fresh _ | const _ => intro _; rfl
   | func f ps ih =>
       intro h
       rw [show patConstructor isOp hasRule (.func f ps) =

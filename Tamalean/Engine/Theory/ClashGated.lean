@@ -13,11 +13,11 @@ This file states the test once, for any normalizer `N`, parameterised by two per
 flags that say which of `clash`'s disjuncts survive normalization at a head:
 
 * `shapeSafe f` — normalizing an `f`-application keeps head `f` and its arity, so the
-  **head** and **arity** disjuncts (and `concrete` atom vs `func`) are sound there;
+  **head** and **arity** disjuncts (and a name vs `func`) are sound there;
 * `isOpaque f` — normalization is **argument-wise** at `f`, so descending into the
   arguments is sound there.
 
-The `concrete`/`concrete` disjunct compares normal forms, which is decidable.
+Two names clash where they differ: `N` fixes names.
 `GatedShape` packages exactly the facts `clashGated_sound` needs about `N`.
 
 Pure AC (`AC.acNorm`) preserves the top shape at every head (`AC.topShape_acNorm`) but
@@ -45,16 +45,17 @@ structure GatedShape (N : GTerm TSig → GTerm TSig)
 
 mutual
 /-- **`clash`, gated.**  Head/arity disjuncts fire only at `shapeSafe` heads; the
-argument-wise disjunct only at `isOpaque` heads; `concrete`/`concrete` compares normal
-forms. -/
+argument-wise disjunct only at `isOpaque` heads; two names clash where they differ. -/
 def clashGated (N : GTerm TSig → GTerm TSig) (isOpaque shapeSafe : TSig.FunSym → Bool) :
     GTermPattern TSig → GTermPattern TSig → Bool
-  | .concrete t, .concrete t' => decide (N t ≠ N t')
+  | .fresh n, .fresh m => decide (n ≠ m)
+  | .const s, .const s' => decide (s ≠ s')
+  | .fresh _, .const _ | .const _, .fresh _ => true
   | .func f xs, .func g ys =>
       (shapeSafe f && shapeSafe g && (decide (f ≠ g) || decide (xs.length ≠ ys.length)))
         || (isOpaque f && decide (f = g) && clashGatedList N isOpaque shapeSafe xs ys)
-  | .concrete t, .func g _ | .func g _, .concrete t =>
-      shapeSafe g && (match t with | .func _ _ => false | _ => true)
+  | .fresh _, .func g _ | .const _, .func g _ | .func g _, .fresh _ | .func g _, .const _ =>
+      shapeSafe g
   | _, _ => false
 
 def clashGatedList (N : GTerm TSig → GTerm TSig) (isOpaque shapeSafe : TSig.FunSym → Bool) :

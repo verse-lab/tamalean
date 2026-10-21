@@ -65,17 +65,17 @@ variable {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 used writes**: it is a primed public name, which no pattern of the leaf or of the rules writes, or a
 fresh name from the base up, above every fresh name they write. -/
 theorem openNames_ne_of_within (hfaith : OpenNamesFaithful registry ctx) {t : Sig.GTerm}
-    (hw : PatWithin (openBase registry ctx) (usedNames registry ctx) (.concrete t))
+    (hw : PatWithin (openBase registry ctx) (usedNames registry ctx) t.toPattern)
     (m : TermMetaId) : openNames registry ctx m ≠ t := by
   intro h
   rcases openNames_cases registry ctx m with ⟨c, hc⟩ | hc
   · rw [hc] at h
     subst h
-    exact hfaith.2 m c hc (hw.2 c (by simp [patConsts, termConsts]))
+    exact hfaith.2 m c hc (hw.2 c (by simp [patConsts]))
   · rw [hc] at h
     subst h
     have := hw.1
-    simp only [GTermPattern.freshCeil, GTerm.freshCeil] at this
+    simp only [GTerm.toPattern_fresh, GTermPattern.freshCeil] at this
     omega
 
 /-- The construction's name of a variable is no application. -/
@@ -100,31 +100,32 @@ theorem eq_of_eval_openNames (hfaith : OpenNamesFaithful registry ctx) :
       intro q _ _ _ hqw h
       cases q with
       | metaVar m' => rw [hfaith.1 m m' h]
-      | concrete t => exact absurd h (openNames_ne_of_within hfaith hqw m)
+      | fresh n => exact absurd h (openNames_ne_of_within hfaith (t := .fresh n) hqw m)
+      | const c => exact absurd h (openNames_ne_of_within hfaith (t := .const c) hqw m)
       | func g bs =>
           simp only [GTermPattern.eval_metaVar, GTermPattern.eval_func] at h
           exact absurd h (openNames_ne_func m g _)
-  | concrete t =>
-      intro q hp _ hpw _ h
+  | fresh n =>
+      intro q _ _ hpw _ h
       cases q with
-      | metaVar m' => exact absurd h.symm (openNames_ne_of_within hfaith hpw m')
-      | concrete t' =>
-          simp only [GTermPattern.eval_concrete] at h
-          rw [h]
-      | func g bs =>
-          simp only [GTermPattern.eval_concrete, GTermPattern.eval_func] at h
-          subst h
-          simp [GTerm.isName] at hp
+      | metaVar m' =>
+          exact absurd h.symm (openNames_ne_of_within hfaith (t := .fresh n) hpw m')
+      | fresh n' => simp only [GTermPattern.eval_fresh, GTerm.fresh.injEq] at h; rw [h]
+      | const _ | func _ _ => simp at h
+  | const c =>
+      intro q _ _ hpw _ h
+      cases q with
+      | metaVar m' =>
+          exact absurd h.symm (openNames_ne_of_within hfaith (t := .const c) hpw m')
+      | const c' => simp only [GTermPattern.eval_const, GTerm.const.injEq] at h; rw [h]
+      | fresh _ | func _ _ => simp at h
   | func f args ih =>
       intro q hp hq hpw hqw h
       cases q with
       | metaVar m' =>
           simp only [GTermPattern.eval_metaVar, GTermPattern.eval_func] at h
           exact absurd h.symm (openNames_ne_func m' f _)
-      | concrete t' =>
-          simp only [GTermPattern.eval_concrete, GTermPattern.eval_func] at h
-          subst h
-          simp [GTerm.isName] at hq
+      | fresh _ | const _ => simp at h
       | func g bs =>
           simp only [GTermPattern.eval_func, GTerm.func.injEq] at h
           obtain ⟨rfl, hmap⟩ := h
@@ -175,7 +176,8 @@ theorem normTerm_eval_of_constructorOnly (hT : T.constructorStructural = true)
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; exact hθ m
-  | concrete t => intro h; exact normTerm_eq_of_constructorOnly hT t h
+  | fresh n => intro _; exact T.atomsFixed.1 n
+  | const c => intro _; exact T.atomsFixed.2 c
   | func f args ih =>
       intro h
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
@@ -258,7 +260,7 @@ theorem Bindable.subst {θ : TermMetaId → Sig.GTermPattern} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ _ _ h; exact h m (by simp)
-  | concrete t => intro hn hw hc _; exact ⟨hn, hw, hc, by simp⟩
+  | fresh _ | const _ => intro hn hw hc _; exact ⟨hn, hw, hc, by simp⟩
   | func f args ih =>
       intro hn hw hc h
       have hargs : ∀ a ∈ args, Bindable registry own tv (a.subst θ) := fun a ha =>
@@ -366,9 +368,15 @@ theorem matchTermPat_of_eval (hfaith : OpenNamesFaithful registry own) {θ : Sig
       subst hm
       rw [hl]
       rfl
-  | concrete t =>
+  | fresh n =>
       intro a σ hG hGw ha hσ h
-      have he : GTermPattern.concrete t = a :=
+      have he : GTermPattern.fresh n = a :=
+        eq_of_eval_openNames hfaith _ a hG ha.names hGw ha.within (by simpa using h)
+      subst he
+      exact ⟨σ, by simp [matchTermPat], hσ, Bindings.Sub.refl σ, by simp⟩
+  | const c =>
+      intro a σ hG hGw ha hσ h
+      have he : GTermPattern.const c = a :=
         eq_of_eval_openNames hfaith _ a hG ha.names hGw ha.within (by simpa using h)
       subst he
       exact ⟨σ, by simp [matchTermPat], hσ, Bindings.Sub.refl σ, by simp⟩
@@ -378,11 +386,7 @@ theorem matchTermPat_of_eval (hfaith : OpenNamesFaithful registry own) {θ : Sig
       | metaVar m =>
           simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar] at h
           exact absurd h.symm (openNames_ne_func m f _)
-      | concrete t =>
-          simp only [GTermPattern.eval_func, GTermPattern.eval_concrete] at h
-          subst h
-          have := ha.names
-          simp [GTerm.isName] at this
+      | fresh _ | const _ => simp at h
       | func f' as =>
           simp only [GTermPattern.eval_func, GTerm.func.injEq] at h
           obtain ⟨rfl, hmap⟩ := h
@@ -1682,7 +1686,7 @@ theorem metaVar_of_subst_eq_self {θ : TermMetaId → Sig.GTermPattern} :
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
       subst hm
       simpa using h
-  | concrete t => intro _ m hm; simp at hm
+  | fresh _ | const _ => intro _ m hm; simp at hm
   | func f args ih =>
       intro h m hm
       simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and] at h

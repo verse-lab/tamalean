@@ -101,7 +101,7 @@ paths. -/
 def collectPos (moves : List (KeyedMove Sig)) :
     Sig.GTermPattern → List (Reached Sig TermMetaId)
   | .metaVar x => [⟨x, [], []⟩]
-  | .concrete _ => []
+  | .fresh _ | .const _ => []
   | .func g args => collectArgs moves g args.length args 0 args
 
 /-- The argument walk: descend only into positions some move selects, prefixing that move's
@@ -136,13 +136,11 @@ def rulePath (rules : List Nat) (path : List (Nat × Nat)) : List (Nat × Nat) :
 
 mutual
 
-/-- Reachable concrete subterms must be constants — else a ground chain could descend into
-territory the pattern walk cannot see.  (A reachable compound concrete could be deconstructed
-further; a reachable concrete fresh could *be* the queried atom without a substitutable
-position.) -/
+/-- Reachable names must be public names: a reachable fresh name could *be* the queried atom
+without a substitutable position. -/
 def posWF (moves : List (KeyedMove Sig)) : Sig.GTermPattern → Bool
-  | .metaVar _ => true
-  | .concrete c => match c with | .const _ => true | _ => false
+  | .metaVar _ | .const _ => true
+  | .fresh _ => false
   | .func g args => posWFArgs moves g args.length 0 args
 
 def posWFArgs (moves : List (KeyedMove Sig)) (g : Sig.FunSym) (n : Nat) :

@@ -86,7 +86,7 @@ reach the attacker through no output; a name drawn by `Send` through `Send`'s ou
 position of `~s`. -/
 example : registry_exposureTable =
     [⟨Key, []⟩,
-     ⟨Send, [(Send, .func .senc [.func .mun [.metaVar ⟨0⟩, .concrete (.const "a")],
+     ⟨Send, [(Send, .func .senc [.func .mun [.metaVar ⟨0⟩, .const "a"],
         .metaVar ⟨1⟩], ⟨0⟩)]⟩,
      ⟨Hash, []⟩] := rfl
 

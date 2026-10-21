@@ -77,7 +77,7 @@ A quoted constant and a declared nullary constructor are the two ground public
 shapes.  `valid` separately checks constructor-onlyness and well-formedness, so a
 nullary destructor or a symbol of nonzero declared arity is still rejected. -/
 def publicGround : GTermPattern TSig → Bool
-  | .concrete (.const _) => true
+  | .const _ => true
   | .func _ [] => true
   | _ => false
 

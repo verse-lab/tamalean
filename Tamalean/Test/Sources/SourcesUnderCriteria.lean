@@ -47,13 +47,13 @@ private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.c
 
 private def c : S.GTerm := .const "c"
 private def hc : S.GTerm := .func .h [c]
-private def hcPat : S.GTermPattern := .func .h [.concrete c]
+private def hcPat : S.GTermPattern := .func .h [c.toPattern]
 
 /-- `All #i. K(h('c')) @ #i ==> Ex #j. KU('c') @ #j`: the attacker who sends `h('c')` knows
 `'c'`.  (A formula term: the property DSL asks for a message variable in the `All` prefix.) -/
 private abbrev sentHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.K (.func .h [.concrete (.const "c")])) ⟨0⟩)
-    (.exT ⟨1⟩ (.action (.KU (.concrete (.const "c"))) ⟨1⟩)))
+  .allT ⟨0⟩ (.imp (.action (.K (.func .h [.const "c"])) ⟨0⟩)
+    (.exT ⟨1⟩ (.action (.KU (.const "c")) ⟨1⟩)))
 
 /-! ## The lemma, with the sources certified over every trace
 
@@ -79,7 +79,7 @@ example : ModuloTheory.HoldsNonRedundant registry sentHc := by
 
 /-- The one case: `h('c')` was built by `ku_h`, from `KU('c')`. -/
 def constructed : FactSourceCase S :=
-  { description := "constructed", ingredientFacts := [.KU (.concrete c)],
+  { description := "constructed", ingredientFacts := [.KU (c.toPattern)],
     derivation := some .construct }
 
 /-- The refined query of `KU(h('c'))`: `constructed`, in every context. -/
@@ -207,8 +207,8 @@ theorem hcByConstruction_not_sound : ¬ hcByConstruction.Sound := by
     hR dt_valid.1 dt_valid.2 (Supply.ofCtx_bounds knownCtx) rfl (querySlot := ⟨0⟩)
       (List.mem_singleton_self _) hreal
   obtain rfl := List.mem_singleton.mp hsc
-  obtain ⟨state, hpre, hmem⟩ := henv (Constraint.factInState (.KU (.concrete c)) ⟨1⟩) (by decide)
-  rw [evalT_KU, GTermPattern.eval_concrete, norm_c] at hmem
+  obtain ⟨state, hpre, hmem⟩ := henv (Constraint.factInState (.KU (c.toPattern)) ⟨1⟩) (by decide)
+  rw [evalT_KU, GTerm.eval_toPattern, norm_c] at hmem
   obtain ⟨p, hp, -, hconcl, -, -⟩ := fact_origin hpre hmem
   have hno : ∀ k (hk : k < dt.length), GFact.KU c ∉ dt[k].conclusion := by decide
   exact hno p hp hconcl
@@ -225,22 +225,22 @@ keep, which it has. -/
 /-- `KU(h('c'))` in the state at `#0`, and `KU('c')` logged nowhere. -/
 private def refutedCtx : Ctx S :=
   [Constraint.factInState (.KU hcPat) ⟨0⟩,
-    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (.concrete c)) ⟨1⟩)))]
+    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (c.toPattern)) ⟨1⟩)))]
 
 /-- Where `KU(h('c'))` came from, by the source's one case, whose `KU('c')` was logged: one
 leaf. -/
 private def refutation : LeafPlan S :=
-  .reduce (.producer (.KU hcPat)) [.reduce (.kuLog (.concrete c) ⟨2⟩) [.leaf .lean]]
+  .reduce (.producer (.KU hcPat)) [.reduce (.kuLog (c.toPattern) ⟨2⟩) [.leaf .lean]]
 
 /-- The leaf: `KU('c')` logged at `#3`, before the state at `#2` that holds it, before the one at
 `#0` that holds `KU(h('c'))`, and `KU('c')` logged nowhere. -/
 private def refutedLeaf : Ctx S :=
-  [.formula (.atom true (.action (.KU (.concrete c)) ⟨3⟩)),
+  [.formula (.atom true (.action (.KU (c.toPattern)) ⟨3⟩)),
     .formula (.atom true (.tLt ⟨3⟩ ⟨2⟩)),
-    .factInState (.KU (.concrete c)) ⟨2⟩,
+    .factInState (.KU (c.toPattern)) ⟨2⟩,
     .formula (.atom true (.tLt ⟨2⟩ ⟨0⟩)),
     .factInState (.KU hcPat) ⟨0⟩,
-    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (.concrete c)) ⟨1⟩)))]
+    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (c.toPattern)) ⟨1⟩)))]
 
 /-- The plan checker over every trace accepts the plan against the source, with that leaf… -/
 private theorem refutation_checks :
@@ -264,7 +264,7 @@ theorem refutedCtx_realized : CtxRealized registry dt refutedCtx := by
   rcases hx with rfl | rfl
   · exact ⟨s, hs, hcPat_evalT _ ▸ hmem⟩
   · intro k ⟨hk, hlab⟩
-    rw [evalT_actKU, GTermPattern.eval_concrete, norm_c] at hlab
+    rw [evalT_actKU, GTerm.eval_toPattern, norm_c] at hlab
     exact hno k hk hlab
 
 /-- So the hypothesis of `checkLeafPlan_sound_all` fails for it, as it must: the theorem would
@@ -386,7 +386,7 @@ trace, and the model's criteria on it. -/
 
 /-- `All #i. K(h('c')) @ #i ==> F`: the attacker never sends `h('c')`.  False. -/
 private abbrev neverSent : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.K (.func .h [.concrete (.const "c")])) ⟨0⟩) .ff)
+  .allT ⟨0⟩ (.imp (.action (.K (.func .h [.const "c"])) ⟨0⟩) .ff)
 
 /--
 error: certify: the lemma is false over non-redundant traces: the search found an attack, and the
@@ -406,7 +406,7 @@ theorem neverSent_fails : ¬ ModuloTheory.HoldsNonRedundant registry neverSent :
   certify
 
 theorem sends_hc : ModuloTheory.SatNonRedundant registry
-    (.exT ⟨0⟩ (.action (.K (.func .h [.concrete (.const "c")])) ⟨0⟩)) := by
+    (.exT ⟨0⟩ (.action (.K (.func .h [.const "c"])) ⟨0⟩)) := by
   certify
 
 end Registered

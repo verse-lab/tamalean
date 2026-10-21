@@ -25,7 +25,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.Mi
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def cst (s : String) : S.GTermPattern := .concrete (.const s)
+private def cst (s : String) : S.GTermPattern := .const s
 private def pr (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
 
 /-- A lemma as it is seeded: its binders moved above the test contexts' variables. -/

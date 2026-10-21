@@ -483,7 +483,7 @@ theorem kuImplicit_extends (registry : GRuleRegistry Sig)
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   cases t with
   | metaVar _ => simp [checkKuImplicitReduction] at hred
-  | concrete _ => simp [checkKuImplicitReduction] at hred
+  | fresh _ | const _ => simp [checkKuImplicitReduction] at hred
   | func f as =>
     simp only [checkKuImplicitReduction] at hred
     split at hred
@@ -582,7 +582,7 @@ theorem mem_bag_of_unionPatternParts {T : GTheory Sig} {u : Sig.FunSym} (hc : T.
       intro p hp e he
       simp only [unionPatternParts, List.mem_singleton] at hp
       exact hp ▸ he
-  | concrete c =>
+  | fresh _ | const _ =>
       intro p hp e he
       simp only [unionPatternParts, List.mem_singleton] at hp
       exact hp ▸ he
@@ -624,11 +624,8 @@ theorem not_isApp_of_elementPattern {registry : GRuleRegistry Sig} {u : Sig.FunS
     exact this
   · cases p with
     | metaVar _ => simp at h
-    | concrete t =>
-        simp only [Bool.not_eq_true'] at h
-        rw [GTermPattern.eval_concrete] at heq
-        rw [heq] at h
-        simp [isUnion] at h
+    | fresh n => rw [GTermPattern.eval_fresh, registry.theory.atomsFixed.1] at heq; cases heq
+    | const c => rw [GTermPattern.eval_const, registry.theory.atomsFixed.2] at heq; cases heq
     | func f ps =>
         simp only [Bool.and_eq_true, decide_eq_true_eq] at h
         rw [GTermPattern.eval_func, registry.theory.argwise_sound f h.2] at heq
@@ -872,7 +869,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
           rw [hnt.2] at this
           cases this
       | metaVar _ => simp [nonTransparentHead] at hnt
-      | concrete _ => simp [nonTransparentHead] at hnt
+      | fresh _ | const _ => simp [nonTransparentHead] at hnt
   · simp at hc
 
 section Ordering

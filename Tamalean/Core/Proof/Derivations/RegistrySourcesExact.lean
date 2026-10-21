@@ -122,7 +122,7 @@ theorem compoundKUFlat_along_exact (hatomOK : subAtomicOK registry axioms atomic
       cases h'
       exact compoundKUCases_recorded registry axioms f args next c hc
   | metaVar _ => exact nomatch h
-  | concrete _ => exact nomatch h
+  | fresh _ | const _ => exact nomatch h
 
 /-- The constructor `KU` schemas are exact. -/
 theorem compoundKUSchemas_exact (hatomOK : subAtomicOK registry axioms atomic = true) :
@@ -279,7 +279,7 @@ theorem compoundKUFlat_along_recordsSteps (hatomOK : subAtomicOK registry axioms
       cases h'
       exact compoundKUCases_recordsSteps registry axioms f args next c hc
   | metaVar _ => exact nomatch h
-  | concrete _ => exact nomatch h
+  | fresh _ | const _ => exact nomatch h
 
 /-- The constructor `KU` schemas record their steps. -/
 theorem compoundKUSchemas_recordsSteps (hatomOK : subAtomicOK registry axioms atomic = true) :

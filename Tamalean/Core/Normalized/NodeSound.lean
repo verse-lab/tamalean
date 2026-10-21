@@ -41,7 +41,7 @@ theorem normTerm_eval_congr (T : GTheory Sig) {ρ₁ ρ₂ : Sig.TermValuation} 
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro h; exact h m (by simp)
-  | concrete t => intro _; rfl
+  | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro h
       simp only [GTermPattern.eval_func]

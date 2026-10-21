@@ -725,7 +725,7 @@ theorem GTheory.normTerm_eval_normTerm (T : GTheory Sig) (tv : Sig.TermValuation
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => exact T.normTerm_idempotent (tv id)
-  | concrete t => rfl
+  | fresh _ | const _ => rfl
   | func f args ih =>
       rw [GTermPattern.eval_func, GTermPattern.eval_func]
       apply T.normFunc_congr

@@ -174,11 +174,12 @@ def kernelWhnf (e : Expr) : MetaM Expr := do
   | .ok e' => pure e'
   | .error _ => unlimited <| whnf e
 
-/-- Reflect a concrete `GTerm` `Expr` into a `GTermPattern` `Expr`, matching
+/-- Reflect a ground `GTerm` `Expr` into a `GTermPattern` `Expr`, matching
 against the recovered bindings `binds : metaId ↦ term`: a sub-term defeq to a
 bound term becomes the corresponding `.metaVar`; a `GTerm.func` recurses
-structurally; anything else is `.concrete`.  The match is by definitional equality against
-the bound terms, so the reflected pattern evaluates back to the original term under `qv`. -/
+structurally; a name written as one is the pattern's name; anything else is its pattern
+`GTerm.toPattern`.  The match is by definitional equality against the bound terms, so the
+reflected pattern evaluates back to the original term under `qv`. -/
 private partial def reflectTermPat (tsig : Expr) (binds : Array (Nat × Expr)) (e : Expr) :
     MetaM Expr := do
   -- a sub-term that *is* one of the bound terms reflects to its meta variable
@@ -192,7 +193,11 @@ private partial def reflectTermPat (tsig : Expr) (binds : Array (Nat × Expr)) (
     let pats ← elems.mapM (reflectTermPat tsig binds)
     let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
     mkAppOptM ``GTermPattern.func #[some tsig, some f, some patList]
-  | _ => mkAppM ``GTermPattern.concrete #[e]
+  | _ =>
+    match e.getAppFnArgs with
+    | (``GTerm.fresh, #[_, n]) => mkAppOptM ``GTermPattern.fresh #[some tsig, some n]
+    | (``GTerm.const, #[_, s]) => mkAppOptM ``GTermPattern.const #[some tsig, some s]
+    | _ => mkAppM ``GTerm.toPattern #[e]
 
 /-- Reflect a concrete `GAction` `Expr` into a `GActionPattern` `Expr`, matching
 its argument terms against `binds` (`reflectTermPat`).  Used to turn the negated
@@ -328,7 +333,7 @@ the quantified variable enters the valuation *normalized*.  So in the shallow
 goal the bound variable `x` never occurs bare — every occurrence is
 `registry.theory.normTerm x` (under the `tv.set` lookup).  Reflection must match
 against exactly that expression, otherwise `reflectTermPat` misses the binding
-and its `.concrete` fallback captures the telescope-local `x`, which then escapes
+and its `GTerm.toPattern` fallback captures the telescope-local `x`, which then escapes
 its scope.  (Under a syntactic, identity-normalizing theory `normTerm x` reduces
 to `x`, so nothing changes for those models.) -/
 private def boundMsgValue (registry x : Expr) : MetaM Expr := do
@@ -1077,8 +1082,9 @@ private def unfoldInterpreter (g : MVarId) : TacticM MVarId := do
     let (gs, _) ← Lean.Elab.runTactic g (← `(tactic|
       simp only [$(mkCIdent `Tamalean.Core.TraceFormula.evalT):term,
         GActionPattern.evalT, GActionPattern.eval,
-        GTermPattern.evalT, GTermPattern.eval_metaVar, GTermPattern.eval_concrete,
-        GTermPattern.eval_func, List.map_cons, List.map_nil, VarSort.ok,
+        GTermPattern.evalT, GTermPattern.eval_metaVar, GTermPattern.eval_fresh,
+        GTermPattern.eval_const, GTerm.eval_toPattern, GTermPattern.eval_func, List.map_cons,
+        List.map_nil, VarSort.ok,
         TimeValuation.set, TermValuation.set, TraceFormula.dummyTV, TraceFormula.dummyIV,
         $(mkCIdent `Tamalean.Core.GTheory.TermEq):term,
         $(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx_eq):term,
@@ -1350,7 +1356,7 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
         -- the goal never mentions `f` bare: every occurrence is
         -- `registry.theory.normTerm f`, the value `evalT`'s `tv.set` records.
         -- Binding the bare `f` makes `reflectTermPat` miss every occurrence and
-        -- fall back to `.concrete`, which no plan pattern can match.
+        -- fall back to `GTerm.toPattern`, which no plan pattern can match.
         binds := binds.push (nextId, ← boundMsgValue registry (.fvar f))
         nextId := nextId + 1
     seedPats := #[]

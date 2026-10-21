@@ -189,10 +189,10 @@ def honestRun : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 /-- `exec` with the agents and the key written out. -/
 private def execWith (k : Term) : TraceFormula protocolSig :=
   let data : protocolSig.GTermPattern :=
-    .func .pair [.concrete A, .func .pair [.concrete B, .concrete k]]
+    .func .pair [A.toPattern, .func .pair [B.toPattern, k.toPattern]]
   .exT ⟨0⟩ <| .exT ⟨1⟩ <| .and
-    (.action (.ProtoAction .Commit [.concrete (.const "R"), .concrete (.const "I"), data]) ⟨0⟩)
-    (.action (.ProtoAction .Commit [.concrete (.const "I"), .concrete (.const "R"), data]) ⟨1⟩)
+    (.action (.ProtoAction .Commit [.const "R", .const "I", data]) ⟨0⟩)
+    (.action (.ProtoAction .Commit [.const "I", .const "R", data]) ⟨1⟩)
 
 /-- **The labels are normalized**: both commits carry the one normal form of the key, so a
 formula may write it as Bob computes it, `("g"^~x)^~y`, or as Alice does, `("g"^~y)^~x`… -/
@@ -211,8 +211,8 @@ position, has no candidates: the evaluator leaves the quantifier undecided, and 
 so. -/
 example : TraceEval.evalG registry.theory (Witness.labelsD registry honestRun)
     ((TraceFormula.exM .msg ⟨0⟩ <| .exT ⟨0⟩ <| .action (.ProtoAction .Commit
-        [.concrete (.const "R"), .concrete (.const "I"), .func .pair [.concrete A,
-          .func .pair [.concrete B, .func .exp [.concrete gx, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
+        [.const "R", .const "I", .func .pair [A.toPattern,
+          .func .pair [B.toPattern, .func .exp [gx.toPattern, .metaVar ⟨0⟩]]]]) ⟨0⟩ :
       TraceFormula protocolSig).toNNF true)
     (TraceFormula.dummyTV protocolSig) TraceFormula.dummyIV = none := by decide +kernel
 

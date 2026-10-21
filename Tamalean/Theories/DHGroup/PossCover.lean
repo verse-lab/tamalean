@@ -101,18 +101,18 @@ variable (env : TermMetaId → PC)
 mutual
 def pv : Sig.GTermPattern → PC
   | .metaVar m => env m
-  | .concrete (.const _) => .pub
-  | .concrete _ => .top
+  | .const _ => .pub
+  | .fresh _ => .top
   | .func f ps => pcFunc V f (pvL ps) (peL ps) (pfL ps)
 def pe : Sig.GTermPattern → EC
   | .metaVar m => ecOf (env m)
-  | .concrete (.const _) => .zero
-  | .concrete _ => .top
+  | .const _ => .zero
+  | .fresh _ => .top
   | .func f ps => ecFunc V f (pvL ps) (peL ps) (pfL ps)
 def pf : Sig.GTermPattern → Bool
   | .metaVar m => decide (env m = .pub)
-  | .concrete (.const _) => true
-  | .concrete _ => false
+  | .const _ => true
+  | .fresh _ => false
   | .func f ps => V.argw f && (pcFunc V f (pvL ps) (peL ps) (pfL ps)).ok
 def pvL : List Sig.GTermPattern → List PC
   | [] => []
@@ -138,7 +138,7 @@ theorem pfL_eq : ∀ ps : List Sig.GTermPattern, pfL V env ps = ps.map (pf V env
 mutual
 def pdec (a : PC) : Sig.GTermPattern → List (TermMetaId × PC)
   | .metaVar m => [(m, a)]
-  | .concrete _ => []
+  | .fresh _ | .const _ => []
   | .func f ps => if V.argw f && a.ok then pdecL f ps.length 0 ps else []
 def pdecL (f : Sig.FunSym) (k : Nat) : Nat → List Sig.GTermPattern → List (TermMetaId × PC)
   | _, [] => []
@@ -490,18 +490,15 @@ theorem tri_sound (henv : ∀ m, γ V names dt H (env m) (T.normTerm (ρ m))) :
       refine ⟨poss_of_isConst hc false, ?_, ?_⟩
       · intro he; rw [he] at hc; exact hc
       · rintro ⟨_, _, he⟩; rw [he] at hc; exact hc
-  | concrete t =>
-      cases t with
-      | const c =>
-          refine ⟨?_, ?_, fun _ => ?_⟩
-          · simp [pv, γ, GTermPattern.eval_concrete, hcar.const, GTerm.IsConst]
-          · simp only [pe, γE, GTermPattern.eval_concrete, hcar.const]; exact poss_const false c
-          · simp only [GTermPattern.eval_concrete, hcar.const]
-            refine ⟨poss_const false c, ?_, ?_⟩
-            · intro h; cases h
-            · rintro ⟨_, _, h⟩; cases h
-      | fresh _ => simp [Tri, pv, pe, pf, γ, γE]
-      | func _ _ => simp [Tri, pv, pe, pf, γ, γE]
+  | const c =>
+      refine ⟨?_, ?_, fun _ => ?_⟩
+      · simp [pv, γ, GTermPattern.eval_const, hcar.const, GTerm.IsConst]
+      · simp only [pe, γE, GTermPattern.eval_const, hcar.const]; exact poss_const false c
+      · simp only [GTermPattern.eval_const, hcar.const]
+        refine ⟨poss_const false c, ?_, ?_⟩
+        · intro h; cases h
+        · rintro ⟨_, _, h⟩; cases h
+  | fresh _ => simp [Tri, pv, pe, pf, γ, γE]
   | func f ps ih =>
       simp only [Tri, pv, pe, pf, pvL_eq, peL_eq, pfL_eq, GTermPattern.eval_func]
       exact ⟨pcFunc_sound env hcar hargw ρ f ps ih, ecFunc_sound env hcar hargw hnd ρ f ps ih,
@@ -518,7 +515,7 @@ theorem pdec_sound : ∀ (p : Sig.GTermPattern) (a : PC),
       intro a h e he
       simp only [pdec, List.mem_singleton] at he
       subst he; simpa using h
-  | concrete t => intro a h e he; simp [pdec] at he
+  | fresh _ | const _ => intro a h e he; simp [pdec] at he
   | func f ps ih =>
       intro a h e he
       simp only [pdec] at he

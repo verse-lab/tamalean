@@ -732,7 +732,7 @@ theorem termConsts_encodeMetas (off : Nat) :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => simp [GTermPattern.encodeMetas, termConsts, patConsts]
-  | concrete t => simp [GTermPattern.encodeMetas, patConsts]
+  | fresh _ | const _ => simp [GTermPattern.encodeMetas, patConsts, termConsts]
   | func f args ih =>
       rw [GTermPattern.encodeMetas_func, termConsts_func, patConsts_func, List.flatMap_map]
       exact List.flatMap_congr ih
@@ -773,7 +773,7 @@ theorem patWithin_subst {B : Nat} {U : List String} {σ : TermMetaId → GTermPa
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro _; simpa using hσ id
-  | concrete t => intro h; simpa using h
+  | fresh _ | const _ => intro h; simpa using h
   | func f args ih =>
       intro h
       rw [GTermPattern.subst_func, patWithin_func]
@@ -1018,7 +1018,7 @@ theorem termUnprimed_eq (t : GTerm TSig) : t.unprimed = (termConsts t).all unpri
 theorem patUnprimed_eq (p : GTermPattern TSig) : p.unprimed = (patConsts p).all unprimedName := by
   induction p using GTermPattern.inductionOn with
   | metaVar id => simp [patConsts]
-  | concrete t => simp [patConsts, termUnprimed_eq]
+  | fresh _ | const _ => simp [patConsts]
   | func f args ih =>
       rw [patConsts_func, GTermPattern.unprimed_func, List.all_flatMap, Bool.eq_iff_iff,
         List.all_eq_true, List.all_eq_true]

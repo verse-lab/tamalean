@@ -34,31 +34,10 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Term patterns -/
 
-theorem termPats_eq : ∀ ts : List Sig.GTerm, termPats ts = ts.map termPat
-  | [] => rfl
-  | t :: ts => by rw [termPats, termPats_eq ts, List.map_cons]
-
 theorem renamePats_eq (σ : List (TermMetaId × Sig.GTermPattern)) :
     ∀ ps : List Sig.GTermPattern, renamePats σ ps = ps.map (renamePat σ)
   | [] => rfl
   | p :: ps => by rw [renamePats, renamePats_eq σ ps, List.map_cons]
-
-mutual
-
-/-- A concrete term read back as a pattern evaluates to the term. -/
-theorem termPat_eval : ∀ (t : Sig.GTerm) (tv : Sig.TermValuation), (termPat t).eval tv = t
-  | .func f args, tv => by
-      rw [termPat, GTermPattern.eval_func, termPats_eval args tv]
-  | .fresh _, _ => rfl
-  | .const _, _ => rfl
-
-theorem termPats_eval : ∀ (ts : List Sig.GTerm) (tv : Sig.TermValuation),
-    (termPats ts).map (GTermPattern.eval · tv) = ts
-  | [], _ => rfl
-  | t :: ts, tv => by
-      rw [termPats, List.map_cons, termPat_eval t tv, termPats_eval ts tv]
-
-end
 
 /-- **A pattern with its variables renamed has the normal form of the pattern**, where the
 renaming's pattern for each variable has the normal form of the variable's value. -/
@@ -74,7 +53,7 @@ theorem normTerm_renamePat (T : GTheory Sig) {σ : List (TermMetaId × Sig.GTerm
       obtain ⟨q, hq, he⟩ := h x (by simp)
       simp only [renamePat, hq, Option.getD_some, GTermPattern.eval_metaVar]
       exact he
-  | concrete t => intro _; rw [renamePat, termPat_eval, GTermPattern.eval_concrete]
+  | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro h
       rw [renamePat, renamePats_eq, GTermPattern.eval_func, GTermPattern.eval_func]
@@ -90,7 +69,7 @@ theorem renamePat_nil_eval (tv : Sig.TermValuation) :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => rfl
-  | concrete t => rw [renamePat, termPat_eval, GTermPattern.eval_concrete]
+  | fresh _ | const _ => rfl
   | func f args ih =>
       rw [renamePat, renamePats_eq, GTermPattern.eval_func, GTermPattern.eval_func, List.map_map]
       exact congrArg _ (List.map_congr_left fun q hq => ih q hq)

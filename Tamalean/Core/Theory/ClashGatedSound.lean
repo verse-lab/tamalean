@@ -28,9 +28,13 @@ mutual
 theorem clashGated_sound (hN : GatedShape N isOpaque shapeSafe) : ∀ {p q : GTermPattern TSig},
     clashGated N isOpaque shapeSafe p q = true →
     ∀ tv tv', N (p.eval tv) ≠ N (q.eval tv')
-  | .concrete t, .concrete t', h, tv, tv' => by
+  | .fresh n, .fresh m, h, tv, tv' => by
       simp only [clashGated, decide_eq_true_eq] at h
-      simpa using h
+      simpa [hN.fresh] using h
+  | .const s, .const s', h, tv, tv' => by
+      simp only [clashGated, decide_eq_true_eq] at h
+      simpa [hN.const] using h
+  | .fresh _, .const _, _, _, _ | .const _, .fresh _, _, _, _ => by simp [hN.fresh, hN.const]
   | .func f xs, .func g ys, h, tv, tv' => by
       simp only [clashGated, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
       simp only [eval_func]
@@ -49,19 +53,31 @@ theorem clashGated_sound (hN : GatedShape N isOpaque shapeSafe) : ∀ {p q : GTe
         injection he with _ he
         exact clashGatedList_sound hN hargs tv tv' he
   | .metaVar _, _, h, _, _ => by simp [clashGated] at h
-  | .concrete _, .metaVar _, h, _, _ => by simp [clashGated] at h
+  | .fresh _, .metaVar _, h, _, _ | .const _, .metaVar _, h, _, _ => by simp [clashGated] at h
   | .func _ _, .metaVar _, h, _, _ => by simp [clashGated] at h
-  | .concrete t, .func g ys, h, tv, tv' => by
-      simp only [clashGated, Bool.and_eq_true] at h
+  | .fresh n, .func g ys, h, tv, tv' => by
+      simp only [clashGated] at h
       refine ne_of_topShape_ne ?_
-      simp only [eval_concrete, eval_func]
-      rw [topShape_atom hN h.2, hN.shape g h.1]
+      simp only [eval_fresh, eval_func]
+      rw [topShape_atom hN (t := .fresh n) rfl, hN.shape g h]
       simp
-  | .func g xs, .concrete t, h, tv, tv' => by
-      simp only [clashGated, Bool.and_eq_true] at h
+  | .const c, .func g ys, h, tv, tv' => by
+      simp only [clashGated] at h
       refine ne_of_topShape_ne ?_
-      simp only [eval_concrete, eval_func]
-      rw [topShape_atom hN h.2, hN.shape g h.1]
+      simp only [eval_const, eval_func]
+      rw [topShape_atom hN (t := .const c) rfl, hN.shape g h]
+      simp
+  | .func g xs, .fresh n, h, tv, tv' => by
+      simp only [clashGated] at h
+      refine ne_of_topShape_ne ?_
+      simp only [eval_fresh, eval_func]
+      rw [topShape_atom hN (t := .fresh n) rfl, hN.shape g h]
+      simp
+  | .func g xs, .const c, h, tv, tv' => by
+      simp only [clashGated] at h
+      refine ne_of_topShape_ne ?_
+      simp only [eval_const, eval_func]
+      rw [topShape_atom hN (t := .const c) rfl, hN.shape g h]
       simp
 
 theorem clashGatedList_sound (hN : GatedShape N isOpaque shapeSafe) :

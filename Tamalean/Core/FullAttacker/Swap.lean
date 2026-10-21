@@ -152,10 +152,10 @@ theorem GTerm.length_lt_constBound {c : String} {t : GTerm TSig}
 
 mutual
 
-/-- A bound on the constants of a pattern's concrete parts. -/
+/-- A bound on the public names of a pattern. -/
 def GTermPattern.constBound : GTermPattern TSig → Nat
-  | .metaVar _ => 0
-  | .concrete t => t.constBound
+  | .metaVar _ | .fresh _ => 0
+  | .const c => c.length + 1
   | .func _ args => GTermPattern.constBoundList args
 
 def GTermPattern.constBoundList : List (GTermPattern TSig) → Nat
@@ -173,8 +173,11 @@ end
 @[simp] theorem GTermPattern.constBound_metaVar (x : TermMetaId) :
     (GTermPattern.metaVar (TSig := TSig) x).constBound = 0 := rfl
 
-@[simp] theorem GTermPattern.constBound_concrete (t : GTerm TSig) :
-    (GTermPattern.concrete t).constBound = t.constBound := rfl
+@[simp] theorem GTermPattern.constBound_fresh (n : Nat) :
+    (GTermPattern.fresh (TSig := TSig) n).constBound = 0 := rfl
+
+@[simp] theorem GTermPattern.constBound_const (c : String) :
+    (GTermPattern.const (TSig := TSig) c).constBound = c.length + 1 := rfl
 
 @[simp] theorem GTermPattern.constBound_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (GTermPattern.func f args).constBound = (args.map GTermPattern.constBound).sum := by
@@ -351,9 +354,8 @@ theorem GTermPattern.eval_swapStuck {L : List (GTerm TSig)} {N : Nat} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => intros; rfl
-  | concrete t =>
-      intro hco hb σ
-      exact (GTerm.swapStuck_id t hco hb).symm
+  | fresh n => intro _ hb σ; exact (GTerm.swapStuck_id (.fresh n) rfl hb).symm
+  | const c => intro _ hb σ; exact (GTerm.swapStuck_id (.const c) rfl hb).symm
   | func f args ih =>
       intro hco hb σ
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
@@ -412,11 +414,12 @@ theorem GTermPattern.concretes_constructorOnly {TSig : GTermSignature} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => intro _ t ht; simp at ht
-  | concrete t =>
-      intro hp u hu
-      simp only [GTermPattern.concretes_concrete, List.mem_singleton] at hu
+  | fresh _ | const _ =>
+      intro _ u hu
+      simp only [GTermPattern.concretes_fresh, GTermPattern.concretes_const,
+        List.mem_singleton] at hu
       subst hu
-      exact hp
+      rfl
   | func f args ih =>
       intro hp t ht
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hp
@@ -473,7 +476,7 @@ Decidable. -/
 def GRewriteRule.groundShapeB (r : GRewriteRule Sig.toGTermSignature) : Bool :=
   !Sig.isDestructor r.head && r.args.all GTermPattern.constructorOnly &&
     match r.rhs with
-    | .concrete (.const _) => true
+    | .const _ => true
     | .func c [] => !Sig.isDestructor c && decide (c ≠ r.head)
     | _ => false
 
@@ -491,7 +494,7 @@ theorem groundShape_args : ∀ p ∈ r.args, p.constructorOnly = true := by
   exact h.1.2
 
 theorem groundShape_rhs :
-    (∃ c, r.rhs = .concrete (.const c)) ∨
+    (∃ c, r.rhs = .const c) ∨
       ∃ c, r.rhs = .func c [] ∧ Sig.isDestructor c = false ∧ c ≠ r.head := by
   simp only [groundShapeB, Bool.and_eq_true] at h
   obtain ⟨-, h⟩ := h
@@ -641,12 +644,8 @@ theorem eval_avoid (τ : Sig.TermValuation) :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => intros; rfl
-  | concrete t =>
-      intro _ ha
-      cases t with
-      | fresh n => exact hc.fresh n
-      | const c => exact hc.const c
-      | func _ _ => simp [patAvoids] at ha
+  | fresh n => intro _ _; exact hc.fresh n
+  | const c => intro _ _; exact hc.const c
   | func f ps ih =>
       intro hco ha
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco

@@ -30,8 +30,8 @@ namespace Tamalean.Core
 
 /-! ## `argwiseAlong`: the pattern-local carrier check
 
-`t.argwiseAlong argwise` holds iff every function symbol occurring in `t` — inside a
-`.concrete` subterm too — satisfies `argwise`; metavariables and both kinds of atom pass.
+`t.argwiseAlong argwise` holds iff every function symbol occurring in `t` satisfies
+`argwise`; metavariables and both kinds of atom pass.
 Decidable by `decide`.  It is the pattern side of the pattern-local anchoring gate
 (`DerivedSources.anchoredGateAlong`): where `constructorOnly` asks "no destructor anywhere",
 this asks "nothing but symbols the carrier is argument-wise at". -/
@@ -62,11 +62,10 @@ variable {TSig : GTermSignature}
 
 mutual
 
-/-- Every function symbol in the pattern — inside `.concrete` subterms too — satisfies
-`argwise`; metavariables and atoms pass. -/
+/-- Every function symbol in the pattern satisfies `argwise`; metavariables and atoms
+pass. -/
 def argwiseAlong (argwise : TSig.FunSym → Bool) : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.argwiseAlong argwise
+  | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => argwise f && argwiseAlongList argwise args
 
 def argwiseAlongList (argwise : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
@@ -199,10 +198,9 @@ not structural — yet `sign(format(…))` never mentions them.
 `ArgwiseAt T argwise` records at which symbols the carrier is argument-wise, together with the
 two atom laws; for a certified rewrite theory `R.gated` supplies it verbatim at
 `argwise := R.isOpaque` (`GTheory.ofRTheory_argwiseAt`, at the end of this file).  The pattern side is
-`GTermPattern.argwiseAlong argwise`.  A `.concrete` subterm is checked recursively rather than
-excluded: that is sound *because* `ArgwiseAt` also fixes both kinds of atom, so such a term is
-its own normal form (`ArgwiseAt.normTerm_id`) — exactly as `constructorOnly` treats it under
-`Structural`.
+`GTermPattern.argwiseAlong argwise`.  A name passes: that is sound *because* `ArgwiseAt` also
+fixes both kinds of atom, so a name is its own normal form — exactly as `constructorOnly` treats
+it under `Structural`.
 
 What the anchoring induction itself consumes is abstracted as `PatternLaw`: any decidable class
 of patterns, containing every metavariable, on which normalization commutes with instantiation —

@@ -227,8 +227,7 @@ theorem GTermPattern.argwiseAlongCert_eq {TSig : GTermSignature} (argwise : TSig
     ∀ p : GTermPattern TSig, p.argwiseAlongCert argwise = p.argwiseAlong argwise := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar m => rfl
-  | concrete t => exact GTerm.argwiseAlongCert_eq argwise t
+  | metaVar m | fresh _ | const _ => rfl
   | func f args ih =>
       rw [GTermPattern.argwiseAlongCert_func, GTermPattern.argwiseAlong_func]
       congr 1
@@ -252,7 +251,7 @@ evaluation and *normalized* evaluation agree on the two patterns.  That holds wh
   destructor-free normal forms;
 
 **or**, pattern-locally, when the query and the registry's actions with its head are built from
-symbols the carrier is argument-wise at, with normal-form concrete subterms (`argwiseNormal`).
+symbols the carrier is argument-wise at, with normal-form names (`argwiseNormal`).
 
 The fact gate has the same two lemmas next to its client (`factGate_query`, `factGate_source`,
 `LineageCheckSound.lean`).  The reductions that add a node read neither gate: they unify the
@@ -1751,14 +1750,14 @@ theorem decomposeResolved_extends (registry : GRuleRegistry Sig) {dt : GDetailed
           simp only [Option.some.injEq] at hred
           subst hred
           exact hone _ _ heq
-      | concrete _ => simp at hred
-  | concrete t =>
+      | fresh _ | const _ => simp at hred
+  | fresh _ | const _ =>
       cases r with
       | metaVar b =>
           simp only [Option.some.injEq] at hred
           subst hred
           exact hone _ _ heq
-      | func _ _ | concrete _ => simp at hred
+      | func _ _ | fresh _ | const _ => simp at hred
 
 /-- **`decomposeResolved` soundness**: a realized context has a realized case
 (`decomposeResolved_extends`). -/

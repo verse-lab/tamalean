@@ -263,11 +263,9 @@ end
 
 mutual
 
-/-- The destructor symbols a pattern applies, in order of occurrence, those of the concrete
-terms it holds included. -/
+/-- The destructor symbols a pattern applies, in order of occurrence. -/
 def GTermPattern.destructorSymbols {TSig : GTermSignature} : GTermPattern TSig → List TSig.FunSym
-  | .metaVar _ => []
-  | .concrete t => GTerm.destructorSymbols t
+  | .metaVar _ | .fresh _ | .const _ => []
   | .func f args =>
       (if TSig.isDestructor f then [f] else []) ++ GTermPattern.destructorSymbolsList args
 

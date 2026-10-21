@@ -43,7 +43,7 @@ theorem GTermPattern.constructorOnly_subst {θ : TermMetaId → GTermPattern TSi
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; exact hθ m
-  | concrete t => intro h; exact h
+  | fresh _ | const _ => intro h; exact h
   | func f args ih =>
       intro h
       simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
@@ -66,7 +66,7 @@ theorem GTermPattern.constructorOnly_of_subst {θ : TermMetaId → GTermPattern 
       exact ⟨rfl, fun m' hm' => by
         simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm'
         subst hm'; exact h⟩
-  | concrete t => intro h; exact ⟨h, fun _ hm => by simp at hm⟩
+  | fresh _ | const _ => intro h; exact ⟨h, fun _ hm => by simp at hm⟩
   | func f args ih =>
       intro h
       simp only [GTermPattern.subst_func, GTermPattern.constructorOnly_func, Bool.and_eq_true,
@@ -92,7 +92,7 @@ theorem GTermPattern.constructorOnly_replaceP {src dst : GTermPattern TSig}
       split
       · rename_i he; exact h (he ▸ hp)
       · exact hp
-  | concrete t =>
+  | fresh _ | const _ =>
       intro hp
       simp only [GTermPattern.replaceP]
       split

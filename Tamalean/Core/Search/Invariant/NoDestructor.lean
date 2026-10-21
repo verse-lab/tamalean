@@ -121,8 +121,8 @@ theorem alignArgwise_noDestructor (argwise : Sig.FunSym → Bool) :
                   exact alignArgwise_noDestructor argwise n p.1 p.2
                     (hl'.2 _ (List.of_mem_zip hp).1) (hr'.2 _ (List.of_mem_zip hp).2) e he
                 · cases he
-            | metaVar _ | concrete _ => cases he
-        | metaVar _ | concrete _ => cases he
+            | metaVar _ | fresh _ | const _ => cases he
+        | metaVar _ | fresh _ | const _ => cases he
 
 theorem ctxEqPairs_noDestructor (T : GTheory Sig) {ctx : Ctx Sig} (h : NoDestructor ctx) :
     ∀ e ∈ ctxEqPairs T ctx, e.1.constructorOnly = true ∧ e.2.constructorOnly = true := by
@@ -259,18 +259,16 @@ theorem unifyTerm_noDestructor (T : GTheory Sig) (sorted : List TermMetaId) :
         · split at h
           · cases h
           · cases h; exact hu.keep hp hq
-  | .concrete s, .concrete t, u, u', h, hp, hq, hu => by
+  | .fresh _, .fresh _, u, u', h, hp, hq, hu | .const _, .const _, u, u', h, hp, hq, hu => by
       simp only [unifyTerm] at h
       split at h
       · cases h; exact hu
       · cases h; exact hu.keep hp hq
-  | .concrete s, .metaVar y, u, u', h, hp, hq, hu => by
-      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
-  | .concrete s, .func g ys, u, u', h, hp, hq, hu => by
-      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
-  | .func f xs, .metaVar y, u, u', h, hp, hq, hu => by
-      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
-  | .func f xs, .concrete t, u, u', h, hp, hq, hu => by
+  | .fresh _, .metaVar _, u, u', h, hp, hq, hu | .fresh _, .const _, u, u', h, hp, hq, hu
+  | .fresh _, .func _ _, u, u', h, hp, hq, hu | .const _, .metaVar _, u, u', h, hp, hq, hu
+  | .const _, .fresh _, u, u', h, hp, hq, hu | .const _, .func _ _, u, u', h, hp, hq, hu
+  | .func _ _, .metaVar _, u, u', h, hp, hq, hu | .func _ _, .fresh _, u, u', h, hp, hq, hu
+  | .func _ _, .const _, u, u', h, hp, hq, hu => by
       simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
   | .func f xs, .func g ys, u, u', h, hp, hq, hu => by
       simp only [unifyTerm] at h
@@ -1558,7 +1556,7 @@ theorem unionPatternParts_noDestructor (u : Sig.FunSym) :
         · exact unionPatternParts_noDestructor u a ha q hq
         · exact unionPatternParts_noDestructor u b hb q hq
       · simp only [List.mem_singleton] at hq; subst hq; exact hp
-  | .metaVar _, hp, q, hq | .concrete _, hp, q, hq | .func _ [], hp, q, hq
+  | .metaVar _, hp, q, hq | .fresh _, hp, q, hq | .const _, hp, q, hq | .func _ [], hp, q, hq
   | .func _ [_], hp, q, hq | .func _ (_ :: _ :: _ :: _), hp, q, hq => by
       simp only [unionPatternParts, List.mem_singleton] at hq; subst hq; exact hp
 

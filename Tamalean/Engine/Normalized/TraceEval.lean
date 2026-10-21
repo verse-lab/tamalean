@@ -59,7 +59,7 @@ mutual
 def argwisePath? (argwise : TSig.FunSym → Bool) (x : TermMetaId) :
     GTermPattern TSig → Option (List Nat)
   | .metaVar y => if y = x then some [] else none
-  | .concrete _ => none
+  | .fresh _ | .const _ => none
   | .func f args => if argwise f then argwisePathList argwise x 0 args else none
 
 /-- `argwisePath?` in the first argument of `ps` that has one, the argument numbered from `n`. -/

@@ -17,8 +17,8 @@ namespace Tamalean.Core
 
 /-! ## `argwiseAlong`: the pattern-local carrier check
 
-`t.argwiseAlong argwise` holds iff every function symbol occurring in `t` — inside a
-`.concrete` subterm too — satisfies `argwise`; metavariables and both kinds of atom pass.
+`t.argwiseAlong argwise` holds iff every function symbol occurring in `t` satisfies
+`argwise`; metavariables and both kinds of atom pass.
 Decidable by `decide`.  It is the pattern side of the pattern-local anchoring gate
 (`DerivedSources.anchoredGateAlong`): where `constructorOnly` asks "no destructor anywhere",
 this asks "nothing but symbols the carrier is argument-wise at". -/
@@ -75,8 +75,11 @@ variable {TSig : GTermSignature}
 @[simp] theorem argwiseAlong_metaVar (argwise : TSig.FunSym → Bool) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).argwiseAlong argwise = true := rfl
 
-@[simp] theorem argwiseAlong_concrete (argwise : TSig.FunSym → Bool) (t : GTerm TSig) :
-    (concrete t).argwiseAlong argwise = t.argwiseAlong argwise := rfl
+@[simp] theorem argwiseAlong_fresh (argwise : TSig.FunSym → Bool) (n : Nat) :
+    (fresh (TSig := TSig) n).argwiseAlong argwise = true := rfl
+
+@[simp] theorem argwiseAlong_const (argwise : TSig.FunSym → Bool) (c : String) :
+    (const (TSig := TSig) c).argwiseAlong argwise = true := rfl
 
 @[simp] theorem argwiseAlong_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
@@ -120,7 +123,8 @@ theorem eval_isSubterm_of_occursIn {TSig : GTermSignature} (tv : TermValuation T
   intro carrier
   induction carrier using GTermPattern.inductionOn with
   | metaVar id => intro h; simp only [GTermPattern.occursIn, decide_eq_true_eq] at h; rw [h]; exact .refl _
-  | concrete t => intro h; simp only [GTermPattern.occursIn, decide_eq_true_eq] at h; rw [h]; exact .refl _
+  | fresh n => intro h; simp only [GTermPattern.occursIn, decide_eq_true_eq] at h; rw [h]; exact .refl _
+  | const c => intro h; simp only [GTermPattern.occursIn, decide_eq_true_eq] at h; rw [h]; exact .refl _
   | func f args ih =>
       intro h
       rw [GTermPattern.occursIn] at h
@@ -192,7 +196,7 @@ private theorem deconWF_of_all {axms : List (GLawfulRewriteRule Sig.toGTermSigna
   refine ⟨hlen, ?_⟩
   cases hr : ax.rule.rhs with
   | metaVar id => exact ⟨id, rfl⟩
-  | concrete c => rw [hr] at hvar; simp at hvar
+  | fresh _ | const _ => rw [hr] at hvar; simp at hvar
   | func g a => rw [hr] at hvar; simp at hvar
 
 /-! ## The shape of a deconstruction rule -/
@@ -695,7 +699,8 @@ theorem Structural.normTerm_eval {T : GTheory Sig} (h : Structural T) (ρ : Sig.
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; rfl
-  | concrete t => intro ht; exact h.normTerm_id t ht
+  | fresh n => intro _; exact h.fresh n
+  | const c => intro _; exact h.const c
   | func f args ih =>
       intro hco
       rw [GTermPattern.constructorOnly_func] at hco
@@ -732,10 +737,9 @@ not structural — yet `sign(format(…))` never mentions them.
 `ArgwiseAt T argwise` records at which symbols the carrier is argument-wise, together with the
 two atom laws; for a certified rewrite theory `R.gated` supplies it verbatim at
 `argwise := R.isOpaque` (`GTheory.ofRTheory_argwiseAt`, at the end of this file).  The pattern side is
-`GTermPattern.argwiseAlong argwise`.  A `.concrete` subterm is checked recursively rather than
-excluded: that is sound *because* `ArgwiseAt` also fixes both kinds of atom, so such a term is
-its own normal form (`ArgwiseAt.normTerm_id`) — exactly as `constructorOnly` treats it under
-`Structural`.
+`GTermPattern.argwiseAlong argwise`.  A name passes: that is sound *because* `ArgwiseAt` also
+fixes both kinds of atom, so a name is its own normal form — exactly as `constructorOnly` treats
+it under `Structural`.
 
 What the anchoring induction itself consumes is abstracted as `PatternLaw`: any decidable class
 of patterns, containing every metavariable, on which normalization commutes with instantiation —
@@ -786,7 +790,8 @@ theorem ArgwiseAt.normTerm_eval {T : GTheory Sig} {argwise : Sig.FunSym → Bool
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; rfl
-  | concrete t => intro ht; exact h.normTerm_id t ht
+  | fresh n => intro _; exact h.fresh n
+  | const c => intro _; exact h.const c
   | func f args ih =>
       intro ha
       rw [GTermPattern.argwiseAlong_func, Bool.and_eq_true, List.all_eq_true] at ha
@@ -805,7 +810,7 @@ structure PatternLaw (T : GTheory Sig) (ok : Sig.GTermPattern → Bool) : Prop w
 
 /-- **The law every carrier satisfies, on its own pattern-local class.**  `argwiseNormal`
 (`CertCheck`) asks each symbol of the pattern to be one the carrier is argument-wise at and
-each `concrete` subterm to be a normal form; that is exactly `normTerm_eval`, with no atom
+each name to be a normal form; that is exactly `normTerm_eval`, with no atom
 law and no carrier-wide hypothesis.  At the free theory the class is *everything*
 (`GTermPattern.argwiseNormal_free`), which is what the deleted identity-normalizing flag
 used to provide. -/
@@ -920,7 +925,7 @@ theorem _root_.Tamalean.Core.GTheory.normTerm_eval_normalizeTv (T : GTheory Sig)
     T.normTerm (p.eval ρ) = T.normTerm (p.eval fun id => T.normTerm (ρ id)) := by
   induction p using GTermPattern.inductionOn with
   | metaVar m => exact (T.normTerm_idempotent (ρ m)).symm
-  | concrete t => rfl
+  | fresh _ | const _ => rfl
   | func f args ih =>
       simp only [GTermPattern.eval_func]
       refine T.normFunc_congr f _ _ ?_
@@ -1288,8 +1293,7 @@ theorem pat_argwiseAlong_free : ∀ p : Sig.GTermPattern,
     p.argwiseAlong (GTheory.free Sig).argwise = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar _ => rfl
-  | concrete t => exact GTerm.argwiseAlong_all t
+  | metaVar _ | fresh _ | const _ => rfl
   | func f args ih =>
       rw [GTermPattern.argwiseAlong_func, Bool.and_eq_true, List.all_eq_true]
       exact ⟨rfl, fun a ha => ih a ha⟩

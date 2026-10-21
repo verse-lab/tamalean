@@ -421,7 +421,7 @@ example : DefaultSources.sources (registry := registry) = [registry_exposureSour
 example : registry_exposureOpen = unionOpen := rfl
 
 example : registry_exposureTable =
-    [⟨R, [(R, .func .mun [.metaVar ⟨0⟩, .concrete (.const "a")], ⟨0⟩)]⟩] := rfl
+    [⟨R, [(R, .func .mun [.metaVar ⟨0⟩, .const "a"], ⟨0⟩)]⟩] := rfl
 
 example : CertifiedSources [registry_exposureSource] := inferInstance
 

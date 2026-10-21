@@ -78,7 +78,10 @@ open structured patterns conservatively return `false`. -/
 
 def GTermPattern.clashNormalized (nrm : GTerm TSig → GTerm TSig) :
     GTermPattern TSig → GTermPattern TSig → Bool
-  | .concrete s, .concrete t => decide (nrm s ≠ nrm t)
+  | .fresh n, .fresh m => decide (nrm (.fresh n) ≠ nrm (.fresh m))
+  | .fresh n, .const c => decide (nrm (.fresh n) ≠ nrm (.const c))
+  | .const c, .fresh m => decide (nrm (.const c) ≠ nrm (.fresh m))
+  | .const c, .const d => decide (nrm (.const c) ≠ nrm (.const d))
   | _, _ => false
 
 /-! ## The theory carrier -/

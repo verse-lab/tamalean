@@ -121,7 +121,7 @@ theorem norm_eval_normTerm_valuation (hidem : ∀ t, norm nm (norm nm t) = norm 
     (tv : TermValuation TSig) :
     ∀ p : GTermPattern TSig, norm nm (p.eval tv) = norm nm (p.eval fun x => norm nm (tv x))
   | .metaVar x => by simp only [GTermPattern.eval]; exact (hidem _).symm
-  | .concrete _ => rfl
+  | .fresh _ | .const _ => rfl
   | .func f ps => by
       simp only [GTermPattern.eval_func]
       apply norm_func_congr

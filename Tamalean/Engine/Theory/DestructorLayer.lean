@@ -77,13 +77,10 @@ end DestructorRules
 mutual
 
 /-- Every application in the pattern is headed by a symbol foreign to the theory and
-without a destructor rule (a constructor), and concrete subterms are atoms. -/
+without a destructor rule (a constructor). -/
 def patConstructor (isOpaque : TSig.FunSym → Bool) (hasRule : TSig.FunSym → Bool) :
     GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete (.const _) => true
-  | .concrete (.fresh _) => true
-  | .concrete (.func _ _) => false
+  | .metaVar _ | .fresh _ | .const _ => true
   | .func f ps => isOpaque f && !hasRule f && patConstructorList isOpaque hasRule ps
 
 def patConstructorList (isOpaque : TSig.FunSym → Bool) (hasRule : TSig.FunSym → Bool) :

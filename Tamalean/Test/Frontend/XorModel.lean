@@ -49,9 +49,9 @@ example : Properties.helpingSecrecy = ModuloTheory.Holds registry.withDestructor
 example : Properties.noninjectiveagreementREADER =
     ModuloTheory.Holds registry.withDestructorConstructions
     (.allM .msg ⟨0⟩ <| .allT ⟨0⟩ <|
-      .imp (.action (.ProtoAction .Commit [.func .pair [.concrete (.const "R"),
-              .func .pair [.concrete (.const "T"), .metaVar ⟨0⟩]]]) ⟨0⟩)
-           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func .pair [.concrete (.const "R"),
-              .func .pair [.concrete (.const "T"), .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
+      .imp (.action (.ProtoAction .Commit [.func .pair [.const "R",
+              .func .pair [.const "T", .metaVar ⟨0⟩]]]) ⟨0⟩)
+           (.exT ⟨1⟩ (.action (.ProtoAction .Running [.func .pair [.const "R",
+              .func .pair [.const "T", .metaVar ⟨0⟩]]]) ⟨1⟩))) := rfl
 
 end Tamalean.Test.Frontend.XorModel

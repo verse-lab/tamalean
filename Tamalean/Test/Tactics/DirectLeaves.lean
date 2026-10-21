@@ -67,7 +67,7 @@ private abbrev S := protocolSig
 private abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-private def g : Pat := .concrete (.const "g")
+private def g : Pat := .const "g"
 private def hP (a : Pat) : Pat := .func .h [a]
 private def expP (b e : Pat) : Pat := .func .exp [b, e]
 private abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
