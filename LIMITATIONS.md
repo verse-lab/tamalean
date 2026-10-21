@@ -3855,9 +3855,14 @@ is needed: the rule `[In(verify(s, m, p))] --> [Out(m)]` receives `true` with `m
 stuck destructor application `fst('c')`, which no construction rule builds. A valid trace
 then coerces `fst('c')` and sends it, and no trace that meets the criterion logs
 `K(fst('c'))` (`Tamalean/Test/Redundancy/GroundCriteria.lean`), so the criterion would drop
-a trace that no elimination replaces. Under Diffie-Hellman or xor a
-theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message with a fresh
-name from a `KD` without one; the versions of the package for them are still to
+a trace that no elimination replaces. With the package, a model that sends
+`sign('m', 'k')` no longer has the trace that receives and coerces it, on which `certify`
+found an attack on `KU(sign('m', 'k')) @ i ⇒ ∃ j. KU('m') @ j & j < i`; Tamarin proves the
+lemma. `certify` still stops at the case where `ku_verify` logs the `KU`: the checker has
+no table of the variants of a ground equation's head (`verify(x, y, z)` normalizes to itself
+or to `true`), so it cannot refute `verify(?0, ?1, ?2) = sign('m', 'k')`. Under
+Diffie-Hellman or xor a theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message
+with a fresh name from a `KD` without one; the versions of the package for them are still to
 come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, or records it as the conclusion of a step (as a step of a chain of
 deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
