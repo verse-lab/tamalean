@@ -13,14 +13,14 @@ consumption of a fresh name under a pattern its definitions change, the substitu
 definition changes the node that records it (`not_unrestatedFresh_of_eager`).
 
 A reduction that adds a step adds the node of an instance of its rule (`Node.ofSubst`), whose
-instance covers the rule's parameters, or a node of `fr` or `isend`, whose one parameter the one
-pattern of its instance covers (`exploitAt`).  A renaming rebuilds a node from its instance
+instance covers the rule's parameters, or a node of `fr` or `isend` with one pattern for the
+rule's one parameter (`exploitAt`).  A renaming rebuilds a node from its instance
 (`Constraint.rename`), as a case of a source table does; a substitution and a rewriting change
 the patterns of a node's instance, not their number.  The one node built otherwise is the step
 that a source case records to build its `KU(f(args))` (`FactSourceCase.built`): a node of the
 construction rule `ku_f` at the arguments `args` (`StepRecordingSources`).  Its instance has
 fewer patterns than `ku_f` has parameters where the query applies `f` to fewer arguments than its
-arity, which the scope does not exclude of a context.  But such a node takes no fresh name: the
+arity, and the scope does not exclude such a query.  But such a node takes no fresh name: the
 premises of `ku_f` are `KU` facts.  So every node of a context the checker reaches that takes a
 fresh name covers its rule's parameters (`Reached.takersCover`), from a seed whose nodes do.
 -/

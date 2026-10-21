@@ -2796,13 +2796,13 @@ every node that takes a fresh name (its rule has an `Fr` premise) has an
 instance that covers its rule's parameters, so that the node's premises mention
 only metavariables of its instance (`Reached.takersCover`, in
 `Core/Search/Invariant/TakersCover.lean`: every node a reduction adds is the
-node of an instance of its rule, or a node of `fr` or `isend` at its one
-parameter; a substitution and a rewriting keep the length of a node's instance,
-and a renaming, as a case of a source table does, rebuilds the node from its
-instance). The one node built otherwise is the step of `ku_f` that a source
-case records to build `KU(f(args))`, at the instance `args`, which is too short
-where the query applies `f` to fewer arguments than its arity, a context the
-scope does not exclude; that node takes no fresh name. The
+node of an instance of its rule, or a node of `fr` or `isend` with one pattern
+for the rule's one parameter, but the step of `ku_f` that a source case records
+to build `KU(f(args))`, at the instance `args`; a substitution and a rewriting
+keep the length of a node's instance, and a renaming, as a case of a source
+table does, rebuilds the node from its instance). The instance `args` is too
+short where the query applies `f` to fewer arguments than its arity, and the
+scope does not exclude such a query; but that step takes no fresh name. The
 edges, the actions and the premises recorded loosely are stated over the
 solutions of the
 equations, and not after the context's definitions: those change as the context
