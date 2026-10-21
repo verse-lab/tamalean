@@ -58,11 +58,11 @@ here the run keeps the `KU` instead, and the relation already allows that:
 * the derivation of `KU` from `KD` builds a component without a fresh name, instead of projecting
   it (`kuFromKD`), and so does the theory's block (`OrderClosure`, which takes the flag).
 
-The constructions are normal applications (`Grows.ofConstruction`): a term without a fresh name in a
-reachable state is a normal form the construction rules build, and every application of a theory
-symbol in a normal form is a normal application, which the theory proves (`FreshFacts`, from
-`FreshRequirements`).  Deconstruction before construction with fresh names is then one criterion,
-with one elimination (`freshStep`, `Builtin.deductionOrderFreshCriteria`).
+The constructions are normal applications (`Grows.ofConstruction`): a term without a fresh name
+in a reachable state is a normal form the construction rules build, and every application of a
+theory symbol in a normal form is a normal application, which the theory proves (`FreshFacts`,
+from `FreshRequirements`).  Deconstruction before construction with fresh names is then one
+criterion, with one elimination (`freshStep`, `Builtin.deductionOrderFreshCriteria`).
 -/
 
 namespace Tamalean.Core
