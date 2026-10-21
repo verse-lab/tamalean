@@ -54,7 +54,11 @@ theorem matchTermPat_dom : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
     rcases Bindings.bind_dom h id hid with h1 | h1
     · exact .inl h1
     · exact .inr (by subst h1; simp [metas])
-  | .concrete t, .concrete t', σ, σ', h, id, hid => by
+  | .fresh t, .fresh t', σ, σ', h, id, hid => by
+    simp only [matchTermPat] at h
+    by_cases htt : t = t' <;> simp [htt] at h
+    · subst h; exact .inl hid
+  | .const t, .const t', σ, σ', h, id, hid => by
     simp only [matchTermPat] at h
     by_cases htt : t = t' <;> simp [htt] at h
     · subst h; exact .inl hid
@@ -65,9 +69,11 @@ theorem matchTermPat_dom : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
       · exact .inl h1
       · exact .inr (by simpa [metas_func] using h1)
     · simp at h
-  | .concrete _, .metaVar _, _, _, h, _, _
-  | .concrete _, .func _ _, _, _, h, _, _ | .func _ _, .metaVar _, _, _, h, _, _
-  | .func _ _, .concrete _, _, _, h, _, _ => by simp [matchTermPat] at h
+  | .fresh _, .metaVar _, _, _, h, _, _ | .fresh _, .const _, _, _, h, _, _
+  | .fresh _, .func _ _, _, _, h, _, _ | .const _, .metaVar _, _, _, h, _, _
+  | .const _, .fresh _, _, _, h, _, _ | .const _, .func _ _, _, _, h, _, _
+  | .func _ _, .metaVar _, _, _, h, _, _ | .func _ _, .fresh _, _, _, h, _, _
+  | .func _ _, .const _, _, _, h, _, _ => by simp [matchTermPat] at h
 
 theorem matchTermPatList_dom : ∀ {xs ys : List (GTermPattern Sig.toGTermSignature)}
     {σ σ' : Bindings Sig}, matchTermPatList xs ys σ = some σ' → ∀ id, (σ'.lookup id).isSome →

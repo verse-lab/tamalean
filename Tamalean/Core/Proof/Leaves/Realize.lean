@@ -66,10 +66,12 @@ theorem nvOf_normal (T : GTheory Sig) (tv : Sig.TermValuation) : NormalVal T (nv
 
 mutual
 /-- The normal form of a pattern's value under a valuation of normal forms, as a constructor
-tree wherever the carrier normalizes argument-wise. -/
+tree wherever the carrier normalizes argument-wise.  A name is its own normal form
+(`GTheory.atomsFixed`). -/
 def realTerm (T : GTheory Sig) (nv : Sig.TermValuation) : Sig.GTermPattern → Sig.GTerm
   | .metaVar x => nv x
-  | .concrete t => T.normTerm t
+  | .fresh n => .fresh n
+  | .const c => .const c
   | .func f args =>
       bif T.argwise f then .func f (realTerms T nv args)
       else T.normTerm (.func f (realTerms T nv args))
@@ -85,7 +87,8 @@ mutual
 theorem realTerm_eq (T : GTheory Sig) (tv : Sig.TermValuation) :
     ∀ p : Sig.GTermPattern, realTerm T (nvOf T tv) p = T.normTerm (p.eval tv)
   | .metaVar x => rfl
-  | .concrete t => rfl
+  | .fresh n => (T.atomsFixed.1 n).symm
+  | .const c => (T.atomsFixed.2 c).symm
   | .func f args => by
       have ih := realTerms_eq T tv args
       rw [realTerm, GTermPattern.eval_func, ih]

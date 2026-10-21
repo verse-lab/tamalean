@@ -119,7 +119,7 @@ mutual
 argument-wise head the open positions, elsewhere every position (`ExposureLaw`). -/
 def sites : Sig.GTermPattern → List TermMetaId
   | .metaVar m => [m]
-  | .concrete _ => []
+  | .fresh _ | .const _ => []
   | .func f ps => sitesArgs f (argw f) ps.length 0 ps
 
 def sitesArgs (f : Sig.FunSym) (strict : Bool) (k : Nat) :
@@ -136,7 +136,7 @@ argument-wise heads, at open positions, and along a union symbol (`unions`) appl
 arguments, at both (`UnionExposure`). -/
 def strictSites (unions : List Sig.FunSym) : Sig.GTermPattern → List TermMetaId
   | .metaVar m => [m]
-  | .concrete _ => []
+  | .fresh _ | .const _ => []
   | .func f ps =>
       if argw f then strictArgs unions f false ps.length 0 ps
       else if unions.contains f && ps.length == 2 then strictArgs unions f true 2 0 ps
@@ -154,12 +154,10 @@ end
 
 mutual
 
-/-- Every concrete part of the pattern is a constant. -/
+/-- Every name of the pattern is a public name. -/
 def concretesConst : Sig.GTermPattern → Bool
-  | .metaVar _ => true
-  | .concrete t => match t with
-    | .const _ => true
-    | _ => false
+  | .metaVar _ | .const _ => true
+  | .fresh _ => false
   | .func _ ps => concretesConstList ps
 
 def concretesConstList : List Sig.GTermPattern → Bool
@@ -332,7 +330,7 @@ mutual
 heads only, where the normal form of an instance keeps the pattern's head. -/
 def keyFreePaths (m : TermMetaId) : Sig.GTermPattern → List (List (Nat × Nat))
   | .metaVar x => if x = m then [[]] else []
-  | .concrete _ => []
+  | .fresh _ | .const _ => []
   | .func f ps => if argw f then keyFreeArgs m f ps.length 0 ps else []
 
 /-- The same through the arguments, from argument `i` on, of an application of `f` to `k`

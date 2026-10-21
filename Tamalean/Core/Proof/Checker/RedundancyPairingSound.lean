@@ -626,7 +626,7 @@ theorem transparentPattern_sound (tv : Sig.TermValuation) {p : Sig.GTermPattern}
       rw [GTermPattern.eval_func, registry.theory.argwise_sound _ h.ok'.2.1, List.map_map]
       rfl
   | metaVar _ => simp [transparentPattern] at h
-  | concrete _ => simp [transparentPattern] at h
+  | fresh _ | const _ => simp [transparentPattern] at h
 
 /-- So does a pattern that is one after a substitution that keeps the value of every pattern. -/
 theorem resolvesTransparent_sound {tv : Sig.TermValuation}
@@ -640,7 +640,7 @@ theorem resolvesTransparent_sound {tv : Sig.TermValuation}
       rw [← hres]
       exact transparentPattern_sound registry heads tv h
   | func f as => exact transparentPattern_sound registry heads tv h
-  | concrete t => exact transparentPattern_sound registry heads tv h
+  | fresh _ | const _ => exact transparentPattern_sound registry heads tv h
 
 /-- **Tamarin's `illegalCoerce`** (in `solveChain`, `Theory/Constraint/Solver/Goals.hs`: "contradicts
 normal form condition N2"): a context that names a `coerce` step of a transparent application,

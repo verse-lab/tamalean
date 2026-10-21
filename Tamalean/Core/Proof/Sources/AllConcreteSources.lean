@@ -27,9 +27,9 @@ model, as `DestructorFreeSources` is, by instances: those below cover the empty 
 and the frontend registers one for the sources it derives
 (`RegistrySources.derivedDefaultSourcesStructural_allConcrete`).
 
-Two tests are in use: that no public name of a term has a prime (`GTerm.unprimed`,
-`PrimeFreeSources.lean`) and that a term is a name (`GTerm.isName`, `NamesOnlySources.lean`).
-Those modules state each definition and theorem of this one at their test, under their names.
+One test is in use: that no public name of a term has a prime (`GTerm.unprimed`,
+`PrimeFreeSources.lean`).  That module states each definition and theorem of this one at its
+test, under its names.
 -/
 
 namespace Tamalean.Core
@@ -55,7 +55,7 @@ theorem GTermPattern.allConcrete_subst {θ : TermMetaId → GTermPattern TSig}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; exact hθ m
-  | concrete t => intro h; exact h
+  | fresh _ | const _ => intro h; exact h
   | func f args ih =>
       intro h
       simp only [GTermPattern.allConcrete_func, List.all_eq_true] at h
@@ -77,7 +77,7 @@ theorem GTermPattern.allConcrete_of_subst {θ : TermMetaId → GTermPattern TSig
       exact ⟨rfl, fun m' hm' => by
         simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm'
         subst hm'; exact h⟩
-  | concrete t => intro h; exact ⟨h, fun _ hm => by simp at hm⟩
+  | fresh _ | const _ => intro h; exact ⟨h, fun _ hm => by simp at hm⟩
   | func f args ih =>
       intro h
       simp only [GTermPattern.subst_func, GTermPattern.allConcrete_func, List.all_eq_true,
@@ -110,7 +110,7 @@ theorem GTermPattern.allConcrete_replaceP {src dst : GTermPattern TSig}
       split
       · rename_i he; exact h (he ▸ hp)
       · exact hp
-  | concrete t =>
+  | fresh _ | const _ =>
       intro hp
       simp only [GTermPattern.replaceP]
       split
@@ -269,7 +269,7 @@ theorem matchTermPat_allConcrete : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindin
   | .metaVar p, q, σ, σ', h, hq, hσ => by
       simp only [matchTermPat] at h
       exact hσ.bind hq h
-  | .concrete t, .concrete t', σ, σ', h, _, hσ => by
+  | .fresh _, .fresh _, σ, σ', h, _, hσ | .const _, .const _, σ, σ', h, _, hσ => by
       simp only [matchTermPat] at h
       split at h
       · cases h; exact hσ
@@ -279,8 +279,11 @@ theorem matchTermPat_allConcrete : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindin
       split at h
       · exact matchTermPatList_allConcrete h (GTermPattern.args_allConcrete hq) hσ
       · cases h
-  | .concrete _, .metaVar _, _, _, h, _, _ | .concrete _, .func _ _, _, _, h, _, _
-  | .func _ _, .metaVar _, _, _, h, _, _ | .func _ _, .concrete _, _, _, h, _, _ => by
+  | .fresh _, .metaVar _, _, _, h, _, _ | .fresh _, .const _, _, _, h, _, _
+  | .fresh _, .func _ _, _, _, h, _, _ | .const _, .metaVar _, _, _, h, _, _
+  | .const _, .fresh _, _, _, h, _, _ | .const _, .func _ _, _, _, h, _, _
+  | .func _ _, .metaVar _, _, _, h, _, _ | .func _ _, .fresh _, _, _, h, _, _
+  | .func _ _, .const _, _, _, h, _, _ => by
       simp [matchTermPat] at h
 
 /-- `matchTermPat_allConcrete`, argument by argument. -/
@@ -370,10 +373,9 @@ def Constraint.allConcrete (test : Sig.GTerm → Bool) : Constraint Sig → Bool
   | .irreducible p | .irreducibleAC p => p.allConcrete test
 
 /-- **The context passes the test** (`Constraint.allConcrete`), and so do the rules of its steps: no
-equation, fact, formula, sort condition or node of it writes a concrete term that fails the test,
-such as `.concrete (pair(a, b))` for `pair(.concrete a, .concrete b)`.  What every context the
-checker reaches from a seed of the completeness statements' scope keeps
-(`Search.Reached.allConcrete`). -/
+equation, fact, formula, sort condition or node of it has a concrete term, a name, that fails the
+test.  What every context the checker reaches from a seed of the completeness statements' scope
+keeps (`Search.Reached.allConcrete`). -/
 def AllConcrete (test : Sig.GTerm → Bool) (X : Ctx Sig) : Prop := ∀ c ∈ X, c.allConcrete test = true
 
 /-- **Every rule of the registry passes the test** (`ruleAllConcrete`). -/
@@ -698,8 +700,8 @@ def SourceRefinement.KeepsAllConcrete (test : Sig.GTerm → Bool) {registry : GR
 
 /-- **Sources that keep a context passing the test**, found by instance search: every refinement of
 `refs` does (`SourceRefinement.KeepsAllConcrete`).  A requirement of the scope of the completeness
-statements (`Search.Scope`), as `DestructorFreeSources` is, for the two tests in use
-(`PrimeFreeSources`, `NamesOnlySources`). -/
+statements (`Search.Scope`), as `DestructorFreeSources` is, for the test in use
+(`PrimeFreeSources`). -/
 class AllConcreteSources (test : Sig.GTerm → Bool) {registry : GRuleRegistry Sig}
     (refs : List (SourceRefinement registry)) : Prop where
   keeps : ∀ r ∈ refs, r.KeepsAllConcrete test

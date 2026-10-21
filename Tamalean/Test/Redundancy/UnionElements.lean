@@ -124,14 +124,14 @@ example : unionElements Fun.mun (pr a (un b c)) = [] := rfl
 
 /-- `?0 ++ ?1 ++ 'c'`, as the lemmas below write the union. -/
 private def unionPat : S.GTermPattern :=
-  .func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .concrete c]
+  .func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], c.toPattern]
 
 /-- A logged `KU(?0 ++ ?1 ++ 'c')` at `#0`, where `?0` is a fresh name. -/
 private def splitCtx : Ctx S :=
   [Constraint.observed (.KU unionPat) ⟨0⟩, .termCondition (.isFresh (.metaVar ⟨0⟩))]
 
 /-- The parts of the pattern, under its nested unions. -/
-example : unionPatternParts Fun.mun unionPat = [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .concrete c] := rfl
+example : unionPatternParts Fun.mun unionPat = [.metaVar ⟨0⟩, .metaVar ⟨1⟩, c.toPattern] := rfl
 
 /-- **Over non-redundant traces the union splits** into the `KU` of the parts that denote
 elements, logged at fresh slots before it: the name `?0`, which has a sort, and the public name
@@ -139,7 +139,7 @@ elements, logged at fresh slots before it: the name `?0`, which has a sort, and 
 be logged: it is not split on. -/
 example : checkReductionR registry [] criteria.checkerData splitCtx (.kuImplicit unionPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
-      Constraint.observed (.KU (.concrete c)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] := by
+      Constraint.observed (.KU (c.toPattern)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ splitCtx] := by
   decide +kernel
 
 /-- The checker over every trace rejects the reduction… -/
@@ -170,7 +170,7 @@ example : checkReductionR registry [] criteria.checkerData
 
 /-- `?0 ++ 'c'`, and a logged `KU(?2)` at `#0` with `?2 = ?0 ++ 'c'` among the equations, `?0` a
 fresh name. -/
-private def definedPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, .concrete c]
+private def definedPat : S.GTermPattern := .func .mun [.metaVar ⟨0⟩, c.toPattern]
 
 private def definedCtx : Ctx S :=
   [Constraint.eqTerm (.metaVar ⟨2⟩) definedPat, Constraint.observed (.KU (.metaVar ⟨2⟩)) ⟨0⟩,
@@ -180,7 +180,7 @@ private def definedCtx : Ctx S :=
 pair behind a variable does: Tamarin substitutes the equation before it splits. -/
 example : checkReductionR registry [] criteria.checkerData definedCtx (.kuImplicit definedPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
-      Constraint.observed (.KU (.concrete c)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ definedCtx] := by
+      Constraint.observed (.KU (c.toPattern)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++ definedCtx] := by
   decide +kernel
 
 /-- Without the equation `KU(?2)` is no union's, and the reduction is rejected; a variable is
@@ -212,7 +212,7 @@ example : (Search.eagerSplitMoves registry criteria.checkerData definedCtx.tail)
 
 example : (Search.eagerSplitMoves registry criteria.checkerData
     ([Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
-      Constraint.observed (.KU (.concrete c)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++
+      Constraint.observed (.KU (c.toPattern)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩] ++
         definedCtx)).isEmpty = true := by
   decide +kernel
 
@@ -220,7 +220,7 @@ example : (Search.eagerSplitMoves registry criteria.checkerData
 fresh names: as recorded, its one element is `'c'`. -/
 private def nestedCtx : Ctx S :=
   [Constraint.eqTerm (.metaVar ⟨2⟩) (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-    Constraint.observed (.KU (.func .mun [.metaVar ⟨2⟩, .concrete c])) ⟨0⟩,
+    Constraint.observed (.KU (.func .mun [.metaVar ⟨2⟩, c.toPattern])) ⟨0⟩,
     .termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩))]
 
 /-- **A union behind a variable of a union**: the search splits under the pattern the logging
@@ -234,7 +234,7 @@ example : (match Search.eagerSplitMoves registry criteria.checkerData nestedCtx 
 example : checkReductionR registry [] criteria.checkerData nestedCtx (.kuImplicit unionPat ⟨0⟩) =
     some [[Constraint.observed (.KU (.metaVar ⟨0⟩)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩,
       Constraint.observed (.KU (.metaVar ⟨1⟩)) ⟨2⟩, Constraint.ltIdx ⟨2⟩ ⟨0⟩,
-      Constraint.observed (.KU (.concrete c)) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨0⟩] ++ nestedCtx] := by
+      Constraint.observed (.KU (c.toPattern)) ⟨3⟩, Constraint.ltIdx ⟨3⟩ ⟨0⟩] ++ nestedCtx] := by
   decide +kernel
 
 /-- A reachable `KU(?2)` that the equations make a union's is logged first, to be split, and is
@@ -453,10 +453,10 @@ ones, by one trace: the attacker builds `'y' ++ 'z'` and then `'x' ++ 'y' ++ 'z'
 /-- The formula of `part_before_union_instance`. -/
 private def instanceFormula : TraceFormula S :=
   .allT ⟨0⟩ (.imp
-    (.action (.KU (.func .mun [.func .mun [.concrete (.const "x"), .concrete (.const "y")],
-      .concrete (.const "z")])) ⟨0⟩)
+    (.action (.KU (.func .mun [.func .mun [.const "x", .const "y"],
+      .const "z"])) ⟨0⟩)
     (.exT ⟨1⟩ (.and
-      (.action (.KU (.func .mun [.concrete (.const "x"), .concrete (.const "y")])) ⟨1⟩)
+      (.action (.KU (.func .mun [.const "x", .const "y"])) ⟨1⟩)
       (.tLt ⟨1⟩ ⟨0⟩))))
 
 example : Lemmas.part_before_union_instance =

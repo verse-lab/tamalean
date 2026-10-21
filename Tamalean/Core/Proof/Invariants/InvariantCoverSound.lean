@@ -110,7 +110,7 @@ theorem envOf_sound (hγ : Sound D T γ) (step : GStep Sig) (hthy : step.theory 
               subst hb
               exact hfr m' hF
             · simp at hb
-        | concrete _ => simp at hb
+        | fresh _ | const _ => simp at hb
         | func _ _ => simp at hb
     | KU p => exact hdecm p _ (hknow p (.inl rfl)) hb
     | KD p => exact hdecm p _ (hknow p (.inr (.inl rfl))) hb

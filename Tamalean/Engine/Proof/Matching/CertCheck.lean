@@ -48,7 +48,7 @@ query and in the registry patterns the soundness proof reads at the normalized v
   (`GTheory.argwiseFuncs_self`), so the gate stays a plain `Bool` on the registry,
   evaluated by `decide` inside stored plans with every call site and arity unchanged.
 * A pattern is in the class (`GTermPattern.argwiseNormal`) when every symbol it mentions
-  is admitted **and every `concrete` subterm is a normal form of the carrier** — decided by
+  is admitted **and every name of it is a normal form of the carrier** — decided by
   the carrier's own `normTerm`, exactly as `clashNormalized` already does.  The second
   half is what makes the class sound without any atom law on `GTheory`: at the default it
   is the metavariable-and-normal-atom patterns, which is precisely where `Gen(?0, ?1)`,
@@ -89,8 +89,8 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
 
 `GTerm.argwiseAlongCert`/`GTermPattern.argwiseAlongCert` are `DerivedSources.argwiseAlong`
 verbatim (`GTerm.argwiseAlongCert_eq` in `RefutationChecker`): every function symbol occurring in the
-term — inside a `concrete` subterm too — satisfies `argwise`; metavariables and atoms pass.
-`concreteNormal` adds the atom side, decided on the carrier. -/
+term satisfies `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side,
+decided on the carrier. -/
 
 namespace GTerm
 
@@ -118,11 +118,10 @@ variable {TSig : GTermSignature}
 
 mutual
 
-/-- Every function symbol in the pattern — inside `concrete` subterms too — satisfies
-`argwise`; metavariables and atoms pass. -/
+/-- Every function symbol in the pattern satisfies `argwise`; metavariables and atoms
+pass. -/
 def argwiseAlongCert (argwise : TSig.FunSym → Bool) : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.argwiseAlongCert argwise
+  | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => argwise f && argwiseAlongListCert argwise args
 
 def argwiseAlongListCert (argwise : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
@@ -133,12 +132,13 @@ end
 
 mutual
 
-/-- Every `concrete` subterm of the pattern is a fixed point of `nrm` — decided by
-running the carrier's normalizer on it, as `clashNormalized` does.  This is the atom side
-of the pattern-local class: no law about atoms is assumed of the carrier. -/
+/-- Every name of the pattern is a fixed point of `nrm` — decided by running the carrier's
+normalizer on it, as `clashNormalized` does.  This is the atom side of the pattern-local class:
+no law about atoms is assumed of the carrier. -/
 def concreteNormal (nrm : GTerm TSig → GTerm TSig) : GTermPattern TSig → Bool
   | .metaVar _ => true
-  | .concrete t => decide (nrm t = t)
+  | .fresh n => decide (nrm (.fresh n) = .fresh n)
+  | .const c => decide (nrm (.const c) = .const c)
   | .func _ args => concreteNormalList nrm args
 
 def concreteNormalList (nrm : GTerm TSig → GTerm TSig) : List (GTermPattern TSig) → Bool
@@ -147,8 +147,8 @@ def concreteNormalList (nrm : GTerm TSig → GTerm TSig) : List (GTermPattern TS
 
 end
 
-/-- **The pattern-local class**: built from symbols `argwise` admits, with every `concrete`
-subterm a normal form of `nrm`.  Under `GTheory.ArgwiseFuncs` normalization commutes with
+/-- **The pattern-local class**: built from symbols `argwise` admits, with every name a
+normal form of `nrm`.  Under `GTheory.ArgwiseFuncs` normalization commutes with
 instantiation on it (`GTermPattern.normTerm_eval_of_argwiseNormal`). -/
 def argwiseNormal (nrm : GTerm TSig → GTerm TSig) (argwise : TSig.FunSym → Bool)
     (p : GTermPattern TSig) : Bool :=

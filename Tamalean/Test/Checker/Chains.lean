@@ -472,7 +472,7 @@ example : ∀ ctx ∈ [nestedStep, nestedStepDefined],
   decide +kernel
 
 /-- A public constant. -/
-private def cP : S.GTermPattern := .concrete (.const "c")
+private def cP : S.GTermPattern := .const "c"
 
 /-- A chain from `senc('c', ?0)`, a ciphertext of a public constant, unfolded by `kd_sdec`: the
 step at `#2` concludes `KD('c')`. -/

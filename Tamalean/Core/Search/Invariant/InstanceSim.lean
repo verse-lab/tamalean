@@ -39,7 +39,7 @@ theorem GTermPattern.mem_metas_subst_of_mem (σ : TermMetaId → Sig.GTermPatter
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
       subst hm
       exact hx
-  | concrete t => intro hm; simp at hm
+  | fresh _ | const _ => intro hm; simp at hm
   | func f args ih =>
       intro hm
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
@@ -260,7 +260,7 @@ theorem mem_metas_replaceP {p q : Sig.GTermPattern} (hpq : ∀ x, x ∈ p.metas 
       split
       · rename_i h; rw [h]; exact (hpq x).symm
       · exact Iff.rfl
-  | concrete t =>
+  | fresh _ | const _ =>
       intro x
       simp only [GTermPattern.replaceP]
       split

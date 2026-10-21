@@ -87,14 +87,13 @@ def termShape (t : Sig.GTerm) : PatternShape :=
   else .unknown
 
 /-- **The shape of a pattern**, with the test `sorted` of the terms a context sorts: off the
-layer where normal construction's test says so (`offLayerPattern`); the shape of a closed term's
-normal form; an exponentiation or an inverse of patterns off the layer, which nothing rewrites;
+layer where normal construction's test says so (`offLayerPattern`), which it says of every
+name; an exponentiation or an inverse of patterns off the layer, which nothing rewrites;
 the two constants.  Any other application of a symbol of the DH group may normalize to
 anything. -/
 def patternShape (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : PatternShape :=
   if offLayerPattern inT T sorted p then .offLayer
   else match p with
-    | .concrete t => termShape S (T.normTerm t)
     | .func g [b, x] =>
         if decide (g = S.exp) && offLayerPattern inT T sorted b && offLayerPattern inT T sorted x
         then .exp else .unknown
@@ -264,7 +263,6 @@ theorem patternShape_sound (p : Sig.GTermPattern) :
   · rename_i h
     exact C.offLayer_sound hsorted h
   · split
-    · exact termShape_holds _
     · rename_i g b x _
       split
       · rename_i hc

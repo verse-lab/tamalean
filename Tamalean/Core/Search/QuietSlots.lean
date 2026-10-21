@@ -3074,7 +3074,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
     (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
     (hv : registry.theory.variants = []) (ht : D.table = [])
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hseed : ctx₀.formulasOnlyB = true)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : FactsPlaced l.ctx := by
   induction hl with
@@ -3108,14 +3108,14 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         case normalize p q =>
           have h' : checkNormalizeReduction registry l.next l.ctx p q = some cs := by
             simpa [checkReductionFromR, checkReductionFrom] using hcs
-          exact normalize_placed registry hT (hnd _ (hl'.reached hsn hso))
+          exact normalize_placed registry hT (hnd _ (hl'.reached hsn))
             (dataConstructorOnly_of_mem_acceptedMoves hm) ih h' c hc
 
 /-! ## What the condition on the steps' instances leaves -/
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
-is known**, for the search with the source table `table`, at a leaf that writes names only as
-concrete terms: the constraint is a fact of no node at its slot (`OfNodeAt`), and it is either a
+is known**, for the search with the source table `table`: the constraint is a fact of no node at
+its slot (`OfNodeAt`), and it is either a
 conclusion or a fact in a state at a slot in the class of the slot of a node, where the leaf
 observes a sending (`K`) at that slot if the search has no source table. -/
 def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
@@ -3127,9 +3127,8 @@ def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constrai
 
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
 constraint for which the gap is stated (`NotOfStepLeft`), where every premise the leaf records
-loosely is a premise of a node at its slot (`ConsumptionsTied`), the leaf writes names only as
-concrete terms (`NamesOnly`), and, without a source table, every fact it places in a state is
-placed (`FactsPlaced`).  A fact at a quiet slot is in a class
+loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table,
+every fact it places in a state is placed (`FactsPlaced`).  A fact at a quiet slot is in a class
 without a node (`QuietSlot.classRep_ne`), and a fact of a node at its slot is not reported
 (`notOfStepUnanswered_of_leafFailure`); what is left is a fact at a slot where the leaf observes a
 sending, the `KU` of `inLog` or a copy of it. -/
@@ -3137,12 +3136,12 @@ theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
-    (htied : ConsumptionsTied l.ctx) (hnames : NamesOnly l.ctx)
+    (htied : ConsumptionsTied l.ctx)
     (hplaced : D.table = [] → FactsPlaced l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
     NotOfStepLeft D.table l.ctx c := by
   have hmem := mem_of_notOfStep hf
-  obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hnames hf
+  obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hf
   · obtain ⟨F, s, rfl, hcls⟩ := h
     refine ⟨hno, .inl ⟨F, s, rfl, hcls, fun ht => ?_⟩⟩
     rcases hplaced ht F s hmem with htie | hsent | hq

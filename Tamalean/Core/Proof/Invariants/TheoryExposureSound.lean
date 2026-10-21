@@ -80,7 +80,7 @@ theorem exposes_eval_of_pathTo {opn : OpenTable Sig} {n : Nat}
       simp only [GTermPattern.metas, List.mem_singleton] at hx
       subst hx
       simpa [GTermPattern.eval_metaVar] using h
-  | .concrete _, hx, _, _ => by simp [GTermPattern.metas] at hx
+  | .fresh _, hx, _, _ | .const _, hx, _, _ => by simp [GTermPattern.metas] at hx
   | .func f ps, hx, hpath, h => by
       have hx' := hx
       simp only [GTermPattern.metas, GTermPattern.metasList_eq, List.mem_flatMap] at hx'

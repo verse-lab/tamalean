@@ -44,7 +44,7 @@ theorem GTermPattern.freshFree_eval {tv : TermValuation TSig} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; exact h m (by simp)
-  | concrete t => intro hc _; exact hc
+  | fresh _ | const _ => intro hc _; exact hc
   | func f args ih =>
       intro hf hm
       rw [GTermPattern.freshFree_func, List.all_eq_true] at hf
@@ -90,7 +90,7 @@ def noKD (r : GProtocolRule Sig) : Bool :=
   (r.premises.filterMap kdArg?).isEmpty && r.conclusions.all fun C => (kdArg? C).isNone
 
 /-- **The closure, for one rule**: it logs nothing, concludes at most one fact, and that fact is
-`KD c` for a `c` without fresh names in its concrete parts, whose metavariables are all in each
+`KD c` for a `c` without fresh names, whose metavariables are all in each
 `KD` premise.  An instance with a `KD` premise without fresh names then concludes a `KD`
 without fresh names. -/
 def kdClosed (r : GProtocolRule Sig) : Bool :=

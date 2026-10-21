@@ -118,8 +118,12 @@ theorem unifyTerm_sound (T : GTheory Sig) (sorted : List TermMetaId)
             exact ⟨(u.1, (.metaVar x, q) :: u.2),
               by simp only [unifyTerm, hl, he, hno, ↓reduceIte, Bool.false_eq_true],
               hu.keep (by rw [GTermPattern.eval_metaVar]; exact h)⟩
-  | .concrete s, .concrete t, u, hu, h => by
-      by_cases he : s = t
+  | .fresh n, .fresh m, u, hu, h => by
+      by_cases he : n = m
+      · exact ⟨u, by simp only [unifyTerm, he, ↓reduceIte], hu⟩
+      · exact ⟨_, by simp only [unifyTerm, he, ↓reduceIte], hu.keep h⟩
+  | .const c, .const d, u, hu, h => by
+      by_cases he : c = d
       · exact ⟨u, by simp only [unifyTerm, he, ↓reduceIte], hu⟩
       · exact ⟨_, by simp only [unifyTerm, he, ↓reduceIte], hu.keep h⟩
   | .func f xs, .func g ys, u, hu, h => by
@@ -133,10 +137,15 @@ theorem unifyTerm_sound (T : GTheory Sig) (sorted : List TermMetaId)
         obtain ⟨u', hu', hh⟩ := unifyTermList_sound T sorted ρ v xs ys u hu hargs
         exact ⟨u', by simp only [unifyTerm, hs, and_self, ↓reduceIte, hu'], hh⟩
       · exact ⟨_, by simp only [unifyTerm, hc, ↓reduceIte], hu.keep h⟩
-  | .concrete s, .metaVar y, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
-  | .concrete s, .func g ys, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .fresh n, .metaVar y, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .fresh n, .const d, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .fresh n, .func g ys, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .const c, .metaVar y, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .const c, .fresh m, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .const c, .func g ys, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
   | .func f xs, .metaVar y, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
-  | .func f xs, .concrete t, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .func f xs, .fresh m, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
+  | .func f xs, .const d, u, hu, h => ⟨_, by simp only [unifyTerm], hu.keep h⟩
 
 /-- `unifyTerm_sound`, argument by argument: two lists of patterns with the same values, in
 order. -/

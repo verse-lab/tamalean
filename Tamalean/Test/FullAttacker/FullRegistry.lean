@@ -109,7 +109,7 @@ example : (AttackerRules.destructorConstructions protocolSig).map (·.name) =
 /-- "Some message received is `sdec('a', 'b')`." -/
 def receivesStuck : TraceFormula protocolSig :=
   .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.and (.action (.ProtoAction .Got [.metaVar ⟨0⟩]) ⟨0⟩)
-    (.mEq (.metaVar ⟨0⟩) (.func .sdec [.concrete (.const "a"), .concrete (.const "b")]))))
+    (.mEq (.metaVar ⟨0⟩) (.func .sdec [.const "a", .const "b"]))))
 
 /-- The trace: the attacker knows `'a'` and `'b'`, builds `sdec('a', 'b')` with `ku_sdec`, a rule
 of the full registry only, sends it, and `Receive` logs it. -/

@@ -90,7 +90,7 @@ theorem patInTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (h : ∀ f, o₁ f =
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar _ => intro _; rfl
-  | concrete _ => intro hp; simp [patInTheory] at hp
+  | fresh _ | const _ => intro hp; simp [patInTheory] at hp
   | func f args ih =>
       intro hp
       simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hp ⊢
@@ -295,7 +295,7 @@ theorem norm_c_eq_norm_r {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrTop
   | .metaVar x, _ => by
       simp only [GTermPattern.eval_metaVar]
       rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D (hτ x))]
-  | .concrete _, h => by simp [patInTheory] at h
+  | .fresh _, h | .const _, h => by simp [patInTheory] at h
   | .func f ps, h => by
       simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
       obtain ⟨hf, hps⟩ := h
@@ -312,9 +312,7 @@ theorem norm_c_constructor {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrT
       patConstructor R.isOpaque (fun g => (D.ruleFor g).isSome) p = true →
       norm (destrTop R D) (p.eval τ) = p.eval τ
   | .metaVar x, _ => by simp only [GTermPattern.eval_metaVar]; exact canon_norm_eq (hτ x)
-  | .concrete (.const _), _ => rfl
-  | .concrete (.fresh _), _ => rfl
-  | .concrete (.func _ _), h => by simp [patConstructor] at h
+  | .fresh _, _ | .const _, _ => rfl
   | .func f ps, h => by
       simp only [patConstructor, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
         Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at h

@@ -114,7 +114,7 @@ theorem GTermPattern.destructorFree_eval {tv : TermValuation TSig} :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; exact h m (by simp)
-  | concrete t => intro hc _; exact hc
+  | fresh _ | const _ => intro hc _; exact hc
   | func f args ih =>
       intro hc hm
       simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hc
@@ -132,7 +132,7 @@ theorem GTermPattern.destructorFree_of_eval {tv : TermValuation TSig} :
   induction p using GTermPattern.inductionOn with
   | metaVar m' => intro h m hm; simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
                   subst hm; exact h
-  | concrete t => intro _ m hm; simp at hm
+  | fresh _ | const _ => intro _ m hm; simp at hm
   | func f args ih =>
       intro h m hm
       simp only [GTermPattern.eval_func, GTerm.DestructorFree, GTerm.constructorOnly_func,
@@ -149,7 +149,7 @@ theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
   | .metaVar y, m, hm => by
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
       subst hm; exact .refl _
-  | .concrete _, m, hm => by simp at hm
+  | .fresh _, m, hm | .const _, m, hm => by simp at hm
   | .func f ps, m, hm => by
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
       obtain ⟨p, hp, hm⟩ := hm
@@ -221,7 +221,7 @@ theorem GTheory.reflectsAtMetas_of_argwise (T : GTheory Sig)
       intro _ ρ hdf m hm
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
       subst hm; exact hdf
-  | concrete t => intro _ _ _ m hm; simp at hm
+  | fresh _ | const _ => intro _ _ _ m hm; simp at hm
   | func f args ih =>
       intro hco ρ hdf m hm
       simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
@@ -297,7 +297,7 @@ theorem GTermPattern.evalT_normalize_valuation (T : GTheory Sig) (p : Sig.GTermP
     T.normTerm (p.eval ρ) = T.normTerm (p.eval (fun id => T.normTerm (ρ id))) := by
   induction p using GTermPattern.inductionOn with
   | metaVar m => exact (T.normTerm_idempotent (ρ m)).symm
-  | concrete t => rfl
+  | fresh _ | const _ => rfl
   | func f args ih =>
       simp only [GTermPattern.eval_func]
       refine T.normFunc_congr f _ _ ?_
@@ -349,8 +349,8 @@ theorem mem_pinnedMetas {rule : GProtocolRule Sig} {m : TermMetaId}
   match c with
   | .isFresh (.metaVar m') => simp only [Option.some.injEq] at hsome; subst hsome; exact Or.inl hc
   | .isConst (.metaVar m') => simp only [Option.some.injEq] at hsome; subst hsome; exact Or.inr hc
-  | .isFresh (.concrete _) | .isFresh (.func _ _)
-  | .isConst (.concrete _) | .isConst (.func _ _) => simp at hsome
+  | .isFresh (.fresh _) | .isFresh (.const _) | .isFresh (.func _ _)
+  | .isConst (.fresh _) | .isConst (.const _) | .isConst (.func _ _) => simp at hsome
 
 theorem grounded_apply {rule : GProtocolRule Sig} (h : rule.grounded = true)
     {m : TermMetaId} (hm : m ∈ rule.outputMetas) :
@@ -714,9 +714,14 @@ theorem GTermPattern.metas_subset_of_occursIn {sub : GTermPattern TSig} :
       rw [show GTermPattern.occursIn sub (.metaVar i) = decide (sub = .metaVar i) from rfl,
         decide_eq_true_eq] at h
       exact h ▸ hm
-  | concrete t =>
+  | fresh n =>
       intro h m hm
-      rw [show GTermPattern.occursIn sub (.concrete t) = decide (sub = .concrete t) from rfl,
+      rw [show GTermPattern.occursIn sub (.fresh n) = decide (sub = .fresh n) from rfl,
+        decide_eq_true_eq] at h
+      exact h ▸ hm
+  | const c =>
+      intro h m hm
+      rw [show GTermPattern.occursIn sub (.const c) = decide (sub = .const c) from rfl,
         decide_eq_true_eq] at h
       exact h ▸ hm
   | func f args ih =>
@@ -734,9 +739,8 @@ theorem GTermPattern.metas_eq_nil_of_publicGround {p : GTermPattern TSig}
     (h : GRewriteRule.publicGround p = true) : p.metas = [] := by
   match p with
   | .metaVar _ => simp [GRewriteRule.publicGround] at h
-  | .concrete (.const _) => rfl
-  | .concrete (.fresh _) => simp [GRewriteRule.publicGround] at h
-  | .concrete (.func _ _) => simp [GRewriteRule.publicGround] at h
+  | .const _ => rfl
+  | .fresh _ => simp [GRewriteRule.publicGround] at h
   | .func _ [] => rfl
   | .func _ (_ :: _) => simp [GRewriteRule.publicGround] at h
 

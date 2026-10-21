@@ -611,6 +611,6 @@ theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence r
     (ht : TableNamesUnprimed D.table) (hseed : NamesUnprimed ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx :=
   Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hsrc.toAllConcreteSources ht hseed
-    (fun _ hu _ => hu) h
+    (fun _ hu => hu) h
 
 end Tamalean.Core.Refutation.Search

@@ -231,7 +231,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
   -- Tamarin's trivial `KU` goals: a message variable nothing constrains, or a public name
   let trivialKU := fun (t : Sig.GTermPattern) => unconstrainedMeta defs n fresh t ||
     match resolveN defs n t with
-    | .concrete (.const _) => true
+    | .const _ => true
     | _ => false
   let formulas := (formulaList rc).eraseDups.filterMap fun φ =>
     (formulaMove? rc memo φ).map fun m => match m with
@@ -505,7 +505,8 @@ mutual
 `sigil` (`~` fresh, `$` public, or nothing). -/
 def sortedPat (sigil : TermMetaId → String) : GTermPattern TSig → String
   | .metaVar id => s!"{sigil id}?{id.val}"
-  | .concrete t => t.toString
+  | .fresh n => s!"~{n}"
+  | .const s => s!"${s}"
   | .func f args => s!"{TSig.funName f}({String.intercalate ", " (sortedPats sigil args)})"
 
 /-- `sortedPat` on each pattern. -/
@@ -567,7 +568,7 @@ def displayCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig :=
     | .formula (.atom true (.mEq a b)) => resolveN defs n a != resolveN defs n b
     | .termCondition (.isFresh p) | .termCondition (.isConst p) =>
         match resolveN defs n p with
-        | .metaVar _ | .concrete _ => false
+        | .metaVar _ | .fresh _ | .const _ => false
         | _ => true
     | _ => true
 
@@ -787,9 +788,8 @@ ones (pairing, fresh names, the merges, deconstruction before construction); a l
 a step loosely, applies a destructor (a lemma's `fst(x)`, say), has a universal guarded by
 `KU` or without a guard, or an existential without a guard the witness evaluator reads; a public
 name of the leaf or of the rules with a prime, which no quoted name of Tamarin has and every name
-the construction gives an open public variable has; a compound term that the leaf or a rule
-writes as one concrete term, which the frontend never writes; a rule that logs a `KU` or a `K`
-together with another action; a source case without a derivation.  Each is
+the construction gives an open public variable has; a rule that logs a `KU` or a `K` together
+with another action; a source case without a derivation.  Each is
 a condition the scope asks of the model or of the seed that the leaf shows to fail.  Inside the
 scope a solved leaf is meant to have a non-redundant trace, and a leaf that is neither solved nor
 closed a move; outside it the check runs as it is, and a condition it does not test, which the
@@ -821,13 +821,10 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let names := if ctx.unprimedNamesB && registry.unprimedNamesB then []
     else ["a public name of the leaf or of the model's rules has a prime, as the names the \
       construction gives the variables a leaf leaves open have"]
-  let concrete := if ctx.namesOnlyB && registry.namesOnlyB then []
-    else ["a pattern of the leaf or of the model's rules writes a compound term as one concrete \
-      term, which the checker compares as a whole"]
   let leaf := match unsolved with
     | some (.goal (.attacker (.inexact ..))) => ["a source case records no derivation"]
     | _ => []
-  steps ++ terms ++ guards ++ exGuards ++ names ++ concrete ++ leaf ++ builtin ++ rules ++
+  steps ++ terms ++ guards ++ exGuards ++ names ++ leaf ++ builtin ++ rules ++
     attacker ++ alone ++ criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/

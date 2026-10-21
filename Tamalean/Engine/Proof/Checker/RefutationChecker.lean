@@ -110,8 +110,8 @@ decomposes (`sharpTermGate`); the reductions that add a node ask it of every sym
 decompose the equation of the node's pattern with its goal (`GTheory.splitsAt`, in `unifyTerm`,
 `NodeBinding.lean`).  Neither asks anything of the patterns as wholes, nor of the registry. -/
 
-/-- The head symbol of a pattern is one `argwise` admits.  A metavariable or a concrete
-term has no head to decompose an equation at. -/
+/-- The head symbol of a pattern is one `argwise` admits.  A metavariable or a name has no
+head to decompose an equation at. -/
 def headArgwise (argwise : Sig.FunSym → Bool) : Sig.GTermPattern → Bool
   | .func f _ => argwise f
   | _ => false
@@ -750,7 +750,7 @@ def checkUniversalNegativeAction (A : GActionPattern Sig) :
 /-- Whether a term pattern is visibly a function application. -/
 def isFunctionPattern : Sig.GTermPattern → Bool
   | .func _ _ => true
-  | .metaVar _ | .concrete _ => false
+  | .metaVar _ | .fresh _ | .const _ => false
 
 /-- Whether a term pattern is visibly an application of a **declared non-destructor**.
 
@@ -764,7 +764,7 @@ of `FreshSafeOnConstructors.lean`, reproved here from `argwise` so that the chec
 current import set.) -/
 def isConstructorFunctionPattern : Sig.GTermPattern → Bool
   | .func f _ => !Sig.isDestructor f
-  | .metaVar _ | .concrete _ => false
+  | .metaVar _ | .fresh _ | .const _ => false
 
 /-- **The gated "this side is a function application" test.**  It fires when the pattern
 is a function application *and* one of the two flags supplies the freshness law for it:

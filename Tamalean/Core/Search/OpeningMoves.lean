@@ -284,7 +284,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hl : SearchReachable registry refs D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -296,7 +296,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
     · exact h
     · simp [openedIn] at hop
-  have hφb : φ.bindersOccur = true := hb _ (hl.reached hsn hso) _ hin
+  have hφb : φ.bindersOccur = true := hb _ (hl.reached hsn) _ hin
   -- the search reads the formula as the check does: not opened, whatever the bookkeeping says
   have hsolved' : ∀ c : Bool, (c && openedIn (readCtx (readCtx l.ctx))
       ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
@@ -389,14 +389,14 @@ theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hl : SearchReachable registry refs D ctx₀ l)
     (hf : leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ :=
     FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hso hl hmem hop hff hp
+  exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hl hmem hop hff hp
 
 /-- **A leaf with a formula it has not opened has a move**, the formula's opening: the instance
 of `⊥` (`FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum`), the opening of a formula whose
@@ -407,7 +407,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : ∀ ctx, Reached registry refs D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry refs D ctx₀) (hso : SearchNamesOnly registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hl : SearchReachable registry refs D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -419,7 +419,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
     · cases h
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hso hl hmem hop hff hp
+    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hl hmem hop hff hp
     · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hmem hop hp
 
 end Tamalean.Core.Refutation.Search

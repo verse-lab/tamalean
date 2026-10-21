@@ -21,6 +21,6 @@ def hashP (t : TermPattern) : TermPattern := .func .h [t]
 def sencP (m k : TermPattern) : TermPattern := .func .senc [m, k]
 def pairP (x y : TermPattern) : TermPattern := .func .pair [x, y]
 def mv (n : Nat) : TermPattern := .metaVar ⟨n⟩
-def constP (s : String) : TermPattern := .concrete (.const s)
+def constP (s : String) : TermPattern := .const s
 
 end Tamalean.Examples.Minimal.Pattern

@@ -193,7 +193,7 @@ theorem weakReg_not_freshSafe : ¬ weakReg.theory.FreshSafe := nrm_not_strong
 def freshPat : sig.GTermPattern := .metaVar ⟨0⟩
 
 def destructorPat : sig.GTermPattern :=
-  .func Fun.extract [.func Fun.sign [.metaVar ⟨1⟩, .concrete (.const "k")]]
+  .func Fun.extract [.func Fun.sign [.metaVar ⟨1⟩, .const "k"]]
 
 /-- `[ isFresh ?0, ?0 = extract(sign(?1, "k")) ]`. -/
 def ctx : Ctx sig :=

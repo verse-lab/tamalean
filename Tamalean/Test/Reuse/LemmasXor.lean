@@ -60,7 +60,7 @@ open Tamalean.Core.Refutation.Search
 
 private abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def cst (s : String) : S.GTermPattern := .concrete (.const s)
+private def cst (s : String) : S.GTermPattern := .const s
 private def xr (a b : S.GTermPattern) : S.GTermPattern := .func Fun.xor [a, b]
 private def pr (a b : S.GTermPattern) : S.GTermPattern := .func Fun.pair [a, b]
 private def hh (a : S.GTermPattern) : S.GTermPattern := .func Fun.h [a]

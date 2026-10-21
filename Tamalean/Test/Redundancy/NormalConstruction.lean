@@ -329,7 +329,7 @@ example : ∀ ctx ∈ [
     .termCondition (.isFresh (expP (mv 1) (mv 2))) :: expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isConst (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩,
-    Constraint.eqTerm (expP (mv 1) (mv 2)) (.concrete (.const "c")) :: expAt (mv 1) (mv 2) ⟨1⟩,
+    Constraint.eqTerm (expP (mv 1) (mv 2)) (.const "c") :: expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.eqTerm (.func .pair [mv 3, mv 4]) (expP (mv 1) (mv 2)) ::
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::

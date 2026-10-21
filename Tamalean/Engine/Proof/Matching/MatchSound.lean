@@ -82,7 +82,11 @@ theorem matchTermPat_sub : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
     matchTermPat s q σ = some σ' → Bindings.Sub σ σ'
   | .metaVar p, q, σ, σ', h => by
     simp only [matchTermPat] at h; exact Bindings.bind_sub h
-  | .concrete t, .concrete t', σ, σ', h => by
+  | .fresh t, .fresh t', σ, σ', h => by
+    simp only [matchTermPat] at h
+    by_cases htt : t = t' <;> simp [htt] at h
+    · subst h; exact Bindings.Sub.refl _
+  | .const t, .const t', σ, σ', h => by
     simp only [matchTermPat] at h
     by_cases htt : t = t' <;> simp [htt] at h
     · subst h; exact Bindings.Sub.refl _
@@ -91,9 +95,10 @@ theorem matchTermPat_sub : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
     by_cases hfg : f = g <;> simp only [hfg, ite_true, ite_false] at h
     · exact matchTermPatList_sub h
     · simp at h
-  | .concrete _, .metaVar _, _, _, h
-  | .concrete _, .func _ _, _, _, h | .func _ _, .metaVar _, _, _, h
-  | .func _ _, .concrete _, _, _, h => by simp [matchTermPat] at h
+  | .fresh _, .metaVar _, _, _, h | .fresh _, .const _, _, _, h
+  | .fresh _, .func _ _, _, _, h | .const _, .metaVar _, _, _, h
+  | .const _, .fresh _, _, _, h | .const _, .func _ _, _, _, h | .func _ _, .metaVar _, _, _, h
+  | .func _ _, .fresh _, _, _, h | .func _ _, .const _, _, _, h => by simp [matchTermPat] at h
 
 theorem matchTermPatList_sub : ∀ {xs ys : List Sig.GTermPattern} {σ σ' : Bindings Sig},
     matchTermPatList xs ys σ = some σ' → Bindings.Sub σ σ'
@@ -117,7 +122,11 @@ theorem matchTermPat_subst : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig
     have hp : σ'.lookup p = some q := Bindings.bind_lookup h
     have hp'' : σ''.lookup p = some q := hsub p q hp
     simp [subst, Bindings.toSubst, hp'']
-  | .concrete t, .concrete t', σ, σ', h, σ'', _ => by
+  | .fresh t, .fresh t', σ, σ', h, σ'', _ => by
+    simp only [matchTermPat] at h
+    by_cases htt : t = t' <;> simp [htt] at h
+    · subst h; simp [subst, htt]
+  | .const t, .const t', σ, σ', h, σ'', _ => by
     simp only [matchTermPat] at h
     by_cases htt : t = t' <;> simp [htt] at h
     · subst h; simp [subst, htt]
@@ -127,9 +136,11 @@ theorem matchTermPat_subst : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig
     · subst hfg; simp only [subst_func]
       congr 1; exact matchTermPatList_subst h σ'' hsub
     · simp at h
-  | .concrete _, .metaVar _, _, _, h, _, _
-  | .concrete _, .func _ _, _, _, h, _, _ | .func _ _, .metaVar _, _, _, h, _, _
-  | .func _ _, .concrete _, _, _, h, _, _ => by simp [matchTermPat] at h
+  | .fresh _, .metaVar _, _, _, h, _, _ | .fresh _, .const _, _, _, h, _, _
+  | .fresh _, .func _ _, _, _, h, _, _ | .const _, .metaVar _, _, _, h, _, _
+  | .const _, .fresh _, _, _, h, _, _ | .const _, .func _ _, _, _, h, _, _
+  | .func _ _, .metaVar _, _, _, h, _, _ | .func _ _, .fresh _, _, _, h, _, _
+  | .func _ _, .const _, _, _, h, _, _ => by simp [matchTermPat] at h
 
 theorem matchTermPatList_subst : ∀ {xs ys : List Sig.GTermPattern} {σ σ' : Bindings Sig},
     matchTermPatList xs ys σ = some σ' →

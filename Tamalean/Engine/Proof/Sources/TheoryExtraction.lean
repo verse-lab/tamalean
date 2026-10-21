@@ -80,7 +80,8 @@ of the application they cross, and the moves through a symbol of the theory (`tm
 keys are their patterns at the application's arguments. -/
 def places : Nat → Sig.GTermPattern → List (Place Sig)
   | _, .metaVar x => if GTermPattern.metaVar x = t then [⟨[], []⟩] else []
-  | _, .concrete c => if GTermPattern.concrete c = t then [⟨[], []⟩] else []
+  | _, .fresh n => if GTermPattern.fresh n = t then [⟨[], []⟩] else []
+  | _, .const c => if GTermPattern.const c = t then [⟨[], []⟩] else []
   | n, .func g args =>
       if GTermPattern.func g args = t then [⟨[], []⟩]
       else placesArgs g args.length args n 0 args

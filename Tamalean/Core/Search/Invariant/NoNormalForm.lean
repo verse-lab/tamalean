@@ -830,7 +830,7 @@ theorem Reached.noIrreducible {registry : GRuleRegistry Sig} [RegistryEvidence r
     NoIrreducible ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ _ hcs hc ih =>
+  | step _ _ _ _ hcs hc ih =>
       exact checkReductionFromR_noIrreducible registry hv refs D ht ih hcs _ hc
 
 /-- **No context the checker reaches has a normal-form condition**, over a carrier without a

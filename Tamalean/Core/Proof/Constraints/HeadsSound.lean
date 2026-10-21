@@ -108,7 +108,8 @@ theorem open_eval_of_mem_metas {isOpaque hasRule : TSig.FunSym → Bool}
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hx
       subst hx
       exact .refl _
-  | concrete t => intro x _ hx; simp at hx
+  | fresh n => intro x _ hx; simp at hx
+  | const c => intro x _ hx; simp at hx
   | func f ps ih =>
       intro x hp hx
       simp only [patConstructor, Bool.and_eq_true] at hp
@@ -344,9 +345,14 @@ theorem mayOpen_sound (hL : H.Law T) (g : Sig.FunSym) :
       simp only [mayOpen, Bool.not_eq_eq_eq_not, Bool.not_false,
         List.contains_iff_mem] at h
       exact not_open_atom hat h
-  | concrete t =>
-      intro h bs
-      exact mayOpenT_sound hL g t h bs
+  | fresh n =>
+      intro _ bs h
+      rw [GTermPattern.eval_fresh, T.atomsFixed.1] at h
+      exact HeadTable.not_open_fresh n h
+  | const c =>
+      intro _ bs h
+      rw [GTermPattern.eval_const, T.atomsFixed.2] at h
+      exact HeadTable.not_open_const c h
   | func f args ih =>
       intro hf bs hu
       simp only [mayOpen, Bool.or_eq_false_iff] at hf
@@ -375,7 +381,8 @@ theorem mayHead_sound (hL : H.Law T) (g : Sig.FunSym) :
       simp only [mayHead, Bool.not_eq_eq_eq_not, Bool.not_false,
         List.contains_iff_mem] at h
       exact not_open_atom hat h hu
-  | concrete t => exact mayHeadT_sound hL g t h bs heq
+  | fresh n => rw [GTermPattern.eval_fresh, T.atomsFixed.1] at heq; cases heq
+  | const c => rw [GTermPattern.eval_const, T.atomsFixed.2] at heq; cases heq
   | func f args =>
       rw [GTermPattern.eval_func] at heq hu
       cases hf : T.argwise f with

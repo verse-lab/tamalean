@@ -153,7 +153,7 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
 
 /-! ## The branches of solving `KU(h('c'))` -/
 
-private def hcPat : S.GTermPattern := .func .h [.concrete c]
+private def hcPat : S.GTermPattern := .func .h [c.toPattern]
 
 /-- A logged `KU(h('c'))` at `#0`. -/
 private def goalCtx : Ctx S := [Constraint.observed (.KU hcPat) ⟨0⟩]
@@ -176,8 +176,8 @@ example : checkReductionPruned registry [] goalCtx (.solveAction ⟨0⟩ (.KU hc
       [.node ⟨0⟩ (Node.ofSubst (AttackerRules.coerce S) fun _ => hcPat),
         .observed (.KU hcPat) ⟨0⟩] ++ goalCtx,
       pubCase,
-      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => .concrete c),
-        .observed (.KU hcPat) ⟨0⟩, .observed (.KU (.concrete c)) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] ++
+      [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kuApply S .h (by decide)) fun _ => c.toPattern),
+        .observed (.KU hcPat) ⟨0⟩, .observed (.KU (c.toPattern)) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] ++
         goalCtx] :=
   rfl
 
@@ -240,7 +240,7 @@ example : (criteria.patterns.filter fun p => p.check kdPublicCtx).map (·.name) 
 
 /-- So it does when the context's equations give `?0` a value without a fresh name, `'c'`, or
 rename it to a public-sorted variable, `?1`… -/
-private def kdDefCtx : Ctx S := Constraint.eqTerm (.metaVar ⟨0⟩) (.concrete c) :: kdOpenCtx
+private def kdDefCtx : Ctx S := Constraint.eqTerm (.metaVar ⟨0⟩) (c.toPattern) :: kdOpenCtx
 
 example : checkPlanR registry [] criteria.checkerData kdDefCtx (.close .contra) = true := by
   decide
@@ -257,7 +257,7 @@ example : checkPlanR registry [] criteria.checkerData
   decide
 
 example : checkPlanR registry [] criteria.checkerData
-    (Constraint.eqTerm (.metaVar ⟨0⟩) (.concrete (.fresh 0)) :: kdOpenCtx)
+    (Constraint.eqTerm (.metaVar ⟨0⟩) (.fresh 0) :: kdOpenCtx)
     (.close .contra) = false := by
   decide
 
@@ -282,8 +282,8 @@ theorem kdDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
 /-- `All #i. KU(h('c')) @ #i ==> Ex #j. KU('c') @ #j & #j < #i`, written as a formula term (the
 property DSL asks for a message variable in the `All` prefix, and this lemma has none). -/
 private abbrev kuHc : TraceFormula S :=
-  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.concrete (.const "c")])) ⟨0⟩)
-    (.exT ⟨1⟩ (.and (.action (.KU (.concrete (.const "c"))) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
+  .allT ⟨0⟩ (.imp (.action (.KU (.func .h [.const "c"])) ⟨0⟩)
+    (.exT ⟨1⟩ (.and (.action (.KU (.const "c")) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
 
 /-- **`KU(h('c'))` follows `KU('c')`, over non-redundant traces**: Tamarin's reading of the lemma,
 where no message without a fresh name is deconstructed.  `certify` solves `KU(h('c'))` by the rules
@@ -307,7 +307,7 @@ theorem ku_h_c_fails : ¬ ModuloTheory.Holds registry kuHc := by
   intro h
   have hφ := h dt dt_valid.1 dt_valid.2
   have hku : ∀ k (hk : k < dt.length),
-      (GActionPattern.KU (.concrete (.const "c"))).evalT registry.theory
+      (GActionPattern.KU (.const "c")).evalT registry.theory
         (TraceFormula.dummyTV S) ∈ dt[k].label → k ≥ 2 := by decide
   simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx, TimeValuation.set] at hφ
   obtain ⟨j, ⟨hj, hjl⟩, hlt⟩ := hφ 2 ⟨by decide, by decide⟩

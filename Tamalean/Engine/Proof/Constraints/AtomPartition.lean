@@ -87,7 +87,7 @@ def eqMetas (l r : Sig.GTermPattern) : List TermMetaId :=
   sortByVal (l.metas ++ r.metas).eraseDups
 
 /-- The identifications of the metavariables of `l = r` that fit it, when every one of them
-denotes a fresh name and no side mentions a concrete one; `none` otherwise. -/
+denotes a fresh name and no side mentions one; `none` otherwise. -/
 def fittingAssignments (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (fresh : List TermMetaId)
     (l r : Sig.GTermPattern) : Option (List (List (TermMetaId × TermMetaId))) :=

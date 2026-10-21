@@ -106,7 +106,7 @@ def kuGrounds (registry : GRuleRegistry Sig) (kd : List Sig.GTermPattern) :
   | 0, _ => false
   | fuel + 1, t =>
       match t with
-      | .concrete _ => true
+      | .fresh _ | .const _ => true
       | .metaVar _ => false
       | .func f args =>
           coerceable kd t ||

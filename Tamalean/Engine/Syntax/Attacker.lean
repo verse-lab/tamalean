@@ -312,7 +312,8 @@ to right, and none below an occurrence. -/
 def positions {TSig : GTermSignature} (sub : GTermPattern TSig) :
     GTermPattern TSig → List (List Nat)
   | .metaVar m => if sub = .metaVar m then [[]] else []
-  | .concrete t => if sub = .concrete t then [[]] else []
+  | .fresh n => if sub = .fresh n then [[]] else []
+  | .const c => if sub = .const c then [[]] else []
   | .func f args => if sub = .func f args then [[]] else positionsList sub 0 args
 
 /-- `positions` in the arguments `args`, the first of which is argument `i`. -/
@@ -443,7 +444,13 @@ theorem occursIn_of_mem_positions {sub : GTermPattern TSig} :
       split at h
       · rename_i heq; rw [heq]; simp [GTermPattern.occursIn]
       · simp at h
-  | concrete c =>
+  | fresh n =>
+      intro p h
+      rw [positions] at h
+      split at h
+      · rename_i heq; rw [heq]; simp [GTermPattern.occursIn]
+      · simp at h
+  | const c =>
       intro p h
       rw [positions] at h
       split at h

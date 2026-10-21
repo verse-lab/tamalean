@@ -123,9 +123,7 @@ mutual
 /-- The class of a pattern, from its metavariables' classes. -/
 def sv (env : TermMetaId → SF) : Sig.GTermPattern → SF
   | .metaVar m => env m
-  | .concrete (.const _) => .free
-  | .concrete (.fresh _) => .free
-  | .concrete (.func _ _) => .top
+  | .fresh _ | .const _ => .free
   | .func f ps =>
       if f = V.sym then .top
       else if V.argw f || V.thy f then allFree (svL env ps) else .top
@@ -139,7 +137,7 @@ mutual
 its argument-wise heads. -/
 def sdec (a : SF) : Sig.GTermPattern → List (TermMetaId × SF)
   | .metaVar m => [(m, a)]
-  | .concrete _ => []
+  | .fresh _ | .const _ => []
   | .func f ps => if a = .free && V.argw f then sdecL ps else []
 def sdecL : List Sig.GTermPattern → List (TermMetaId × SF)
   | [] => []
@@ -170,7 +168,7 @@ mutual
 /-- `x` is reached in the pattern through argument-wise heads only. -/
 def reach (x : TermMetaId) : Sig.GTermPattern → Bool
   | .metaVar y => decide (y = x)
-  | .concrete _ => false
+  | .fresh _ | .const _ => false
   | .func f ps => V.argw f && reachL x ps
 def reachL (x : TermMetaId) : List Sig.GTermPattern → Bool
   | [] => false
@@ -187,13 +185,10 @@ def safe (P : PosTable Sig SF) (R : GLawfulProtocolRule Sig) (x : TermMetaId) : 
 
 mutual
 /-- Every place where `sym(…)` can sit in the normal form of the pattern is under a safe
-metavariable: `sym` itself does not occur, heads are argument-wise or of the builtin, and
-concrete subterms are atoms. -/
+metavariable: `sym` itself does not occur, and heads are argument-wise or of the builtin. -/
 def inner (sf : TermMetaId → Bool) : Sig.GTermPattern → Bool
   | .metaVar x => sf x
-  | .concrete (.const _) => true
-  | .concrete (.fresh _) => true
-  | .concrete (.func _ _) => false
+  | .fresh _ | .const _ => true
   | .func f ps => !decide (f = V.sym) && (V.argw f || V.thy f) && innerL sf ps
 def innerL (sf : TermMetaId → Bool) : List Sig.GTermPattern → Bool
   | [] => true

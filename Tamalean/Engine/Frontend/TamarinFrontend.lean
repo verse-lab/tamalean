@@ -565,11 +565,11 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       return s!".metaVar ⟨{k}⟩"
   | ``constT =>
       let s := stx[0].isStrLit?.getD ""
-      return s!".concrete (.const {s.quote})"
+      return s!".const {s.quote}"
   | `tamarinQuotedNameT =>
       let raw := stx[0].getAtomVal
       let s := raw.toSlice.drop 1 |>.dropEnd 1 |>.toString
-      return s!".concrete (.const {s.quote})"
+      return s!".const {s.quote}"
   | ``appT =>
       let f := stx[0].getId.toString
       let args := stx[2].getSepArgs
@@ -1371,11 +1371,9 @@ their cases records runs), and an instance of `StepRecordingSources`, proved by
 `derivedDefaultSourcesStructural_recordsSteps` (each case records the attacker steps of its
 derivation in the context), an instance of `DestructorFreeSources`, proved by
 `derivedDefaultSourcesStructural_destructorFree` (a case for a fact and a context without
-destructors applies none), an instance of `PrimeFreeSources`, proved by
+destructors applies none), and an instance of `PrimeFreeSources`, proved by
 `derivedDefaultSourcesStructural_primeFree` (a case for a fact and a context whose names have no
-prime has none), and an instance of `NamesOnlySources`, proved by
-`derivedDefaultSourcesStructural_namesOnly` (a case for a fact and a context that write names
-only as concrete terms writes names only).  Otherwise it registers which
+prime has none).  Otherwise it registers which
 checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
 does a `local instance` in a file that wants other sources.  The sources are proof aids: the
@@ -1416,9 +1414,6 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
     emitCmd (s!"instance : Tamalean.Core.PrimeFreeSources ({build} {checked}) :=\n" ++
       s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree {args} " ++
         s!"rfl {checked}")
-    emitCmd (s!"instance : Tamalean.Core.NamesOnlySources ({build} {checked}) :=\n" ++
-      s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_namesOnly {args} " ++
-        s!"rfl {checked}")
   else
     let failed : List String ← do
       try
@@ -1432,22 +1427,11 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
 /-! ## The default sources of a model over multiset union -/
 
 mutual
-/-- A ground term as the Lean source the frontend writes for it. -/
-partial def termSrc {TSig : GTermSignature} : GTerm TSig → String
-  | .fresh n => s!".fresh {n}"
-  | .const c => s!".const {c.quote}"
-  | .func f ts => s!".func .{ctorId (TSig.funName f)} [{", ".intercalate (termsSrc ts)}]"
-
-partial def termsSrc {TSig : GTermSignature} : List (GTerm TSig) → List String
-  | [] => []
-  | t :: ts => termSrc t :: termsSrc ts
-end
-
-mutual
 /-- A term pattern as the Lean source the frontend writes for it (`genTerm`'s spelling). -/
 partial def patternSrc {TSig : GTermSignature} : GTermPattern TSig → String
   | .metaVar m => s!".metaVar ⟨{m.val}⟩"
-  | .concrete t => s!".concrete ({termSrc t})"
+  | .fresh n => s!".fresh {n}"
+  | .const c => s!".const {c.quote}"
   | .func f ps => s!".func .{ctorId (TSig.funName f)} [{", ".intercalate (patternsSrc ps)}]"
 
 partial def patternsSrc {TSig : GTermSignature} : List (GTermPattern TSig) → List String

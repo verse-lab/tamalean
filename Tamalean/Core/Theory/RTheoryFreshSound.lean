@@ -131,8 +131,8 @@ theorem GTerm.notFreshB_sound {TSig : GTermSignature} {t : GTerm TSig}
 theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern TSig}
     (h : p.neverFresh = true) (tv : TermValuation TSig) : ¬ (p.eval tv).IsFresh := by
   cases p with
-  | metaVar i => simp [GTermPattern.neverFresh] at h
-  | concrete t => exact GTerm.notFreshB_sound h
+  | metaVar i | fresh _ => simp [GTermPattern.neverFresh] at h
+  | const c => simp [GTerm.IsFresh]
   | func f args => simp [GTermPattern.eval, GTerm.IsFresh]
 
 namespace Normalization

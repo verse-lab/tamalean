@@ -69,8 +69,8 @@ mutual
 /-- Read a normalized encoding back as a pattern: a fresh atom at or above `off` is the
 metavariable it encodes (`GTermPattern.encodeMetas`). -/
 def decodeMetas (off : Nat) : Sig.GTerm → Sig.GTermPattern
-  | .fresh k => if off ≤ k then .metaVar ⟨k - off⟩ else .concrete (.fresh k)
-  | .const c => .concrete (.const c)
+  | .fresh k => if off ≤ k then .metaVar ⟨k - off⟩ else .fresh k
+  | .const c => .const c
   | .func f args => .func f (decodeMetasList off args)
 
 def decodeMetasList (off : Nat) : List Sig.GTerm → List Sig.GTermPattern
@@ -205,7 +205,8 @@ def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
         | some t => if eq t s then [σ] else []
         | none => [(v, s) :: σ]
       else if decide (s = .metaVar v) then [σ] else []
-  | _ + 1, .concrete c, s, σ => if decide (s = .concrete c) then [σ] else []
+  | _ + 1, .fresh n, s, σ => if decide (s = .fresh n) then [σ] else []
+  | _ + 1, .const c, s, σ => if decide (s = .const c) then [σ] else []
   | fuel + 1, .func f ps, .func g ss, σ =>
       if f ≠ g then []
       else if acs.contains f then

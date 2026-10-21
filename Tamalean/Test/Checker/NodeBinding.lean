@@ -120,7 +120,7 @@ example : isApplication (hashP (mv 5)) = true ∧ isApplication (mv 5) = false �
     isApplication (constP "A") = false := by decide +kernel
 
 /-- Facing a metavariable, or a name: bound. -/
-example : ∀ T ∈ [free, nowhere, psk], ∀ q ∈ [mv 5, constP "A", .concrete (.fresh 3)],
+example : ∀ T ∈ [free, nowhere, psk], ∀ q ∈ [mv 5, constP "A", .fresh 3],
     unifyTerm T [⟨0⟩] (mv 0) q nothing = some ([(⟨0⟩, q)], []) := by decide +kernel
 
 /-- Facing an application: not bound, and the equation is kept. -/
@@ -186,7 +186,7 @@ open Tamalean.Examples.DH
 private abbrev G := DH.protocolSig
 private def gv (n : Nat) : G.GTermPattern := .metaVar ⟨n⟩
 private def expP (b e : G.GTermPattern) : G.GTermPattern := .func .exp [b, e]
-private def g : G.GTermPattern := .concrete (.const "g")
+private def g : G.GTermPattern := .const "g"
 
 /-- **Modulo Diffie-Hellman, `exp(?0, ?1) = exp('g', ?5)` does not give `?0 = 'g'`**: with
 `?0 = exp('g', ?6)` and `?1 = ?5 * inv(?6)` the two are one term.  The equation is kept whole,

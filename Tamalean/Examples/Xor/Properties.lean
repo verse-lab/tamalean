@@ -47,7 +47,7 @@ private def hT (a : Term) : Term := .func .h [a]
 private def pairT (a b : Term) : Term := .func .pair [a, b]
 private def vals (ts : List Term) : protocolSig.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
-private def dfltF : GFactPattern protocolSig := .Out (.concrete (.const "undef"))
+private def dfltF : GFactPattern protocolSig := .Out (.const "undef")
 
 /-- What the attacker sends the reader as `r1`: `~r0 ⊕ "c" ⊕ ~r1`. -/
 private def attR1 : Term := xorT r0T (xorT cT r1T)

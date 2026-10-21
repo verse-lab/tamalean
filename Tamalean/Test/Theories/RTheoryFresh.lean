@@ -58,7 +58,7 @@ private def sigT : GTermSignature where
 
 /-- A unit law `f(x, c) = x` is rejected: its right-hand side is a bare metavariable. -/
 example : Equations.noFreshCollapse
-    ([(GTermPattern.func (TSig := sigT) SanityFun.f [.metaVar ⟨0⟩, .concrete (.const "c")],
+    ([(GTermPattern.func (TSig := sigT) SanityFun.f [.metaVar ⟨0⟩, .const "c"],
       GTermPattern.metaVar ⟨0⟩)] : Equations sigT) = false := rfl
 
 /-- A shape-preserving rule `f(x) = g(x)` is accepted. -/

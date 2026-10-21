@@ -60,8 +60,12 @@ theorem argwisePath?_metaVar_isSome (x y : TermMetaId) :
   rw [argwisePath?]
   split <;> simp_all
 
-theorem argwisePath?_concrete (x : TermMetaId) (t : GTerm TSig) :
-    argwisePath? arg x (.concrete t : GTermPattern TSig) = none := by
+theorem argwisePath?_fresh (x : TermMetaId) (n : Nat) :
+    argwisePath? arg x (.fresh n : GTermPattern TSig) = none := by
+  rw [argwisePath?]
+
+theorem argwisePath?_const (x : TermMetaId) (c : String) :
+    argwisePath? arg x (.const c : GTermPattern TSig) = none := by
   rw [argwisePath?]
 
 /-- A pattern without `x` has no path to it. -/
@@ -74,7 +78,8 @@ theorem argwisePath?_isSome_of_not_mem {x : TermMetaId} :
       rw [argwisePath?_metaVar_isSome]
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at h
       simp [Ne.symm h]
-  | concrete t => intro _; rw [argwisePath?_concrete]; rfl
+  | fresh _ => intro _; rw [argwisePath?_fresh]; rfl
+  | const _ => intro _; rw [argwisePath?_const]; rfl
   | func f args ih =>
       intro h
       rw [argwisePath?_func_isSome]
@@ -98,7 +103,7 @@ theorem argwisePath?_subst_isSome {σ : TermMetaId → GTermPattern TSig} {x : T
         rw [hx, argwisePath?_metaVar_isSome]
       · rw [argwisePath?_isSome_of_not_mem arg _ (h y (by simp) hy)]
         simp [hy]
-  | concrete t => intro _; rfl
+  | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro h
       rw [GTermPattern.subst_func, argwisePath?_func_isSome, argwisePath?_func_isSome,
@@ -121,7 +126,7 @@ theorem argwisePath?_replaceP_isSome {p q : GTermPattern TSig} {x : TermMetaId}
       split
       · rename_i h; rw [h, hpq]
       · rfl
-  | concrete t =>
+  | fresh _ | const _ =>
       simp only [GTermPattern.replaceP]
       split
       · rename_i h; rw [h, hpq]
@@ -224,15 +229,24 @@ theorem argwisePath?_isSome_encode {off : Nat} (x : TermMetaId) :
       rw [argwisePath?_metaVar_isSome]
       simp only [GTermPattern.encodeMetas, argwiseHas, GTerm.fresh.injEq, Nat.add_left_cancel_iff]
       exact decide_eq_decide.mpr ⟨fun h => h ▸ rfl, fun h => by cases x; cases y; simp_all⟩
-  | concrete t =>
+  | fresh n =>
       intro h
-      rw [argwisePath?_concrete]
+      rw [argwisePath?_fresh]
       simp only [GTermPattern.encodeMetas, Option.isSome_none]
-      cases hc : argwiseHas arg (.fresh (off + x.val)) t
+      cases hc : argwiseHas arg (.fresh (off + x.val)) (.fresh n : GTerm TSig)
       · rfl
-      · have := lt_freshCeil_of_argwiseHas arg t hc
+      · have := lt_freshCeil_of_argwiseHas arg (.fresh n) hc
         simp only [GTermPattern.freshCeil] at h
+        simp only [GTerm.freshCeil] at this
         omega
+  | const c =>
+      intro _
+      rw [argwisePath?_const]
+      simp only [GTermPattern.encodeMetas, Option.isSome_none]
+      cases hc : argwiseHas arg (.fresh (off + x.val)) (.const c : GTerm TSig)
+      · rfl
+      · have := lt_freshCeil_of_argwiseHas arg (.const c) hc
+        simp [GTerm.freshCeil] at this
   | func f args ih =>
       intro h
       rw [argwisePath?_func_isSome, GTermPattern.encodeMetas_func]

@@ -13,7 +13,7 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
@@ -28,7 +28,7 @@ faces: the node's instance has the query's term, and no equation is recorded.  (
 has a sort, and the term is an application; with a sort it keeps its equation only where the
 closer for names needs it, below.) -/
 example (f : Sig.FunSym) :
-    let t : Sig.GTermPattern := .func f [.concrete (.const "m")]
+    let t : Sig.GTermPattern := .func f [.const "m"]
     let A : GActionPattern Sig := .K t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let theory : GTheory Sig :=
@@ -49,7 +49,7 @@ example (f : Sig.FunSym) :
 and the equation of the two is recorded, where the closers that compare a name with a term read
 it. -/
 example (f : Sig.FunSym) :
-    let t : Sig.GTermPattern := .func f [.concrete (.const "m")]
+    let t : Sig.GTermPattern := .func f [.const "m"]
     let x : Sig.GTermPattern := .metaVar ⟨0⟩
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
@@ -63,7 +63,7 @@ example (f : Sig.FunSym) :
 /-- **A parameter with a sort that faces a name is bound to it**, under a theory with neither
 carrier-wide law that is argument-wise nowhere too. -/
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let theory : GTheory Sig :=
@@ -98,7 +98,7 @@ premises are `factInState`, and fresh premises additionally retain their linear 
 attacker's step records no conclusion. -/
 
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
@@ -109,7 +109,7 @@ example :
   rfl
 
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let F : GFactPattern Sig := .In t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
@@ -121,7 +121,7 @@ example :
   rfl
 
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
@@ -132,7 +132,7 @@ example :
   rfl
 
 example :
-    let t : Sig.GTermPattern := .concrete (.const "m")
+    let t : Sig.GTermPattern := .const "m"
     let F : GFactPattern Sig := .KU t
     let ctx : Ctx Sig := [.factInState F ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
@@ -159,7 +159,7 @@ example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
 example (t : Sig.GTerm) :
     let x : TermMetaId := ⟨0⟩
     let bound : TimeMetaId := ⟨0⟩
-    let observed : GActionPattern Sig := .K (.concrete t)
+    let observed : GActionPattern Sig := .K (t.toPattern)
     let negative : GActionPattern Sig := .K (.metaVar x)
     checkCloser
       [.observed observed ⟨1⟩,

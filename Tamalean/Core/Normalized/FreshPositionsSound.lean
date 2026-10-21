@@ -60,7 +60,7 @@ theorem freshVar_eval (step : GStep Sig) {S : PosSet Sig} {x : TermMetaId}
             subst hFx
             rw [evalT_Fr] at hmem
             simpa [GTermPattern.eval] using hfr _ hmem
-        | concrete _ => simp [premiseFresh] at hFx
+        | fresh _ | const _ => simp [premiseFresh] at hFx
         | func _ _ => simp [premiseFresh] at hFx
     | ProtoFact s args =>
         simp only [premiseFresh, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hFx
@@ -96,7 +96,7 @@ theorem step_freshAt {rules : List (GLawfulProtocolRule Sig)} {S : PosSet Sig}
       cases q with
       | metaVar x =>
           simpa [GTermPattern.eval] using freshVar_eval step hside hprem hfr hqc
-      | concrete _ => simp [freshArg] at hqc
+      | fresh _ | const _ => simp [freshArg] at hqc
       | func _ _ => simp [freshArg] at hqc
   | In _ | Out _ | Fr _ | KD _ | KU _ =>
       simp [GFactPattern.evalT, GTheory.normFact_eq, GFactPattern.eval, GFact.mapTerms, FreshAt]

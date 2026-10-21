@@ -42,8 +42,6 @@ From the table, three Booleans, each sound under every valuation that gives the 
   position of its start, or at an exponentiation of the base of one
   (`DHGroup.chainEnd_of_deconPath`).
 
-A concrete term is walked as a pattern is, not normalized.
-
 The proofs are in `Core/Proof/Constraints/HeadsSound.lean`.
 -/
 
@@ -79,7 +77,7 @@ argument: `f` itself where the carrier is argument-wise, else what the table say
 def rootHead (f g : Sig.FunSym) : Bool :=
   if T.argwise f then decide (f = g) else H.made f g
 
-/-! ## Concrete terms -/
+/-! ## Ground terms -/
 
 mutual
 
@@ -113,7 +111,7 @@ mutual
 position, given that the metavariables in `atoms` denote atoms. -/
 def mayOpen (atoms : List TermMetaId) (g : Sig.FunSym) : Sig.GTermPattern → Bool
   | .metaVar m => !atoms.contains m
-  | .concrete t => mayOpenT T H g t
+  | .fresh _ | .const _ => false
   | .func f args => rootHead T H f g || mayOpenArgs atoms g f args.length 0 args
 
 /-- `mayOpen` at an open argument of an application of `f` to `n` arguments, the first of the
@@ -129,7 +127,7 @@ end
 metavariables in `atoms` denote atoms.  Decided by heads and positions. -/
 def mayHead (atoms : List TermMetaId) (g : Sig.FunSym) : Sig.GTermPattern → Bool
   | .metaVar m => !atoms.contains m
-  | .concrete t => mayHeadT T H g t
+  | .fresh _ | .const _ => false
   | .func f args =>
       if T.argwise f then decide (f = g)
       else H.made f g || mayOpenArgs T H atoms g f args.length 0 args

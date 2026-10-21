@@ -236,30 +236,20 @@ theorem knownHead_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
             rw [GTermPattern.eval_func, registry.theory.argwise_sound g hg]
             exact ⟨_, rfl⟩
           · simp [hg] at h
-      | concrete t =>
-          cases t with
-          | func g args =>
-              by_cases hg : registry.theory.argwise g = true
-              · simp only [hg, ↓reduceIte, Option.some.injEq] at h
-                subst h
-                show ∃ bs, registry.theory.normTerm (.func g args) = _
-                rw [registry.theory.argwise_sound g hg]
-                exact ⟨_, rfl⟩
-              · simp [hg] at h
-          | fresh n =>
-              simp only [Option.some.injEq] at h
-              subst h
-              intro g bs
-              show registry.theory.normTerm (.fresh n) ≠ _
-              rw [registry.theory.atomsFixed.1 n]
-              exact fun h => by cases h
-          | const c =>
-              simp only [Option.some.injEq] at h
-              subst h
-              intro g bs
-              show registry.theory.normTerm (.const c) ≠ _
-              rw [registry.theory.atomsFixed.2 c]
-              exact fun h => by cases h
+      | fresh n =>
+          simp only [Option.some.injEq] at h
+          subst h
+          intro g bs
+          show registry.theory.normTerm (.fresh n) ≠ _
+          rw [registry.theory.atomsFixed.1 n]
+          exact fun h => by cases h
+      | const c =>
+          simp only [Option.some.injEq] at h
+          subst h
+          intro g bs
+          show registry.theory.normTerm (.const c) ≠ _
+          rw [registry.theory.atomsFixed.2 c]
+          exact fun h => by cases h
       | metaVar m => cases h
 
 /-- **What `headedOtherThan` accepts is so**: the normal form of the pattern is no application
@@ -349,7 +339,8 @@ theorem evalNormal_sound (T : GTheory Sig) {nv : Sig.TermValuation}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; exact hnv m
-  | concrete t => intro h; simpa [evalNormal] using h
+  | fresh n => intro _; exact T.atomsFixed.1 n
+  | const c => intro _; exact T.atomsFixed.2 c
   | func f args ih =>
       intro h
       rw [evalNormal_func, Bool.and_eq_true, List.all_eq_true] at h
@@ -373,7 +364,7 @@ theorem GTermPattern.isSubterm_eval_of_mem_metas (v : Sig.TermValuation) :
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
       subst hm
       exact .refl _
-  | concrete t => intro m hm; simp at hm
+  | fresh _ | const _ => intro m hm; simp at hm
   | func f args ih =>
       intro m hm
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
@@ -455,14 +446,7 @@ theorem variantArgHead_sound (T : GTheory Sig) {c : Variant Sig.toGTermSignature
     {g : Sig.FunSym} :
     ∀ {p : Sig.GTermPattern}, variantArgHead T c p = some g →
       ∃ bs, T.normTerm (p.eval σ) = .func g bs
-  | .metaVar _, h => by simp [variantArgHead] at h
-  | .concrete t, h => by
-      simp only [variantArgHead] at h
-      rw [GTermPattern.eval_concrete]
-      revert h
-      cases T.normTerm t with
-      | func f bs => intro h; simp only [headOf, Option.some.injEq] at h; exact ⟨bs, by rw [h]⟩
-      | _ => intro h; simp [headOf] at h
+  | .metaVar _, h | .fresh _, h | .const _, h => by simp [variantArgHead] at h
   | .func f as, h => by
       simp only [variantArgHead] at h
       split_ifs at h with h1 h2

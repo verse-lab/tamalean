@@ -60,7 +60,7 @@ sorts leave one case. -/
 #guard (kuSplit? registry {} keyCtx { variantSplit := [(expP (mv 0) (mv 1), expP (mv 0) (mv 1))] }
   (expP (mv 0) (mv 1))).isNone
 
-#guard (kuSplit? registry {} keyCtx {} (expP (.concrete (.const "g")) (mv 1))).isNone
+#guard (kuSplit? registry {} keyCtx {} (expP (.const "g") (mv 1))).isNone
 
 /-! Where a source table has an entry for `exp` in normal form (`Search.tableGoals`), whose use
 asks the using context for the condition, `'g'^?1` is split all the same: its one case adds
@@ -72,8 +72,8 @@ private def normalExpEntry : SourceEntry protocolSig :=
     leaves := [] }
 
 #guard match kuSplit? registry { table := [normalExpEntry] } keyCtx {}
-    (expP (.concrete (.const "g")) (mv 1)) with
-  | some (.variants l r) => l == expP (.concrete (.const "g")) (mv 1) && r == l
+    (expP (.const "g") (mv 1)) with
+  | some (.variants l r) => l == expP (.const "g") (mv 1) && r == l
   | _ => false
 
 -- The key is not secret: the attacker sends `'g'` for the share, and the key is `'g'^~x`, which

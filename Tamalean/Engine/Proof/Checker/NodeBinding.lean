@@ -68,7 +68,7 @@ abbrev Unified (Sig : GProtocolSignature) :=
 /-- The pattern is an application of a function symbol. -/
 def isApplication : Sig.GTermPattern → Bool
   | .func _ _ => true
-  | .metaVar _ | .concrete _ => false
+  | .metaVar _ | .fresh _ | .const _ => false
 
 /-- **The parameters of a rule that have a sort**: those a side condition of the rule mentions
 (`~x` is fresh, `$A` is public). -/
@@ -95,8 +95,8 @@ def unifyTerm (T : GTheory Sig) (sorted : List TermMetaId) :
           if old = q then some u
           else if T.clashTerm old q then none
           else some (u.1, (.metaVar x, q) :: u.2)
-  | .concrete s, .concrete t, u =>
-      if s = t then some u else some (u.1, (.concrete s, .concrete t) :: u.2)
+  | .fresh n, .fresh m, u => if n = m then some u else some (u.1, (.fresh n, .fresh m) :: u.2)
+  | .const c, .const d, u => if c = d then some u else some (u.1, (.const c, .const d) :: u.2)
   | .func f xs, .func g ys, u =>
       if f = g ∧ T.splitsAt f = true then unifyTermList T sorted xs ys u
       else some (u.1, (.func f xs, .func g ys) :: u.2)

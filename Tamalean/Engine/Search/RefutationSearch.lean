@@ -230,9 +230,7 @@ def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
       | _ => false
     let atom : Sig.GTermPattern → Bool := fun p => match p with
       | .metaVar m => sorted.contains m
-      | .concrete t => match T.normTerm t with
-          | .fresh _ | .const _ => true
-          | _ => false
+      | .fresh _ | .const _ => true
       | p => app p
     let differ := fun (a b : Int) => (a - b) % G.modulus != 0
     let kinds := fun (ps : List Sig.GTermPattern) => none :: (ps.flatMap (patAtoms G)).filterMap
@@ -1209,12 +1207,9 @@ no destructor (`Search.Reached`), so that a context without destructors keeps no
 (`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`); and only
 those whose data have no public name with a prime (`Reduction.dataUnprimed`), so that a context
 whose names have none keeps none (`Search.Reached.namesUnprimed`), which the search's moves meet
-where the context's names have none (`Search.SearchNamesUnprimed`); and only those whose data
-write names only as concrete terms (`Reduction.dataNamesOnly`), so that a context that writes
-names only keeps writing names only (`Search.Reached.namesOnly`), which the search's moves meet
-where the context writes names only (`Search.SearchNamesOnly`).  A reduction whose data apply a
-destructor, have such a name or write a compound term as one concrete term is checked, and
-sound, all the same: only outside those statements. -/
+where the context's names have none (`Search.SearchNamesUnprimed`).  A reduction whose data apply
+a destructor or have such a name is checked, and sound, all the same: only outside those
+statements. -/
 
 /-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
 target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
@@ -1241,7 +1236,7 @@ end
 (`GTermPattern.allConcrete`): the bindings of an instance, and the target of a rewriting whose
 source passes it, the data `Reduction.dataConstructorOnly` reads.  Every other reduction reads the
 patterns it adds off the context, the registry's rules, its sources and source table, and new
-names, and passes.  `Reduction.dataUnprimed` and `Reduction.dataNamesOnly` are its instances. -/
+names, and passes.  `Reduction.dataUnprimed` is its instance. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataAllConcrete (test : Sig.GTerm → Bool) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.allConcrete test
@@ -1267,27 +1262,6 @@ def _root_.Tamalean.Core.Refutation.Plan.dataUnprimed : Plan Sig → Bool
 def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → Bool
   | [] => true
   | p :: ps => p.dataUnprimed && Plan.dataUnprimedList ps
-end
-
-/-- **The data the reduction supplies write names only as concrete terms**
-(`GTermPattern.namesOnly`): `Reduction.dataAllConcrete` for `GTerm.isName`.  The checker compares
-a concrete term as a whole, so that a binding `.concrete (h('a'))` would give the context an
-equation it neither splits nor closes. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataNamesOnly : Reduction Sig → Bool
-  | .instantiate _ σ _ => σ.all fun b => b.2.namesOnly
-  | .normalize p q => !p.namesOnly || q.namesOnly
-  | _ => true
-
-mutual
-/-- **The data of every reduction of the plan write names only as concrete terms**
-(`Reduction.dataNamesOnly`). -/
-def _root_.Tamalean.Core.Refutation.Plan.dataNamesOnly : Plan Sig → Bool
-  | .close _ => true
-  | .reduce r ps => r.dataNamesOnly && Plan.dataNamesOnlyList ps
-/-- `Plan.dataNamesOnly` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataNamesOnlyList : List (Plan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataNamesOnly && Plan.dataNamesOnlyList ps
 end
 
 /-! ## Move families
@@ -1635,8 +1609,7 @@ whose sides wait on binders that later guards bind is read by a later pass.  Whe
 no guard, the guards left wait on each other, and there is no match.  Every pass but the last
 reads a guard, so `es.length + 1` passes suffice.  For a universal that `guardedOf` reads as
 guarded, at values of its binders at which its guards hold, the passes bind every binder to its
-value, where the leaf writes names only as concrete terms
-(`SolvedForm.mem_matchEqGuards_of_guardedOf`). -/
+value (`SolvedForm.mem_matchEqGuards_of_guardedOf`). -/
 def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool)
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (xs : List TermMetaId) (is : List TimeMetaId) (capped : Bool := true)
@@ -1847,7 +1820,7 @@ def unconstrainedMeta (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 def publicName (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (p : Sig.GTermPattern) :
     Bool :=
   match resolveN defs n p with
-  | .concrete (.const _) => true
+  | .const _ => true
   | _ => false
 
 /-- The origin moves, in three classes.  An origin on `KU` of a message variable that nothing
@@ -1869,7 +1842,7 @@ def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (R
   let unconstrained := unconstrainedMeta defs n fresh
   let freshValue := fun (p : Sig.GTermPattern) => match resolveN defs n p with
     | .metaVar m => fresh.contains m
-    | .concrete (.fresh _) => true
+    | .fresh _ => true
     | _ => false
   let kept := moves.filter fun r => match kuOriginOf r with
     | some p => !unconstrained p && !publicName defs n p
@@ -2513,7 +2486,7 @@ def rawAttackerMove? (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
         || splitsKU registry D rc t || concluded false t then none
       else
         match res t with
-        | .concrete (.const _) => none
+        | .const _ => none
         | _ => some (premiseMove refs ctx F slot)
   | _ => none
 
@@ -3400,7 +3373,7 @@ mutual
 /-- Some metavariable of the pattern satisfies `p`. -/
 def patAnyMeta (p : TermMetaId → Bool) : Sig.GTermPattern → Bool
   | .metaVar m => p m
-  | .concrete _ => false
+  | .fresh _ | .const _ => false
   | .func _ args => patAnyMetaList p args
 /-- `patAnyMeta`, on one of the patterns. -/
 def patAnyMetaList (p : TermMetaId → Bool) : List Sig.GTermPattern → Bool
@@ -3431,9 +3404,9 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
   | .node _ n => patAnyMetaList p n.inst
   | .ruleAt _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
 
-/-- The pattern is an application of a function symbol, as a pattern or as a ground term. -/
+/-- The pattern is an application of a function symbol. -/
 def appliesSymbol : Sig.GTermPattern → Bool
-  | .func _ _ | .concrete (.func _ _) => true
+  | .func _ _ => true
   | _ => false
 
 /-- **The definitions of `ctx` the search substitutes** (`ctxDefs`, newest first): all but that
@@ -3556,8 +3529,7 @@ by the pattern itself where it is not normal (`openNormal`) and the carrier does
 argument-wise at its head; those of its arguments alone at an argument-wise head; none where it
 is normal. -/
 def redexes (T : GTheory Sig) : Sig.GTermPattern → List Sig.GTermPattern
-  | .metaVar _ => []
-  | .concrete t => if decide (T.normTerm t = t) then [] else [.concrete t]
+  | .metaVar _ | .fresh _ | .const _ => []
   | .func f args =>
       if openNormal T (.func f args) then []
       else if T.argwise f then redexesList T args

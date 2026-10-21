@@ -37,8 +37,8 @@ What the layer needs from the rules is `GroundRules.DisjointFrom G B`, all of it
 * the heads are `B`-opaque (`B` never rewrites at them);
 * argument patterns and right-hand sides are built from `B`-opaque symbols without a ground
   rule, and atoms (constructor patterns);
-* `B`'s equations never mention a ground-rule head and contain no concrete application
-  (`patAvoids`), so `B`'s own equalities are computed identically by the combination
+* `B`'s equations never mention a ground-rule head (`patAvoids`), so `B`'s own equalities
+  are computed identically by the combination
   (`norm_g_eq_norm_b`).
 
 The proof's spine is the destructor layer's, with one change of invariant: a term is canonical
@@ -103,13 +103,9 @@ end GroundRules
 
 mutual
 
-/-- No application in the pattern is headed by one of `heads`, and concrete subterms are
-atoms. -/
+/-- No application in the pattern is headed by one of `heads`. -/
 def patAvoids (heads : TSig.FunSym → Bool) : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete (.const _) => true
-  | .concrete (.fresh _) => true
-  | .concrete (.func _ _) => false
+  | .metaVar _ | .fresh _ | .const _ => true
   | .func f ps => !heads f && patAvoidsList heads ps
 
 def patAvoidsList (heads : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool

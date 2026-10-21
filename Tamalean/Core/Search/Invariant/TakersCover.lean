@@ -888,7 +888,7 @@ theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence r
     (hseed : TakersCoverIn ctx₀) (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ _ hcs hc ih =>
+  | step _ _ _ _ hcs hc ih =>
       exact checkReductionFromR_takersCover registry hv refs hrec D ih hcs _ hc
 
 /-- **Every node of a context the checker reaches that takes a fresh name covers its rule's

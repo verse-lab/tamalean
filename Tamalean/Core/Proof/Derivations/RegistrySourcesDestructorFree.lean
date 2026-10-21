@@ -84,14 +84,15 @@ theorem alignBind_noDestructor :
       split
       · exact hσ
       · exact List.forall_mem_cons.mpr ⟨ht, hσ⟩
-  | .concrete _, _, σ, _, hσ => by simp only [alignBind]; exact hσ
+  | .fresh _, _, σ, _, hσ | .const _, _, σ, _, hσ => by simp only [alignBind]; exact hσ
   | .func f ps, .func g ts, σ, ht, hσ => by
       simp only [alignBind]
       split
       · exact alignBindList_noDestructor ps ts σ (argsOf_constructorOnly ht).2 hσ
       · exact hσ
   | .func _ _, .metaVar _, σ, _, hσ => by simp only [alignBind]; exact hσ
-  | .func _ _, .concrete _, σ, _, hσ => by simp only [alignBind]; exact hσ
+  | .func _ _, .fresh _, σ, _, hσ | .func _ _, .const _, σ, _, hσ => by
+      simp only [alignBind]; exact hσ
 
 /-- `alignBind_noDestructor`, argument by argument. -/
 theorem alignBindList_noDestructor :
@@ -126,7 +127,7 @@ theorem collectSub_noDestructor (moves : List (KeyedMove Sig)) :
       ∀ q ∈ collectSub moves op, q.1.constructorOnly = true ∧ ∀ k ∈ q.2, k.constructorOnly = true
   | .metaVar _, _, q, hq => by
       simp only [collectSub, List.mem_singleton] at hq; subst hq; exact ⟨rfl, nofun⟩
-  | .concrete _, hop, q, hq => by
+  | .fresh _, hop, q, hq | .const _, hop, q, hq => by
       simp only [collectSub, List.mem_singleton] at hq; subst hq; exact ⟨hop, nofun⟩
   | .func g args, hop, q, hq => by
       simp only [collectSub, List.mem_cons] at hq
@@ -164,7 +165,7 @@ theorem collectPos_noDestructor (moves : List (KeyedMove Sig)) :
       ∀ q ∈ collectPos moves op, ∀ k ∈ q.2, k.constructorOnly = true
   | .metaVar _, _, q, hq => by
       simp only [collectPos, List.mem_singleton] at hq; subst hq; exact nofun
-  | .concrete _, _, q, hq => by simp [collectPos] at hq
+  | .fresh _, _, q, hq | .const _, _, q, hq => by simp [collectPos] at hq
   | .func g args, hop, q, hq => by
       simp only [collectPos] at hq
       exact collectArgs_noDestructor moves g args.length args (argsOf_constructorOnly hop).2
@@ -363,7 +364,7 @@ theorem compoundKUFlat_along_keepsNoDestructor (registry : GRuleRegistry Sig)
       cases h'
       exact compoundKUCases_noDestructor registry ⟨hreg, hsides⟩ axioms hF next c hc
   | metaVar _ => exact nomatch h
-  | concrete _ => exact nomatch h
+  | fresh _ | const _ => exact nomatch h
 
 end DerivedSources.Keyed
 

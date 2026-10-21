@@ -51,7 +51,7 @@ private abbrev T := registry.theory
 private abbrev H := heads theorySymbols
 
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
-private def g : P := .concrete (.const "g")
+private def g : P := .const "g"
 private def expP (b e : P) : P := .func .exp [b, e]
 private def multP (a b : P) : P := .func .mult [a, b]
 private def invP (a : P) : P := .func .inv [a]
@@ -93,13 +93,11 @@ example : mayHead T H [] .pair (pairP (mv 0) (mv 1)) = true ∧
     mayHead T H [] .h (pairP (mv 0) (mv 1)) = false ∧
     mayHead T H [] .exp (hP (expP (mv 0) (mv 1))) = false := by decide +kernel
 
-/-- **A concrete term is walked, not normalized**: `'g'^(~1*~2)` may be an exponentiation, and
+/-- **A closed pattern is walked, not normalized**: `'g'^(~1*~2)` may be an exponentiation, and
 is no product. -/
-example : mayHead T H [] .exp (.concrete (.func .exp [.const "g", .func .mult [.fresh 1, .fresh 2]]))
-      = true ∧
-    mayHead T H [] .mult
-      (.concrete (.func .exp [.const "g", .func .mult [.fresh 1, .fresh 2]])) = false ∧
-    mayHead T H [] .h (.concrete (.fresh 1)) = false := by decide +kernel
+example : mayHead T H [] .exp (expP g (multP (.fresh 1) (.fresh 2))) = true ∧
+    mayHead T H [] .mult (expP g (multP (.fresh 1) (.fresh 2))) = false ∧
+    mayHead T H [] .h (.fresh 1) = false := by decide +kernel
 
 /-- **The soundness of `mayHead`**, at the pattern `?0^?1` with `?0` a name: its normal form is
 no product. -/

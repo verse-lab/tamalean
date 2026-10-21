@@ -334,12 +334,15 @@ theorem freshIn_encodeMetas {off : Nat} {m : TermMetaId} :
       constructor
       · intro h; obtain ⟨mv⟩ := m; obtain ⟨iv⟩ := id; simp only [TermMetaId.mk.injEq] at h ⊢; omega
       · intro h; subst h; rfl
-  | concrete t =>
+  | fresh n =>
       intro h
-      simp only [GTermPattern.encodeMetas, GTermPattern.metas_concrete, List.not_mem_nil,
+      simp only [GTermPattern.encodeMetas, GTermPattern.metas_fresh, List.not_mem_nil,
         iff_false]
-      rw [GTerm.freshIn_of_freshBelow (Nat.le_add_right off m.val) t h]
+      rw [GTerm.freshIn_of_freshBelow (Nat.le_add_right off m.val) (.fresh n) h]
       simp
+  | const c =>
+      intro _
+      simp [GTermPattern.encodeMetas, GTerm.freshIn]
   | func f args ih =>
       intro h
       rw [GTermPattern.freshBelow_func, List.all_eq_true] at h
@@ -369,7 +372,7 @@ theorem encodeMetas_constructorOnly (off : Nat) :
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro _; rfl
-  | concrete t => intro h; exact h
+  | fresh _ | const _ => intro h; exact h
   | func f args ih =>
       intro h
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
@@ -404,7 +407,7 @@ theorem GTermPattern.replaceP_of_constructorOnly {p q : Sig.GTermPattern}
       split
       · rename_i h; subst h; simp at hp
       · rfl
-  | concrete t =>
+  | fresh _ | const _ =>
       intro hP
       simp only [GTermPattern.replaceP]
       split
@@ -1217,7 +1220,7 @@ theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEviden
   suffices GuardedIn ctx from guardedIn_iff.mp this
   induction h with
   | seed => exact guardedIn_iff.mpr hseed
-  | step hr hd _ _ hb hcs hc ih =>
+  | step hr hd _ hb hcs hc ih =>
       exact checkReductionFromR_guarded registry hT hv refs D ht (hnd _ hr) ih hd hb hcs _ hc
 
 end Tamalean.Core.Refutation.Search

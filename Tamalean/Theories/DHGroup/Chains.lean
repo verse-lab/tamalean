@@ -96,7 +96,7 @@ mutual
 positions of the DH table. -/
 def openSubB (ρ : Sig.GTermPattern) : Sig.GTermPattern → Bool
   | .metaVar _ => false
-  | .concrete _ => false
+  | .fresh _ | .const _ => false
   | .func f cs => argwise f && openSubArgsB ρ f cs.length 0 cs
 
 /-- `openSubB` at an open argument of an application of `f` to `n` arguments, the first of the
@@ -148,7 +148,7 @@ theorem openSubB_spec {T : GTheory Sig} {ρ : Sig.GTermPattern} (v : Sig.TermVal
   intro c
   induction c using GTermPattern.inductionOn with
   | metaVar _ => intro h; simp [openSubB] at h
-  | concrete _ => intro h; simp [openSubB] at h
+  | fresh _ | const _ => intro h; simp [openSubB] at h
   | func f cs ih =>
       intro h
       simp only [openSubB, Bool.and_eq_true] at h

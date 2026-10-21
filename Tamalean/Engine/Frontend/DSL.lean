@@ -212,7 +212,7 @@ partial def elabTamTermPat (vars : List (Name × Nat)) (stx : Syntax) :
     match vars.find? (·.1 == x.getId) with
     | some (_, k) => `(GTermPattern.metaVar ⟨$(Syntax.mkNumLit (toString k))⟩)
     | none => Macro.throwErrorAt stx s!"unknown variable '{x.getId}' (bind it in the All prefix)"
-  | `(tamTerm| $s:str) => `(GTermPattern.concrete (GTerm.const $s))
+  | `(tamTerm| $s:str) => `(GTermPattern.const $s)
   | `(tamTerm| ⟨$a:tamTerm, $b:tamTerm⟩) => do
     `(GTermPattern.func $(mkDotIdent `pair)
         [$(← elabTamTermPat vars a), $(← elabTamTermPat vars b)])

@@ -55,11 +55,11 @@ example : registry.names.drop 22 = ["Register", "Send", "Receive"] := rfl
 /-- `Send`'s `let` block is inlined: `c = aenc(senc(m, ~k), pk(ltkB))` with `m = <'msg', ~n>`. -/
 example : SendRule.conclusions =
     [.Out (.func .pair [
-      .func .aenc [.func .senc [.func .pair [.concrete (.const "msg"), .metaVar ⟨4⟩],
+      .func .aenc [.func .senc [.func .pair [.const "msg", .metaVar ⟨4⟩],
         .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]],
       .func .pair [
         .func .sign [.func .h [.func .aenc [.func .senc [.func .pair
-          [.concrete (.const "msg"), .metaVar ⟨4⟩], .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]]],
+          [.const "msg", .metaVar ⟨4⟩], .metaVar ⟨5⟩], .func .pk [.metaVar ⟨3⟩]]],
           .metaVar ⟨1⟩],
         .func .revealSign [.metaVar ⟨5⟩, .metaVar ⟨1⟩]]])] := rfl
 
@@ -106,7 +106,7 @@ example : Lemmas.equality =
     ModuloTheory.Holds registry.withDestructorConstructions
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Tag [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
-        (.and (.mEq (.metaVar ⟨1⟩) (.concrete (.const "one")))
+        (.and (.mEq (.metaVar ⟨1⟩) (.const "one"))
           (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨2⟩])))))))) := rfl
 
 /-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` its
@@ -159,7 +159,7 @@ tamarin_theory_file "spthy/braces_app.spthy"
 /-- `f{t1, t2, t3}u` is `f(<t1, t2, t3>, u)`, in a premise as anywhere. -/
 example : SpthyBraces.ReceiveRule.premises =
     [.In (.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩]),
-     .In (.func .sign [.func .pair [.concrete (.const "tag"), .func .pair [.metaVar ⟨0⟩,
+     .In (.func .sign [.func .pair [.const "tag", .func .pair [.metaVar ⟨0⟩,
        .metaVar ⟨2⟩]], .metaVar ⟨3⟩])] := rfl
 
 /-- The brace spelling and the application spelling read to the same rules … -/

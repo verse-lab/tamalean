@@ -45,7 +45,8 @@ def dmatch : GTermPattern TSig → GTerm TSig → DBind TSig → Option (DBind T
       match (DBind.lookup? σ) x with
       | some u => if u = t then some σ else none
       | none => some ((x, t) :: σ)
-  | .concrete c, t, σ => if c = t then some σ else none
+  | .fresh n, t, σ => if .fresh n = t then some σ else none
+  | .const c, t, σ => if .const c = t then some σ else none
   | .func f ps, t, σ =>
       match t with
       | .func g ts => if f = g then dmatchList ps ts σ else none

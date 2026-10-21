@@ -29,8 +29,8 @@ violates `φ`).
   in such a conjunct.)
 * **The variables**: the prefix's message variables are the metas `⟨0⟩, ⟨1⟩, …`, in order, and
   its time points the slots; a quantifier inside a formula gets the next meta or slot, numbered
-  by its depth (`reflectFormula`).  An application inside a concrete term becomes an application of
-  patterns (`termPat`).
+  by its depth (`reflectFormula`).  A ground term becomes the pattern of its names and applications
+  (`GTerm.toPattern`).
 * **The seed**: the observations, then the other conjuncts, each in negation normal form with its
   time equalities oriented (`canonTEqAll`), then the negated consequent in negation normal form.
 
@@ -48,27 +48,12 @@ variable {Sig : GProtocolSignature}
 
 mutual
 
-/-- **A concrete term as a pattern**, as the reflection reads it back (`reflectTermPat`): an
-application becomes an application of patterns, and any other term stays concrete. -/
-def termPat : Sig.GTerm → Sig.GTermPattern
-  | .func f args => .func f (termPats args)
-  | t => .concrete t
-
-/-- `termPat` on each term of a list. -/
-def termPats : List Sig.GTerm → List Sig.GTermPattern
-  | [] => []
-  | t :: ts => termPat t :: termPats ts
-
-end
-
-mutual
-
 /-- **A pattern with its variables renamed**: a variable bound in `σ` becomes its pattern there
-(the newest binding first), and a variable not bound stays.  Every concrete term is read back as
-`termPat` reads it. -/
+(the newest binding first), and a variable not bound stays. -/
 def renamePat (σ : List (TermMetaId × Sig.GTermPattern)) : Sig.GTermPattern → Sig.GTermPattern
   | .metaVar m => (σ.lookup m).getD (.metaVar m)
-  | .concrete t => termPat t
+  | .fresh n => .fresh n
+  | .const c => .const c
   | .func f ps => .func f (renamePats σ ps)
 
 /-- `renamePat` on each pattern of a list. -/

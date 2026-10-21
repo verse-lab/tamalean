@@ -126,7 +126,8 @@ theorem GTermPattern.eval_equationalEq {tv₁ tv₂ : TermValuation TSig}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => exact h id
-  | concrete t => exact .refl t
+  | fresh n => exact .refl _
+  | const c => exact .refl _
   | func f args ih =>
       rw [GTermPattern.eval_func, GTermPattern.eval_func]
       exact .congr (EquationalEqList.ofMap _ _ args ih)

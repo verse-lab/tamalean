@@ -31,9 +31,7 @@ a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals ar
 actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
 are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
-(`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), a context and a registry's rules write
-names only as concrete terms (`Ctx.namesOnlyB`, `GRuleRegistry.namesOnlyB`), and a model's
-registry has the
+(`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), and a model's registry has the
 attacker's rules the checker and the source cases build nodes of
 (`GRuleRegistry.attackerRulesB`), side conditions on variables only
 (`GRuleRegistry.sidesOnVariablesB`), and no rule that logs a `KU` or a `K` together with another
@@ -86,28 +84,26 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
 sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
 trace): the seed, and every case of a reduction the checker accepts at a context it reaches
 (`checkReductionFromR`), in any order, whose data apply no destructor
-(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting),
-have no public name with a prime (`Reduction.dataUnprimed`) and write names only as concrete
-terms (`Reduction.dataNamesOnly`), from a supply that bounds the context (`Supply.Bounds`: above
-its metavariables and its slots, so the names a case takes are new).  What the search reaches
-(`SearchReachable.reached`: its moves have such data where the context has no name with a prime
-and writes names only), the leaves of a plan whose data are such (`checkLeafPlanFrom_reached`)
-and a step tactic's cases (`checkReductionR`) are such contexts: the search and the plan checker
-carry a bounding supply down from the root's ceilings.  A plan whose data apply a destructor,
-have a name with a prime or write a compound term as one concrete term is checked, and sound,
-all the same: the completeness statements are not about its leaves. -/
+(`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting) and
+have no public name with a prime (`Reduction.dataUnprimed`), from a supply that bounds the
+context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
+new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
+context has no name with a prime), the leaves of a plan whose data are such
+(`checkLeafPlanFrom_reached`) and a step tactic's cases (`checkReductionR`) are such contexts: the
+search and the plan checker carry a bounding supply down from the root's ceilings.  A plan whose
+data apply a destructor or have a name with a prime is checked, and sound, all the same: the
+completeness statements are not about its leaves. -/
 inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
   /-- The seed. -/
   | seed : Reached registry refs D ctx₀ ctx₀
   /-- A case of a reduction the checker accepts at a context reached, whose data apply no
-  destructor, have no name with a prime and write names only as concrete terms, from a supply
-  that bounds the context. -/
+  destructor and have no name with a prime, from a supply that bounds the context. -/
   | step {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig} :
       Reached registry refs D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
-      r.dataNamesOnly = true → next.Bounds ctx →
+      next.Bounds ctx →
       checkReductionFromR registry refs D next ctx r = some cases → c ∈ cases →
       Reached registry refs D ctx₀ c.2
 
@@ -135,19 +131,6 @@ def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimed : LeafPlan Sig → Boo
 def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimedList : List (LeafPlan Sig) → Bool
   | [] => true
   | p :: ps => p.dataUnprimed && LeafPlan.dataUnprimedList ps
-end
-
-mutual
-/-- **The data of every reduction of the plan write names only as concrete terms**
-(`Reduction.dataNamesOnly`): a plan whose leaves the completeness statements are about
-(`checkLeafPlanFrom_reached`). -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataNamesOnly : LeafPlan Sig → Bool
-  | .leaf _ => true
-  | .reduce r ps => r.dataNamesOnly && LeafPlan.dataNamesOnlyList ps
-/-- `LeafPlan.dataNamesOnly` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataNamesOnlyList : List (LeafPlan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataNamesOnly && LeafPlan.dataNamesOnlyList ps
 end
 
 /-! ## The scope's checks on a context and a registry -/
@@ -271,20 +254,6 @@ Tamarin has: so the names the construction gives the public variables a leaf lea
 (`SolvedForm.publicName`) are none the rules mention. -/
 def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.unprimed
-
-/-- **The context writes names only as concrete terms** (`GTerm.isName`), in every pattern of its
-constraints (`Ctx.allConcreteB` for `GTerm.isName`): no equation, fact, action, sort condition,
-formula or parameter of a node of it writes a compound ground term as one concrete term, such as
-`.concrete (h('a'))` for `h(.concrete 'a')`.  The frontend writes only names as concrete terms;
-the checker compares a concrete term as a whole, so that it neither splits
-`.concrete (h('a')) = h(?x)` nor closes it. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.namesOnlyB (ctx : Ctx Sig) : Bool :=
-  (ctx.flatMap SolvedForm.constraintArgs).all GTermPattern.namesOnly
-
-/-- **Every rule of the registry writes names only as concrete terms**, in its premises, actions
-and conclusions (`GRuleRegistry.allConcreteB` for `GTerm.isName`), as the frontend writes them. -/
-def _root_.Tamalean.Core.GRuleRegistry.namesOnlyB (registry : GRuleRegistry Sig) : Bool :=
-  (registry.rules.flatMap SolvedForm.ruleArgs).all GTermPattern.namesOnly
 
 /-- **Every rule of the registry that logs a `KU` or a `K` logs no other action**, as Tamarin's
 reserved names make it: no protocol rule may log `K` or `KU`

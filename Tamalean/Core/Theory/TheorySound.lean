@@ -24,8 +24,7 @@ open structured patterns conservatively return `false`. -/
 theorem GTermPattern.clashNormalized_sound (nrm : GTerm TSig → GTerm TSig)
     {p q : GTermPattern TSig} (h : p.clashNormalized nrm q = true) :
     ∀ tv tv', nrm (p.eval tv) ≠ nrm (q.eval tv') := by
-  cases p <;> cases q <;> simp [clashNormalized] at h ⊢
-  exact fun _ _ => h
+  cases p <;> cases q <;> simp [clashNormalized] at h ⊢ <;> exact fun _ _ => h
 
 /-! ## The theory carrier -/
 
@@ -253,8 +252,13 @@ theorem GTermPattern.evalT_replaceP (T : GTheory Sig)
       · simp only [GTermPattern.replaceP, hp, ite_true, GTermPattern.evalT]
         simpa [← hp] using h.symm
       · simp [GTermPattern.replaceP, hp]
-  | concrete t =>
-      by_cases hp : (GTermPattern.concrete t : Sig.GTermPattern) = src
+  | fresh n =>
+      by_cases hp : (GTermPattern.fresh n : Sig.GTermPattern) = src
+      · simp only [GTermPattern.replaceP, hp, ite_true, GTermPattern.evalT]
+        simpa [← hp] using h.symm
+      · simp [GTermPattern.replaceP, hp]
+  | const c =>
+      by_cases hp : (GTermPattern.const c : Sig.GTermPattern) = src
       · simp only [GTermPattern.replaceP, hp, ite_true, GTermPattern.evalT]
         simpa [← hp] using h.symm
       · simp [GTermPattern.replaceP, hp]

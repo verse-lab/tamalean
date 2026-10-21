@@ -31,9 +31,8 @@ The proof is one classification of every case of every reduction, by induction o
 * a case of the source table is a renamed leaf that keeps the conjunct (`TableTied`).
 
 The solved check reads the conjunct at a leaf (`SolvedForm.notOfStepUnanswered_of_leafFailure`,
-`InstanceProgress.lean`): at a leaf that writes names only as concrete terms, a premise the leaf
-records loosely is, after its definitions, a premise of the instance of a step of its slot's
-class.
+`InstanceProgress.lean`): at a leaf, a premise the leaf records loosely is, after its
+definitions, a premise of the instance of a step of its slot's class.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -1361,7 +1360,7 @@ theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidenc
     (h : Reached registry refs D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ _ hcs hc ih =>
+  | step hr hd _ _ hcs hc ih =>
       exact checkReductionFromR_tied registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

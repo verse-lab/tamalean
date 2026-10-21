@@ -24,17 +24,17 @@ variable {TSig : GTermSignature}
 namespace GTermPattern
 
 -- Decidable, sound "these term patterns never evaluate equal".  Conservative on
--- `metaVar` (either side, → `false`) and on a `concrete` *function application*
--- facing a `func` (→ `false`, they might coincide); but a `concrete` constant or
--- fresh name facing a `func` is always distinct (→ `true`).
+-- `metaVar` (either side, → `false`); two distinct names, and a name facing a `func`, are
+-- always distinct (→ `true`).
 mutual
 /-- Sound non-coincidence of term patterns (see module docstring). -/
 def clash : GTermPattern TSig → GTermPattern TSig → Bool
-  | .concrete t, .concrete t' => decide (t ≠ t')
+  | .fresh n, .fresh m => decide (n ≠ m)
+  | .const s, .const s' => decide (s ≠ s')
+  | .fresh _, .const _ | .const _, .fresh _ => true
   | .func f xs, .func g ys =>
     decide (f ≠ g) || decide (xs.length ≠ ys.length) || clashList xs ys
-  | .concrete t, .func _ _ | .func _ _, .concrete t =>
-    match t with | .func _ _ => false | _ => true
+  | .fresh _, .func _ _ | .func _ _, .fresh _ | .const _, .func _ _ | .func _ _, .const _ => true
   | _, _ => false
 
 def clashList : List (GTermPattern TSig) → List (GTermPattern TSig) → Bool
@@ -44,14 +44,18 @@ end
 
 -- Soundness is stated across *two* valuations: in a refutation the rule's
 -- action is evaluated under the rule's valuation and the query under the query's
--- valuation.  `clash` only returns `true` on concrete/structural positions,
+-- valuation.  `clash` only returns `true` on names and structural positions,
 -- which are valuation-independent, so the two-valuation form holds.
 mutual
 theorem clash_sound : ∀ {p q : GTermPattern TSig}, clash p q = true →
     ∀ tv tv', p.eval tv ≠ q.eval tv'
-  | .concrete t, .concrete t', h, tv, tv' => by
+  | .fresh n, .fresh m, h, tv, tv' => by
     simp only [clash, decide_eq_true_eq] at h
     simpa using h
+  | .const s, .const s', h, tv, tv' => by
+    simp only [clash, decide_eq_true_eq] at h
+    simpa using h
+  | .fresh _, .const _, _, _, _ | .const _, .fresh _, _, _, _ => by simp
   | .func f xs, .func g ys, h, tv, tv' => by
     simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h
     simp only [eval_func]
@@ -62,18 +66,10 @@ theorem clash_sound : ∀ {p q : GTermPattern TSig}, clash p q = true →
       injection he with _ he
       exact clashList_sound hargs tv tv' he
   | .metaVar _, _, h, _, _ => by simp [clash] at h
-  | .concrete _, .metaVar _, h, _, _ => by simp [clash] at h
+  | .fresh _, .metaVar _, h, _, _ | .const _, .metaVar _, h, _, _ => by simp [clash] at h
   | .func _ _, .metaVar _, h, _, _ => by simp [clash] at h
-  | .concrete t, .func g ys, h, tv, tv' => by
-    intro he
-    simp only [eval_concrete, eval_func] at he
-    subst he
-    simp [clash] at h
-  | .func f xs, .concrete t, h, tv, tv' => by
-    intro he
-    simp only [eval_func, eval_concrete] at he
-    subst he
-    simp [clash] at h
+  | .fresh _, .func _ _, _, _, _ | .const _, .func _ _, _, _, _
+  | .func _ _, .fresh _, _, _, _ | .func _ _, .const _, _, _, _ => by simp
 
 theorem clashList_sound : ∀ {xs ys : List (GTermPattern TSig)}, clashList xs ys = true →
     ∀ tv tv', xs.map (eval · tv) ≠ ys.map (eval · tv')

@@ -67,7 +67,7 @@ metavariables in `atoms` denote atoms.  Only argument-wise heads are looked thro
 def mayContain (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) :
     Sig.GTermPattern → Bool
   | .metaVar m => !atoms.contains m
-  | .concrete t => hasHeadSub g (T.normTerm t)
+  | .fresh _ | .const _ => false
   | .func f args => if T.argwise f then decide (f = g) || mayContainList T atoms g args else true
 
 def mayContainList (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) :
@@ -83,7 +83,7 @@ arguments. -/
 def mayBeHeaded (T : GTheory Sig) (atoms : List TermMetaId) (g : Sig.FunSym) :
     Sig.GTermPattern → Bool
   | .metaVar m => !atoms.contains m
-  | .concrete t => headOf (T.normTerm t) == some g
+  | .fresh _ | .const _ => false
   | .func f args =>
       if T.argwise f then decide (f = g)
       else if !T.alienOpaque f && T.alienOpaque g then args.any (mayContain T atoms g)
@@ -109,11 +109,10 @@ def condPattern : GTermCondition Sig.toGTermSignature → Sig.GTermPattern
   | .isFresh p | .isConst p => p
 
 /-- A pattern whose normal form can never be an atom: an application at an argument-wise
-head, or a concrete term whose normal form is an application. -/
+head. -/
 def neverAtom (T : GTheory Sig) : Sig.GTermPattern → Bool
   | .func f _ => T.argwise f
-  | .concrete t => (headOf (T.normTerm t)).isSome
-  | .metaVar _ => false
+  | .metaVar _ | .fresh _ | .const _ => false
 
 /-- The argument-wise head of a pattern, if it has one. -/
 def rigidHead (T : GTheory Sig) : Sig.GTermPattern → Option Sig.FunSym

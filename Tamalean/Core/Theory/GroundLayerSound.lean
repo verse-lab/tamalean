@@ -76,9 +76,8 @@ theorem equations_freshFree : G.equations.freshFree = true := by
   simp only [GTermPattern.freshFree_func, this, Bool.true_and]
   revert hg
   cases r.rhs with
-  | metaVar _ => intro _; rfl
-  | concrete t =>
-    cases t <;> simp [GRewriteRule.publicGround, GTermPattern.freshFree, GTerm.freshFree]
+  | metaVar _ | const _ => intro _; rfl
+  | fresh _ => simp [GRewriteRule.publicGround]
   | func f ps => cases ps <;> simp [GRewriteRule.publicGround]
 
 end GroundRules
@@ -88,14 +87,10 @@ end GroundRules
 /-- A public ground pattern is a quoted constant or a nullary application. -/
 theorem GRewriteRule.publicGround_cases {p : GTermPattern TSig}
     (h : GRewriteRule.publicGround p = true) :
-    (∃ s, p = .concrete (.const s)) ∨ ∃ c, p = .func c [] := by
+    (∃ s, p = .const s) ∨ ∃ c, p = .func c [] := by
   cases p with
-  | metaVar _ => simp [GRewriteRule.publicGround] at h
-  | concrete t =>
-      cases t with
-      | const s => exact .inl ⟨s, rfl⟩
-      | fresh _ => simp [GRewriteRule.publicGround] at h
-      | func _ _ => simp [GRewriteRule.publicGround] at h
+  | metaVar _ | fresh _ => simp [GRewriteRule.publicGround] at h
+  | const s => exact .inl ⟨s, rfl⟩
   | func c ps =>
       cases ps with
       | nil => exact .inr ⟨c, rfl⟩
@@ -124,7 +119,7 @@ theorem patAvoids_of_patInTheory {isOpaque heads : TSig.FunSym → Bool}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar _ => intro _; rfl
-  | concrete _ => intro hp; simp [patInTheory] at hp
+  | fresh _ | const _ => intro hp; simp [patInTheory] at hp
   | func f args ih =>
       intro hp
       simp only [patInTheory, patAvoids, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
@@ -403,9 +398,7 @@ theorem norm_g_eq_norm_b {τ : TermValuation TSig} (hτ : ∀ x, Canon (groundTo
   | .metaVar x, _ => by
       simp only [GTermPattern.eval_metaVar]
       rw [canon_norm_eq (hτ x), canon_norm_eq (canon_g_to_b B G hG (hτ x))]
-  | .concrete (.const _), _ => rfl
-  | .concrete (.fresh _), _ => rfl
-  | .concrete (.func _ _), h => by simp [patAvoids] at h
+  | .fresh _, _ | .const _, _ => rfl
   | .func f ps, h => by
       simp only [patAvoids, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
       obtain ⟨hf, hps⟩ := h
@@ -421,9 +414,7 @@ theorem norm_g_constructor {τ : TermValuation TSig} (hτ : ∀ x, Canon (ground
     ∀ {p : GTermPattern TSig}, patConstructor B.isOpaque G.hasRule p = true →
       norm (groundTop B G) (p.eval τ) = p.eval τ
   | .metaVar x, _ => by simp only [GTermPattern.eval_metaVar]; exact canon_norm_eq (hτ x)
-  | .concrete (.const _), _ => rfl
-  | .concrete (.fresh _), _ => rfl
-  | .concrete (.func _ _), h => by simp [patConstructor] at h
+  | .fresh _, _ | .const _, _ => rfl
   | .func f ps, h => by
       simp only [patConstructor, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
       obtain ⟨⟨hf, hrule⟩, hps⟩ := h

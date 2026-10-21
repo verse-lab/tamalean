@@ -41,7 +41,7 @@ private abbrev P := sig.GTermPattern
 
 private def mv (i : Nat) : P := .metaVar ⟨i⟩
 
-private def g : P := .concrete (.const "g")
+private def g : P := .const "g"
 
 private def un (s t : P) : P := .func .mun [s, t]
 

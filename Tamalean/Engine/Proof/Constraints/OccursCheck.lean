@@ -43,7 +43,7 @@ mutual
 /-- `?x` occurs in the pattern, at its root or below symbols of `argwise` only. -/
 def occursBelow (argwise : TSig.FunSym → Bool) (x : TermMetaId) : GTermPattern TSig → Bool
   | .metaVar y => y == x
-  | .concrete _ => false
+  | .fresh _ | .const _ => false
   | .func f args => argwise f && occursBelowList argwise x args
 
 /-- `occursBelow` in one of the patterns. -/

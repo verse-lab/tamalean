@@ -152,8 +152,7 @@ variable {TSig : GTermSignature}
 mutual
 /-- The positions on the way from the root of `p` to the metavariable `x`. -/
 def pathTo (x : TermMetaId) : GTermPattern TSig → List (TSig.FunSym × Nat × Nat)
-  | .metaVar _ => []
-  | .concrete _ => []
+  | .metaVar _ | .fresh _ | .const _ => []
   | .func f ps => pathToL x f ps.length 0 ps
 def pathToL (x : TermMetaId) (f : TSig.FunSym) (k : Nat) :
     Nat → List (GTermPattern TSig) → List (TSig.FunSym × Nat × Nat)

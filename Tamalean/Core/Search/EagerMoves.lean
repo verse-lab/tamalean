@@ -578,7 +578,7 @@ theorem accept_of_eagerSplitMoves {registry : GRuleRegistry Sig}
     cases t with
     | func f as => exact key _ (.inr ⟨rfl, f, as, rfl⟩) hm
     | metaVar _ => exact key _ (.inl rfl) hm
-    | concrete _ => exact key _ (.inl rfl) hm
+    | fresh _ | const _ => exact key _ (.inl rfl) hm
   · obtain ⟨⟨F, s⟩, hF, hm⟩ := List.mem_filterMap.mp h
     dsimp only at hm
     split at hm

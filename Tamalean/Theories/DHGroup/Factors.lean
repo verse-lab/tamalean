@@ -488,7 +488,7 @@ theorem accessible_eval_of_mem_metas {isOpaque hasRule : TSig.FunSym → Bool}
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hx
       subst hx
       exact .refl _
-  | concrete t => intro x _ hx; simp at hx
+  | fresh _ | const _ => intro x _ hx; simp at hx
   | func f ps ih =>
       intro x hp hx
       simp only [patConstructor, Bool.and_eq_true] at hp

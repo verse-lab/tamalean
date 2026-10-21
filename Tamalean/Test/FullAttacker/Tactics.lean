@@ -488,7 +488,7 @@ full registry, proves the lemma. -/
 example : ModuloTheory.Sat registry.withDestructorConstructions
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.and (.action (.ProtoAction .Got [.metaVar ⟨0⟩]) ⟨0⟩)
       (.mEq (.metaVar ⟨0⟩)
-        (.func .sdec [.concrete (.const "a"), .concrete (.const "b")]))))) := by
+        (.func .sdec [.const "a", .const "b"]))))) := by
   fails_with "certify: no trace of the registry's attacker can satisfy the formula: the search \
     found a proof of its negation.  That says nothing about the full attacker, which also applies \
     destructors: the bridge to it does not apply (a term of its formula applies the destructor \

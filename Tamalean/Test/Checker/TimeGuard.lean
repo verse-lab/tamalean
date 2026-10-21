@@ -20,7 +20,7 @@ open Tamalean.Test.Checker.OpenEquality (sig acReg)
 private def run (t : sig.GTermPattern) : GActionPattern sig := .ProtoAction .run [t]
 
 private def key (a b : Nat) : sig.GTermPattern :=
-  .func .mun [.func .mun [.concrete (.const "g"), .metaVar ⟨a⟩], .metaVar ⟨b⟩]
+  .func .mun [.func .mun [.const "g", .metaVar ⟨a⟩], .metaVar ⟨b⟩]
 
 /-- `Run((g ∪ x) ∪ y)` at `#1` before `#0`, and the guarded negative
 `∀#9. ¬Run((g ∪ y) ∪ x) @ #9 ∨ ¬(#9 < #0)`: the two keys agree modulo the AC theory. -/

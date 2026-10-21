@@ -159,7 +159,7 @@ theorem alignArgwise_refl (argwise : Sig.FunSym → Bool) :
           simp only [alignArgwise, List.mem_cons, List.not_mem_nil, or_false] at hp
           subst hp
           rfl
-      | concrete c =>
+      | fresh _ | const _ =>
           simp only [alignArgwise, List.mem_cons, List.not_mem_nil, or_false] at hp
           subst hp
           rfl

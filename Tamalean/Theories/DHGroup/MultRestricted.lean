@@ -106,7 +106,8 @@ nothing below it, and so is the exponent of an exponentiation. -/
 def exposed (S : Symbols TSig) (argwise : TSig.FunSym → Bool) :
     GTermPattern TSig → List (GTermPattern TSig)
   | .metaVar x => [.metaVar x]
-  | .concrete t => [.concrete t]
+  | .fresh n => [.fresh n]
+  | .const c => [.const c]
   | .func f [] => [.func f []]
   | .func f (a :: as) => .func f (a :: as) ::
       (if argwise f then exposed S argwise a ++ exposedList S argwise as
@@ -246,13 +247,13 @@ def given (S : Symbols TSig) (bound known : List (GTermPattern TSig))
 mutual
 
 /-- **A conclusion term is covered** by the terms given to the rule (`isGiven`) and the variables
-`sorted` of sort public or fresh.  It is given; or a variable of such a sort; or a concrete term
-without a product at an accessible position; or an application that is no product, whose
-arguments are covered, of an exponentiation the base alone. -/
+`sorted` of sort public or fresh.  It is given; or a variable of such a sort; or a name; or an
+application that is no product, whose arguments are covered, of an exponentiation the base
+alone. -/
 def covered (S : Symbols TSig) (isGiven : GTermPattern TSig → Bool) (sorted : List TermMetaId) :
     GTermPattern TSig → Bool
   | .metaVar x => sorted.contains x || isGiven (.metaVar x)
-  | .concrete t => multFree S.exp S.mult t || isGiven (.concrete t)
+  | .fresh _ | .const _ => true
   | .func f [b, e] =>
       (decide (f ≠ S.mult) && covered S isGiven sorted b &&
         (decide (f = S.exp) || covered S isGiven sorted e)) || isGiven (.func f [b, e])

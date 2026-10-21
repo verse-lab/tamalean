@@ -9,12 +9,10 @@ A context passes a test on ground terms (`test`) when every concrete term of its
 and so does every rule of its steps (`AllConcrete`).  This module shows that every context the
 checker reaches from a seed that passes the test passes it too (`Reached.allConcrete`), on a
 model whose rules pass it, with sources and a source table that keep it.  No proof here looks
-inside a concrete term, so that it holds for every test.  The completeness statements use two
-(`Search.Scope`): that no public name has a prime (`GTerm.unprimed`, `Reached.namesUnprimed` in
-`NamesUnprimed.lean`), so that the names the construction gives the public variables a solved
-leaf leaves open are faithful, and that every concrete term is a name (`GTerm.isName`,
-`Reached.namesOnly` in `NamesOnly.lean`), so that no side of an equation is a compound term the
-checker compares as a whole.
+inside a concrete term, a name of the pattern, so that it holds for every test.  The completeness
+statements use one (`Search.Scope`): that no public name has a prime (`GTerm.unprimed`,
+`Reached.namesUnprimed` in `NamesUnprimed.lean`), so that the names the construction gives the
+public variables a solved leaf leaves open are faithful.
 
 The proof is one syntactic lemma per checker.  A case of a reduction is the context with
 constraints in front that are built from the context's patterns, the patterns of the registry's
@@ -23,9 +21,9 @@ term rewritten, or a constraint dropped.  A checker writes no concrete term of i
 name is a metavariable.  So the test needs no condition.  What a plan supplies and the checker
 does not read off the context is a datum of the reduction itself: the bindings of an instance and
 the target of a rewriting.  The checker does not ask anything of those; `Reached` follows only
-reductions whose data pass the two tests in use (`Reduction.dataUnprimed`,
-`Reduction.dataNamesOnly`), and the invariant asks that those pass the test
-(`Reduction.dataAllConcrete`, the hypothesis `hdata` of `Reached.allConcrete`).  The search's
+reductions whose data pass the test in use (`Reduction.dataUnprimed`), and the invariant asks
+that those pass the test (`Reduction.dataAllConcrete`, the hypothesis `hdata` of
+`Reached.allConcrete`).  The search's
 moves do where the context does (`Search.SearchNames.dac_of_mem_acceptedMoves`).  The model's
 sources and its source table add patterns of their own: the scope takes of them that they keep
 the test (`AllConcreteSources`, `TableAllConcrete`).  The carrier has no table of variants and no
@@ -71,8 +69,8 @@ theorem alignArgwise_allConcrete (argwise : Sig.FunSym → Bool) :
                     (GTermPattern.args_allConcrete hl _ (List.of_mem_zip hp).1)
                     (GTermPattern.args_allConcrete hr _ (List.of_mem_zip hp).2) e he
                 · cases he
-            | metaVar _ | concrete _ => cases he
-        | metaVar _ | concrete _ => cases he
+            | metaVar _ | fresh _ | const _ => cases he
+        | metaVar _ | fresh _ | const _ => cases he
 
 theorem ctxEqPairs_allConcrete (T : GTheory Sig) {ctx : Ctx Sig} (h : AllConcrete test ctx) :
     ∀ e ∈ ctxEqPairs T ctx, e.1.allConcrete test = true ∧ e.2.allConcrete test = true := by
@@ -206,18 +204,16 @@ theorem unifyTerm_allConcrete (T : GTheory Sig) (sorted : List TermMetaId) :
         · split at h
           · cases h
           · cases h; exact hu.keep hp hq
-  | .concrete s, .concrete t, u, u', h, hp, hq, hu => by
+  | .fresh _, .fresh _, u, u', h, hp, hq, hu | .const _, .const _, u, u', h, hp, hq, hu => by
       simp only [unifyTerm] at h
       split at h
       · cases h; exact hu
       · cases h; exact hu.keep hp hq
-  | .concrete s, .metaVar y, u, u', h, hp, hq, hu => by
-      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
-  | .concrete s, .func g ys, u, u', h, hp, hq, hu => by
-      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
-  | .func f xs, .metaVar y, u, u', h, hp, hq, hu => by
-      simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
-  | .func f xs, .concrete t, u, u', h, hp, hq, hu => by
+  | .fresh _, .metaVar _, u, u', h, hp, hq, hu | .fresh _, .const _, u, u', h, hp, hq, hu
+  | .fresh _, .func _ _, u, u', h, hp, hq, hu | .const _, .metaVar _, u, u', h, hp, hq, hu
+  | .const _, .fresh _, u, u', h, hp, hq, hu | .const _, .func _ _, u, u', h, hp, hq, hu
+  | .func _ _, .metaVar _, u, u', h, hp, hq, hu | .func _ _, .fresh _, u, u', h, hp, hq, hu
+  | .func _ _, .const _, u, u', h, hp, hq, hu => by
       simp only [unifyTerm] at h; cases h; exact hu.keep hp hq
   | .func f xs, .func g ys, u, u', h, hp, hq, hu => by
       simp only [unifyTerm] at h
@@ -1457,7 +1453,7 @@ theorem unionPatternParts_allConcrete (u : Sig.FunSym) :
         · exact unionPatternParts_allConcrete u a ha q hq
         · exact unionPatternParts_allConcrete u b hb q hq
       · simp only [List.mem_singleton] at hq; subst hq; exact hp
-  | .metaVar _, hp, q, hq | .concrete _, hp, q, hq | .func _ [], hp, q, hq
+  | .metaVar _, hp, q, hq | .fresh _, hp, q, hq | .const _, hp, q, hq | .func _ [], hp, q, hq
   | .func _ [_], hp, q, hq | .func _ (_ :: _ :: _ :: _), hp, q, hq => by
       simp only [unionPatternParts, List.mem_singleton] at hq; subst hq; exact hp
 
@@ -1690,7 +1686,7 @@ theorem rulesAllConcrete_of_allConcreteB {registry : GRuleRegistry Sig}
     | isFresh t | isConst t =>
         cases t with
         | metaVar _ => rfl
-        | concrete _ | func _ _ => simp [GTermCondition.onVariable] at this
+        | fresh _ | const _ | func _ _ => simp [GTermCondition.onVariable] at this
 
 /-! ## The contexts the checker reaches -/
 
@@ -1700,21 +1696,20 @@ conditions and formulas, and of the rules of its nodes, passes the test.  On a r
 pass the test (`RulesAllConcrete`), over a carrier without a table of variants and without a group,
 with sources that keep a context passing the test (`AllConcreteSources`) and a source table whose
 leaves pass the test (`TableAllConcrete`), where the data of every reduction `Reached` follows pass
-the test (`hdata`: `Reached` follows those whose data pass the two tests in use,
-`Reduction.dataUnprimed` and `Reduction.dataNamesOnly`): each case of such a reduction passes the
-test (`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
+the test (`hdata`: `Reached` follows those whose data pass the test in use,
+`Reduction.dataUnprimed`): each case of such a reduction passes the test
+(`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
 theorem Reached.allConcrete {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hreg : RulesAllConcrete test registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : AllConcreteSources test refs)
     (ht : TableAllConcrete test D.table) (hseed : AllConcrete test ctx₀)
-    (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataNamesOnly = true →
-      r.dataAllConcrete test = true)
+    (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataAllConcrete test = true)
     (h : Reached registry refs D ctx₀ ctx) : AllConcrete test ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ hu hn _ hcs hc ih =>
-      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc D ht ih (hdata _ hu hn)
+  | step _ _ hu _ hcs hc ih =>
+      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc D ht ih (hdata _ hu)
         hcs _ hc
 
 end Tamalean.Core.Refutation.Search

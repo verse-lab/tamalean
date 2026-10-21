@@ -168,7 +168,7 @@ theorem eq_senc_pflat {S : Symbols TSig} {E : Equations TSig}
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => exact atom _
-  | concrete t => exact atom _
+  | fresh _ | const _ => exact atom _
   | func f args ih =>
       match args, ih with
       | [a, b], ih =>
@@ -283,7 +283,7 @@ theorem afactor_of_exposed (hT : FactorCarrier T S) (ρ : Sig.TermValuation) {u 
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => intro q hq h; rw [List.mem_singleton.mp hq] at h; exact h
-  | concrete t => intro q hq h; rw [List.mem_singleton.mp hq] at h; exact h
+  | fresh _ | const _ => intro q hq h; rw [List.mem_singleton.mp hq] at h; exact h
   | func f args ih =>
       intro q hq h
       rcases mem_exposed_func hq with rfl | ⟨hf, a, ha, hqa⟩ | ⟨a, rfl, rfl, hqa⟩ |
@@ -309,7 +309,7 @@ theorem multipliable_atoms (hT : FactorCarrier T S) {known : List Sig.GTermPatte
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar x => exact fun hm hu => ⟨_, by simpa [multipliable] using hm, hu⟩
-  | concrete t => exact fun hm hu => ⟨_, by simpa [multipliable] using hm, hu⟩
+  | fresh _ | const _ => exact fun hm hu => ⟨_, by simpa [multipliable] using hm, hu⟩
   | func f args ih =>
       intro hm hu
       match args, ih, hm, hu with
@@ -436,12 +436,8 @@ theorem afactor_of_covered (hT : FactorCarrier T S) {given : Sig.GTermPattern �
       rcases hc with hc | hc
       · exact absurd hu (hsorted x hc)
       · exact hgiven _ hc hu
-  | concrete t =>
-      intro hc hu
-      simp only [covered, Bool.or_eq_true] at hc
-      rcases hc with hc | hc
-      · exact absurd hu (hT.not_afactor_of_multFree t hc)
-      · exact hgiven _ hc hu
+  | fresh n => intro _ hu; exact absurd hu (hT.not_afactor_of_multFree (.fresh n) rfl)
+  | const c => intro _ hu; exact absurd hu (hT.not_afactor_of_multFree (.const c) rfl)
   | func f args ih =>
       intro hc hu
       rcases covered_func hc with hc | ⟨hf, hargs⟩

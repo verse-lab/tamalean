@@ -59,10 +59,11 @@ variable {TSig : GTermSignature}
 
 mutual
 
-/-- The concrete terms at the leaves of a pattern. -/
+/-- The concrete terms at the leaves of a pattern: its names. -/
 def concretes : GTermPattern TSig → List (GTerm TSig)
   | .metaVar _ => []
-  | .concrete t => [t]
+  | .fresh n => [.fresh n]
+  | .const c => [.const c]
   | .func _ args => concretesList args
 
 def concretesList : List (GTermPattern TSig) → List (GTerm TSig)
@@ -80,7 +81,11 @@ end
 @[simp] theorem concretes_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).concretes = [] := rfl
 
-@[simp] theorem concretes_concrete (t : GTerm TSig) : (concrete t).concretes = [t] := rfl
+@[simp] theorem concretes_fresh (n : Nat) : (fresh (TSig := TSig) n).concretes = [.fresh n] :=
+  rfl
+
+@[simp] theorem concretes_const (c : String) :
+    (const (TSig := TSig) c).concretes = [.const c] := rfl
 
 @[simp] theorem concretes_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
     (func f args).concretes = args.flatMap concretes := by
@@ -238,9 +243,12 @@ theorem normTerm_eval {tv tv' : Sig.TermValuation} :
       intro _ htv _
       obtain ⟨hn, he⟩ := htv x (by simp)
       simp only [GTermPattern.eval_metaVar, he, hn, β.normal _ hn]
-  | concrete t =>
+  | fresh n =>
       intro _ _ hfix
-      simpa using (hfix t (by simp)).symm
+      simpa using (hfix (.fresh n) (by simp)).symm
+  | const c =>
+      intro _ _ hfix
+      simpa using (hfix (.const c) (by simp)).symm
   | func f args ih =>
       intro hp htv hfix
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hp

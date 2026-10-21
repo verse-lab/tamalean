@@ -31,7 +31,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH Tamalea
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
-private def cst (s : String) : S.GTermPattern := .concrete (.const s)
+private def cst (s : String) : S.GTermPattern := .const s
 private def ex (b e : S.GTermPattern) : S.GTermPattern := .func Fun.exp [b, e]
 
 private def commitObs : GActionPattern S := .ProtoAction .Commit [cst "R", cst "I", mv 1]

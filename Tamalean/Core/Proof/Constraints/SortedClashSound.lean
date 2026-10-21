@@ -96,9 +96,14 @@ theorem mayContain_sound (g : Sig.FunSym) :
       simp only [mayContain, Bool.not_eq_eq_eq_not, Bool.not_false,
         List.contains_iff_mem] at h
       exact (hat m h).no_sub
-  | concrete t =>
-      intro h bs
-      exact hasHeadSub_sound g _ h bs
+  | fresh n =>
+      intro _ bs h
+      rw [GTermPattern.eval_fresh, T.atomsFixed.1] at h
+      exact GTerm.IsSubterm.not_fresh h
+  | const c =>
+      intro _ bs h
+      rw [GTermPattern.eval_const, T.atomsFixed.2] at h
+      exact GTerm.IsSubterm.not_const h
   | func f args ih =>
       intro h bs hsub
       rw [mayContain_func] at h
@@ -123,10 +128,8 @@ theorem mayBeHeaded_sound (g : Sig.FunSym) :
       simp only [mayBeHeaded, Bool.not_eq_eq_eq_not, Bool.not_false,
         List.contains_iff_mem] at h
       exact (hat m h).not_func heq
-  | concrete t =>
-      simp only [mayBeHeaded, GTermPattern.eval_concrete] at h heq
-      rw [heq] at h
-      simp [headOf] at h
+  | fresh n => rw [GTermPattern.eval_fresh, T.atomsFixed.1] at heq; cases heq
+  | const c => rw [GTermPattern.eval_const, T.atomsFixed.2] at heq; cases heq
   | func f args =>
       simp only [mayBeHeaded] at h
       split_ifs at h with hf hal
@@ -167,14 +170,7 @@ theorem atomMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 theorem neverAtom_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTermPattern}
     (h : neverAtom T p = true) : ¬ IsAtomNorm T (p.eval tv) := by
   cases p with
-  | metaVar _ => simp [neverAtom] at h
-  | concrete t =>
-      simp only [neverAtom, GTermPattern.eval_concrete] at h ⊢
-      intro hat
-      cases hN : T.normTerm t with
-      | func g bs => exact hat.not_func hN
-      | fresh _ => simp [hN, headOf] at h
-      | const _ => simp [hN, headOf] at h
+  | metaVar _ | fresh _ | const _ => simp [neverAtom] at h
   | func f args =>
       simp only [neverAtom] at h
       intro hat
@@ -184,8 +180,7 @@ theorem rigidHead_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTer
     {g : Sig.FunSym} (h : rigidHead T p = some g) :
     ∃ bs, T.normTerm (p.eval tv) = .func g bs := by
   cases p with
-  | metaVar _ => simp [rigidHead] at h
-  | concrete _ => simp [rigidHead] at h
+  | metaVar _ | fresh _ | const _ => simp [rigidHead] at h
   | func f args =>
       simp only [rigidHead] at h
       split_ifs at h with hf

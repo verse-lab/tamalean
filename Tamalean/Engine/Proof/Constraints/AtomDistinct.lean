@@ -17,8 +17,8 @@ back (`Normalization.FreshSubstStable`, applied to the inverse renaming).  So if
 encodings differ, so do the terms.
 
 Soundness needs the carrier's open-comparison law (`GTheory.freshSubstStable`), which every
-carrier has, and that neither side mentions a concrete fresh name (otherwise a metavariable
-might denote it).
+carrier has, and that neither side mentions a fresh name (otherwise a metavariable might denote
+it).
 
 The proofs about these definitions are in `AtomDistinctSound.lean`.
 -/

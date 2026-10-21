@@ -33,7 +33,8 @@ theorem eval_determines : ∀ (p : GTermPattern TSig) {v₁ v₂ : TermValuation
   | .metaVar j, v₁, v₂, h, id, hid => by
     simp only [metas_metaVar, List.mem_singleton] at hid
     subst hid; simpa only [eval_metaVar] using h
-  | .concrete _, _, _, _, id, hid => by simp only [metas_concrete] at hid; nomatch hid
+  | .fresh _, _, _, _, id, hid | .const _, _, _, _, id, hid => by
+    simp only [metas_fresh, metas_const] at hid; nomatch hid
   | .func f args, v₁, v₂, h, id, hid => by
     simp only [eval_func, GTerm.func.injEq, true_and] at h
     simp only [metas_func, List.mem_flatMap] at hid

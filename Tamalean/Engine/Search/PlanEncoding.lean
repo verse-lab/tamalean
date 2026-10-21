@@ -75,7 +75,8 @@ inductive TermD where
 /-- A term pattern. -/
 inductive PatD where
   | metaVar (n : Nat)
-  | concrete (t : TermD)
+  | fresh (n : Nat)
+  | const (s : String)
   | func (f : Nat) (args : List PatD)
   deriving Inhabited, Repr
 
@@ -205,7 +206,8 @@ end
 mutual
 def encPat (sig : GProtocolSignature) : sig.GTermPattern → Option PatD
   | .metaVar id => some (.metaVar id.val)
-  | .concrete t => (encTerm sig t).map .concrete
+  | .fresh n => some (.fresh n)
+  | .const s => some (.const s)
   | .func f args => do
       let i ← idxFun sig f
       let as ← encPatList sig args
@@ -451,10 +453,7 @@ mutual
 /-- **A term pattern always encodes.** -/
 theorem encPat_isSome (sig : GProtocolSignature) :
     (p : sig.GTermPattern) → (encPat sig p).isSome = true
-  | .metaVar _ => rfl
-  | .concrete t => by
-      obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encTerm_isSome sig t)
-      simp [encPat, hd]
+  | .metaVar _ | .fresh _ | .const _ => rfl
   | .func f args => by
       obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp (idxFun_isSome sig f)
       obtain ⟨as, has⟩ := Option.isSome_iff_exists.mp (encPatList_isSome sig args)

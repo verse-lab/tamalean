@@ -96,10 +96,10 @@ namespace GTermPattern
 
 mutual
 
-/-- No fresh atom occurs in the pattern's concrete parts. -/
+/-- No fresh atom occurs in the pattern. -/
 def freshFree : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.freshFree
+  | .metaVar _ | .const _ => true
+  | .fresh _ => false
   | .func _ args => freshFreeList args
 
 def freshFreeList : List (GTermPattern TSig) → Bool
@@ -114,7 +114,8 @@ mutual
 `~(off + i)`. -/
 def encodeMetas (off : Nat) : GTermPattern TSig → GTerm TSig
   | .metaVar id => .fresh (off + id.val)
-  | .concrete t => t
+  | .fresh n => .fresh n
+  | .const s => .const s
   | .func f args => .func f (encodeMetasList off args)
 
 def encodeMetasList (off : Nat) : List (GTermPattern TSig) → List (GTerm TSig)
@@ -125,10 +126,10 @@ end
 
 mutual
 
-/-- Every fresh atom in the pattern's concrete parts is below `bound`. -/
+/-- Every fresh atom of the pattern is below `bound`. -/
 def freshBelow (bound : Nat) : GTermPattern TSig → Bool
-  | .metaVar _ => true
-  | .concrete t => t.freshBelow bound
+  | .metaVar _ | .const _ => true
+  | .fresh n => decide (n < bound)
   | .func _ args => freshBelowList bound args
 
 def freshBelowList (bound : Nat) : List (GTermPattern TSig) → Bool
@@ -139,10 +140,10 @@ end
 
 mutual
 
-/-- One more than the largest fresh atom in the pattern's concrete parts. -/
+/-- One more than the largest fresh atom of the pattern (`0` if there is none). -/
 def freshCeil : GTermPattern TSig → Nat
-  | .metaVar _ => 0
-  | .concrete t => t.freshCeil
+  | .metaVar _ | .const _ => 0
+  | .fresh n => n + 1
   | .func _ args => freshCeilList args
 
 def freshCeilList : List (GTermPattern TSig) → Nat

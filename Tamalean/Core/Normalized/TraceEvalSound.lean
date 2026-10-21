@@ -107,7 +107,7 @@ theorem termAt?_argwisePath (T : GTheory Sig) (x : TermMetaId) (tv : Sig.TermVal
       simp only [Option.some.injEq] at h
       subst h
       rfl
-  | concrete t => intro π h; simp [argwisePath?] at h
+  | fresh _ | const _ => intro π h; simp [argwisePath?] at h
   | func f args ih =>
       intro π h
       rw [argwisePath?] at h

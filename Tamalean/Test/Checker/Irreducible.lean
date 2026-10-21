@@ -37,7 +37,7 @@ open Tamalean.Test.Spthy.DHExponent
 abbrev Pat := protocolSig.GTermPattern
 
 def mv (k : Nat) : Pat := .metaVar ⟨k⟩
-def g : Pat := .concrete (.const "g")
+def g : Pat := .const "g"
 def expP (b e : Pat) : Pat := .func .exp [b, e]
 def multP (a b : Pat) : Pat := .func .mult [a, b]
 def oneP : Pat := .func .one []
@@ -557,7 +557,7 @@ end OtherSymbol
 The part of the search's irreducibility test that compares heads and sorts is a reflected closer
 (`NamedCloser.irreducibleHead`): the kernel evaluates it on a leaf hinted to it, and the leaf
 needs no proof in Lean's context.  It decides an irreducible application equated with an
-argument-wise application of another symbol, a name the context sorts, a concrete atom, or
+argument-wise application of another symbol, a name the context sorts, a name, or
 another irreducible application of another symbol.  It normalizes no term, so it leaves to Lean's
 context what only a normal form or a variant decides. -/
 

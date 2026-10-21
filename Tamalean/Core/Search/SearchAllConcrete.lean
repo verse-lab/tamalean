@@ -9,8 +9,8 @@ on concrete terms in use (`Reduction.dataAllConcrete`): the bindings of an insta
 target of a rewriting.  This module shows that every move the search takes meets a test at a
 context that passes it and applies no destructor, over a structural carrier
 (`dac_of_mem_acceptedMoves`), whatever the test, so that the leaves the search reaches are
-contexts the checker reaches (`SearchReachable.reached`, which takes this for the two tests as
-`SearchNamesUnprimed` and `SearchNamesOnly`, from `SearchNames.lean` and `SearchNamesOnly.lean`).
+contexts the checker reaches (`SearchReachable.reached`, which takes this for the test in use as
+`SearchNamesUnprimed`, from `SearchNames.lean`).
 The search builds its data from the context: the saturation binds a guard's variables to parts of
 the context's observations and facts, after its definitions too (`dac_of_saturationMove?`), and
 the rewriting of a term into its normal form proposes nothing on a context without destructors
@@ -274,12 +274,10 @@ theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
       simp [constraintPatterns] at hp
 
 /-- **A pattern without destructors has no subterm to rewrite** over a structural carrier: it is
-a normal form, open or concrete (`normTerm_eq_of_constructorOnly`). -/
+a normal form (`normTerm_eq_of_constructorOnly`). -/
 theorem redexes_eq_nil {T : GTheory Sig} (hT : T.constructorStructural = true) :
     ∀ p : Sig.GTermPattern, p.constructorOnly = true → redexes T p = []
-  | .metaVar _, _ => by simp [redexes]
-  | .concrete t, hp => by
-      simp [redexes, normTerm_eq_of_constructorOnly hT t hp]
+  | .metaVar _, _ | .fresh _, _ | .const _, _ => by simp [redexes]
   | .func f args, hp => by
       have hn : openNormal T (.func f args) = true := by
         unfold openNormal

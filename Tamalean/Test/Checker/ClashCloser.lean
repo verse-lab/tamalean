@@ -52,17 +52,17 @@ def freeReg : GRuleRegistry sig := { rules := [] }
 def acReg : GRuleRegistry sig :=
   { rules := [], theory := GTheory.ofACSpec (AC.acSpec₁ .mun) }
 
-/-- `g ∪ ~0 = g ∪ ~1`: contradictory under both theories. -/
+/-- `g ∪ ~0 = ~1`: a union and a name, contradictory under both theories. -/
 def distinctCtx : Ctx sig :=
-  [Constraint.eqTerm (.concrete (un g a)) (.concrete (un g b))]
+  [Constraint.eqTerm ((un g a).toPattern) b.toPattern]
 
 /-- `(g ∪ ~0) ∪ ~1 = (g ∪ ~1) ∪ ~0`: a reordered union, which the AC theory *satisfies*. -/
 def swapCtx : Ctx sig :=
-  [Constraint.eqTerm (.concrete (un (un g a) b)) (.concrete (un (un g b) a))]
+  [Constraint.eqTerm ((un (un g a) b).toPattern) ((un (un g b) a).toPattern)]
 
 /-- An equation with an open side: no closer may fire. -/
 def openCtx : Ctx sig :=
-  [Constraint.eqTerm (.metaVar ⟨0⟩) (.concrete (un g a))]
+  [Constraint.eqTerm (.metaVar ⟨0⟩) ((un g a).toPattern)]
 
 example : clashEquation acReg distinctCtx = true := by decide
 

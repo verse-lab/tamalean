@@ -43,10 +43,10 @@ variable {TSig : GTermSignature}
 mutual
 
 /-- Every application in the pattern is headed by a symbol of the theory, and there are
-no concrete subterms. -/
+no names. -/
 def patInTheory (isOpaque : TSig.FunSym → Bool) : GTermPattern TSig → Bool
   | .metaVar _ => true
-  | .concrete _ => false
+  | .fresh _ | .const _ => false
   | .func f ps => !isOpaque f && patInTheoryList isOpaque ps
 
 def patInTheoryList (isOpaque : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
@@ -125,7 +125,7 @@ def CoverIn (nrm : GTerm TSig → GTerm TSig) (inTheory : TSig.FunSym → Bool)
     ∃ c ∈ V.cases, ∃ σ, (∀ m ∈ c.metas, P (σ m)) ∧ c.Matches nrm V.sym args σ
 
 /-- The table mentions symbols of the theory only (its own symbol, and those of its cases'
-patterns), and no concrete term. -/
+patterns), and no name. -/
 def inTheory (isOpaque : TSig.FunSym → Bool) (V : SymbolVariants TSig) : Bool :=
   !isOpaque V.sym && V.cases.all fun c => c.patterns.all (patInTheory isOpaque)
 

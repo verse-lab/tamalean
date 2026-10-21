@@ -430,8 +430,8 @@ private partial def termE (sc : SymCtx) : Checker.TermD → MetaM Expr
 /-- A term pattern the search returns, rebuilt as a literal term. -/
 partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
   | .metaVar n => return mkAppN (mkConst ``GTermPattern.metaVar) #[sc.tsig, termIdE n]
-  | .concrete t => do
-      return mkAppN (mkConst ``GTermPattern.concrete) #[sc.tsig, ← termE sc t]
+  | .fresh n => return mkAppN (mkConst ``GTermPattern.fresh) #[sc.tsig, natE n]
+  | .const s => return mkAppN (mkConst ``GTermPattern.const) #[sc.tsig, mkStrLit s]
   | .func f args => do
       let fE ← symAt sc 0 sc.funs f
       let asE ← args.mapM (patE sc)
