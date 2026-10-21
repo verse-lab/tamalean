@@ -316,7 +316,7 @@ def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option SearchClose
 mutual
 /-- **The plan with an explicit leaf for every case**: `plan` at `ctx`, whose supply is `next`,
 walked as `checkLeafPlanFrom` walks it: at each reduction its cases, each with its supply
-(`checkReductionFromR`), a case the syntactic closer closes
+(`checkReductionFromG`, the data's graph sources first), a case the syntactic closer closes
 becoming a leaf of its own (the plan has no sub-plan for it, as the search builds it,
 `prunedCasesR`), every other taking the next sub-plan; every leaf hinted by the oracle
 (`leafHint`).  A leaf the search does not judge closed fails the conversion, unless `openLeaves`
@@ -331,7 +331,7 @@ def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
       | some (h, c) => some (.leaf h, acc.add h (some c) ctx)
       | none => if openLeaves then some (.leaf .lean, acc.add .lean none ctx) else none
   | .reduce r cases => do
-      let ctxs ← checkReductionFromR registry refs D next ctx r
+      let ctxs ← checkReductionFromG registry refs D next ctx r
       let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc ctxs cases
       some (.reduce r subs, acc.tally registry refs D next ctx r cases)
 termination_by p => (sizeOf p, 0)

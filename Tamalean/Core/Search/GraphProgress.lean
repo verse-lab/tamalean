@@ -492,7 +492,8 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
     have hnode : (Constraint.eqTerm (a.σ x) (b.σ x) : Constraint Sig).isNode = false := rfl
     exact ⟨_, hk, by simp [hnode, hnew]⟩
   unfold collisionCases prunedCasesR
-  simp only [hck, Option.map_some, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  simp only [checkReductionFromG, hck, Option.map_some, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte]
   cases hp : prunedCase registry c.2
   · simp [hp, hprog]
   · simp [hp]

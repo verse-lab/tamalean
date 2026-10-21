@@ -1131,6 +1131,7 @@ theorem modelScope : ModelScope registry refs D where
   argwise := fun f => by cases f <;> decide +kernel
   lastResort := by decide +kernel
   table := TableScope.nil
+  graphSources := rfl
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel

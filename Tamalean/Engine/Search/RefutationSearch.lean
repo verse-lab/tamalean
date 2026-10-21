@@ -292,12 +292,15 @@ def prunedCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFrom registry refs next ctx r).map (·.filter (!prunedCase registry ·.2))
 
-/-- `prunedCases` over the traces the criteria keep, with their data `D`: `checkReductionFromR`'s
-cases (`checkReductionPrunedFromR`, with the closer read on the cases' expansions). -/
+/-- `prunedCases` over the traces the criteria keep, with their data `D`: the cases the plan
+checker's reduction gives (`checkReductionFromG`: the data's graph sources first at `solveAction`
+and `solvePremise`, then the table and the rules, as `checkReductionFromR`), with the closer read
+on the cases' expansions.  With no graph source it is `checkReductionFromR`'s
+(`checkReductionFromG_of_nil`). -/
 def prunedCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
-  (checkReductionFromR registry refs D next ctx r).map (·.filter (!prunedCase registry ·.2))
+  (checkReductionFromG registry refs D next ctx r).map (·.filter (!prunedCase registry ·.2))
 
 mutual
 /-- **The search's judgment of a plan** at `ctx`, whose supply is `next`: `checkPlanFrom`, with
@@ -2055,9 +2058,9 @@ the reachable `KU t` its sources are chased through.  A `KU` the criteria settle
 (`settled t s`) has no origin move: its split, or the older logging it is merged into, solves
 it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`) has its origin taken: the
 rules that log it, whose `coerce` branch a forbidden pattern closes, as Tamarin solves such a
-`KU` goal by its construction rules alone.  So does a `KU t` that an entry of the source table
-applies to (`tableApplies`): `solveAction` takes the entry's cases, as Tamarin solves a goal by
-its precomputed sources first (`solveWithSource`). -/
+`KU` goal by its construction rules alone.  So does a `KU t` that an entry of the source table or
+a graph source applies to (`tableApplies`, `sourceApplies`): `solveAction` takes its cases, as
+Tamarin solves a goal by its precomputed sources first (`solveWithSource`). -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
     (A : GActionPattern Sig) (s : TimeMetaId) (r : Reduction Sig)
     (kdForbidden : Sig.GTermPattern → Bool := fun _ => false)
@@ -2465,27 +2468,36 @@ tier (`backstopMoves`), which it consults only where no other tier offers a move
 fuel. -/
 def rawChaseBound : Nat := 3
 
-/-- **A `KU t` in the state at `slot`, by the source table**: logging it (`kuLog`) where an entry
-of the table applies to the logged `KU t` at the new slot, whose `solveAction` then takes the
-entry's cases (`originMove?`), as Tamarin solves a `KU` premise as a `KU` goal by its sources.
-`some none` where the context logs `KU t` before `slot` already, at a step it has or that an entry
-applies to: that logging is the goal, and the fact needs no chase of its own; `none` where the
-table has no entry for it, and the fact is chased by the rules. -/
+/-- **A source of the data applies to the logged `KU t` at `s`**: an entry of the source table
+(`tableSolveActionCases?`) or a graph source (`graphActionCases?`), whose cases `solveAction`
+then takes, as the plan checker's reduction reads them (`checkReductionFromG`). -/
+def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (t : Sig.GTermPattern) : Bool :=
+  (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome
+    || (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome
+
+/-- **A `KU t` in the state at `slot`, by the source table or a graph source**: logging it
+(`kuLog`) where an entry of the table or a graph source applies to the logged `KU t` at the new
+slot (`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as Tamarin
+solves a `KU` premise as a `KU` goal by its sources.  `some none` where the context logs `KU t`
+before `slot` already, at a step it has or that a source applies to: that logging is the goal,
+and the fact needs no chase of its own; `none` where no source applies to it, and the fact is
+chased by the rules. -/
 def tableKuLog? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (slot : TimeMetaId) : Option (Option (Reduction Sig)) :=
-  if D.table.isEmpty then none else
+  if D.table.isEmpty && D.graphSources.isEmpty then none else
   let rc := readCtx ctx
   if rc.any (fun c => match c with
       | .formula (.atom true (.action (.KU t') p)) =>
           t' == t && rc.contains (.ltIdx p slot) && (hasRuleAt rc p
-            || (tableSolveActionCases? registry D.table next ctx p (.KU t)).isSome)
+            || sourceApplies registry D next ctx p t)
       | _ => false) then some none else
   let r := Reduction.kuLog t slot
   match checkReductionFrom registry [] next ctx r with
   | some [c] =>
-      if (tableSolveActionCases? registry D.table c.1 c.2 ⟨next.slot⟩ (.KU t)).isSome
-      then some (some r) else none
+      if sourceApplies registry D c.1 c.2 ⟨next.slot⟩ t then some (some r) else none
   | _ => none
 
 /-- **A source table has an entry for applications of `f` in normal form**: an entry whose goal
@@ -2762,8 +2774,7 @@ def chaseMoves (registry : GRuleRegistry Sig)
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
       (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-        (tableApplies := fun t s =>
-          (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
+        (tableApplies := fun t s => sourceApplies registry D next ctx s t))
   let main :=
     origins
     ++ freshKU
