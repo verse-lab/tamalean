@@ -25,9 +25,9 @@ reads a match (`MatchRead`).
 * **The guards.**  At values at which a guard of the universal is false, its negation, a disjunct
   of the body, holds; at the others the guards hold, and the saturation reads a match there.
 
-What is left is that the saturation reads a match at every value of a universal's binders at
-which its guards hold on the built trace (`MatchRead`): `ConstructionGaps.guardsMatched` in
-`Tamalean/Core/Search/Completeness.lean`.
+The saturation reads a match at every value of a universal's binders at which its guards hold on
+the built trace (`MatchRead`) where what is left of it holds (`GuardsLeft`, `GuardsMatch.lean`):
+`ConstructionGaps.guardsMatched` in `Tamalean/Core/Search/Completeness.lean`.
 -/
 
 namespace Tamalean.Core.Refutation.SolvedForm

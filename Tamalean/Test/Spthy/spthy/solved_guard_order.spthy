@@ -1,0 +1,36 @@
+/* Equation guards in two orders: each pair of lemmas states one property, with the equations of a
+   universal's antecedent in two orders.  In `out_of_order` and `ex_out_of_order` the first
+   equation, `y = z`, relates two variables that no action binds, and the equations after it bind
+   both.  All four lemmas hold. */
+theory SolvedGuardOrder
+begin
+
+rule P:
+  [ ]
+  --[ A('d'), B('c') ]->
+  [ ]
+
+rule Q:
+  [ ]
+  --[ C('e') ]->
+  [ ]
+
+/* true: the assumption fails on every trace with a step of P, whose B('c') would need C('c') */
+lemma in_order:
+  "(All x y z #i. B(x) @ #i & y = x & z = x & y = z ==> C(y) @ #i) ==>
+    (All a #k. A(a) @ #k ==> Ex #j. C('c') @ #j)"
+
+/* true: the same lemma, with `y = z` first */
+lemma out_of_order:
+  "(All x y z #i. B(x) @ #i & y = z & y = x & z = x ==> C(y) @ #i) ==>
+    (All a #k. A(a) @ #k ==> Ex #j. C('c') @ #j)"
+
+/* true: the step of P that logs A also logs B('c') */
+lemma ex_in_order:
+  "All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j & y = x & z = x & y = z"
+
+/* true: the same lemma, with `y = z` first */
+lemma ex_out_of_order:
+  "All a #i. A(a) @ #i ==> Ex x y z #j. B(x) @ #j & y = z & y = x & z = x"
+
+end

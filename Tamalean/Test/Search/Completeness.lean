@@ -970,6 +970,48 @@ info: 'Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false' depends on a
 #print axioms Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false
 
 /--
+info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.matchRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms BuiltFromSolved.matchRead
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsLeft' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsLeft
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.realRun_of_observed' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.realRun_of_observed
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_ordered' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_ordered
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
