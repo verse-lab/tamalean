@@ -2214,9 +2214,9 @@ Limitations:
   step has one: the search equates the two nodes, parameter by parameter
   (`nodeEq`), as part of the same eager moves, as Tamarin unifies two merged rule
   instances. The moves cost no fuel.
-  What differs from Tamarin: the equations are kept, not substituted (except over Diffie–Hellman, below), so the younger step's facts stay in the context under
-  their own names, where a fact that is another fact under such a name gets no
-  chase of its own. A branch in which one `Fr` fact is consumed at two
+  The checker keeps the equations, and the search substitutes them at once, for
+  every model (below), as Tamarin applies its unifier, so the younger step's
+  facts take the older step's names. A branch in which one `Fr` fact is consumed at two
   different premise positions of one step is closed by a closer
   (`freshTwiceClash`), where Tamarin identifies the two Fresh instances that
   supply them (DG4) and finds two edges out of one linear conclusion (DG3).
