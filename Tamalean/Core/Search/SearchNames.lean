@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.SearchAllConcrete
 import Tamalean.Core.Search.Invariant.NamesUnprimed
 
 /-!
@@ -29,14 +29,6 @@ namespace SearchNames
 open FormulaMoves AttackerMoves QuietWalk
 
 /-! ## The saturation's bindings -/
-
-/-- A formula of the list the saturation reads is a formula of the context. -/
-theorem formula_mem_of_mem_formulaList {ctx : Ctx Sig} {φ : NNFFormula Sig}
-    (h : φ ∈ formulaList ctx) : Constraint.formula φ ∈ ctx := by
-  obtain ⟨c, hc, hcφ⟩ := List.mem_filterMap.mp h
-  split at hcφ
-  · cases hcφ; exact hc
-  · cases hcφ
 
 /-- The resolution of an action whose names have no prime has none, under definitions that have
 none. -/
@@ -204,90 +196,6 @@ theorem guardedOf_eqs_unprimed {φ : NNFFormula Sig} {g : Guarded Sig}
     have := unprimed_of_mem_disjuncts body hbody d (mem_disjuncts_of_split (.inr hd))
     rwa [negEqAtom?_some hda] at this
 
-/-! ## The rewriting -/
-
-/-- The patterns of a formula's atoms apply no destructor where the formula applies none. -/
-theorem constructorOnly_of_mem_formulaPatterns :
-    ∀ {φ : NNFFormula Sig}, φ.constructorOnly = true →
-      ∀ {p : Sig.GTermPattern}, p ∈ formulaPatterns φ → p.constructorOnly = true
-  | .tt, _, _, hp | .ff, _, _, hp => by simp [formulaPatterns] at hp
-  | .atom _ (.action (.Fresh a) _), hφ, _, hp | .atom _ (.action (.K a) _), hφ, _, hp
-  | .atom _ (.action (.KU a) _), hφ, _, hp => by
-      simp only [formulaPatterns, List.mem_singleton] at hp
-      subst hp; exact hφ
-  | .atom _ (.action (.ProtoAction _ as) _), hφ, _, hp => by
-      simp only [formulaPatterns] at hp
-      exact List.all_eq_true.mp hφ _ hp
-  | .atom _ (.mEq a b), hφ, _, hp => by
-      simp only [NNFFormula.constructorOnly, FormulaAtom.toTrace, TraceFormula.constructorOnly,
-        Bool.and_eq_true] at hφ
-      simp only [formulaPatterns, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl
-      · exact hφ.1
-      · exact hφ.2
-  | .atom _ (.tLt _ _), _, _, hp | .atom _ (.tEq _ _), _, _, hp => by
-      simp [formulaPatterns] at hp
-  | .and l r, hφ, _, hp | .or l r, hφ, _, hp => by
-      simp only [NNFFormula.constructorOnly, Bool.and_eq_true] at hφ
-      simp only [formulaPatterns, List.mem_append] at hp
-      rcases hp with hp | hp
-      · exact constructorOnly_of_mem_formulaPatterns hφ.1 hp
-      · exact constructorOnly_of_mem_formulaPatterns hφ.2 hp
-  | .allM _ _ b, hφ, _, hp | .exM _ _ b, hφ, _, hp | .allT _ b, hφ, _, hp
-  | .exT _ b, hφ, _, hp => constructorOnly_of_mem_formulaPatterns (φ := b) hφ hp
-
-/-- The patterns a constraint records, which a rewriting reaches, apply no destructor where the
-constraint applies none. -/
-theorem constructorOnly_of_mem_constraintPatterns {c : Constraint Sig}
-    (hc : c.constructorOnly = true) {p : Sig.GTermPattern} (hp : p ∈ constraintPatterns c) :
-    p.constructorOnly = true := by
-  cases c with
-  | formula φ => exact constructorOnly_of_mem_formulaPatterns hc hp
-  | frPremise a s =>
-      simp only [constraintPatterns, List.mem_singleton] at hp
-      subst hp; exact hc
-  | termCondition cond =>
-      cases cond <;>
-        (simp only [constraintPatterns, List.mem_singleton] at hp; subst hp; exact hc)
-  | factInState F s | premiseAt F s | conclusionAt F s =>
-      cases F <;> simp only [constraintPatterns, factPatterns, List.mem_singleton] at hp <;>
-        first
-          | (subst hp; exact hc)
-          | exact List.all_eq_true.mp hc _ hp
-  | node s n =>
-      simp only [constraintPatterns] at hp
-      exact List.all_eq_true.mp (Node.constructorOnly_iff.mp hc).2 p hp
-  | irreducible _ | irreducibleAC _ | ruleAt _ _ | edge _ _ _ _ | chain _ _ _ _ =>
-      simp [constraintPatterns] at hp
-
-/-- **A pattern without destructors has no subterm to rewrite** over a structural carrier: it is
-a normal form, open or concrete (`normTerm_eq_of_constructorOnly`). -/
-theorem redexes_eq_nil {T : GTheory Sig} (hT : T.constructorStructural = true) :
-    ∀ p : Sig.GTermPattern, p.constructorOnly = true → redexes T p = []
-  | .metaVar _, _ => by simp [redexes]
-  | .concrete t, hp => by
-      simp [redexes, normTerm_eq_of_constructorOnly hT t hp]
-  | .func f args, hp => by
-      have hn : openNormal T (.func f args) = true := by
-        unfold openNormal
-        simp only [decide_eq_true_eq]
-        exact normTerm_eq_of_constructorOnly hT _ (encodeMetas_constructorOnly _ _ hp)
-      simp [redexes, hn]
-
-/-- **No pattern of a context without destructors has a subterm to rewrite** over a structural
-carrier. -/
-theorem redexes_flatMap_nil {T : GTheory Sig} (hT : T.constructorStructural = true)
-    {ps : List Sig.GTermPattern} (h : ∀ p ∈ ps, p.constructorOnly = true) :
-    (ps.eraseDups.flatMap (redexes T)).eraseDups = [] := by
-  rw [List.flatMap_eq_nil_iff.mpr fun p hp => redexes_eq_nil hT p (h p (List.mem_eraseDups.mp hp))]
-  rfl
-
-theorem constructorOnly_of_mem_flatMap_constraintPatterns {ctx : Ctx Sig} (hd : NoDestructor ctx)
-    {p : Sig.GTermPattern} (hp : p ∈ ctx.flatMap constraintPatterns) :
-    p.constructorOnly = true := by
-  obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
-  exact constructorOnly_of_mem_constraintPatterns (hd c hc) hp
-
 /-! ## The other generators -/
 
 /-- A reduction other than an instance and a rewriting supplies no data of its own. -/
@@ -323,19 +231,6 @@ theorem dun_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
     · cases hx
     · cases hx; rfl
   · cases hx
-
-/-- **The rewriting has no move on a context without destructors, over a structural carrier**:
-every pattern of such a context is a normal form, open or concrete
-(`normTerm_eq_of_constructorOnly`), so none is a subterm to rewrite (`redexes`). -/
-theorem normalizationMove?_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (hT : registry.theory.constructorStructural = true)
-    (hd : NoDestructor ctx) : normalizationMove? registry ctx memo next = none := by
-  unfold normalizationMove?
-  simp only
-  split
-  · rfl
-  rw [redexes_flatMap_nil hT (fun p hp => constructorOnly_of_mem_flatMap_constraintPatterns hd hp)]
-  rfl
 
 /-- The rewriting the search takes supplies no data, on a context without destructors over a
 structural carrier: it takes none there (`normalizationMove?_eq_none`). -/
