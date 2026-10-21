@@ -9,7 +9,9 @@ Three models in the scope of the completeness statements, each with a false lemm
 falsifies them) whose search reached a leaf that the solved check accepted, while the trace the
 construction built from it did not realize it: a formula of the leaf was false on the trace.
 `certify` stayed sound, since the witness check rejected the trace, but found no attack.  Every
-solved leaf of the three now realizes its leaf, and `certify` reports each attack.
+solved leaf of the three now realizes its leaf, and `certify` reports each attack.  A fourth,
+`SolvedTwoSends`, has a universal guarded by `K` and two receipts of one message, where the
+construction could add a sending step the leaf does not record; it does not.
 
 * **A universal whose guard's variable a definition fixes** (`SolvedUniversal`): the negation of
   the lemma has `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, and a leaf had `?0 = 'c'` and three
@@ -30,7 +32,7 @@ solved leaf of the three now realizes its leaf, and `certify` reports each attac
   `'P0'` violates it.  The negation has `∀#1. ¬Got('P0') @ #1` and the observation `Got(?0)`,
   which the guard does not match, since `?0` has no definition, so the check finds the universal
   saturated.  The construction gave `?0` the name `P0`, as in `SolvedNames`, and the built trace
-  falsified the universal.  This was where the gap `ConstructionGaps.universalsHold` failed.
+  falsified the universal.  This was where the gap on the universals, now `ConstructionGaps.guardsMatched`, failed.
 
 The construction now gives the `i`-th public variable a leaf leaves open the `i`-th column name
 followed by a prime: `A'`, `B'`, …, `Z'`, `AA'`, … (`SolvedForm.publicName`).  No quoted name of
@@ -44,6 +46,7 @@ namespace Tamalean.Test.Search.SolvedFormulas
 tamarin_theory_file "../Spthy/spthy/solved_universal.spthy"
 tamarin_theory_file "../Spthy/spthy/solved_names.spthy"
 tamarin_theory_file "../Spthy/spthy/solved_universal_names.spthy"
+tamarin_theory_file "../Spthy/spthy/solved_two_sends.spthy"
 
 namespace SolvedUniversal
 
@@ -113,5 +116,35 @@ attack trace (1 steps; ~n is a fresh name, $c a public name):
 example : Lemmas.some_p0 := by certify
 
 end SolvedUniversalNames
+
+namespace SolvedTwoSends
+
+/-! A universal guarded by `K` holds on the built trace, with two receipts of one message: each
+`In` premise has its own sending step in the leaf, which the construction places where the leaf
+does, so no other step logs a `K` the guard could match.  The attack sends twice before the first
+receipt. -/
+
+/--
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
+-/
+#guard_msgs in
+example : Lemmas.sent_between := by solved_table
+
+/--
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (6 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. gen_fresh: [Fr(~0)] --[KU(~0)]-> [KU(~0)]
+  2. isend: [KU(~0)] --[K(~0)]-> [In(~0)]
+  3. isend: [KU(~0)] --[K(~0)]-> [In(~0)]
+  4. S: [In(~0)] --[Got(~0)]-> []
+  5. S: [In(~0)] --[Got(~0)]-> []
+-/
+#guard_msgs in
+example : Lemmas.sent_between := by certify
+
+end SolvedTwoSends
 
 end Tamalean.Test.Search.SolvedFormulas
