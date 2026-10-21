@@ -37,7 +37,7 @@ every goal of its kind, in the order the check finds them:
   leaf needs it (`Need`), and a chain that is open;
 * **formulas** (`formulaGoals`): a conjunction, a disjunction or an existential that the leaf has
   not opened, and the next instance of a guarded universal (`saturationMove?`, read as the check
-  reads it: from an empty path, without the seeded lemmas);
+  reads it: from an empty path, with the seeded lemmas no candidates);
 * **the normal forms of the criteria** (`pairingGoals`, `mergeGoals`, `orderGoals`): a pending
   eager split, merge or ordering, and a `KD` of a message variable that nothing constrains.
 
@@ -468,7 +468,10 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
 existentials of the context that it has not opened (`openedIn`), and `⊥`; the universals guarded
 by `KU` or `Fresh`; then the next instance of a guarded universal, which `saturationMove?` finds
 as from an empty path (`{}`), without `reuseChainBound`.  The seeded lemmas `lemmas` are exempt:
-they hold on every valid trace.  `next` is the supply of the context. -/
+they hold on every valid trace, so the check neither opens them nor instantiates them.  They are
+still formulas of the leaf: an instance whose result is a seeded lemma, or one of whose
+disjuncts a seeded lemma makes true, adds nothing, as the search reads it (`exempt`).  `next` is
+the supply of the context. -/
 def formulaGoals (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) : List (Goal Sig) :=
   let slots := (ctx.flatMap Constraint.timeMetas).eraseDups
@@ -490,7 +493,7 @@ def formulaGoals (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
             then some (.unrecordedGuard φ) else none
         | none => none
     | _ => none) ++
-  ((saturationMove? registry own {} (chainBound := false) (next := next)).map
+  ((saturationMove? registry ctx {} (chainBound := false) (next := next) (exempt := lemmas)).map
     Goal.uninstantiated).toList
 
 /-! ## The normal forms of the criteria -/

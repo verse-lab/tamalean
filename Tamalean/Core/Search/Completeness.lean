@@ -1666,7 +1666,9 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   realization, those that are no seeded lemma, where the construction's names for the variables
   the leaf leaves open are faithful (`SolvedForm.OpenNamesFaithful`), as they are at every leaf
   the search reaches (proved: no name of such a leaf has a prime, `Reached.namesUnprimed`, nor one
-  of the rules, `ModelScope.names`, so `SolvedForm.openNamesFaithful_of_unprimedNamesB` applies).
+  of the rules, `ModelScope.names`, so `SolvedForm.openNamesFaithful_of_unprimedNamesB` applies),
+  and where the seeded lemmas hold on every valid trace (`LemmasHold`, the precondition of the
+  statements).
   The solved check finds no guarded universal with a new instance at a match of its guards
   against the leaf's observations (`saturationMove?`) and none guarded by `KU` or `Fresh`
   (proved: `leafFailure_ne_unrecordedGuard`), and reads a statement that no step lies between two
@@ -1703,13 +1705,17 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     is refuted only where they are one slot or the leaf has that equality, not where several
     equalities make them one class;
   * the instance's residual then holds: the leaf has it, a smaller formula, or one of its
-    disjuncts holds in the leaf (`validIn`);
+    disjuncts holds in the leaf (`validIn`).  The check reads the seeded lemmas, as the search
+    does, as formulas the leaf has (`saturationMove?`, whose `exempt` it gives them): where the
+    leaf has the residual, or the disjunct that holds, only as a seeded lemma, it holds on the
+    built trace, a valid trace (`BuiltFromSolved.validTrace`), since the seeded lemmas hold on
+    every valid trace, which the field takes (`LemmasHold`);
   * the statements that no step lies between two slots (`Constraint.adjacent`, which `kuFact`
     adds) hold: no guard decides them, and the construction must place no step between the two
     time points.
   Discharged by those proofs. -/
   universalsHold : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
-    OpenNamesFaithful registry (readCtx l.ctx) →
+    OpenNamesFaithful registry (readCtx l.ctx) → LemmasHold registry lemmas →
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       isUniversal ψ = true → ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv
   /-- TODO (completeness gap): **the built trace realizes the leaf's chains that were neither
@@ -2140,7 +2146,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     | formula ψ =>
         exact hB.formulas S hc (hB.evalT_formulas hT S.model.names S.model.actionsAlone
           (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
-          (cons.universalsHold l w rz hB hfaith) ψ (Ctx.mem_expand_of_mem hc rfl))
+          (cons.universalsHold l w rz hB hfaith hlem) ψ (Ctx.mem_expand_of_mem hc rfl))
     | edge s k t i => exact hB.holdsB_edge hT (cons.edgeProviders l w rz hB) hc
     | chain s k t i =>
         exact hB.holdsB_chain hT hinv.chainStarts (cons.edgeProviders l w rz hB)
@@ -4399,8 +4405,9 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     NotOfStepLeft D.table l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
 
-/-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions, attacker
-facts and formulas, for the search from `ctx₀` with the seeded lemmas `lemmas`. -/
+/-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions and attacker
+facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every failure on formulas has
+a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
 structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **an occurrence no step supplies, which a step of the leaf
@@ -4573,27 +4580,6 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))) →
     AttackerMoves.KUWithheld registry refs D l t s → HasMove registry refs D l
-  /-- TODO (completeness gap): **a guarded universal with a new instance has a move, where the
-  search's saturation finds none**.  Where the search's saturation step finds an instance on the
-  leaf (`saturationStep?`), the search takes it (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`:
-  every tier before it offers a move whose data apply no destructor, and the checker accepts the
-  instance).  Where the step finds an instance only past `reuseChainBound` (an instance matched
-  on what earlier instances added, of a lemma that feeds itself), the search's last tier takes it
-  (`AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance`).  The step asks `saturationMove?`
-  with the path's bookkeeping, and, where that finds none, as the check asks it: with no instance
-  taken and no logging done (`Memo.unbooked`), so that an instance the path took at a context
-  where its residual, which drops the disjuncts the context refutes, was another, or a logging a
-  rewriting lost, is taken again.  The check asks it on the leaf's expansion without its seeded
-  lemmas and without `reuseChainBound`, so what is left is where the two calls still disagree: a
-  seeded lemma, which the check leaves out of the formulas it reads, changes what the search reads
-  (a residual that is a seeded lemma).  (The search's last tier also matches modulo AC past
-  `dealCap`, and the check does not; the difference does not matter in the scope, whose carriers
-  have no AC symbols.)  No model is known where it fails.  Discharged by a proof
-  that a seeded lemma changes nothing the saturation reads but its own instances. -/
-  uninstantiated : ∀ l r, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.goal (.formula (.uninstantiated r)))) →
-    saturationMove? registry l.ctx l.memo.unbooked false l.next false = none →
-    HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -4700,8 +4686,13 @@ rules at one class of slots have `nodeEq`
 (`hasMove_of_twoRules`); and a formula the leaf has not opened has its opening
 (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`, `acceptedMoves_ne_nil_of_unopened_msg`),
 also where the leaf fails the check first with a negated action
-(`acceptedMoves_ne_nil_of_not_openedIn_any`).  A failure a closer answers contradicts the leaf
-being open.
+(`acceptedMoves_ne_nil_of_not_openedIn_any`); and a guarded universal with an instance the check
+finds has a move: the search's saturation takes an instance
+(`FormulaMoves.acceptedMoves_ne_nil_of_saturation`), past `reuseChainBound` in its last tier
+(`AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance`), and that tier finds one wherever the
+check does, the seeded lemmas being formulas of the leaf for both
+(`FormulaMoves.saturationMove?_isSome_of_uninstantiated`).  A failure a closer answers
+contradicts the leaf being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
@@ -4892,8 +4883,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   cases hs' : saturationStep? registry l.ctx l.memo l.next (chainBound := false) with
                   | some r' => exact AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance hs'
                   | none =>
-                      exact goal.uninstantiated l r ho hf
-                        (FormulaMoves.saturationMove?_unbooked_eq_none hs')
+                      -- the check's instance is one the search's last tier finds
+                      have h := FormulaMoves.saturationMove?_isSome_of_uninstantiated
+                        S.model.theory.1 hf
+                      rw [FormulaMoves.saturationMove?_unbooked_eq_none hs'] at h
+                      cases h
           | unrecordedGuard φ =>
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)
   | normalForm f =>

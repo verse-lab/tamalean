@@ -1,0 +1,19 @@
+/*
+  A reused lemma that is the result of an instance: `distinct` says that 'a' and 'b' are two
+  names, and the negation of `some_b` has the universal `All x #j. P(x) @ #j ==> not(x = 'b')`,
+  whose instance at the step of `R` says the same.  Tamarin 1.12.0 verifies `distinct` and
+  falsifies `some_b` (Tamalean/Test/Reuse/SeededResult.lean).
+*/
+theory LemmaResult
+begin
+
+rule R:
+  [ ] --[ P('a') ]-> [ ]
+
+lemma distinct [reuse]:
+  "not('a' = 'b')"
+
+lemma some_b:
+  "(Ex #i. P('a') @ #i) ==> (Ex x #j. P(x) @ #j & x = 'b')"
+
+end

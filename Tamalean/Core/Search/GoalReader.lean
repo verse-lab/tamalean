@@ -322,8 +322,8 @@ theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFForm
                 then some (.unrecordedGuard φ) else none
             | none => none
         | _ => none).orElse fun _ =>
-      (saturationMove? registry own {} (chainBound := false) (next := next)).map
-        .uninstantiated).map fun f => .goal (.formula f) := by
+      (saturationMove? registry ctx {} (chainBound := false) (next := next)
+        (exempt := lemmas)).map .uninstantiated).map fun f => .goal (.formula f) := by
   simp only [formulaFailure, formulaGoals]
   rw [head?_append_map, head?_append_map, orElse_orElse, map_orElse, map_orElse]
   congr 1
@@ -343,7 +343,7 @@ theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFForm
       cases guardedOf φ <;> simp only [apply_ite (Option.map Goal.failure),
         apply_ite (Option.map fun f : FormulaFailure Sig => Failure.goal (.formula f))] <;> rfl
     · funext _
-      cases saturationMove? _ _ _ _ _ _ <;> rfl
+      cases saturationMove? _ _ _ _ _ _ _ <;> rfl
 
 /-- The condition on pairing is the first pending eager split. -/
 theorem pairingFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)

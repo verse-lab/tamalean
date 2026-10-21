@@ -105,7 +105,9 @@ Tamarin's counterpart:
 8. **Formulas.**  A conjunction has both parts in the context, a disjunction one, an
    existential an instance; and no guarded universal has a new instance at a match of its guards
    (`Search.saturationMove?`, from an empty path).  The seeded lemmas are exempt: they hold on
-   every valid trace.  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`; Tamarin saturates its reuse lemmas
+   every valid trace, so the check neither opens nor instantiates them.  It still reads them, as
+   the search does, as formulas of the leaf: an instance that says only what a seeded lemma says
+   is not new.  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`; Tamarin saturates its reuse lemmas
    too, which a model does not need.  A universal guarded by `KU`, or by the built-in `Fresh`,
    is not decided: the steps the construction adds log these actions, and the leaf does not
    record them.  Such a leaf fails here.
@@ -452,8 +454,8 @@ def isAdjacency (φ : NNFFormula Sig) : Bool :=
   !(adjEdges [Constraint.formula φ]).isEmpty
 
 /-- **Formulas.**  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`.  The seeded lemmas `lemmas` are
-exempt.  `next` is the supply of the context, for the instance the search would take next
-(`formulaGoals`). -/
+exempt: not opened and not instantiated, but formulas of the leaf (`formulaGoals`).  `next` is
+the supply of the context, for the instance the search would take next. -/
 def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) : Option (Failure Sig) :=
   (formulaGoals registry lemmas ctx next).head?.map Goal.failure
