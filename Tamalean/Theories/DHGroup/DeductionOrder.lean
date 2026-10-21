@@ -23,6 +23,11 @@ a deconstruction at a symbol of the group whose `KD` premise the new run has onl
 `DeductionRequirements.order` assembles the requirements of the criterion from those of normal
 deduction, of the commutative criterion and the check that the carrier's commutative symbols are
 the group's (`mult`), which the kernel decides.
+
+The blocks take the flag of fresh names (`DeductionOrder.OrderClosure`): with it, the derivation
+of an atom's `KU` builds a component without a fresh name from public names
+(`DeductionOrder.kuFromKD`), and `d_inv_0` of a `KD` the run has concludes a term with a fresh
+name, since the run has `KD` of no other.
 -/
 
 namespace Tamalean.Theories.DHGroup
@@ -41,38 +46,41 @@ variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)
   {S : Symbols Sig.toGTermSignature} (K : Constructors S)
 
 /-- **The steps that make an atom known by construction, after the run `cur`**: none where the
-run has `KU` of it; the derivation of its `KU` from its `KD` (`kuFromKD`) where the run has `KD`
-of it; `d_inv_0` and that derivation where the run has `KD` of its inverse. -/
-def atomBlockKU (cur : GDetailedTrace Sig) (u : Sig.GTerm) : GDetailedTrace Sig :=
+run has `KU` of it; the derivation of its `KU` from its `KD` (`kuFromKD`, with the flag of fresh
+names) where the run has `KD` of it; `d_inv_0` and that derivation where the run has `KD` of its
+inverse. -/
+def atomBlockKU (fresh : Bool) (cur : GDetailedTrace Sig) (u : Sig.GTerm) : GDetailedTrace Sig :=
   if kuConcludedIn cur u then []
-  else if kdConcludedIn cur u then kuFromKD registry heads cur u
+  else if kdConcludedIn cur u then kuFromKD registry heads fresh cur u
   else if kdConcludedIn cur (.func S.inv [u]) then
     dInv registry K (.func S.inv [u]) ::
-      kuFromKD registry heads (cur ++ [dInv registry K (.func S.inv [u])]) u
+      kuFromKD registry heads fresh (cur ++ [dInv registry K (.func S.inv [u])]) u
   else []
 
 /-- The steps that make a list of atoms known by construction, one after the other. -/
-def atomsBlockKU (cur : GDetailedTrace Sig) : List Sig.GTerm → GDetailedTrace Sig
+def atomsBlockKU (fresh : Bool) (cur : GDetailedTrace Sig) :
+    List Sig.GTerm → GDetailedTrace Sig
   | [] => []
   | u :: us =>
-      atomBlockKU registry heads K cur u ++
-        atomsBlockKU (cur ++ atomBlockKU registry heads K cur u) us
+      atomBlockKU registry heads K fresh cur u ++
+        atomsBlockKU fresh (cur ++ atomBlockKU registry heads K fresh cur u) us
 
 /-- **The block that makes a group normal form known by construction**: its atoms, then the
 normal form from them (`bagSteps`). -/
-def groupBlockKU (cur : GDetailedTrace Sig) (r : Sig.GTerm) : GDetailedTrace Sig :=
-  atomsBlockKU registry heads K cur
+def groupBlockKU (fresh : Bool) (cur : GDetailedTrace Sig) (r : Sig.GTerm) :
+    GDetailedTrace Sig :=
+  atomsBlockKU registry heads K fresh cur
       ((gflat S.mult S.inv S.one r).1 ++ (gflat S.mult S.inv S.one r).2) ++
     bagSteps registry K (gflat S.mult S.inv S.one r).1 (gflat S.mult S.inv S.one r).2
 
 /-- **The block for a deconstruction whose `KD` premise the run has only as `KU`**: for
 `d_exp_0(q^w, x)`, the merged exponent `(w*x)↓`, then `ku_exp(q, (w*x)↓)`; nothing for any other
 step. -/
-def orderBlock (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
+def orderBlock (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 then
     match registry.theory.normTerm (st.valuation ⟨0⟩) with
     | .func _ [q, w] =>
-        groupBlockKU registry heads K acc (registry.theory.normTerm
+        groupBlockKU registry heads K fresh acc (registry.theory.normTerm
             (.func S.mult [w, registry.theory.normTerm (st.valuation ⟨1⟩)])) ++
           [kuExp registry K q (registry.theory.normTerm
             (.func S.mult [w, registry.theory.normTerm (st.valuation ⟨1⟩)]))]
@@ -131,10 +139,12 @@ theorem inv_inv_normal {a : Sig.GTerm} (ha : registry.theory.normTerm a = a)
 
 /-- **An atom known up to inverse is made known by construction**, by steps that keep what the
 run keeps. -/
-theorem atomBlockKU_grows {cur : GDetailedTrace Sig} {t : GState Sig}
-    (hcur : GSteps registry initialState cur t) (hk : Kept registry C.tests heads cur)
+theorem atomBlockKU_grows {fresh : Bool} (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests)
+    {cur : GDetailedTrace Sig} {t : GState Sig}
+    (hcur : GSteps registry initialState cur t) (hk : Kept registry C.tests heads fresh cur)
     {u : Sig.GTerm} (hu : IsGAtom S.mult S.inv S.one u) (hknown : KnownUpToInverse S t u) :
-    ∃ t', Grows registry C.tests heads cur t (atomBlockKU registry heads C.constructors cur u) t' ∧
+    ∃ t', Grows registry C.tests heads fresh cur t
+        (atomBlockKU registry heads C.constructors fresh cur u) t' ∧
       GFact.KU u ∈ t'.persistent := by
   have hs := fun g (hg : g ∈ C.tests.single) => C.requirements.single_spec hg
   have hna := fun g (hg : C.tests.inT g = true) => C.normal.not_argwise hg
@@ -147,7 +157,7 @@ theorem atomBlockKU_grows {cur : GDetailedTrace Sig} {t : GState Sig}
   by_cases h₂ : kdConcludedIn cur u = true
   · rw [ite_eq_left h₂]
     have hKD := (kd_mem_iff hcur).mpr h₂
-    exact kuFromKD_spec hs hna hco u cur t hcur hk (Known.normal hcur (.inr hKD)) hKD
+    exact kuFromKD_spec hs hna hco hF u cur t hcur hk (Known.normal hcur (.inr hKD)) hKD
   rw [ite_eq_right h₂]
   by_cases h₃ : kdConcludedIn cur (.func S.inv [u]) = true
   · -- `KD` of the inverse: `d_inv_0`, then the derivation of the atom's `KU`
@@ -159,26 +169,33 @@ theorem atomBlockKU_grows {cur : GDetailedTrace Sig} {t : GState Sig}
     have hi : 0 < Sig.funArity S.inv := by rw [C.ok.arity_inv]; exact Nat.one_pos
     have hrule : (dInv registry C.constructors (.func S.inv [u])).lawfulRule.rule =
         AttackerRules.kdTheoryRule Sig S.inv 0 := rfl
-    have g₁ : Grows registry C.tests heads cur t [dInv registry C.constructors (.func S.inv [u])]
-        t₁ := by
+    -- the value of `d_inv_0`, the atom
+    have hval : ∀ v, GFact.KD v ∈ (dInv registry C.constructors (.func S.inv [u])).conclusion →
+        v = u := by
+      intro v hv
+      rw [deconstruction_mem_conclusion hrule, GFact.KD.injEq] at hv
+      rw [hv]
+      change registry.theory.normTerm (.func S.inv
+        (constructionArgs (argVal [.func S.inv [u]]) S.inv)) = u
+      rw [constructionArgs_argVal (by simp [C.ok.arity_inv])]
+      exact C.inv_inv_atom hu hnorm
+    have g₁ : Grows registry C.tests heads fresh cur t
+        [dInv registry C.constructors (.func S.inv [u])] t₁ := by
       refine Grows.of_extends_single hk b₁.ext (fun hco' => ?_) (fun f _ hf => ?_)
-        (fun v hv => ?_) (fun ⟨g, hg, hg'⟩ => ?_)
+        (fun v hv => ?_) (fun hf v hv => ?_) (fun ⟨g, hg, hg'⟩ => ?_)
       · have := congrArg (·.rule) hco'
         exact absurd (this.symm.trans hrule) coerce_ne_kdTheoryRule
       · exact absurd (kdTheoryRule_inj hi (hrule.symm.trans hf)).2 (by omega)
-      · rw [deconstruction_mem_conclusion hrule, GFact.KD.injEq] at hv
-        have hv' : v = u := by
-          rw [hv]
-          change registry.theory.normTerm (.func S.inv
-            (constructionArgs (argVal [.func S.inv [u]]) S.inv)) = u
-          rw [constructionArgs_argVal (by simp [C.ok.arity_inv])]
-          exact C.inv_inv_atom hu hnorm
-        rw [hv']
+      · rw [hval v hv]
         simpa using h₁
+      · -- the run has `KD` of the inverse, which has a fresh name, and so has the atom
+        rw [hval v hv]
+        have := hk.kd_freshFree hcur hf hKD
+        simpa [GTerm.freshFree_func] using this
       · rw [show C.tests.single = [S.exp] from rfl, List.mem_singleton] at hg
         subst hg
         exact S.exp_ne_inv (kdTheoryRule_inj hi (hrule.symm.trans hg')).1.symm
-    obtain ⟨t₂, g₂, hKU⟩ := kuFromKD_spec hs hna hco u _ t₁ (g₁.steps hcur) g₁.kept
+    obtain ⟨t₂, g₂, hKU⟩ := kuFromKD_spec hs hna hco hF u _ t₁ (g₁.steps hcur) g₁.kept
       (Known.normal (g₁.steps hcur) (.inr hKD₁)) hKD₁
     exact ⟨t₂, g₁.trans g₂, hKU⟩
   · -- the inverse is known only by construction: `ku_inv` built it from the atom
@@ -192,16 +209,19 @@ theorem atomBlockKU_grows {cur : GDetailedTrace Sig} {t : GState Sig}
     · exact h₁ ((ku_mem_iff hcur).mp (C.inv_built hcur hk.deduction hk' hkd))
     · exact hkd hk'
 
-theorem atomsBlockKU_grows : ∀ (us : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
-    GSteps registry initialState cur t → Kept registry C.tests heads cur →
+theorem atomsBlockKU_grows {fresh : Bool}
+    (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) :
+    ∀ (us : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
+    GSteps registry initialState cur t → Kept registry C.tests heads fresh cur →
     (∀ u ∈ us, IsGAtom S.mult S.inv S.one u ∧ KnownUpToInverse S t u) →
-    ∃ t', Grows registry C.tests heads cur t (atomsBlockKU registry heads C.constructors cur us) t' ∧
+    ∃ t', Grows registry C.tests heads fresh cur t
+        (atomsBlockKU registry heads C.constructors fresh cur us) t' ∧
       ∀ u ∈ us, GFact.KU u ∈ t'.persistent
   | [], _, t, _, hk, _ => ⟨t, Grows.refl hk t, by simp⟩
   | u :: us, cur, t, hcur, hk, hus => by
-      obtain ⟨t₁, g₁, hKU⟩ := C.atomBlockKU_grows hcur hk (hus u (List.mem_cons_self ..)).1
+      obtain ⟨t₁, g₁, hKU⟩ := C.atomBlockKU_grows hF hcur hk (hus u (List.mem_cons_self ..)).1
         (hus u (List.mem_cons_self ..)).2
-      obtain ⟨t₂, g₂, hall⟩ := atomsBlockKU_grows us (g₁.steps hcur) g₁.kept
+      obtain ⟨t₂, g₂, hall⟩ := atomsBlockKU_grows hF us (g₁.steps hcur) g₁.kept
         (fun v hv => ⟨(hus v (List.mem_cons_of_mem _ hv)).1,
           (hus v (List.mem_cons_of_mem _ hv)).2.mono g₁.le.2⟩)
       refine ⟨t₂, g₁.trans g₂, fun v hv => ?_⟩
@@ -211,13 +231,16 @@ theorem atomsBlockKU_grows : ∀ (us : List Sig.GTerm) {cur : GDetailedTrace Sig
 
 /-- **A group normal form whose atoms are known up to inverse is made known by construction**, by
 steps that keep what the run keeps. -/
-theorem groupBlockKU_grows {cur : GDetailedTrace Sig} {t : GState Sig}
-    (hcur : GSteps registry initialState cur t) (hk : Kept registry C.tests heads cur)
+theorem groupBlockKU_grows {fresh : Bool}
+    (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) {cur : GDetailedTrace Sig}
+    {t : GState Sig} (hcur : GSteps registry initialState cur t)
+    (hk : Kept registry C.tests heads fresh cur)
     {r : Sig.GTerm} (hr : registry.theory.normTerm r = r)
     (hatoms : ∀ u, InBag u (gflat S.mult S.inv S.one r) → KnownUpToInverse S t u) :
-    ∃ t', Grows registry C.tests heads cur t (groupBlockKU registry heads C.constructors cur r) t' ∧
+    ∃ t', Grows registry C.tests heads fresh cur t
+        (groupBlockKU registry heads C.constructors fresh cur r) t' ∧
       GFact.KU r ∈ t'.persistent := by
-  obtain ⟨t₁, g₁, hKU⟩ := C.atomsBlockKU_grows
+  obtain ⟨t₁, g₁, hKU⟩ := C.atomsBlockKU_grows hF
     ((gflat S.mult S.inv S.one r).1 ++ (gflat S.mult S.inv S.one r).2) hcur hk
     (fun u hu => ⟨isGAtom_of_inBag (t := r) (List.mem_append.mp hu),
       hatoms u (List.mem_append.mp hu)⟩)
@@ -236,7 +259,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry C.tests heads where
   block := orderBlock registry heads C.constructors
   spec := by
-    intro acc t st g i hacc hk hth hg hi hrule hadm hkeys hKU hKDn hnk
+    intro fresh acc t st g i hF hacc hk hth hg hi hrule hadm hkeys hKU hKDn hnk
     have hidem := registry.theory.normTerm_idempotent
     have hcongr : registry.theory.normTerm (.func g (constructionArgs st.valuation g)) =
         registry.theory.normTerm
@@ -278,7 +301,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
         exact hnk (.inl hKq)
       have hrule' : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 := hrule
       simp only [orderBlock, hrule', ↓reduceIte, hc, hxe]
-      obtain ⟨t₁, g₁, hK₁⟩ := C.groupBlockKU_grows hacc hk (hidem (.func S.mult [w, x]))
+      obtain ⟨t₁, g₁, hK₁⟩ := C.groupBlockKU_grows hF hacc hk (hidem (.func S.mult [w, x]))
         (C.atoms_mult_known hacc hw hxn (.inl hKw) (.inl hx))
       simp only [expNormal, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hn
       obtain ⟨t₂, e₂, hK₂⟩ := C.kuExp_extends g₁.kept.deduction hq (hidem _) (g₁.le.2 hKq) hK₁
