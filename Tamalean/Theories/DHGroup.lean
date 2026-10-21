@@ -20,5 +20,6 @@ import Tamalean.Theories.DHGroup.DeductionClosure
 import Tamalean.Theories.DHGroup.DeductionPatterns
 import Tamalean.Theories.DHGroup.NormalDeduction
 import Tamalean.Theories.DHGroup.DeductionOrder
+import Tamalean.Theories.DHGroup.FreshNames
 import Tamalean.Theories.DHGroup.Heads
 import Tamalean.Theories.DHGroup.Chains
