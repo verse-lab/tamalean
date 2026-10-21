@@ -1702,7 +1702,7 @@ theorem Reached.noDestructor {registry : GRuleRegistry Sig} [RegistryEvidence re
     NoDestructor ctx := by
   induction h with
   | seed => exact noDestructor_iff.mpr hseed
-  | step _ hr _ _ _ hcs hc ih =>
+  | step _ hr _ _ hcs hc ih =>
       exact checkReductionFromR_noDestructor registry hreg hv hg refs hsrc D ht ih hr hcs _ hc
 
 end Tamalean.Core.Refutation.Search

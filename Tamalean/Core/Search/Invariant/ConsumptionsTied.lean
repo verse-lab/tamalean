@@ -1361,7 +1361,7 @@ theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidenc
     (h : Reached registry refs D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ _ hcs hc ih =>
+  | step hr hd _ _ hcs hc ih =>
       exact checkReductionFromR_tied registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

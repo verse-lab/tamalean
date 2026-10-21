@@ -27,9 +27,9 @@ model, as `DestructorFreeSources` is, by instances: those below cover the empty 
 and the frontend registers one for the sources it derives
 (`RegistrySources.derivedDefaultSourcesStructural_allConcrete`).
 
-Two tests are in use: that no public name of a term has a prime (`GTerm.unprimed`,
-`PrimeFreeSources.lean`) and that a term is a name (`GTerm.isName`, `NamesOnlySources.lean`).
-Those modules state each definition and theorem of this one at their test, under their names.
+One test is in use: that no public name of a term has a prime (`GTerm.unprimed`,
+`PrimeFreeSources.lean`).  That module states each definition and theorem of this one at its
+test, under its names.
 -/
 
 namespace Tamalean.Core
@@ -700,8 +700,8 @@ def SourceRefinement.KeepsAllConcrete (test : Sig.GTerm → Bool) {registry : GR
 
 /-- **Sources that keep a context passing the test**, found by instance search: every refinement of
 `refs` does (`SourceRefinement.KeepsAllConcrete`).  A requirement of the scope of the completeness
-statements (`Search.Scope`), as `DestructorFreeSources` is, for the two tests in use
-(`PrimeFreeSources`, `NamesOnlySources`). -/
+statements (`Search.Scope`), as `DestructorFreeSources` is, for the test in use
+(`PrimeFreeSources`). -/
 class AllConcreteSources (test : Sig.GTerm → Bool) {registry : GRuleRegistry Sig}
     (refs : List (SourceRefinement registry)) : Prop where
   keeps : ∀ r ∈ refs, r.KeepsAllConcrete test

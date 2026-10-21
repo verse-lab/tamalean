@@ -1207,12 +1207,9 @@ no destructor (`Search.Reached`), so that a context without destructors keeps no
 (`Search.Reached.noDestructor`), and the search proposes no other (`acceptedMoves`); and only
 those whose data have no public name with a prime (`Reduction.dataUnprimed`), so that a context
 whose names have none keeps none (`Search.Reached.namesUnprimed`), which the search's moves meet
-where the context's names have none (`Search.SearchNamesUnprimed`); and only those whose data
-write names only as concrete terms (`Reduction.dataNamesOnly`), so that a context that writes
-names only keeps writing names only (`Search.Reached.namesOnly`), which the search's moves meet
-where the context writes names only (`Search.SearchNamesOnly`).  A reduction whose data apply a
-destructor, have such a name or write a compound term as one concrete term is checked, and
-sound, all the same: only outside those statements. -/
+where the context's names have none (`Search.SearchNamesUnprimed`).  A reduction whose data apply
+a destructor or have such a name is checked, and sound, all the same: only outside those
+statements. -/
 
 /-- **The data the reduction supplies apply no destructor**: the bindings of an instance, and the
 target of a rewriting whose source applies none.  Every other reduction reads the patterns it adds
@@ -1239,7 +1236,7 @@ end
 (`GTermPattern.allConcrete`): the bindings of an instance, and the target of a rewriting whose
 source passes it, the data `Reduction.dataConstructorOnly` reads.  Every other reduction reads the
 patterns it adds off the context, the registry's rules, its sources and source table, and new
-names, and passes.  `Reduction.dataUnprimed` and `Reduction.dataNamesOnly` are its instances. -/
+names, and passes.  `Reduction.dataUnprimed` is its instance. -/
 def _root_.Tamalean.Core.Refutation.Reduction.dataAllConcrete (test : Sig.GTerm → Bool) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.allConcrete test
@@ -1265,27 +1262,6 @@ def _root_.Tamalean.Core.Refutation.Plan.dataUnprimed : Plan Sig → Bool
 def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → Bool
   | [] => true
   | p :: ps => p.dataUnprimed && Plan.dataUnprimedList ps
-end
-
-/-- **The data the reduction supplies write names only as concrete terms**
-(`GTermPattern.namesOnly`): `Reduction.dataAllConcrete` for `GTerm.isName`.  The checker compares
-a concrete term as a whole, so that a binding `.concrete (h('a'))` would give the context an
-equation it neither splits nor closes. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataNamesOnly : Reduction Sig → Bool
-  | .instantiate _ σ _ => σ.all fun b => b.2.namesOnly
-  | .normalize p q => !p.namesOnly || q.namesOnly
-  | _ => true
-
-mutual
-/-- **The data of every reduction of the plan write names only as concrete terms**
-(`Reduction.dataNamesOnly`). -/
-def _root_.Tamalean.Core.Refutation.Plan.dataNamesOnly : Plan Sig → Bool
-  | .close _ => true
-  | .reduce r ps => r.dataNamesOnly && Plan.dataNamesOnlyList ps
-/-- `Plan.dataNamesOnly` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataNamesOnlyList : List (Plan Sig) → Bool
-  | [] => true
-  | p :: ps => p.dataNamesOnly && Plan.dataNamesOnlyList ps
 end
 
 /-! ## Move families

@@ -1371,11 +1371,9 @@ their cases records runs), and an instance of `StepRecordingSources`, proved by
 `derivedDefaultSourcesStructural_recordsSteps` (each case records the attacker steps of its
 derivation in the context), an instance of `DestructorFreeSources`, proved by
 `derivedDefaultSourcesStructural_destructorFree` (a case for a fact and a context without
-destructors applies none), an instance of `PrimeFreeSources`, proved by
+destructors applies none), and an instance of `PrimeFreeSources`, proved by
 `derivedDefaultSourcesStructural_primeFree` (a case for a fact and a context whose names have no
-prime has none), and an instance of `NamesOnlySources`, proved by
-`derivedDefaultSourcesStructural_namesOnly` (a case for a fact and a context that write names
-only as concrete terms writes names only).  Otherwise it registers which
+prime has none).  Otherwise it registers which
 checks fail as the registry's `SourcesDiagnostic` (`noDerivedSources`).  The instance has priority `mid`: a model file that
 declares its own `DefaultSources` for the registry, at the default priority, overrides it, as
 does a `local instance` in a file that wants other sources.  The sources are proof aids: the
@@ -1415,9 +1413,6 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
         s!"rfl {checked}")
     emitCmd (s!"instance : Tamalean.Core.PrimeFreeSources ({build} {checked}) :=\n" ++
       s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree {args} " ++
-        s!"rfl {checked}")
-    emitCmd (s!"instance : Tamalean.Core.NamesOnlySources ({build} {checked}) :=\n" ++
-      s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_namesOnly {args} " ++
         s!"rfl {checked}")
   else
     let failed : List String ← do

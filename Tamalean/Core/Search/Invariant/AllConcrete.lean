@@ -9,12 +9,10 @@ A context passes a test on ground terms (`test`) when every concrete term of its
 and so does every rule of its steps (`AllConcrete`).  This module shows that every context the
 checker reaches from a seed that passes the test passes it too (`Reached.allConcrete`), on a
 model whose rules pass it, with sources and a source table that keep it.  No proof here looks
-inside a concrete term, so that it holds for every test.  The completeness statements use two
-(`Search.Scope`): that no public name has a prime (`GTerm.unprimed`, `Reached.namesUnprimed` in
-`NamesUnprimed.lean`), so that the names the construction gives the public variables a solved
-leaf leaves open are faithful, and that every concrete term is a name (`GTerm.isName`,
-`Reached.namesOnly` in `NamesOnly.lean`), so that no side of an equation is a compound term the
-checker compares as a whole.
+inside a concrete term, a name of the pattern, so that it holds for every test.  The completeness
+statements use one (`Search.Scope`): that no public name has a prime (`GTerm.unprimed`,
+`Reached.namesUnprimed` in `NamesUnprimed.lean`), so that the names the construction gives the
+public variables a solved leaf leaves open are faithful.
 
 The proof is one syntactic lemma per checker.  A case of a reduction is the context with
 constraints in front that are built from the context's patterns, the patterns of the registry's
@@ -23,9 +21,9 @@ term rewritten, or a constraint dropped.  A checker writes no concrete term of i
 name is a metavariable.  So the test needs no condition.  What a plan supplies and the checker
 does not read off the context is a datum of the reduction itself: the bindings of an instance and
 the target of a rewriting.  The checker does not ask anything of those; `Reached` follows only
-reductions whose data pass the two tests in use (`Reduction.dataUnprimed`,
-`Reduction.dataNamesOnly`), and the invariant asks that those pass the test
-(`Reduction.dataAllConcrete`, the hypothesis `hdata` of `Reached.allConcrete`).  The search's
+reductions whose data pass the test in use (`Reduction.dataUnprimed`), and the invariant asks
+that those pass the test (`Reduction.dataAllConcrete`, the hypothesis `hdata` of
+`Reached.allConcrete`).  The search's
 moves do where the context does (`Search.SearchNames.dac_of_mem_acceptedMoves`).  The model's
 sources and its source table add patterns of their own: the scope takes of them that they keep
 the test (`AllConcreteSources`, `TableAllConcrete`).  The carrier has no table of variants and no
@@ -1698,21 +1696,20 @@ conditions and formulas, and of the rules of its nodes, passes the test.  On a r
 pass the test (`RulesAllConcrete`), over a carrier without a table of variants and without a group,
 with sources that keep a context passing the test (`AllConcreteSources`) and a source table whose
 leaves pass the test (`TableAllConcrete`), where the data of every reduction `Reached` follows pass
-the test (`hdata`: `Reached` follows those whose data pass the two tests in use,
-`Reduction.dataUnprimed` and `Reduction.dataNamesOnly`): each case of such a reduction passes the
-test (`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
+the test (`hdata`: `Reached` follows those whose data pass the test in use,
+`Reduction.dataUnprimed`): each case of such a reduction passes the test
+(`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
 theorem Reached.allConcrete {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hreg : RulesAllConcrete test registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : AllConcreteSources test refs)
     (ht : TableAllConcrete test D.table) (hseed : AllConcrete test ctx₀)
-    (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataNamesOnly = true →
-      r.dataAllConcrete test = true)
+    (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataAllConcrete test = true)
     (h : Reached registry refs D ctx₀ ctx) : AllConcrete test ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ hu hn _ hcs hc ih =>
-      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc D ht ih (hdata _ hu hn)
+  | step _ _ hu _ hcs hc ih =>
+      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc D ht ih (hdata _ hu)
         hcs _ hc
 
 end Tamalean.Core.Refutation.Search

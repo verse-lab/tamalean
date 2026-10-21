@@ -10,8 +10,8 @@ off them, a premise the context records, and new metavariables: on a registry wh
 test on concrete terms, for a query and a context that pass it, every case passes it
 (`derivedDefaultSourcesStructural_allConcrete`), whatever the test.  That is what the invariant
 that every context the checker reaches passes the test takes of a model's sources
-(`AllConcreteSources`, `Search.Reached.allConcrete`); the frontend registers it for the two tests
-in use (`derivedDefaultSourcesStructural_primeFree`, `derivedDefaultSourcesStructural_namesOnly`).
+(`AllConcreteSources`, `Search.Reached.allConcrete`); the frontend registers it for the test in
+use (`derivedDefaultSourcesStructural_primeFree`).
 -/
 
 namespace Tamalean.Core

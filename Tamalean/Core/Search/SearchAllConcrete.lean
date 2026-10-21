@@ -9,8 +9,8 @@ on concrete terms in use (`Reduction.dataAllConcrete`): the bindings of an insta
 target of a rewriting.  This module shows that every move the search takes meets a test at a
 context that passes it and applies no destructor, over a structural carrier
 (`dac_of_mem_acceptedMoves`), whatever the test, so that the leaves the search reaches are
-contexts the checker reaches (`SearchReachable.reached`, which takes this for the two tests as
-`SearchNamesUnprimed` and `SearchNamesOnly`, from `SearchNames.lean` and `SearchNamesOnly.lean`).
+contexts the checker reaches (`SearchReachable.reached`, which takes this for the test in use as
+`SearchNamesUnprimed`, from `SearchNames.lean`).
 The search builds its data from the context: the saturation binds a guard's variables to parts of
 the context's observations and facts, after its definitions too (`dac_of_saturationMove?`), and
 the rewriting of a term into its normal form proposes nothing on a context without destructors
