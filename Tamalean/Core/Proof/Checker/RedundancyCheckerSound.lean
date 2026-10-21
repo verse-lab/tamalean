@@ -990,7 +990,8 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
         simp only [Option.some.injEq] at h
         subst h
         exact hcase _ (kdBeforeKu_inState hord hv hn henv hku'
-          (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _) hkd))
+          (holdsKDAfter_sound hex (resolveN_ctxDefs_sound hex _)
+            ((Bool.and_eq_true _ _).mp hkd).2))
       · simp at h
   split at hred
   · -- the `KU` as recorded
@@ -1007,11 +1008,11 @@ theorem kdBeforeKu_extends (registry : GRuleRegistry Sig) {enabled : Bool}
       simp only [Constraint.holds, evalT_KD] at hc
       exact hcase _ (kdBeforeKu_concluded hord hv hn henv ho hc)
     · split at hred
-      · -- `KD t` in the state at `#i`
+      · -- `KD t` in the state at `#i`, for a term of a `coerce`
         rename_i hfi
         simp only [Option.some.injEq] at hred
         subst hred
-        have hf := hex _ (List.contains_iff_mem.mp hfi)
+        have hf := hex _ (List.contains_iff_mem.mp ((Bool.and_eq_true _ _).mp hfi).2)
         simp only [Constraint.holds, evalT_KD] at hf
         exact hcase _ (kdBeforeKu_inState hord hv hn henv ho hf)
       · exact hafter _ hred

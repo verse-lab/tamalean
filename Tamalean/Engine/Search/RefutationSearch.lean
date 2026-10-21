@@ -1000,7 +1000,8 @@ evidence enables it, unless the context already has what the move adds.
 * For a `KD` in a state, the term is an application the evidence says is no transparent one
   (`nonTransparentHead`).  The step at `#j` is then a `coerce`, as on Tamarin's normal
   dependency graphs (N6), where a node concluding `KD m` comes before the node with the action
-  `KU m`, which is a `coerce`.
+  `KU m`, which is a `coerce`; the `KD` the case puts in the state at `#j` is its premise.  The
+  checker puts a `KD` in a state only so, with its `coerce`.
 * For a `KD` that a step concludes, the term is any: a message variable too, for which the move
   adds the order of the two steps and nothing else.  Tamarin orders every node with a `KD m`
   conclusion before the node with the action `KU m`, whatever `m` is (`exploitUniqueMsgOrder`),
@@ -1015,11 +1016,12 @@ the context has the `KU` and the `KD` under it, and what the definitions resolve
 otherwise.
 
 **The checker reads the facts as recorded first** (`checkKdBeforeKuReduction`): a `KU u` at `#j`
-and a `KD u` in the state at `#i`, both under the move's pattern `u`, give it the `KD` in the
-state at `#j`, before it looks for a conclusion `KD` at `#i` after the definitions.  Where the
-move means the order after a conclusion that the context records at `#i` under another pattern
-only, it is proposed under that pattern (`misread`), so that the checker adds the order; and for
-a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
+and a `KD u` in the state at `#i`, both under the move's pattern `u`, a term of a `coerce`, give
+it the `KD` in the state at `#j`, before it looks for a conclusion `KD` at `#i` after the
+definitions.  Where the move means the order after a conclusion that the context records at
+`#i` under another pattern only, it is proposed under that pattern (`misread`), so that the
+checker adds the order (for a term of no `coerce` it adds the order under either pattern); and
+for a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
 `coerce` is what the move adds. -/
 def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=

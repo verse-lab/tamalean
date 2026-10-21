@@ -11,7 +11,8 @@ expansion as the search does (`eagerMoves`); this file shows that the search acc
 they propose, with progress (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMoves`).
 
 * **An ordering** (`kdBeforeKu`) adds the order of a recorded conclusion `KD` before the slot of
-  the `KU`, or the `KD` in the state there, with the `coerce` of a term of one; the generator
+  the `KU`, or the `KD` in the state there, and the `coerce` there of a term of one, whose
+  premise that `KD` is (the checker adds a `KD` in a state only with it); the generator
   proposes it only where the leaf lacks one of them, and under a pattern that the checker reads
   as the generator means it (`checkKdBeforeKu_eq`): the checker reads the facts as recorded
   before it reads them after the definitions, and the generator takes the conclusion's own
@@ -62,11 +63,11 @@ theorem coerce_record (u : Sig.GTermPattern) (j : TimeMetaId) :
 /-! ## The checker's case of an ordering -/
 
 /-- **The case the checker gives an ordering** of a `KU u` at `#j` after a `KD` at `#i`, both
-read after the definitions: the order of the two slots, or the `KD` in the state at `#j`, with
-the `coerce` of a term of one.  It is the order where the context records a conclusion `KD` at
-`#i` after the definitions, unless the context has, as recorded, the `KU u` at `#j` and the
-`KD u` in the state at `#i` but not the conclusion `KD u` there: the checker reads the facts as
-recorded first. -/
+read after the definitions: the order of the two slots, or, for a term of a `coerce`, the `KD`
+in the state at `#j`; with the `coerce` of a term of one.  It is the order where the context
+records a conclusion `KD` at `#i` after the definitions, unless the context has, as recorded,
+the `KU u` at `#j` and the `KD u` in the state at `#i` but not the conclusion `KD u` there: the
+checker reads the facts as recorded first. -/
 theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.FunSym × Nat)}
     {next : Supply} {ctx : Ctx Sig} {u : Sig.GTermPattern} {i j : TimeMetaId}
     (hlog : logsKUAfter (resolveN (ctxDefs registry.theory ctx.expand)
@@ -80,7 +81,8 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
       holdsKDAfter (resolveN (ctxDefs registry.theory ctx.expand)
         ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
         (resolveN (ctxDefs registry.theory ctx.expand)
-          ((ctxDefs registry.theory ctx.expand).length + 1) u) i = true) :
+          ((ctxDefs registry.theory ctx.expand).length + 1) u) i = true ∧
+        nonTransparentHead registry heads u = true) :
     ∃ X, checkKdBeforeKuReduction registry true heads next ctx u i j =
         some [next.case (X :: coerceAtSlot registry heads u j) ctx] ∧
       (X = Constraint.ltIdx i j ∨
@@ -104,9 +106,9 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
     · exact ⟨_, rfl, .inl rfl⟩
     · rename_i hc
       simp only [Bool.not_eq_true] at hc
-      rcases hkd with hkd | hkd
+      rcases hkd with hkd | ⟨hkd, hnt⟩
       · rw [hkd] at hc; cases hc
-      · simp only [hkd, ↓reduceIte]
+      · simp only [hkd, hnt, Bool.and_self, ↓reduceIte]
         exact ⟨_, rfl, .inr hc⟩
   unfold checkKdBeforeKuReduction
   simp only [↓reduceIte]
@@ -118,7 +120,7 @@ theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
       split
       · rename_i hs
         refine ⟨_, rfl, .inr fun _ => ⟨List.contains_iff_mem.mp hku, ?_,
-          List.contains_iff_mem.mp hs⟩⟩
+          List.contains_iff_mem.mp ((Bool.and_eq_true _ _).mp hs).2⟩⟩
         exact fun h => hc (List.contains_iff_mem.mpr h)
       · obtain ⟨X, hX, hXo⟩ := after
         refine ⟨X, hX, ?_⟩
@@ -171,10 +173,10 @@ theorem holdsKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   exact hab
 
 /-- **The checker's case of an ordering** under a pattern `u` that resolves to that of a `KU`
-logged at `#j` and to that of a `KD` at `#i`, a recorded conclusion or in a state: the order of
-the two slots, or, where the context has, as recorded, the `KU u` at `#j` and the `KD u` in the
-state at `#i` but not the conclusion `KD u` there, the `KD` in the state at `#j`; with the
-`coerce` of a term of one. -/
+logged at `#j` and to that of a `KD` at `#i`, a recorded conclusion, or in a state where `u` is a
+term of a `coerce`: the order of the two slots, or, where the context has, as recorded, the
+`KU u` at `#j` and the `KD u` in the state at `#i` but not the conclusion `KD u` there, the `KD`
+in the state at `#j`; with the `coerce` of a term of one. -/
 theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
@@ -183,7 +185,8 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
     (hut : (Resolved.of registry (readCtx ctx)).res u =
       (Resolved.of registry (readCtx ctx)).res t')
     (hkd : Constraint.conclusionAt (.KD t') i ∈ readCtx ctx ∨
-      Constraint.factInState (.KD t') i ∈ readCtx ctx) :
+      Constraint.factInState (.KD t') i ∈ readCtx ctx ∧
+        nonTransparentHead registry D.transparent u = true) :
     ∃ X, checkReductionFromR registry refs D next ctx (.kdBeforeKu u i j) =
         some [next.case (X :: coerceAtSlot registry D.transparent u j) ctx] ∧
       (X = Constraint.ltIdx i j ∨
@@ -198,7 +201,7 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
     holdsKDAfter_of_mem (registry := registry) hc (b := u) hut.symm
   simp only [checkReductionFromR, hen]
   obtain ⟨X, hX, hXo⟩ := checkKdBeforeKu_eq (heads := D.transparent) (next := next) hlog
-    (hkd.imp hconc hholds)
+    (hkd.imp hconc fun h => ⟨hholds h.1, h.2⟩)
   exact ⟨X, hX, hXo.imp_right fun h hc => h (hconc hc)⟩
 
 /-- **An ordering whose case is the order is accepted, with progress**, where the leaf lacks
@@ -235,7 +238,8 @@ theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
     (hnt : nonTransparentHead registry D.transparent u = true)
     (hnew : Constraint.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u) ∉ ctx) :
     ∃ m', searchAccept registry refs D next ctx (.kdBeforeKu u i j) = some m' := by
-  obtain ⟨X, hX, -⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut hkd
+  obtain ⟨X, hX, -⟩ := kdBeforeKu_case (refs := refs) (next := next) hen hoj hu hut
+    (hkd.imp_right fun h => ⟨h, hnt⟩)
   have hcoerce : coerceAtSlot registry D.transparent u j =
       [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u)] := by
     simp [coerceAtSlot, hnt]
@@ -245,9 +249,10 @@ theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
 
 /-- **The checker reads an ordering otherwise than the generator would mean it**: the leaf's
 expansion has, under the move's pattern `u`, the `KU u` at `#j` and the `KD u` in the state at
-`#i`, but not the conclusion `KD u` at `#i`, so that the checker would add the `KD` in the state
-at `#j` where the move means the order after a conclusion at `#i` (`checkKdBeforeKu_eq`).  The
-generator tests it (`misread`) and proposes the ordering under the conclusion's pattern there. -/
+`#i`, but not the conclusion `KD u` at `#i`, so that the checker would add, for a term of a
+`coerce`, the `KD` in the state at `#j` where the move means the order after a conclusion at
+`#i` (`checkKdBeforeKu_eq`).  The generator tests it (`misread`) and proposes the ordering under
+the conclusion's pattern there. -/
 def OrderMisread (rc : Ctx Sig) (u : Sig.GTermPattern) (i j : TimeMetaId) : Prop :=
   Constraint.observed (.KU u) j ∈ rc ∧ Constraint.conclusionAt (.KD u) i ∉ rc ∧
     Constraint.factInState (.KD u) i ∈ rc

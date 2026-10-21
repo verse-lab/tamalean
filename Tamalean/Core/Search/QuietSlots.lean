@@ -18,9 +18,14 @@ equates the fresh slot with that node's.  The search does not: it instantiates o
 universals, at the slots of the observations their guards match.  This module proves it for the
 facts of `kuFact` and of the source cases, over the contexts the search reaches without a source
 table (`SearchReachable.factsPlaced`): every fact the leaf places in a state is a premise of a
-node at its slot, or is at a slot with an observed action, or is at a quiet slot (`QuietSlot`),
-which no constraint mentions but facts in a state, orderings and statements that no step lies
-between two slots.  A quiet slot is in a class of its own, without a node (`QuietSlot.classRep_ne`).
+node at its slot, or is at a slot where the leaf observes a sending (`SentSlot`), or is at a
+quiet slot (`QuietSlot`), which no constraint mentions but facts in a state, orderings and
+statements that no step lies between two slots.  A quiet slot is in a class of its own, without
+a node (`QuietSlot.classRep_ne`).
+
+The one other reduction that puts a fact in a state, `kdBeforeKu`, puts the `KD` at the slot of
+a logged `KU` only with the `coerce` it adds there, whose premise the `KD` is
+(`kdBeforeKu_case_placed`), as Tamarin adds the `coerce` node of a `KU` with its `KD` premise.
 
 The proof is one classification of the cases of every reduction (`AddsPlaced`): each case puts
 constraints in front of the context; they mention a slot of the context only where the context
@@ -68,9 +73,10 @@ slot. -/
 def QuietSlot (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
   ∀ c ∈ ctx, s ∈ c.timeMetas → c.keepsQuiet = true
 
-/-- **The context observes an action at the slot `#s`.** -/
-def LoudSlot (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
-  ∃ A, Constraint.observed A s ∈ ctx
+/-- **The context observes a sending at the slot `#s`**: the action `K` of the attacker's
+`isend`, which `inLog` adds at the slot where it places the `KU` of the message sent. -/
+def SentSlot (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
+  ∃ t, Constraint.observed (.K t) s ∈ ctx
 
 /-- **The context mentions the slot `#s` without keeping it quiet**: a constraint of `ctx`
 mentions it, and that constraint does not keep it quiet. -/
@@ -88,17 +94,17 @@ theorem LoudIn.mono {C D : Ctx Sig} {s : TimeMetaId} (h : LoudIn C s) (hCD : ∀
   obtain ⟨c, hc, hs, hk⟩ := h
   exact ⟨c, hCD c hc, hs, hk⟩
 
-theorem LoudSlot.mono {C D : Ctx Sig} {s : TimeMetaId} (h : LoudSlot C s)
-    (hCD : ∀ c ∈ C, c ∈ D) : LoudSlot D s := by
-  obtain ⟨A, hA⟩ := h
-  exact ⟨A, hCD _ hA⟩
+theorem SentSlot.mono {C D : Ctx Sig} {s : TimeMetaId} (h : SentSlot C s)
+    (hCD : ∀ c ∈ C, c ∈ D) : SentSlot D s := by
+  obtain ⟨t, ht⟩ := h
+  exact ⟨t, hCD _ ht⟩
 
 /-- **Every fact the context places in a state is placed**: it is a premise of a node at its slot
-(`PremiseOfNode`), or the context observes an action at its slot (`LoudSlot`), or its slot is
+(`PremiseOfNode`), or the context observes a sending at its slot (`SentSlot`), or its slot is
 quiet (`QuietSlot`). -/
 def FactsPlaced (ctx : Ctx Sig) : Prop :=
   ∀ F s, Constraint.factInState F s ∈ ctx →
-    PremiseOfNode ctx F s ∨ LoudSlot ctx s ∨ QuietSlot ctx s
+    PremiseOfNode ctx F s ∨ SentSlot ctx s ∨ QuietSlot ctx s
 
 /-- A context without constraints but formulas places no fact in a state. -/
 theorem factsPlaced_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
@@ -256,7 +262,7 @@ def KeepsQuiet (next : Supply) (ctx X : Ctx Sig) : Prop :=
 /-- **The facts `X` places in a state are placed in `C`.** -/
 def PlacedIn (C X : Ctx Sig) : Prop :=
   ∀ F s, Constraint.factInState F s ∈ X →
-    PremiseOfNode C F s ∨ LoudSlot C s ∨ QuietSlot C s
+    PremiseOfNode C F s ∨ SentSlot C s ∨ QuietSlot C s
 
 /-- **Every case puts constraints in front of the context that keep its quiet slots quiet and
 place their facts.** -/
@@ -1090,13 +1096,19 @@ theorem kdUnique_placed {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaI
     · exact eqIdx_placed (loudIn_of_concludesKDAfter hi) (loudIn_of_concludesKDAfter hj)
   · cases h
 
+/-- The `coerce` of `t` takes `KD t`. -/
+theorem kd_mem_coerce_premises (t : Sig.GTermPattern) :
+    GFactPattern.KD t ∈ (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t).premises := by
+  simp [Node.premises, Node.ofSubst, AttackerRules.coerce, Node.paramCeil, Node.σ,
+    GFactPattern.subst]
+
 /-- The case of an ordering of deconstruction before construction: the order, or the `KD` in the
-state at the slot of the logged `KU`, with the `coerce` there; both at a slot with an observed
-action. -/
+state at the slot of the logged `KU`, which the checker adds only for a term of a `coerce`
+(`nonTransparentHead`), with the `coerce` there; that `KD` is the `coerce`'s premise. -/
 theorem kdBeforeKu_case_placed {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {i j : TimeMetaId} {X₀ : Constraint Sig} (hj : LoudIn ctx j)
-    (hobs : ∃ A, Constraint.observed A j ∈ ctx)
-    (hX₀ : X₀ = Constraint.ltIdx i j ∨ X₀ = Constraint.factInState (.KD t) j) :
+    (hX₀ : X₀ = Constraint.ltIdx i j ∨
+      X₀ = Constraint.factInState (.KD t) j ∧ nonTransparentHead registry heads t = true) :
     AddsPlaced next ctx [next.case (X₀ :: coerceAtSlot registry heads t j) ctx] := by
   have hcoerce : ∀ x ∈ coerceAtSlot registry heads t j, x.isFact = false ∧
       ∀ u ∈ x.timeMetas, u = j := by
@@ -1108,15 +1120,17 @@ theorem kdBeforeKu_case_placed {heads : List (Sig.FunSym × Nat)} {t : Sig.GTerm
     · cases hx
   refine AddsPlaced.case (fun x hx u hu hk => ?_) (fun F s hm => ?_)
   · rcases List.mem_cons.mp hx with rfl | hx
-    · rcases hX₀ with rfl | rfl <;> cases hk
+    · rcases hX₀ with rfl | ⟨rfl, -⟩ <;> cases hk
     · rw [(hcoerce x hx).2 u hu]
       exact .inl hj
   · rcases List.mem_cons.mp hm with hm | hm
-    · rcases hX₀ with rfl | rfl
+    · rcases hX₀ with rfl | ⟨rfl, hnt⟩
       · cases hm
       · cases hm
-        obtain ⟨A, hA⟩ := hobs
-        exact .inr (.inl ⟨A, List.mem_append_right _ hA⟩)
+        -- the premise of the `coerce` the case adds at `#j`
+        refine .inl ⟨_, _, List.mem_append_left _ (List.mem_cons_of_mem _ ?_),
+          kd_mem_coerce_premises t, fun _ _ => rfl⟩
+        simp [coerceAtSlot, hnt]
     · have := (hcoerce _ hm).1
       cases this
 
@@ -1130,24 +1144,28 @@ theorem kdBeforeKu_placed {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     dsimp only at h
     split at h
     · rename_i hlog
-      obtain ⟨hj, hobs⟩ := loudIn_of_logsKUAfter hlog
+      have hj := (loudIn_of_logsKUAfter hlog).1
       split at h
-      · cases h; exact kdBeforeKu_case_placed registry hj hobs (.inl rfl)
+      · cases h; exact kdBeforeKu_case_placed registry hj (.inl rfl)
       · split at h
-        · cases h; exact kdBeforeKu_case_placed (i := i) registry hj hobs (.inr rfl)
+        · rename_i hkd
+          cases h
+          exact kdBeforeKu_case_placed (i := i) registry hj
+            (.inr ⟨rfl, ((Bool.and_eq_true _ _).mp hkd).1⟩)
         · cases h
     · cases h
   unfold checkKdBeforeKuReduction at h
   split at h
   · split at h
     · rename_i hobs
-      have hobs := List.contains_iff_mem.mp hobs
-      have hj := loudIn_observed hobs
-      have hobs' : ∃ A, Constraint.observed A j ∈ ctx := ⟨_, observed_of_mem_expand hobs⟩
+      have hj := loudIn_observed (List.contains_iff_mem.mp hobs)
       split at h
-      · cases h; exact kdBeforeKu_case_placed registry hj hobs' (.inl rfl)
+      · cases h; exact kdBeforeKu_case_placed registry hj (.inl rfl)
       · split at h
-        · cases h; exact kdBeforeKu_case_placed (i := i) registry hj hobs' (.inr rfl)
+        · rename_i hkd
+          cases h
+          exact kdBeforeKu_case_placed (i := i) registry hj
+            (.inr ⟨rfl, ((Bool.and_eq_true _ _).mp hkd).1⟩)
         · exact after h
     · exact after h
   · cases h
@@ -1429,7 +1447,7 @@ theorem rewriteObserved_placed {A : GActionPattern Sig} {src dst : Sig.GTermPatt
     · cases h
 
 /-- **A copy of a fact along an equation of the context is placed where the fact is**: at a
-quiet slot, at a slot with an observed action, or as a premise of the same node, which every
+quiet slot, at a slot with an observed sending, or as a premise of the same node, which every
 solution of the equations makes one with the copy, since it makes the two sides of the equation
 one. -/
 theorem rewriteFact_placed (hctx : FactsPlaced ctx) {F : GFactPattern Sig}
@@ -2747,8 +2765,8 @@ end QuietWalk
 /-! ## The leaves the search reaches -/
 
 /-- **Every fact that a leaf the search reaches places in a state is placed** (`FactsPlaced`):
-it is a premise of a node at its slot, or the leaf observes an action at its slot, or its slot is
-quiet.  This holds without eager substitution, over a carrier without a group or a table of
+it is a premise of a node at its slot, or the leaf observes a sending (`K`) at its slot, or its
+slot is quiet.  This holds without eager substitution, over a carrier without a group or a table of
 variants, and without a source table, from a seed of formulas only, where every context the
 checker reaches has its binders occurring.  The search rewrites no context there
 (`OpeningMoves.rewritesCtx_of_mem_rankedMoves`), so every case of its moves is the context with
@@ -2791,13 +2809,13 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
 is known**, for the search with the source table `table`: the leaf writes a compound ground term
 as one concrete term (`Ctx.namesOnlyB`); or the constraint is a fact of no node at its slot
 (`OfNodeAt`), and it is either a conclusion or a fact in a state at a slot in the class of the
-slot of a node, where the leaf observes an action at that slot if the search has no source
+slot of a node, where the leaf observes a sending (`K`) at that slot if the search has no source
 table. -/
 def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
   ctx.namesOnlyB = false ∨ ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ (∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∧
-        (table = [] → LoudSlot ctx s)) ∨
+        (table = [] → SentSlot ctx s)) ∨
       ∃ F s, c = .conclusionAt F s)
 
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
@@ -2805,7 +2823,8 @@ constraint for which the gap is stated (`NotOfStepLeft`), where every premise th
 loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table,
 every fact it places in a state is placed (`FactsPlaced`).  A fact at a quiet slot is in a class
 without a node (`QuietSlot.classRep_ne`), and a fact of a node at its slot is not reported
-(`notOfStepUnanswered_of_leafFailure`). -/
+(`notOfStepUnanswered_of_leafFailure`); what is left is a fact at a slot where the leaf observes a
+sending, the `KU` of `inLog` or a copy of it. -/
 theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
@@ -2819,9 +2838,9 @@ theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
   · exact .inl h
   · obtain ⟨F, s, rfl, hcls⟩ := h
     refine .inr ⟨hno, .inl ⟨F, s, rfl, hcls, fun ht => ?_⟩⟩
-    rcases hplaced ht F s hmem with htie | hloud | hq
+    rcases hplaced ht F s hmem with htie | hsent | hq
     · exact absurd htie hno
-    · exact hloud
+    · exact hsent
     · obtain ⟨u, n, hn, hrep⟩ := hcls
       exact absurd hrep (hq.classRep_ne hn)
   · exact .inr ⟨hno, .inr h⟩

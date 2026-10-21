@@ -238,7 +238,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   with `KD t` concluded by the step at `#i` (`conclusionAt`) or in the state at `#i`
   (`factInState`), comes after that `KD t`: `#i < #j`, or `KD t` in the state at `#j`.  When `t`
   is an application of a symbol the normalizer keeps argument-wise and not of a transparent head
-  of the evidence, the step at `#j` is a `coerce` (`ruleAt coerce #j`).  Tamarin's simplifier adds
+  of the evidence, the step at `#j` is a `coerce` (a node of `coerce` at `#j`); `KD t` in the
+  state at `#j` is that `coerce`'s premise, added only with it.  Tamarin's simplifier adds
   the ordering (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`, the constraint
   rule N6).  It is sound only on the traces a model's redundancy criteria keep, where the attacker
   deconstructs a message before he constructs it (Tamarin's normal-form condition N6): the

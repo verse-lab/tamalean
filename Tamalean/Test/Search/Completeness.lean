@@ -515,6 +515,18 @@ info: 'Tamalean.Core.Refutation.Search.notOfStepLeft_of_leafFailure' depends on 
 #print axioms notOfStepLeft_of_leafFailure
 
 /--
+info: 'Tamalean.Core.Refutation.Search.kd_mem_coerce_premises' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms kd_mem_coerce_premises
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SentSlot.mono' depends on axioms: [propext]
+-/
+#guard_msgs in
+#print axioms SentSlot.mono
+
+/--
 info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
