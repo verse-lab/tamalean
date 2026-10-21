@@ -591,13 +591,6 @@ theorem kuFact_noNode [RegistryEvidence registry] {t : Sig.GTermPattern} {j : Ti
   all_goals (try cases h)
   all_goals exact AddsNoNode.case (by simp)
 
-theorem inLog_noNode [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoNode ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoNode.case (by simp)
-
 theorem openExistsAction_noNode {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoNode ctx cases := by
   unfold checkOpenExistsAction at h
@@ -993,7 +986,6 @@ theorem checkReductionFrom_sided (registry : GRuleRegistry Sig) [RegistryEvidenc
   | openExistsMsg φ => exact (openExistsMsg_noNode h).sided.cases hctx
   | kuLog t s => exact (kuLog_noNode registry h).sided.cases hctx
   | kuFact t j => exact (kuFact_noNode registry h).sided.cases hctx
-  | inLog t s => exact (inLog_noNode registry h).sided.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noNode h).sided.cases hctx
   | nodeEq s t => exact (nodeEq_noNode h).sided.cases hctx
   | solvePremise t l => exact (solvePremise_sided registry hsv h).cases hctx

@@ -17,9 +17,8 @@ they propose, with progress (`accept_of_kdBeforeKuMoves`, `accept_of_orderLogMov
   as the generator means it (`checkKdBeforeKu_eq`): the checker reads the facts as recorded
   before it reads them after the definitions, and the generator takes the conclusion's own
   pattern where the recorded ones would mislead it (`OrderMisread`).
-* **A logging** (`kuLog`, `inLog`) adds the `KU` logged, or the message sent, at a new slot
-  before the reachable one, where the registry's evidence allows it; the leaf has no such
-  logging or sending before the slot, so it lacks one of the two.
+* **A logging** (`kuLog`) adds the `KU` logged at a new slot before the reachable one, where the
+  registry's evidence allows it; the leaf has no such logging before the slot, so it lacks it.
 
 Where neither is pending, a leaf that orders a `KU` of a message variable before a step it
 records concluding the variable's `KD`, or with it, is closed: its orderings have a cycle
@@ -384,43 +383,11 @@ theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
 
 /-! ## Every logging the ordering needs -/
 
-/-- **A sending of a received message that the ordering proposes is accepted, with progress**,
-where every rule that concludes `In` is `isend`: the checker adds the message sent at a new slot
-before, and the leaf has no sending of the term before the slot. -/
-theorem accept_inLog {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {t : Sig.GTermPattern} {s : TimeMetaId}
-    (hin : registry.inOnlyFromSendB = true)
-    (hF : Constraint.factInState (.In t) s ∈ readCtx ctx)
-    (hnot : sentBefore (Resolved.of registry (readCtx ctx)).res (readCtx ctx)
-      ((Resolved.of registry (readCtx ctx)).res t) s = false) :
-    ∃ m', searchAccept registry refs D next ctx (.inLog t s) = some m' := by
-  have hc : checkReductionFromR registry refs D next ctx (.inLog t s) =
-      some [next.case [Constraint.observed (.K t) ⟨next.slot⟩,
-        Constraint.factInState (.KU t) ⟨next.slot⟩, Constraint.ltIdx ⟨next.slot⟩ s] ctx] := by
-    simp only [checkReductionFromR, checkReductionFrom, checkInLogReduction]
-    have : ((RegistryEvidence.ofChecks registry).inOnlyFromSend &&
-        ctx.expand.contains (.factInState (.In t) s)) = true := by
-      simp only [Bool.and_eq_true]
-      exact ⟨hin, by simpa [readCtx] using hF⟩
-    rw [this]
-    rfl
-  refine accept_of_progress hc (List.forall_mem_singleton.mpr ?_)
-  by_cases ho : Constraint.observed (.K t) ⟨next.slot⟩ ∈ readCtx ctx
-  · refine progresses_case (k := Constraint.ltIdx ⟨next.slot⟩ s) (by simp) rfl fun hl => ?_
-    have := List.any_eq_false.mp hnot (.K t, ⟨next.slot⟩)
-      (List.mem_filterMap.mpr ⟨_, ho, rfl⟩)
-    simp only [beq_self_eq_true, Bool.true_and, List.contains_iff_mem] at this
-    exact this hl
-  · exact progresses_case (by simp) rfl ho
-
 /-- **Every logging the ordering proposes is accepted, with progress**, where every rule that
-concludes `KU` logs it (`accept_kuLog`) and every rule that concludes `In` is `isend`
-(`accept_inLog`). -/
+concludes `KU` logs it (`accept_kuLog`). -/
 theorem accept_of_orderLogMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig} (hku : registry.kuLoggedB = true)
-    (hin : registry.inOnlyFromSendB = true)
     (h : m ∈ orderLogMoves registry D (readCtx ctx) (Resolved.of registry (readCtx ctx))) :
     ∃ m', searchAccept registry refs D next ctx m = some m' := by
   unfold orderLogMoves at h
@@ -437,12 +404,6 @@ theorem accept_of_orderLogMoves {registry : GRuleRegistry Sig}
       cases hm
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
       exact accept_kuLog hku (factInState_of_mem_factInStateList hF) hc.2
-    · cases hm
-  · split at hm
-    · rename_i hc
-      cases hm
-      simp only [Bool.and_eq_true, Bool.not_eq_true'] at hc
-      exact accept_inLog hin (factInState_of_mem_factInStateList hF) hc.2
     · cases hm
   · cases hm
 

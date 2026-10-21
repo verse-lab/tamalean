@@ -193,15 +193,10 @@ way, the ordering moves close it: they order the step before the `KU`, and the o
 cycle (Tamarin's forbidden chain from a message variable).  The check does not need the whole
 way, so the leaf can lack it.  For every variable of these goals, the search proposes
 * the solution (`solvePremise`) of a premise of a step that carries the variable, where no edge
-  and no chain ends at the premise: an output or a persistent protocol fact, whose suppliers the
-  check counts, or an `Fr` or a `KD`, which the check takes as supplied by any step of the leaf
-  that concludes it.  Each case adds the edge, which orders the supplier before the step;
-* the sending (`inLog`) of a received message that carries the variable, where the leaf has no
-  sending of that message, with its `KU` in the state, before the step that receives it.  The case
-  adds that `KU`, which the eager moves log, and split where the message is a pair, so that the
-  `KU` of the pair's components is logged before the step.  A step that a reduction inserts by a
-  rule has its `In` premises sent already (`withExploit`), so the move is for an `In` that the
-  leaf has otherwise.
+  and no chain ends at the premise: an output, a persistent protocol fact, an `Fr` or a `KD`.
+  Each case adds the edge, which orders the supplier before the step.
+A received message has its sending step already, which the checker adds with the step that
+receives it (`withExploit`), with its `KU` logged before it.
 The search's last tier proposes these moves after every other move (`backstopMoves`). -/
 def provenanceMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
@@ -222,24 +217,12 @@ def provenanceMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
   let linked := fun (s : TimeMetaId) (l : Nat) => rc.any fun c => match c with
     | .edge _ _ t l' | .chain _ _ t l' => l' == l && classRep cls t.val == classRep cls s.val
     | _ => false
-  -- the leaf sends `t` before `#s`, with the `KU` of `t` in the state of the sending
-  let sent := fun (t : Sig.GTermPattern) (s : TimeMetaId) =>
-    (observedList rc).any fun (A, q) => match A with
-      | .K u =>
-          v.res u == v.res t && rc.contains (Constraint.ltIdx q s) &&
-            (factInStateList rc).any fun (G, q') => match G with
-              | .KU w => q' == q && v.res w == v.res t
-              | _ => false
-      | _ => false
-  ((nodePremisePositions ctx).filterMap fun (s, l, P) =>
+  (nodePremisePositions ctx).filterMap fun (s, l, P) =>
     let kind := match P with
       | .Out _ | .Fr _ | .KD _ => true
       | .ProtoFact _ _ => !P.isLinear
       | _ => false
-    if kind && carries P && !linked s l then some (Reduction.solvePremise s l) else none) ++
-  (factInStateList rc).filterMap fun (F, s) => match F with
-    | .In t => if carries F && !sent t s then some (Reduction.inLog t s) else none
-    | _ => none
+    if kind && carries P && !linked s l then some (Reduction.solvePremise s l) else none
 
 /-- **The moves the loop backstops deferred**, the search's last tier.  The search consults this
 tier only where no other tier offers a move.  The tier proposes, in this order, and returns the
@@ -280,8 +263,8 @@ def backstopMoves (registry : GRuleRegistry Sig)
   | none =>
   match (chainMoves registry ctx (backstops := false)).filterMap accept with
   | [] =>
-      match ((producerMoves registry refs D ctx memo next (bounded := false)
-          (backstops := false)).filter (notSent memo)).filterMap accept with
+      match (producerMoves registry refs D ctx memo next (bounded := false)
+          (backstops := false)).filterMap accept with
       | [] =>
           match (lastResortMoves registry refs D ctx memo next (bounded := false)
               (backstops := false)).filterMap accept with
@@ -307,10 +290,10 @@ def backstopMoves (registry : GRuleRegistry Sig)
       | ms => ms
   | ms => ms
 
-/-- **The chases the bounds deferred** (`PremiseGate.deferred`): the moves of `producerMoves`
-(those `notSent` keeps, as `chaseMoves` keeps them), else of `lastResortMoves`, else of
-`rawAttackerMoves`, with `bounded := false`, where neither `chaseBound` nor `lastResortBound`
-applies: the first of the three of which `accept` keeps a move.  Where `accept` keeps none, the
+/-- **The chases the bounds deferred** (`PremiseGate.deferred`): the moves of `producerMoves`,
+else of `lastResortMoves`, else of `rawAttackerMoves`, with `bounded := false`, where neither
+`chaseBound` nor `lastResortBound` applies: the first of the three of which `accept` keeps a
+move.  Where `accept` keeps none, the
 function returns the moves the loop backstops deferred (`backstopMoves`), the last tier.
 `acceptedMoves` asks for these moves only where it accepts no other move, so a move it accepts
 here is a deferred one: `acceptedMoves` has already refused every move that the three generators
@@ -321,8 +304,7 @@ def deferredMoves (registry : GRuleRegistry Sig)
     (memo : Memo Sig) (next : Supply)
     (accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
-  match ((producerMoves registry refs D ctx memo next (bounded := false)).filter
-      (notSent memo)).filterMap accept with
+  match (producerMoves registry refs D ctx memo next (bounded := false)).filterMap accept with
   | [] =>
       match (lastResortMoves registry refs D ctx memo next (bounded := false)).filterMap
           accept with
@@ -585,7 +567,7 @@ construction, so that a path that goes on spends fuel, and the search is a total
 structural on its fuel and on this run (`goGreedyBudget`). -/
 def freeRunBound : Nat := 1024
 
-/-- A saturation step (an instance, the `kuLog`/`inLog` a match needs first, or a step
+/-- A saturation step (an instance, the `kuLog` a match needs first, or a step
 applying the goal's equations, `equationMoves`) that costs no search fuel: one of the first
 `freeSaturation` on the path.  Instantiating a universal and solving an equation are
 simplification, as in Tamarin's simplifier, not proof steps.  (A search takes `decomposeTermEq`
@@ -596,7 +578,7 @@ such steps in a row (`Memo.freeRun`). -/
 def Memo.freeStep (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (r : Reduction Sig) : Bool :=
   decide (memo.freeRun < freeRunBound) && match r with
-  | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
+  | .instantiate _ _ _ | .kuLog _ _ | .decomposeTermEq _ _
   | .rewriteObserved _ _ _ => memo.saturationSteps < freeSaturation
   -- eager splitting, merging and ordering are simplification too, and end: every split logs the
   -- `KU` of smaller terms, and is taken only when one of them is not logged yet (a union's again
@@ -720,7 +702,6 @@ def reductionTag : Reduction Sig → String
   | .openExistsMsg _ => "openExistsMsg"
   | .kuLog _ _ => "kuLog"
   | .kuFact _ _ => "kuFact"
-  | .inLog _ _ => "inLog"
   | .kuImplicit _ _ => "kuImplicit"
   | .kuUnique _ _ _ => "kuUnique"
   | .kdUnique _ _ _ => "kdUnique"
@@ -960,7 +941,6 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .openExistsMsg φ => .openExistsMsg (rφ φ)
   | .kuLog p s => .kuLog (rp p) s
   | .kuFact p j => .kuFact (rp p) j
-  | .inLog p s => .inLog (rp p) s
   | .kuImplicit p j => .kuImplicit (rp p) j
   | .kuUnique p i j => .kuUnique (rp p) i j
   | .kdUnique p i j => .kdUnique (rp p) i j

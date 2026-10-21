@@ -532,13 +532,6 @@ theorem kuFact_inert [RegistryEvidence registry] {t : Sig.GTermPattern} {j : Tim
   all_goals (try cases h)
   all_goals exact AddsInert.case (by simp)
 
-theorem inLog_inert [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsInert ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsInert.case (by simp)
-
 theorem openExistsAction_inert {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsInert ctx cases := by
   unfold checkOpenExistsAction at h
@@ -1441,7 +1434,6 @@ theorem checkReductionFrom_unified (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_inert h).unified.cases hctx
   | kuLog t s => exact (kuLog_inert registry h).unified.cases hctx
   | kuFact t j => exact (kuFact_inert registry h).unified.cases hctx
-  | inLog t s => exact (inLog_inert registry h).unified.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_inert h).unified.cases hctx
   | nodeEq s t => exact (nodeEq_inert h).unified.cases hctx
   | solvePremise t l => exact (solvePremise_unified registry h).cases hctx

@@ -93,7 +93,6 @@ theorem checkReductionFrom_keeps (registry : GRuleRegistry Sig) [RegistryEvidenc
   | openExistsMsg φ => exact (openExistsMsg_guarded hctx h).keeps
   | kuLog t s => exact (kuLog_guarded registry h).keeps
   | kuFact t j => exact (kuFact_guarded registry hnext h).keeps
-  | inLog t s => exact (inLog_guarded registry h).keeps
   | splitNotBefore i j => exact (splitNotBefore_guarded h).keeps
   | nodeEq s t => exact (nodeEq_guarded h).keeps
   | solvePremise t l => exact (solvePremise_guarded registry h).keeps

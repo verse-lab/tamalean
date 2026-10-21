@@ -504,13 +504,6 @@ theorem kuFact_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {j : T
   all_goals (try cases h)
   all_goals exact AddsNoChain.case (by simp)
 
-theorem inLog_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoChain ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoChain.case (by simp)
-
 theorem producer_noChain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) :
@@ -854,7 +847,6 @@ theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEv
   | openExistsMsg φ => exact .of_adds (openExistsMsg_noChain h)
   | kuLog t s => exact .of_adds (kuLog_noChain registry h)
   | kuFact t j => exact .of_adds (kuFact_noChain registry h)
-  | inLog t s => exact .of_adds (inLog_noChain registry h)
   | splitNotBefore i j => exact .of_adds (splitNotBefore_noChain h)
   | nodeEq s t => exact .of_adds (nodeEq_noChain h)
   | solvePremise t l => exact .of_started (solvePremise_started registry h)

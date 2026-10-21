@@ -611,13 +611,6 @@ theorem kuFact_binders [RegistryEvidence registry] {t : Sig.GTermPattern} {j : T
       exact adjacent_bindersOK _ _ _)
   · cases h
 
-theorem inLog_binders [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsBinders ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsBinders.case (by simp)
-
 theorem producer_binders [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) : AddsBinders ctx cases := by
@@ -997,7 +990,6 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_binders hctx h).cases hctx
   | kuLog t s => exact (kuLog_binders registry h).cases hctx
   | kuFact t j => exact (kuFact_binders registry h).cases hctx
-  | inLog t s => exact (inLog_binders registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_binders h).cases hctx
   | nodeEq s t => exact (nodeEq_binders h).cases hctx
   | solvePremise t l => exact (solvePremise_binders registry h).cases hctx
@@ -1118,7 +1110,6 @@ theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidenc
   | openExistsMsg φ => exact openExistsMsg_binders hctx h
   | kuLog t s => exact kuLog_binders registry h
   | kuFact t j => exact kuFact_binders registry h
-  | inLog t s => exact inLog_binders registry h
   | splitNotBefore i j => exact splitNotBefore_binders h
   | nodeEq s t => exact nodeEq_binders h
   | solvePremise t l => exact solvePremise_binders registry h

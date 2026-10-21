@@ -523,14 +523,6 @@ theorem kuFact_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {j
   all_goals (try cases h)
   all_goals exact AddsTakersCover.case (by simp)
 
-theorem inLog_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsTakersCover.case (by simp)
-
 theorem producer_takersCover [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     (hrec : StepRecordingSources refs) {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) :
@@ -839,7 +831,6 @@ theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryE
   | openExistsMsg φ => exact (openExistsMsg_takersCover h).cases hctx
   | kuLog t s => exact (kuLog_takersCover registry h).cases hctx
   | kuFact t j => exact (kuFact_takersCover registry h).cases hctx
-  | inLog t s => exact (inLog_takersCover registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_takersCover h).cases hctx
   | nodeEq s t => exact (nodeEq_takersCover h).cases hctx
   | solvePremise t l => exact (solvePremise_takersCover registry h).cases hctx

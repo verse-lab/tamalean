@@ -453,13 +453,6 @@ theorem kuFact_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {j : Time
   all_goals (try cases h)
   all_goals exact AddsNoRule.case (by simp)
 
-theorem inLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoRule ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoRule.case (by simp)
-
 theorem producer_adds [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) : AddsNoRule ctx cases := by
@@ -786,7 +779,6 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
   | openExistsMsg φ => exact RulesKept.of_adds (openExistsMsg_adds h)
   | kuLog t s => exact RulesKept.of_adds (kuLog_adds registry h)
   | kuFact t j => exact RulesKept.of_adds (kuFact_adds registry h)
-  | inLog t s => exact RulesKept.of_adds (inLog_adds registry h)
   | splitNotBefore i j => exact RulesKept.of_adds (splitNotBefore_adds h)
   | nodeEq s t => exact RulesKept.of_adds (nodeEq_adds h)
   | solvePremise t l => exact RulesKept.of_adds (solvePremise_adds registry h)

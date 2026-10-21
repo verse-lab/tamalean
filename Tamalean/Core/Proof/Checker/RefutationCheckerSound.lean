@@ -2554,7 +2554,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | openExistsMsg φ => exact openExistsMsg_extends registry hnext hred henv
   | kuLog t s => exact kuLog_extends registry htr hnext hred henv
   | kuFact t j => exact kuFact_extends registry htr hnext hred henv
-  | inLog t s => exact inLog_extends registry htr hnext hred henv
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ =>
       simp [checkReductionFrom] at hred

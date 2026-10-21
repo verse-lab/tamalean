@@ -451,13 +451,6 @@ theorem kuFact_noIrreducible [RegistryEvidence registry] {t : Sig.GTermPattern} 
   all_goals (try cases h)
   all_goals exact AddsNoIrreducible.case (by simp)
 
-theorem inLog_noIrreducible [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoIrreducible ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (by simp)
-
 theorem producer_noIrreducible [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) : AddsNoIrreducible ctx
@@ -778,7 +771,6 @@ theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
   | openExistsMsg φ => exact (openExistsMsg_noIrreducible h).cases hctx
   | kuLog t s => exact (kuLog_noIrreducible registry h).cases hctx
   | kuFact t j => exact (kuFact_noIrreducible registry h).cases hctx
-  | inLog t s => exact (inLog_noIrreducible registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noIrreducible h).cases hctx
   | nodeEq s t => exact (nodeEq_noIrreducible h).cases hctx
   | solvePremise t l => exact (solvePremise_noIrreducible registry h).cases hctx

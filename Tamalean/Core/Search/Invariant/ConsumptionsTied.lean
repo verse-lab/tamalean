@@ -500,14 +500,6 @@ theorem kuFact_noConsumption [RegistryEvidence registry] {t : Sig.GTermPattern} 
   all_goals (try cases h)
   all_goals exact AddsNoConsumption.case (by simp)
 
-theorem inLog_noConsumption [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (by simp)
-
 theorem producer_noConsumption [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) :
@@ -1298,7 +1290,6 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
   | openExistsMsg φ => exact (openExistsMsg_noConsumption h).tied.cases hctx
   | kuLog t s => exact (kuLog_noConsumption registry h).tied.cases hctx
   | kuFact t j => exact (kuFact_noConsumption registry h).tied.cases hctx
-  | inLog t s => exact (inLog_noConsumption registry h).tied.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noConsumption h).tied.cases hctx
   | nodeEq s t => exact (nodeEq_noConsumption h).tied.cases hctx
   | solvePremise t l => exact (solvePremise_noConsumption registry h).tied.cases hctx

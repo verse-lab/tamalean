@@ -736,20 +736,6 @@ theorem kuFact_noDestructor [RegistryEvidence registry] (hctx : NoDestructor ctx
       exact ⟨ht, rfl, rfl⟩)
   · cases h
 
-theorem inLog_noDestructor [RegistryEvidence registry] (hctx : NoDestructor ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoDestructor ctx cases := by
-  unfold checkInLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.constructorOnly = true := hctx.expand _ hc.2
-    exact AddsNoDestructor.case (by
-      simp only [noDestructor_cons, noDestructor_nil, and_true]
-      exact ⟨ht, ht, rfl⟩)
-  · cases h
-
 theorem openExistsAction_noDestructor (hctx : NoDestructor ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoDestructor ctx cases := by
   unfold checkOpenExistsAction at h
@@ -1642,7 +1628,6 @@ theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [Registry
   | openExistsMsg φ => exact (openExistsMsg_noDestructor hctx h).cases hctx
   | kuLog t s => exact (kuLog_noDestructor registry hctx h).cases hctx
   | kuFact t j => exact (kuFact_noDestructor registry hctx h).cases hctx
-  | inLog t s => exact (inLog_noDestructor registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noDestructor h).cases hctx
   | nodeEq s t => exact (nodeEq_noDestructor hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_noDestructor registry hreg hctx h).cases hctx

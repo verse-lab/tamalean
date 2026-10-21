@@ -86,10 +86,6 @@ theorem reuseObs_allConcrete {rc : Ctx Sig} {defs : List (TermMetaId × Sig.GTer
     · split at ho
       · cases ho
       · rw [List.mem_singleton.mp ho]; exact hF
-    · split at ho
-      · cases ho
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl <;> exact hF
     · cases ho
 
 /-- **The matching of action guards binds patterns that pass the test**, from bindings that do,
@@ -535,11 +531,6 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · split at hr
       · cases hr; rfl
       · cases hr
-  · split at hr
-    · cases hr
-    · split at hr
-      · cases hr; rfl
-      · cases hr
   · simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
     obtain ⟨-, -, -, -, hr⟩ := hr
     cases hr
@@ -732,7 +723,7 @@ theorem dac_of_mem_chaseMoves {registry : GRuleRegistry Sig}
     fun _ hx => dac_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
   have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → x.dataAllConcrete test = true := by
     intro x hx
-    have hx := (List.mem_filter.mp (mem_of_partition hdg hx)).1
+    have hx := mem_of_partition hdg hx
     simp only [List.mem_append] at hx
     rcases hx with ((hx | hx) | hx) | hx
     · exact hk x (.inl hx)
@@ -887,7 +878,8 @@ theorem dac_of_mem_backstopMoves {registry : GRuleRegistry Sig}
           · split at h
             · split at h
               · refine key _ (fun _ hr => ?_) h
-                rcases mem_provenanceMoves hr with ⟨_, _, _, -, rfl⟩ | ⟨_, _, -, rfl⟩ <;> rfl
+                obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves hr
+                rfl
               · refine key _ (fun _ hr => ?_) h
                 rcases mem_explainMoves hr with
                   ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
@@ -901,7 +893,7 @@ theorem dac_of_mem_backstopMoves {registry : GRuleRegistry Sig}
           · exact key _ (fun _ hr => dac_of_mem_supplyMoves hr) h
         · exact key _ (fun _ hr => dac_of_mem_rawAttackerMoves hr) h
       · exact key _ (fun _ hr => dac_of_mem_lastResortMoves hr) h
-    · exact key _ (fun _ hr => dac_of_mem_producerMoves (List.mem_filter.mp hr).1) h
+    · exact key _ (fun _ hr => dac_of_mem_producerMoves hr) h
   · exact key _ (fun _ hr => dac_of_mem_chainMoves hr) h
 
 theorem dac_of_mem_deferredMoves {registry : GRuleRegistry Sig}
@@ -926,7 +918,7 @@ theorem dac_of_mem_deferredMoves {registry : GRuleRegistry Sig}
       · exact dac_of_mem_backstopMoves hT hn ha h
       · exact key _ (fun _ hr => dac_of_mem_rawAttackerMoves hr) h
     · exact key _ (fun _ hr => dac_of_mem_lastResortMoves hr) h
-  · exact key _ (fun _ hr => dac_of_mem_producerMoves (List.mem_filter.mp hr).1) h
+  · exact key _ (fun _ hr => dac_of_mem_producerMoves hr) h
 
 /-- **Every move `rankedMoves` offers supplies data that pass the test, where the context passes the
 test**, on a context without destructors, over a structural carrier: the instances the saturation

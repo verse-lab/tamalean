@@ -542,8 +542,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
   | .kuFact t j => do
       return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
-  | .inLog t s => do
-      return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
   | .kuImplicit t j => do
       return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
   | .kuUnique t i j => do

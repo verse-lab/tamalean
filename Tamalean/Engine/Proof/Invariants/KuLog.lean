@@ -6,7 +6,7 @@ import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 /-!
 # Attacker knowledge between facts and actions
 
-Three reductions connect the attacker's facts to the actions lemmas are stated on, each gated by a
+Two reductions connect the attacker's facts to the actions lemmas are stated on, each gated by a
 fact about the registry's rules that the registry's evidence records (`RegistryEvidence`), decided
 once per model:
 
@@ -20,9 +20,10 @@ once per model:
   right after `#j`, with no step between them, whose sources the search then solves, as Tamarin
   solves a `KU` action by the rule instance at `#j`: whatever produced it happened at or before
   `#j`.
-* `inLog`: every rule concluding `In p` is the attacker's send, `[KU p] --[K p]-> [In p]`
-  (`RegistryEvidence.inOnlyFromSend`), so a reachable `In t` was sent at a step before, with
-  `K t` and a reachable `KU t` there.
+
+A received message needs no reduction: every rule concluding `In p` is the attacker's send,
+`[KU p] --[K p]-> [In p]` (`RegistryEvidence.inOnlyFromSend`), and the checker adds that sending
+step with every node that has an `In` premise (`withExploit`), as Tamarin does.
 
 The proofs about these definitions are in `KuLogSound.lean`.
 -/
@@ -67,21 +68,6 @@ def checkKuFactReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence re
     let p : TimeMetaId := ⟨next.slot⟩
     some [next.case [Constraint.factInState (.KU t) p, Constraint.ltIdx j p,
       Constraint.adjacent j p ⟨next.slot + 1⟩] ctx]
-  else none
-
-/-! ## A received message was sent: `In t` comes from the attacker's `isend` -/
-
-/-- **The `inLog t s` reduction**: the context's reachable `In t` at `#s` was sent at a fresh
-slot `#p` before `#s`, which logged `K t` and had `KU t` available, when every rule concluding an
-`In` is the attacker's `isend`.  Tamarin inserts this `isend` node as soon as an `In` premise
-appears. -/
-def checkInLogReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
-    Option (List (Supply × Ctx Sig)) :=
-  if E.inOnlyFromSend && ctx.expand.contains (.factInState (.In t) s) then
-    let p : TimeMetaId := ⟨next.slot⟩
-    some [next.case [Constraint.observed (.K t) p, Constraint.factInState (.KU t) p,
-      Constraint.ltIdx p s] ctx]
   else none
 
 end Tamalean.Core.Refutation.Checker

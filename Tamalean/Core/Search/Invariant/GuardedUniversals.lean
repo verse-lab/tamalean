@@ -778,13 +778,6 @@ theorem kuFact_guarded [RegistryEvidence registry] (hnext : next.Bounds ctx)
         (fun e => by simp [TimeMetaId.mk.injEq] at e))
   · cases h
 
-theorem inLog_guarded [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsGuarded ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsGuarded.case (by simp)
-
 theorem producer_guarded [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) : AddsGuarded ctx cases := by
@@ -1163,7 +1156,6 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_guarded hctx h).cases hctx
   | kuLog t s => exact (kuLog_guarded registry h).cases hctx
   | kuFact t j => exact (kuFact_guarded registry hnext h).cases hctx
-  | inLog t s => exact (inLog_guarded registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_guarded h).cases hctx
   | nodeEq s t => exact (nodeEq_guarded h).cases hctx
   | solvePremise t l => exact (solvePremise_guarded registry h).cases hctx

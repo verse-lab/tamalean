@@ -680,21 +680,6 @@ theorem kuFact_allConcrete [RegistryEvidence registry] (hctx : AllConcrete test 
       exact ⟨ht, rfl, rfl⟩)
   · cases h
 
-theorem inLog_allConcrete [RegistryEvidence registry] (hctx : AllConcrete test ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkInLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.allConcrete test = true := hctx.expand _ hc.2
-    exact AddsAllConcrete.case (by
-      simp only [allConcrete_cons, allConcrete_nil, and_true]
-      exact ⟨ht, ht, rfl⟩)
-  · cases h
-
 theorem openExistsAction_allConcrete (hctx : AllConcrete test ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsAllConcrete test ctx cases := by
   unfold checkOpenExistsAction at h
@@ -1539,7 +1524,6 @@ theorem checkReductionFrom_allConcrete (registry : GRuleRegistry Sig)
   | openExistsMsg φ => exact (openExistsMsg_allConcrete hctx h).cases hctx
   | kuLog t s => exact (kuLog_allConcrete registry hctx h).cases hctx
   | kuFact t j => exact (kuFact_allConcrete registry hctx h).cases hctx
-  | inLog t s => exact (inLog_allConcrete registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_allConcrete h).cases hctx
   | nodeEq s t => exact (nodeEq_allConcrete hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_allConcrete registry hreg hctx h).cases hctx

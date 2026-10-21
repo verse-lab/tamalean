@@ -47,10 +47,9 @@ the attacker knows the key, has no such restatement.
   the search closes its branches through their instances, as Tamarin's `S_∀` does with the
   goal's own formulas: the received ciphertext's branch by an instance, the constructed one by
   logging the key's `KU` (`Reduction.kuLog`).  Seeded into the responder's
-  agreement, the search first adds the attacker step that sent the received first message
-  (`Reduction.inLog`), whose `KU` the lemma's guard matches; `guard_plan_steps` checks that the
-  synthesized plan contains that step, and `guard_plan_lacks` that the plan without the lemma
-  does not.
+  agreement, the lemma's guard matches the `KU` of the received first message, which the step
+  that sent it logs: the checker adds that step with the responder's node (`withExploit`), as
+  Tamarin adds the sending node of an `In` premise.
 -/
 
 namespace Tamalean.Test.Reuse.Lemmas
@@ -288,9 +287,9 @@ theorem noninjective_agreement_B_by_reuse :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify with [firstMessageKU]
 
-/-- The same proof, with no step that sends the responder's received first message (`inLog`),
-the lemma seeded or not: its sending step and the `KU` the lemma's guard matches are there from
-the moment the responder's node is added (the exploitation of its `In` premise). -/
+/-- The same proof, the lemma seeded by `reuse`: the sending step of the responder's received
+first message and the `KU` the lemma's guard matches are there from the moment the responder's
+node is added (the exploitation of its `In` premise). -/
 example :
     tamarinProperty
       All A B t #i.
@@ -298,9 +297,7 @@ example :
           ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   refute_enter
-  guard_plan_lacks "inLog"
   reuse [firstMessageKU]
-  guard_plan_lacks "inLog"
   certify_leaf
 
 #print axioms leak_needs_reveal

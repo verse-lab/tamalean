@@ -539,14 +539,6 @@ theorem kuFact_nodesIn [RegistryEvidence registry] {t : Sig.GTermPattern} {j : T
   all_goals (try cases h)
   all_goals exact AddsNodesIn.case (by simp)
 
-theorem inLog_nodesIn [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsNodesIn registry ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNodesIn.case (by simp)
-
 theorem producer_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn registry)
     (refs : List (SourceRefinement registry)) (hsrc : DestructorFreeSources refs)
     (hrec : StepRecordingSources refs) (hctx : NoDestructor ctx) {F : GFactPattern Sig}
@@ -868,7 +860,6 @@ theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_nodesIn registry h).cases hctx
   | kuLog t s => exact (kuLog_nodesIn registry h).cases hctx
   | kuFact t j => exact (kuFact_nodesIn registry h).cases hctx
-  | inLog t s => exact (inLog_nodesIn registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_nodesIn registry h).cases hctx
   | nodeEq s t => exact (nodeEq_nodesIn registry h).cases hctx
   | solvePremise t l => exact (solvePremise_nodesIn registry ha h).cases hctx

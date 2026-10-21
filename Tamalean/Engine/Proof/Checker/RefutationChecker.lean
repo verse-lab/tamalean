@@ -736,9 +736,9 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 `freshUnique`) mirror this split.
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
-(`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, `inLog`, the uniqueness of
-fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` premise comes from
-(`solvePremise`). -/
+(`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, the uniqueness of fresh
+names (`freshUnique`, `chainUnique`, `consumerCollide`), where a `KD` premise comes from
+(`solvePremise`), and the exploitation of a new node's premises (`withExploit`). -/
 def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
@@ -751,7 +751,6 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .openExistsMsg φ => checkOpenExistsMsg next ctx φ
   | .kuLog t s => checkKuLogReduction registry next ctx t s
   | .kuFact t j => checkKuFactReduction registry next ctx t j
-  | .inLog t s => checkInLogReduction registry next ctx t s
   | .producer F => checkProducerReduction registry refs next ctx F
   | .openExistsAction phi => checkOpenExistsAction next ctx phi
   | .decomposeFormula phi => checkDecomposeFormula next ctx phi

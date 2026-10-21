@@ -223,13 +223,6 @@ theorem kuFact_cases [RegistryEvidence registry] {t : Sig.GTermPattern} {j : Tim
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
-theorem inLog_cases [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : CasesOf next ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact CasesOf.case
-
 theorem producer_cases [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) : CasesOf next ctx cases :=
@@ -520,7 +513,6 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | openExistsMsg φ => exact (openExistsMsg_cases h).bounded hnext
   | kuLog t s => exact (kuLog_cases registry h).bounded hnext
   | kuFact t j => exact (kuFact_cases registry h).bounded hnext
-  | inLog t s => exact (inLog_cases registry h).bounded hnext
   | splitNotBefore i j => exact (splitNotBefore_cases h).bounded hnext
   | nodeEq s t => exact (nodeEq_cases h).bounded hnext
   | solvePremise t l => exact (solvePremise_cases registry h).bounded hnext

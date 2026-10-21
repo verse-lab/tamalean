@@ -590,13 +590,6 @@ theorem kuFact_decided [RegistryEvidence registry] (hnext : next.Bounds ctx)
         (fun e => by simp [TimeMetaId.mk.injEq] at e))
   · cases h
 
-theorem inLog_decided [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsDecided T ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsDecided.case (by simp)
-
 theorem producer_decided [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) :
@@ -1003,7 +996,6 @@ theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_decided hctx h).cases hctx
   | kuLog t s => exact (kuLog_decided registry h).cases hctx
   | kuFact t j => exact (kuFact_decided registry hnext h).cases hctx
-  | inLog t s => exact (inLog_decided registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_decided h).cases hctx
   | nodeEq s t => exact (nodeEq_decided h).cases hctx
   | solvePremise t l => exact (solvePremise_decided registry h).cases hctx

@@ -228,7 +228,7 @@ rules that can log it, or by a graph source or a source table's entry where one 
 modulo the theory), `nodeEq` (two rule instances
 that are one step: two nodes, parameter by parameter), `splitNotBefore` (the case split of a negated ordering),
 `instantiate` (a seeded lemma's, or any context universal's, leading
-universals at bindings the plan supplies), `kuLog`/`kuFact`/`inLog` (attacker
+universals at bindings the plan supplies), `kuLog`/`kuFact` (attacker
 knowledge between facts and actions),
 `rewriteObserved`/`rewriteFact`, `decomposeTermEq` (also on the sides of an
 equation after the context's definitions are substituted),
@@ -244,8 +244,8 @@ constraint, the defining equation staying; Tamarin's `substSystem`),
 `chainStep` (where a `KD` premise comes from: the reception of an output and a chain of
 deconstruction steps, each a step of the context; the search takes both for an attacker fact
 no source abstracts). Those that rest on a
-fact about the registry's rules (`kuLog`, `kuFact`, `inLog`, the uniqueness of
-fresh names, `solvePremise` on a `KD` premise) read it from the registry's evidence (`RegistryEvidence`),
+fact about the registry's rules (`kuLog`, `kuFact`, the uniqueness of
+fresh names, `solvePremise` on a `KD` premise, the exploitation of a new node's premises) read it from the registry's evidence (`RegistryEvidence`),
 which the frontend decides once per model. For each, `checkReduction registry refs ctx r :
 Option (List (Ctx Sig))` **computes the successor contexts** — including all
 fresh metavariables and time slots — or rejects. The fresh names come from a supply (`Supply`:
