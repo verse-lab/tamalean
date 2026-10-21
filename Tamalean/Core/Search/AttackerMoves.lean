@@ -995,7 +995,8 @@ theorem acceptedMoves_ne_nil_of_supplyMoves {registry : GRuleRegistry Sig}
 
 /-- **The origin of an observed action that the steps do not account for, which the search
 accepts, is a move**: the search's last tier proposes it for every such goal of the reader
-(`actionMoves`), after every other move but those for attacker facts. -/
+(`actionMoves`), after every other move but those for attacker facts and those that record where
+a message variable comes from. -/
 theorem acceptedMoves_ne_nil_of_actionMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
