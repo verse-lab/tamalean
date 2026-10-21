@@ -389,9 +389,10 @@ def supplyGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig
 
 /-- **The observed actions that the steps do not account for**, and the negated actions that
 they log: an action observed at a step that no instance of its class logs (`logsAction`); a `KU`
-or a `K` at a class without a step that logs another action; any other action at a class without
-a step; and a negated action that the class's step logs, or at a class that has neither a step
-nor an observed action. -/
+at a class without a step that logs another action; any other action at a class without a step
+(a `K t` among them: the search takes its origin, `solveAction`, whose case is the node of
+`isend` that sends `t`, with its `KU t` logged before it); and a negated action that the class's
+step logs, or at a class that has neither a step nor an observed action. -/
 def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
   ctx.filterMap fun c => match c with
     | .formula (.atom true (.action A s)) =>
@@ -401,7 +402,7 @@ def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : 
             else some (Goal.foreignAction A s)
         | none =>
             match A with
-            | .KU _ | .K _ =>
+            | .KU _ =>
                 if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
                 else some (.foreignAction A s)
             | _ => some (.actionWithoutStep A s)

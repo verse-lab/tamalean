@@ -238,9 +238,9 @@ bookkeeping records, case by case (`SearchReachable.certificate_eq`), and whose 
 records a derivation where the sources are exact, as the scope asks
 (`SolvedForm.certificateOf_derivation`): no open leaf has a fact solved only by a case without
 one (`leafFailure_ne_inexact`).  That an undecided negated ordering has its split
-(`acceptedMoves_ne_nil_of_notBefore`), and an action other than a `KU` and a `K` at a slot whose
-class has no step has its origin, by the rules or by an entry of the source table, whose every
-case records a step at its goal's slot (`acceptedMoves_ne_nil_of_actionWithoutStep`), both in
+(`acceptedMoves_ne_nil_of_notBefore`), and an action other than a `KU` at a slot whose class has
+no step has its origin, by the rules or by an entry of the source table, whose every case records
+a step at its goal's slot (`acceptedMoves_ne_nil_of_actionWithoutStep`), both in
 `ProgressMoves.lean`, with the eager tier
 (`acceptedMoves_ne_nil_of_eager`).  That a pending merge or eager split has a move
 (`hasMove_of_unmerged`, `hasMove_of_unsplit`): the check calls
@@ -3893,16 +3893,11 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
       · -- no rule at the slot: its origin is a chase
         replace hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R h => hr ⟨R, h⟩
         have hku : ∀ t, A ≠ .KU t := fun t h => hu (.inl ⟨hr, .inl ⟨t, h⟩⟩)
-        have hk : ∀ t, A ≠ .K t := fun t h => hu (.inl ⟨hr, .inr ⟨t, h⟩⟩)
-        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hk hr htable hm
+        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hr htable hm
     · -- no step in the class: the class has no node
       rename_i hst
       have hs' : s' = s := by
         split at hcf
-        · split at hcf
-          · cases hcf
-          · cases hcf
-            rfl
         · split at hcf
           · cases hcf
           · cases hcf
@@ -4131,14 +4126,14 @@ theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
     split at htv <;> cases htv
 
 /-- **An action the check finds at a slot without a step**: the leaf's expansion observes it,
-it is neither a `KU` nor a `K`, and the class of its slot has no step.  Only the condition on
-observed actions reports it. -/
+it is no `KU`, and the class of its slot has no step.  Only the condition on observed actions
+reports it. -/
 theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next =
       some (.goal (.action (.actionWithoutStep A s)))) :
-    Constraint.observed A s ∈ readCtx ctx ∧ (∀ t, A ≠ .KU t) ∧ (∀ t, A ≠ .K t) ∧
+    Constraint.observed A s ∈ readCtx ctx ∧ (∀ t, A ≠ .KU t) ∧
       (View.of registry (readCtx ctx) (cert.withNodes ctx)).stepAt s = none := by
   unfold firstFailure at h
   obtain ⟨t, ht, htv⟩ := firstOf_eq_some h
@@ -4172,10 +4167,10 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
       · split at hcv <;> cases hcv
       · rename_i hstep
         cases A' with
-        | KU _ | K _ => (repeat' split at hcv) <;> cases hcv
+        | KU _ => (repeat' split at hcv) <;> cases hcv
         | _ =>
             cases hcv
-            exact ⟨hc, fun _ => nofun, fun _ => nofun, hstep⟩
+            exact ⟨hc, fun _ => nofun, hstep⟩
     · split at hcv <;> (repeat' split at hcv) <;> cases hcv
     · cases hcv
   · simp only [explainedFailure_eq, Option.map_eq_some_iff] at htv
@@ -5231,8 +5226,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                     S.model.table.recordsGoalStepB he⟩) (certificateOf_nodes hc) hff hu
           | actionWithoutStep A s =>
               obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-              obtain ⟨hobs, hku, hk, hstep⟩ := actionWithoutStep_of_firstFailure hff
-              exact acceptedMoves_ne_nil_of_actionWithoutStep hobs hku hk
+              obtain ⟨hobs, hku, hstep⟩ := actionWithoutStep_of_firstFailure hff
+              exact acceptedMoves_ne_nil_of_actionWithoutStep hobs hku
                 (ruleAt_not_mem_of_stepAt ho.invariant.noRule hstep) fun e he =>
                   ⟨S.model.table.goal_formulasOnlyB he, S.model.table.recordsGoalStepB he⟩
           | negatedLogged A s =>

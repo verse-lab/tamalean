@@ -168,7 +168,7 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ct
                 else some (ActionFailure.foreignAction A s)
             | none =>
                 match A with
-                | .KU _ | .K _ =>
+                | .KU _ =>
                     if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
                     else some (.foreignAction A s)
                 | _ => some (.actionWithoutStep A s)

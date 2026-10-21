@@ -206,8 +206,7 @@ inductive PremiseFailure (Sig : GProtocolSignature) where
 inductive ActionFailure (Sig : GProtocolSignature) where
   /-- `A` is observed at `#s`, whose step does not log it. -/
   | foreignAction (A : GActionPattern Sig) (s : TimeMetaId)
-  /-- `A` is observed at `#s`, a slot without a step, and is neither a `KU` nor the `K` of a
-  sending step. -/
+  /-- `A` is observed at `#s`, a slot without a step, and is no `KU`. -/
   | actionWithoutStep (A : GActionPattern Sig) (s : TimeMetaId)
   /-- The context negates `A` at `#s`, whose step logs it, or which has no step whose label the
   leaf fixes. -/

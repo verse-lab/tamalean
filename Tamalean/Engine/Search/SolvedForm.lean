@@ -1744,8 +1744,9 @@ most `fuel` nested derivations.
   for an application, its arguments first.
 * `KD t`: nothing if it is known, or if `t` has no fresh name and the criteria forbid its `KD`;
   else by its explanation.
-* `In t`: `KU t`, then `isend`.  `Fr t`: `fr`, once.
-* Any other fact is a step's to conclude: the layout waits for it. -/
+* Any other fact is a step's to conclude: the layout waits for it.  An `In` premise has its
+  sending step and an `Fr` premise its `fr` step as nodes of the leaf (`withExploit`), whose
+  classes the layout places first. -/
 def ensure (env : Env Sig) : Nat → String → GFact Sig → BuildM env Unit
   | 0, at_, f => throw s!"{at_}: the derivation of {f} is nested too deep"
   | fuel + 1, at_, .KU t => do
@@ -1797,27 +1798,16 @@ def ensure (env : Env Sig) : Nat → String → GFact Sig → BuildM env Unit
                 KD({t}) at this instance"
                 (shape.run env.registry env.D (← get).1.known (.KD t) e.ingredients)
       | none => throw s!"{at_}: KD({t}) is not explained: no source case of the leaf derives it"
-  | fuel + 1, at_, .In t => do
-      unless (← get).1.holds (.In t) do
-        ensure env fuel at_ (.KU t)
-        emitRule env at_ (AttackerRules.isend Sig) [t]
-  | _ + 1, at_, .Fr t => do
-      let s := (← get).1
-      unless s.holds (.Fr t) do
-        if s.generated.contains t then
-          throw s!"{at_}: the fresh name {t} is consumed a second time: two steps of the leaf \
-            take Fr({t}), and the leaf does not identify them (a pending collision of fresh \
-            values)"
-        emitRule env at_ (AttackerRules.fr Sig) [t]
   | _ + 1, _, _ => pure ()
 
 /-- The nesting bound of the derivations: no leaf of the corpus comes near it. -/
 def ensureFuel : Nat := 64
 
-/-- The fact is one a step of the leaf must conclude: neither the attacker's knowledge nor an
-`In` or `Fr`, which `ensure` supplies. -/
+/-- The fact is one a step of the leaf must conclude: not the attacker's knowledge, which
+`ensure` supplies.  An `In` and an `Fr` are the conclusions of the steps of `isend` and `fr` that
+come with the premise's node (`withExploit`). -/
 def supplied : GFact Sig → Bool
-  | .In _ | .Fr _ | .KU _ | .KD _ => false
+  | .KU _ | .KD _ => false
   | _ => true
 
 /-- **What the derivation of a fact still waits for**: the first fact a step of the leaf must
@@ -1846,8 +1836,6 @@ def needs (env : Env Sig) (s : Built Sig) : Nat → List (GFact Sig) → GFact S
       | .KD t =>
           if s.known.kd.contains t then none
           else (env.explained.find? (·.fact == .KD t)).bind ingredients
-      | .In t => if s.holds (.In t) then none else needs env s fuel seen (.KU t)
-      | .Fr _ => none
       | .Out o => if s.holds (.Out o) || s.known.kd.contains o then none else some (.Out o)
       | f => if s.holds f then none else some f
 
@@ -1910,8 +1898,9 @@ def Built.cut (s : Built Sig) (edges : List (Nat × Nat)) (g : Group Sig) : Nat 
 /-- **The steps of the class `g`**, whose facts the state holds.  A class with a step: its
 attacker premises, then the step, unless it is an attacker step whose knowledge the trace has
 (each message is derived once) or an `fr` of a name generated already.  A class without one: its
-attacker facts, the conclusions it records, and the step each observed action stands for
-(`KU t`: its derivation; `K t`: `isend`; the built-in `Fresh t`: `fr`).
+attacker facts, the conclusions it records, and the derivation of each `KU t` it observes.  Any
+other action there has no step: the search takes its origin (`solveAction`), which adds the
+node, and the construction inserts none (a `K t` has its `isend` node, a `Fresh t` its `fr`).
 
 **The time point of the class** is recorded with them (`Built.points`):
 
@@ -1919,9 +1908,8 @@ attacker facts, the conclusions it records, and the step each observed action st
   the step the trace has in its place: the first that concluded its first conclusion, the one
   that generated its name, or the `coerce` the criteria put there (`emit`); none where they
   leave it out;
-* a class without a step that observes an action: the position of the latest step that logs its
-  first action (the `isend` just added, for `K t`; the one step that derives `KU t` or generates
-  `t`, for the other two);
+* a class without a step that observes an action: the position of the one step that derives
+  the `KU t` of its first action;
 * a class without a step that records a conclusion, a step of a source case's derivation: the
   position of the step that concluded its first;
 * a class with none of these, whose slots stand for a state: its cut (`Built.cut`).
@@ -1940,11 +1928,6 @@ def assemble (env : Env Sig) (edges : List (Nat × Nat)) (g : Group Sig) :
         let at_ := s!"{a} at #{slot}"
         match a with
         | .KU t => ensure env ensureFuel at_ (.KU t)
-        | .K t => do
-            ensure env ensureFuel at_ (.KU t)
-            emitRule env at_ (AttackerRules.isend Sig) [t]
-        | .Fresh t => do
-            unless (← get).1.generated.contains t do emitRule env at_ (AttackerRules.fr Sig) [t]
         | _ => throw s!"{at_}: the action has no step (its origin is not solved)"
       let s := (← get).1
       setPoint env g <| match g.actions, g.concluded with
