@@ -120,21 +120,23 @@ example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .pair].map inT =
 deduction (the model's rules do not multiply: `Tamalean/Test/Redundancy/NormalDeduction.lean`),
 no pair is coerced, the merges, no step of the deconstruction rule at the second argument of
 `mult` (`Tamalean/Test/Redundancy/CommutativeDeconstruction.lean`), and deconstruction before
-construction (`Tamalean/Test/Redundancy/DeductionOrder.lean`). -/
+construction with fresh names (`Tamalean/Test/Redundancy/DeductionOrder.lean`,
+`Tamalean/Test/Redundancy/DeductionFresh.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion inT dt ∧ normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_deductionOrder
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
-/-- The patterns are normal construction's, normal deduction's four, pairing's and the second
-argument's. -/
+/-- The patterns are normal construction's, normal deduction's four, pairing's, the second
+argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] :=
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 
 /-- **The checker's evidence the model registers splits `pair` eagerly**, as for a model without
@@ -305,10 +307,11 @@ private def freshByExp : Ctx S :=
   Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     expAt (mv 1) (mv 2) ⟨1⟩
 
-/-- The pattern closes it, the first of the model's seven, and normal deduction's `kuCancels`,
+/-- The pattern closes it, the first of the model's eight, and normal deduction's `kuCancels`,
 the fifth, which asks more of a construction; no closer does: over every trace
 `(~x^~k)^inv(~k)` is such a construction. -/
-example : D.patterns.map (· freshByExp) = [true, false, false, false, true, false, false] := by
+example : D.patterns.map (· freshByExp) =
+    [true, false, false, false, true, false, false, false] := by
   decide +kernel
 example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
 
@@ -334,7 +337,7 @@ example : ∀ ctx ∈ [
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
-    D.patterns.map (· ctx) = [true, false, false, false, true, false, false] := by
+    D.patterns.map (· ctx) = [true, false, false, false, true, false, false, false] := by
   decide +kernel
 
 /-- **A construction whose conclusion is an application of a symbol of the theory to open terms

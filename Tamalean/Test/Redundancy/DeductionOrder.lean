@@ -66,15 +66,15 @@ example : registryDeductionOrder =
   rfl
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
-before construction. -/
+before construction, here with fresh names in the same criterion (`DeductionFresh.lean`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       normalConstructionCriterion registryNormalConstruction.inT dt ∧
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst transparent dt :=
-  Builtin.nonRedundant_iff_deductionOrder
+        DeconstructionFirst transparent dt ∧ freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, and the ordering. -/
 example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧

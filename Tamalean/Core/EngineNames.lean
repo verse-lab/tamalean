@@ -68,6 +68,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Builtin.criteria, .definition),
     (`Tamalean.Core.Builtin.deductionCriteria, .definition),
     (`Tamalean.Core.Builtin.deductionOrderCriteria, .definition),
+    (`Tamalean.Core.Builtin.deductionOrderFreshCriteria, .definition),
     (`Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB, .theorem),
     (`Tamalean.Core.Builtin.unionCriteria, .definition),
     (`Tamalean.Core.Builtin.withCommutative, .definition),

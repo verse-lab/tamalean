@@ -40,10 +40,11 @@ namespace DHExponentProduct
 open Tamalean.Core Tamalean.Core.Refutation
 
 /-- **The model has normal deduction among its criteria**: the product of `Gen` sits under an
-exponent of its conclusion, which the multiplication restriction does not read. -/
+exponent of its conclusion, which the multiplication restriction does not read.  Deconstruction
+before construction with fresh names comes on top (`kdFresh`). -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- **The exponent a blinded key is read with is the registered one.** -/
 theorem unblinded_registered : Lemmas.unblinded_registered := by

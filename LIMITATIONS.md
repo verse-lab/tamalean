@@ -3289,8 +3289,10 @@ an equational builtin or ground equations), every such term is also proved
 well-formed (`reachable_wellFormed_of_structural`, `trace_wellFormed_of_structural`,
 `WellFormed.lean`): normalized, the value of a step's metavariable is a subterm of a
 term of one of its premises, or an atom. A carrier with the construction laws, which a
-layer of ground equations over such a normalizer has, gives both for every term of
-every reachable state (`reachable_constructible`, `Constructible.lean`), for a
+layer of ground equations over such a normalizer has, and so have the frontend's carriers
+over Diffie-Hellman, with or without ground equations (`constructionLaws_withDestructors`,
+`constructionLaws_withGround`, `Theories/DHGroup/FreshNames.lean`), gives both for every
+term of every reachable state (`reachable_constructible`, `Constructible.lean`), for a
 registry whose rules bind every variable of a conclusion at a premise position below
 symbols at which the normalizer is argument-wise. For any other registry arity
 well-formedness of trace terms is not enforced, so comments claiming that every
@@ -3404,8 +3406,9 @@ or xor another, *deconstruction at the first argument of a commutative symbol*
 (`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A model over
 Diffie-Hellman whose rules pass the multiplication restriction also has *normal
 deduction*, right after normal construction (`Builtin.deductionCriteria`,
-`RedundancyDeductionCriteria.lean`, below), and deconstruction before construction on top
-(`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`, below). A package
+`RedundancyDeductionCriteria.lean`, below), and deconstruction before construction on top,
+with fresh names in the same criterion (`Builtin.deductionOrderFreshCriteria`; without them,
+`Builtin.deductionOrderCriteria`; `RedundancyDeductionOrder.lean`, below). A package
 belongs to what it is about: pairing to implicit pairing, which every model has,
 normal construction and the commutative symbols to Diffie-Hellman and xor, normal
 deduction to Diffie-Hellman, union elements to multiset union.
@@ -3418,7 +3421,7 @@ which default sources the frontend registers for them (§3):
 | no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
 | ground equations, no equational builtin | – | – | ✓ | ✓ | ✓, unless a rule takes a variable from below a ground equation's head alone | ✓ | ✓ | – | derived, for the model without its ground equations |
 | multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | – | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
+| Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | ✓ under Diffie-Hellman, with deconstruction before construction, unless a rule takes a variable from below a symbol of the group, a destructor or a ground equation's head alone | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -3682,8 +3685,9 @@ symbol changes no step at a theory symbol, since the theory admits no deconstruc
 construction, normal deduction, pairing, the merges and the commutative criterion
 (`Builtin.deductionCriteria`, `Builtin.nonRedundant_iff_deduction`), and the checker's
 evidence for them is eager splitting and the merges (`Builtin.deductionEvidence`). Fresh
-names are not among them, since `d_exp` concludes no subterm of its `KD` premise;
-deconstruction before construction comes on top of them (below).
+names are no criterion of their own among them, since `d_exp` concludes no subterm of its `KD`
+premise; deconstruction before construction comes on top of them, with fresh names in the same
+criterion (below).
 
 It has four forbidden patterns, each proved from the criterion and generic in a theory's
 tests on the patterns of a context (`NormalDeduction.PatternTests`; Diffie-Hellman's are in
@@ -3862,7 +3866,9 @@ lemma. `certify` still stops at the case where `ku_verify` logs the `KU`: the ch
 no table of the variants of a ground equation's head (`verify(x, y, z)` normalizes to itself
 or to `true`), so it cannot refute `verify(?0, ?1, ?2) = sign('m', 'k')`. Under
 Diffie-Hellman or xor a theory-deconstruction rule (`d_exp`, `d_xor`) can conclude a message
-with a fresh name from a `KD` without one; the versions of the package for them are still to
+with a fresh name from a `KD` without one, so the elimination cannot remove the steps that
+read such a `KD`: under Diffie-Hellman the criterion is part of deconstruction before
+construction instead, whose first pass keeps the `KU` (below), and xor's version is still to
 come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, or records it as the conclusion of a step (as a step of a chain of
 deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
@@ -3965,6 +3971,66 @@ normal deduction's, the commutative criterion's and that the carrier's commutati
 are the group's, which the kernel decides once per model. The ordering then closes the
 case of a chain from a message the attacker sent, at the chain's end
 (`Tamalean/Test/Redundancy/DeductionOrder.lean`).
+
+With fresh names the same first pass is Tamarin's forbidden-`KD` condition too, and the two are
+one criterion (`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`), with the
+pattern `kdFresh` and the evidence's flag `freshNames`. Fresh names' own elimination removes every
+step that reads `KD` of a term without a fresh name, which needs each such step to conclude a
+subterm of what it reads; `d_exp_0('g'^~x, inv(~x))` reads a `KD` with a fresh name and concludes
+`KD('g')`. Here the run keeps the `KU` instead:
+
+- where a step would conclude `KD(t)` of a `t` without a fresh name that the run does not know,
+  its answer is the construction of `KU(t)` from public names (`constructKU`), so that
+  deconstruction becomes `pub('g')`;
+- a later step that reads `KD(t)` is answered as any step whose `KD` premise the run has only as
+  `KU`, and normal deduction's requirement on the rules that read `KD` (`readerOkB`) makes every
+  such step one the pass answers;
+- the derivation of `KU` from `KD` builds a component without a fresh name instead of projecting
+  it, and the group's block takes the flag: `d_inv_0` of a `KD` the run has concludes a term with
+  a fresh name, since the run has `KD` of no other.
+
+The constructions meet normal deduction, since every application of a symbol of the group in a
+normal form is a normal application (`DHCarrier.normalApp_of_normal`,
+`Theories/DHGroup/FreshNames.lean`: of the two factors of a normal product at most one has a
+denominator, since the comb of a normal form has the inverse of its denominator as one element).
+They run, since every term of a reachable state is destructor-free and well-formed (§7.1). The
+requirements (`DeductionOrder.FreshRequirements`) are:
+
+- fresh names' check of the rules without the part on the rules that read `KD`
+  (`FreshNames.constructOkB`: variable origination, every variable of a conclusion bound at a
+  premise position below argument-wise symbols, which the symbols of the group are not, `pub`
+  and the construction rules), which the kernel decides once per model;
+- the carrier's construction laws, proved once for the frontend's carriers over Diffie-Hellman
+  (`constructionLaws_withDestructors`, `constructionLaws_withGround`);
+- the group's law above.
+
+A model that fails the check keeps the criteria without fresh names
+(`Builtin.deductionOrderCriteria`), and with `set_option tamalean.criteriaInfo true` the frontend
+names its rules that fail. The check is needed: an instance of `[In(x^e)] --> [Out(x)]` at
+`x = 'h'^fst('c')`, `e = inv(fst('c'))` receives `'h'` and sends a term with a stuck destructor,
+which no construction builds. Tamarin's well-formedness check reports that rule too, since it
+replaces the premise term `x^e`, whose head is reducible, by a variable. It reports products
+outside exponents as well, and the check rejects a variable that a premise has below a product
+alone (`[In(x*y), In(x)] --> [Out(y)]`). The check is stricter than Tamarin's in one case:
+Tamarin replaces a reducible premise term by the same variable wherever a conclusion repeats it
+whole, so it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`, which the check rejects. Of the
+repository's 30 models with deconstruction before construction under Diffie-Hellman (35
+registries), 28 have fresh names (33 registries), the signed Diffie-Hellman example on both its
+registries among them; the other two have one of the two rules above (`Divides` of
+`Tamalean/Test/Theories/DHFactorInvariant.lean`, and the test's own). Tamarin applies the
+condition under xor and multiset union too; their versions are still to come
+(`Tamalean/Test/Redundancy/DeductionFresh.lean`, where the kernel evaluates the elimination on
+traces).
+
+What it changes in a search. Of the 97 files whose `certify` statistics are compared (209 plans,
+83 attacks and witnesses, the Diffie-Hellman example and every test over Diffie-Hellman among
+them), no plan, attack or witness changes: none of their searches reaches a context with a `KD`
+of a term without a fresh name. The kernel's time grows by 1.0 s in all (+0.9 %), from the check
+of the rules and the carrier's laws, about 0.05 s to 0.2 s for each model over Diffie-Hellman. A
+lemma on `KU` that the criteria without fresh names do not prove now holds over a model's
+non-redundant traces, as in Tamarin: under a model over Diffie-Hellman that sends `h('c')`,
+`KU(h('c')) @ #i ⇒ ∃ #j. KU('c') @ #j & #j < #i`, which the trace that receives `h('c')` and
+coerces it violates, and which `certify` proves with the `coerce` case closed by `kdFresh`.
 
 A model
 may add its own (`RedundancyCriteria.extend` with a `RedundancyStep`, whose

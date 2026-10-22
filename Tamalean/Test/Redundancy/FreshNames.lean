@@ -74,15 +74,20 @@ example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).pat
     (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 /-- A Diffie-Hellman model does not: its theory-deconstruction rules (`d_exp`) conclude no
-subterm of their `KD` premise, and its carrier has no construction laws.  Its forbidden
-patterns are normal construction's, normal deduction's four (its rules pass the multiplication
-restriction: a product of theirs sits under an exponent), pairing's and that of the rule at the
-second argument of `mult`. -/
+subterm of their `KD` premise.  It has fresh names in deconstruction before construction instead
+(`Tamalean/Test/Redundancy/DeductionFresh.lean`), which needs the check of the rules without the
+part on the rules that read `KD` (`FreshNames.constructOkB`).  Its forbidden patterns are normal
+construction's, normal deduction's four (its rules pass the multiplication restriction: a product
+of theirs sits under an exponent), pairing's, that of the rule at the second argument of `mult`,
+and `kdFresh`. -/
 example : FreshNames.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry = false := by decide +kernel
+
+example : FreshNames.constructOkB Tamalean.Test.Frontend.Builtins.FbDHG.registry = true := by
+  decide +kernel
 
 example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbDHG.registry)).patterns.map
     (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) passes them too: its
 normalizer is not structural, but a ground layer over a destructor layer has the construction
