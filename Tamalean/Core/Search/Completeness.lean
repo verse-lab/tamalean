@@ -4,6 +4,7 @@ import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.InstanceProgress
 import Tamalean.Core.Search.QuietSlots
+import Tamalean.Core.Search.CoveredSlots
 import Tamalean.Core.Search.SearchNames
 import Tamalean.Core.Search.Invariant.ConsumptionsTied
 import Tamalean.Core.Search.Invariant.TakersCover
@@ -214,6 +215,12 @@ in a class with a node or an observed action, are closed by `openContra`; a cons
 finds at no step's instance is one of the leaf itself, not of a node's record.  In
 `InstanceProgress.lean`, that the check reports no such constraint that is a fact of a node at
 its slot: so no premise the leaf records loosely, by the invariant.
+In `CoveredSlots.lean`, that without a source table, from a seed that covers the free slots of its
+formulas with an action, every leaf the search reaches covers them (`SearchReachable.slotsCovered`):
+the search opens an existential of a slot at a slot its body guards, and instantiates a universal
+only at the slots of observations and of the free slots of its equation guards, where the checker
+may take any slot.  So at a leaf that has opened all its formulas, a negated action is in a class
+with a node or an observed action (`SlotsCovered.anchored`), which `openContra` closes.
 That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
@@ -4891,6 +4898,13 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
     NotOfStepLeft D.table l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
 
+/-- **Where the search's paths may leave a negated action at a slot that nothing anchors**: the
+search has a source table, or the seed has a free slot of a formula with an action that it does not
+cover (`SlotsCovered`).  Elsewhere every leaf the search reaches covers the free slots of its
+formulas with an action (`SearchReachable.slotsCovered`). -/
+def NegatedLeft (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop :=
+  D.table ≠ [] ∨ ¬SlotsCovered ctx₀
+
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions and attacker
 facts, for the search from `ctx₀` with the seeded lemmas `lemmas`.  Every failure on formulas has
 a move, or does not occur at an open leaf the search reaches (`FormulaMoves.lean`). -/
@@ -4945,8 +4959,9 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.foreignAction A s)))) →
     ForeignUnanswered l.ctx A s → HasMove registry refs D l
   /-- TODO (completeness gap): **a negated action whose slot's class has neither a node nor an
-  observed action, at a leaf that has opened all its formulas, is closed or has a move**.  Two
-  cases are proved.
+  observed action, at a leaf that has opened all its formulas, has a move, where the search has a
+  source table or the seed leaves a slot uncovered** (`NegatedLeft`).  Everywhere else the leaf is
+  closed or has a move.
   * In a class with a node or an observed action, the leaf is closed
     (`SolvedForm.openContra_of_negatedLogged`).  The class's step is a node of the leaf, whose
     action the leaf observes at its slot, or the leaf observes the action in the class, and
@@ -4958,20 +4973,35 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     `∃#j. (Reveal('a')@#j ∨ Reveal('b')@#j) ∧ ¬Finish()@#j` of MinimalPSK and splits the
     conjunction.  Its leaf then has `¬Finish()@#p`, and the leaf has not split the disjunction
     yet.
-  What is left: a leaf that has opened all its formulas.  This case fails in the scope.  The seed
-  `[¬Finish()@#0]` of MinimalPSK, whose slot is free, meets every condition the scope asks of a
-  seed, and the search has no move at its root.  The statement about the lemma excludes such a
-  seed: the seed of a closed lemma can have a negated action at a slot that nothing guards, as the
-  seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does, but the witness evaluator does not
-  decide that lemma's negation (`LemmaScope.negationDecided`).  That condition does not give that
-  every negated action of the seed is at a slot with an observed action: the seed of
-  `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards, until
-  the search splits it (both in `Tamalean/Test/Search/Completeness.lean`).  No seed of a lemma of
-  the scope is known to reach the case.  Discharged by an invariant of the search's paths: every
-  free slot of a formula of the leaf is in a class with a node or an observed action, or a formula
-  of the leaf that the leaf has not opened guards the slot.  The invariant does not hold of every
-  context the checker reaches: the checker instantiates a universal at any slot, and the search
-  only at the slots of the observations that its guards match. -/
+  * At a leaf that has opened all its formulas, without a source table, from a seed that covers
+    the free slots of its formulas with an action (`SlotsCovered`), the class has a node or an
+    observed action, and the first case applies.  Every leaf the search reaches then covers them
+    too (`SearchReachable.slotsCovered`, in `CoveredSlots.lean`): a slot is covered when its class
+    has a node or an observed action, or a formula of the leaf guards it, every way of opening the
+    formula giving the slot an action or an equality with a covered slot (`Guards`).  The search
+    opens an existential of a slot at a fresh slot that its body guards, the existential being one
+    the witness evaluator decides, and so one with positive guards (`Guards.of_posTimeGuards`); and
+    it instantiates a universal only at the slots of observations its guards match and the free
+    slots of its equation guards (`instanceObs_of_binds`).  At a leaf that has opened all its
+    formulas, a covered slot is in a class with a node or an observed action
+    (`SlotsCovered.anchored`).  The checker instantiates a universal at any slot, so the
+    invariant does not hold of every context it reaches.
+  What is left (`NegatedLeft`):
+  * A seed with a free slot of a formula with an action that it does not cover.  The seed
+    `[¬Finish()@#0]` of MinimalPSK meets every condition the scope asks of a seed, and the search
+    has no move at its root.  The statement about the lemma excludes such a seed: the seed of
+    `All #i #j. A()@#i & not (B()@#j) ==> F` has `¬B()@#1` at a slot that nothing guards, but the
+    witness evaluator does not decide that lemma's negation (`LemmaScope.negationDecided`); the
+    seed of `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`, whose slot the disjunction guards
+    (both in `Tamalean/Test/Search/Completeness.lean`).  No seed of a lemma of the scope is known
+    that does not cover its slots: a negation the witness evaluator decides has positive guards of
+    every time point of the lemma's prefix, which are the seed's free slots.
+  * A search with a source table: an entry's leaves are any checked plan's, which can instantiate
+    a universal at any slot, so a case of the entry can bring a negated action at a slot that
+    nothing guards.  No table `source_table` emits is in the scope (`TableScope`).
+  No model in the scope is known where it fails.  Discharged by a proof that the seed of a lemma
+  of the scope covers its slots (through `Seed.seedOf`, from `LemmaScope.negationDecided`), and by
+  a source table whose leaves cover theirs, or by no source table in the scope. -/
   negatedLogged : ∀ l A s, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.goal (.action (.negatedLogged A s)))) →
     ((∀ t N, Constraint.node t N ∈ l.ctx → sameSlot l.ctx t s = false) ∧
@@ -4979,7 +5009,7 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
       openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
         true) →
-    HasMove registry refs D l
+    NegatedLeft D ctx₀ → HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -5111,7 +5141,9 @@ contradicts the leaf being open.
 Some cases are proved (`GraphProgress.lean`): two instances of one rule at one class have a move
 (`SolvedForm.acceptedMoves_ne_nil_of_twoInstances`); a negated equation the check finds
 `equated` (`SolvedForm.leafFailure_ne_disequation`), and a negated action in a class with a node
-or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed; and a constraint the
+or an observed action (`SolvedForm.openContra_of_negatedLogged`), are closed, which every negated
+action is at a leaf that has opened all its formulas, where the search has no source table and the
+seed covers its slots (`SearchReachable.slotsCovered`, `SlotsCovered.anchored`); and a constraint the
 check finds at no step's instance is one of the leaf itself (`SolvedForm.mem_of_notOfStep`), and
 a fact in a state or a conclusion that no node at its slot has
 (`SolvedForm.notOfStepUnanswered_of_leafFailure`, in `InstanceProgress.lean`), which, without a
@@ -5259,9 +5291,24 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · by_cases hall : ∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
                     openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups
                       φ = true
-                · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩ hall
-                  · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
-                  · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
+                · by_cases hleft : NegatedLeft D ctx₀
+                  · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩
+                      hall hleft
+                    · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
+                    · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
+                  · -- without a source table, from a seed that covers its slots, the leaf covers
+                    -- the negated action's slot, which at a leaf that has opened all its formulas
+                    -- is in a class with a node or an observed action
+                    simp only [NegatedLeft, ne_eq, not_or, not_not] at hleft
+                    obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+                    obtain ⟨-, -, hact⟩ := actionFailure_of_negatedLogged hff
+                    obtain ⟨hneg, -⟩ := actionFailure_negatedLogged hact
+                    have hcov := hl.slotsCovered S.model.theory.2.2 S.model.theory.2.1 hleft.1
+                      S.model.graphSources (fun _ hc => Reached.decided S.toAnyCriteriaScope hc)
+                      (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) hleft.2
+                    rcases hcov.anchored hall hneg with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
+                    · exact absurd (.inl ⟨t, N, hN, hts⟩) hcls
+                    · exact absurd (.inr ⟨B, t, Ctx.mem_expand_of_mem hB rfl, hts⟩) hcls
                 · -- a formula the leaf has not opened: its opening
                   simp only [not_forall, Bool.not_eq_true] at hall
                   obtain ⟨φ, hmem, hop⟩ := hall

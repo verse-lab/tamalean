@@ -34,8 +34,9 @@ seed of the scope (`Scope`), each proved from structures of hypotheses, one for 
 * that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
   (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides;
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
-  that nothing guards, which the lemma's scope excludes, and that the lemma's scope still admits a
-  negated action at a slot that only a disjunction guards (`GoalMoves.negatedLogged`);
+  that nothing guards, which the seed does not cover and the lemma's scope excludes, and that the
+  lemma's scope admits a negated action at a slot that only a disjunction guards, which the seed
+  covers (`GoalMoves.negatedLogged`, `SlotsCovered`);
 * how many gaps each structure has, and that every one is marked: its docstring starts with
   `TODO (completeness gap):`.  `LIMITATIONS.md` lists them (§6.1), with the same counts; a gap
   that is proved and removed changes the count here.
@@ -763,6 +764,20 @@ info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends 
 #print axioms Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged
 
 /--
+info: 'Tamalean.Core.Refutation.Search.SearchReachable.slotsCovered' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.SearchReachable.slotsCovered
+
+/--
+info: 'Tamalean.Core.Refutation.Search.SlotsCovered.anchored' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.SlotsCovered.anchored
+
+/--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -1390,15 +1405,19 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 /-! ## A negated action at a slot without an observed action
 
 `GoalMoves.negatedLogged` is left at a leaf that has opened all its formulas and has a negated
-action at a slot whose class has neither a node nor an observed action: the seed
-`[¬Finish()@#0]` of MinimalPSK reaches it at the root.  The seed of a closed lemma can reach that
-shape too, where the lemma's time point has no guard: the seed of
-`All #i #j. A()@#i & not (B()@#j) ==> F` (written by hand: the property DSL refuses the unguarded
-`#j`) passes every check of the seed's part of the scope, and has `¬B()@#1` at a slot that nothing
-guards.  The statement about the lemma excludes it: the witness evaluator does not decide its
-negation (`LemmaScope.negationDecided`).  That condition does not exclude a negated action at a
-slot without an observed action either: the seed of `All #i. A()@#i | B()@#i ==> C()@#i` has
-`¬C()@#0`, whose slot only the disjunction guards, until the search splits it. -/
+action at a slot whose class has neither a node nor an observed action, where the search has a
+source table or the seed has a free slot it does not cover (`NegatedLeft`): from a seed that covers
+the free slots of its formulas with an action (`SlotsCovered`), without a source table, every leaf
+the search reaches covers them (`SearchReachable.slotsCovered`), and at a leaf that has opened all
+its formulas a covered slot has a node or an observed action in its class
+(`SlotsCovered.anchored`).  The seed `[¬Finish()@#0]` of MinimalPSK does not cover `#0`, and the
+search reaches the case at its root.  The seed of a closed lemma can be such a seed too, where the
+lemma's time point has no guard: the seed of `All #i #j. A()@#i & not (B()@#j) ==> F` (written by
+hand: the property DSL refuses the unguarded `#j`) passes every check of the seed's part of the
+scope, and has `¬B()@#1` at a slot that nothing guards, which it does not cover.  The statement
+about the lemma excludes it: the witness evaluator does not decide its negation
+(`LemmaScope.negationDecided`).  The seed of `All #i. A()@#i | B()@#i ==> C()@#i` has `¬C()@#0`,
+whose slot only the disjunction guards, until the search splits it; it covers the slot. -/
 
 tamarin_theory NegSlot
 rule R1:
@@ -1431,6 +1450,61 @@ private def disjunctive : TraceFormula protocolSig :=
 
 #guard (disjunctive.toNNF true).closed && (seedOf disjunctive).seedScopeB registry.theory &&
   TraceEval.decidesB registry.theory (disjunctive.toNNF false)
+
+open Tamalean.Core.Refutation.Search in
+/-- The seed of `All #i. A()@#i | B()@#i ==> C()@#i` covers its slot: the disjunction guards it,
+an action at `#0` on each side. -/
+example : SlotsCovered ([.formula (.or (.atom true (.action (.ProtoAction .A []) ⟨0⟩))
+    (.atom true (.action (.ProtoAction .B []) ⟨0⟩))),
+    .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig) := by
+  have hcov : Covered ([.formula (.or (.atom true (.action (.ProtoAction .A []) ⟨0⟩))
+      (.atom true (.action (.ProtoAction .B []) ⟨0⟩))),
+      .formula (.atom false (.action (.ProtoAction .C []) ⟨0⟩))] : Ctx protocolSig) ⟨0⟩ :=
+    Covered.of_guards List.mem_cons_self (.or (.action _ _) (.action _ _))
+  intro φ hφ _ s hs
+  simp only [List.mem_cons, List.not_mem_nil, or_false, Constraint.formula.injEq] at hφ
+  rcases hφ with rfl | rfl <;>
+    simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas] at hs <;>
+    subst hs <;> exact hcov
+
+open Tamalean.Core.Refutation.Search in
+/-- The seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover its slot `#1`: no node,
+no observed action and no equation of slots puts it in a class with an action, and no formula of
+the seed guards it.  The statement about the lemma excludes the lemma
+(`LemmaScope.negationDecided`). -/
+example : ¬SlotsCovered ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
+    .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] : Ctx protocolSig) := by
+  intro h
+  obtain ⟨n, hn⟩ := h _ (List.mem_cons_of_mem _ List.mem_cons_self) rfl ⟨1⟩
+    (by simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas])
+  induction n with
+  | zero =>
+      rcases hn with ⟨t, N, hN, -⟩ | ⟨B, t, hB, ht⟩
+      · simp [Constraint.observed] at hN
+      · simp only [Constraint.observed, List.mem_cons, Constraint.formula.injEq,
+          List.not_mem_nil, or_false] at hB
+        rcases hB with hB | hB | hB
+        · simp only [NNFFormula.atom.injEq, FormulaAtom.action.injEq] at hB
+          obtain ⟨-, -, rfl⟩ := hB
+          have : sameSlot ([Constraint.observed (.ProtoAction .A []) ⟨0⟩,
+              .formula (.atom false (.action (.ProtoAction .B []) ⟨1⟩)), .formula .tt] :
+              Ctx protocolSig) ⟨0⟩ ⟨1⟩ = false := rfl
+          rw [this] at ht
+          cases ht
+        · simp at hB
+        · cases hB
+  | succ n ih =>
+      rcases hn with hn | ⟨ψ, hψ, hg⟩
+      · exact ih hn
+      · simp only [Constraint.observed, List.mem_cons, Constraint.formula.injEq,
+          List.not_mem_nil, or_false] at hψ
+        rcases hψ with rfl | rfl | rfl
+        · cases hg with
+          | ff _ hf => cases hf
+        · cases hg with
+          | ff _ hf => cases hf
+        · cases hg with
+          | ff _ hf => cases hf
 
 end NegSlot
 
