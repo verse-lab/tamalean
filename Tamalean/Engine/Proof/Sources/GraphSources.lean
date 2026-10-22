@@ -226,6 +226,12 @@ def SourceEntry.toGraphSource (e : SourceEntry Sig) (premise : Option Nat := non
   premise := premise
   cases := fun u ctx => if e.guard u.termOf ctx then some e.cases else none
 
+/-- **A table as graph sources**: each entry as an action source (`SourceEntry.toGraphSource`), in
+the table's order.  What the frontend registers for a model's tables
+(`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`). -/
+def SourceEntry.graphSources (table : List (SourceEntry Sig)) : List (GraphSource Sig) :=
+  table.map fun e => e.toGraphSource
+
 /-- **A source with further cases in front of its own**, where it gives any: the cases `extra`
 need not cover anything, since a list of cases that covers still covers with more
 (`GraphSource.ExtendsOn.withCases`).  They are for cases that say more than the covering ones,
