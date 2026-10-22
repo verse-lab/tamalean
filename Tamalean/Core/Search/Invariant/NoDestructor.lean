@@ -1688,14 +1688,18 @@ Every reduction `Reached` follows has data without destructors, and each of its 
 none (`checkReductionFromR_noDestructor`). -/
 theorem Reached.noDestructor {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hsrc : DestructorFreeSources refs) (ht : TableNoDestructor D.table)
+    (hsrc : DestructorFreeSources refs) (hD : GraphTable D table)
+    (ht : TableNoDestructor table)
     (hseed : ctx₀.constructorOnlyB = true) (h : Reached registry refs D ctx₀ ctx) :
     NoDestructor ctx := by
   induction h with
   | seed => exact noDestructor_iff.mpr hseed
   | step _ hr _ _ hcs hc ih =>
-      exact checkReductionFromR_noDestructor registry hreg hv hg refs hsrc D ht ih hr hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_noDestructor registry hreg hv hg refs hsrc
+        (D.withTable table) ht ih hr hcs _ hc
 
 end Tamalean.Core.Refutation.Search

@@ -602,11 +602,13 @@ have none (`TableNamesUnprimed`).  Every reduction `Reached` follows has data wi
 (`checkReductionFromR_namesUnprimed`). -/
 theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hreg : RulesUnprimed registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : PrimeFreeSources refs)
-    (ht : TableNamesUnprimed D.table) (hseed : NamesUnprimed ctx₀)
+    (hD : GraphTable D table)
+    (ht : TableNamesUnprimed table) (hseed : NamesUnprimed ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx :=
-  Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hsrc.toAllConcreteSources ht hseed
+  Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hsrc.toAllConcreteSources hD ht hseed
     (fun _ hu => hu) h
 
 end Tamalean.Core.Refutation.Search

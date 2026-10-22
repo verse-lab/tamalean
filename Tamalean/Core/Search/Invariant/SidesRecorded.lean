@@ -1105,14 +1105,18 @@ theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEviden
 (`SelfSided`, the form the induction carries), with the conditions of `Reached.sidesRecorded`. -/
 theorem Reached.selfSided {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (ht : TableSidesRecorded D.table)
+    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (hD : GraphTable D table)
+    (ht : TableSidesRecorded table)
     (h : Reached registry refs D ctx₀ ctx) : SelfSided ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec D ht ih hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_sided registry hsv hv hg refs hsrc hrec
+        (D.withTable table) ht ih hcs _ hc
 
 /-- **Every node of a context the checker reaches has its side conditions recorded**, on a
 registry whose side conditions are on variables, over a carrier without a table of variants and
@@ -1122,11 +1126,13 @@ whose goals have no sort condition.  Every case of a checked reduction keeps the
 (`checkReductionFromR_sided`). -/
 theorem Reached.sidesRecorded {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hsv : registry.sidesOnVariablesB = true) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : DestructorFreeSources refs)
-    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (ht : TableSidesRecorded D.table)
+    (hrec : StepRecordingSources refs) (hseed : SelfSided ctx₀) (hD : GraphTable D table)
+    (ht : TableSidesRecorded table)
     (h : Reached registry refs D ctx₀ ctx) : SidesRecorded ctx :=
-  (h.selfSided hsv hv hg hsrc hrec hseed ht).sidesRecorded
+  (h.selfSided hsv hv hg hsrc hrec hseed hD ht).sidesRecorded
 
 /-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
 is `SelfSided`. -/

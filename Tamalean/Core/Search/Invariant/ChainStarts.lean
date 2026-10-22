@@ -901,12 +901,15 @@ a group, where the seed's chains do and the source table's leaves keep it.  Ever
 checked reduction keeps it (`checkReductionFromR_startsKept`). -/
 theorem Reached.chainStarts {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hseed : ChainStarts ctx₀) (ht : TableChainStarts D.table)
+    (hseed : ChainStarts ctx₀) (hD : GraphTable D table)
+    (ht : TableChainStarts table)
     (h : Reached registry refs D ctx₀ ctx) : ChainStarts ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact checkReductionFromR_startsKept registry hv hg refs D ht hcs _ hc ih
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_startsKept registry hv hg refs (D.withTable table) ht hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

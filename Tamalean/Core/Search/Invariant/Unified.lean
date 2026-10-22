@@ -1504,34 +1504,42 @@ table's leaves keep them.  It holds for any sources and criteria data: what a so
 keeps them by itself. -/
 theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (ht : TableUnified D.table)
+    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
+    (ht : TableUnified table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : UnifiedIn ctx ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ _ hcs hc ih =>
-      exact checkReductionFromR_unified registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_unified registry hT hv hg refs
+        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 /-- **Every edge of a context the checker reaches joins two facts that every solution of its
 equations makes one** (`EdgesUnified`), with the conditions of `Reached.unified`. -/
 theorem Reached.edgesUnified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (ht : TableUnified D.table)
+    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
+    (ht : TableUnified table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : EdgesUnified ctx :=
-  (h.unified hT hv hg hseed ht hnd).1
+  (h.unified hT hv hg hseed hD ht hnd).1
 
 /-- **Every node's actions of a context the checker reaches are observed at its slot**, each as
 an action every solution of its equations makes one with it (`ActionsUnified`), with the
 conditions of `Reached.unified`. -/
 theorem Reached.actionsUnified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (ht : TableUnified D.table)
+    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
+    (ht : TableUnified table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : ActionsUnified ctx :=
-  (h.unified hT hv hg hseed ht hnd).2
+  (h.unified hT hv hg hseed hD ht hnd).2
 
 end Tamalean.Core.Refutation.Search

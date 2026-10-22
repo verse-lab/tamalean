@@ -1,6 +1,7 @@
 import Tamalean.Engine.Search.Reachable
 import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Core.Search.CaseSupply
+import Tamalean.Core.Proof.Sources.SourceCasesSound
 
 /-!
 # Every move the search takes is checked, and so is every plan's
@@ -553,15 +554,13 @@ def SearchNamesUnprimed (registry : GRuleRegistry Sig)
     (m : Reduction Sig × List (Supply × Ctx Sig)), Reached registry refs D ctx₀ ctx →
       m ∈ acceptedMoves registry refs D ctx memo next → m.1.dataUnprimed = true
 
-/-- **The leaves the search reaches are reached by the checker**, where the data has no graph
-source and its moves supply no name with a prime at the contexts the checker reaches
-(`SearchNamesUnprimed`): every move the search takes is one the checker accepts, with the cases
-the pruning keeps (`mem_acceptedMoves_pruned`), the reduction `checkReductionFromR`'s where there
-is no graph source (`checkReductionFromG_of_nil`), from a supply that bounds the leaf
-(`SearchReachable.bounds`). -/
+/-- **The leaves the search reaches are reached by the checker**, where its moves supply no name
+with a prime at the contexts the checker reaches (`SearchNamesUnprimed`): every move the search
+takes is one the plan checker accepts, with the cases the pruning keeps
+(`mem_acceptedMoves_pruned`), from a supply that bounds the leaf (`SearchReachable.bounds`). -/
 theorem SearchReachable.reached {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hS : D.graphSources = []) (hs : SearchNamesUnprimed registry refs D ctx₀)
+    (hs : SearchNamesUnprimed registry refs D ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) :
     Reached registry refs D ctx₀ l.ctx := by
   induction hl with
@@ -569,35 +568,116 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
   | step hl' _ hhead hk ih =>
       have hm := mem_acceptedMoves_pruned (List.mem_of_head? hhead)
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-      rw [checkReductionFromG_of_nil hS] at hcs
       exact .step ih (dataConstructorOnly_of_mem_acceptedMoves (List.mem_of_head? hhead))
         (hs _ _ _ _ ih (List.mem_of_head? hhead)) hl'.bounds hcs
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The cases of a step tactic's reduction are reached**, where its data apply no destructor and
-have no name with a prime: it checks `checkReductionR`, the checker from the context's ceilings,
-which bound it. -/
+have no name with a prime, and the data has no graph source, which the step tactics do not read:
+it checks `checkReductionR`, the checker from the context's ceilings, which bound it, which is the
+plan checker's where there is no graph source (`checkReductionFromG_of_nil`). -/
 theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hctx : Reached registry refs D ctx₀ ctx)
+    {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hS : D.graphSources = [])
+    (hctx : Reached registry refs D ctx₀ ctx)
     (hr : r.dataConstructorOnly = true) (hn : r.dataUnprimed = true)
     (h : checkReductionR registry refs D ctx r = some ctxs) :
     ∀ c ∈ ctxs, Reached registry refs D ctx₀ c := by
   intro c hc
   obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
+  rw [← checkReductionFromG_of_nil hS] at hcs
   exact .step hctx hr hn (Supply.ofCtx_bounds ctx) hcs hc'
+
+/-! ## A table as graph sources -/
+
+/-- **A table's graph sources solve no premise**: each is an action source
+(`SourceEntry.toGraphSource`, whose premise is `none`), so none has a use at a premise. -/
+theorem graphPremiseCases?_graphSources {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
+    graphPremiseCases? registry (SourceEntry.graphSources table) next ctx t l = none := by
+  unfold graphPremiseCases?
+  split
+  · rfl
+  · split
+    · refine List.findSome?_eq_none_iff.mpr fun g hg => ?_
+      obtain ⟨e, -, rfl⟩ := List.mem_map.mp hg
+      simp [GraphSource.useAtPremise?, GraphSource.goalPremise?, SourceEntry.toGraphSource]
+    · rfl
+
+/-- The goals of a table of `GraphTable` have no node. -/
+theorem GraphTable.goal_isNode {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+    (hD : GraphTable D table) : ∀ e ∈ table, ∀ c ∈ e.goal, c.isNode = false :=
+  fun e he c hc => by
+    have := List.all_eq_true.mp (hD.goals e he) c hc
+    cases c <;> simp_all [Constraint.isFormulaOrSort, Constraint.isNode]
+
+/-- **A reduction the plan checker accepts, where the data's graph sources are a table's entries
+and it has no table of its own** (`GraphTable`): a `solveAction` whose cases are the table's at
+the action, which the table's entries give as graph sources (`graphActionCases?_graphSources`); or
+a reduction the checker over the traces the criteria keep accepts with the same cases
+(`checkReductionFromR`).  So every argument about the cases of the checker carries over to the
+plan checker's with the arm for a table at the table's entries. -/
+theorem GraphTable.cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} (hD : GraphTable D table) {next : Supply} {ctx : Ctx Sig}
+    {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (h : checkReductionFromG registry refs D next ctx r = some cases) :
+    (∃ s A, r = .solveAction s A ∧ tableSolveActionCases? registry table next ctx s A = some cases)
+      ∨ checkReductionFromR registry refs D next ctx r = some cases := by
+  cases r with
+  | solveAction s A =>
+      simp only [checkReductionFromG, hD.sources,
+        graphActionCases?_graphSources hD.goal_isNode] at h
+      cases ht : tableSolveActionCases? registry table next ctx s A with
+      | some cs =>
+          rw [ht] at h
+          cases h
+          exact .inl ⟨s, A, rfl, ht⟩
+      | none =>
+          rw [ht] at h
+          exact .inr h
+  | solvePremise t l =>
+      right
+      simpa only [checkReductionFromG, hD.sources, graphPremiseCases?_graphSources,
+        Option.orElse] using h
+  | _ => exact .inr h
+
+/-- **The plan checker with a table's graph sources is the checker with the table**, where the
+data has no table of its own (`GraphTable`): at `solveAction` the table's entries give, as graph
+sources, the cases they give on the table path (`graphActionCases?_graphSources`), at
+`solvePremise` they give none (`graphPremiseCases?_graphSources`), and no other reduction reads a
+source or the table.  So every statement about the checker's cases, each conjunct's arm for a
+table included, is one about the plan checker's at the table's entries. -/
+theorem GraphTable.checkReductionFromG_eq {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} (hD : GraphTable D table) (next : Supply) (ctx : Ctx Sig)
+    (r : Reduction Sig) :
+    checkReductionFromG registry refs D next ctx r =
+      checkReductionFromR registry refs (D.withTable table) next ctx r := by
+  cases r with
+  | solveAction s A =>
+      simp only [checkReductionFromG, checkReductionFromR, hD.sources, hD.noTable,
+        graphActionCases?_graphSources hD.goal_isNode, CriteriaData.withTable]
+      cases tableSolveActionCases? registry table next ctx s A <;> rfl
+  | solvePremise t l =>
+      simp only [checkReductionFromG, hD.sources, graphPremiseCases?_graphSources]
+      rfl
+  | _ => rfl
+
+/-- **Data with no table and no graph source is the data of the empty table** (`GraphTable`). -/
+theorem GraphTable.nil {D : CriteriaData Sig} (hT : D.table = []) (hS : D.graphSources = []) :
+    GraphTable D [] :=
+  ⟨hT, hS, fun _ h => nomatch h⟩
 
 mutual
 /-- **The leaves of a plan the checker accepts are reached**, from a context reached whose supply
-bounds it, where the data has no graph source and the data of its reductions apply no destructor
-(`LeafPlan.dataConstructorOnly`) and have no name with a prime (`LeafPlan.dataUnprimed`): each is
-a case of a reduction it accepts, case after case down the plan, the reduction
-`checkReductionFromR`'s where there is no graph source (`checkReductionFromG_of_nil`), and every
-case is bounded by its supply (`checkReductionFromR_bounds`). -/
+bounds it, where the data of its reductions apply no destructor (`LeafPlan.dataConstructorOnly`)
+and have no name with a prime (`LeafPlan.dataUnprimed`): each is a case of a reduction it
+accepts, case after case down the plan, and every case is bounded by its supply
+(`checkReductionFromG_bounds`). -/
 theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hS : D.graphSources = []) :
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       p.dataConstructorOnly = true → p.dataUnprimed = true →
       next.Bounds ctx → checkLeafPlanFrom registry refs D next ctx p = some leaves →
@@ -622,14 +702,12 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEviden
       split at h
       · cases h
       · rename_i cs hcs
-        rw [checkReductionFromG_of_nil hS] at hcs
-        exact checkLeafPlanListFrom_reached hS cs ps _ hd.2 hn.2 h fun c hc =>
+        exact checkLeafPlanListFrom_reached cs ps _ hd.2 hn.2 h fun c hc =>
           ⟨.step hctx hd.1 hn.1 hnext hcs hc,
-            checkReductionFromR_bounds registry refs D hnext hcs c hc⟩
+            checkReductionFromG_bounds registry refs D hnext hcs c hc⟩
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
 theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hS : D.graphSources = []) :
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       LeafPlan.dataConstructorOnlyList ps = true → LeafPlan.dataUnprimedList ps = true →
       checkLeafPlanListFrom registry refs D cs ps = some leaves →
@@ -652,21 +730,21 @@ theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEv
         intro d hd'
         have hc := hcs c List.mem_cons_self
         rcases List.mem_append.mp hd' with hd' | hd'
-        · exact checkLeafPlanFrom_reached hS p c.1 c.2 l₁ hd.1 hn.1 hc.2 h₁ hc.1 d hd'
-        · exact checkLeafPlanListFrom_reached hS cs ps l₂ hd.2 hn.2 h₂
+        · exact checkLeafPlanFrom_reached p c.1 c.2 l₁ hd.1 hn.1 hc.2 h₁ hc.1 d hd'
+        · exact checkLeafPlanListFrom_reached cs ps l₂ hd.2 hn.2 h₂
             (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) d hd'
       · cases h
 end
 
 /-- **The leaves of a plan the checker accepts at the seed are reached** (`checkLeafPlan`, from
-the seed's ceilings, which bound it), where the data has no graph source and the data of its
-reductions apply no destructor and have no name with a prime. -/
+the seed's ceilings, which bound it), where the data of its reductions apply no destructor and have
+no name with a prime. -/
 theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (hS : D.graphSources = []) {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
+    {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
     (hd : p.dataConstructorOnly = true) (hn : p.dataUnprimed = true)
     (h : checkLeafPlan registry refs D ctx₀ p = some leaves) :
     ∀ c ∈ leaves, Reached registry refs D ctx₀ c :=
-  checkLeafPlanFrom_reached hS p _ ctx₀ leaves hd hn (Supply.ofCtx_bounds ctx₀) h .seed
+  checkLeafPlanFrom_reached p _ ctx₀ leaves hd hn (Supply.ofCtx_bounds ctx₀) h .seed
 
 end Tamalean.Core.Refutation.Search

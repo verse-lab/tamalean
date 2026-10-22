@@ -1698,15 +1698,19 @@ the test (`hdata`: `Reached` follows those whose data pass the test in use,
 (`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
 theorem Reached.allConcrete {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hreg : RulesAllConcrete test registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : AllConcreteSources test refs)
-    (ht : TableAllConcrete test D.table) (hseed : AllConcrete test ctx₀)
+    (hD : GraphTable D table)
+    (ht : TableAllConcrete test table) (hseed : AllConcrete test ctx₀)
     (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataAllConcrete test = true)
     (h : Reached registry refs D ctx₀ ctx) : AllConcrete test ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ hu _ hcs hc ih =>
-      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc D ht ih (hdata _ hu)
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc
+        (D.withTable table) ht ih (hdata _ hu)
         hcs _ hc
 
 end Tamalean.Core.Refutation.Search

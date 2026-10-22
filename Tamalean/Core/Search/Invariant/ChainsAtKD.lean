@@ -408,12 +408,15 @@ table of variants and without a group, where the seed's chains do and the source
 keep it.  Every case of a checked reduction keeps it (`checkReductionFromR_atKDKept`). -/
 theorem Reached.chainsAtKD {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hseed : ChainsAtKD ctx₀) (ht : TableChainsAtKD D.table)
+    (hseed : ChainsAtKD ctx₀) (hD : GraphTable D table)
+    (ht : TableChainsAtKD table)
     (h : Reached registry refs D ctx₀ ctx) : ChainsAtKD ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact checkReductionFromR_atKDKept registry hv hg refs D ht hcs _ hc ih
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_atKDKept registry hv hg refs (D.withTable table) ht hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

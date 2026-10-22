@@ -885,12 +885,15 @@ rule's parameters where it takes a fresh name** (`TakersCoverIn`, the form the i
 carries), with the conditions of `Reached.takersCover`. -/
 theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hrec : StepRecordingSources refs)
-    (hseed : TakersCoverIn ctx₀) (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
+    (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
+    (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact checkReductionFromR_takersCover registry hv refs hrec D ih hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_takersCover registry hv refs hrec (D.withTable table) ih hcs _ hc
 
 /-- **Every node of a context the checker reaches that takes a fresh name covers its rule's
 parameters**, from a seed whose nodes that take one do, over a carrier without a table of
@@ -902,8 +905,9 @@ fresh name; a substitution and a rewriting keep the length of a node's instance,
 rebuilds the node as the node of an instance. -/
 theorem Reached.takersCover {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hrec : StepRecordingSources refs)
-    (hseed : TakersCoverIn ctx₀) (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
-  (h.takersCoverIn hv hrec hseed).takersCover
+    (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table) (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
+  (h.takersCoverIn hv hrec hseed hD).takersCover
 
 end Tamalean.Core.Refutation.Search

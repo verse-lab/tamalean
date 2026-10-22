@@ -1356,13 +1356,17 @@ leaves keep it.  It holds for any sources and criteria data: a source case recor
 loosely. -/
 theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : ConsumptionsTied ctx₀) (ht : TableTied D.table)
+    (hg : registry.theory.groups = []) (hseed : ConsumptionsTied ctx₀) (hD : GraphTable D table)
+    (ht : TableTied table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ _ hcs hc ih =>
-      exact checkReductionFromR_tied registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_tied registry hT hv hg refs
+        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

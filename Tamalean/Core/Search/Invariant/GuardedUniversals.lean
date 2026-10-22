@@ -1212,14 +1212,18 @@ source table whose leaves' are, given that no context the checker reaches applie
 its context, so the slot `kuFact` binds is new. -/
 theorem Reached.guardedUniversals {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hseed : ctx₀.guardedUniversalsB = true) (ht : TableGuarded D.table)
+    (hseed : ctx₀.guardedUniversalsB = true) (hD : GraphTable D table)
+    (ht : TableGuarded table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : GuardedUniversals ctx := by
   suffices GuardedIn ctx from guardedIn_iff.mp this
   induction h with
   | seed => exact guardedIn_iff.mpr hseed
   | step hr hd _ hb hcs hc ih =>
-      exact checkReductionFromR_guarded registry hT hv refs D ht (hnd _ hr) ih hd hb hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_guarded registry hT hv refs
+        (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc
 
 end Tamalean.Core.Refutation.Search

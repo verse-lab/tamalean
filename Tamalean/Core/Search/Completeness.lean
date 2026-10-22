@@ -659,17 +659,18 @@ theorem TableScope.goal_unprimedNamesB (ht : TableScope registry table) {e : Sou
   exact this.1.2
 
 /-- **The leaves of an entry of a table of the scope are contexts the checker reaches from the
-entry's goal**, with no sources and criteria data without a table or graph sources: the plan
-checker returns them for the entry's plan (`TableScope.checked`), whose data apply no destructor
+entry's goal**, with no sources and criteria data without a table or graph sources (the data of
+the empty table, `GraphTable`): the plan checker returns them for the entry's plan
+(`TableScope.checked`), whose data apply no destructor
 (`checkLeafPlan_reached`). -/
 theorem TableScope.reached (ht : TableScope registry table) {e : SourceEntry Sig} (he : e ∈ table)
     {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      D.table = [] ∧ @Reached Sig registry E [] D e.goal leaf := by
+      GraphTable D [] ∧ @Reached Sig registry E [] D e.goal leaf := by
   obtain ⟨E, D, hD, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
-  exact ⟨E, D, hD, checkLeafPlan_reached hS hin.1.1.1.2 hin.2 hchk leaf
+  exact ⟨E, D, GraphTable.nil hD hS, checkLeafPlan_reached hin.1.1.1.2 hin.2 hchk leaf
     (SourceEntry.mem_leafCtxs_of_mem_cases hl)⟩
 
 /-- No leaf of a table of the scope applies a destructor (`Reached.noDestructor`, from the entry's
@@ -680,16 +681,17 @@ theorem TableScope.noDestructor (ht : TableScope registry table)
     TableNoDestructor table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.noDestructor hreg hv hg DestructorFreeSources.nil
-    (by rw [hD]; exact fun _ h => nomatch h) (ht.goal_constructorOnlyB he)
+    hD (fun _ h => nomatch h) (ht.goal_constructorOnlyB he)
 
 /-- The contexts the checker reaches from the goal of an entry of a table of the scope apply no
 destructor. -/
 theorem TableScope.reached_noDestructor (ht : TableScope registry table)
     (hreg : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) {e : SourceEntry Sig}
-    (he : e ∈ table) {E : RegistryEvidence registry} {D : CriteriaData Sig} (hD : D.table = []) :
+    (he : e ∈ table) {E : RegistryEvidence registry} {D : CriteriaData Sig}
+    (hD : GraphTable D []) :
     ∀ ctx, @Reached Sig registry E [] D e.goal ctx → NoDestructor ctx := fun _ hr =>
-  hr.noDestructor hreg hv hg DestructorFreeSources.nil (by rw [hD]; exact fun _ h => nomatch h)
+  hr.noDestructor hreg hv hg DestructorFreeSources.nil hD (fun _ h => nomatch h)
     (ht.goal_constructorOnlyB he)
 
 /-- No leaf of a table of the scope records a step loosely (`Reached.noRule`). -/
@@ -699,14 +701,14 @@ theorem TableScope.noRule (ht : TableScope registry table) : TableNoRule table :
     exact hr.noRule (noRule_of_noRuleB (List.all_eq_true.mpr fun c hc => by
         have := List.all_eq_true.mp (ht.goal_formulasAndSortsB he) c hc
         cases c <;> simp_all [Constraint.isFormulaOrSort]))
-      (by rw [hD]; exact fun _ h => nomatch h)
+      hD (fun _ h => nomatch h)
 
 /-- No leaf of a table of the scope has a normal-form condition (`Reached.noIrreducible`). -/
 theorem TableScope.noNormalForm (ht : TableScope registry table)
     (hv : registry.theory.variants = []) : TableNoNormalForm table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.noIrreducible (noIrreducible_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (by rw [hD]; exact fun _ h => nomatch h) hv
+    hD (fun _ h => nomatch h) hv
 
 /-- Every node of a leaf of a table of the scope is of a rule of the registry
 (`Reached.nodesIn`). -/
@@ -717,7 +719,8 @@ theorem TableScope.nodesOfRegistry (ht : TableScope registry table)
     TableNodesOfRegistry registry table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.nodesIn ha hv DestructorFreeSources.nil StepRecordingSources.nil
-    (nodesIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he)) (by rw [hD]; exact fun _ h => nomatch h)
+    (nodesIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he)) hD
+    (fun _ h => nomatch h)
     (ht.reached_noDestructor hreg hv hg he hD)
 
 /-- Every node of a leaf of a table of the scope has its side conditions recorded
@@ -728,7 +731,7 @@ theorem TableScope.sidesRecorded (ht : TableScope registry table)
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.selfSided hsv hv hg DestructorFreeSources.nil StepRecordingSources.nil
     (selfSided_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (by rw [hD]; exact fun _ h => nomatch h)
+    hD (fun _ h => nomatch h)
 
 /-- Every universal of a leaf of a table of the scope is one the check decides
 (`Reached.guardedUniversals`). -/
@@ -739,7 +742,7 @@ theorem TableScope.guarded (ht : TableScope registry table)
     TableGuarded table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact guardedIn_iff.mpr (hr.guardedUniversals hT hv (ht.goal_guardedUniversalsB he)
-    (by rw [hD]; exact fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD))
+    hD (fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD))
 
 /-- Every formula of a leaf of a table of the scope is one the evaluators decide
 (`Reached.decidedFormulas`, from the entry's goal). -/
@@ -750,7 +753,7 @@ theorem TableScope.decidedFormulas (ht : TableScope registry table)
     TableDecided registry.theory table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.decidedFormulas hT hv (decidedIn_of_seed (ht.decided e he).1 (ht.decided e he).2)
-    (by rw [hD]; exact fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
+    hD (fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
 
 /-- Every leaf of a table of the scope keeps the conjuncts on edges and actions, and the goals have
 no constraint but formulas (`Reached.unified`). -/
@@ -762,7 +765,7 @@ theorem TableScope.unified (ht : TableScope registry table)
   refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.unified hT hv hg (unifiedIn_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (by rw [hD]; exact fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
+    hD (fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
 
 /-- Every chain of a leaf of a table of the scope starts at a step of `irecv` or of a
 deconstruction rule, and the goals have no constraint but formulas (`Reached.chainStarts`). -/
@@ -772,7 +775,7 @@ theorem TableScope.chainStarts (ht : TableScope registry table)
   refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.chainStarts hv hg (chainStarts_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (by rw [hD]; exact fun _ h => nomatch h)
+    hD (fun _ h => nomatch h)
 
 /-- Every chain of a leaf of a table of the scope runs between positions that carry `KD`, and the
 goals have no constraint but formulas (`Reached.chainsAtKD`). -/
@@ -782,7 +785,7 @@ theorem TableScope.chainsAtKD (ht : TableScope registry table)
   refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.chainsAtKD hv hg (chainsAtKD_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (by rw [hD]; exact fun _ h => nomatch h)
+    hD (fun _ h => nomatch h)
 
 /-- Every binder of a leaf of a table of the scope occurs in its body (`Reached.bindersOccur`). -/
 theorem TableScope.bindersOccur (ht : TableScope registry table)
@@ -791,7 +794,7 @@ theorem TableScope.bindersOccur (ht : TableScope registry table)
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = []) :
     TableBinders table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.bindersOccur hT hv (ht.binders e he) (by rw [hD]; exact fun _ h => nomatch h)
+  exact hr.bindersOccur hT hv (ht.binders e he) hD (fun _ h => nomatch h)
     (ht.reached_noDestructor hreg hv hg he hD)
 
 /-- Every leaf of a table of the scope keeps the conjunct on premises recorded loosely, and the
@@ -803,8 +806,9 @@ theorem TableScope.tied (ht : TableScope registry table)
     TableTied table := fun e he => by
   refine ⟨ht.goal_formulasAndSortsB he, fun leaf hl => ?_⟩
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
-  exact hr.consumptionsTied hT hv hg (consumptionsTied_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (by rw [hD]; exact fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
+  exact hr.consumptionsTied hT hv hg
+    (consumptionsTied_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
+    hD (fun _ h => nomatch h) (ht.reached_noDestructor hreg hv hg he hD)
 
 /-- No name of a leaf of a table of the scope has a prime (`Reached.namesUnprimed`, from the
 entry's goal, whose names have none). -/
@@ -813,7 +817,7 @@ theorem TableScope.namesUnprimed (ht : TableScope registry table) (hreg : RulesU
     TableNamesUnprimed table := fun e he leaf hl => by
   obtain ⟨E, D, hD, hr⟩ := ht.reached he hl
   exact hr.namesUnprimed hreg hv hg PrimeFreeSources.nil
-    (by rw [hD]; exact fun _ h => nomatch h)
+    hD (fun _ h => nomatch h)
     (namesUnprimed_of_unprimedNamesB (ht.goal_formulasAndSortsB he) (ht.goal_unprimedNamesB he))
 
 /-- The empty table is in the scope. -/
@@ -895,14 +899,14 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   one, and the search chases them one by one, but not through a last-resort schema.  The
   last-resort schemas of the frontend have a `KU` pattern (`compoundKUSchemas`). -/
   lastResort : AttackerMoves.noStepFactLastResortB refs = true
-  /-- The source table's entries are checked plans of the scope, so that its leaves keep the
-  invariant, and each of their cases records a step at the goal's slot (`TableScope`). -/
-  table : TableScope registry D.table
-  /-- The data has no graph source (`CriteriaData.graphSources`): the search's moves are then the
-  checker's over the traces the criteria keep (`checkReductionFromG_of_nil`).  The models that
-  register graph sources, the invariant sources of Diffie–Hellman, xor and multiset union, are
-  outside the scope. -/
-  graphSources : D.graphSources = []
+  /-- **The model's source table reaches the search as its graph sources**: the data's graph
+  sources are the entries of a table of the scope, checked plans whose leaves keep the invariant
+  and each of whose cases records a step at the goal's slot (`TableScope`), and the data has no
+  table on the table path (`GraphTable`), as the frontend registers a model's tables
+  (`SourceEntry.graphSources`).  A model without tables has the empty one.  The models that
+  register other graph sources, the invariant sources of Diffie–Hellman, xor and multiset union,
+  are outside the scope. -/
+  graphTable : ∃ table, TableScope registry table ∧ GraphTable D table
   /-- The registry's tables have every fact and action symbol of the signature
   (`Checker.TablesComplete`): every one occurs in a rule, as for the frontend's models, whose
   enums are their rules' symbols.  So the plan the search finds is transported to the tactic
@@ -921,6 +925,27 @@ structure ModelScope (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   observes as a `KU` or a `K`, logs nothing else, and a negated action at the class holds.  A
   registry with an attacker rule of its own that logs `K(x)` and `Leak(x)` is outside. -/
   actionsAlone : registry.attackerActionsAloneB = true
+
+/-- The source table whose entries are the model's graph sources (`ModelScope.graphTable`). -/
+noncomputable def ModelScope.table {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    (M : ModelScope registry refs D) :
+    List (SourceEntry Sig) :=
+  Classical.choose M.graphTable
+
+/-- The model's table is in the scope. -/
+theorem ModelScope.tableScope {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    (M : ModelScope registry refs D) :
+    TableScope registry M.table :=
+  (Classical.choose_spec M.graphTable).1
+
+/-- The model's graph sources are its table's entries, and it has no table on the table path. -/
+theorem ModelScope.graphTableOf {registry : GRuleRegistry Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    (M : ModelScope registry refs D) :
+    GraphTable D M.table :=
+  (Classical.choose_spec M.graphTable).2
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
@@ -1017,42 +1042,43 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
   have hfs := formulasAndSortsB_of_formulasOnlyB S.seed.formulas
   have hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx := fun _ hc =>
     hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
-      (M.table.noDestructor M.rules M.theory.2.1 M.theory.2.2) S.seed.noDestructor
-  { noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) M.table.noRule
+      M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
+      S.seed.noDestructor
+  { noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) M.graphTableOf M.tableScope.noRule
     noDestructor := hnd _ h
     nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1 M.sources.2.2.1 M.sources.2.1
       (nodesIn_of_formulasAndSortsB hfs)
-      (M.table.nodesOfRegistry M.attacker M.rules M.theory.2.1 M.theory.2.2) hnd
+      M.graphTableOf (M.tableScope.nodesOfRegistry M.attacker M.rules M.theory.2.1 M.theory.2.2)
+      hnd
     sidesRecorded := h.sidesRecorded M.sides M.theory.2.1 M.theory.2.2 M.sources.2.2.1
       M.sources.2.1 (selfSided_of_formulasAndSortsB hfs)
-      (M.table.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)
+      M.graphTableOf (M.tableScope.sidesRecorded M.sides M.theory.2.1 M.theory.2.2)
     guardedUniversals := h.guardedUniversals M.theory.1 M.theory.2.1 S.seed.guarded
-      (M.table.guarded M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
+      M.graphTableOf (M.tableScope.guarded M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
     edgesUnified := h.edgesUnified M.theory.1 M.theory.2.1 M.theory.2.2
       (unifiedIn_of_formulasAndSortsB hfs)
-      (M.table.unified M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
+      M.graphTableOf (M.tableScope.unified M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
     actionsUnified := h.actionsUnified M.theory.1 M.theory.2.1 M.theory.2.2
       (unifiedIn_of_formulasAndSortsB hfs)
-      (M.table.unified M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
+      M.graphTableOf (M.tableScope.unified M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
     noNormalForm := h.noNormalForm (noIrreducible_of_formulasAndSortsB hfs)
-      (M.table.noNormalForm M.theory.2.1)
+      M.graphTableOf (M.tableScope.noNormalForm M.theory.2.1)
     chainStarts := h.chainStarts M.theory.2.1 M.theory.2.2
       (chainStarts_of_formulasAndSortsB hfs)
-      (M.table.chainStarts M.theory.2.1 M.theory.2.2)
+      M.graphTableOf (M.tableScope.chainStarts M.theory.2.1 M.theory.2.2)
     chainsAtKD := h.chainsAtKD M.theory.2.1 M.theory.2.2
       (chainsAtKD_of_formulasAndSortsB hfs)
-      (M.table.chainsAtKD M.theory.2.1 M.theory.2.2)
+      M.graphTableOf (M.tableScope.chainsAtKD M.theory.2.1 M.theory.2.2)
     consumptionsTied := h.consumptionsTied M.theory.1 M.theory.2.1 M.theory.2.2
       (consumptionsTied_of_formulasAndSortsB hfs)
-      (M.table.tied M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
+      M.graphTableOf (M.tableScope.tied M.theory.1 M.rules M.theory.2.1 M.theory.2.2) hnd
     namesUnprimed := h.namesUnprimed (rulesUnprimed_of_unprimedNamesB M.names M.sides)
       M.theory.2.1 M.theory.2.2 M.sources.2.2.2
-      (M.table.namesUnprimed (rulesUnprimed_of_unprimedNamesB M.names M.sides) M.theory.2.1
-        M.theory.2.2)
-      (namesUnprimed_of_unprimedNamesB hfs
-        S.seed.names)
+      M.graphTableOf (M.tableScope.namesUnprimed (rulesUnprimed_of_unprimedNamesB M.names M.sides)
+        M.theory.2.1 M.theory.2.2)
+      (namesUnprimed_of_unprimedNamesB hfs S.seed.names)
     takersCover := h.takersCover M.theory.2.1 M.sources.2.1
-      (takersCoverIn_of_formulasAndSortsB hfs) }
+      (takersCoverIn_of_formulasAndSortsB hfs) M.graphTableOf }
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): no such context has
@@ -1078,9 +1104,10 @@ theorem Reached.decided {registry : GRuleRegistry Sig} [RegistryEvidence registr
   have M := S.model
   h.decidedFormulas M.theory.1 M.theory.2.1
     (decidedIn_of_seed S.seed.guardedExistentials S.seed.decidedUniversals)
-    (M.table.decidedFormulas M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
+    M.graphTableOf (M.tableScope.decidedFormulas M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
     (fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
-      (M.table.noDestructor M.rules M.theory.2.1 M.theory.2.2) S.seed.noDestructor)
+      M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
+      S.seed.noDestructor)
 
 /-- **A realization of a context the checker reaches realizes the seed**, on a model and a seed
 of the scope, whatever the criteria (`Reached.holds_seed`): every case of a reduction keeps its
@@ -1094,7 +1121,7 @@ theorem Reached.holds_seed_of_scope {registry : GRuleRegistry Sig} [RegistryEvid
     ∀ c ∈ ctx₀, c.holds registry dt tv iv π :=
   have M := S.model
   h.holds_seed M.theory.2.1 M.theory.2.2
-    (M.table.guarded M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
+    M.graphTableOf (M.tableScope.guarded M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
     (fun _ hc => guardedIn_iff.mpr (hc.invariant S).guardedUniversals) hall
 
 /-- **Every binder of a context the checker reaches occurs in its body**, on a model and a seed
@@ -1106,9 +1133,10 @@ theorem Reached.bindersIn {registry : GRuleRegistry Sig} [RegistryEvidence regis
     (h : Reached registry refs D ctx₀ ctx) : BindersIn ctx :=
   have M := S.model
   h.bindersOccur M.theory.1 M.theory.2.1 S.seed.bindersOccur
-    (M.table.bindersOccur M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
+    M.graphTableOf (M.tableScope.bindersOccur M.theory.1 M.rules M.theory.2.1 M.theory.2.2)
     fun _ hc => hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
-      (M.table.noDestructor M.rules M.theory.2.1 M.theory.2.2) S.seed.noDestructor
+      M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
+      S.seed.noDestructor
 
 /-! ## The leaves the statements are about -/
 
@@ -1132,7 +1160,7 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l)
     (hopen : searchCloses registry refs D l.next l.ctx = false) :
     OpenReachable registry refs D ctx₀ l :=
-  ⟨hl, hopen, (hl.reached S.model.graphSources (SearchNamesUnprimed.of_scope S)).invariant
+  ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope S)).invariant
     S⟩
 
 /-! ## A solved leaf yields an attack -/
@@ -1542,7 +1570,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
     (hψ : Constraint.formula ψ ∈ l.ctx)
     (hhold : ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv) :
     (Constraint.formula ψ).holdsB registry w rz.tv rz.iv rz.π = true := by
-  have hd := (hB.1.reachable.reached S.model.graphSources (SearchNamesUnprimed.of_scope S)
+  have hd := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
    ).decided S _ hψ
   simp only [Constraint.decOK, Bool.or_eq_true] at hd
   show formulaB registry.theory (labelsD registry w) rz.tv rz.iv ψ = true
@@ -2300,7 +2328,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
   have hfresh : freshUniqueB (labelsD registry w) = true := hw ▸ hs.freshUnique
   have hπ := hB.providersB S.model.theory.1 hB.placed (cons.edgeProviders l w rz hB)
   have hreal := hB.realizesB S cons hlem
-  have hseed := (hB.1.reachable.reached S.model.graphSources (SearchNamesUnprimed.of_scope S)
+  have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)
    ).holds_seed_of_scope S
     (fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc))
   rw [← labelsOf_traceOfD]
@@ -3830,11 +3858,11 @@ is its origin, which the search's last tier proposes for every such goal of the 
 and each of its cases adds an equation that the leaf lacks.  At a slot without a rule, the origin
 of an action other than a `KU` or a `K` is a chase, by the rules or by an entry of the table. -/
 theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {A : GActionPattern Sig} {s : TimeMetaId} (hnr : NoRule l.ctx)
-    (htable : ∀ e ∈ D.table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
-    (hS : D.graphSources = []) (hcert : cert.nodes = [])
+    (htable : ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
+    (hD : GraphTable D table) (hcert : cert.nodes = [])
     (hff : firstFailure registry D lemmas l.ctx cert l.next =
       some (.goal (.action (.foreignAction A s))))
     (hu : ¬ForeignUnanswered l.ctx A s) : HasMove registry refs D l := by
@@ -3916,7 +3944,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
               rw [List.head?_eq_none_iff.mp h] at this
               cases this
         have hn₁m : Constraint.node s n₁ ∈ l.ctx := mem_nodesAt (List.mem_of_mem_head? hn₁)
-        have htab : tableSolveActionCases? registry D.table l.next l.ctx s A = none := by
+        have htab : tableSolveActionCases? registry table l.next l.ctx s A = none := by
           unfold tableSolveActionCases?
           split
           · rfl
@@ -3926,8 +3954,8 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
               fun br => !prunedCase registry br.2) := by
           have hob : l.ctx.expand.contains (Constraint.observed A s) = true :=
             List.contains_iff_mem.mpr hc
-          simp only [prunedCasesR, checkReductionFromG, hS, graphActionCases?,
-            checkReductionFromR, htab, Option.orElse_none, checkSolveActionReduction, hob,
+          simp only [prunedCasesR, hD.checkReductionFromG_eq, checkReductionFromR,
+            CriteriaData.withTable, htab, Option.orElse_none, checkSolveActionReduction, hob,
             ite_true, hn₁, Option.map_some]
         refine (Option.isSome_iff_exists.mp (FormulaMoves.searchAccept_isSome hcases
           (FormulaMoves.progresses_filter (fun c hcase => ?_) _))).elim fun _ ha =>
@@ -3956,7 +3984,7 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig}
       · -- no rule at the slot: its origin is a chase
         replace hr : ∀ R, Constraint.ruleAt R s ∉ readCtx l.ctx := fun R h => hr ⟨R, h⟩
         have hku : ∀ t, A ≠ .KU t := fun t h => hu (.inl ⟨hr, .inl ⟨t, h⟩⟩)
-        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hr htable hS hm
+        exact acceptedMoves_ne_nil_of_actionWithoutStep hc hku hr htable hD hm
     · -- no step in the class: the class has no node
       rename_i hst
       have hs' : s' = s := by
@@ -5110,7 +5138,7 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   No model is known where it fails.  Discharged by the certificate's source cases as graphs: a
   case's steps as nodes, its facts at positions of their premises. -/
   notOfStep : ∀ l c, OpenReachable registry refs D ctx₀ l → c ∈ l.ctx →
-    NotOfStepLeft D.table l.ctx c →
+    NotOfStepLeft D.table D.graphSources l.ctx c →
     leafFailure registry refs D lemmas l ≠ .ok (some (.graph (.notOfStep c)))
 
 /-- **The gaps on the open goals** (`SolvedForm.GoalFailure`): premises, actions and attacker
@@ -5443,8 +5471,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact absurd hf (graph.notOfStep l c ho (mem_of_notOfStep hf)
             (notOfStepLeft_of_leafFailure S.model.theory.1 ho.invariant.noDestructor
               ho.invariant.consumptionsTied
-              (fun ht => hl.factsPlaced S.model.theory.1 S.model.theory.2.2
-                S.model.theory.2.1 ht S.model.graphSources
+              (fun ht hS => hl.factsPlaced S.model.theory.1 S.model.theory.2.2
+                S.model.theory.2.1 ht hS
                 (fun _ hc => (hc.invariant S.toAnyCriteriaScope).noDestructor)
                 (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                 S.seed.formulas) hf))
@@ -5461,11 +5489,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | some k =>
                   -- a premise position without an edge: its solution adds one
                   exact AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt hl.bounds
-                    (leafCloses_eq_false hopen) hf S.model.graphSources
+                    (leafCloses_eq_false hopen) hf S.model.graphTableOf
               | none =>
                   cases hm : suppliedModulo registry l.ctx F s
                   · exact AttackerMoves.acceptedMoves_ne_nil_of_unsupplied hl.bounds
-                      (leafCloses_eq_false hopen) hf (hsrc F) hm S.model.graphSources
+                      (leafCloses_eq_false hopen) hf (hsrc F) hm S.model.graphTableOf
                   · exact goal.unsupplied l F s ho hf hm
           | freshTwice n s t =>
               obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
@@ -5488,16 +5516,16 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · exact goal.foreignAction l A s ho hf hu
               · obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
                 exact hasMove_of_foreignAction ho.invariant.noRule
-                  (fun e he => ⟨S.model.table.goal_formulasAndSortsB he,
-                    S.model.table.recordsGoalStepB he⟩) S.model.graphSources
+                  (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
+                    S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
                   (certificateOf_nodes hc) hff hu
           | actionWithoutStep A s =>
               obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
               obtain ⟨hobs, hku, hstep⟩ := actionWithoutStep_of_firstFailure hff
               exact acceptedMoves_ne_nil_of_actionWithoutStep hobs hku
                 (ruleAt_not_mem_of_stepAt ho.invariant.noRule hstep) (fun e he =>
-                  ⟨S.model.table.goal_formulasAndSortsB he, S.model.table.recordsGoalStepB he⟩)
-                S.model.graphSources
+                  ⟨S.model.tableScope.goal_formulasAndSortsB he, S.model.tableScope.recordsGoalStepB he⟩)
+                S.model.graphTableOf
           | negatedLogged A s =>
               by_cases hcls : (∃ t N, Constraint.node t N ∈ l.ctx ∧ sameSlot l.ctx t s = true) ∨
                   ∃ B t, Constraint.observed B t ∈ readCtx l.ctx ∧ sameSlot l.ctx t s = true
@@ -5528,7 +5556,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   simp only [not_forall, Bool.not_eq_true] at hall
                   obtain ⟨φ, hmem, hop⟩ := hall
                   exact acceptedMoves_ne_nil_of_not_openedIn_any
-                    (fun _ h => h.bindersIn S.toAnyCriteriaScope) S.model.graphSources
+                    (fun _ h => h.bindersIn S.toAnyCriteriaScope)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     hl hmem hop
       | attacker f =>
@@ -5538,12 +5566,12 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | KD t =>
                   exact acceptedMoves_ne_nil_of_unexplainedKD hl.bounds (leafCloses_eq_false hopen)
                     (hsrc (.KD t)) hl.certificate_eq hf (kdPlaced_of_leafFailure hf)
-                    S.model.graphSources
+                    S.model.graphTableOf
               | KU t =>
                   exact acceptedMoves_ne_nil_of_unexplained hl.bounds (leafCloses_eq_false hopen)
                     hsrc S.model.kuConcluded
-                    (fun e he => ⟨S.model.table.goal_formulasAndSortsB he,
-                      S.model.table.recordsGoalStepB he⟩) S.model.graphSources
+                    (fun e he => ⟨S.model.tableScope.goal_formulasAndSortsB he,
+                      S.model.tableScope.recordsGoalStepB he⟩) S.model.graphTableOf
                     hl.certificate_eq hf (kuPlaced_of_leafFailure ho.invariant.noRule hf)
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
@@ -5555,7 +5583,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 (AttackerMoves.chain_of_explainedFailure he).1
               exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf (chainWaitsAt?_eq_none hf)
                 (chainAtKD_of_leafCloses (leafCloses_eq_false hopen) ho.invariant.chainsAtKD hc)
-                S.model.graphSources
+                S.model.graphTableOf
       | formula f =>
           cases f with
           | unopened φ =>
@@ -5564,7 +5592,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
               · cases hp : opensWithProgress φ
                 · exact acceptedMoves_ne_nil_of_unopened_msg
-                    (fun _ h => h.bindersIn S.toAnyCriteriaScope) S.model.graphSources
+                    (fun _ h => h.bindersIn S.toAnyCriteriaScope)
                     (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
                     hl hf hφ hp
                 · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hf hp
@@ -5603,7 +5631,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           · -- a move that records where a variable comes from, where one is pending
             by_cases hp : provenanceMoves registry D l.ctx = []
             · exact nf.kdOfVariable l t s ho hf hk hp
-            · exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.graphSources hl.bounds
+            · exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.graphTableOf hl.bounds
                 (leafCloses_eq_false hopen) hp
   | assembly why =>
       obtain ⟨cert, hc, -⟩ := firstFailure_of_leafFailure hf
@@ -5694,8 +5722,7 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
     (hlp : leafPlanOf registry refs D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc)) :
     ∀ x ∈ acc.leanLeaves, ∀ c ∈ x.1, c.RuleIn registry := by
   intro x hx c hc
-  have hi := (synthPlanE_leaves_reached S.model.graphSources
-    (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
+  have hi := (synthPlanE_leaves_reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
     h hlp x hx).invariant S.toAnyCriteriaScope
   cases c with
   | ruleAt rule s =>
@@ -5717,8 +5744,7 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
     (h : synthPlanE registry refs D fuel ctx₀ = .ok p) :
     ∃ d, leafPlanData registry refs D ctx₀ p = .ok d := by
   obtain ⟨lp, acc, hlp⟩ :=
-    synthPlanE_leafPlanOf S.model.graphSources
-      (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) h
+    synthPlanE_leafPlanOf (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) h
   exact leafPlanData_ok_of_tables S.model.tables hlp (synthPlanE_leaves_ruleIn S h hlp)
 
 /-- **`certify` is never stuck.**  On a model and a seed of the scope, with any fuel, what the search

@@ -304,7 +304,6 @@ moves supply no such name at the contexts the checker reaches (`SearchNamesUnpri
 induction along the search, step by step. -/
 theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) {ctx₀ : Ctx Sig}
-    (hS : D.graphSources = [])
     (hsn : SearchNamesUnprimed registry refs D ctx₀) (budget : Option Nat)
     (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) {p : Plan Sig}
     (hreach : Reached registry refs D ctx₀ ctx) (hnext : next.Bounds ctx)
@@ -329,12 +328,11 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
           -- every case is a context the checker reaches, bounded by its supply
           have hcs : ∀ c ∈ cases, Reached registry refs D ctx₀ c.2 ∧ c.1.Bounds c.2 := by
             obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
-            rw [checkReductionFromG_of_nil hS] at hcs
             intro c hc
             have hc' := (List.mem_filter.mp hc).1
             exact ⟨.step hreach hd hdu hnext hcs hc',
-              checkReductionFromR_bounds registry refs D hnext hcs c hc'⟩
-          have hcase := goGreedyCases_kept registry refs D hS hsn
+              checkReductionFromG_bounds registry refs D hnext hcs c hc'⟩
+          have hcase := goGreedyCases_kept registry refs D hsn
             (if budget.isNone && rawMove registry refs ctx next r then some rawLeafBound
               else budget) fuel' (Memo.step registry refs ctx memo r next)
             (SolvedForm.caseExplanations registry refs next ctx r) cases hcs
@@ -389,7 +387,7 @@ there is one the search keeps at that case, where each case is a context the che
 bounded by its supply. -/
 theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) {ctx₀ : Ctx Sig}
-    (hS : D.graphSources = []) (hsn : SearchNamesUnprimed registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
     (anns : List (Option (SolvedForm.Explanation Sig))) (cs : List (Supply × Ctx Sig))
     (hcs : ∀ c ∈ cs, Reached registry refs D ctx₀ c.2 ∧ c.1.Bounds c.2) :
@@ -406,11 +404,11 @@ theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
       | 0 =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
           have hc := hcs c List.mem_cons_self
-          exact ⟨c, rfl, goGreedyBudget_kept registry refs D hS hsn budget
+          exact ⟨c, rfl, goGreedyBudget_kept registry refs D hsn budget
             (caseFuel budget fuel) c.1 c.2 _ hc.1 hc.2 hi⟩
       | j + 1 =>
           simp only [List.getElem?_cons_succ] at hi
-          obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry refs D hS hsn _ fuel memo
+          obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry refs D hsn _ fuel memo
             anns.tail cs (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) j p hi
           exact ⟨c', by simpa using hc', hp⟩
 termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
@@ -425,22 +423,22 @@ root's ceilings, where the data has no graph source and the search's moves suppl
 prime at the contexts the checker reaches. -/
 theorem synthPlanE_kept {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel : Nat}
-    {ctx₀ : Ctx Sig} {p : Plan Sig} (hS : D.graphSources = [])
+    {ctx₀ : Ctx Sig} {p : Plan Sig}
     (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (h : synthPlanE registry refs D fuel ctx₀ = .ok p) :
     planKept registry refs D (Supply.ofCtx ctx₀) ctx₀ p = true :=
-  goGreedyBudget_kept registry refs D hS hsn none fuel (Supply.ofCtx ctx₀) ctx₀ {} .seed
+  goGreedyBudget_kept registry refs D hsn none fuel (Supply.ofCtx ctx₀) ctx₀ {} .seed
     (Supply.ofCtx_bounds ctx₀) h
 
 /-- **`leafPlanOf` converts the plan `certify`'s search finds**: with an explicit leaf for every
 case, each hinted, from the root's ceilings, as `leafPlanData` asks. -/
 theorem synthPlanE_leafPlanOf {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel : Nat}
-    {ctx₀ : Ctx Sig} {p : Plan Sig} (hS : D.graphSources = [])
+    {ctx₀ : Ctx Sig} {p : Plan Sig}
     (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (h : synthPlanE registry refs D fuel ctx₀ = .ok p) :
     ∃ lp acc, leafPlanOf registry refs D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc) :=
-  leafPlanOf_of_planChecksR false p {} _ _ (planKept_iff.mp (synthPlanE_kept hS hsn h)).1
+  leafPlanOf_of_planChecksR false p {} _ _ (planKept_iff.mp (synthPlanE_kept hsn h)).1
 
 /-! ## The leaves of the plan are contexts the checker reaches -/
 
@@ -460,7 +458,7 @@ destructor and have no name with a prime: each is a case of a reduction the chec
 after case down the plan, as `checkLeafPlanFrom_reached` says of the plan checker's leaves. -/
 theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (openLeaves : Bool) (hS : D.graphSources = []) :
+    (openLeaves : Bool) :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
       (acc' : LeafAcc Sig),
       leafPlanOf registry refs D openLeaves acc next ctx p = some (lp, acc') →
@@ -486,8 +484,7 @@ theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
       simp only [Plan.dataConstructorOnly, Bool.and_eq_true] at hd
       simp only [Plan.dataUnprimed, Bool.and_eq_true] at hn
       simp only [leafPlanOf] at h
-      rw [checkReductionFromG_of_nil hS] at h
-      cases hcs : checkReductionFromR registry refs D next ctx r with
+      cases hcs : checkReductionFromG registry refs D next ctx r with
       | none => simp [hcs] at h
       | some cs =>
           cases hl : leafPlanOfList registry refs D openLeaves acc cs cases with
@@ -497,14 +494,14 @@ theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
               simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
                 Prod.mk.injEq] at h
               obtain ⟨-, rfl⟩ := h
-              exact leafPlanOfList_reached openLeaves hS cs cases acc subs acc'' hl hd.2 hn.2
+              exact leafPlanOfList_reached openLeaves cs cases acc subs acc'' hl hd.2 hn.2
                 fun c hc => ⟨.step hctx hd.1 hn.1 hnext hcs hc,
-                  checkReductionFromR_bounds registry refs D hnext hcs c hc⟩
+                  checkReductionFromG_bounds registry refs D hnext hcs c hc⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf_reached`: the cases, each reached and bounded by its supply. -/
 theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
-    (openLeaves : Bool) (hS : D.graphSources = []) :
+    (openLeaves : Bool) :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
       (lps : List (LeafPlan Sig)) (acc' : LeafAcc Sig),
       leafPlanOfList registry refs D openLeaves acc cs ps = some (lps, acc') →
@@ -534,7 +531,7 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
                   Prod.mk.injEq] at h
                 obtain ⟨-, rfl⟩ := h
                 intro x hx
-                rcases leafPlanOfList_reached openLeaves hS brs [] _ subs acc'' hr hd hn hbrs x hx
+                rcases leafPlanOfList_reached openLeaves brs [] _ subs acc'' hr hd hn hbrs x hx
                   with hx | hx
                 · rcases LeafAcc.mem_add hx with hx | hx
                   · exact .inl hx
@@ -561,7 +558,7 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
                   Prod.mk.injEq] at h
                 obtain ⟨-, rfl⟩ := h
                 intro x hx
-                rcases leafPlanOfList_reached openLeaves hS brs (p :: ps) _ subs acc'' hr
+                rcases leafPlanOfList_reached openLeaves brs (p :: ps) _ subs acc'' hr
                     (by simp [Plan.dataConstructorOnlyList, hd.1, hd.2])
                     (by simp [Plan.dataUnprimedList, hn.1, hn.2]) hbrs x hx with hx | hx
                 · rcases LeafAcc.mem_add hx with hx | hx
@@ -582,9 +579,9 @@ theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
                   Prod.mk.injEq] at h
                 obtain ⟨-, rfl⟩ := h
                 intro x hx
-                rcases leafPlanOfList_reached openLeaves hS brs ps acc₁ subs acc₂ hr hd.2 hn.2
+                rcases leafPlanOfList_reached openLeaves brs ps acc₁ subs acc₂ hr hd.2 hn.2
                   hbrs x hx with hx | hx
-                · exact leafPlanOf_reached openLeaves hS p acc br.1 br.2 sub acc₁ hsub hd.1 hn.1
+                · exact leafPlanOf_reached openLeaves p acc br.1 br.2 sub acc₁ hsub hd.1 hn.1
                     hbr.2 hbr.1 x hx
                 · exact .inr hx
 termination_by cs ps => (sizeOf ps, cs.length)
@@ -597,7 +594,7 @@ apply no destructor in their data and have no such name (`synthPlanE_kept`). -/
 theorem synthPlanE_leaves_reached {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {fuel : Nat}
     {ctx₀ : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
-    (hS : D.graphSources = []) (hsn : SearchNamesUnprimed registry refs D ctx₀)
+    (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (h : synthPlanE registry refs D fuel ctx₀ = .ok p)
     (hlp : leafPlanOf registry refs D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc)) :
     ∀ x ∈ acc.leanLeaves, Reached registry refs D ctx₀ x.1 := by
@@ -608,8 +605,8 @@ theorem synthPlanE_leaves_reached {registry : GRuleRegistry Sig}
     split at hx
     · cases hx; rfl
     · cases hx
-  have hk := planKept_iff.mp (synthPlanE_kept hS hsn h)
-  rcases leafPlanOf_reached false hS p {} _ ctx₀ lp acc hlp hk.2.1 hk.2.2
+  have hk := planKept_iff.mp (synthPlanE_kept hsn h)
+  rcases leafPlanOf_reached false p {} _ ctx₀ lp acc hlp hk.2.1 hk.2.2
       (Supply.ofCtx_bounds ctx₀) .seed _ hmem with
     hm | hm
   · simp at hm

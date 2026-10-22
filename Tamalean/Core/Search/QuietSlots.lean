@@ -3581,41 +3581,47 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         case normalize p q =>
           have h' : checkNormalizeReduction registry l.next l.ctx p q = some cs := by
             simpa [checkReductionFromR, checkReductionFrom] using hcs
-          exact normalize_placed registry hT (hnd _ (hl'.reached hS hsn))
+          exact normalize_placed registry hT (hnd _ (hl'.reached hsn))
             (dataConstructorOnly_of_mem_acceptedMoves hm) ih h' c hc
 
 /-! ## What the condition on the steps' instances leaves -/
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
-is known**, for the search with the source table `table`: the constraint is a fact of no node at
-its slot (`OfNodeAt`), and it is either a conclusion, or, where the search has a source table, a
-fact in a state at a slot in the class of the slot of a node. -/
-def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
+is known**, for the search with the source table `table` and the graph sources `graph`: the
+constraint is a fact of no node at its slot (`OfNodeAt`), and it is either a conclusion, or, where
+the search has a source table, on the table path or as graph sources (a model's tables reach the
+search as graph sources, `SourceEntry.graphSources`), a fact in a state at a slot in the class of
+the slot of a node. -/
+def NotOfStepLeft (table : List (SourceEntry Sig)) (graph : List (GraphSource Sig)) (ctx : Ctx Sig)
+    (c : Constraint Sig) : Prop :=
   ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ (∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∧
-        table ≠ []) ∨
+        (table ≠ [] ∨ graph ≠ [])) ∨
       ∃ F s, c = .conclusionAt F s)
 
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
 constraint for which the gap is stated (`NotOfStepLeft`), where every premise the leaf records
-loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table,
-every fact it places in a state is placed (`FactsPlaced`).  A fact at a quiet slot is in a class
-without a node (`QuietSlot.classRep_ne`), and a fact of a node at its slot is not reported
-(`notOfStepUnanswered_of_leafFailure`); so without a source table no fact in a state is left. -/
+loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table and
+without graph sources, every fact it places in a state is placed (`FactsPlaced`).  A fact at a
+quiet slot is in a class without a node (`QuietSlot.classRep_ne`), and a fact of a node at its
+slot is not reported (`notOfStepUnanswered_of_leafFailure`); so without them no fact in a state
+is left. -/
 theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hT : registry.theory.constructorStructural = true) (hnd : NoDestructor l.ctx)
     (htied : ConsumptionsTied l.ctx)
-    (hplaced : D.table = [] → FactsPlaced l.ctx) {c : Constraint Sig}
+    (hplaced : D.table = [] → D.graphSources = [] → FactsPlaced l.ctx) {c : Constraint Sig}
     (hf : leafFailure registry refs D lemmas l = .ok (some (.graph (.notOfStep c)))) :
-    NotOfStepLeft D.table l.ctx c := by
+    NotOfStepLeft D.table D.graphSources l.ctx c := by
   have hmem := mem_of_notOfStep hf
   obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hf
   · obtain ⟨F, s, rfl, hcls⟩ := h
-    refine ⟨hno, .inl ⟨F, s, rfl, hcls, fun ht => ?_⟩⟩
-    rcases hplaced ht F s hmem with htie | hq
+    refine ⟨hno, .inl ⟨F, s, rfl, hcls, ?_⟩⟩
+    by_contra hne
+    simp only [ne_eq, not_or, Decidable.not_not] at hne
+    rcases hplaced hne.1 hne.2 F s hmem with htie | hq
     · exact absurd htie hno
     · obtain ⟨u, n, hn, hrep⟩ := hcls
       exact absurd hrep (hq.classRep_ne hn)

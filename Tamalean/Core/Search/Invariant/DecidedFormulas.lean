@@ -1052,13 +1052,17 @@ a destructor (`Reached.noDestructor`).  Every reduction `Reached` follows is tak
 that bounds its context, so the slot `kuFact` binds is new. -/
 theorem Reached.decidedFormulas {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hseed : DecidedIn T ctx₀) (ht : TableDecided T D.table)
+    (hseed : DecidedIn T ctx₀) (hD : GraphTable D table)
+    (ht : TableDecided T table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : DecidedIn T ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ hb hcs hc ih =>
-      exact checkReductionFromR_decided registry hT hv refs D ht (hnd _ hr) ih hd hb hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_decided registry hT hv refs
+        (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc
 
 end Tamalean.Core.Refutation.Search
