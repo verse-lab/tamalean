@@ -1,6 +1,7 @@
 import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 import Tamalean.Core.Proof.Invariants.KuLogSound
 import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 
 /-!
@@ -27,7 +28,14 @@ goal's slot logs `KU(~n)`:
 
 The collapse law holds of every symbol at which the carrier is argument-wise
 (`collapseLaw_of_argwise`), and of every constructor of a carrier without a collapsing law
-(`collapseLaw_of_freshSafeOnConstructors`).  The code is in `ExposureCover.lean`.
+(`collapseLaw_of_freshSafeOnConstructors`).
+
+**For the traces normal construction keeps** the source without collapsing symbols is certified
+(`graphSource_optimized_extendsOn`), from the certificate above (`GraphSource.ExtendsOn.of_union`):
+every case the collapsing symbols add has a construction at the goal (`collapseStep`), which the
+model's check makes one at a symbol of the theory (`stepsAreTheoryConstructions`), and which
+would conclude the goal's term, a name, off the theory's layer (`onLayer_of_constructionAtGoal`).
+The code is in `ExposureCover.lean`.
 -/
 
 namespace Tamalean.Core.Exposure
@@ -391,5 +399,125 @@ theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence r
     (graphSource registry collapse table).ExtendsOn registry NR :=
   GraphSource.extendsOn_of_goalCoversOn
     (graphSource_goalCoversOn registry opn hlaw hunion hconst hpayload hwf hcol htable NR)
+
+/-! ## The part for the traces normal construction keeps -/
+
+/-- **A step the collapsing symbols add** is one `collapseStep` keeps: `nameStep` differs only at
+an application. -/
+theorem collapseStep_of_nameStep {collapse : Sig.FunSym → Bool} {Rs R : GLawfulProtocolRule Sig}
+    {p : Sig.GTermPattern} (h : nameStep collapse Rs R p = true)
+    (h' : nameStep (fun _ => false) Rs R p = false) : collapseStep collapse R p = true := by
+  cases p with
+  | func f ps => simpa [nameStep, collapseStep] using h
+  | metaVar x => simp only [nameStep] at h h'; rw [h] at h'; cases h'
+  | fresh _ => simp [nameStep] at h'
+  | const _ => simp [nameStep] at h
+
+/-- **The analysis's cases without collapsing symbols, and with them**: where the first are
+given, at the use's term `t`, so are the second, each one of the first or the case of a step that
+`collapseStep` keeps and a site, where the context pins `t` as an honest name. -/
+theorem graphCases_split (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    {collapse : Sig.FunSym → Bool} {table : List (ExposureEntry Sig)} {t : Sig.GTermPattern}
+    {ctx : Ctx Sig} {cs : List (Ctx Sig)}
+    (h : graphCases registry (fun _ => false) table t ctx = some cs) :
+    ∃ cs', graphCases registry collapse table t ctx = some cs' ∧ ∀ c ∈ cs', c ∈ cs ∨
+      ((∃ s, AtomicSources.honestFreshSlot? t ctx.sourceView = some s) ∧
+        ∃ st ∈ goalSteps registry (collapseStep collapse), ∃ site,
+          c = siteGraphCase registry st site) := by
+  simp only [graphCases] at h
+  split at h
+  · cases h
+  rename_i hkc
+  have hkc' : E.kuConcluded = true := by simpa using hkc
+  split at h
+  · cases h
+  rename_i s hslot
+  split at h
+  · cases h
+  rename_i Rs hRs
+  split at h
+  · cases h
+  rename_i e he
+  simp only [Option.some.injEq] at h
+  subst h
+  have hu : graphCases registry collapse table t ctx =
+      some ((goalSteps registry (nameStep collapse Rs)).flatMap fun st =>
+        e.sites.map (siteGraphCase registry st)) := by
+    simp only [graphCases, hkc', hslot, hRs, he, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  refine ⟨_, hu, fun c hc => ?_⟩
+  obtain ⟨st, hst, hc⟩ := List.mem_flatMap.mp hc
+  obtain ⟨site, hsite, rfl⟩ := List.mem_map.mp hc
+  by_cases hk : nameStep (fun _ => false) Rs st.1 st.2 = true
+  · exact .inl (List.mem_flatMap.mpr ⟨st, mem_goalSteps_of_keep hst hk,
+      List.mem_map.mpr ⟨site, hsite, rfl⟩⟩)
+  · refine .inr ⟨⟨s, hslot⟩, st, mem_goalSteps_of_keep hst ?_, site, rfl⟩
+    exact collapseStep_of_nameStep (keep_of_mem_goalSteps hst) (by simpa using hk)
+
+/-- **The exposure analysis without collapsing symbols is certified over the traces normal
+construction keeps**, for the theory symbols `inT`, where the steps the collapsing symbols add at
+the goal are constructions at symbols of `inT` (`stepsAreTheoryConstructions`, which a model
+decides): from the analysis's certificate over every trace (`GraphSource.ExtendsOn.of_union`),
+since such a construction would conclude the goal's term, a name, which is off the theory's
+layer (`onLayer_of_constructionAtGoal`). -/
+theorem graphSource_optimized_extendsOn (registry : GRuleRegistry Sig)
+    [E : RegistryEvidence registry] (opn : OpenTable Sig) {unions : List Sig.FunSym}
+    (hlaw : ExposureLaw registry.theory opn) (hunion : UnionExposure registry.theory opn unions)
+    (hconst : ConstsFixed registry.theory) (hpayload : registry.freshPayloadCheck = true)
+    (hwf : registry.frFromFresh) {collapse : Sig.FunSym → Bool}
+    (hcol : CollapseLaw registry.theory collapse) {table : List (ExposureEntry Sig)}
+    (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
+    {inT : Sig.FunSym → Bool}
+    (hsteps : stepsAreTheoryConstructions registry (collapseStep collapse) inT = true)
+    (NR : GDetailedTrace Sig → Prop) (hNR : ∀ dt, NR dt → normalConstructionCriterion inT dt) :
+    (graphSource registry (fun _ => false) table).ExtendsOn registry NR := by
+  -- the extra cases: those of a construction at the goal, at a use whose term is an honest name
+  let extra : EntryUse Sig → Ctx Sig → Ctx Sig → Prop := fun e ctx c =>
+    (∃ s, AtomicSources.honestFreshSlot? (e.termOf ⟨0⟩) ctx.sourceView = some s) ∧
+      ConstructionAtGoal inT c ∧ ∀ x ∈ c, x.binderFree = true
+  -- the cases: the analysis's, or those of a construction at the goal
+  have hcases : ∀ e ctx cs, (graphSource registry (fun _ => false) table).cases e ctx = some cs →
+      ∃ cs', (graphSource registry collapse table).cases e ctx = some cs' ∧
+        ∀ c ∈ cs', c ∈ cs ∨ extra e ctx c := by
+    intro e ctx cs hcs
+    obtain ⟨cs', hcs', hsplit⟩ := graphCases_split registry hcs
+    refine ⟨cs', hcs', fun c hc => ?_⟩
+    rcases hsplit c hc with hc | ⟨hslot, st, hst, site, rfl⟩
+    · exact .inl hc
+    · refine .inr ⟨hslot, ?_, fun x hx => ?_⟩
+      · exact constructionAtGoal_of_goalStep hsteps hst
+      · simp only [siteGraphCase] at hx
+        rcases List.mem_append.mp hx with hx | hx
+        · exact goalStepCase_binderFree registry x hx
+        · exact witnessCase_binderFree registry x hx
+  -- such a construction would conclude the name, which is off the layer
+  have hX : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
+      ∀ {π : Nat → Nat → Option (Nat × Nat)}, Providers dt π →
+      ∀ {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig} {c : Ctx Sig}, extra e ctx c →
+      (graphSource registry (fun _ => false) table).goalAt registry ctx e = true →
+      ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
+        (∀ x ∈ ((graphSource registry (fun _ => false) table).caseAt next ctx e c).2,
+          x.holds registry dt tv iv π) → False := by
+    intro dt hv hn π _ next ctx e c hc hgoalAt tv iv hall
+    obtain ⟨⟨s, hslot⟩, hcon, -⟩ := hc
+    have hlayer := onLayer_of_constructionAtGoal (q := .metaVar ⟨0⟩) rfl hv.1 (hNR dt hn) hcon
+      hgoalAt hall
+    simp only [GTermPattern.eval_metaVar] at hlayer
+    have henv : ∀ x ∈ ctx, x.holds registry dt tv iv π := fun x hx =>
+      hall x (by
+        simp only [GraphSource.caseAt, Supply.case]
+        exact List.mem_append_right _ hx)
+    have hview := Ctx.sourceView_holds hv.1 henv
+    have huse := AtomicSources.honestFreshUse_of_slot hview hslot
+    have hfresh : (registry.theory.normTerm ((e.termOf ⟨0⟩).eval tv)).IsFresh :=
+      HonestFreshUse.isFresh hpayload hv.1 huse
+    cases hT : registry.theory.normTerm ((e.termOf ⟨0⟩).eval tv) with
+    | fresh _ => rw [hT] at hlayer; simp [onLayer] at hlayer
+    | const _ => rw [hT] at hfresh; simp [GTerm.IsFresh] at hfresh
+    | func _ _ => rw [hT] at hfresh; simp [GTerm.IsFresh] at hfresh
+  intro dt hv hn
+  exact GraphSource.ExtendsOn.of_union (g := graphSource registry (fun _ => false) table)
+    (u := graphSource registry collapse table) extra
+    (graphSource_extendsOn registry opn hlaw hunion hconst hpayload hwf hcol htable
+      fun _ => True) rfl hcases (fun _ _ _ hc => hc.2.2) hX hv hn
 
 end Tamalean.Core.Exposure

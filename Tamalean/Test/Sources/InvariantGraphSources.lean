@@ -91,7 +91,7 @@ open Tamalean.Examples.DH Tamalean.Examples.DH.DH
 
 /-- The rules of the nodes of each case of the signature source, in order. -/
 private def keyedRules : List (List String) :=
-  (KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view).map fun c =>
+  (KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view true).map fun c =>
     c.filterMap fun d => match d with
       | .node _ n => some n.rule.rule.name
       | _ => none
