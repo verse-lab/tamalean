@@ -126,6 +126,30 @@ theorem openEq_of_freshInjective (T : GTheory Sig)
   simp only [openEq, decide_eq_true_eq, hp, hq, Nat.max_self]
   exact h1.trans h2.symm
 
+/-- A pattern without metavariables is its own encoding, and its value under every valuation. -/
+theorem encodeMetas_eq_eval_of_metas_nil (off : Nat) (tv : Sig.TermValuation) :
+    ∀ p : Sig.GTermPattern, p.metas = [] → p.encodeMetas off = p.eval tv := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro h; simp at h
+  | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.encodeMetas_func, GTermPattern.eval_func]
+      congr 1
+      simp only [GTermPattern.metas_func, List.flatMap_eq_nil_iff] at h
+      exact List.map_congr_left fun a ha => ih a ha (h a ha)
+
+/-- **Exactness without metavariables.**  Two patterns without metavariables denote the same
+terms under every valuation, which the open comparison normalizes as they are: they denote equal
+terms modulo the theory only if it identifies them, whatever names they mention. -/
+theorem openEq_of_metas_nil (T : GTheory Sig) {p q : Sig.GTermPattern}
+    (hp : p.metas = []) (hq : q.metas = []) (tv : Sig.TermValuation)
+    (heq : T.normTerm (p.eval tv) = T.normTerm (q.eval tv)) : openEq T p q = true := by
+  simp only [openEq, decide_eq_true_eq]
+  rw [encodeMetas_eq_eval_of_metas_nil _ tv p hp, encodeMetas_eq_eval_of_metas_nil _ tv q hq]
+  exact heq
+
 /-! ## Distinctness, read off the context -/
 
 theorem freshMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
@@ -289,17 +313,21 @@ theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
   set defs := ctxDefs registry.theory ctx
   set n := defs.length + 1
   rcases hchk with ⟨ab, hab, hcl⟩ | ⟨c, hc, hcl⟩
-  · simp only [distinctClash, Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
-      List.contains_iff_mem, Bool.not_eq_true'] at hcl
-    obtain ⟨⟨⟨⟨hl0, hr0⟩, hall⟩, hpw⟩, hne⟩ := hcl
+  · simp only [distinctClash, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, List.all_eq_true,
+      List.contains_iff_mem, Bool.not_eq_true', List.isEmpty_iff, List.append_eq_nil_iff] at hcl
+    obtain ⟨⟨⟨hside, hall⟩, hpw⟩, hne⟩ := hcl
     have hpair := ctxEqPairs_sound registry henv ab hab
     have hl := resolveN_sound registry.theory tv hdefs n ab.1
     have hr := resolveN_sound registry.theory tv hdefs n ab.2
     have hinj := pairwiseDistinct_sound registry.theory tv hdefs n hneqs _ hpw
-    have := openEq_of_freshInjective registry.theory hl0 hr0 tv
-      (fun m hm => hfr m (hall m hm))
-      (fun a ha b hb => hinj a (List.mem_eraseDups.mpr ha) b (List.mem_eraseDups.mpr hb))
-      (by rw [hl, hr]; exact hpair)
+    have : openEq registry.theory (resolveN defs n ab.1) (resolveN defs n ab.2) = true := by
+      rcases hside with ⟨hlm, hrm⟩ | ⟨hl0, hr0⟩
+      · -- no metavariable: the two values, compared as they are
+        exact openEq_of_metas_nil registry.theory hlm hrm tv (by rw [hl, hr]; exact hpair)
+      · exact openEq_of_freshInjective registry.theory hl0 hr0 tv
+          (fun m hm => hfr m (hall m hm))
+          (fun a ha b hb => hinj a (List.mem_eraseDups.mpr ha) b (List.mem_eraseDups.mpr hb))
+          (by rw [hl, hr]; exact hpair)
     rw [this] at hne
     exact Bool.noConfusion hne
   · apply openSortClash_sound registry.theory tv hdefs n hfr hneqs hcl

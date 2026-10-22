@@ -18,7 +18,10 @@ encodings differ, so do the terms.
 
 Soundness needs the carrier's open-comparison law (`GTheory.freshSubstStable`), which every
 carrier has, and that neither side mentions a fresh name (otherwise a metavariable might denote
-it).
+it), unless neither side has a metavariable.  Two sides without one denote the same terms under
+every valuation, which the comparison normalizes as they are, so it is exact whatever names they
+mention: it tells two different names apart, fresh or public, since every carrier fixes names
+(`GTheory.atomsFixed`), as Tamarin's unification fails on two different names.
 
 The proofs about these definitions are in `AtomDistinctSound.lean`.
 -/
@@ -62,14 +65,15 @@ def pairwiseDistinct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 /-! ## The closer -/
 
 /-- `l = r` (after substituting the definitions) cannot hold: both sides are over fresh
-names only, pairwise known distinct, and the open comparison separates them. -/
+names only, pairwise known distinct, and the open comparison separates them.  A side's fresh
+name is allowed where neither side has a metavariable. -/
 def distinctClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (fresh : List TermMetaId) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (l r : Sig.GTermPattern) : Bool :=
   let l' := resolveN defs n l
   let r' := resolveN defs n r
   let ms := l'.metas ++ r'.metas
-  l'.freshCeil == 0 && r'.freshCeil == 0 && ms.all (fresh.contains ·)
+  (ms.isEmpty || (l'.freshCeil == 0 && r'.freshCeil == 0)) && ms.all (fresh.contains ·)
     && pairwiseDistinct defs n neqs ms.eraseDups && !openEq T l' r'
 
 /-- Whether a term is an application. -/
@@ -90,7 +94,8 @@ def openSortClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern
     && isApp (T.normTerm (q.encodeMetas 0))
 
 /-- **The distinct-names leaf closer.**  An equation, or a sort condition, that terms over
-pairwise-distinct fresh names cannot satisfy. -/
+pairwise-distinct fresh names cannot satisfy, and an equation of two terms without metavariables
+whose normal forms differ, two different names among them. -/
 def atomDistinctClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
