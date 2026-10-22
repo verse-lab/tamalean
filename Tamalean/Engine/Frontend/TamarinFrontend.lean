@@ -1432,12 +1432,16 @@ each registered as graph sources with its certificate (`SourceEntry.graphSources
 `CertifiedGraphSources`, from the entries' certificates by `SourceEntry.graphSourcesExtendOn`).
 `certify` and `certify_all_traces` read them, before the rules, and read no source refinement
 beside them; the step tactics and the search for a trace read the model's `DefaultSources`, the
-families derived from the registry where it has them.  None over a theory that is no destructor
-layer over free constructors (an equational builtin, or ground equations), which the command
-refuses, and none where the proof library, which states the certificates, is not loaded.  The
-instances have priority `mid`: a model file that registers graph sources of its own overrides
-them. -/
-def emitSourceTables (registry : String) : CommandElabM Unit := do
+families derived from the registry where it has them.  With `allTraces` false, for a model with
+derived families, only the table with the criteria: `certify_all_traces` keeps the families,
+since over every trace, where no criterion closes a case, the table's cases by sending rule
+multiply the branches of a search that fails (a dead end of `MinimalPSK` over every trace, a
+minute with the families, did not end in twenty with the table).  None over a theory that is
+no destructor layer over free constructors (an equational builtin, or ground equations), which
+the command refuses, and none where the proof library, which states the certificates, is not
+loaded.  The instances have priority `mid`: a model file that registers graph sources of its
+own overrides them. -/
+def emitSourceTables (registry : String) (allTraces : Bool := true) : CommandElabM Unit := do
   let env ← getEnv
   unless env.contains `Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn &&
       env.contains `Tamalean.Core.Refutation.Interactive.sourceTableStx do return
@@ -1449,13 +1453,14 @@ def emitSourceTables (registry : String) : CommandElabM Unit := do
   let TAll := s!"{registry}_sourceTableAll"
   let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
   emitCmd s!"source_table {T} for {registry}"
-  emitCmd s!"source_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSources {T}, []⟩")
   emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
     s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} [] {R} (by simp) (by simp) " ++
     s!"{T}.checked⟩")
+  unless allTraces do return
+  emitCmd s!"source_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSources {TAll}, []⟩")
   emitCmd (s!"instance : {ns}.CertifiedGraphSources {registry}\n" ++
@@ -1541,7 +1546,7 @@ def emitDerivedSources (registry ps : String) : CommandElabM Unit := do
     emitCmd (s!"instance : Tamalean.Core.PrimeFreeSources ({build} {checked}) :=\n" ++
       s!"  Tamalean.Core.RegistrySources.derivedDefaultSourcesStructural_primeFree {args} " ++
         s!"rfl {checked}")
-    emitSourceTables registry
+    emitSourceTables registry (allTraces := false)
   else
     let failed : List String ← do
       try

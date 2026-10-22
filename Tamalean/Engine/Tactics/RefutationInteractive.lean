@@ -835,11 +835,19 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) 
 
 /-- **The source refinements a search with the graph sources `graph?` reads**: those of a `using`
 clause; without one, the refinements the registry names beside its graph sources
-(`DefaultGraphSources.refs`), in place of its default sources (`elabRefs`). -/
+(`DefaultGraphSources.refs`), in place of its default sources (`elabRefs`), and, under criteria,
+the model's own sources for them (`DefaultSourcesUnderCriteria`) in front, which no frontend
+registers: a model file that registers them asks for them. -/
 def graphRefs (registry : Expr) (refsStx? : Option Syntax) (overEveryTrace : Bool)
     (graph? : Option GraphData) : TacticM Expr :=
   match refsStx?, graph? with
-  | none, some G => pure G.refs
+  | none, some G => do
+      if overEveryTrace then return G.refs
+      let some inst ← synthInstance? (← mkAppM ``DefaultSourcesUnderCriteria #[registry])
+        | return G.refs
+      mkAppM ``HAppend.hAppend
+        #[← mkAppOptM ``DefaultSourcesUnderCriteria.sources #[none, some registry, some inst],
+          G.refs]
   | _, _ => elabRefs registry refsStx? overEveryTrace
 
 /-- **The data a plan with graph sources is checked with**: `D` with the source table `T` of
