@@ -5234,7 +5234,8 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     `∃#j. (Reveal('a')@#j ∨ Reveal('b')@#j) ∧ ¬Finish()@#j` of MinimalPSK and splits the
     conjunction.  Its leaf then has `¬Finish()@#p`, and the leaf has not split the disjunction
     yet.
-  * At a leaf that has opened all its formulas, without a source table, from a seed that covers
+  * At a leaf that has opened all its formulas, without a source table, on the table path or as
+    graph sources, from a seed that covers
     the free slots of its formulas with an action (`SlotsCovered`), the class has a node or an
     observed action, and the first case applies.  Every leaf the search reaches then covers them
     too (`SearchReachable.slotsCovered`, in `CoveredSlots.lean`): a slot is covered when its class
@@ -5247,11 +5248,12 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     formulas, a covered slot is in a class with a node or an observed action
     (`SlotsCovered.anchored`).  The checker instantiates a universal at any slot, so the
     invariant does not hold of every context it reaches.
-  What is left: a search with a source table.  An entry's leaves are any checked plan's, which can
+  What is left: a search with a source table, on the table path or as graph sources, as every
+  structural model of the frontend has its table.  An entry's leaves are any checked plan's, which can
   instantiate a universal at any slot, so a case of the entry can bring a negated action at a slot
   that nothing guards.  For example, an entry goal `[A()@#0, ∀#k. ¬B()@#k ∨ ¬C()@#k]` meets
   `TableScope`, and a plan that instantiates the universal at a fresh `#5` leaves `¬B()@#5` at a
-  slot that nothing anchors.  No table `source_table` emits is in the scope (`TableScope`).  A seed
+  slot that nothing anchors.  A seed
   that does not cover its slots reaches the case with no move: the seed `[¬Finish()@#0]` of
   MinimalPSK meets every condition the scope asks of a seed, and the search has no move at its
   root; the statements from a seed take `SlotsCovered` for that.  The seed of a closed lemma
@@ -5268,7 +5270,7 @@ structure GoalMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinemen
     (∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
       openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
         true) →
-    D.table ≠ [] → HasMove registry refs D l
+    (D.table ≠ [] ∨ D.graphSources ≠ []) → HasMove registry refs D l
 
 /-- **The gaps on the normal forms of the criteria** (`SolvedForm.NormalFormFailure`), for the
 search from `ctx₀` with the seeded lemmas `lemmas`. -/
@@ -5558,20 +5560,21 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               · by_cases hall : ∀ φ, Constraint.formula φ ∈ readCtx l.ctx →
                     openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups
                       φ = true
-                · by_cases htable : D.table ≠ []
+                · by_cases htable : D.table ≠ [] ∨ D.graphSources ≠ []
                   · refine goal.negatedLogged l A s ho hf ⟨fun t N hN => ?_, fun B t hB => ?_⟩
                       hall htable
                     · exact Bool.eq_false_iff.mpr fun h => hcls (.inl ⟨t, N, hN, h⟩)
                     · exact Bool.eq_false_iff.mpr fun h => hcls (.inr ⟨B, t, hB, h⟩)
-                  · -- without a source table, from a seed that covers its slots, the leaf covers
-                    -- the negated action's slot, which at a leaf that has opened all its formulas
-                    -- is in a class with a node or an observed action
-                    rw [ne_eq, not_not] at htable
+                  · -- without a source table and without graph sources, from a seed that covers
+                    -- its slots, the leaf covers the negated action's slot, which at a leaf that
+                    -- has opened all its formulas is in a class with a node or an observed action
+                    simp only [ne_eq, not_or, Decidable.not_not] at htable
+                    obtain ⟨htable, hS⟩ := htable
                     obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
                     obtain ⟨-, -, hact⟩ := actionFailure_of_negatedLogged hff
                     obtain ⟨hneg, -⟩ := actionFailure_negatedLogged hact
                     have hcov := hl.slotsCovered S.model.theory.2.2 S.model.theory.2.1 htable
-                      S.model.graphSources (fun _ hc => Reached.decided S.toAnyCriteriaScope hc)
+                      hS (fun _ hc => Reached.decided S.toAnyCriteriaScope hc)
                       (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) covers
                     rcases hcov.anchored hall hneg with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
                     · exact absurd (.inl ⟨t, N, hN, hts⟩) hcls
