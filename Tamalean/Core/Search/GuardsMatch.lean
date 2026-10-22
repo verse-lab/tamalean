@@ -1683,14 +1683,15 @@ def MatchAt (registry : GRuleRegistry Sig) (own : Ctx Sig) (g : Guarded Sig)
     ∀ i ∈ g.is, iv (instSlots g.is ρ i) = w i
 
 /-- **The checker reads the instance of the guarded universal `φ` at the bindings `σ`, `ρ`**, as
-the saturation's test of a useful instance reads it: it accepts the instance (`instantiateE`), no
-action guard is left in the residual, and it refutes each equation guard (`refutedIn`).  The part
-of `MatchRead` that reads the checker. -/
+the saturation's test of a useful instance reads it: no action guard is left in the residual
+(`instantiateE`), and it refutes each equation guard (`refutedIn`).  The part of `MatchRead` that
+reads the checker.  The checker gives every instance a residual, with its binders renamed apart
+where one would capture a variable (`instantiateE_isSome`). -/
 def InstanceRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
     (g : Guarded Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Prop :=
-  ∃ ψ, instantiateE registry (ctxDefs registry.theory own)
+  ∀ ψ, instantiateE registry (ctxDefs registry.theory own)
       ((ctxDefs registry.theory own).length + 1) own φ (σ.filter fun b => g.xs.contains b.1) ρ =
-        some ψ ∧
+        some ψ →
     (g.guards.all fun (G, i) => !ψ.disjuncts.contains (.atom false
       (.action (G.subst (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)))
         (instSlots g.is ρ i)))) = true ∧
@@ -1706,7 +1707,9 @@ theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded 
     (hm : MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ) (hi : InstanceRead registry own φ g σ ρ) :
     MatchRead registry own φ g tv iv v w := by
   obtain ⟨hrun, hmem, hco, hagM, hagT⟩ := hm
-  obtain ⟨ψ, hinst, hgu, heqs⟩ := hi
+  obtain ⟨ψ, hinst⟩ := instantiateE_isSome registry (ctxDefs registry.theory own)
+    ((ctxDefs registry.theory own).length + 1) own φ (σ.filter fun b => g.xs.contains b.1) ρ
+  obtain ⟨hgu, heqs⟩ := hi ψ hinst
   exact ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hmem, hco, hinst, hgu, heqs, hagM, hagT⟩
 
 /-- **What is left of the saturation's reading of a match** of the guarded universal `φ` (its
@@ -1714,7 +1717,7 @@ guards `g`) at the values `v`, `w` of its binders, in the context `own`:
 * the leaf observes the action of each action guard, at a slot of the guard's time point, one slot
   for each binder (`GuardsObservedAt`);
 * the checker reads the instance at every match the saturation reads at those slots
-  (`InstanceRead`): it captures no variable, and the checker refutes each guard.
+  (`InstanceRead`): it leaves no action guard in the residual and refutes each equation guard.
 The match itself is proved (`matchRead_of_guardsLeft`), whatever the order of the equation
 guards. -/
 def GuardsLeft (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)

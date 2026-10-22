@@ -1787,9 +1787,8 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   on every valid trace (`LemmasHold`, the precondition of the statements).
   A match the saturation reads (`MatchRead`) is a run of the guards' matcher through the leaf's
   observations, after its definitions too, extended to the equation guards, whose instance binds
-  no destructor, is accepted by the checker, and has every guard refuted, at bindings with the
-  binders' values.  The universal then holds (proved, `SolvedForm.SolvedBuilt.evalT_universal`):
-  the solved check finds the saturation proposing nothing (`saturationMove?`), so the instance at
+  no destructor and has every guard refuted, at bindings with the binders' values.  The universal
+  then holds (proved, `SolvedForm.SolvedBuilt.evalT_universal`): the solved check finds the saturation proposing nothing (`saturationMove?`), so the instance at
   the match is not useful (`SolvedForm.usefulInstance_eq_false`), and the leaf has its residual,
   whose disjuncts are instances of the universal's body, or one of the residual's disjuncts holds
   in the leaf (`validIn`, `SolvedForm.validIn_evalT`); at values at which a guard is false, its
@@ -1841,14 +1840,16 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
     the scope reads; so the leaf observes each action guard's action at a slot of its binder's
     time point, one slot for each binder (`SolvedForm.GuardsObservedAt`).  `Built.Sound`
     records none of this, so the construction's invariant needs a field for it;
-  * the instance at such a match passes the checker (`SolvedForm.InstanceRead`): it captures no
-    variable (the checker rejects it otherwise, and then the saturation skips it; this needs the
-    invariant that no free variable or slot of a leaf is a bound one of its formulas), and the
-    checker refutes each guard at it (`refutedIn`).  It refutes a time equality between two slots
-    where the leaf's time equalities make them one class (`sameSlot`), as Tamarin, which
-    substitutes such slots into one.  The guard holds on the built trace where its two slots have
-    one time point, so what is left of it is that the construction gives the slots a guard
-    compares two time points where they are two classes.  It need not: a class takes the position
+  * the checker refutes each guard at the instance at such a match (`SolvedForm.InstanceRead`,
+    `refutedIn`).  The checker gives every instance a residual: where a binder of the universal's
+    body would capture a variable of the match, it renames the binders apart first
+    (`NNFFormula.substApart`).  While it rejected such an instance, the saturation skipped it, and
+    seeds that the statements from a seed admit missed an attack and a proof
+    (`Tamalean/Test/Search/CaptureAvoiding.lean`).  The checker refutes a time equality between
+    two slots where the leaf's time equalities make them one class (`sameSlot`), as Tamarin,
+    which substitutes such slots into one.  The guard holds on the built trace where its two
+    slots have one time point, so what is left of it is that the construction gives the slots a
+    guard compares two time points where they are two classes.  It need not: a class takes the position
     of a step that stands for it, which can be another class's (a class without a step, or one
     whose attacker step the trace has already), a class that only places facts in a state takes
     its cut, a slot without a time point has `0`, and `Built.Sound` keeps two classes apart only
