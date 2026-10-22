@@ -120,13 +120,13 @@ theorem witnessCase_binderFree (registry : GRuleRegistry Sig) [RegistryEvidence 
 
 /-- **The goal holds at the use** where it occurs in a context that holds (`GraphSource.goalAt`). -/
 theorem GraphSource.goal_holds_of_goalAt {registry : GRuleRegistry Sig}
-    [E : RegistryEvidence registry] {g : GraphSource Sig} {dt : GDetailedTrace Sig}
+    [RegistryEvidence registry] {g : GraphSource Sig} {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {ctx : Ctx Sig} {u : EntryUse Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) (h : g.goalAt registry ctx u = true) :
     ∀ c ∈ g.goal,
       c.holds registry dt (fun m => (u.termOf m).eval tv) (fun x => iv (u.slotOf x)) π :=
-  (goal_holds_at_use_of_found (fun c => c.foundInCtx E.frFromFresh ctx)
+  (goal_holds_at_use_of_found (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds htr henv h) h).2
 
 /-- Two sources with one goal rename a case alike at a use. -/

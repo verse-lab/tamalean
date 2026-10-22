@@ -30,9 +30,8 @@ It is one theorem for every entry of every model, and for both sets of traces: o
 it is the theorem at the data of no criteria (`SourceEntry.covers_all`).  A table covers an
 action goal by its first entry that applies (`tableCasesAt?_covers`), which is the certificate
 the checker takes of the table `solveAction` reads (`TableCoversOn`, `SourceEntry.tableCoversOn`,
-and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  A goal's `isFresh p` found
-through a step that consumes `Fr p` holds on a registry where only `fr` concludes `Fr`
-(`Constraint.foundIn_holds`).  The code they are about is in `SourceCases.lean`.
+and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  A goal's constraint found in the
+using context's expansion holds there (`Constraint.foundIn_holds`).  The code they are about is in `SourceCases.lean`.
 
 **A table entry as a graph source** (`SourceEntry.toGraphSource`, `GraphSources.lean`), with its
 goal as an action goal or as the premise goal of the node it starts with: the entry's certificate
@@ -80,33 +79,12 @@ theorem SourceEntry.mem_cases_or_closed {e : SourceEntry Sig} {l : Ctx Sig}
   | true => exact .inr (List.mem_filterMap.mpr ⟨_, hmem, by simp⟩)
 
 /-- **What is found in an expansion that holds, holds** (`Constraint.foundIn`): a constraint of
-the expansion, and, on a detailed trace of a registry whose evidence says that only the `fr`
-rule concludes `Fr`, `isFresh p` where a step consumes `Fr p` (`consumed_Fr_isFresh`). -/
-theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {xs : Ctx Sig}
-    {tv : Sig.TermValuation} {iv : TimeValuation}
+the expansion. -/
+theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {xs : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hxs : ∀ c ∈ xs, c.holds registry dt tv iv π) {c : Constraint Sig}
-    (h : c.foundIn E.frFromFresh xs = true) : c.holds registry dt tv iv π := by
-  unfold Constraint.foundIn at h
-  split at h
-  · rename_i p
-    rcases Bool.or_eq_true_iff.mp h with h | h
-    · exact hxs _ (List.contains_iff_mem.mp h)
-    obtain ⟨hff, hany⟩ := Bool.and_eq_true_iff.mp h
-    obtain ⟨d, hd, hdeq⟩ := List.any_eq_true.mp hany
-    cases d with
-    | frPremise q s =>
-        simp only [decide_eq_true_eq] at hdeq
-        subst hdeq
-        obtain ⟨hs, hfr⟩ := hxs _ hd
-        have hfresh := consumed_Fr_isFresh (E.frFromFresh_sound hff) htr hs
-          (by simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
-            GFact.mapTerms] using hfr)
-        simpa [Constraint.holds, GTermCondition.evalT] using hfresh
-    | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
-    | irreducible _ | irreducibleAC _ => simp at hdeq
-  · exact hxs _ (List.contains_iff_mem.mp h)
+    (h : c.foundIn xs = true) : c.holds registry dt tv iv π :=
+  hxs _ (List.contains_iff_mem.mp h)
 
 /-- **A goal at a use, from a test that finds it**: where every constraint of the goal `goal` is
 safe to rename at the use `u` and, renamed, is found by a test `found` whose findings hold, the
@@ -231,8 +209,8 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
   obtain ⟨⟨⟨hgoalAt, hbelow⟩, hsafe⟩, _⟩ := happlies
   have hexp := Ctx.expand_holds hv.1 henv
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
-    (fun c => c.foundIn E.frFromFresh ctx.expand)
-    (fun _ h => Constraint.foundIn_holds hv.1 hexp h) hgoalAt
+    (fun c => c.foundIn ctx.expand)
+    (fun _ h => Constraint.foundIn_holds hexp h) hgoalAt
   obtain ⟨leaf, hcase, h⟩ :=
     SourceEntry.covers_of_goal registry refs R hrefs hext he hv hn hπ hnext henv hknown hgoal
       hbelow hsafe
@@ -332,15 +310,15 @@ theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
 /-- **What is found in a using context that holds, holds** (`Constraint.foundInCtx`): a node of
 the context, and what is found in the context's expansion, which holds too (`Ctx.expand_holds`,
 `Constraint.foundIn_holds`). -/
-theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {c : Constraint Sig}
-    (h : c.foundInCtx E.frFromFresh ctx = true) : c.holds registry dt tv iv π := by
+    (h : c.foundInCtx ctx = true) : c.holds registry dt tv iv π := by
   unfold Constraint.foundInCtx at h
   split at h
   · exact henv c (List.contains_iff_mem.mp h)
-  · exact Constraint.foundIn_holds htr (Ctx.expand_holds htr henv) h
+  · exact Constraint.foundIn_holds (Ctx.expand_holds htr henv) h
 
 /-- **A certified entry is a certified graph source** (`SourceEntry.toGraphSource`), with its goal
 as an action goal or as the premise goal of the node it starts with: its certificate as a graph
@@ -367,7 +345,7 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
-    (fun c => c.foundInCtx E.frFromFresh ctx)
+    (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds hv.1 henv h) hgoalAt
   exact SourceEntry.covers_of_goal registry refs R hrefs hext he hv hn hπ hnext henv hknown hgoal
     hbelow hsafe

@@ -234,10 +234,11 @@ example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
     (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).isSome = true := by
   decide +kernel
 
-/-! ## A fresh name's goal found through a consumed `Fr` -/
+/-! ## A fresh name's goal found as a sort condition -/
 
 /-- `withStep` without its sort conditions: nothing says that `?2` is fresh but the step of
-`Sec`, which consumes `Fr(?2)`. -/
+`Sec`, which consumes `Fr(?2)`.  No reduction builds such a context: the step's `fr` node brings
+the sort condition with it. -/
 def withStepNoSort : Ctx S :=
   withStep.filter (· != .termCondition (.isFresh (mv 2)))
 
@@ -246,11 +247,11 @@ def withStepNoSort : Ctx S :=
     "FreshBuiltin(?2) @ #2", "the edge from conclusion 0 at #2 to premise 0 at #0",
     "Secret(?2) @ #0", "KU(?2) @ #1"]
 
--- **The goal `isFresh ?0` is found through the consumed `Fr`** (`Constraint.foundIn`), since
--- only `fr` concludes `Fr` (the registry's evidence): the entry applies.
-example : ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
-    (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort)).isSome =
-    true := by
+-- **The goal `isFresh ?0` is found only as a sort condition** (`Constraint.foundIn`), not
+-- through the consumed `Fr`: without it the entry declines, although an honest step takes `Fr`
+-- of the query.
+example : (freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
+    (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort) = none := by
   decide +kernel
 
 /-- The fresh name's entry, certified: its one leaf is its case. -/
@@ -258,16 +259,15 @@ theorem freshEntry_checked : freshEntry.CheckedOn registry [] D criteria.NonRedu
   checks := by decide +kernel
   closed := fun l hl => by simp [freshEntry, SourceEntry.closed] at hl
 
-/-- **The covering theorem reads the consumed `Fr`**: where `withStepNoSort` is realized, so is
-the fresh name's case at it, its `isFresh` from the step that consumes `Fr` (a consumed `Fr` has a
-fresh payload, `consumed_Fr_isFresh`). -/
-theorem withStepNoSort_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
-    (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt withStepNoSort) :
+/-- **The covering theorem at the fresh name's entry**: where `withStep` is realized, so is the
+fresh name's case at it. -/
+theorem withStep_covered {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) (hreal : CtxRealized registry dt withStep) :
     ∃ c ∈ ((freshEntry.useAt? (.KU (mv 2)) ⟨1⟩).bind
-      (freshEntry.casesAt? registry (Supply.ofCtx withStepNoSort) withStepNoSort)).getD [],
+      (freshEntry.casesAt? registry (Supply.ofCtx withStep) withStep)).getD [],
       CtxRealized registry dt c.2 :=
   SourceEntry.covers_realized registry [] criteria (by simp) (by simp) freshEntry_checked hv hn
-    (Supply.ofCtx_bounds withStepNoSort) (u := ⟨[(⟨0⟩, mv 2)], [(⟨0⟩, ⟨1⟩)]⟩)
+    (Supply.ofCtx_bounds withStep) (u := ⟨[(⟨0⟩, mv 2)], [(⟨0⟩, ⟨1⟩)]⟩)
     (by decide +kernel) hreal
 
 /-! ## The table in a checked plan -/

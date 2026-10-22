@@ -690,9 +690,9 @@ there yet:
 - a case keeps its equations as constraints, where Tamarin applies the case's
   substitution;
 - an entry applies where its goal's constraints occur in the context as they
-  are, renamed; the goal of a fresh name, `isFresh` of the query, is found as a
-  sort condition or through a step that consumes `Fr` of it, where only `fr`
-  concludes `Fr` (`Constraint.foundIn`, `consumed_Fr_isFresh`);
+  are, renamed; the goal of a fresh name, `isFresh` of the query, is found as the
+  sort condition the `fr` node of the step that takes `Fr` of it brings
+  (`Constraint.foundIn`);
 - the renaming must be safe for every case at the use
   (`Constraint.renameSafe`), which is tested at each use, not once per entry.
 
