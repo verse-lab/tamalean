@@ -143,7 +143,8 @@ are a table's entries, the plan checker is the checker with the table
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
 about: the construction (`ConstructionGaps`), and the moves, one structure for each group of failures
-of the check (`EquationMoves`, `GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`).  The
+of the check that has a gap left (`GraphMoves`, `GoalMoves`, `NormalFormMoves`, `AssemblyMoves`;
+the failures on equations and sorts have none).  The
 statements from a seed take the witness evaluator's step from the seed to the lemma as a hypothesis
 too (`EvaluatorGap`), and that the seed covers the free slots of its formulas with an action
 (`SlotsCovered`), which the statement about the lemma does not need; and every statement takes
@@ -282,13 +283,12 @@ consumption of it under a pattern the search does not restate (`hasMove_of_fresh
 with no move records none (`not_unrestatedFresh_of_eager`): the nodes that take a fresh name
 cover their rules' parameters (`Reached.takersCover`).  That an equation the leaf does not satisfy
 has a move, the decomposition of
-the smallest that fails, or is closed, unless one is of a shape the search does not answer
-(`not_equation_of_noMove`, `EquationMoves.lean`): a metavariable's equation that the definitions
-do not read has the metavariable inside its other side, which the occurs check closes
-(`occursPair_of_unread`), and, where the search substitutes definitions, as the scope asks, every
-equation that fails at a leaf without a move is between sides they leave alone
-(`resolved_of_eager`), which the closers close but for two applications of one head with two
-arities that the carrier's clash test does not tell apart.  That
+the smallest that fails, or is closed (`not_equation_of_noMove`, `EquationMoves.lean`): a
+metavariable's equation that the definitions do not read has the metavariable inside its other
+side, which the occurs check closes (`occursPair_of_unread`), and, where the search substitutes
+definitions, as the scope asks, every equation that fails at a leaf without a move is between
+sides they leave alone (`resolved_of_eager`), which the closers close: two applications of one
+head have one arity, the leaf being well formed (`Reached.wellFormed`).  That
 an action observed at a step
 that no instance of its class logs has a move, its origin, which the search's last tier proposes
 for every such goal of the reader at a slot with a node, unless it is a `KU` or a `K` at a slot
@@ -5124,37 +5124,6 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig}
         (by rw [hopen]; simp)
   exact ⟨side p (.inl rfl), side q (.inr rfl)⟩
 
-/-- **The gaps on equations and sorts** (`SolvedForm.EquationFailure`), for the search from
-`ctx₀` with the seeded lemmas `lemmas`: for each way an open leaf fails the condition, that a
-move answers it, that a closer of the search closes it, or that no such leaf fails so. -/
-structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
-    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
-  /-- TODO (completeness gap): **an equation the search does not answer has a move**
-  (`EquationUnanswered`): as the leaf records it, an equation of two applications of one head
-  with two arities that the carrier's clash test does not tell apart (`GTheory.clashTerm`).
-  Every other equation whose sides differ after the definitions has a move or is closed
-  (`not_equation_of_noMove`).  The search proposes its decomposition (`decomposeTermEq`, from
-  `resolvedEquationMoves`), whose case adds the equations of the arguments of two applications of
-  one argument-wise head, or the equation of a side that is a metavariable after the definitions
-  with the other side as resolved; where the leaf has those already, one argument equation fails
-  and is smaller.  A metavariable's equation that the leaf has already is one the definitions do
-  not read, so the other side mentions the metavariable, below constructors only, and the occurs
-  check closes the leaf (`occursPair_of_unread`).  The search substitutes definitions, so at a
-  leaf without a move every equation that fails is between sides the definitions leave alone
-  (`resolved_of_eager`): heads that clash close the leaf (`sortedClash`), and so do two different
-  names, under every carrier (`atomDistinctClash`, which compares two sides without metavariables
-  by their values: `leafCloses_of_names`).  No model is known where it fails, and none of the
-  frontend can: the clash test of its carriers tells two arities of one constructor apart
-  (`GTermPattern.clashGated`), as the free theory's does (`GTermPattern.clash`), and the frontend
-  checks every arity.  Left is a carrier whose clash test misses it, with a seed or the data of a
-  plan written in Lean that applies a symbol at a wrong arity.  Discharged by the invariant that
-  every pattern of a reached context is well formed (`GTermPattern.wellFormed`: every application
-  at its symbol's arity), from seeds, sources, table entries and plan data that are, which the
-  arity work plans. -/
-  equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
-    leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
-    EquationUnanswered registry l.ctx → HasMove registry refs D l
-
 /-- **The gaps on the constraint graph** (`SolvedForm.GraphFailure`), for the search from `ctx₀`
 with the seeded lemmas `lemmas`. -/
 structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
@@ -5413,9 +5382,10 @@ closed (`leafCloses_of_sort`); and a fresh name nodes of two classes take has a 
 search restates every consumption of it (`hasMove_of_freshTwice`), which it does where it
 substitutes definitions, as the scope asks (`not_unrestatedFresh_of_eager`, with the invariant's
 `Reached.takersCover`); and an equation the leaf does
-not satisfy has one, or is closed, where the search answers every equation
-(`not_equation_of_noMove`), every equation that fails being between sides the definitions leave
-alone where the search substitutes them, as the scope asks (`resolved_of_eager`); and an
+not satisfy has one, or is closed (`not_equation_of_noMove`), every equation that fails being
+between sides the definitions leave alone where the search substitutes them, as the scope asks
+(`resolved_of_eager`), and two applications of one head having one arity in a well-formed leaf
+(`Reached.wellFormed`); and an
 action observed at a step that no instance logs has its origin, which the search's last tier
 proposes at a slot with a node, where the search answers it (`hasMove_of_foreignAction`); and two
 rules at one class of slots have `nodeEq`
@@ -5470,7 +5440,6 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : Scope registry refs D ctx₀ heads fresh order)
-    (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
     (asm : AssemblyMoves registry refs D lemmas ctx₀) (covers : SlotsCovered ctx₀)
@@ -5493,18 +5462,16 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | equations f =>
       cases f with
       | equation a b =>
-          by_cases hu : EquationUnanswered registry l.ctx
-          · exact eqs.equation l a b ho hf hu
-          · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-            obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-            -- the search substitutes definitions: an equation that fails is between sides they
-            -- leave alone
-            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) S.model.argwise
-              ho.invariant.noDestructor
-              (fun _ _ hp hne' => resolved_of_eager S.criteria.eagerSubstitution
-                S.model.theory.1 S.model.argwise ho.invariant.noDestructor
-                (leafCloses_eq_false hopen) hm hp hne')
-              hu _ a b hab hne le_rfl
+          obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+          obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
+          -- the search substitutes definitions: an equation that fails is between sides they
+          -- leave alone, and the leaf is well formed
+          exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) S.model.argwise
+            ho.invariant.noDestructor ho.invariant.wellFormed
+            (fun _ _ hp hne' => resolved_of_eager S.criteria.eagerSubstitution
+              S.model.theory.1 S.model.argwise ho.invariant.noDestructor
+              (leafCloses_eq_false hopen) hm hp hne')
+            _ a b hab hne le_rfl
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c =>
@@ -5732,7 +5699,6 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (S : Scope registry refs D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
-    (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
     (asm : AssemblyMoves registry refs D lemmas ctx₀) (fuel : Nat) :
@@ -5756,7 +5722,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
             cases f with
             | some f =>
                 exact absurd hnone
-                  (hreach.move_of_unsolved S eqs graph goal nf asm covers hopen hf)
+                  (hreach.move_of_unsolved S graph goal nf asm covers hopen hf)
             | none =>
                 exact hreach.attack_of_solved S cons hlem eval hopen hf
       · exact .inl hfuel
@@ -5837,7 +5803,6 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
     (S : Scope registry refs D ctx₀ heads fresh order)
     (cons : ConstructionGaps registry refs D lemmas ctx₀) (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry refs D lemmas ctx₀ φ) (covers : SlotsCovered ctx₀)
-    (eqs : EquationMoves registry refs D lemmas ctx₀)
     (graph : GraphMoves registry refs D lemmas ctx₀) (goal : GoalMoves registry refs D lemmas ctx₀)
     (nf : NormalFormMoves registry refs D lemmas ctx₀)
     (asm : AssemblyMoves registry refs D lemmas ctx₀) (fuel : Nat)
@@ -5865,7 +5830,7 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       exact .inr (.inl ⟨w, d, text, hw, ha, rfl⟩)
   | failure msg =>
       refine .inr (.inr ?_)
-      rcases synthPlanE_never_stuck S cons hlem eval covers eqs graph goal nf asm fuel with
+      rcases synthPlanE_never_stuck S cons hlem eval covers graph goal nf asm fuel with
         ⟨p, hp⟩ | ⟨ls, hls, hne, hall⟩
       · -- a plan the search finds is converted and encoded: the answer is a plan
         obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hp
@@ -6042,7 +6007,6 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     {order : Option (DeconstructionFirst.Requirements registry)}
     (S : LemmaScope registry refs D φ lemmas heads fresh order) (hL : ∀ L ∈ lemmas, L.Holds)
     (cons : ConstructionGaps registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
-    (eqs : EquationMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (graph : GraphMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (goal : GoalMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
     (nf : NormalFormMoves registry refs D (certifyLemmas φ lemmas) (Seed.certifySeed φ lemmas))
@@ -6063,7 +6027,7 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck S.scope cons (LemmasHold.of_reused hL _)
     (EvaluatorGap.of_certifySeed S.closed S.negationDecided)
-    (SlotsCovered.of_certifySeed S.closed S.guarded) eqs graph goal nf asm fuel lemmas
+    (SlotsCovered.of_certifySeed S.closed S.guarded) graph goal nf asm fuel lemmas
     raise builtinCriteria noun probablyFalse
 
 end Tamalean.Core.Refutation.Search

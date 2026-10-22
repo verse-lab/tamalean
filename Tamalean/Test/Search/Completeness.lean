@@ -1446,17 +1446,19 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-! ## An equation of two names, or of one head at two arities
 
-What is left of `EquationMoves.equation` is an equation that, as the leaf records it, is of two
-applications of one head with two arities, and that the carrier's clash test does not tell apart.
-Two different names are closed under every carrier: `atomDistinctClash` compares two sides without
-metavariables by their values, and every carrier fixes names (`leafCloses_of_names`).  The frontend
-reads no fresh constant and checks every arity, so only a lemma written in Lean has such an
-equation.  Below, the definitions make the second equation of the variable `~5 = ~3`, which that
-closer closes at once: over `FstLemma`'s carrier, with the search's substitution of definitions or
-without it, and over the same carrier with a clash test that tells nothing apart.  Two arities are
-closed by the clash test of `FstLemma`'s carrier, as by that of every carrier of the frontend
-(`GTermPattern.clashGated`): the search substitutes the first definition of the variable, which
-equates the two pairs as the leaf records them (`clashEquation`). -/
+An equation that, as the leaf records it, is of two different names, or of two applications of one
+head with two arities, is one the search does not decompose.  Two different names are closed under
+every carrier: `atomDistinctClash` compares two sides without metavariables by their values, and
+every carrier fixes names (`leafCloses_of_names`).  Two arities never occur in the scope: the seed
+is well formed (`Ctx.wellFormedB`), and so is every context the checker reaches
+(`Reached.wellFormed`), so two applications of one head have one arity.  The frontend reads no
+fresh constant and checks every arity, so only a lemma written in Lean has such an equation.
+Below, the definitions make the second equation of the variable `~5 = ~3`, which that closer closes
+at once: over `FstLemma`'s carrier, with the search's substitution of definitions or without it,
+and over the same carrier with a clash test that tells nothing apart.  A lemma that applies `pair`
+to one argument is outside the scope; `certify` proves it all the same, the clash test of
+`FstLemma`'s carrier telling the two pairs apart, as that of every carrier of the frontend does
+(`GTermPattern.clashGated`). -/
 
 /-- `All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`, with two fresh names written in Lean. -/
 private def twoFreshNames : TraceFormula FstLemma.protocolSig :=
@@ -1763,10 +1765,6 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 /-- info: (1, 0) -/
 #guard_msgs in
 #eval markedFields ``EvaluatorGap
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval markedFields ``EquationMoves
 
 /-- info: (1, 1) -/
 #guard_msgs in
