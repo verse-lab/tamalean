@@ -277,8 +277,10 @@ consumption of it under a pattern the search does not restate (`hasMove_of_fresh
 with no move records none (`not_unrestatedFresh_of_eager`): the nodes that take a fresh name
 cover their rules' parameters (`Reached.takersCover`).  That an equation the leaf does not satisfy
 has a move, the decomposition of
-the smallest that fails, unless one is of a shape the search does not answer
-(`not_equation_of_noMove`, `EquationMoves.lean`).  That an action observed at a step
+the smallest that fails, or is closed, unless one is of a shape the search does not answer
+(`not_equation_of_noMove`, `EquationMoves.lean`): a metavariable's equation that the definitions
+do not read has the metavariable inside its other side, which the occurs check closes
+(`occursPair_of_unread`).  That an action observed at a step
 that no instance of its class logs has a move, its origin, which the search's last tier proposes
 for every such goal of the reader at a slot with a node, unless it is a `KU` or a `K` at a slot
 without a rule (`hasMove_of_foreignAction`).  That two rules at one class of slots have a move: at one slot the
@@ -4858,18 +4860,19 @@ structure EquationMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefin
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) : Prop where
   /-- TODO (completeness gap): **an equation the search does not answer has a move**
   (`EquationUnanswered`).  Every other equation whose sides differ after the definitions has one
-  (`not_equation_of_noMove`): the search proposes its decomposition (`decomposeTermEq`, from
-  `resolvedEquationMoves`), whose case adds the equations of the arguments of two applications
-  of one argument-wise head, or the equation of a side that is a metavariable after the
-  definitions with the other side as resolved; where the leaf has those already, one argument
-  equation fails and is smaller, and two heads that clash close the leaf (`sortedClash`), as does
-  a metavariable below argument-wise heads in the other side (`occursClash`).  Left: an equation
-  the checker does not decompose whose heads do not clash as `sortedClash` reads them (in the
-  scope, where the carrier is argument-wise at every constructor and fixes names, two
-  applications of one head and two arities, or two names, which `atomDistinctClash` closes where
-  neither is a fresh name), and a metavariable's whose resolved equation the leaf has already, which
-  its definitions do not read.  No model is known in the scope where it fails (a lemma that
-  applies a destructor, outside it, does).  Discharged by a move or a closer for each. -/
+  or is closed (`not_equation_of_noMove`): the search proposes its decomposition
+  (`decomposeTermEq`, from `resolvedEquationMoves`), whose case adds the equations of the
+  arguments of two applications of one argument-wise head, or the equation of a side that is a
+  metavariable after the definitions with the other side as resolved; where the leaf has those
+  already, one argument equation fails and is smaller, and two heads that clash close the leaf
+  (`sortedClash`).  A metavariable's equation that the leaf has already is one the definitions do
+  not read, so the other side mentions the metavariable, below constructors only, and the occurs
+  check closes the leaf (`occursPair_of_unread`).  Left: an equation the checker does not
+  decompose whose heads do not clash as `sortedClash` reads them (in the scope, where the carrier
+  is argument-wise at every constructor and fixes names, two applications of one head and two
+  arities, or two names, which `atomDistinctClash` closes where neither is a fresh name).  No
+  model is known in the scope where it fails (a lemma that applies a destructor, outside it,
+  does).  Discharged by a move or a closer for each. -/
   equation : ∀ l a b, OpenReachable registry refs D ctx₀ l →
     leafFailure registry refs D lemmas l = .ok (some (.equations (.equation a b))) →
     EquationUnanswered registry l.ctx l.next → HasMove registry refs D l
@@ -5212,8 +5215,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           · exact eqs.equation l a b ho hf hu
           · obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
             obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) hu _ a b hab hne
-              le_rfl
+            exact fun hm => not_equation_of_noMove hm (leafCloses_eq_false hopen) S.model.argwise
+              ho.invariant.noDestructor hu _ a b hab hne le_rfl
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c =>
