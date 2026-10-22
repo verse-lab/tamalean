@@ -121,12 +121,12 @@ section
 open Tamalean.Test.Frontend.Builtins
 
 /-- A model over multiset union has the criteria of unions (`Builtin.unionCriteria`: union
-elements on top of pairing and the merges), and its registry's evidence records the fact: the
-fact is about the registry and not about the criteria, and the union deconstruction (`d_mun`) has
-the shape of a deconstruction rule. -/
+elements on top of pairing and the merges, and fresh names on top), and its registry's evidence
+records the fact: the fact is about the registry and not about the criteria, and the union
+deconstruction (`d_mun`) has the shape of a deconstruction rule. -/
 example : HasRedundancyCriteria.criteria (registry := FbMset.registry) =
     Builtin.unionCriteria FbMset.registry [FbMset.registryPairingHead] FbMset.Fun.mun
-      FbMset.registryUnionElements := rfl
+      FbMset.registryUnionElements (some FbMset.registryFreshNames) := rfl
 example : RegistryEvidence.kdFromOutputs (registry := FbMset.registry) = true := rfl
 
 end

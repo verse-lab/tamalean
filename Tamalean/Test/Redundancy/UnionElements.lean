@@ -6,7 +6,9 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 # Union elements end to end
 
 A model under `builtins: multiset` declares, on top of pairing and the merges, the redundancy
-criterion of its builtin: **union elements** (`Builtin.unionCriteria`, `RedundancyUnion.lean`).
+criterion of its builtin: **union elements** (`Builtin.unionCriteria`, `RedundancyUnion.lean`),
+and on top of it fresh names, Tamarin's forbidden `KD`, which Tamarin applies under every
+builtin (`unionFreshStep`).
 It is Tamarin's reading of the attacker's knowledge of a union.  Tamarin's solver never solves
 the `KU` action of a union by a rule instance; `insertAction` adds the `KU` action of every
 argument of the flattened union at an earlier node, and nothing else is asked of a union
@@ -26,7 +28,8 @@ The model is `spthy/union_elements.spthy`, read as written: one rule that sends
 
 What is checked here:
 
-* the model's criteria, the requirements the kernel decided for them, and the checker's evidence;
+* the model's criteria, the requirements the kernel decided for them, and the checker's evidence:
+  fresh names' check reads the union element by element, and the union deconstruction passes it;
 * the elements of a normal form;
 * the branch of eager splitting, by evaluation: the checker over non-redundant traces adds the
   `KU` of the parts of a union that denote elements (a name with its sort, a public name), and
@@ -38,7 +41,8 @@ What is checked here:
   as it appears, and again once the step that sent it gives its elements their sort; the search
   reads a union after the context's definitions, as it reads a pair;
 * `no_two_element_union`, which Tamarin verifies: its trace is a non-redundant trace here, the
-  union coerced after its three elements.  So over the non-redundant traces a known union needs
+  union coerced after its three elements, the public one built by `pub` (taking it out of the
+  union would conclude `KD('c')`, which fresh names forbid, as Tamarin does).  So over the non-redundant traces a known union needs
   no known union of two of its elements, as in Tamarin;
 * `part_before_union`, which Tamarin verifies although it falsifies its instance: false here,
   over every trace and over the non-redundant ones, as its instance is;
@@ -73,14 +77,16 @@ private abbrev N : Term → Term := registry.theory.normTerm
 private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 example : criteria = Builtin.unionCriteria registry [registryPairingHead] Fun.mun
-    registryUnionElements := rfl
+    registryUnionElements (some registryFreshNames) := rfl
 
-/-- The traces they keep: those without a coerced pair, with the merges, and in which the
-elements of a union are known before it. -/
+/-- The traces they keep: those without a coerced pair, with the merges, in which the elements of
+a union are known before it, and in which no step concludes `KD` of a term without a fresh
+name. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ ElementsFirst Fun.mun dt := Builtin.nonRedundant_iff_union
+        MergedBy GFact.isKD dt ∧ ElementsFirst Fun.mun dt ∧ freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_unionFresh
 
 /-- The requirements, decided once by the kernel when the model was read: the default attacker
 with `coerce` and the union deconstruction, and the carrier's law for the union. -/
@@ -89,14 +95,21 @@ example : UnionElements.Requirements registry [registryPairingHead] Fun.mun :=
 
 example : registry.theory.UnionCarrier Fun.mun := registryUnionElements.carrier
 
-/-- The one forbidden pattern is pairing's: Tamarin has none for a union. -/
-example : criteria.patterns.map (·.name) = ["illegalCoerce"] := rfl
+/-- Fresh names' requirements read the union element by element: the union's law, and the
+check of the rules at the gate through the union, which the union deconstruction passes. -/
+example : registryFreshNames.union = some Fun.mun := rfl
+example : FreshNames.okB registry (some Fun.mun) = true := registryFreshNames.ok
+example : FreshNames.okB registry = false := by decide +kernel
+
+/-- The forbidden patterns are pairing's and fresh names': Tamarin has none for a union. -/
+example : criteria.patterns.map (·.name) = ["illegalCoerce", "kdFresh"] := rfl
 
 /-- The checker's evidence: eager splitting of pairs and of unions, and the merges. -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 example : ReductionEvidence.unions (R := criteria) = [.mun] := by decide
 example : ReductionEvidence.kuUnique (R := criteria) = true := by decide
 example : ReductionEvidence.kdUnique (R := criteria) = true := by decide
+example : ReductionEvidence.freshNames (R := criteria) = true := by decide
 
 /-! ## The elements of a normal form -/
 
@@ -264,15 +277,16 @@ def coerced : List (Witness.StepD S) := Witness.ofNamed registry
    ("irecv", [U]),
    ("coerce", [U])]
 
-/-- **The elements first**: the attacker takes each element out of the union and coerces it,
-then coerces the union.  Tamarin's trace for `no_two_element_union`: no union of two of the
-three elements is known. -/
+/-- **The elements first**: the attacker takes each fresh element out of the union and coerces
+it, builds the public one, then coerces the union.  Tamarin's trace for `no_two_element_union`:
+no union of two of the three elements is known.  Tamarin forbids `KD('c')`, so `'c'` is built by
+`pub`. -/
 def elementsFirst : List (Witness.StepD S) := Witness.ofNamed registry
   [("fr", [a]), ("fr", [b]), ("R", [a, b]),
    ("irecv", [U]),
    ("d_mun", [a, un b c]), ("coerce", [a]),
    ("d_mun", [b, un a c]), ("coerce", [b]),
-   ("d_mun", [c, un a b]), ("coerce", [c]),
+   ("pub", [c]),
    ("coerce", [U])]
 
 /-- **A union of three public names**, built from a union of two of them. -/
@@ -378,15 +392,27 @@ private theorem pairing_of_all {dt : GDetailedTrace S}
 private def dtFirst : GDetailedTrace S := Witness.traceOfD registry Traces.elementsFirst
 
 example : dtFirst.map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "d_mun", "coerce",
-      "coerce"] := by decide +kernel
+    ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "pub", "coerce"] := by
+  decide +kernel
 
-/-- …which the criteria keep: it coerces no pair, derives every fact once, and logs the three
-elements before the union.  The union is coerced: the criterion asks for its elements, not for
-its construction, as Tamarin does. -/
+/-- …which the criteria keep: it coerces no pair, derives every fact once, logs the three
+elements before the union, and concludes `KD` of fresh names only.  The union is coerced: the
+criterion asks for its elements, not for its construction, as Tamarin does. -/
 theorem elementsFirst_nonRedundant : criteria.NonRedundant dtFirst :=
-  Builtin.nonRedundant_iff_union.mpr
-    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel⟩
+  Builtin.nonRedundant_iff_unionFresh.mpr
+    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel⟩
+
+/-- The trace that takes `'c'` out of the union is none of them: it concludes `KD('c')`. -/
+example : ¬ criteria.NonRedundant (Witness.traceOfD registry (Witness.ofNamed registry
+    [("fr", [a]), ("fr", [b]), ("R", [a, b]), ("irecv", [U]),
+     ("d_mun", [a, un b c]), ("coerce", [a]), ("d_mun", [b, un a c]), ("coerce", [b]),
+     ("d_mun", [c, un a b]), ("coerce", [c]), ("coerce", [U])])) := fun h =>
+  (by decide +kernel : ¬ freshNamesCriterion (Witness.traceOfD registry (Witness.ofNamed registry
+    [("fr", [a]), ("fr", [b]), ("R", [a, b]), ("irecv", [U]),
+     ("d_mun", [a, un b c]), ("coerce", [a]), ("d_mun", [b, un a c]), ("coerce", [b]),
+     ("d_mun", [c, un a b]), ("coerce", [c]), ("coerce", [U])])))
+    (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.2
 
 /-- **Tamarin's exists-trace lemma, as the reader states it**: the union is known, and no union
 of two of its elements is. -/
@@ -410,7 +436,7 @@ theorem no_two_element_union_nonRedundant :
 theorem coerced_redundant :
     ¬ criteria.NonRedundant (Witness.traceOfD registry Traces.coerced) := fun h =>
   (by decide +kernel : ¬ ElementsFirst Fun.mun (Witness.traceOfD registry Traces.coerced))
-    (Builtin.nonRedundant_iff_union.mp h).2.2.2
+    (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.1
 
 /-! ## What `certify` does with a trace
 
@@ -479,8 +505,9 @@ private def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
 
 /-- The trace is non-redundant: a union built from its parts has its elements before it. -/
 theorem built_nonRedundant : criteria.NonRedundant dtBuilt :=
-  Builtin.nonRedundant_iff_union.mpr
-    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel⟩
+  Builtin.nonRedundant_iff_unionFresh.mpr
+    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel⟩
 
 /-- So the instance is false over the non-redundant traces too. -/
 theorem part_before_union_instance_nonRedundant :
@@ -535,11 +562,12 @@ example : dt.map (·.lawfulRule.rule.name) = ["fr", "fr", "R", "irecv", "coerce"
   decide +kernel
 
 /-- **The elimination makes the elements known before the union is coerced**: it takes the
-union's two parts out, derives each (the first is a union itself), and then coerces the
-union… -/
+union's two parts out, derives each (the first is a union itself), and then coerces the union.
+Fresh names then replace the deconstruction and the `coerce` of `'c'`, which has no fresh name,
+by `pub`… -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "d_mun", "coerce", "coerce", "d_mun",
-      "coerce", "coerce"] := by
+    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "d_mun", "coerce", "coerce", "pub",
+      "coerce"] := by
   decide +kernel
 
 /-- …the result replays… -/
@@ -638,6 +666,119 @@ info: 'Tamalean.Test.Redundancy.UnionElements.registryUnionElements' depends on 
 #guard_msgs in
 #print axioms registryUnionElements
 
+-- Fresh names over a union: Lean's axioms only.
+run_meta do
+  for thm in [``registryFreshNames, ``registryUnionGate, ``eliminate_dt,
+      ``Tamalean.Core.unionFreshStep, ``Tamalean.Core.elementsFirst_freshEliminate,
+      ``Tamalean.Core.KUBefore.rewrite, ``Tamalean.Core.constructKU_logs,
+      ``Tamalean.Core.Builtin.unionEvidence_sound,
+      ``Tamalean.Core.GTheory.ConstructionLaws.of_union,
+      ``Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise,
+      ``Tamalean.Core.RTheory.withGround_constructionLaws_union,
+      ``Tamalean.Core.GTermPattern.argwiseSubterms_transfer,
+      ``Tamalean.Core.GTermPattern.argwiseMetas_transfer,
+      ``Tamalean.Core.GTheory.UnionGate.transfer, ``Tamalean.Core.AC.of_bag,
+      ``Tamalean.Core.reachable_constructible, ``Tamalean.Core.dropped_spec] do
+    for ax in ← Lean.collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
+
+/--
+info: 'Tamalean.Core.unionFreshStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms unionFreshStep
+
 end UnionElements
+
+/-! ## A variable from below the union
+
+Tamarin's well-formedness check descends through multiset union, which it counts as irreducible,
+so it accepts a rule that forwards a part of a received union.  Fresh names' check reads the
+union element by element (`GTheory.keptAt`): the normal form of each part of a union is the comb
+of elements of the union's normal form, so a reachable term's parts are constructible too. -/
+
+open Tamalean.Core.Frontend in
+tamarin_theory UnionForward
+builtins: multiset
+rule Forward:
+  [ In(x ++ y) ]
+  -->
+  [ Out(x) ]
+end
+
+namespace UnionForward
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+/-- At the gate alone, `x` comes from below the union only; through the union, it is kept. -/
+example : registry.argwiseGroundedB = false := by decide +kernel
+example : registry.argwiseGroundedB (some Fun.mun) = true := by decide +kernel
+
+/-- So the model has fresh names on top of union elements. -/
+example : HasRedundancyCriteria.criteria (registry := registry) =
+    Builtin.unionCriteria registry [registryPairingHead] Fun.mun registryUnionElements
+      (some registryFreshNames) := rfl
+example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
+    ["illegalCoerce", "kdFresh"] := rfl
+example : ReductionEvidence.freshNames
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = true := by decide
+
+end UnionForward
+
+/-! ## With a ground equation
+
+The model's carrier is a ground layer over the multiset theory with its destructor equations, and
+its construction laws are the ground layer's (`RTheory.withGround_constructionLaws_union`): at a
+constructor other than the union the layer gives the application or a ground right-hand side.
+Both registries have fresh names.  A rule that takes a variable from below a ground equation's
+head alone keeps union elements without fresh names on the model's registry, as over ground
+equations without a builtin (`Tamalean.Test.Redundancy.GroundCriteria`). -/
+
+open Tamalean.Core.Frontend in
+tamarin_theory UnionSigned
+builtins: multiset, signing
+rule Forward:
+  [ In(x ++ y) ]
+  -->
+  [ Out(sign(x, 'k')) ]
+end
+
+namespace UnionSigned
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
+    ["illegalCoerce", "kdFresh"] := rfl
+example : (HasRedundancyCriteria.criteria (registry := baseRegistry)).patterns.map (·.name) =
+    ["illegalCoerce", "kdFresh"] := rfl
+
+end UnionSigned
+
+open Tamalean.Core.Frontend in
+tamarin_theory UnionVerify
+builtins: multiset, signing
+rule Leak:
+  [ In(verify(s, m, p)) ]
+  -->
+  [ Out(m) ]
+end
+
+namespace UnionVerify
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker
+
+/-- `m` comes from below `verify` alone, which the ground equation rewrites: no fresh names for
+the model's registry… -/
+example : registry.argwiseGroundedB (some Fun.mun) = false := by decide +kernel
+example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
+    ["illegalCoerce"] := rfl
+
+/-- …and fresh names for the model without its ground equation, where `verify` is a plain
+constructor. -/
+example : (HasRedundancyCriteria.criteria (registry := baseRegistry)).patterns.map (·.name) =
+    ["illegalCoerce", "kdFresh"] := rfl
+
+end UnionVerify
 
 end Tamalean.Test.Redundancy
