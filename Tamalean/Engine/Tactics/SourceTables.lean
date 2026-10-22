@@ -73,6 +73,14 @@ register_option tamalean.sourceTableDepth : Nat := {
     producer are solved through, when a source table is computed (default 4)"
 }
 
+/-- **The shallow unfolding** when a table is computed (`Search.unfoldMove?` with `shallow`): the
+goal, its `KD` premise and the chain, and nothing else. -/
+register_option tamalean.sourceTableShallow : Bool := {
+  defValue := false
+  descr := "compute a source table by the shallow unfolding: the goal, its KD premise and the \
+    chain, and no premise of a protocol step"
+}
+
 namespace Tamalean.Core.Refutation.Interactive
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -292,7 +300,8 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let table ← match ← evalTable (← mkAppM ``Search.unfoldTableData
         #[registry, ← withTheoryLeaves registry A.D,
           mkNatLit (tamalean.sourceTableFuel.get (← getOptions)),
-          mkNatLit (tamalean.sourceTableDepth.get (← getOptions))]) with
+          mkNatLit (tamalean.sourceTableDepth.get (← getOptions)),
+          toExpr (tamalean.sourceTableShallow.get (← getOptions))]) with
       | .ok t => pure t
       | .error e => throwError "source_table: {e}"
     let sc ← mkSymCtx "source_table" sig registry
