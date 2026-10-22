@@ -521,6 +521,51 @@ trace), which takes the table's certificate (`TableCoversOn`, given by
 `SourceEntry.tableCoversOn` from its entries' `CheckedOn`); the step tactics
 check with the criteria's own data and read no table.
 
+**Graph sources: the format and the checker, read by no model yet.** A source in
+the form of a part of a constraint graph (`GraphSource`,
+`Sources/GraphSources.lean`) is a goal and its cases at a use. The goal is a
+`KU` action, or any action, at a slot where the using context has no node, or,
+as Tamarin's `PremiseG`, a node whose premise at a given position the source
+solves. A case is a fragment of a context, as an entry's leaf is: nodes at local
+slots with their premises exploited, edges and chains among them, `KU` actions
+with orderings, equations and sort conditions. A source's certificate is in the
+extending form every reduction's case has (`GraphSource.ExtendsOn`). A table
+entry is a graph source (`SourceEntry.toGraphSource`, with its goal as an action
+goal or as a premise goal), certified by its own certificate
+(`SourceEntry.graphExtendsOn`), and the table's certificate is proved from its
+entries' as graph sources (`TableCoversOn.of_graphExtendsOn`). The check at a
+use is an entry's: the goal occurs (a node of the goal among the using context's
+nodes, every other constraint in its expansion, `Constraint.foundInCtx`), the
+use is below the supply, and the renaming is safe for every case; a source's own
+test, its guard, only makes it decline. The plan checker's `solveAction`, at a
+slot without a node, and its `solvePremise` take the cases of the first graph
+source of the criteria's data that applies (`CriteriaData.graphSources`,
+`checkReductionFromG`), before the table and the rules, as Tamarin's
+`solveWithSource` does; a plan that reads graph sources is proved by
+`checkLeafPlan_sound_graph` (`…_all_graph` over every trace), which takes each
+source's certificate (`Test/Sources/GraphSources.lean`).
+Not there yet:
+
+- no model registers a graph source, and no tactic passes one: the list is empty
+  in every model's data, so no plan changes;
+- the search judges its moves with `checkReductionFromR`, which reads no graph
+  source, and builds the plan the kernel checks with it (`Search.leafPlanOf`):
+  were a graph source registered, the plan checker would take cases the search
+  did not see, and reject the plan. The step tactics read none either;
+- the completeness statements are about data without graph sources: a plan's
+  leaves are contexts the checker reaches where its data has none
+  (`checkLeafPlanFrom_reached`), and the scope's table entries are checked with
+  such data (`TableScope.checked`);
+- no precomputed goal for a protocol premise (Tamarin's `protoGoals`): the format
+  admits a premise goal, and a checked plan on it is an entry, but no table has
+  one, and the premises of protocol facts are solved by the rules;
+- a use of a premise goal matches the instance of the goal's node against that of
+  the node at the premise's slot, so a source is for one rule's premise; Tamarin
+  matches the premise's fact, for every rule with such a premise, and rewrites the
+  premise's position on the case's edges;
+- a case keeps its equations as constraints, where Tamarin applies the case's
+  substitution (as for table entries, §2).
+
 ## 2. Default source analysis
 
 `rawSources F` is a proved conservative over-approximation: it retains every
@@ -576,7 +621,8 @@ there yet:
   such a registry;
 - only `KU` goals have entries, of a constructor application or of a fresh
   name: none for a protocol fact (a premise with one producer is solved inside
-  an entry, through a bounded number of edges) and none for a destructor;
+  an entry, through a bounded number of edges; an entry of a premise goal is a
+  graph source, which the format admits, §1.4) and none for a destructor;
 - **goals in normal form**: an entry of a symbol with a table of variants
   (Diffie–Hellman's `exp`) has the goal `KU(exp(?0, ?1))` with
   `irreducible (exp(?0, ?1))` (`Search.tableGoals`), as Tamarin's goal is a

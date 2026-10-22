@@ -220,9 +220,10 @@ fact or of the one at a named slot),
 `freshUnique` (fresh-value uniqueness: the steps that take one name are one, and so are
 the steps of `fr` that generate it), `chainUnique`/`consumerCollide`
 (linear-lineage collision), `solvePremise`/`edgeUnique` (a premise solved by an
-edge from the step that supplies it; two edges into one premise, or out of one
+edge from the step that supplies it, or, in the plan checker, by the case of a graph source
+where one applies; two edges into one premise, or out of one
 linear conclusion, made one), `solveAction` (an action solved at its slot: by the
-rules that can log it, or by a source table's entry where one applies, or, at a node, by the node's actions; Tamarin's `solveAction`),
+rules that can log it, or by a graph source or a source table's entry where one applies, or, at a node, by the node's actions; Tamarin's `solveAction`),
 `splitEq`/`splitAtoms` (case splits on equality
 modulo the theory), `nodeEq` (two rule instances
 that are one step: two nodes, parameter by parameter), `splitNotBefore` (the case split of a negated ordering),

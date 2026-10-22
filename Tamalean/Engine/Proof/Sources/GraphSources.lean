@@ -1,0 +1,229 @@
+import Tamalean.Engine.Proof.Sources.SourceCases
+import Tamalean.Engine.Proof.Checker.NodeEq
+
+/-!
+# Graph sources: a goal and its cases, each a part of a constraint graph
+
+Tamarin solves a goal by a precomputed source where one applies (`solveWithSource`,
+`Theory/Constraint/Solver/Sources.hs`): the source's goal is matched against the goal, and each
+case of the source, a constraint system, is added at the match.  Its goals are of two kinds: an
+action `KU(m)` at a node, and a premise of a node (`PremiseG`).
+
+A **graph source** (`GraphSource`) is that: a goal and its cases.  The goal is a context whose
+first constraint says where the source applies:
+
+* an **action goal** (`GraphSource.premise` is `none`): an action, `KU(q)` for a source of the
+  attacker's knowledge, logged at the goal's slot, where the using context has no node;
+* a **premise goal** (`some l`): a node at the goal's slot, whose premise at position `l` the
+  source solves, Tamarin's `PremiseG`.
+
+The goal's other constraints are what the source asks of a use, as an entry of a source table's
+goal does: sort conditions and normal-form conditions on its metavariables.  A **case** is a
+fragment of a context over the goal's metavariables and slots and over local ones from the goal's
+ceilings up: nodes at local slots, their premises exploited, with their side conditions and
+actions; edges and chains among them; `KU` actions with orderings; equations and sort conditions.
+That is what the leaf of a table entry has (`SourceEntry.cases`).  The cases a source gives may
+depend on the use and on the using context (`GraphSource.cases`); `none` says that the source
+declines there, as the guard of an entry does.
+
+**A use** of the goal (`EntryUse`) gives each metavariable of the goal a pattern of the using
+context and each slot of the goal a slot of it: at an action goal, the match of the goal's action
+against the action (`GraphSource.useAtAction?`); at a premise goal, the match of the goal's node's
+instance against that of the node at the premise's slot (`GraphSource.useAtPremise?`).  A case is
+renamed at the use as an entry's case is (`GraphSource.caseAt`, with `useSubst` and `useSlots`):
+a name of the goal becomes the use's, a local one moves above the using context's supply, and the
+constraints that are the goal's own are left out, the using context having them.
+
+**The check at a use** is that of an entry (`GraphSource.appliesAt`, as `SourceEntry.appliesAt`):
+the goal occurs at the use (`GraphSource.goalAt`), the use is below the supply, and the renaming
+is safe for every case.  A node of the goal is found among the using context's nodes, every other
+constraint in the context's expansion (`Constraint.foundInCtx`), which has no node.  The source's
+own test, its guard, is in its cases: it only makes the source decline.
+
+**The checker reads a list of graph sources** (`CriteriaData.graphSources`): `solveAction` at a
+slot without a node takes the cases of the first source with an action goal that applies there
+(`graphActionCases?`), and `solvePremise` the cases of the first source with a premise goal that
+applies at the premise (`graphPremiseCases?`); `none` leaves the goal to the table and the rules
+(`checkReductionFromG`, `RedundancyChecker.lean`).
+
+**A table entry is a graph source** (`SourceEntry.toGraphSource`): its goal, as an action goal or
+as the premise goal of the node it starts with, and its open leaves as its cases where its guard
+holds.  Its certificate as a graph source follows from its own (`SourceEntry.graphExtendsOn`).
+
+The certificate of a graph source (`GraphSource.ExtendsOn`) and the covering of its goal by the
+cases the checker reads are in `GraphSourcesSound.lean`; a table entry's certificate as a graph
+source is in `SourceCasesSound.lean`.
+-/
+
+namespace Tamalean.Core.Refutation.Checker
+
+open Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+/-- **A graph source**: a goal, where the source applies, and its cases at a use. -/
+structure GraphSource (Sig : GProtocolSignature) where
+  /-- The goal: an action logged at a slot, or a node at a slot, first; then the conditions a use
+  must meet. -/
+  goal : Ctx Sig
+  /-- The position of the premise the source solves, for a premise goal, whose first constraint
+  is the node; `none` for an action goal, whose first constraint is the action. -/
+  premise : Option Nat := none
+  /-- The cases at a use in a using context, each a fragment of a context over the goal's names
+  and local names from the goal's ceilings up; `none` where the source declines. -/
+  cases : EntryUse Sig → Ctx Sig → Option (List (Ctx Sig))
+
+/-- **A constraint of a goal is found in the using context**: a node among the context's nodes,
+any other in the context's expansion, as `Constraint.foundIn` finds it there.  The expansion has
+no node: it reads a node as its loose record. -/
+def Constraint.foundInCtx (frFresh : Bool) (ctx : Ctx Sig) (c : Constraint Sig) : Bool :=
+  if c.isNode then ctx.contains c else c.foundIn frFresh ctx.expand
+
+namespace GraphSource
+
+/-- The action of an action goal, with its slot: the goal's first constraint. -/
+def goalAction? (g : GraphSource Sig) : Option (GActionPattern Sig × TimeMetaId) :=
+  match g.premise, g.goal with
+  | none, .formula (.atom true (.action A s)) :: _ => some (A, s)
+  | _, _ => none
+
+/-- The node of a premise goal, with its slot and the position of the premise: the goal's first
+constraint. -/
+def goalPremise? (g : GraphSource Sig) : Option (TimeMetaId × Node Sig × Nat) :=
+  match g.premise, g.goal with
+  | some l, .node s n :: _ => some (s, n, l)
+  | _, _ => none
+
+/-- **The use of an action source at the action `A` logged at `s`**: the match of the goal's
+action against `A` (`matchActionPat`) for the metavariables, and `s` for the goal's slot; `none`
+where the goal's action does not match `A`, and for a premise source. -/
+def useAtAction? (g : GraphSource Sig) (A : GActionPattern Sig) (s : TimeMetaId) :
+    Option (EntryUse Sig) :=
+  match g.goalAction? with
+  | some (A₀, s₀) => (matchActionPat A₀ A []).map fun σ => ⟨σ, [(s₀, s)]⟩
+  | none => none
+
+/-- **The use of a premise source at premise `l` of the node `n` at `t`**: the match of the
+instance of the goal's node against `n`'s, parameter by parameter (`matchTermPatList`), for the
+metavariables, and `t` for the goal's slot; `none` at another position, where the instances do
+not match, and for an action source.  Whether `n` is the goal's node renamed is the check at the
+use (`goalAt`). -/
+def useAtPremise? (g : GraphSource Sig) (n : Node Sig) (t : TimeMetaId) (l : Nat) :
+    Option (EntryUse Sig) :=
+  match g.goalPremise? with
+  | some (s₀, n₀, l₀) =>
+      if l₀ = l then (matchTermPatList n₀.inst n.inst []).map fun σ => ⟨σ, [(s₀, t)]⟩ else none
+  | none => none
+
+/-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable or
+slot of the goal (below the goal's ceilings) becomes the use's, a local one moves from the goal's
+ceilings up to the supply (`useSubst`, `useSlots`), as for an entry (`SourceEntry.renameAt`). -/
+def renameAt (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) :
+    Constraint Sig → Constraint Sig :=
+  Constraint.rename (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+    (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot)
+
+/-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
+goal's, in front of the context, with the supply raised above them (`Supply.case`), as for an
+entry (`SourceEntry.caseAt`). -/
+def caseAt (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig)
+    (leaf : Ctx Sig) : Supply × Ctx Sig :=
+  let goal := g.goal.map (g.renameAt next u)
+  next.case ((leaf.map (g.renameAt next u)).filter fun c => !goal.contains c) ctx
+
+/-- **The metavariables of the goal under its normal-form conditions**, as for an entry
+(`SourceEntry.normalMetas`): the use's pattern for each of them has a normal-form instance where
+the goal occurs. -/
+def normalMetas (g : GraphSource Sig) : List TermMetaId :=
+  (irreducibles g.goal).flatMap (·.metas)
+
+/-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
+and slots replaced by the use's, is found in the using context (`Constraint.foundInCtx`: a node
+among its nodes, any other in its expansion), and that replacement means what it says
+(`Constraint.renameSafe`). -/
+def goalAt (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (g : GraphSource Sig)
+    (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+  g.goal.all fun c =>
+    c.renameSafe registry.theory u.termOf u.slotOf g.normalMetas &&
+      (c.rename u.termOf u.slotOf).foundInCtx E.frFromFresh ctx
+
+/-- **The use is below the supply**, as for an entry (`SourceEntry.useBelow`): so the local names
+of a case, moved above the supply, meet none of the use's. -/
+def useBelow (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
+  ((List.range (ctxTermCeil g.goal)).all fun m =>
+      (u.termOf ⟨m⟩).metas.all fun y => decide (y.val < next.term))
+    && (List.range (ctxSlotCeil g.goal)).all fun x => decide ((u.slotOf ⟨x⟩).val < next.slot)
+
+/-- **The renaming at the use is safe for every case `cs`** (`Constraint.renameSafe`), as for an
+entry (`SourceEntry.casesSafe`). -/
+def casesSafe (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig)
+    (cs : List (Ctx Sig)) : Bool :=
+  cs.all fun leaf => leaf.all fun c =>
+    c.renameSafe T (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) g.normalMetas
+
+/-- **The check at a use** of the source in the context `ctx`, whose supply is `next`, for the
+cases `cs` it gives there: the goal occurs, the use is below the supply, and the renaming is safe
+for every case.  An entry's check (`SourceEntry.appliesAt`), but for its guard, which is in the
+source's cases. -/
+def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
+    (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) (cs : List (Ctx Sig)) : Bool :=
+  g.goalAt registry ctx u && g.useBelow next u && g.casesSafe registry.theory next u cs
+
+/-- **The cases of the source at a use**: each case the source gives at the use (`cases`), at the
+use (`caseAt`), in the source's order, where the check at the use holds (`appliesAt`); `none`
+where the source declines or the check fails. -/
+def casesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
+    (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
+  match g.cases u ctx with
+  | some cs =>
+      if g.appliesAt registry next ctx u cs then some (cs.map (g.caseAt next ctx u)) else none
+  | none => none
+
+end GraphSource
+
+/-! ## A list of graph sources at a goal -/
+
+/-- **The cases of a list of graph sources at the action `A` logged at `s`**, in the context `ctx`
+whose supply is `next`: at a slot where the context records no node, those of the first source
+with a use there that applies (`GraphSource.useAtAction?`, `GraphSource.casesAt?`); `none` at a
+slot with a node, where no source applies, and for the empty list, which reads nothing of the
+context. -/
+def graphActionCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
+  match sources with
+  | [] => none
+  | _ :: _ =>
+      if (nodesAt ctx s).isEmpty then
+        sources.findSome? fun g => (g.useAtAction? A s).bind (g.casesAt? registry next ctx)
+      else none
+
+/-- **The cases of a list of graph sources at premise `l` of the node at `t`**, the first node the
+context records there (as `solvePremise` reads it), in the context `ctx` whose supply is `next`:
+those of the first source with a use there that applies (`GraphSource.useAtPremise?`,
+`GraphSource.casesAt?`); `none` where the context has no node at `t`, where no source applies, and
+for the empty list. -/
+def graphPremiseCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
+    Option (List (Supply × Ctx Sig)) :=
+  match sources with
+  | [] => none
+  | _ :: _ =>
+      match (nodesAt ctx t).head? with
+      | some n =>
+          sources.findSome? fun g => (g.useAtPremise? n t l).bind (g.casesAt? registry next ctx)
+      | none => none
+
+/-! ## A table entry as a graph source -/
+
+/-- **A table entry as a graph source**: its goal, as an action goal (`premise := none`, the
+default) or as the premise goal of the node its goal starts with (`premise := some l`), and as
+its cases its open leaves (`SourceEntry.cases`), whatever the use, where its guard holds. -/
+def SourceEntry.toGraphSource (e : SourceEntry Sig) (premise : Option Nat := none) :
+    GraphSource Sig where
+  goal := e.goal
+  premise := premise
+  cases := fun u ctx => if e.guard u.termOf ctx then some e.cases else none
+
+end Tamalean.Core.Refutation.Checker

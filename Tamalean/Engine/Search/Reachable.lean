@@ -20,9 +20,10 @@ that every other leaf it leaves open has a move, are over these leaves
 
 `Reached` is wider: the contexts that reductions the checker accepts reach from a seed, in any
 order, with any supply and any case (`checkReductionFromR`).  The search's moves are such
-reductions, and so are a plan's, written by hand or not, and a step tactic's.  The invariant the
-solved check rests on is stated over these contexts, so that it covers every leaf the check is
-asked of.
+reductions, and so are a plan's, written by hand or not, where its data has no graph source (the
+plan checker's `solveAction` and `solvePremise` read those first, `checkReductionFromG`), and a
+step tactic's.  The invariant the solved check rests on is stated over these contexts, so that
+it covers every leaf the check is asked of.
 
 The second half of the module has the checks of the scope the statements are for, most of
 which a report reads (`Search.scopeNotes`): a seed and a leaf record every step as a node
@@ -88,11 +89,11 @@ trace): the seed, and every case of a reduction the checker accepts at a context
 have no public name with a prime (`Reduction.dataUnprimed`), from a supply that bounds the
 context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
 new).  What the search reaches (`SearchReachable.reached`: its moves have such data where the
-context has no name with a prime), the leaves of a plan whose data are such
-(`checkLeafPlanFrom_reached`) and a step tactic's cases (`checkReductionR`) are such contexts: the
-search and the plan checker carry a bounding supply down from the root's ceilings.  A plan whose
-data apply a destructor or have a name with a prime is checked, and sound, all the same: the
-completeness statements are not about its leaves. -/
+context has no name with a prime), the leaves of a plan whose data are such, checked with data
+that has no graph source (`checkLeafPlanFrom_reached`), and a step tactic's cases
+(`checkReductionR`) are such contexts: the search and the plan checker carry a bounding supply
+down from the root's ceilings.  A plan whose data apply a destructor or have a name with a prime
+is checked, and sound, all the same: the completeness statements are not about its leaves. -/
 inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
