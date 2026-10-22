@@ -562,21 +562,35 @@ which finds the witness in the trace (`exposure_origin`,
 (`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`). On
 LAK06 the extraction from the name's own outputs goes in front of the
 analysis's cases (`TheoryExtraction.ownOutputGraphCases`,
-`GraphSource.withCases`), which keeps the certificate. A model registers its
-graph sources with their certificate (`DefaultGraphSources`,
-`CertifiedGraphSources`): `dh.spthy`'s base model, LAK06, and every model over
-multiset union whose carrier collapses no constructor to a name
-(`emitExposureSources`, `FreshSafeOnConstructors`). `certify` and
-`certify_all_traces` hand them to the search and to the plan checker, in place
-of the model's default sources (`DefaultGraphSources.refs`, none for these
-models). The search reads them as the plan checker does: its cases are the plan
-checker's reduction's (`Search.prunedCasesR` reads `checkReductionFromG`), it
-logs a `KU` in a state where a graph source applies (`tableKuLog?`,
-`sourceApplies`) and solves the logging by `solveAction` (`originMove?`), and
-the plan it returns is converted with the same cases (`Search.leafPlanOf`).
-On the Diffie–Hellman case study the five plans grow from 250 to 316 nodes,
-the collapsing constructions being cases that a forbidden pattern closes; no
-verdict changes. Not there yet:
+`GraphSource.withCases`), which keeps the certificate.
+
+The constructions at the goal are cases only over every trace: normal
+construction, among the criteria of a model over Diffie–Hellman or xor, keeps
+no trace in which a construction at a symbol of the theory concludes a term off
+the theory's layer, such as a name or a signature. So such a source has two
+forms. The one without those constructions is certified over the traces the
+criteria keep (`DefaultGraphSourcesUnderCriteria`, `CertifiedGraphSourcesOn`),
+and `certify` reads it. The one with them is certified over every trace
+(`DefaultGraphSources`, `CertifiedGraphSources`), and `certify_all_traces`
+reads it. The first certificate follows from the second
+(`GraphSource.ExtendsOn.of_union`, `GraphSourceSplitSound.lean`): every case
+left out has a construction at the goal at a symbol of the theory, which the
+model checks by `decide` (`stepsAreTheoryConstructions`), and that construction
+would conclude the goal's term, which is off the layer
+(`onLayer_of_constructionAtGoal`). `dh.spthy`'s base model and LAK06 register
+both forms. A model over multiset union whose carrier collapses no constructor
+to a name registers one (`emitExposureSources`, `FreshSafeOnConstructors`),
+which both tactics read: it has no construction at a collapsing symbol.
+`certify` and `certify_all_traces` hand the graph sources to the search and to
+the plan checker, in place of the model's default sources
+(`DefaultGraphSources.refs`, none for these models). The search reads them as
+the plan checker does: its cases are the plan checker's reduction's
+(`Search.prunedCasesR` reads `checkReductionFromG`), it logs a `KU` in a state
+where a graph source applies (`tableKuLog?`, `sourceApplies`) and solves the
+logging by `solveAction` (`originMove?`), and the plan it returns is converted
+with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
+`certify`'s five plans have 217 nodes, against 250 with the source refinements
+and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 - the step tactics, `check` and the search for a trace read no graph source:
   they read the source refinements these restate (`DefaultSources`), which
