@@ -22,7 +22,10 @@ any values and a dropped disjunct is false.
 
 A seeded lemma's binders are first moved above every variable of the context (`mapVars` by a
 shift, `ReusableLemma.seeded`), so substituting the context's terms under the lemma's inner binders
-captures nothing; the substitution is capture-checked anyway.
+normally captures nothing.  Where a binder of a kept disjunct would capture a variable of what is
+put below it, the disjunct's binders are first renamed apart (`NNFFormula.substApart`): a binder
+renamed to a name that is not free in its body is the same quantifier.  The new names depend only
+on the disjunct and the bindings, so the same instance always gives the same residual.
 
 The proofs about these definitions are in `InstantiateSound.lean`.
 -/
@@ -38,6 +41,36 @@ def shiftM (off : Nat) : TermMetaId → TermMetaId := fun m => ⟨m.val + off⟩
 
 /-- Move every time variable up by `off`. -/
 def shiftT (off : Nat) : TimeMetaId → TimeMetaId := fun i => ⟨i.val + off⟩
+
+/-! ## Renaming binders apart -/
+
+/-- One above every slot of the list. -/
+def slotCeil (is : List TimeMetaId) : Nat :=
+  is.foldr (fun i acc => max (i.val + 1) acc) 0
+
+/-- The substitution `σ` below a shift by `off`: a variable from `off` up is the one `off` below
+it, and gets what `σ` gives that one; a variable below `off` stays. -/
+def unshiftSubst (off : Nat) (σ : TermMetaId → Sig.GTermPattern) :
+    TermMetaId → Sig.GTermPattern :=
+  fun y => if off ≤ y.val then σ ⟨y.val - off⟩ else .metaVar y
+
+/-- The slots `ρ` below a shift by `off`, as `unshiftSubst`. -/
+def unshiftSlots (off : Nat) (ρ : TimeMetaId → TimeMetaId) : TimeMetaId → TimeMetaId :=
+  fun j => if off ≤ j.val then ρ ⟨j.val - off⟩ else j
+
+/-- **Substitution with the binders renamed apart where one would capture.**  Where no binder of
+`φ` captures a variable of what `σ`, `ρ` put below it (`captureFree`), this is the substitution.
+Otherwise every variable of `φ` first moves above every variable of `φ` and of what `σ`, `ρ` give
+them (`mapVars` by a shift), and the substitution then gives each moved free variable what `σ`,
+`ρ` give the one it was.  The binders keep their new names, which are above everything put below
+them, so they capture nothing.  The new names depend on `φ`, `σ` and `ρ` alone. -/
+def NNFFormula.substApart (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
+    (φ : NNFFormula Sig) : NNFFormula Sig :=
+  if φ.captureFree σ ρ then φ.subst σ ρ
+  else
+    let offM := metaCeil (φ.termMetas ++ φ.termMetas.flatMap fun y => (σ y).metas)
+    let offT := slotCeil (φ.timeMetas ++ φ.timeMetas.map ρ)
+    (φ.mapVars (shiftM offM) (shiftT offT)).subst (unshiftSubst offM σ) (unshiftSlots offT ρ)
 
 /-! ## The instantiation step -/
 
@@ -135,7 +168,8 @@ def canonTEqAll : NNFFormula Sig → NNFFormula Sig
   | φ => φ
 
 /-- **The residual** of instantiating the context formula `φ` at `σb`/`ρb`: the body's
-disjuncts the context does not refute, instantiated. -/
+disjuncts the context does not refute, instantiated, with their binders renamed apart where one
+would capture a variable (`NNFFormula.substApart`). -/
 def instantiateE (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) (φ : NNFFormula Sig) (σb : Bindings Sig)
     (ρb : List (TimeMetaId × TimeMetaId)) : Option (NNFFormula Sig) :=
@@ -143,8 +177,7 @@ def instantiateE (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.
   let σ := instSubst p.1 σb
   let ρ := instSlots p.2.1 ρb
   let kept := p.2.2.disjuncts.filter fun d => !refutedIn registry defs n ctx (d.subst σ ρ)
-  if kept.all (·.captureFree σ ρ) then some (orList (kept.map (canonTEqAll ∘ (·.subst σ ρ))))
-  else none
+  some (orList (kept.map (canonTEqAll ∘ (·.substApart σ ρ))))
 
 /-! ## Opening a time existential -/
 
