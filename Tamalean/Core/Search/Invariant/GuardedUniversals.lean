@@ -1,4 +1,4 @@
-import Tamalean.Core.Search.Invariant.InstanceSim
+import Tamalean.Core.Search.Invariant.RenameSim
 import Tamalean.Core.Search.Invariant.NoDestructor
 import Tamalean.Core.Proof.Constraints.Extending
 
@@ -10,8 +10,9 @@ no step lies between two slots (`universalDecided`).  The reductions add parts o
 formulas (`decomposeFormula`), their bodies with a bound variable renamed (`openExistsMsg`,
 `openExistsFormula`), and the instances of their universals (`instantiate`), every one through a
 substitution the checker asks to be capture-free, which keeps what the check reads of a
-universal (`universalsDecided_subst`); a substitution of a definition is capture-checked too
-(`Checker.substFormula`); a rewriting (`normalize`), in a context without destructors over a
+universal (`universalsDecided_subst`), an instance that would capture after a renaming of its
+binders by injective maps, which keeps it too (`universalsDecided_substApart`); a substitution
+of a definition is capture-checked too (`Checker.substFormula`); a rewriting (`normalize`), in a context without destructors over a
 structural carrier, rewrites a pattern into one with the same metavariables
 (`metas_iff_of_openEq`); and the one universal a reduction makes up is the statement that no
 step lies between a slot of the context and a new one (`kuFact`), whose bound slot is new where
@@ -265,24 +266,20 @@ theorem universalsDecided_of_mem_peel_disjuncts {φ : NNFFormula Sig}
     exact universalsDecided_of_mem_disjuncts φ h
 
 /-- **The residual of an instance of a formula whose universals are decided has its universals
-decided**: a disjunction of capture-free instances of disjuncts of its body. -/
+decided**: a disjunction of instances of disjuncts of its body, with their binders renamed apart
+where one would capture. -/
 theorem instantiateE_universalsDecided {registry : GRuleRegistry Sig}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
     (hφ : universalsDecided false φ = true) : universalsDecided false ψ = true := by
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · rename_i hcf
-    cases h
-    refine universalsDecided_orList _ fun d hd => ?_
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
-    have hc := List.all_eq_true.mp hcf d₀ hd₀
-    simp only [Function.comp]
-    rw [← (sim_canonTEqAll [] [] _).universalsDecided_eq, universalsDecided_subst hc]
-    exact universalsDecided_of_mem_peel_disjuncts hφ d₀ (List.mem_filter.mp hd₀).1
-  · cases h
+  cases h
+  refine universalsDecided_orList _ fun d hd => ?_
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+  simp only [Function.comp]
+  rw [← (sim_canonTEqAll [] [] _).universalsDecided_eq, universalsDecided_substApart]
+  exact universalsDecided_of_mem_peel_disjuncts hφ d₀ (List.mem_filter.mp hd₀).1
 
 /-! ## A rewriting keeps the metavariables of a pattern -/
 

@@ -448,6 +448,30 @@ theorem allConcrete_orList :
       exact ⟨h d List.mem_cons_self,
         allConcrete_orList (e :: ds) fun d' hd' => h d' (List.mem_cons_of_mem _ hd')⟩
 
+theorem allConcrete_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ φ : NNFFormula Sig, φ.allConcrete test = true → (φ.mapVars f g).allConcrete test = true
+  | .tt, _ | .ff, _ => rfl
+  | .atom _ a, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.allConcrete, FormulaAtom.mapVars_eq_subst]
+      exact FormulaAtom.allConcrete_subst (fun _ => rfl) g a h
+  | .and l r, h | .or l r, h => by
+      simp only [NNFFormula.allConcrete, NNFFormula.mapVars, Bool.and_eq_true] at h ⊢
+      exact ⟨allConcrete_mapVars f g l h.1, allConcrete_mapVars f g r h.2⟩
+  | .allM _ _ b, h | .exM _ _ b, h | .allT _ b, h | .exT _ b, h =>
+      allConcrete_mapVars f g b h
+
+/-- **Substitution with the binders renamed apart passes the test** where the substitution
+does. -/
+theorem NNFFormula.allConcrete_substApart {σ : TermMetaId → Sig.GTermPattern}
+    (ρ : TimeMetaId → TimeMetaId) (hσ : SubstAllConcrete test σ) (φ : NNFFormula Sig)
+    (h : φ.allConcrete test = true) : (φ.substApart σ ρ).allConcrete test = true := by
+  obtain ⟨f, g, τ, ρ', -, -, he, -, -, -, hτ, -⟩ := NNFFormula.substApart_eq σ ρ φ
+  rw [he]
+  refine NNFFormula.allConcrete_subst _ ρ' (fun z => ?_) (allConcrete_mapVars f g φ h)
+  rcases hτ z with e | ⟨y, e⟩ <;> rw [e]
+  · rfl
+  · exact hσ y
+
 /-- **An instance of a formula that passes the test, at bindings that pass the test, passes the
 test**: the residual is a disjunction of instances of the formula's disjuncts. -/
 theorem instantiateE_allConcrete {registry : GRuleRegistry Sig}
@@ -461,15 +485,12 @@ theorem instantiateE_allConcrete {registry : GRuleRegistry Sig}
     · exact hσ.toSubst y
     · rfl
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · cases h
-    refine allConcrete_orList _ fun d hd => ?_
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
-    simp only [Function.comp, allConcrete_canonTEqAll]
-    exact NNFFormula.allConcrete_subst d₀ _ hθ (allConcrete_of_mem_disjuncts _
-      (allConcrete_peelAllAux φ [] [] hφ) d₀ (List.mem_filter.mp hd₀).1)
-  · cases h
+  cases h
+  refine allConcrete_orList _ fun d hd => ?_
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+  simp only [Function.comp, allConcrete_canonTEqAll]
+  exact NNFFormula.allConcrete_substApart _ hθ d₀ (allConcrete_of_mem_disjuncts _
+    (allConcrete_peelAllAux φ [] [] hφ) d₀ (List.mem_filter.mp hd₀).1)
 
 /-! ## Each reduction keeps a context passing the test -/
 

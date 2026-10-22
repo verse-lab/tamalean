@@ -239,8 +239,8 @@ theorem decidesB_of_mem_peel_disjuncts {φ : NNFFormula Sig}
       List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl <;> rfl
 
-/-- **The residual of an instance of a decided formula is decided**: a disjunction of
-capture-free instances of disjuncts of its body. -/
+/-- **The residual of an instance of a decided formula is decided**: a disjunction of instances
+of disjuncts of its body, with their binders renamed apart where one would capture. -/
 theorem instantiateE_decided {registry : GRuleRegistry Sig}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig}
     {φ ψ : NNFFormula Sig}
@@ -248,17 +248,12 @@ theorem instantiateE_decided {registry : GRuleRegistry Sig}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
     (hφ : (Constraint.formula φ).decOK T = true) : decidesB T ψ = true := by
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · rename_i hcf
-    cases h
-    refine decidesB_orList _ fun d hd => ?_
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
-    have hc := List.all_eq_true.mp hcf d₀ hd₀
-    simp only [Function.comp]
-    rw [← (esim_canonTEqAll T.argwise [] [] _).decidesB_eq, decidesB_subst hc]
-    exact decidesB_of_mem_peel_disjuncts hφ d₀ (List.mem_filter.mp hd₀).1
-  · cases h
+  cases h
+  refine decidesB_orList _ fun d hd => ?_
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+  simp only [Function.comp]
+  rw [← (esim_canonTEqAll T.argwise [] [] _).decidesB_eq, decidesB_substApart]
+  exact decidesB_of_mem_peel_disjuncts hφ d₀ (List.mem_filter.mp hd₀).1
 
 /-! ## The statement that no step lies between two slots -/
 

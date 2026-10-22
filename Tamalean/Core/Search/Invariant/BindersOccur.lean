@@ -21,7 +21,9 @@ The reductions keep the property, as they keep the universals the check decides
 * It adds bodies of the context's formulas with a bound variable renamed (`openExistsMsg`,
   `openExistsFormula`), and instances of their universals (`instantiate`).  Each of these goes
   through a substitution that the checker asks to be capture-free, and such a substitution keeps
-  the bound variables of every atom (`Sim`, `bindersOccur_subst`).
+  the bound variables of every atom (`Sim`, `bindersOccur_subst`).  An instance whose substitution
+  would capture first renames its binders by injective maps, which keeps them occurring too
+  (`bindersOccur_substApart`).
 * A substitution of a definition is capture-checked too (`Checker.substFormula`).
 * A rewriting (`normalize`) in a context without destructors over a structural carrier rewrites
   a pattern into one with the same metavariables (`metas_iff_of_openEq`).
@@ -156,6 +158,27 @@ theorem bindersOccur_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermP
   (sim_subst φ (E := []) (T := []) nofun nofun (fun _ _ _ _ h => nomatch h)
     (fun _ _ _ h => nomatch h) hc).bindersOccur_eq.symm
 
+/-- **A renaming by injective maps keeps the binders of a formula occurring.** -/
+theorem bindersOccur_mapVars {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}
+    (hf : Function.Injective f) (hg : Function.Injective g) :
+    ∀ φ : NNFFormula Sig, (φ.mapVars f g).bindersOccur = φ.bindersOccur
+  | .tt | .ff | .atom _ _ => rfl
+  | .and l r | .or l r => by
+      simp only [NNFFormula.mapVars, NNFFormula.bindersOccur, bindersOccur_mapVars hf hg l,
+        bindersOccur_mapVars hf hg r]
+  | .allM _ x b | .exM _ x b => by
+      simp only [NNFFormula.mapVars, NNFFormula.bindersOccur, bindersOccur_mapVars hf hg b,
+        NNFFormula.freeTermMetas_mapVars hf g b, contains_map hf]
+  | .allT i b | .exT i b => by
+      simp only [NNFFormula.mapVars, NNFFormula.bindersOccur, bindersOccur_mapVars hf hg b,
+        NNFFormula.freeTimeMetas_mapVars f hg b, contains_map hg]
+
+/-- **Substitution with the binders renamed apart keeps the binders of a formula occurring.** -/
+theorem bindersOccur_substApart (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
+    (φ : NNFFormula Sig) : (φ.substApart σ ρ).bindersOccur = φ.bindersOccur := by
+  obtain ⟨f, g, τ, ρ', hf, hg, he, hc, -⟩ := NNFFormula.substApart_eq σ ρ φ
+  rw [he, bindersOccur_subst hc, bindersOccur_mapVars hf hg]
+
 /-! ## The residual of an instance -/
 
 theorem bindersOccur_orList :
@@ -198,25 +221,21 @@ theorem bindersOccur_peelAllAux : ∀ (φ : NNFFormula Sig) (X0 : List TermMetaI
   | .or _ _, _, _, h | .exM _ _ _, _, _, h | .exT _ _, _, _, h => h
 
 /-- **The residual of an instance of a formula whose binders occur has its binders occurring**:
-a disjunction of capture-free instances of disjuncts of its body. -/
+a disjunction of instances of disjuncts of its body, with their binders renamed apart where one
+would capture. -/
 theorem instantiateE_bindersOccur {registry : GRuleRegistry Sig}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
     (hφ : φ.bindersOccur = true) : ψ.bindersOccur = true := by
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · rename_i hcf
-    cases h
-    refine bindersOccur_orList _ fun d hd => ?_
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
-    have hc := List.all_eq_true.mp hcf d₀ hd₀
-    simp only [Function.comp]
-    rw [← (sim_canonTEqAll [] [] _).bindersOccur_eq, bindersOccur_subst hc]
-    exact bindersOccur_of_mem_disjuncts _ (bindersOccur_peelAllAux φ [] [] hφ) d₀
-      (List.mem_filter.mp hd₀).1
-  · cases h
+  cases h
+  refine bindersOccur_orList _ fun d hd => ?_
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+  simp only [Function.comp]
+  rw [← (sim_canonTEqAll [] [] _).bindersOccur_eq, bindersOccur_substApart]
+  exact bindersOccur_of_mem_disjuncts _ (bindersOccur_peelAllAux φ [] [] hφ) d₀
+    (List.mem_filter.mp hd₀).1
 
 /-! ## The statement that no step lies between two slots -/
 
