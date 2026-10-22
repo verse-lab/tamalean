@@ -781,17 +781,29 @@ def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     `instance : CertifiedSourceTableOn registry <criteria>.NonRedundant <table> := ⟨…⟩` for one \
     certified under the model's criteria (`SourceEntry.tableCoversOn`)."
 
-/-- **The graph sources a plan is checked with**: the registry's `DefaultGraphSources`, the source
-refinements the search reads beside them in place of the `DefaultSources`, and the sources'
-certificate over the traces the criteria of `criteria?` keep (every trace for `none`), a proof of
-`∀ g ∈ S, g.ExtendsOn registry NR`, from their instance of `CertifiedGraphSources`
-(`CertifiedGraphSources.extendsOnOn`); a list without one is an error.  `none` where the registry
-has no graph sources: the plan is checked as before them. -/
+/-- **The graph sources a plan is checked with**: over the traces the criteria `R` of `criteria?`
+keep, the registry's `DefaultGraphSourcesUnderCriteria`, else its `DefaultGraphSources`; over
+every trace (`none`), the latter only.  With them, the source refinements the search reads beside
+them in place of the `DefaultSources`, and the sources' certificate over the traces the criteria
+keep (every trace for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR`: from their instance
+of `CertifiedGraphSources` (`CertifiedGraphSources.extendsOnOn`), or, under criteria, of
+`CertifiedGraphSourcesOn` for `R.NonRedundant`; a list without one is an error.  `none` where the
+registry has no graph sources: the plan is checked as before them. -/
 def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     MetaM (Option GraphData) := do
-  let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry]) | return none
-  let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst]
-  let refs ← mkAppOptM ``DefaultGraphSources.refs #[none, some registry, some inst]
+  let under? ← if criteria?.isSome then
+      synthInstance? (← mkAppM ``DefaultGraphSourcesUnderCriteria #[registry])
+    else pure none
+  let (S, refs) ← match under? with
+    | some inst =>
+        pure (← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources
+            #[none, some registry, some inst],
+          ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.refs #[none, some registry, some inst])
+    | none => do
+        let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry])
+          | return none
+        pure (← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst],
+          ← mkAppOptM ``DefaultGraphSources.refs #[none, some registry, some inst])
   let NR ← match criteria? with
     | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
     | none => do
@@ -799,13 +811,21 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) 
         let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
         withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
   let ns := `Tamalean.Core.Refutation.Checker
-  let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry])
-    | throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
-        A plan that reads graph sources needs one: register \
-        `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩`."
-  let h ← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
-    #[none, some registry, none, some S, some NR, some cert]
-  return some { sources := S, refs := refs, NR := NR, cert := h }
+  if let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry]) then
+    let h ← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
+      #[none, some registry, none, some S, some NR, some cert]
+    return some { sources := S, refs := refs, NR := NR, cert := h }
+  if criteria?.isSome then
+    if let some cert ← findCertificate (ns ++ `CertifiedGraphSourcesOn) S
+        (pre := #[registry, NR]) then
+      let h ← mkAppOptM (ns ++ `CertifiedGraphSourcesOn.extendsOnOn)
+        #[none, some registry, none, some S, some NR, some cert]
+      return some { sources := S, refs := refs, NR := NR, cert := h }
+  throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
+    A plan that reads graph sources needs one: register \
+    `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩` for sources \
+    certified over every trace, or `instance : CertifiedGraphSourcesOn registry \
+    <criteria>.NonRedundant <sources> := ⟨…⟩` for sources certified under the model's criteria."
 
 /-- **The source refinements a search with the graph sources `graph?` reads**: those of a `using`
 clause; without one, the refinements the registry names beside its graph sources
