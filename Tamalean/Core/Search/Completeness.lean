@@ -126,8 +126,9 @@ deconstruction rule (`Reached.chainStarts`), every chain between two positions t
 premise of a node at its slot that every solution makes one with it
 (`Reached.consumptionsTied`), no public name with a prime, of a pattern or of a rule of a node
 (`Reached.namesUnprimed`), so that the names the construction gives the variables a solved leaf
-leaves open, `A'`, `B'`, …, are faithful, and every node that takes a fresh name with an instance
-that covers its rule's parameters (`Reached.takersCover`).  The edges, the actions and the
+leaves open, `A'`, `B'`, …, are faithful, every node with an instance that covers its rule's
+parameters (`Reached.takersCover`), and every application at its symbol's arity
+(`Reached.wellFormed`).  The edges, the actions and the
 premises recorded loosely are stated over the solutions of the equations, not after the
 context's definitions, which change as the context grows; at a solved leaf they give the forms
 the construction reads
@@ -280,8 +281,8 @@ search's closers judge its term after the same definitions (`not_sortUndecided`)
 name nodes of two classes take has a move, under a structural carrier, where the leaf records no
 consumption of it under a pattern the search does not restate (`hasMove_of_freshTwice`,
 `FreshMoves.lean`); and that, where the search substitutes definitions, as the scope asks, a leaf
-with no move records none (`not_unrestatedFresh_of_eager`): the nodes that take a fresh name
-cover their rules' parameters (`Reached.takersCover`).  That an equation the leaf does not satisfy
+with no move records none (`not_unrestatedFresh_of_eager`): every node covers its rule's
+parameters (`Reached.takersCover`).  That an equation the leaf does not satisfy
 has a move, the decomposition of
 the smallest that fails, or is closed (`not_equation_of_noMove`, `EquationMoves.lean`): a
 metavariable's equation that the definitions do not read has the metavariable inside its other
@@ -462,9 +463,9 @@ its chains start at steps of `irecv` or of a deconstruction rule, and run betwee
 its nodes that carry `KD`; every premise it records loosely is a premise of a node at its
 slot; no public name of it, nor of a rule of its nodes, has a prime, so that the names the
 construction gives the variables it leaves open are none it or the rules mention;
-every node of it that takes a fresh name has an instance that covers its rule's parameters, so
-that the node's premises mention only metavariables of its instance; and every application of it
-is at its symbol's arity, so that two applications of one symbol have one number of arguments.
+every node of it has an instance that covers its rule's parameters, so that the node's premises
+mention only metavariables of its instance; and every application of it is at its symbol's arity,
+so that two applications of one symbol have one number of arguments.
 The edges, the actions and the premises recorded
 loosely are stated over every solution of the equations (`Unifies`), and not after the context's
 definitions, which change as the context grows: at a leaf that passes the check's condition on
@@ -1093,6 +1094,9 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
     hc.noDestructor M.rules M.theory.2.1 M.theory.2.2 M.sources.2.2.1
       M.graphTableOf (M.tableScope.noDestructor M.rules M.theory.2.1 M.theory.2.2)
       S.seed.noDestructor
+  have hwf : ∀ ctx, Reached registry refs D ctx₀ ctx → WellFormed ctx := fun _ hc =>
+    hc.wellFormed M.theory.2.1 M.theory.2.2 M.sources.2.2.2.2 M.graphTableOf
+      (M.tableScope.wellFormed M.theory.2.1 M.theory.2.2) S.seed.wellFormed
   { noRule := h.noRule (noRule_of_noRuleB S.seed.noRule) M.graphTableOf M.tableScope.noRule
     noDestructor := hnd _ h
     nodesOfRegistry := h.nodesOfRegistry M.attacker M.theory.2.1 M.sources.2.2.1 M.sources.2.1
@@ -1127,9 +1131,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryEvidence regis
         M.theory.2.1 M.theory.2.2)
       (namesUnprimed_of_unprimedNamesB hfs S.seed.names)
     takersCover := h.takersCover M.theory.2.1 M.sources.2.1
-      (takersCoverIn_of_formulasAndSortsB hfs) M.graphTableOf
-    wellFormed := h.wellFormed M.theory.2.1 M.theory.2.2 M.sources.2.2.2.2 M.graphTableOf
-      (M.tableScope.wellFormed M.theory.2.1 M.theory.2.2) S.seed.wellFormed }
+      (takersCoverIn_of_formulasAndSortsB hfs) M.graphTableOf hwf
+    wellFormed := hwf _ h }
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): no such context has
@@ -4562,9 +4565,9 @@ Where the search substitutes a context's definitions as soon as it has them
 (`CriteriaData.eagerSubstitution`), a leaf at which it has no move has no definition left to
 substitute: the substitution is the search's first tier (`substitutionMove?`).  A consumption of
 a fresh name that the leaf records under a pattern its definitions change mentions a defined
-metavariable `?x`.  Where a node records the consumption, its instance mentions `?x`: a node
-that takes a fresh name has an instance that covers its rule's parameters, at every context the
-checker reaches (`Reached.takersCover`).  Then either the substitution of `?x`'s definition `t`
+metavariable `?x`.  Where a node records the consumption, its instance mentions `?x`: every node
+has an instance that covers its rule's parameters, at every context the checker reaches
+(`Reached.takersCover`).  Then either the substitution of `?x`'s definition `t`
 is pending, a move, or `?x` is a sorted metavariable defined as an application, which the closers
 close (`leafCloses_of_sort`). -/
 
@@ -4914,8 +4917,8 @@ theorem frPremise_of_mem_readCtx {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : Tim
 
 /-- **The leaf has a constraint that mentions a defined metavariable of a consumption it
 records, and that a substitution changes**: the consumption itself, or the node that records
-it, whose instance covers the parameters of its rule, as the instance of every node that takes a
-fresh name does (`TakersCover`). -/
+it, whose instance covers the parameters of its rule, as the instance of every node does
+(`TakersCover`). -/
 theorem exists_constraint_of_frPremise {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : TimeMetaId}
     (h : Constraint.frPremise p u ∈ readCtx ctx) (hcov : TakersCover ctx)
     {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} (hxt : x ∉ t.metas)
@@ -4933,11 +4936,10 @@ theorem exists_constraint_of_frPremise {ctx : Ctx Sig} {p : Sig.GTermPattern} {u
         simp only [GFactPattern.subst, GFactPattern.Fr.injEq] at hPe
         subst hPe
         obtain ⟨m, hm, hxm⟩ := exists_of_mem_metas_subst n.σ q hxp
-        -- the parameter is one of the rule's, which the instance of a node that takes a fresh
-        -- name covers
+        -- the parameter is one of the rule's, which the instance of every node covers
         have hmp : m ∈ n.rule.rule.params :=
           Node.mem_params_of_premise (n := n) hP m (by simpa [GFactPattern.metas] using hm)
-        have hlt : m.val < n.inst.length := hcov u n hn ⟨q, hP⟩ m hmp
+        have hlt : m.val < n.inst.length := hcov u n hn m hmp
         have hσ : n.σ m = n.inst[m.val] := by
           simp [Node.σ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
         rw [hσ] at hxm
@@ -4999,8 +5001,8 @@ theorem leafCloses_of_sortedApplication {registry : GRuleRegistry Sig} {ctx : Ct
 /-- **Eager substitution leaves no consumption of a fresh name that the search does not
 restate** (`UnrestatedFresh`), at a leaf where the search has no move and that the leaf test
 leaves open, without destructors over a structural carrier argument-wise at every constructor,
-where every node that takes a fresh name has an instance that covers its rule's parameters
-(`TakersCover`, at every context the checker reaches: `Reached.takersCover`).  The consumption is
+where every node has an instance that covers its rule's parameters (`TakersCover`, at every
+context the checker reaches: `Reached.takersCover`).  The consumption is
 recorded under a pattern its definitions change, so it mentions a defined metavariable `?x`
 (`exists_hasDef_of_resolveN_ne`), whose definition `t` does not mention it.  Where the search
 substitutes the definition (`substitutable`), the substitution is pending, a move

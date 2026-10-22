@@ -1,16 +1,17 @@
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
+import Tamalean.Core.Search.Invariant.WellFormed
 
 /-!
-# Every node that takes a fresh name covers its rule's parameters
+# Every node covers its rule's parameters
 
 A node's instance lists the pattern of each parameter of its rule, `inst[k]` for the parameter
 `⟨k⟩`; a parameter beyond the list stands for itself (`Node.σ`).  So a premise of a node whose
 instance is too short can mention a metavariable that its instance does not mention, and that no
 substitution of the node changes.  A node whose instance covers its rule's parameters
 (`NodeCovers`) has no such premise.  The completeness statements read this of the nodes that
-take a fresh name (`NodeTakes`: their rule has an `Fr` premise): where the leaf records the
-consumption of a fresh name under a pattern its definitions change, the substitution of the
-definition changes the node that records it (`not_unrestatedFresh_of_eager`).
+take a fresh name: where the leaf records the consumption of a fresh name under a pattern its
+definitions change, the substitution of the definition changes the node that records it
+(`not_unrestatedFresh_of_eager`).
 
 A reduction that adds a step adds the node of an instance of its rule (`Node.ofSubst`), whose
 instance covers the rule's parameters, or a node of `fr` or `isend` with one pattern for the
@@ -18,11 +19,15 @@ rule's one parameter (`exploitAt`).  A renaming rebuilds a node from its instanc
 (`Constraint.rename`), as a case of a source table does; a substitution and a rewriting change
 the patterns of a node's instance, not their number.  The one node built otherwise is the step
 that a source case records to build its `KU(f(args))` (`FactSourceCase.built`): a node of the
-construction rule `ku_f` at the arguments `args` (`StepRecordingSources`).  Its instance has
-fewer patterns than `ku_f` has parameters where the query applies `f` to fewer arguments than its
-arity, and the scope does not exclude such a query.  But such a node takes no fresh name: the
-premises of `ku_f` are `KU` facts.  So every node of a context the checker reaches that takes a
-fresh name covers its rule's parameters (`Reached.takersCover`), from a seed whose nodes do.
+construction rule `ku_f` at the arguments `args` (`StepRecordingSources`).  The query is a fact of
+the context, which is well formed (`Reached.wellFormed`), so `args` has `f`'s arity, the number of
+the parameters of `ku_f`.  So every node of a context the checker reaches covers its rule's
+parameters (`Reached.takersCover`), from a seed whose nodes do.
+
+#248 stated this for the nodes that take a fresh name only, since a query could apply `f` to
+fewer arguments than its arity; the construction step of such a query takes no fresh name, the
+premises of `ku_f` being `KU` facts.  With every context well formed, no query does, and the
+statement holds of every node.  The names (`TakersCover`, `Reached.takersCover`) are #248's.
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -38,24 +43,19 @@ variable {Sig : GProtocolSignature}
 def NodeCovers (n : Node Sig) : Prop :=
   ∀ m ∈ n.rule.rule.params, m.val < n.inst.length
 
-/-- **The node takes a fresh name**: its rule has an `Fr` premise (`Node.freshTaken`). -/
-def NodeTakes (n : Node Sig) : Prop :=
-  ∃ t, GFactPattern.Fr t ∈ n.rule.rule.premises
-
-/-- The constraint is no node, or a node that covers its rule's parameters where it takes a fresh
-name. -/
+/-- The constraint is no node, or a node that covers its rule's parameters. -/
 def TakerCovers : Constraint Sig → Prop
-  | .node _ n => NodeTakes n → NodeCovers n
+  | .node _ n => NodeCovers n
   | _ => True
 
-/-- **Every node of `X` that takes a fresh name covers its rule's parameters**, constraint by
-constraint: the form the induction carries. -/
+/-- **Every node of `X` covers its rule's parameters**, constraint by constraint: the form the
+induction carries. -/
 def TakersCoverIn (X : Ctx Sig) : Prop :=
   ∀ c ∈ X, TakerCovers c
 
-/-- **Every node that takes a fresh name covers its rule's parameters.** -/
+/-- **Every node covers its rule's parameters.** -/
 def TakersCover (ctx : Ctx Sig) : Prop :=
-  ∀ s n, Constraint.node s n ∈ ctx → NodeTakes n → NodeCovers n
+  ∀ s n, Constraint.node s n ∈ ctx → NodeCovers n
 
 theorem TakersCoverIn.takersCover {X : Ctx Sig} (h : TakersCoverIn X) : TakersCover X :=
   fun _ _ hn => h _ hn
@@ -66,7 +66,7 @@ theorem takerCovers_of_isNode {c : Constraint Sig} (h : c.isNode = false) : Take
   | _ => trivial
 
 @[simp] theorem takerCovers_node (s : TimeMetaId) (n : Node Sig) :
-    TakerCovers (.node s n) ↔ (NodeTakes n → NodeCovers n) := Iff.rfl
+    TakerCovers (.node s n) ↔ NodeCovers n := Iff.rfl
 
 @[simp] theorem takerCovers_formula (φ : NNFFormula Sig) : TakerCovers (.formula φ) := trivial
 
@@ -137,7 +137,7 @@ theorem NodeCovers.replaceP {n : Node Sig} (h : NodeCovers n) (p q : Sig.GTermPa
 theorem takerCovers_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     {c : Constraint Sig} (h : TakerCovers c) : TakerCovers (c.substitute T x t) := by
   cases c with
-  | node s n => exact fun ht => (h ht).subst _
+  | node s n => exact NodeCovers.subst h _
   | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute]
       split <;> trivial
@@ -147,7 +147,7 @@ theorem takerCovers_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTerm
 theorem takerCovers_replaceP (p q : Sig.GTermPattern) {c : Constraint Sig}
     (h : TakerCovers c) : TakerCovers (c.replaceP p q) := by
   cases c with
-  | node s n => exact fun ht => (h ht).replaceP _ _
+  | node s n => exact NodeCovers.replaceP h _ _
   | termCondition c => cases c <;> trivial
   | _ => trivial
 
@@ -156,7 +156,7 @@ as the node of an instance of its rule (`Constraint.rename`). -/
 theorem takerCovers_rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
     (c : Constraint Sig) : TakerCovers (c.rename σ ρ) := by
   cases c with
-  | node s n => exact fun _ => nodeCovers_ofSubst _ _
+  | node s n => exact nodeCovers_ofSubst _ _
   | _ => trivial
 
 /-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
@@ -209,7 +209,7 @@ variable {registry : GRuleRegistry Sig}
 
 theorem takersCoverIn_matchedRuleBody (lr : GLawfulProtocolRule Sig) (σ : Bindings Sig)
     (off : Nat) (p : TimeMetaId) : TakersCoverIn (matchedRuleBody lr σ off p) :=
-  takersCoverIn_cons.mpr ⟨fun _ => nodeCovers_ofSubst _ _, by simp⟩
+  takersCoverIn_cons.mpr ⟨nodeCovers_ofSubst _ _, by simp⟩
 
 theorem takersCoverIn_unifiedEquations (u : Unified Sig) (off : Nat) :
     TakersCoverIn (u.equations off) :=
@@ -224,7 +224,7 @@ theorem takersCoverIn_unifiedRuleBody (lr : GLawfulProtocolRule Sig) (u : Unifie
   takersCoverIn_append.mpr ⟨takersCoverIn_matchedRuleBody _ _ _ _,
     takersCoverIn_unifiedEquations _ _⟩
 
-theorem takersCoverIn_nodeBody {n : Node Sig} (hn : NodeTakes n → NodeCovers n) (p : TimeMetaId) :
+theorem takersCoverIn_nodeBody {n : Node Sig} (hn : NodeCovers n) (p : TimeMetaId) :
     TakersCoverIn (nodeBody n p) := by
   simpa [nodeBody] using hn
 
@@ -250,9 +250,9 @@ theorem takersCoverIn_exploitPremises [RegistryEvidence registry] (n : Node Sig)
     | (split
        · first
           | exact takersCoverIn_append.mpr
-              ⟨takersCoverIn_nodeBody (fun _ => nodeCovers_isend _) _, by simp⟩
+              ⟨takersCoverIn_nodeBody (nodeCovers_isend _) _, by simp⟩
           | exact takersCoverIn_append.mpr
-              ⟨takersCoverIn_nodeBody (fun _ => nodeCovers_fr _) _, by simp⟩
+              ⟨takersCoverIn_nodeBody (nodeCovers_fr _) _, by simp⟩
           | simp
        · simp)
     | simp
@@ -267,7 +267,7 @@ theorem takersCoverIn_withExploit [RegistryEvidence registry] {body : Ctx Sig}
 theorem takersCoverIn_stepRecord (lr : GLawfulProtocolRule Sig)
     (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId) :
     TakersCoverIn (stepRecord lr σ d) :=
-  takersCoverIn_cons.mpr ⟨fun _ => nodeCovers_ofSubst _ _, by simp⟩
+  takersCoverIn_cons.mpr ⟨nodeCovers_ofSubst _ _, by simp⟩
 
 theorem takersCoverIn_kuImplicitAdded (c : Nat) (j : TimeMetaId) :
     ∀ (k : Nat) (as : List Sig.GTermPattern), TakersCoverIn (kuImplicitAdded c j k as)
@@ -281,7 +281,7 @@ theorem takersCoverIn_coerceAtSlot (heads : List (Sig.FunSym × Nat)) (t : Sig.G
     (j : TimeMetaId) : TakersCoverIn (coerceAtSlot registry heads t j) := by
   unfold coerceAtSlot
   split
-  · exact takersCoverIn_cons.mpr ⟨fun _ => nodeCovers_ofSubst _ _, takersCoverIn_nil⟩
+  · exact takersCoverIn_cons.mpr ⟨nodeCovers_ofSubst _ _, takersCoverIn_nil⟩
   · exact takersCoverIn_nil
 
 theorem takersCoverIn_materializeFrom (q : TimeMetaId) :
@@ -303,9 +303,9 @@ theorem takersCoverIn_materializeConcluded (q : TimeMetaId) :
       exact takersCoverIn_materializeConcluded q (k + 1) Fs
 
 /-- **The constraints a source case adds keep the invariant**, where the node of the step that
-builds its fact covers its rule's parameters or takes no fresh name. -/
+builds its fact covers its rule's parameters. -/
 theorem takersCoverIn_added {sc : FactSourceCase Sig}
-    (hb : ∀ n ∈ sc.built, NodeTakes n → NodeCovers n) (q : TimeMetaId) (k : Nat) :
+    (hb : ∀ n ∈ sc.built, NodeCovers n) (q : TimeMetaId) (k : Nat) :
     TakersCoverIn (sc.added q k) := by
   simp only [FactSourceCase.added, takersCoverIn_append, takersCoverIn_map, takerCovers_eqTerm,
     implies_true, true_and]
@@ -318,33 +318,38 @@ theorem takersCoverIn_added {sc : FactSourceCase Sig}
       exact takersCoverIn_append.mpr ⟨takersCoverIn_nodeBody (hb n rfl) _, by simp⟩
 
 /-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
-keep the invariant, where the node of the step that builds its fact covers its rule's parameters
-or takes no fresh name: the exploitation of its premises adds nodes of `isend` and `fr`. -/
+keep the invariant, where the node of the step that builds its fact covers its rule's
+parameters: the exploitation of its premises adds nodes of `isend` and `fr`. -/
 theorem takersCoverIn_checked [RegistryEvidence registry] {sc : FactSourceCase Sig}
-    (hb : ∀ n ∈ sc.built, NodeTakes n → NodeCovers n) (q : TimeMetaId) (k : Nat) :
+    (hb : ∀ n ∈ sc.built, NodeCovers n) (q : TimeMetaId) (k : Nat) :
     TakersCoverIn (sc.checked registry q k) :=
   FactSourceCase.forall_checked registry (takersCoverIn_added hb q k) fun s nd _ =>
     takersCoverIn_exploitPremises nd s _
 
-/-- **A node of a construction rule `ku_f` takes no fresh name**: the rule's premises are the `KU`
-facts of its arguments. -/
-theorem not_nodeTakes_kuApply (f : Sig.FunSym) (args : List Sig.GTermPattern) :
-    ¬NodeTakes (⟨AttackerRules.kuApplyLawful Sig f, args⟩ : Node Sig) := by
-  rintro ⟨t, ht⟩
-  simp [AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule] at ht
+/-- **A node of a construction rule `ku_f` at `f`'s arity covers its rule's parameters**: they are
+`⟨0⟩`, …, one for each argument of `f`. -/
+theorem nodeCovers_kuApply {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : args.length = Sig.funArity f) :
+    NodeCovers (⟨AttackerRules.kuApplyLawful Sig f, args⟩ : Node Sig) := fun m hm => by
+  simp only [AttackerRules.kuApplyLawful, AttackerRules.kuApplyRule, List.mem_map,
+    List.mem_range] at hm
+  obtain ⟨i, hi, rfl⟩ := hm
+  simpa [h] using hi
 
 /-- **The step a case that records the attacker steps of its derivation builds its fact with
-takes no fresh name**: it is a node of `ku_f`, or the case builds its fact with no step. -/
-theorem built_takerCovers_of_recordsSteps {F : GFactPattern Sig} {sc : FactSourceCase Sig}
-    (hr : sc.RecordsSteps F) : ∀ n ∈ sc.built, NodeTakes n → NodeCovers n := by
+covers its rule's parameters**, for a well-formed fact: it is a node of `ku_f` at the arguments of
+`KU(f(args))`, which has `f`'s arity, or the case builds its fact with no step. -/
+theorem built_covers_of_recordsSteps {F : GFactPattern Sig} {sc : FactSourceCase Sig}
+    (hr : sc.RecordsSteps F) (hF : F.wellFormed = true) : ∀ n ∈ sc.built, NodeCovers n := by
   intro n hn
   unfold FactSourceCase.RecordsSteps at hr
   split at hr
   · rw [hr.2] at hn; cases hn
   · rw [hr.2] at hn; cases hn
-  · rw [hr] at hn
+  · rename_i f args _
+    rw [hr] at hn
     cases hn
-    exact fun h => absurd h (not_nodeTakes_kuApply _ _)
+    exact nodeCovers_kuApply (GTermPattern.length_of_wellFormed hF)
   · rw [hr] at hn; cases hn
   · rw [hr] at hn; cases hn
   · exact hr.elim
@@ -353,8 +358,8 @@ end Builders
 
 /-! ## Each reduction keeps the invariant -/
 
-/-- **Every case puts constraints in front of the context whose nodes that take a fresh name
-cover their rules' parameters.** -/
+/-- **Every case puts constraints in front of the context whose nodes cover their rules'
+parameters.** -/
 def AddsTakersCover (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, ∃ X, c.2 = X ++ ctx ∧ TakersCoverIn X
 
@@ -369,7 +374,7 @@ theorem AddsTakersCover.append {ctx : Ctx Sig} {A B : List (Supply × Ctx Sig)}
     (hA : AddsTakersCover ctx A) (hB : AddsTakersCover ctx B) : AddsTakersCover ctx (A ++ B) :=
   fun c hc => (List.mem_append.mp hc).elim (hA c) (hB c)
 
-/-- **Every node of every case that takes a fresh name covers its rule's parameters.** -/
+/-- **Every node of every case covers its rule's parameters.** -/
 def CasesTakersCover (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, TakersCoverIn c.2
 
@@ -428,7 +433,7 @@ theorem solvePremiseBranches_takersCover [RegistryEvidence registry] (P : GFactP
 
 theorem producerCases_takersCover [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrec : StepRecordingSources refs)
-    (F : GFactPattern Sig) (slot : TimeMetaId) :
+    {F : GFactPattern Sig} (hF : F.wellFormed = true) (slot : TimeMetaId) :
     AddsTakersCover ctx (producerCases registry refs next ctx F slot) := by
   unfold producerCases
   split
@@ -440,7 +445,7 @@ theorem producerCases_takersCover [RegistryEvidence registry]
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
         sc hsc
-      exact ⟨_, rfl, takersCoverIn_checked (built_takerCovers_of_recordsSteps hr) _ _⟩
+      exact ⟨_, rfl, takersCoverIn_checked (built_covers_of_recordsSteps hr hF) _ _⟩
     · exact producerBranches_takersCover registry refs F slot
   · exact producerBranches_takersCover registry refs F slot
 
@@ -525,24 +530,28 @@ theorem kuFact_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {j
   all_goals exact AddsTakersCover.case (by simp)
 
 theorem producer_takersCover [RegistryEvidence registry] (refs : List (SourceRefinement registry))
-    (hrec : StepRecordingSources refs) {F : GFactPattern Sig}
+    (hrec : StepRecordingSources refs) (hwf : WellFormed ctx) {F : GFactPattern Sig}
     (h : checkProducerReduction registry refs next ctx F = some cases) :
     AddsTakersCover ctx cases := by
   unfold checkProducerReduction at h
   split at h
-  · cases h
-    exact producerCases_takersCover registry refs hrec _ _
+  · rename_i slot hslot
+    cases h
+    exact producerCases_takersCover registry refs hrec
+      (hwf.expand _ (factInState_of_consumedSlot? hslot)) _
   · cases h
 
 theorem producerAt_takersCover [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (hrec : StepRecordingSources refs)
-    {F : GFactPattern Sig} {slot : TimeMetaId}
+    (hwf : WellFormed ctx) {F : GFactPattern Sig} {slot : TimeMetaId}
     (h : checkProducerAtReduction registry refs next ctx F slot = some cases) :
     AddsTakersCover ctx cases := by
   unfold checkProducerAtReduction at h
   split at h
-  · cases h
-    exact producerCases_takersCover registry refs hrec _ _
+  · rename_i hm
+    cases h
+    exact producerCases_takersCover registry refs hrec
+      (hwf.expand _ (List.contains_iff_mem.mp hm)) _
   · cases h
 
 theorem openExistsAction_takersCover {φ : NNFFormula Sig}
@@ -788,18 +797,18 @@ end Checkers
 
 /-! ## Every reduction keeps the invariant -/
 
-/-- **Every node of a case of a reduction that takes a fresh name covers its rule's parameters**,
-from a context whose nodes that take one do, over a carrier without a table of variants, with
-sources that record their steps. -/
+/-- **Every node of a case of a reduction covers its rule's parameters**, from a well-formed
+context whose nodes do, over a carrier without a table of variants, with sources that record
+their steps. -/
 theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
     (hrec : StepRecordingSources refs) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx)
+    {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx) (hwf : WellFormed ctx)
     (h : checkReductionFrom registry refs next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
-  | producer F => exact (producer_takersCover registry refs hrec h).cases hctx
-  | producerAt F slot => exact (producerAt_takersCover registry refs hrec h).cases hctx
+  | producer F => exact (producer_takersCover registry refs hrec hwf h).cases hctx
+  | producerAt F slot => exact (producerAt_takersCover registry refs hrec hwf h).cases hctx
   | substitute x t => exact substitute_takersCover registry hctx h
   | solveFor l r x t => exact solveFor_takersCover registry hctx h
   | defVariants x t =>
@@ -840,13 +849,14 @@ theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryE
   | irreducibleEq l r p q => exact (irreducibleEq_takersCover registry h).cases hctx
   | chainStep s k t l => exact (chainStep_takersCover registry h).cases hctx
 
-/-- **Every node of a case of a reduction over the traces the criteria keep that takes a fresh
-name covers its rule's parameters**, with the conditions of `checkReductionFrom_takersCover`,
-whatever the source table. -/
+/-- **Every node of a case of a reduction over the traces the criteria keep covers its rule's
+parameters**, with the conditions of `checkReductionFrom_takersCover`, whatever the source
+table. -/
 theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hv : registry.theory.variants = []) (refs : List (SourceRefinement registry))
     (hrec : StepRecordingSources refs) (D : CriteriaData Sig) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hctx : TakersCoverIn ctx)
+    (hwf : WellFormed ctx)
     (h : checkReductionFromR registry refs D next ctx r = some cases) :
     CasesTakersCover cases := by
   cases r with
@@ -876,38 +886,43 @@ theorem checkReductionFromR_takersCover (registry : GRuleRegistry Sig) [Registry
           exact (tableSolveActionCases?_takersCover registry hi).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_takersCover registry hv refs hrec hctx h
+      exact checkReductionFrom_takersCover registry hv refs hrec hctx hwf h
 
 /-! ## The contexts the checker reaches -/
 
 /-- **Every constraint of a context the checker reaches is no node, or a node that covers its
-rule's parameters where it takes a fresh name** (`TakersCoverIn`, the form the induction
-carries), with the conditions of `Reached.takersCover`. -/
+rule's parameters** (`TakersCoverIn`, the form the induction carries), with the conditions of
+`Reached.takersCover`. -/
 theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hrec : StepRecordingSources refs)
     (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
+    (hwf : ∀ ctx, Reached registry refs D ctx₀ ctx → WellFormed ctx)
     (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ _ hcs hc ih =>
+  | step hr _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
-      exact checkReductionFromR_takersCover registry hv refs hrec (D.withTable table) ih hcs _ hc
+      exact checkReductionFromR_takersCover registry hv refs hrec (D.withTable table) ih
+        (hwf _ hr) hcs _ hc
 
-/-- **Every node of a context the checker reaches that takes a fresh name covers its rule's
-parameters**, from a seed whose nodes that take one do, over a carrier without a table of
-variants, with sources that record their steps (`StepRecordingSources`), whatever the source
-table.  Every case of a checked reduction keeps it (`checkReductionFromR_takersCover`): every node
-a reduction adds is the node of an instance of its rule or a node of `fr` or `isend` at its one
-parameter, but the step a source case records to build its `KU`, a node of `ku_f`, which takes no
-fresh name; a substitution and a rewriting keep the length of a node's instance, and a renaming
-rebuilds the node as the node of an instance. -/
+/-- **Every node of a context the checker reaches covers its rule's parameters**, from a seed
+whose nodes do, over a carrier without a table of variants, with sources that record their steps
+(`StepRecordingSources`), whatever the source table, where every context the checker reaches is
+well formed (`Reached.wellFormed`).  Every case of a checked reduction keeps it
+(`checkReductionFromR_takersCover`): every node a reduction adds is the node of an instance of its
+rule, a node of `fr` or `isend` at its one parameter, or the step a source case records to build
+its `KU(f(args))`, a node of `ku_f` at `args`, which a well-formed query gives `f`'s arity; a
+substitution and a rewriting keep the length of a node's instance, and a renaming rebuilds the
+node as the node of an instance. -/
 theorem Reached.takersCover {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hrec : StepRecordingSources refs)
-    (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table) (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
-  (h.takersCoverIn hv hrec hseed hD).takersCover
+    (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
+    (hwf : ∀ ctx, Reached registry refs D ctx₀ ctx → WellFormed ctx)
+    (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
+  (h.takersCoverIn hv hrec hseed hD hwf).takersCover
 
 end Tamalean.Core.Refutation.Search
