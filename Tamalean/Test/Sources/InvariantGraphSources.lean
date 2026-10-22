@@ -17,6 +17,12 @@ import Tamalean.Examples.DH.PossibilityLaw
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
   construction of `exp`, `mult` or `inv`) a receipt of an honest output and a construction before
   it.
+* **For the criteria's traces**, which `certify` reads (`DefaultGraphSourcesUnderCriteria`): the
+  same sources without the constructions at the theory's symbols at the goal, which normal
+  construction rules out there: on LAK06 no case of `⊕`, on `dh.spthy` none of `exp`, `mult` and
+  `inv`.  Their certificates follow from those over every trace
+  (`GraphSource.ExtendsOn.of_union`), the model checking that the constructions left out are at
+  the theory's symbols (`stepsAreTheoryConstructions`).
 * The certificates' axioms.
 -/
 
@@ -81,6 +87,31 @@ example : DefaultGraphSources.sources (registry := registry) = ExposureLaw.graph
 
 example : CertifiedGraphSources registry ExposureLaw.graphSources := inferInstance
 
+/-- The cases for the criteria's traces at the same goal. -/
+private def casesUnder? : Option (List (Supply × Ctx S)) :=
+  graphActionCases? registry ExposureLaw.graphSourcesUnderCriteria (Supply.ofCtx ctx) ctx ⟨1⟩
+    (.KU (mv 1))
+
+-- For the criteria's traces, no construction of `⊕` at the `KU`'s slot: the extraction, and the
+-- `coerce` with the witness.
+#guard (casesUnder?.map fun cs => cs.map fun c =>
+    nodeRules (c.2.take (c.2.length - ctx.length))) ==
+  some [["coerce", "initiatereader", "fr", "irecv"], ["coerce", "initiatereader", "fr"]]
+
+/-- The model registers them for its criteria, with their certificate over the traces the criteria
+keep. -/
+example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
+    ExposureLaw.graphSourcesUnderCriteria := rfl
+
+example : CertifiedGraphSourcesOn registry
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
+    ExposureLaw.graphSourcesUnderCriteria :=
+  inferInstance
+
+-- The construction of `⊕` is at a symbol of the theory, which normal construction knows.
+#guard stepsAreTheoryConstructions registry
+  (Exposure.collapseStep fun f => !registry.theory.argwise f) registryNormalConstruction.inT
+
 end Xor
 
 /-! ## The keyed origin on `dh.spthy`'s base model -/
@@ -110,6 +141,31 @@ example : DefaultGraphSources.sources (registry := baseRegistry) = PossibilityLa
   rfl
 
 example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := inferInstance
+
+-- For the criteria's traces, no construction of `exp`, `mult` or `inv` at the goal.
+#guard ((KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view false).map fun c =>
+    c.filterMap fun d => match d with
+      | .node _ n => some n.rule.rule.name
+      | _ => none) ==
+  [["coerce", "irecv"], ["coerce", "ku_sign"], ["ku_sign"]]
+
+/-- The model registers them for its criteria, with their certificate over the traces the criteria
+keep. -/
+example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
+    PossibilityLaw.graphSourcesUnderCriteria := rfl
+
+example : CertifiedGraphSourcesOn baseRegistry
+    (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
+    PossibilityLaw.graphSourcesUnderCriteria :=
+  inferInstance
+
+-- The constructions left out are at the theory's symbols, which do not have `sign`.
+#guard stepsAreTheoryConstructions baseRegistry
+  (Exposure.collapseStep fun f => !baseRegistry.theory.argwise f)
+  baseRegistryDeductionOrder.deduction.normal.inT
+#guard stepsAreTheoryConstructions baseRegistry (KeyedOrigin.keyedCollapseStep SignatureCheck.view)
+  baseRegistryDeductionOrder.deduction.normal.inT
+#guard !baseRegistryDeductionOrder.deduction.normal.inT SignatureCheck.view.sym
 
 end DH
 
@@ -142,5 +198,25 @@ info: 'Tamalean.Theories.DHGroup.PossCover.keyGraphSource_extendsOn' depends on 
 -/
 #guard_msgs in
 #print axioms Tamalean.Theories.DHGroup.PossCover.keyGraphSource_extendsOn
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.GraphSource.ExtendsOn.of_union' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms GraphSource.ExtendsOn.of_union
+
+/--
+info: 'Tamalean.Core.Exposure.graphSource_optimized_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Exposure.graphSource_optimized_extendsOn
+
+/--
+info: 'Tamalean.Core.KeyedOrigin.graphSource_optimized_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms KeyedOrigin.graphSource_optimized_extendsOn
 
 end Tamalean.Test.Sources.InvariantGraphSources
