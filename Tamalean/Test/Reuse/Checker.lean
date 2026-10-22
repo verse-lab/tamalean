@@ -14,7 +14,7 @@ of the context, an exclusion lemma whose every disjunct is refuted (the branch c
 ordering in the antecedent refuted by the context's order, a universal left over from an
 earlier instantiation, whose free metavariables stay fixed, a lemma with a single guard,
 equations refuted by the context, and equalities in a lemma's antecedent, Tamarin's equality
-guards.  They also pin the steps around it (`kuLog`, `kuFact`, `inLog`, `openExistsFormula`,
+guards.  They also pin the steps around it (`kuLog`, `kuFact`, `openExistsFormula`,
 `openExistsMsg`), what each rejects, which formulas are guarded as Tamarin requires, and which
 instance the search takes (`saturationMove?`).
 -/
@@ -197,12 +197,6 @@ example : timeGuardClash registry ctxT = true := by decide
 example : timeGuardClash registry (ctxT.erase (Constraint.adjacent ⟨2⟩ ⟨3⟩ ⟨4⟩)) = false := by
   decide
 
-private def ctxI : Ctx S := [.factInState (.In (mv 3)) ⟨2⟩]
-
-example : checkReduction registry [] ctxI (.inLog (mv 3) ⟨2⟩) =
-    some [[.observed (.K (mv 3)) ⟨3⟩, .factInState (.KU (mv 3)) ⟨3⟩, .ltIdx ⟨3⟩ ⟨2⟩] ++ ctxI] := by
-  decide
-
 /-! ## Equations: refuted by the swapped complement, and by a clash of constants -/
 
 /-- `∀#60. ¬Commit(…)@#60 ∨ ?1 = ?2`. -/
@@ -305,12 +299,10 @@ example : (checkReduction registry []
 example : checkReduction registry [] [.observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩]
     (.instantiate capF [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)]) = none := by decide
 
-/-- `kuLog` needs a reachable `KU`, `kuFact` a logged one, `inLog` a reachable `In`. -/
+/-- `kuLog` needs a reachable `KU`, `kuFact` a logged one. -/
 example : checkReduction registry [] [.observed (.KU (mv 3)) ⟨2⟩] (.kuLog (mv 3) ⟨2⟩) = none := by
   decide
 example : checkReduction registry [] [.factInState (.KU (mv 3)) ⟨2⟩] (.kuFact (mv 3) ⟨2⟩) =
-    none := by decide
-example : checkReduction registry [] [.factInState (.KU (mv 3)) ⟨2⟩] (.inLog (mv 3) ⟨2⟩) =
     none := by decide
 
 /-! ## The instance the search takes

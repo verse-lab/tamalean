@@ -262,6 +262,14 @@ theorem _root_.Tamalean.Core.FactSourceCase.noIrreducible_added (sc : FactSource
   | none => exact noIrreducible_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`FactSourceCase.noIrreducible_added`), and the exploitation of its building step's premises. -/
+theorem _root_.Tamalean.Core.FactSourceCase.noIrreducible_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoIrreducible (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (FactSourceCase.noIrreducible_added sc q k) fun s nd _ =>
+    noIrreducible_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps a context without a normal-form condition -/
 
 /-- **Every case puts constraints in front of the context, none of them a normal-form
@@ -361,7 +369,7 @@ theorem producerCases_noIrreducible [RegistryEvidence registry]
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noIrreducible_added _ _ _⟩
+      exact ⟨_, rfl, FactSourceCase.noIrreducible_checked registry _ _ _⟩
     · exact producerBranches_noIrreducible registry refs F slot
   · exact producerBranches_noIrreducible registry refs F slot
 
@@ -439,13 +447,6 @@ theorem kuFact_noIrreducible [RegistryEvidence registry] {t : Sig.GTermPattern} 
     (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoIrreducible ctx cases :=
         by
   unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoIrreducible.case (by simp)
-
-theorem inLog_noIrreducible [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoIrreducible ctx cases := by
-  unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsNoIrreducible.case (by simp)
@@ -770,7 +771,6 @@ theorem checkReductionFrom_noIrreducible (registry : GRuleRegistry Sig)
   | openExistsMsg φ => exact (openExistsMsg_noIrreducible h).cases hctx
   | kuLog t s => exact (kuLog_noIrreducible registry h).cases hctx
   | kuFact t j => exact (kuFact_noIrreducible registry h).cases hctx
-  | inLog t s => exact (inLog_noIrreducible registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noIrreducible h).cases hctx
   | nodeEq s t => exact (nodeEq_noIrreducible h).cases hctx
   | solvePremise t l => exact (solvePremise_noIrreducible registry h).cases hctx

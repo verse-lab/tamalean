@@ -291,11 +291,6 @@ theorem kuFact_namesUnprimed [RegistryEvidence registry] (hctx : NamesUnprimed c
     AddsNamesUnprimed ctx cases :=
   kuFact_allConcrete (test := GTerm.unprimed) registry hctx h
 
-theorem inLog_namesUnprimed [RegistryEvidence registry] (hctx : NamesUnprimed ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNamesUnprimed ctx cases :=
-  inLog_allConcrete (test := GTerm.unprimed) registry hctx h
-
 theorem openExistsAction_namesUnprimed (hctx : NamesUnprimed ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNamesUnprimed ctx cases :=
   openExistsAction_allConcrete (test := GTerm.unprimed) hctx h

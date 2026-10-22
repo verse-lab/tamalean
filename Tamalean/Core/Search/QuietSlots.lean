@@ -5,12 +5,11 @@ import Tamalean.Core.Search.ProgressMoves
 /-!
 # The facts the search places at a fresh slot stay at a slot without a step
 
-Three reductions put a fact in a state at a fresh slot, without a step there: `kuFact` (the `KU`
-of a logged `KU`, right after its logging), `inLog` (the `KU` of a received message, where the
-sending step logs `K`), and a source case (its ingredient facts).  A copy of a fact along an
-equation (`rewriteFact`) stays at the fact's slot.  Such a fact is no premise of a node at its
-slot, and the condition on the steps' instances reports it where a merge puts its slot in the
-class of a node's slot, or where a reduction adds a node at its slot (`notOfStep`).
+Two reductions put a fact in a state at a fresh slot, without a step there: `kuFact` (the `KU`
+of a logged `KU`, right after its logging) and a source case (its ingredient facts).  A copy of a
+fact along an equation (`rewriteFact`) stays at the fact's slot.  Such a fact is no premise of a
+node at its slot, and the condition on the steps' instances reports it where a merge puts its
+slot in the class of a node's slot, or where a reduction adds a node at its slot (`notOfStep`).
 
 The checker accepts both for `kuFact`: an instance of the statement that no step lies between the
 logging and the fresh slot (`Constraint.adjacent`), at a node's slot, split by `splitNotBefore`,
@@ -18,24 +17,21 @@ equates the fresh slot with that node's.  The search does not: it instantiates o
 universals, at the slots of the observations their guards match.  This module proves it for the
 facts of `kuFact` and of the source cases, over the contexts the search reaches without a source
 table (`SearchReachable.factsPlaced`): every fact the leaf places in a state is a premise of a
-node at its slot, or is at a slot where the leaf observes a sending (`SentSlot`), or is at a
-quiet slot (`QuietSlot`), which no constraint mentions but facts in a state, orderings and
-statements that no step lies between two slots.  A quiet slot is in a class of its own, without
-a node (`QuietSlot.classRep_ne`).
+node at its slot, or is at a quiet slot (`QuietSlot`), which no constraint mentions but facts in
+a state, orderings and statements that no step lies between two slots.  A quiet slot is in a
+class of its own, without a node (`QuietSlot.classRep_ne`).
 
 The one other reduction that puts a fact in a state, `kdBeforeKu`, puts the `KD` at the slot of
 a logged `KU` only with the `coerce` it adds there, whose premise the `KD` is
 (`kdBeforeKu_case_placed`), as Tamarin adds the `coerce` node of a `KU` with its `KD` premise.
+A received message is no fact at a fresh slot: the checker adds its sending step, with its `KU`
+logged, with the node that receives it (`withExploit`), as Tamarin does.
 
 The proof is one classification of the cases of every reduction (`AddsPlaced`): each case puts
 constraints in front of the context; they mention a slot of the context only where the context
 gives it a step, an action or an equality already, or in a way that keeps it quiet, and the facts
 they place are placed.  An instance of a universal is the one reduction whose data name slots:
 the search's saturation takes it only at the slots of observations (`InstanceAt`).
-
-The fact of `inLog` is at a slot with the observation `K t`.  An instance of a lemma guarded by `K`
-can equate that slot with a node's, and a protocol rule with the action `K` can take it; that part
-of the gap is left (`NotOfStepLeft`).
 -/
 
 namespace Tamalean.Core.Refutation.Search
@@ -73,11 +69,6 @@ slot. -/
 def QuietSlot (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
   ∀ c ∈ ctx, s ∈ c.timeMetas → c.keepsQuiet = true
 
-/-- **The context observes a sending at the slot `#s`**: the action `K` of the attacker's
-`isend`, which `inLog` adds at the slot where it places the `KU` of the message sent. -/
-def SentSlot (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
-  ∃ t, Constraint.observed (.K t) s ∈ ctx
-
 /-- **The context mentions the slot `#s` without keeping it quiet**: a constraint of `ctx`
 mentions it, and that constraint does not keep it quiet. -/
 def LoudIn (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
@@ -94,17 +85,10 @@ theorem LoudIn.mono {C D : Ctx Sig} {s : TimeMetaId} (h : LoudIn C s) (hCD : ∀
   obtain ⟨c, hc, hs, hk⟩ := h
   exact ⟨c, hCD c hc, hs, hk⟩
 
-theorem SentSlot.mono {C D : Ctx Sig} {s : TimeMetaId} (h : SentSlot C s)
-    (hCD : ∀ c ∈ C, c ∈ D) : SentSlot D s := by
-  obtain ⟨t, ht⟩ := h
-  exact ⟨t, hCD _ ht⟩
-
 /-- **Every fact the context places in a state is placed**: it is a premise of a node at its slot
-(`PremiseOfNode`), or the context observes a sending at its slot (`SentSlot`), or its slot is
-quiet (`QuietSlot`). -/
+(`PremiseOfNode`), or its slot is quiet (`QuietSlot`). -/
 def FactsPlaced (ctx : Ctx Sig) : Prop :=
-  ∀ F s, Constraint.factInState F s ∈ ctx →
-    PremiseOfNode ctx F s ∨ SentSlot ctx s ∨ QuietSlot ctx s
+  ∀ F s, Constraint.factInState F s ∈ ctx → PremiseOfNode ctx F s ∨ QuietSlot ctx s
 
 /-- A context without constraints but formulas places no fact in a state. -/
 theorem factsPlaced_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
@@ -261,8 +245,7 @@ def KeepsQuiet (next : Supply) (ctx X : Ctx Sig) : Prop :=
 
 /-- **The facts `X` places in a state are placed in `C`.** -/
 def PlacedIn (C X : Ctx Sig) : Prop :=
-  ∀ F s, Constraint.factInState F s ∈ X →
-    PremiseOfNode C F s ∨ SentSlot C s ∨ QuietSlot C s
+  ∀ F s, Constraint.factInState F s ∈ X → PremiseOfNode C F s ∨ QuietSlot C s
 
 /-- **Every case puts constraints in front of the context that keep its quiet slots quiet and
 place their facts.** -/
@@ -332,10 +315,9 @@ theorem FactsPlaced.append {next : Supply} {ctx X : Ctx Sig} (hb : next.Bounds c
   intro F s hm
   rcases List.mem_append.mp hm with hm | hm
   · exact hp F s hm
-  rcases hctx F s hm with ht | hl | hq
+  rcases hctx F s hm with ht | hq
   · exact .inl (ht.mono hsub)
-  · exact .inr (.inl (hl.mono hsub))
-  · refine .inr (.inr fun c hc hs => ?_)
+  · refine .inr fun c hc hs => ?_
     rcases List.mem_append.mp hc with hc | hc
     · cases hkc : c.keepsQuiet
       · rcases hk c hc s hs hkc with hl | hle
@@ -649,30 +631,73 @@ theorem mem_materializeBuilt {q : TimeMetaId} {m : Nat} {b : Option (Checker.Nod
           slotsOK_nodeBody (ok := fun v => m ≤ v.val) nd (Nat.le_refl _) c h s hs⟩
       · exact ⟨rfl, .inl rfl⟩
 
-/-- **A source case keeps the context's quiet slots quiet and places its facts at quiet slots**:
-its ingredient facts at the slots from `k` on, each mentioned only by the facts and orderings of
-the case, its recorded conclusions and the step that builds its fact at later slots, its
-equations at none; where the context's slots are below `k`. -/
-theorem added_placed {ctx : Ctx Sig} {next : Supply} (hb : next.Bounds ctx)
-    (sc : FactSourceCase Sig) (q : TimeMetaId) :
-    KeepsQuiet next ctx (sc.added q next.slot) ∧
-      PlacedIn (sc.added q next.slot ++ ctx) (sc.added q next.slot) := by
-  -- what every constraint of the case is
-  have hcases : ∀ c ∈ sc.added q next.slot,
-      c.timeMetas = [] ∨ c ∈ FactSourceCase.materializeFrom q next.slot sc.ingredientFacts ∨
+/-- A constraint of a body with its node's premises exploited is one of the body, or one of the
+exploitation of the premises of the node it starts with. -/
+theorem mem_withExploit' (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {body : Ctx Sig} {base : Nat} {x : Constraint Sig} (h : x ∈ withExploit registry body base) :
+    x ∈ body ∨
+      ∃ s nd rest, body = .node s nd :: rest ∧ x ∈ exploitPremises registry nd s base := by
+  unfold withExploit at h
+  split at h
+  · rename_i s nd rest
+    rcases List.mem_append.mp h with h | h
+    · exact .inl h
+    · exact .inr ⟨s, nd, rest, rfl, h⟩
+  · exact .inl h
+
+/-- **What a constraint of a source case is, as the checker adds it** (`FactSourceCase.checked`):
+one without a slot (an equation), an ingredient fact or its ordering, or a constraint that is no
+fact and keeps its slots quiet or mentions slots after the ingredients' only: a recorded
+conclusion, the building step, and the exploitation of its premises, at slots after the case's
+own. -/
+theorem mem_checked_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) {c : Constraint Sig}
+    (hc : c ∈ sc.checked registry q k) :
+    c.timeMetas = [] ∨ c ∈ FactSourceCase.materializeFrom q k sc.ingredientFacts ∨
       (c.isFact = false ∧ (c.keepsQuiet = true ∨ ∀ s ∈ c.timeMetas,
-        next.slot + sc.ingredientFacts.length ≤ s.val)) := by
-    intro c hc
-    simp only [FactSourceCase.added, List.mem_append, List.mem_map] at hc
-    rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
-    · exact .inl (timeMetas_eqTerm _ _)
-    · exact .inr (.inl hc)
-    · exact .inr (.inr (mem_materializeConcluded hc))
+        k + sc.ingredientFacts.length ≤ s.val)) := by
+  simp only [FactSourceCase.checked, List.mem_append, List.mem_map] at hc
+  rcases hc with ((⟨e, -, rfl⟩ | hc) | hc) | hc
+  · exact .inl (timeMetas_eqTerm _ _)
+  · exact .inr (.inl (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hc))
+  · exact .inr (.inr (mem_materializeConcluded hc))
+  · rcases mem_withExploit' registry hc with hc | ⟨u, nd, rest, hbody, hc⟩
     · obtain ⟨hf, hk⟩ := mem_materializeBuilt hc
       refine .inr (.inr ⟨hf, hk.imp_right fun h s hs => ?_⟩)
       have := h s hs
       omega
-  refine ⟨fun x hx s hs hk => ?_, fun F s hm => .inr (.inr ?_)⟩
+    · -- the exploitation: no fact, at the building step's slot or from the case's ceiling on
+      refine .inr (.inr ⟨noFact_exploitPremises registry nd u _ c hc, .inr fun s hs => ?_⟩)
+      have hnode : Constraint.node u nd ∈ sc.added q k := by
+        simp only [FactSourceCase.added, List.mem_append]
+        exact .inr (hbody ▸ List.mem_cons_self)
+      have hu : k + sc.ingredientFacts.length ≤ u.val := by
+        cases hb : sc.built with
+        | none => simp [hb, FactSourceCase.materializeBuilt] at hbody
+        | some n =>
+            simp only [hb, FactSourceCase.materializeBuilt, nodeBody, List.cons_append,
+              List.cons.injEq] at hbody
+            obtain ⟨⟨rfl, -⟩, -⟩ := hbody
+            dsimp only
+            omega
+      have hceil : u.val < ctxSlotCeil (sc.added q k) :=
+        slot_lt_ctxSlotCeil hnode (by simp [Constraint.timeMetas])
+      exact slotsOK_exploitPremises (ok := fun v => k + sc.ingredientFacts.length ≤ v.val)
+        registry nd hu (fun i => by dsimp only; omega) c hc s hs
+
+/-- **A source case keeps the context's quiet slots quiet and places its facts at quiet slots**,
+as the checker adds it (`FactSourceCase.checked`): its ingredient facts at the slots from `k` on,
+each mentioned only by the facts and orderings of the case, its recorded conclusions, the step
+that builds its fact and the exploitation of that step's premises at later slots, its equations
+at none; where the context's slots are below `k`. -/
+theorem checked_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {ctx : Ctx Sig} {next : Supply} (hb : next.Bounds ctx)
+    (sc : FactSourceCase Sig) (q : TimeMetaId) :
+    KeepsQuiet next ctx (sc.checked registry q next.slot) ∧
+      PlacedIn (sc.checked registry q next.slot ++ ctx) (sc.checked registry q next.slot) := by
+  have hcases := fun c (hc : c ∈ sc.checked registry q next.slot) =>
+    mem_checked_cases registry sc q next.slot hc
+  refine ⟨fun x hx s hs hk => ?_, fun F s hm => .inr ?_⟩
   · rcases hcases x hx with h | h | ⟨-, h | h⟩
     · rw [h] at hs; cases hs
     · rw [(mem_materializeFrom h).1] at hk; cases hk
@@ -731,7 +756,7 @@ theorem producerCases_placed [RegistryEvidence registry] (hb : next.Bounds ctx)
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      obtain ⟨hk, hp⟩ := added_placed hb sc slot
+      obtain ⟨hk, hp⟩ := checked_placed registry hb sc slot
       exact ⟨_, rfl, hk, hp⟩
     · exact producerBranches_placed registry refs F slot
   · exact producerBranches_placed registry refs F slot
@@ -995,34 +1020,12 @@ theorem kuFact_placed [RegistryEvidence registry] (hb : next.Bounds ctx) {t : Si
     intro F s hm
     rcases List.mem_cons.mp hm with hm | hm
     · cases hm
-      refine .inr (.inr fun c hc hs => ?_)
+      refine .inr fun c hc hs => ?_
       rcases List.mem_append.mp hc with hc | hc
       · exact hall c hc
       · exact absurd (Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil hc hs) hb.2) (Nat.lt_irrefl _)
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with hm | hm <;> cases hm
-  · cases h
-
-theorem inLog_placed [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsPlaced next ctx cases := by
-  unfold checkInLogReduction at h
-  split at h
-  · cases h
-    refine AddsPlaced.case (fun x hx u hu hk => ?_) ?_
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl | rfl
-      · rw [timeMetas_observed, List.mem_singleton] at hu
-        subst hu
-        exact .inr (Nat.le_refl _)
-      · cases hk
-      · cases hk
-    · intro F s' hm
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
-      rcases hm with hm | hm | hm
-      · cases hm
-      · cases hm
-        exact .inr (.inl ⟨_, List.mem_append_left _ List.mem_cons_self⟩)
-      · cases hm
   · cases h
 
 theorem kuImplicitAdded_slots (c : Nat) (j : TimeMetaId) :
@@ -1491,10 +1494,9 @@ theorem rewriteFact_placed (hctx : FactsPlaced ctx) {F : GFactPattern Sig}
       rw [List.mem_singleton] at hm
       cases hm
       rcases Ctx.mem_expand hF with hF | ⟨u, n, hn, hr⟩ | ⟨u, k, t, l, -, he⟩
-      · rcases hctx F slot hF with ht | hl | hq
+      · rcases hctx F slot hF with ht | hq
         · exact .inl (tied ht)
-        · exact .inr (.inl (hl.mono hsub))
-        · refine .inr (.inr fun c hc hs => ?_)
+        · refine .inr fun c hc hs => ?_
           rcases List.mem_cons.mp hc with rfl | hc
           · rfl
           · exact hq c hc hs
@@ -1595,14 +1597,9 @@ theorem factsPlaced_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx 
   · exact absurd rfl ((hY _ hm).2 F' s)
   obtain ⟨c, hc, hce⟩ := List.mem_map.mp hm
   obtain ⟨F, rfl, rfl⟩ := substitute_eq_factInState hce
-  rcases hctx F s hc with hp | ⟨u, hu⟩ | hq
+  rcases hctx F s hc with hp | hq
   · exact .inl (PremiseOfNode.substitute registry hdef hp)
-  · refine .inr (.inl ⟨u.subst (substAt x t), ?_⟩)
-    have hm := List.mem_append_right Y
-      (List.mem_map_of_mem (f := Constraint.substitute registry.theory x t) hu)
-    rw [substitute_observed registry.theory x t (.K u) s] at hm
-    exact hm
-  · refine .inr (.inr fun c' hc' hs => ?_)
+  · refine .inr fun c' hc' hs => ?_
     rcases List.mem_append.mp hc' with hc' | hc'
     · rw [(hY _ hc').1] at hs; cases hs
     · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
@@ -1667,13 +1664,9 @@ theorem normalize_placed (hT : registry.theory.constructorStructural = true)
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp hm
     obtain ⟨F, rfl, rfl⟩ := replaceP_eq_factInState hde
     have hF : F.constructorOnly = true := hnd _ hd
-    rcases hctx F s hd with hp | ⟨u, hu⟩ | hq
+    rcases hctx F s hd with hp | hq
     · exact .inl (PremiseOfNode.normalize registry hT hnd hpq hc hF hp)
-    · refine .inr (.inl ⟨u.replaceP p q, ?_⟩)
-      have hm := List.mem_map_of_mem (f := Constraint.replaceP p q) hu
-      rw [replaceP_observed p q (.K u) s] at hm
-      exact hm
-    · refine .inr (.inr fun c' hc' hs => ?_)
+    · refine .inr fun c' hc' hs => ?_
       obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
       rw [Constraint.timeMetas_replaceP] at hs
       exact replaceP_keepsQuiet p q (hq c₀ hc₀ hs)
@@ -2055,7 +2048,6 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
     | openExistsMsg φ => exact openExistsMsg_placed h
     | kuLog t s => exact kuLog_placed registry h
     | kuFact t j => exact kuFact_placed registry hb h
-    | inLog t s => exact inLog_placed registry h
     | splitNotBefore i j => exact splitNotBefore_placed h
     | nodeEq s t => exact nodeEq_placed h
     | solvePremise t l => exact solvePremise_placed registry h
@@ -2505,10 +2497,6 @@ theorem findGuardMatch_slots {α : Type}
             rcases List.mem_cons.mp hvm with rfl | hvm
             · exact nofun
             · exact hv v hvm
-        | sent t s' =>
-            rcases List.mem_cons.mp hvm with rfl | hvm
-            · exact nofun
-            · exact hv v hvm
       have hρ' : (match src with | .real => virt | _ => src :: virt) = [] →
           ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
         intro hnil e he
@@ -2521,7 +2509,6 @@ theorem findGuardMatch_slots {α : Type}
               · exact hs
               · exact hρ hnil e he
         | ku t s' => cases hnil
-        | sent t s' => cases hnil
       split at h
       · cases h
       · split at h
@@ -2559,10 +2546,6 @@ theorem observed_of_mem_reuseObs {rc : Ctx Sig} {defs : List (TermMetaId × Sig.
     · split at ho
       · cases ho
       · rw [List.mem_singleton.mp ho] at hr; cases hr
-    · split at ho
-      · cases ho
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-        rcases ho with rfl | rfl <;> cases hr
     · cases ho
 
 /-- **The instance the saturation proposes binds slots of observations of the context, or of
@@ -2599,19 +2582,13 @@ theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · split at hr
       · cases hr; trivial
       · cases hr
-  · split at hr
-    · cases hr
-    · split at hr
-      · cases hr; trivial
-      · cases hr
-  · rename_i hku hsent
+  · rename_i hku
     have hnil : virt' = [] := by
       rcases virt' with _ | ⟨v, rest⟩
       · rfl
       · cases v with
         | real => exact absurd rfl (hvirt _ List.mem_cons_self)
         | ku t s => exact (hku t s rest rfl).elim
-        | sent t s => exact (hsent t s rest rfl).elim
     simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
     obtain ⟨-, -, -, -, hr⟩ := hr
     cases hr
@@ -2734,7 +2711,7 @@ theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig}
     fun _ hx => ia_of_mem_actionOriginMoves (mem_of_mem_kuDiscipline (by rw [hkd]; exact hx))
   have hm : ∀ x, x ∈ derivedMoves ∨ x ∈ goalMoves → InstanceOK ctx x := by
     intro x hx
-    have hx := (List.mem_filter.mp (mem_of_partition hdg hx)).1
+    have hx := mem_of_partition hdg hx
     simp only [List.mem_append] at hx
     rcases hx with ((hx | hx) | hx) | hx
     · exact hk x (.inl hx)
@@ -2876,8 +2853,8 @@ theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
           · split at h
             · split at h
               · refine key _ (fun _ hr => ?_) h
-                rcases AttackerMoves.mem_provenanceMoves hr with
-                  ⟨_, _, _, -, rfl⟩ | ⟨_, _, -, rfl⟩ <;> trivial
+                obtain ⟨_, _, _, -, rfl⟩ := AttackerMoves.mem_provenanceMoves hr
+                trivial
               · refine key _ (fun _ hr => ?_) h
                 rcases AttackerMoves.mem_explainMoves hr with
                   ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
@@ -2894,7 +2871,7 @@ theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
             · exact ia_premiseMove
         · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
       · exact key _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
-    · exact key _ (fun _ hr => ia_of_mem_producerMoves (List.mem_filter.mp hr).1) h
+    · exact key _ (fun _ hr => ia_of_mem_producerMoves hr) h
   · exact key _ (fun _ hr => ia_of_mem_chainMoves hr) h
 
 theorem ia_of_mem_deferredMoves {registry : GRuleRegistry Sig}
@@ -2918,7 +2895,7 @@ theorem ia_of_mem_deferredMoves {registry : GRuleRegistry Sig}
       · exact ia_of_mem_backstopMoves ha h
       · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
     · exact key _ (fun _ hr => ia_of_mem_lastResortMoves hr) h
-  · exact key _ (fun _ hr => ia_of_mem_producerMoves (List.mem_filter.mp hr).1) h
+  · exact key _ (fun _ hr => ia_of_mem_producerMoves hr) h
 
 /-- The substitution the search takes is no instance. -/
 theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -3115,14 +3092,13 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
 
 /-- **A constraint of a leaf that the condition on the steps' instances may report, as far as it
 is known**, for the search with the source table `table`: the constraint is a fact of no node at
-its slot (`OfNodeAt`), and it is either a
-conclusion or a fact in a state at a slot in the class of the slot of a node, where the leaf
-observes a sending (`K`) at that slot if the search has no source table. -/
+its slot (`OfNodeAt`), and it is either a conclusion, or, where the search has a source table, a
+fact in a state at a slot in the class of the slot of a node. -/
 def NotOfStepLeft (table : List (SourceEntry Sig)) (ctx : Ctx Sig) (c : Constraint Sig) : Prop :=
   ¬OfNodeAt ctx c ∧
     ((∃ F s, c = .factInState F s ∧ (∃ u n, Constraint.node u n ∈ ctx ∧
         classRep (slotClasses (readCtx ctx)) u.val = classRep (slotClasses (readCtx ctx)) s.val) ∧
-        (table = [] → SentSlot ctx s)) ∨
+        table ≠ []) ∨
       ∃ F s, c = .conclusionAt F s)
 
 /-- **What the condition on the steps' instances can report at a leaf the search reaches** is a
@@ -3130,8 +3106,7 @@ constraint for which the gap is stated (`NotOfStepLeft`), where every premise th
 loosely is a premise of a node at its slot (`ConsumptionsTied`), and, without a source table,
 every fact it places in a state is placed (`FactsPlaced`).  A fact at a quiet slot is in a class
 without a node (`QuietSlot.classRep_ne`), and a fact of a node at its slot is not reported
-(`notOfStepUnanswered_of_leafFailure`); what is left is a fact at a slot where the leaf observes a
-sending, the `KU` of `inLog` or a copy of it. -/
+(`notOfStepUnanswered_of_leafFailure`); so without a source table no fact in a state is left. -/
 theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
@@ -3144,9 +3119,8 @@ theorem notOfStepLeft_of_leafFailure {registry : GRuleRegistry Sig}
   obtain ⟨hno, h | h⟩ := notOfStepUnanswered_of_leafFailure hT hnd htied hf
   · obtain ⟨F, s, rfl, hcls⟩ := h
     refine ⟨hno, .inl ⟨F, s, rfl, hcls, fun ht => ?_⟩⟩
-    rcases hplaced ht F s hmem with htie | hsent | hq
+    rcases hplaced ht F s hmem with htie | hq
     · exact absurd htie hno
-    · exact hsent
     · obtain ⟨u, n, hn, hrep⟩ := hcls
       exact absurd hrep (hq.classRep_ne hn)
   · exact ⟨hno, .inr h⟩

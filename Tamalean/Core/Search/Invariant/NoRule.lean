@@ -243,6 +243,14 @@ theorem _root_.Tamalean.Core.FactSourceCase.noRule_added (sc : FactSourceCase Si
   | none => exact noRule_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it, records no step loosely**: its materialization, and
+the exploitation of its building step's premises (`FactSourceCase.checked`). -/
+theorem _root_.Tamalean.Core.FactSourceCase.noRule_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoRule (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (sc.noRule_added q k) fun s nd _ =>
+    noRule_exploitPremises registry nd s _
+
 /-! ## The rules the cases of a reduction record loosely -/
 
 /-- **Every case puts constraints in front of the context, none of them a step's rule**: the
@@ -367,7 +375,7 @@ theorem producerCases_adds [RegistryEvidence registry] (refs : List (SourceRefin
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noRule_added _ _ _⟩
+      exact ⟨_, rfl, FactSourceCase.noRule_checked registry _ _ _⟩
     · exact producerBranches_adds registry refs F slot
   · exact producerBranches_adds registry refs F slot
 
@@ -441,13 +449,6 @@ theorem kuLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeM
 theorem kuFact_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoRule ctx cases := by
   unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoRule.case (by simp)
-
-theorem inLog_adds [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoRule ctx cases := by
-  unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsNoRule.case (by simp)
@@ -778,7 +779,6 @@ theorem checkReductionFrom_rulesKept (registry : GRuleRegistry Sig) [RegistryEvi
   | openExistsMsg φ => exact RulesKept.of_adds (openExistsMsg_adds h)
   | kuLog t s => exact RulesKept.of_adds (kuLog_adds registry h)
   | kuFact t j => exact RulesKept.of_adds (kuFact_adds registry h)
-  | inLog t s => exact RulesKept.of_adds (inLog_adds registry h)
   | splitNotBefore i j => exact RulesKept.of_adds (splitNotBefore_adds h)
   | nodeEq s t => exact RulesKept.of_adds (nodeEq_adds h)
   | solvePremise t l => exact RulesKept.of_adds (solvePremise_adds registry h)

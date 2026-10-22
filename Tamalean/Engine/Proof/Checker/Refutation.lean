@@ -205,11 +205,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   logging `KU p` concludes it (`RegistryEvidence.kuConcluded`).  Tamarin solves a `KU` action
   like a `KU` premise, through its sources. -/
   | kuFact (t : Sig.GTermPattern) (j : TimeMetaId)
-  /-- The context's reachable `In t` at `#s` was sent at a fresh slot before `#s`, which logged
-  `K t` and had `KU t` available: only the attacker's `isend` concludes `In`
-  (`RegistryEvidence.inOnlyFromSend`).  Tamarin inserts this node as soon as an `In` premise
-  appears. -/
-  | inLog (t : Sig.GTermPattern) (s : TimeMetaId)
   /-- **Eager splitting of a transparent constructor application**: the context's logged
   `KU (f(a₁, …, aₙ))` at `#j` had each `KU aₖ` logged at a fresh slot before `#j`.  Tamarin's
   `insertAction` (`Theory/Constraint/Solver/Reduction.hs`) adds these actions as soon as a `KU`

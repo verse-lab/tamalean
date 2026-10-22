@@ -11,17 +11,15 @@ message the attacker sent, so its `KU` comes before the `KD`, and the forbidden 
 leaf once the leaf records that way.  The search's last tier proposes the moves that record it
 (`Search.provenanceMoves`).  This file has
 
-* **two leaves**, built by hand, that the check fails with such a `KD` only, and at which the
-  earlier tiers of the search have no move, with the bookkeeping of a path that chased the leaf's
-  facts once.  The new moves lead the search to close them:
-  * an echo that passes what it receives through two persistent facts, where the check supplies
-    each step's premise by counting, and nothing orders the middle step.  The moves are the
-    solutions of the premises (`solvePremise`), which add the edges;
-  * an echo that receives a pair, with no step that sends the pair: the check takes the `KU` of
-    a pair of variables as trivial, so that nothing logs the `KU` of the pair's components.  The
-    move is the sending of the pair (`inLog`), whose `KU` the eager moves then log and split.  (A
-    step the search inserts by a rule has its `In` premise sent already, `withExploit`; the leaf
-    leaves that sending out, as an `In` that the leaf has otherwise would be);
+* **two leaves**, built by hand, at which the earlier tiers of the search have no move, with the
+  bookkeeping of a path that chased the leaf's facts once:
+  * an echo that passes what it receives through two persistent facts, whose premises no edge
+    ends at, and nothing orders the middle step.  The check reads those premises by their edges,
+    and fails the leaf at them; the moves are the solutions of the premises (`solvePremise`),
+    which add the edges, and which `provenanceMoves` proposes too, as the variable's way;
+  * an echo that receives a pair.  The step that sent the pair comes with the echo's node, with
+    the pair's `KU` logged before it (`withExploit`), so the eager moves log and split it, and no
+    move of the last tier is needed: the leaf closes;
 * **models of these kinds**, and one that binds the variable by an `Fr`, whose secrecy `certify`
   proves with the sources of no refinement (`using []`);
 * **a rule that binds a variable of an output in no premise**, `[] --> [!St(x)]`: such a variable
@@ -78,7 +76,6 @@ namespace Tamalean.Test.Search.ProvenanceMoves
 /-- A move, as its kind and the slot and position it is at. -/
 def moveKey {Sig : GProtocolSignature} : Reduction Sig → String
   | .solvePremise s l => s!"solvePremise #{s.val} {l}"
-  | .inLog _ s => s!"inLog #{s.val}"
   | r => reductionTag r
 
 /-! ## Persistent facts the check supplies by counting -/
@@ -96,8 +93,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 it, and the attacker receives the output at `#2`, where the leaf records the conclusion `KD(?0)`,
 as it records a step of a chain.  The attacker sent `?0` at `#5`, before `#4`, by `isend`; the
 eager moves have logged its `KU` at `#6`, and ordered `#2` before `#6`.  No edge leads into the
-premises of `Send` and `Move`: the check counts `Move` and `Store` as their suppliers, and nothing
-orders `Move`. -/
+premises of `Send`, `Move` and `Store`, and nothing orders `Move`. -/
 private def stored : Ctx S :=
   [Constraint.ltIdx ⟨2⟩ ⟨6⟩, .observed (.KU (mv 0)) ⟨6⟩, Constraint.ltIdx ⟨6⟩ ⟨5⟩,
     Constraint.ltIdx ⟨5⟩ ⟨4⟩] ++
@@ -106,11 +102,16 @@ private def stored : Ctx S :=
   matchedRuleBody Send [] 0 ⟨1⟩ ++ matchedRuleBody Move [] 0 ⟨3⟩ ++
   matchedRuleBody Store [] 0 ⟨4⟩
 
--- the check fails the leaf with the `KD` of `?0` only, and the leaf test leaves it open
-#guard firstFailure registry D [] stored {} matches some (.normalForm (.kdOfVariable ..))
+-- the check fails the leaf at the premise of `Send`, which it reads by its edge, and the leaf
+-- test leaves it open
+#guard firstFailure registry D [] stored {} matches
+  some (.goal (.premise (.unsupplied _ ⟨1⟩ (some 0))))
 #guard !leafCloses registry stored
 
--- the moves: the solutions of the premises of `Send` and `Move`, which the search accepts
+-- the moves for the premises without an edge: their solutions; those of `Send` and `Move`, which
+-- carry the variable, record where it comes from, and the search accepts them
+#guard (supplyMoves registry [] stored).map moveKey ==
+  ["solvePremise #1 0", "solvePremise #3 0", "solvePremise #4 0"]
 #guard (provenanceMoves registry D stored).map moveKey ==
   ["solvePremise #1 0", "solvePremise #3 0"]
 #guard (provenanceMoves registry D stored).all fun r =>
@@ -137,7 +138,7 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
 -- where the path has chased the facts, the search's moves are the solutions of the premises, of
 -- its last tier
 #guard (acceptedMoves registry [] D stored chased).map (moveKey ·.1) ==
-  (provenanceMoves registry D stored).map moveKey
+  (supplyMoves registry [] stored).map moveKey
 
 -- the search solves `Send`'s premise and the new `Move` step's, which adds a `Store` step with
 -- the sending of what it receives (`withExploit`); the merge of the two loggings of `KU(?0)`
@@ -158,17 +159,17 @@ private abbrev D : CriteriaData S :=
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- `Echo` at `#1` receives `<?0, ?1>` and sends `?0`, which the attacker receives at `#2`, where
-the leaf records the conclusion `KD(?0)`.  No step sends the pair, and the check takes its `KU`
-as trivial. -/
+the leaf records the conclusion `KD(?0)`.  The node of `Echo` has its `In` premise exploited, as
+every reduction that adds a node adds it (`withExploit`): the step of `isend` at `#3` that sent
+the pair, with the edge into the premise, and the pair's `KU` logged at `#4`, before it. -/
 private def paired : Ctx S :=
   stepRecord (AttackerRules.irecv S) (fun _ => mv 0) ⟨2⟩ ++ [Constraint.edge ⟨1⟩ 0 ⟨2⟩ 0] ++
-    matchedRuleBody Echo [] 0 ⟨1⟩
+    withExploit registry (matchedRuleBody Echo [] 0 ⟨1⟩) 3
 
-#guard firstFailure registry D [] paired {} matches some (.normalForm (.kdOfVariable ..))
 #guard !leafCloses registry paired
 
--- the move: the sending of the pair, which the search takes where the path has chased the pair
-#guard (provenanceMoves registry D paired).map moveKey == ["inLog #1"]
+-- no move of the last tier: a received message has its sending step already
+#guard (provenanceMoves registry D paired).isEmpty
 
 /-- The path's bookkeeping, as the search has it when it has chased the received pair once. -/
 private def chased : Memo S := { chased := [.In (.func .pair [mv 0, mv 1])] }
@@ -183,12 +184,9 @@ private def movesFrom : Nat → Ctx S → Memo S → List String × Bool
           (reductionTag r :: rest.1, rest.2)
       | _ => ([], false)
 
-#guard (acceptedMoves registry [] D paired chased).map (moveKey ·.1) ==
-  (provenanceMoves registry D paired).map moveKey
-
--- the search sends the pair, logs and splits its `KU`, orders the step at `#2` before the
--- logging of `KU(?0)`, and the orderings have a cycle
-#guard movesFrom 12 paired chased == (["inLog", "kuLog", "kuImplicit", "kdBeforeKu"], true)
+-- the search splits the pair's logged `KU`, orders the step at `#2` before the logging of
+-- `KU(?0)`, and the orderings have a cycle
+#guard movesFrom 12 paired chased == (["kuImplicit", "kdBeforeKu"], true)
 
 end Paired
 
@@ -263,12 +261,6 @@ end U
 end Proofs
 
 /-! ## Axioms -/
-
-/--
-info: 'Tamalean.Core.Refutation.Search.accept_inLog_of_bounds' depends on axioms: [propext, Quot.sound]
--/
-#guard_msgs in
-#print axioms accept_inLog_of_bounds
 
 /--
 info: 'Tamalean.Core.Refutation.Search.accept_of_provenanceMoves' depends on axioms: [propext, Classical.choice, Quot.sound]

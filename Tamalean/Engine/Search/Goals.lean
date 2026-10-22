@@ -166,13 +166,14 @@ def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProto
 /-! ## What the source cases record -/
 
 /-- The context records what the explanation says: the fact at its slot, and the case's
-ingredient facts, the steps it records and its equations (`FactSourceCase.materialize`).  `ctx`
-is read as an expansion, where the node of the step the case builds its fact with is its record,
-which has the node's rule at its slot. -/
+ingredient facts but those its building step logs (`FactSourceCase.exploited`), the steps it
+records and its equations (`FactSourceCase.checked`).  `ctx` is read as an expansion, where the
+node of the step the case builds its fact with is its record, which has the node's rule at its
+slot. -/
 def Explanation.recordedIn (e : Explanation Sig) (ctx : Ctx Sig) : Bool :=
   ctx.contains (.factInState e.fact e.slot) &&
     (e.case.ingredientFacts.zipIdx.all fun (G, i) =>
-      ctx.contains (.factInState G ⟨e.first + i⟩) &&
+      e.case.exploited G || ctx.contains (.factInState G ⟨e.first + i⟩) &&
         ctx.contains (Constraint.ltIdx ⟨e.first + i⟩ e.slot)) &&
     (e.case.concluded.zipIdx.all fun (G, i) =>
       ctx.contains (.conclusionAt G (e.concludedSlot i)) &&
@@ -388,9 +389,10 @@ def supplyGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx raw : Ctx Sig
 
 /-- **The observed actions that the steps do not account for**, and the negated actions that
 they log: an action observed at a step that no instance of its class logs (`logsAction`); a `KU`
-or a `K` at a class without a step that logs another action; any other action at a class without
-a step; and a negated action that the class's step logs, or at a class that has neither a step
-nor an observed action. -/
+at a class without a step that logs another action; any other action at a class without a step
+(a `K t` among them: the search takes its origin, `solveAction`, whose case is the node of
+`isend` that sends `t`, with its `KU t` logged before it); and a negated action that the class's
+step logs, or at a class that has neither a step nor an observed action. -/
 def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
   ctx.filterMap fun c => match c with
     | .formula (.atom true (.action A s)) =>
@@ -400,7 +402,7 @@ def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : 
             else some (Goal.foreignAction A s)
         | none =>
             match A with
-            | .KU _ | .K _ =>
+            | .KU _ =>
                 if (loggedAt v ctx s).all fun B => v.resAct B == v.resAct A then none
                 else some (.foreignAction A s)
             | _ => some (.actionWithoutStep A s)

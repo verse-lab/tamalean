@@ -343,6 +343,8 @@ local instance : CertifiedSourceTableOn registry criteria.NonRedundant table :=
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 22 nodes, 10 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: chainStep 2, freshUnique 2, solveAction 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, producer 1, substitute 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **`certify` with the table**: the search and the kernel read it with the criteria's data, and

@@ -353,7 +353,6 @@ theorem checkReductionFrom_atKDKept (registry : GRuleRegistry Sig) [RegistryEvid
   | openExistsMsg φ => exact .of_adds (openExistsMsg_noChain h)
   | kuLog t s => exact .of_adds (kuLog_noChain registry h)
   | kuFact t j => exact .of_adds (kuFact_noChain registry h)
-  | inLog t s => exact .of_adds (inLog_noChain registry h)
   | splitNotBefore i j => exact .of_adds (splitNotBefore_noChain h)
   | nodeEq s t => exact .of_adds (nodeEq_noChain h)
   | solvePremise t l => exact .of_atKD (solvePremise_atKD registry h)

@@ -1660,12 +1660,12 @@ Currently supported:
   plan supplies, dropping the disjuncts the context refutes and closing the
   branch when none remain (`instantiate`);
 - moving attacker knowledge between facts and actions: a reachable `KU t` was
-  logged as the action `KU t` (`kuLog`), a logged `KU t` is reachable
+  logged as the action `KU t` (`kuLog`), and a logged `KU t` is reachable
   right after it, with no step in between (`kuFact`, recording
-  `Constraint.adjacent`), and a received `In t` was sent by the attacker
-  (`inLog`), each under a fact about the registry's rules that the frontend decides
-  once per model and both checkers read (`RegistryEvidence`), as the uniqueness of
-  fresh names reads that only `fr` concludes `Fr`;
+  `Constraint.adjacent`), each under a fact about the registry's rules that the
+  frontend decides once per model and both checkers read (`RegistryEvidence`), as
+  the uniqueness of fresh names reads that only `fr` concludes `Fr`. A received
+  `In t` needs no reduction: its sending step comes with its node (below);
 - equality introduced by the certified linear-lineage collision
   (`chainUnique` over `chainCollision_sound`), and by two consumers of such a
   lineage (`consumerCollide`);
@@ -1679,7 +1679,10 @@ Currently supported:
   inserts a node: a `KU` premise is logged before the step, an `In` premise gets
   the `isend` step that sent it (its edge, and its own `KU` logged before it), and
   an `Fr` premise the `fr` step that generated it (its edge), each under a fact
-  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`);
+  about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`). The
+  step a source case builds its fact with (a construction's `ku_f`,
+  `FactSourceCase.built`) is exploited too (`FactSourceCase.checked`), and the
+  case no longer places its arguments' `KU` in a state as well;
 - the premise of a node by its position (`solvePremise`): a node of the
   providing step at a fresh slot, and an edge from its conclusion to the
   premise (`Constraint.edge`), which names the trace's provider of the premise
@@ -2204,11 +2207,16 @@ Limitations:
   - it is laxer on `KU` of a constructor application other than a pair, which
     is an open goal in Tamarin until a rule solves it: here it is trivial when
     its arguments' `KU` are settled, since its construction rule then derives
-    it; and on `Fr` and `In` premises without a step, which the construction
-    supplies with an `fr` or `isend` step of its own;
-  - it has edges for the premises of linear protocol facts of nodes only:
-    which step supplies another premise is found by the construction's
-    layout, and the last condition fails where there is none;
+    it;
+  - it reads every premise of a node but a `KU` and a `KD` by its edge (a
+    protocol fact, linear or persistent, an output, a received message, a fresh
+    name), and a failure names the premise position; it still counts the
+    steps that supply a fact at a slot without a node (a source case's
+    ingredient), whose supplier the construction's layout finds, and the last
+    condition fails where there is none. The construction inserts no `fr` and
+    no `isend` of its own: an `Fr` or an `In` premise brings its step as a node,
+    and a `K` at a slot without a step is a goal, whose origin
+    (`solveAction`) adds the `isend` node;
   - it rejects a universal guarded by `KU` (or the built-in `Fresh`), which it
     does not decide: the steps the construction adds log such actions, and the
     leaf does not record them. Such a leaf is reported as stuck, outside the
@@ -2536,9 +2544,9 @@ Limitations:
     (`leafCloses_of_kuBeforeKD`, §6.1). Where the leaf does not record where
     the variable comes from, the search's last tier records it
     (`provenanceMoves`): an edge into a premise that carries the variable (an
-    output, a persistent fact, an `Fr` or a `KD`), and the sending of a
-    received message that carries it, whose `KU` the eager moves then log and
-    split. Where those
+    output, a persistent fact, an `Fr` or a `KD`); a received message has its
+    sending step, with its `KU` logged, from the moment its node is added. Where
+    those
     moves are done and the leaf still orders no `KU` of the variable before a
     step that concludes its `KD`, the leaf is stuck there (deconstruction
     before construction; stuck). No model of the scope is known to reach such
@@ -3116,11 +3124,11 @@ fails, but `negatedLogged`, which a seed with a free slot reaches.
 | Hypothesis | The gap |
 |---|---|
 | `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, in the scope two applications of one head and two arities or two names that `atomDistinctClash` does not separate; or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
-| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): the fact `inLog` places at the slot of the sending step, which logs `K` (an instance of a lemma guarded by `K` can merge that slot with a node's, and a protocol rule with the action `K` can take it), or its copy; with a source table, a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
-| `unsupplied` | a move for an occurrence that the check counts (no linear fact its step consumes) and that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names (over Diffie-Hellman, `'g'^~n` against `'g'^(~a·~k·~k⁻¹)` in `Test/Spthy/ProductAtoms.lean`, whose leaf gives the trace of an exists-trace lemma). Every other occurrence has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
+| `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
+| `unsupplied` | a move for a fact at a slot without a node (a source case's ingredient), which the check counts (no linear fact a step consumes), that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); every other counted fact has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |
 | `negatedLogged` | a move or a closer, at a slot whose class has neither a node nor an observed action, at a leaf that has opened all its formulas (at a leaf with a formula it has not opened, the opening is proved to be a move, `acceptedMoves_ne_nil_of_not_openedIn_any`); a seed with a free slot reaches the case with no move (MinimalPSK's `[¬Finish()@#0]`). The statement about the lemma excludes that seed: a closed lemma whose seed has a negated action at a slot that nothing guards, as `All #i #j. A()@#i & not (B()@#j) ==> F`, passes the seed's checks, but the witness evaluator does not decide its negation (`LemmaScope.negationDecided`). That condition does not give that every negated action of the seed is at a slot with an observed action: the seed of `All #i. A()@#i \| B()@#i ==> C()@#i` has `¬C()@#0`, whose slot only the disjunction guards (both in `Test/Search/Completeness.lean`). Left is an invariant of the search's paths: every free slot of a formula is in a class with a node or an observed action, or is guarded by a formula the leaf has not opened |
-| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it, and the leaf sends every received message that carries it, with its `KU`, before the step that receives it. Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message, and through the source cases' ingredients and recorded steps, at slots without a node, before which no move orders a producer. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
+| `kdOfVariable` | a move for a `KD` of a free message variable that the leaf orders after no `KU` of it (`KUBeforeKD`), at a leaf where the moves that record where such a variable comes from are done (`provenanceMoves` proposes none): every output, persistent fact, `Fr` or `KD` premise that carries the variable has an edge or a chain into it (a received message has its sending step, with its `KU` logged, as a node). Where such a move is pending, the search takes it, and the checker accepts it with progress (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where the leaf orders a `KU` of the variable before a step that concludes the `KD`, the leaf is closed (`leafCloses_of_kuBeforeKD`). Left is the proof that a leaf where the moves are done orders such a `KU`: a walk back along its orderings, through the variables of the rules, which the scope's groundedness binds in premises (`GRuleRegistry.Grounded`), to a received message, and through the source cases' ingredients and recorded steps, at slots without a node, before which no move orders a producer. A rule that binds a variable of an output in no premise, `[] --> [!St(x)]`, makes the search stop at such a leaf, and the scope excludes it (`Test/Search/ProvenanceMoves.lean`) |
 | `blocked` | an order of the classes that gives each class of the leaf's slots a time point that places it (at its own step, or, without a step, where the state has the facts the leaf places there, and after the classes the leaf orders before it), on a leaf whose constraints pass the check (`PlacedInOrder`), or a move at the leaf, so that the field as it was before, which asked for a move, implies it. The layout backtracks over the orders, its order of preference first, so the construction succeeds wherever some order does (`constructPlaced_of_placedInOrder`, and the leaf does not fail the check at the assembly, `leafFailure_ne_assembly`). Before, the field asked in effect that the order of preference succeed, which a leaf with two steps of one instance, whose source case takes the output of the second (`[In(x)] --[Got(x)]-> [Out(h(x))]`, `[In(h(y))] --[Fin(y)]-> []`), refuted for the order of the leaf's orderings alone; backtracking finds another order there, and so does the order of preference with the orderings of a source case's derivation (`SolvedForm.derivationEdges`). What is left is a leaf that every order refuses: the assembly of a class throws (a case the conditions do not cover, such as an output that a source case extracts from although the attacker built the message himself), the trace had what a class's step concludes from another step, the criteria put a `coerce` in its place or left it out, the state at the cut of a class without a step lacks a fact the leaf places there, or a time point would break an ordering, be that of a class the leaf separates from it, or leave a step between two slots the leaf says are adjacent. No model is known for any of them (`PlacementProbes` in `Test/Search/SolvedCheck.lean`: two extractions from one output, a pair the attacker receives and could build, a ciphertext forwarded with its key, a persistent fact whose only producer the leaf could order after its use; every class is placed in every order tried) |
 
 The never-stuck statement takes none more: the path of every leaf the search

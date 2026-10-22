@@ -121,7 +121,6 @@ inductive RedD where
   | openExistsMsg (φ : FmlD)
   | kuLog (t : PatD) (s : Nat)
   | kuFact (t : PatD) (j : Nat)
-  | inLog (t : PatD) (s : Nat)
   | kuImplicit (t : PatD) (j : Nat)
   | kuUnique (t : PatD) (i j : Nat)
   | kdUnique (t : PatD) (i j : Nat)
@@ -278,7 +277,6 @@ def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
   | .openExistsMsg φ => (encFml registry φ).map .openExistsMsg
   | .kuLog t s => (encPat Sig t).map (.kuLog · s.val)
   | .kuFact t j => (encPat Sig t).map (.kuFact · j.val)
-  | .inLog t s => (encPat Sig t).map (.inLog · s.val)
   | .kuImplicit t j => (encPat Sig t).map (.kuImplicit · j.val)
   | .kuUnique t i j => (encPat Sig t).map (.kuUnique · i.val j.val)
   | .kdUnique t i j => (encPat Sig t).map (.kdUnique · i.val j.val)

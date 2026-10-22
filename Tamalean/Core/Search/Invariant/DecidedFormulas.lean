@@ -371,6 +371,13 @@ theorem decidedIn_added (sc : FactSourceCase Sig)
   | none => exact decidedIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`decidedIn_added`), and the exploitation of its building step's premises. -/
+theorem decidedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : DecidedIn T (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (decidedIn_added sc q k) fun s nd _ =>
+    decidedIn_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps the formulas decided -/
 
 /-- **Every case puts constraints in front of the context, every formula among them one the
@@ -469,7 +476,7 @@ theorem producerCases_decided [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, decidedIn_added _ _ _⟩
+      exact ⟨_, rfl, decidedIn_checked registry _ _ _⟩
     · exact producerBranches_decided registry refs F slot
   · exact producerBranches_decided registry refs F slot
 
@@ -582,13 +589,6 @@ theorem kuFact_decided [RegistryEvidence registry] (hnext : next.Bounds ctx)
       exact adjacent_decOK (fun e => by rw [e] at hj; exact absurd hj (by simp))
         (fun e => by simp [TimeMetaId.mk.injEq] at e))
   · cases h
-
-theorem inLog_decided [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsDecided T ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsDecided.case (by simp)
 
 theorem producer_decided [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
@@ -996,7 +996,6 @@ theorem checkReductionFrom_decided (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_decided hctx h).cases hctx
   | kuLog t s => exact (kuLog_decided registry h).cases hctx
   | kuFact t j => exact (kuFact_decided registry hnext h).cases hctx
-  | inLog t s => exact (inLog_decided registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_decided h).cases hctx
   | nodeEq s t => exact (nodeEq_decided h).cases hctx
   | solvePremise t l => exact (solvePremise_decided registry h).cases hctx

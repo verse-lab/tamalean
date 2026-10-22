@@ -574,14 +574,16 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
             exact progresses_of_mem_node hN rfl (node_not_mem_of_hasRuleAt hr _)
           · cases hcs
 
-/-- **An action observed at a slot without a step, other than a `KU` and a `K`, has a move**: the
-move is the origin of the action, `solveAction`, which the chases propose (`actionOriginMoves`,
+/-- **An action observed at a slot without a step, other than a `KU`, has a move**: the move is
+the origin of the action, `solveAction`, which the chases propose (`actionOriginMoves`,
 `kuDiscipline`).  Every case of the origin adds a node at the slot: a case of the rules, or a case
-of an entry of the source table, where an entry applies (`accept_solveAction_table`). -/
+of an entry of the source table, where an entry applies (`accept_solveAction_table`).  For the
+`K t` of a sending, the case of the rules is the node of `isend` at the slot, with its `KU t`
+logged before it. -/
 theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
-    (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t) (hk : ∀ t, A ≠ .K t)
+    (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
     (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
     (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
@@ -597,7 +599,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
   obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := next) hobs hnoRule
     htable
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
-    (mem_actionOriginMoves hobs ?_) (fun p hp => ?_) ?_) hm
+    (mem_actionOriginMoves hobs ?_) (fun p hp => ?_)) hm
   · unfold originMove?
     rw [AttackerMoves.readCtx_idem, ite_eq_right (by rw [hnoRule]; decide)]
     cases A with
@@ -606,9 +608,6 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
   · cases A with
     | KU t => exact absurd rfl (hku t)
     | _ => cases hp
-  · cases A with
-    | K t => exact absurd rfl (hk t)
-    | _ => rfl
 
 /-! ## Where the search reads a leaf as the check reads it -/
 

@@ -316,6 +316,15 @@ theorem takersCoverIn_added {sc : FactSourceCase Sig}
       intro hb
       exact takersCoverIn_append.mpr ⟨takersCoverIn_nodeBody (hb n rfl) _, by simp⟩
 
+/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
+keep the invariant, where the node of the step that builds its fact covers its rule's parameters
+or takes no fresh name: the exploitation of its premises adds nodes of `isend` and `fr`. -/
+theorem takersCoverIn_checked [RegistryEvidence registry] {sc : FactSourceCase Sig}
+    (hb : ∀ n ∈ sc.built, NodeTakes n → NodeCovers n) (q : TimeMetaId) (k : Nat) :
+    TakersCoverIn (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (takersCoverIn_added hb q k) fun s nd _ =>
+    takersCoverIn_exploitPremises nd s _
+
 /-- **A node of a construction rule `ku_f` takes no fresh name**: the rule's premises are the `KU`
 facts of its arguments. -/
 theorem not_nodeTakes_kuApply (f : Sig.FunSym) (args : List Sig.GTermPattern) :
@@ -430,7 +439,7 @@ theorem producerCases_takersCover [RegistryEvidence registry]
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
         sc hsc
-      exact ⟨_, rfl, takersCoverIn_added (built_takerCovers_of_recordsSteps hr) _ _⟩
+      exact ⟨_, rfl, takersCoverIn_checked (built_takerCovers_of_recordsSteps hr) _ _⟩
     · exact producerBranches_takersCover registry refs F slot
   · exact producerBranches_takersCover registry refs F slot
 
@@ -510,14 +519,6 @@ theorem kuFact_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {j
     (h : checkKuFactReduction registry next ctx t j = some cases) :
     AddsTakersCover ctx cases := by
   unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsTakersCover.case (by simp)
-
-theorem inLog_takersCover [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsTakersCover ctx cases := by
-  unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsTakersCover.case (by simp)
@@ -830,7 +831,6 @@ theorem checkReductionFrom_takersCover (registry : GRuleRegistry Sig) [RegistryE
   | openExistsMsg φ => exact (openExistsMsg_takersCover h).cases hctx
   | kuLog t s => exact (kuLog_takersCover registry h).cases hctx
   | kuFact t j => exact (kuFact_takersCover registry h).cases hctx
-  | inLog t s => exact (inLog_takersCover registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_takersCover h).cases hctx
   | nodeEq s t => exact (nodeEq_takersCover h).cases hctx
   | solvePremise t l => exact (solvePremise_takersCover registry h).cases hctx

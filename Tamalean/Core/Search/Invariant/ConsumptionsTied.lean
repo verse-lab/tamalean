@@ -239,6 +239,14 @@ theorem noConsumption_added (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat)
   | none => exact noConsumption_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`noConsumption_added`), and the exploitation of its building step's premises. -/
+theorem noConsumption_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoConsumption (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (noConsumption_added sc q k) fun s nd _ =>
+    noConsumption_exploitPremises registry nd s _
+
 /-! ## A premise of a node -/
 
 /-- **`F` is a premise of a node of `C` at `#s`**: `C` records a node at `#s` that has a premise
@@ -436,7 +444,7 @@ theorem producerCases_noConsumption [RegistryEvidence registry]
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, noConsumption_added _ _ _⟩
+      exact ⟨_, rfl, noConsumption_checked registry _ _ _⟩
     · exact producerBranches_noConsumption registry refs F slot
   · exact producerBranches_noConsumption registry refs F slot
 
@@ -488,14 +496,6 @@ theorem kuFact_noConsumption [RegistryEvidence registry] {t : Sig.GTermPattern} 
     (h : checkKuFactReduction registry next ctx t j = some cases) :
     AddsNoConsumption ctx cases := by
   unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoConsumption.case (by simp)
-
-theorem inLog_noConsumption [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsNoConsumption ctx cases := by
-  unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsNoConsumption.case (by simp)
@@ -1290,7 +1290,6 @@ theorem checkReductionFrom_tied (registry : GRuleRegistry Sig) [RegistryEvidence
   | openExistsMsg φ => exact (openExistsMsg_noConsumption h).tied.cases hctx
   | kuLog t s => exact (kuLog_noConsumption registry h).tied.cases hctx
   | kuFact t j => exact (kuFact_noConsumption registry h).tied.cases hctx
-  | inLog t s => exact (inLog_noConsumption registry h).tied.cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noConsumption h).tied.cases hctx
   | nodeEq s t => exact (nodeEq_noConsumption h).tied.cases hctx
   | solvePremise t l => exact (solvePremise_noConsumption registry h).tied.cases hctx

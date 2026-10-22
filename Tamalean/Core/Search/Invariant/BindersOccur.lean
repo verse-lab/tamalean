@@ -401,6 +401,13 @@ theorem bindersIn_added (sc : FactSourceCase Sig)
   | none => exact bindersIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`bindersIn_added`), and the exploitation of its building step's premises. -/
+theorem bindersIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : BindersIn (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (bindersIn_added sc q k) fun s nd _ =>
+    bindersIn_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps the binders occurring -/
 
 /-- **Every case puts constraints in front of the context, each a formula whose binders occur or
@@ -499,7 +506,7 @@ theorem producerCases_binders [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, bindersIn_added _ _ _⟩
+      exact ⟨_, rfl, bindersIn_checked registry _ _ _⟩
     · exact producerBranches_binders registry refs F slot
   · exact producerBranches_binders registry refs F slot
 
@@ -603,13 +610,6 @@ theorem kuFact_binders [RegistryEvidence registry] {t : Sig.GTermPattern} {j : T
         Constraint.bindersOK_ltIdx, true_and]
       exact adjacent_bindersOK _ _ _)
   · cases h
-
-theorem inLog_binders [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsBinders ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsBinders.case (by simp)
 
 theorem producer_binders [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
@@ -990,7 +990,6 @@ theorem checkReductionFrom_binders (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_binders hctx h).cases hctx
   | kuLog t s => exact (kuLog_binders registry h).cases hctx
   | kuFact t j => exact (kuFact_binders registry h).cases hctx
-  | inLog t s => exact (inLog_binders registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_binders h).cases hctx
   | nodeEq s t => exact (nodeEq_binders h).cases hctx
   | solvePremise t l => exact (solvePremise_binders registry h).cases hctx
@@ -1111,7 +1110,6 @@ theorem checkReductionFromR_adds (registry : GRuleRegistry Sig) [RegistryEvidenc
   | openExistsMsg φ => exact openExistsMsg_binders hctx h
   | kuLog t s => exact kuLog_binders registry h
   | kuFact t j => exact kuFact_binders registry h
-  | inLog t s => exact inLog_binders registry h
   | splitNotBefore i j => exact splitNotBefore_binders h
   | nodeEq s t => exact nodeEq_binders h
   | solvePremise t l => exact solvePremise_binders registry h

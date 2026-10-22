@@ -62,6 +62,8 @@ end
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 17 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: producer 5, solvePremise 4, freshUnique 2, solveAction 2, kuLog 1, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 open KeyChain in
@@ -74,6 +76,8 @@ theorem keyChain_secret :
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 4 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: producer 2, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 open TwoHashes in

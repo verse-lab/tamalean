@@ -1025,18 +1025,6 @@ theorem checkKuLogReduction_isSome_readCtx {registry : GRuleRegistry Sig}
     show X.expand = readCtx X from rfl]
   split <;> rfl
 
-/-- The sending of an `In` is accepted on a context's expansion where it is on the context: the
-checker reads the fact off the expansion. -/
-theorem checkInLogReduction_isSome_readCtx {registry : GRuleRegistry Sig}
-    [RegistryEvidence registry] {next : Supply} {X : Ctx Sig} {t : Sig.GTermPattern}
-    {s : TimeMetaId} :
-    (checkInLogReduction registry next (readCtx X) t s).isSome =
-      (checkInLogReduction registry next X t s).isSome := by
-  unfold checkInLogReduction
-  rw [show (readCtx X).expand = readCtx X from readCtx_readCtx' X,
-    show X.expand = readCtx X from rfl]
-  split <;> rfl
-
 /-- **The matcher reads an equation guard alike whatever `capped` says, where it matches
 syntactically** (`modE` false): only the matching modulo the theory reads it. -/
 theorem matchEqGuard_capped {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
@@ -1179,11 +1167,10 @@ theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx
     rw [List.findSome?_isSome_iff] at hp ⊢
     obtain ⟨⟨σ', ρ'⟩, hm, hy⟩ := hp
     refine ⟨⟨σ', ρ'⟩, hm, ?_⟩
-    rcases virt with _ | ⟨_ | ⟨t, s⟩ | ⟨t, s⟩, rest⟩ <;> dsimp only at hy ⊢
+    rcases virt with _ | ⟨_ | ⟨t, s⟩, rest⟩ <;> dsimp only at hy ⊢
     · rwa [usefulInstance_readCtx hφX] at hy
     · rwa [usefulInstance_readCtx hφX] at hy
     · rwa [checkKuLogReduction_isSome_readCtx] at hy
-    · rwa [checkInLogReduction_isSome_readCtx] at hy
 
 /-- **The check reports a guarded universal with a new instance only where the saturation, asked
 as the check asks it, finds one**: on the context, from an empty path, without

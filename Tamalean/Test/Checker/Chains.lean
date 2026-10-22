@@ -428,15 +428,12 @@ example : ∀ ctx ∈ oneSteps,
 #guard (Search.kdBeforeKuMoves registry D
   [Constraint.observed (.KU (mv 0)) ⟨9⟩, .factInState (.KD (mv 0)) ⟨2⟩]).isEmpty
 
--- **The logging the ordering needs**: with `KU(?0)` in the state at `#9`, or `In(?0)`, the
--- search logs the `KU`, or adds the step that sent the message, which has the `KU` in its
--- state…
+-- **The logging the ordering needs**: with `KU(?0)` in the state at `#9`, the search logs the
+-- `KU` (a received message has its sending step, with its `KU` logged, from the moment its node
+-- is added, `withExploit`)…
 #guard oneSteps.all fun ctx =>
   (Search.eagerMoves registry D (.factInState (.KU (mv 0)) ⟨9⟩ :: ctx)
     matches [.kuLog (.metaVar ⟨0⟩) ⟨9⟩])
-#guard oneSteps.all fun ctx =>
-  (Search.eagerMoves registry D (.factInState (.In (mv 0)) ⟨9⟩ :: ctx)
-    matches [.inLog (.metaVar ⟨0⟩) ⟨9⟩])
 
 -- …and no more once it is there, or where no step concludes the `KD` of that message.
 #guard oneSteps.all fun ctx => (Search.orderLogMoves registry D
@@ -652,6 +649,8 @@ example : (SolvedForm.firstFailure registry D [] [.chain ⟨0⟩ 0 ⟨1⟩ 0] {}
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 9 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table, which the frontend registers:
@@ -668,6 +667,8 @@ local instance (priority := high) : DefaultSourceTableUnderCriteria registry := 
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 22 nodes, 10 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: chainStep 2, freshUnique 2, solveAction 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, producer 1, substitute 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **Without the table** the attacker's `KU(~s)` has no source, so the search solves it by the
@@ -866,6 +867,8 @@ theorem secret : Lemmas.secret := by
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 23 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: freshUnique 6, solveAction 4, substitute 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 4 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -882,6 +885,8 @@ local instance (priority := high) : DefaultSourceTableUnderCriteria registry := 
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 65 nodes, 29 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: chainStep 8, solvePremise 7, substitute 7, freshUnique 6, nodeEq 2, producer 2, solveAction 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **Without the table**, by the rules and by chains, with a second chain for the attacker's
@@ -1000,7 +1005,9 @@ theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 8 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 7 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+---
+info: certify_all_traces: census: producer 2, decomposeFormula 1, solveAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **`certify_all_traces` proves it**: its search unfolds the chains too, over every trace, with
@@ -1022,6 +1029,8 @@ local instance : CertifiedSourceTable registry tableAll :=
 set_option tamalean.certifyStats true in
 /--
 info: certify_all_traces: plan of 5 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+---
+info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **With the table over every trace**: the attacker's `KU(h(?0))` is solved by the entry of
@@ -1122,6 +1131,8 @@ namespace ChainNested
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 12 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: freshUnique 3, solveAction 3, substitute 2, openExistsAction 1; 2 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`** of `chain_nested.spthy`: the chain from the output of `Wrap`

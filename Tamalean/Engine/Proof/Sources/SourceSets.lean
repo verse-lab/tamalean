@@ -192,6 +192,41 @@ def materializeBuilt (querySlot : TimeMetaId) (slot : Nat) : Option (Node Sig) �
   | none => []
   | some n => nodeBody n ⟨slot⟩ ++ [Constraint.ltIdx ⟨slot⟩ querySlot]
 
+/-- **An ingredient that the case's building step logs**: a `KU` premise of the node of `built`.
+The checker exploits that node's premises when it adds it (`withExploit`), as Tamarin does: the
+`KU` of each is logged before the node, so the case does not place it in a state as well
+(`materializeKept`, `FactSourceCase.checked`). -/
+def exploited (sourceCase : FactSourceCase Sig) (G : GFactPattern Sig) : Bool :=
+  (G matches .KU _) && sourceCase.built.any fun n => n.premises.contains G
+
+/-- **The ingredient facts a case places in a state**: `materializeFrom` without the facts `drop`
+selects, each kept fact at the slot it has there, the slots of the others left unused. -/
+def materializeKept (drop : GFactPattern Sig → Bool) (querySlot : TimeMetaId) (nextSlot : Nat) :
+    List (GFactPattern Sig) → Ctx Sig
+  | [] => []
+  | F :: rest =>
+      if drop F then materializeKept drop querySlot (nextSlot + 1) rest
+      else Constraint.factInState F ⟨nextSlot⟩ :: Constraint.ltIdx ⟨nextSlot⟩ querySlot ::
+        materializeKept drop querySlot (nextSlot + 1) rest
+
+/-- What `materializeKept` places, `materializeFrom` places. -/
+theorem mem_materializeFrom_of_mem_materializeKept {drop : GFactPattern Sig → Bool}
+    {querySlot : TimeMetaId} :
+    ∀ {nextSlot : Nat} {Fs : List (GFactPattern Sig)} {c : Constraint Sig},
+      c ∈ materializeKept drop querySlot nextSlot Fs →
+        c ∈ materializeFrom querySlot nextSlot Fs
+  | _, [], _, h => by simp [materializeKept] at h
+  | _, F :: rest, c, h => by
+      simp only [materializeKept] at h
+      split at h
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+          (mem_materializeFrom_of_mem_materializeKept h))
+      · simp only [materializeFrom, List.mem_cons] at h ⊢
+        rcases h with h | h | h
+        · exact .inl h
+        · exact .inr (.inl h)
+        · exact .inr (.inr (mem_materializeFrom_of_mem_materializeKept h))
+
 /-- **The constraints of a case**: its equations, as term equations, its ingredient facts at
 the slots from `nextSlot` on (`materializeFrom`), its recorded conclusions at the slots after
 those (`materializeConcluded`), and its building step at the slot after those

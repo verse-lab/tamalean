@@ -680,21 +680,6 @@ theorem kuFact_allConcrete [RegistryEvidence registry] (hctx : AllConcrete test 
       exact ⟨ht, rfl, rfl⟩)
   · cases h
 
-theorem inLog_allConcrete [RegistryEvidence registry] (hctx : AllConcrete test ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsAllConcrete test ctx cases := by
-  unfold checkInLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.allConcrete test = true := hctx.expand _ hc.2
-    exact AddsAllConcrete.case (by
-      simp only [allConcrete_cons, allConcrete_nil, and_true]
-      exact ⟨ht, ht, rfl⟩)
-  · cases h
-
 theorem openExistsAction_allConcrete (hctx : AllConcrete test ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsAllConcrete test ctx cases := by
   unfold checkOpenExistsAction at h
@@ -771,6 +756,14 @@ theorem FactSourceCase.AllConcrete.added {c : FactSourceCase Sig} (h : c.AllConc
       exact allConcrete_append.mpr ⟨nodeBody_allConcrete (hb n rfl) _,
         allConcrete_cons.mpr ⟨rfl, allConcrete_nil⟩⟩
 
+/-- **The constraints of a case that passes the test pass it, as the checker adds them**
+(`FactSourceCase.checked`): the exploitation of a node that passes it passes it. -/
+theorem FactSourceCase.AllConcrete.checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] {c : FactSourceCase Sig} (h : c.AllConcrete test) (q : TimeMetaId)
+    (k : Nat) : AllConcrete test (c.checked registry q k) :=
+  FactSourceCase.forall_checked registry (FactSourceCase.AllConcrete.added h q k) fun _ _ hn =>
+    exploitPremises_allConcrete registry (FactSourceCase.AllConcrete.added h q k _ hn) _ _
+
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -809,8 +802,8 @@ theorem producerCases_allConcrete [RegistryEvidence registry] (hreg : RegistryAl
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hk := (registry.resolveSources_keepsAllConcrete hsrc.keeps F).2 refined hrefined
-      exact ⟨_, rfl, FactSourceCase.AllConcrete.added (hk hreg hF next ctx.sourceView
-        cs hctx.sourceView hcs sc hsc) _ _⟩
+      exact ⟨_, rfl, FactSourceCase.AllConcrete.checked registry (hk hreg hF next
+        ctx.sourceView cs hctx.sourceView hcs sc hsc) _ _⟩
     · exact producerBranches_allConcrete registry hreg refs hsrc hF slot
   · exact producerBranches_allConcrete registry hreg refs hsrc hF slot
 
@@ -1531,7 +1524,6 @@ theorem checkReductionFrom_allConcrete (registry : GRuleRegistry Sig)
   | openExistsMsg φ => exact (openExistsMsg_allConcrete hctx h).cases hctx
   | kuLog t s => exact (kuLog_allConcrete registry hctx h).cases hctx
   | kuFact t j => exact (kuFact_allConcrete registry hctx h).cases hctx
-  | inLog t s => exact (inLog_allConcrete registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_allConcrete h).cases hctx
   | nodeEq s t => exact (nodeEq_allConcrete hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_allConcrete registry hreg hctx h).cases hctx

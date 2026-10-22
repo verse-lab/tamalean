@@ -562,6 +562,13 @@ theorem guardedIn_added (sc : FactSourceCase Sig)
   | none => exact guardedIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`guardedIn_added`), and the exploitation of its building step's premises. -/
+theorem guardedIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : GuardedIn (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (guardedIn_added sc q k) fun s nd _ =>
+    guardedIn_exploitPremises registry nd s _
+
 /-! ## Each reduction keeps a context without a normal-form condition -/
 
 /-- **Every case puts constraints in front of the context, none of them a normal-form
@@ -660,7 +667,7 @@ theorem producerCases_guarded [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, guardedIn_added _ _ _⟩
+      exact ⟨_, rfl, guardedIn_checked registry _ _ _⟩
     · exact producerBranches_guarded registry refs F slot
   · exact producerBranches_guarded registry refs F slot
 
@@ -770,13 +777,6 @@ theorem kuFact_guarded [RegistryEvidence registry] (hnext : next.Bounds ctx)
       exact adjacent_guardOK (fun e => by rw [e] at hj; exact absurd hj (by simp))
         (fun e => by simp [TimeMetaId.mk.injEq] at e))
   · cases h
-
-theorem inLog_guarded [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsGuarded ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsGuarded.case (by simp)
 
 theorem producer_guarded [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
@@ -1156,7 +1156,6 @@ theorem checkReductionFrom_guarded (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_guarded hctx h).cases hctx
   | kuLog t s => exact (kuLog_guarded registry h).cases hctx
   | kuFact t j => exact (kuFact_guarded registry hnext h).cases hctx
-  | inLog t s => exact (inLog_guarded registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_guarded h).cases hctx
   | nodeEq s t => exact (nodeEq_guarded h).cases hctx
   | solvePremise t l => exact (solvePremise_guarded registry h).cases hctx

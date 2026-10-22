@@ -1491,6 +1491,52 @@ theorem CtxRealized.of_sourceView {registry : GRuleRegistry Sig} {dt : GDetailed
   simp only [FactSourceCase.materialize, List.mem_append] at hx ⊢
   exact hx.imp_right Ctx.mem_sourceView_of_mem
 
+/-- **A source case as the checker adds it holds where its materialization holds**
+(`FactSourceCase.checked`): the time valuation extended at the slots of the exploitation of its
+building step's premises alone, from the ceiling of the case's slots on (`withExploit_extends`).
+The ingredients it places are among the materialization's (`materializeKept`). -/
+theorem _root_.Tamalean.Core.FactSourceCase.checked_holds (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
+    (c : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) {ctx : Ctx Sig}
+    (hctx : ∀ x ∈ ctx, ∀ s ∈ x.timeMetas, s.val < k)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ x ∈ c.materialize q k ctx, x.holds registry dt tv iv π) :
+    ∃ iv' : TimeValuation, (∀ s : TimeMetaId, s.val < k → iv' s = iv s) ∧
+      ∀ x ∈ c.checked registry q k ++ ctx, x.holds registry dt tv iv' π := by
+  have hadded : ∀ x ∈ c.added q k, x.holds registry dt tv iv π := fun x hx =>
+    h x (List.mem_append_left _ hx)
+  have hbuilt : ∀ x ∈ FactSourceCase.materializeBuilt q
+      (k + c.ingredientFacts.length + c.concluded.length) c.built, x ∈ c.added q k :=
+    fun x hx => by
+      simp only [FactSourceCase.added, List.mem_append]
+      exact .inr hx
+  have hceil : ∀ x ∈ c.added q k, ∀ s ∈ x.timeMetas,
+      s.val < max k (ctxSlotCeil (c.added q k)) := fun x hx s hs =>
+    Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil hx hs) (Nat.le_max_right _ _)
+  obtain ⟨iv', hbelow, hex⟩ := withExploit_extends registry htr hπ
+    (body := FactSourceCase.materializeBuilt q (k + c.ingredientFacts.length + c.concluded.length)
+      c.built) (base := max k (ctxSlotCeil (c.added q k)))
+    (fun x hx => hadded x (hbuilt x hx)) (fun x hx => hceil x (hbuilt x hx))
+  have hagree : ∀ x ∈ c.added q k, x.holds registry dt tv iv' π := fun x hx =>
+    (Constraint.holds_congr_iv registry dt tv x fun s hs => hbelow s (hceil x hx s hs)).mpr
+      (hadded x hx)
+  refine ⟨iv', fun s hs => hbelow s (Nat.lt_of_lt_of_le hs (Nat.le_max_left _ _)),
+    fun x hx => ?_⟩
+  simp only [FactSourceCase.checked, List.mem_append] at hx
+  rcases hx with (((hx | hx) | hx) | hx) | hx
+  · exact hagree x (by
+      simp only [FactSourceCase.added, List.mem_append]
+      exact .inl (.inl (.inl hx)))
+  · exact hagree x (by
+      simp only [FactSourceCase.added, List.mem_append]
+      exact .inl (.inl (.inr (FactSourceCase.mem_materializeFrom_of_mem_materializeKept hx))))
+  · exact hagree x (by simp only [FactSourceCase.added, List.mem_append]; exact .inl (.inr hx))
+  · exact hex x hx
+  · exact (Constraint.holds_congr_iv registry dt tv x fun s hs =>
+      hbelow s (Nat.lt_of_lt_of_le (hctx x hx s hs) (Nat.le_max_left _ _))).mpr
+        (h x (List.mem_append_right _ hx))
+
 /-- **The cases of `producer F`, extending the valuation**, for a query of the context's expansion,
 on a trace `NR` keeps: a refinement's cases by its certificate in the extending form
 (`SourceRefinement.ExtendsOn`), read on the context's source view, which has the context's
@@ -1526,11 +1572,16 @@ theorem producerCases_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence
             hcert htr hfu hn hnext.sourceView halternatives
               (Ctx.mem_sourceView_of_mem_expand hfismem) hπ (Ctx.sourceView_holds htr henv)
           -- the case on the context is within the case on its source view
-          refine ⟨next.case (sourceCase.added slot next.slot) ctx,
+          have hmat : ∀ c ∈ sourceCase.materialize slot next.slot ctx,
+              c.holds registry dt tv' iv' π := fun c hc => hholds c (by
+            simp only [FactSourceCase.materialize, List.mem_append] at hc ⊢
+            exact hc.imp_right Ctx.mem_sourceView_of_mem)
+          -- and its building step's premises exploited, at fresh slots
+          obtain ⟨iv'', hiv'', hchk⟩ := sourceCase.checked_holds registry htr hπ slot next.slot
+            (fun x hx s hs => hnext.slot_lt hx hs) hmat
+          exact ⟨next.case (sourceCase.checked registry slot next.slot) ctx,
             List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩,
-            .of_agree hnext ⟨tv', iv', htv, hiv, fun c hc => hholds c ?_⟩⟩
-          simp only [FactSourceCase.materialize, List.mem_append] at hc ⊢
-          exact hc.imp_right Ctx.mem_sourceView_of_mem
+            .of_agree hnext ⟨tv', iv'', htv, fun x hx => (hiv'' x hx).trans (hiv x hx), hchk⟩⟩
 
 /-- **The cases of `producer F` are sound** for a query of the context's expansion, on a trace
 `NR` keeps: a refinement's cases by its certificate, the immediate rules' by
@@ -1561,8 +1612,11 @@ theorem producerCases_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence r
             (registry.resolveSources_soundOn hrefs F).refined refined hrefined htr hfu hn
               hnext.sourceView halternatives (Ctx.mem_sourceView_of_mem_expand hfismem)
               ⟨tv, iv, π, hπ, Ctx.sourceView_holds htr henv⟩
-          exact ⟨next.case (sourceCase.added slot next.slot) ctx,
-            List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩, hreal.of_sourceView⟩
+          obtain ⟨tv', iv', π', hπ', hholds⟩ := hreal.of_sourceView
+          obtain ⟨iv'', -, hchk⟩ := sourceCase.checked_holds registry htr hπ' slot next.slot
+            (fun x hx s hs => hnext.slot_lt hx hs) hholds
+          exact ⟨next.case (sourceCase.checked registry slot next.slot) ctx,
+            List.mem_map.mpr ⟨sourceCase, hcase, rfl⟩, tv', iv'', π', hπ', hchk⟩
 
 /-- **The cases of `producer F` are bounded by their supplies**: each adds constraints to the
 context (`Supply.Bounds.case`).  A case in the extending form says so of itself (`CaseExtends`);
@@ -2500,7 +2554,6 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | openExistsMsg φ => exact openExistsMsg_extends registry hnext hred henv
   | kuLog t s => exact kuLog_extends registry htr hnext hred henv
   | kuFact t j => exact kuFact_extends registry htr hnext hred henv
-  | inLog t s => exact inLog_extends registry htr hnext hred henv
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ =>
       simp [checkReductionFrom] at hred

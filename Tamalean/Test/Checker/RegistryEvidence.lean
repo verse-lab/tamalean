@@ -24,7 +24,8 @@ themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What i
   needs it is rejected, on a registry that has the fact;
 * **a registry built by hand** has the checks as its record;
 * **a check that fails**: a rule other than `isend` that concludes an `In` fails
-  `inOnlyFromSendB`, its record says so, and `inLog` is rejected there.
+  `inOnlyFromSendB`, its record says so, and a received message gets no sending step there
+  (`exploitAt`).
 -/
 
 namespace Tamalean.Test.Checker.RegistryEvidence
@@ -130,22 +131,20 @@ private def noFrFromFresh : RegistryEvidence registry where
   frFromFresh := false
   frFromFresh_sound := nofun
 
-/-- A reachable `KU(?0)` at `#0`, and a reachable `In(?0)` at `#0`. -/
+/-- A reachable `KU(?0)` at `#0`. -/
 private def kuCtx : Ctx S := [.factInState (.KU (mv 0)) ⟨0⟩]
-private def inCtx : Ctx S := [.factInState (.In (mv 0)) ⟨0⟩]
 
-/-- With the frontend's record, `kuLog` and `inLog` are accepted… -/
+/-- With the frontend's record, `kuLog` is accepted, and a node's `In` premise gets its sending
+step (`exploitAt`)… -/
 example : (checkReduction registry [] kuCtx (.kuLog (mv 0) ⟨0⟩)).isSome = true := by
   decide +kernel
-example : (checkReduction registry [] inCtx (.inLog (mv 0) ⟨0⟩)).isSome = true := by
-  decide +kernel
+example : (exploitAt registry ⟨0⟩ 1 (.In (mv 0)) 0).isEmpty = false := by decide +kernel
 
-/-- …and with a record that leaves the fact out, on the same registry, they are not: the
-reductions read the record, and evaluate no check. -/
+/-- …and with a record that leaves the fact out, on the same registry, it is not, and the premise
+gets none: the reductions read the record, and evaluate no check. -/
 example : @checkReduction S registry noKuLogged [] kuCtx (.kuLog (mv 0) ⟨0⟩) = none := by
   decide +kernel
-example : @checkReduction S registry noInOnlyFromSend [] inCtx (.inLog (mv 0) ⟨0⟩) = none := by
-  decide +kernel
+example : @exploitAt S registry noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
 
 /-- The same for the uniqueness of a fresh name, which two steps take. -/
 private def frCtx : Ctx S := [.frPremise (mv 0) ⟨0⟩, .frPremise (mv 0) ⟨1⟩]
@@ -186,9 +185,9 @@ example : RegistryEvidence.inOnlyFromSend (registry := withForward) = false := b
 example : (withForward.kdFromOutputsB && withForward.kuLoggedB && withForward.kuConcludedB &&
     withForward.frFromFreshB) = true := by decide +kernel
 
-/-- So `inLog` is rejected there: a received message need not have been sent by the attacker. -/
-example : checkReduction withForward [] [.factInState (.In (mv 0)) ⟨0⟩] (.inLog (mv 0) ⟨0⟩) =
-    none := by decide +kernel
+/-- So a received message gets no sending step there: it need not have been sent by the
+attacker. -/
+example : exploitAt withForward ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
 
 end Hand
 

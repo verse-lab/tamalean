@@ -496,15 +496,11 @@ structure Memo (Sig : GProtocolSignature) where
   applied : List (NNFFormula Sig × Bindings Sig × List (TimeMetaId × TimeMetaId)) := []
   /-- `KU t` facts at `#s` already logged on this path. -/
   kuLogged : List (Sig.GTermPattern × TimeMetaId) := []
-  /-- `In t` facts at `#s` whose sending step was already added. -/
-  inLogged : List (Sig.GTermPattern × TimeMetaId) := []
   /-- Constraints that instances added, and the steps on them added: moves on these rank after
   the goal's own. -/
   derived : List (Constraint Sig) := []
   /-- Saturation steps taken on this path; the first `freeSaturation` cost no fuel. -/
   saturationSteps : Nat := 0
-  /-- Slots at which `inLog` added a sending step. -/
-  inLogSlots : List TimeMetaId := []
   /-- Slots opened from existentials of instances. -/
   derivedSlots : List TimeMetaId := []
   /-- Instances taken whose matched slots were all such slots. -/
@@ -660,7 +656,6 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     residuals := memo.residuals.map fml
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, p) => (m, p.subst θ), ρ)
     kuLogged := memo.kuLogged.map term
-    inLogged := memo.inLogged.map term
     derived := memo.derived.map (Constraint.substitute T x t)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.subst θ, s)
     explanations := memo.explanations.map (·.substitute x t)
@@ -686,7 +681,6 @@ def Memo.replaceP (p q : Sig.GTermPattern) (memo : Memo Sig) : Memo Sig :=
     residuals := memo.residuals.map fml
     applied := memo.applied.map fun (φ, σ, ρ) => (fml φ, σ.map fun (m, t) => (m, rp t), ρ)
     kuLogged := memo.kuLogged.map term
-    inLogged := memo.inLogged.map term
     derived := memo.derived.map (Constraint.replaceP p q)
     chasedAt := memo.chasedAt.map fun (F, s) => (F.replaceP p q, s)
     explanations := memo.explanations.map (·.replaceP p q)
@@ -720,10 +714,6 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
         residuals := added ++ memo.residuals
         chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
   | .kuLog t s => { memo with kuLogged := (t, s) :: memo.kuLogged }
-  | .inLog t s =>
-      { memo with
-        inLogged := (t, s) :: memo.inLogged
-        inLogSlots := ⟨next.slot⟩ :: memo.inLogSlots }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .substitute x t => memo.substitute registry.theory x t
   | .normalize p q => memo.replaceP p q
@@ -770,14 +760,14 @@ def chasedLast {registry : GRuleRegistry Sig} (refs : List (SourceRefinement reg
   | none => false
 
 /-- Record the move `r` taken at `ctx`, whose supply is `next`: the per-path bookkeeping, and,
-when `r` is an instance (or the `kuLog`/`inLog` one needs, or the opening of its residual) or
+when `r` is an instance (or the `kuLog` one needs, or the opening of its residual) or
 works on what one led to, what it adds counts as derived from instances too. -/
 def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply := Supply.ofCtx ctx) :
     Memo Sig :=
   let memo' := memo.updateBase registry next ctx r
   let memo' := match r with
-    | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ | .decomposeTermEq _ _
+    | .instantiate _ _ _ | .kuLog _ _ | .decomposeTermEq _ _
     | .rewriteObserved _ _ _ =>
         { memo' with saturationSteps := memo'.saturationSteps + 1 }
     | .producer F | .producerAt F _ =>
@@ -793,7 +783,7 @@ def Memo.update (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
         | _ => memo'
     | _ => memo'
   let instanceStep := match r with
-    | .instantiate _ _ _ | .kuLog _ _ | .inLog _ _ => true
+    | .instantiate _ _ _ | .kuLog _ _ => true
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
@@ -1139,25 +1129,17 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
         let u := if t' == t && nonTransparentHead registry D.transparent t then t else r
         some (.kdBeforeKu (if !inState && coerced && misread u i j then t' else u) i j)
 
-/-- The reachable `In` at `#s` of a pattern that resolves to `r` is sent: the context observes
-`K` of a pattern that resolves to `r` at a slot it orders before `#s`, as `inLog` adds it. -/
-def sentBefore (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
-    (r : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
-  (observedList ctx).any fun (A, p) => match A with
-    | .K t => res t == r && ctx.contains (Constraint.ltIdx p s)
-    | _ => false
-
 /-- **The logging moves of the ordering**: for a message whose `KD` a step of the context
 concludes (a recorded conclusion, after the context's definitions), `kuLog t s` for every
-reachable `KU t` of it at `#s` that is not logged before `#s`, and `inLog t s` for every
-reachable `In t` of it at `#s` that the context does not have sent before `#s`, whose sending
-step has the `KU` in its state.  The ordering (`kdBeforeKuMoves`) then reads the logged `KU`.
+reachable `KU t` of it at `#s` that is not logged before `#s`.  The ordering (`kdBeforeKuMoves`)
+then reads the logged `KU`.
 
 Tamarin has the `KU` action of a `KU` premise, and the sending node of an `In` premise with its
 `KU` action, as soon as the premise appears (`exploitPrem`,
 `Theory/Constraint/Solver/Reduction.hs`), so its simplifier orders the node that concludes
-`KD m` before them at once (N6).  The search logs them when that ordering follows: for a
-message variable too, whose `KU` it never solves as a goal. -/
+`KD m` before them at once (N6).  So does the checker for a node it adds (`withExploit`); the
+search logs a `KU` in a state when that ordering follows: for a message variable too, whose `KU`
+it never solves as a goal. -/
 def orderLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ctx := readCtx ctx
@@ -1172,9 +1154,6 @@ def orderLogMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
         let r := v.res t
         if concluded.contains r && !kuLoggedBefore ctx v.logged r s then some (.kuLog t s)
         else none
-    | .In t =>
-        let r := v.res t
-        if concluded.contains r && !sentBefore v.res ctx r s then some (.inLog t s) else none
     | _ => none
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
@@ -1379,8 +1358,8 @@ leave — whether or not a lemma is seeded: at every node, before any other move
 first new, useful instance (`saturationMove?`), matching the whole guard at once
 against the context's observations — also after substituting the context's definitions, and
 counting a reachable `KU t` that is not yet logged as an observation (it is logged first,
-`kuLog`), and an `In t` premise as the `K t` and `KU t` of the attacker step that sent it (added
-first, `inLog`) — and then its equations, whatever their order (`matchEqGuards`).  Under a
+`kuLog`) — and then its equations, whatever their order (`matchEqGuards`).  An `In t` premise
+has its sending step already, with its `K t` and its `KU t` logged (`withExploit`).  Under a
 carrier with AC or rewrite equations, an observation is also matched modulo the theory, as
 Tamarin matches modulo AC on normal forms (`matchActModE`), when it does not match syntactically
 or its syntactic match leads nowhere; an instance is taken once, also when another matcher finds
@@ -1462,19 +1441,17 @@ def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
   else if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
 
 /-- Where an observation a guard can match comes from: the context, or a step still to be
-added — logging a reachable `KU t` at `#s` (`kuLog`), or sending a reachable `In t` at `#s`
-(`inLog`, which logs `K t` and makes `KU t` available). -/
+added, logging a reachable `KU t` at `#s` (`kuLog`). -/
 inductive ObsSrc (Sig : GProtocolSignature) where
   | real
   | ku (t : Sig.GTermPattern) (s : TimeMetaId)
-  | sent (t : Sig.GTermPattern) (s : TimeMetaId)
   deriving BEq
 
 /-- What a guard can match: every observed action, also after substituting the context's
-definitions; every reachable `KU t` not yet logged; and the `K t`, `KU t` of every reachable
-`In t` not yet sent (Tamarin adds the attacker's sending step as soon as an `In` premise
-appears).  The flag marks the entries to match modulo the theory: one per observation, the one
-with the definitions substituted. -/
+definitions, and every reachable `KU t` not yet logged.  (The sending step of an `In` premise,
+with its `K t` and its `KU t`, comes with the premise's node, `withExploit`.)  The flag marks the
+entries to match modulo the theory: one per observation, the one with the definitions
+substituted. -/
 def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) :
     List (GActionPattern Sig × TimeMetaId × ObsSrc Sig × Bool) :=
   let ctx := readCtx ctx
@@ -1485,16 +1462,9 @@ def reuseObs (ctx : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n :
   let loggedKU := obs.filterMap fun (A, _) => match A with
     | .KU t => some t
     | _ => none
-  let loggedK := obs.filterMap fun (A, _) => match A with
-    | .K t => some t
-    | _ => none
   let virt := (factInStateList ctx).flatMap fun (F, s) => match F with
     | .KU t =>
         if loggedKU.contains t then [] else [(GActionPattern.KU t, s, ObsSrc.ku t s, true)]
-    | .In t =>
-        if loggedK.contains t then []
-        else [(GActionPattern.K t, s, ObsSrc.sent t s, true),
-          (GActionPattern.KU t, s, ObsSrc.sent t s, true)]
     | _ => []
   real ++ virt
 
@@ -1672,7 +1642,7 @@ def reuseChainBound : Nat := 2
 def freeSaturation : Nat := 16
 
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
-context, or the `kuLog`/`inLog` a match needs first.  Every guarded universal is a candidate, as
+context, or the `kuLog` a match needs first.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
 instances leave.  The search's last tier (`backstopMoves`) lifts two limits: with
 `chainBound := false` the instances past `reuseChainBound` are candidates too, and with
@@ -1698,7 +1668,6 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
     || (observedList rc).any (fun (A, _) => candidate A)
     || (factInStateList rc).any fun (F, _) => match F with
       | .KU t => candidate (.KU t)
-      | .In t => candidate (.K t) || candidate (.KU t)
       | _ => false
   if !anyCandidate then none else
   let defs := ctxDefs registry.theory rc
@@ -1730,10 +1699,6 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
               if memo.kuLogged.contains (t, s) then none
               else if (checkKuLogReduction registry next ctx t s).isSome then some (.kuLog t s)
               else none
-          | .sent t s :: _ =>
-              if memo.inLogged.contains (t, s) then none
-              else if (checkInLogReduction registry next ctx t s).isSome then some (.inLog t s)
-              else none
           | _ =>
               let σx := σ.filter fun b => g.xs.contains b.1
               if taken σx ρ then none
@@ -1746,7 +1711,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
           g.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) [] []
 
 /-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`), no `KU`
-logged (`kuLogged`) and no `In` sent (`inLogged`) yet, as the solved check reads a leaf from an
+logged (`kuLogged`) yet, as the solved check reads a leaf from an
 empty path; what the path's instances added (`derived`, `derivedSlots`, `chainCount`) is kept, for
 `reuseChainBound`. -/
 def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
@@ -1945,11 +1910,11 @@ def edgeTargets (ctx : Ctx Sig) (cls : List (Nat × Nat)) : List (Nat × Nat) :=
     | .edge _ _ t l => some (classRep cls t.val, l)
     | _ => none
 
-/-- A premise the search solves by position: a protocol fact that no source refinement resolves
-(`GRuleRegistry.resolveSources` falls back to the registry's rules for it). -/
+/-- A premise the search solves by position: a protocol fact or an output that no source
+refinement resolves (`GRuleRegistry.resolveSources` falls back to the registry's rules for it). -/
 def positional {registry : GRuleRegistry Sig} (refs : List (SourceRefinement registry)) :
     GFactPattern Sig → Bool
-  | F@(.ProtoFact _ _) => !refs.any fun r => (matchFactPat r.pattern F []).isSome
+  | F@(.ProtoFact _ _) | F@(.Out _) => !refs.any fun r => (matchFactPat r.pattern F []).isSome
   | _ => false
 
 /-- **The open position of an occurrence**: a premise position of a node at `slot` whose premise
@@ -2719,13 +2684,6 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduc
         || decide (maxSplitAtoms < ms.length) || l'.freshCeil != 0 || r'.freshCeil != 0)
   eqs.eraseDups.map fun (l, r) => .splitAtoms l r
 
-/-- The move is not on what a sending step that `inLog` added already solved: the chase of an
-`In t` it sent, or the origin of its `K t`. -/
-def notSent (memo : Memo Sig) : Reduction Sig → Bool
-  | .producer (.In t) => !memo.inLogged.any (·.1 == t)
-  | .solveAction s (.K _) => !memo.inLogSlots.contains s
-  | _ => true
-
 /-- The **chase** moves, in priority order.  **The ranking is this
 concatenation** — reorder the lines to experiment.  The saturation families
 (`freshUnique`/`chainUnique`/`nodeEq`/`decomposeTermEq`/
@@ -2816,7 +2774,6 @@ def chaseMoves (registry : GRuleRegistry Sig)
       (ρ := if registry.theory.constructorStructural then mergeRenaming registry ctx else [])
       (explained := memo.explained ctx)
     ++ producerMoves registry refs D ctx memo next
-  let main := main.filter (notSent memo)
   -- moves on what an instance led to come after the goal's own
   let (derivedMoves, goalMoves) := main.partition (memo.derivedTarget ctx)
   falsumMoves ctx ++ chainMoves registry ctx ++ early ++ goalMoves ++ kuOrigins ++ derivedMoves
@@ -3698,9 +3655,18 @@ def notBeforeMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
 
 /-- A fact that a step of the leaf must conclude: a protocol fact, or an output.  (The
 attacker's knowledge is derived once for each message, by the source case that solved it, and
-the trace's construction supplies a `Fr` or an `In` itself.) -/
+the step that supplies an `Fr` or an `In` premise comes with the premise's node, `withExploit`.) -/
 def stepConcluded : GFactPattern Sig → Bool
   | .ProtoFact _ _ | .Out _ => true
+  | _ => false
+
+/-- **A premise the solved check reads by its edge**: a protocol fact, linear or persistent, an
+output, a received message or a fresh name, as Tamarin solves every premise but a `KU` by an edge
+(`DG2`).  A `KU` premise is a `KU` action before the step, logged when the step is added
+(`withExploit`), and a `KD` premise is read with the attacker facts, by its chain or its source
+case. -/
+def byEdge : GFactPattern Sig → Bool
+  | .ProtoFact _ _ | .Out _ | .In _ | .Fr _ => true
   | _ => false
 
 /-- A fact pattern with the definitions substituted. -/
@@ -3708,15 +3674,17 @@ def resolveFact (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (F : GF
     GFactPattern Sig :=
   F.subst fun m => resolveN defs n (.metaVar m)
 
-/-- **The occurrences of facts that no step of the context supplies**, among the facts a step
-must conclude (`stepConcluded`):
+/-- **The occurrences of facts that no step of the context supplies**:
 
-* **by edges**, a linear protocol fact that a node of the context has as a premise: the
-  occurrences at the premise positions no edge of the context ends at (in the class of their
-  slot).  Tamarin: every premise has an incoming edge, and a linear conclusion one outgoing edge
-  (`DG2`, `DG3`), which edge uniqueness enforces;
-* **by counting**, the others, read after the definitions are substituted and between the
-  classes of the slots:
+* **by edges**, every premise of a node that the check reads by its edge (`byEdge`: a protocol
+  fact, linear or persistent, an output, a received message or a fresh name): the premise
+  positions no edge of the context ends at (in the class of their slot).  Tamarin: every premise
+  has an incoming edge, and a linear conclusion one outgoing edge (`DG2`, `DG3`), which edge
+  uniqueness enforces;
+* **by counting**, the other occurrences of the facts a step must conclude (`stepConcluded`), the
+  facts the context places at a slot that are no premise of a node there (a source case's
+  ingredients), read after the definitions are substituted and between the classes of the
+  slots:
   * a linear fact that steps consume (`premiseAt`), when more steps consume it than conclude it
     (`conclusionAt`): its consumed occurrences, those no producer of it is ordered right before
     first;
@@ -3731,9 +3699,8 @@ counting with none.  The positions and the edges are read off the context `raw` 
 default), whose nodes the expansion `ctx` is read by; the counting reads `ctx`. -/
 def unsuppliedOccurrences (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (raw : Ctx Sig := ctx) :
     List (GFactPattern Sig × TimeMetaId × Option Nat) :=
-  -- by edges: the premise positions of linear protocol facts of the nodes
-  let positions := (nodePremisePositions raw).filter fun (_, _, P) =>
-    (P matches .ProtoFact _ _) && P.isLinear
+  -- by edges: the premise positions of the nodes but those of `KU` and `KD`
+  let positions := (nodePremisePositions raw).filter fun (_, _, P) => byEdge P
   let (byEdge, edged) :
       List (GFactPattern Sig × TimeMetaId × Option Nat) × List (GFactPattern Sig × TimeMetaId) :=
     if positions.isEmpty then ([], []) else

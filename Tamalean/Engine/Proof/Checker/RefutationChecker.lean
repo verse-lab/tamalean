@@ -318,14 +318,83 @@ def producerBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 /-! Focused producer computations: ordinary premises become `factInState`, and
 fresh premises additionally retain their linear view. -/
 
+/-- **The constraints of a source case as the checker adds them**: those of
+`FactSourceCase.added`, but the ingredients that the building step logs (`exploited`), whose
+slots stay unused (`materializeKept`); and the building step's node with its premises exploited
+(`withExploit`), at the slots from the ceiling of the case's slots on.  Tamarin exploits the
+premises of every node it adds (`exploitPrems`): a `KU` premise is logged before the node, which
+the case's ingredient in a state only repeated. -/
+def _root_.Tamalean.Core.FactSourceCase.checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    (sourceCase : FactSourceCase Sig) (querySlot : TimeMetaId) (nextSlot : Nat) : Ctx Sig :=
+  let b := nextSlot + sourceCase.ingredientFacts.length + sourceCase.concluded.length
+  sourceCase.equations.map (fun e => Constraint.eqTerm e.1 e.2)
+    ++ FactSourceCase.materializeKept sourceCase.exploited querySlot nextSlot
+      sourceCase.ingredientFacts
+    ++ FactSourceCase.materializeConcluded querySlot
+      (nextSlot + sourceCase.ingredientFacts.length) sourceCase.concluded
+    ++ withExploit registry (FactSourceCase.materializeBuilt querySlot b sourceCase.built)
+      (max nextSlot (ctxSlotCeil (sourceCase.added querySlot nextSlot)))
+
+/-- **A constraint of a source case as the checker adds it** is one of the case's materialization
+(`FactSourceCase.added`), or one of the exploitation of the premises of a node of it. -/
+theorem _root_.Tamalean.Core.FactSourceCase.mem_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    {sourceCase : FactSourceCase Sig} {querySlot : TimeMetaId} {nextSlot : Nat} {c : Constraint Sig}
+    (h : c ∈ sourceCase.checked registry querySlot nextSlot) :
+    c ∈ sourceCase.added querySlot nextSlot ∨ ∃ s nd,
+      Constraint.node s nd ∈ sourceCase.added querySlot nextSlot ∧
+      c ∈ exploitPremises registry nd s
+        (max nextSlot (ctxSlotCeil (sourceCase.added querySlot nextSlot))) := by
+  have hb : ∀ x ∈ FactSourceCase.materializeBuilt querySlot
+      (nextSlot + sourceCase.ingredientFacts.length + sourceCase.concluded.length)
+      sourceCase.built, x ∈ sourceCase.added querySlot nextSlot := fun x hx => by
+    simp only [FactSourceCase.added, List.mem_append]
+    exact .inr hx
+  simp only [FactSourceCase.checked, List.mem_append] at h
+  rcases h with ((h | h) | h) | h
+  · exact .inl (by simp only [FactSourceCase.added, List.mem_append]; exact .inl (.inl (.inl h)))
+  · exact .inl (by
+      simp only [FactSourceCase.added, List.mem_append]
+      exact .inl (.inl (.inr (FactSourceCase.mem_materializeFrom_of_mem_materializeKept h))))
+  · exact .inl (by simp only [FactSourceCase.added, List.mem_append]; exact .inl (.inr h))
+  · revert hb h
+    generalize FactSourceCase.materializeBuilt querySlot
+      (nextSlot + sourceCase.ingredientFacts.length + sourceCase.concluded.length)
+      sourceCase.built = body
+    intro hb h
+    unfold withExploit at h
+    split at h
+    · rename_i s nd rest
+      rcases List.mem_append.mp h with h | h
+      · exact .inl (hb _ h)
+      · exact .inr ⟨s, nd, hb _ List.mem_cons_self, h⟩
+    · exact .inl (hb _ h)
+
+/-- **What every constraint of a source case's materialization and of the exploitation of its
+nodes' premises is, every constraint of the case as the checker adds it is**
+(`FactSourceCase.mem_checked`). -/
+theorem _root_.Tamalean.Core.FactSourceCase.forall_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    {sourceCase : FactSourceCase Sig} {querySlot : TimeMetaId} {nextSlot : Nat}
+    {p : Constraint Sig → Prop} (h : ∀ c ∈ sourceCase.added querySlot nextSlot, p c)
+    (hex : ∀ s nd, Constraint.node s nd ∈ sourceCase.added querySlot nextSlot →
+      ∀ c ∈ exploitPremises registry nd s
+        (max nextSlot (ctxSlotCeil (sourceCase.added querySlot nextSlot))), p c) :
+    ∀ c ∈ sourceCase.checked registry querySlot nextSlot, p c := fun c hc =>
+  (FactSourceCase.mem_checked registry hc).elim (h c) fun ⟨s, nd, hn, hc⟩ => hex s nd hn c hc
+
 /-- Materialize the OR of refined source cases.  `FactSourceCase.added` owns
 the constraint construction, so a refinement can contribute only conjunctive
 reachable ingredient facts — each placed strictly before the consuming
 `querySlot` via an `ltIdx` edge, at the slots from the supply's next on.  The context of a case
-is `FactSourceCase.materialize`'s. -/
-def refinedSourceBranches (next : Supply) (ctx : Ctx Sig) (querySlot : TimeMetaId)
+is `FactSourceCase.materialize`'s, as the checker adds it (`FactSourceCase.checked`): the
+premises of the step it builds its fact with exploited. -/
+def refinedSourceBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig) (querySlot : TimeMetaId)
     (cases : List (FactSourceCase Sig)) : List (Supply × Ctx Sig) :=
-  cases.map (fun sourceCase => next.case (sourceCase.added querySlot next.slot) ctx)
+  cases.map (fun sourceCase =>
+    next.case (sourceCase.checked registry querySlot next.slot) ctx)
 
 /-- **The cases of `producer F`** for the query `factInState F slot` of `ctx`: a resolved AND-OR
 refinement's finite source cases, when it gives some for `ctx`, read through its expansion
@@ -337,7 +406,7 @@ def producerCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   match (registry.resolveSources refs F).refined with
   | some refined =>
       match refined.alternatives next ctx.sourceView with
-      | some cases => refinedSourceBranches next ctx slot cases
+      | some cases => refinedSourceBranches registry next ctx slot cases
       | none => producerBranches registry refs next ctx F slot
   | none => producerBranches registry refs next ctx F slot
 
@@ -667,9 +736,9 @@ def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEv
 `freshUnique`) mirror this split.
 
 The arms that need a fact about the registry's rules read it from the registry's evidence `E`
-(`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, `inLog`, the uniqueness of
-fresh names (`freshUnique`, `chainUnique`, `consumerCollide`) and where a `KD` premise comes from
-(`solvePremise`). -/
+(`RegistryEvidence`), which a model decides once: `kuLog`, `kuFact`, the uniqueness of fresh
+names (`freshUnique`, `chainUnique`, `consumerCollide`), where a `KD` premise comes from
+(`solvePremise`), and the exploitation of a new node's premises (`withExploit`). -/
 def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
@@ -682,7 +751,6 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .openExistsMsg φ => checkOpenExistsMsg next ctx φ
   | .kuLog t s => checkKuLogReduction registry next ctx t s
   | .kuFact t j => checkKuFactReduction registry next ctx t j
-  | .inLog t s => checkInLogReduction registry next ctx t s
   | .producer F => checkProducerReduction registry refs next ctx F
   | .openExistsAction phi => checkOpenExistsAction next ctx phi
   | .decomposeFormula phi => checkDecomposeFormula next ctx phi

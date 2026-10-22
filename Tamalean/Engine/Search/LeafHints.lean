@@ -261,11 +261,52 @@ judged it closed (`none`: a leaf of a plan given by hand that the search does no
 left to Lean's context). -/
 structure LeafAcc (Sig : GProtocolSignature) where
   leaves : Array (Ctx Sig × LeafHint × Option SearchCloser) := #[]
+  /-- The plan's reductions by kind (`reductionTag`), each with its number of nodes, in the order
+  the conversion first meets them; for the statistics. -/
+  kinds : List (String × Nat) := []
+  /-- The `substitute` steps that follow the use of a source case or of an entry of the source
+  table at once, one after another (`LeafAcc.tally`); for the statistics. -/
+  afterSource : Nat := 0
 
 /-- Record the leaf `ctx`, hinted `h` and judged closed by `c`. -/
 def LeafAcc.add (acc : LeafAcc Sig) (h : LeafHint) (c : Option SearchCloser) (ctx : Ctx Sig) :
     LeafAcc Sig :=
   { acc with leaves := acc.leaves.push (ctx, h, c) }
+
+/-- The `substitute` steps at the head of a plan, one after another. -/
+def substituteRun : Plan Sig → Nat
+  | .reduce (.substitute _ _) [p] => substituteRun p + 1
+  | _ => 0
+
+/-- **The reduction takes a source case or an entry of the source table** at `ctx`, whose supply is
+`next`: a `producer` or a `producerAt` whose cases are a source refinement's
+(`SolvedForm.annotatedBranches`), or a `solveAction` whose cases are a table entry's
+(`tableSolveActionCases?`), as the checker takes them. -/
+def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) : Reduction Sig → Bool
+  | r@(.producer _) | r@(.producerAt _ _) =>
+      (SolvedForm.annotatedBranches registry refs next ctx r).isSome
+  | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).isSome
+  | _ => false
+
+/-- **The statistics of a reduction of the plan**, `r` at `ctx` with the sub-plans `cases`: one
+more node of its kind, and, where it takes a source case or a table entry (`usesSource`), the
+`substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
+equations as a substitution would.  `usesSource` is computed only where there are some. -/
+def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (acc : LeafAcc Sig)
+    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (cases : List (Plan Sig)) :
+    LeafAcc Sig :=
+  let tag := reductionTag r
+  let kinds := if acc.kinds.any (·.1 == tag) then
+      acc.kinds.map fun (k, n) => if k == tag then (k, n + 1) else (k, n)
+    else acc.kinds ++ [(tag, 1)]
+  let run := (cases.map substituteRun).sum
+  { acc with
+    kinds := kinds
+    afterSource := acc.afterSource +
+      if run != 0 && usesSource registry refs D next ctx r then run else 0 }
 
 /-- The leaves hinted to Lean's context, in order, each with the test that judged it closed: those
 the tactics state as obligations. -/
@@ -292,7 +333,7 @@ def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
   | .reduce r cases => do
       let ctxs ← checkReductionFromR registry refs D next ctx r
       let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc ctxs cases
-      some (.reduce r subs, acc)
+      some (.reduce r subs, acc.tally registry refs D next ctx r cases)
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
 not closed at once. -/
@@ -528,6 +569,11 @@ structure LeafPlanData where
   /-- For each leaf in Lean's context, why it closes, where `sortedClash` judged it closed and the
   search has a witness (`sortedWitness`); its `keep` is then the witness's constraints. -/
   witnesses : List (Option LeafWitness) := []
+  /-- The plan's reductions by kind, each with its number of nodes (`LeafAcc.kinds`). -/
+  kinds : List (String × Nat) := []
+  /-- The `substitute` steps that follow a source case or a table entry at once
+  (`LeafAcc.afterSource`). -/
+  afterSource : Nat := 0
   deriving Inhabited
 
 /-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
@@ -585,7 +631,8 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
                   | .closer c => some c
                   | .lean => none
                 nodes := leafPlanSize lp
-                fallbacks := lean.map fun (_, r) => r.bind SearchCloser.named? }
+                fallbacks := lean.map fun (_, r) => r.bind SearchCloser.named?
+                kinds := acc.kinds, afterSource := acc.afterSource }
       | _, _ => .error "the plan with explicit leaves could not be encoded"
 
 /-- The plan that closes the leaf `ctx` at once, if there is one (`closingPlan?`), with explicit

@@ -86,11 +86,12 @@ example : checkReduction registry [] [.edge ⟨1⟩ 0 ⟨0⟩ 0, .edge ⟨2⟩ 0
 
 /-! ## On a trace -/
 
-/-- The `Start` step at `#1` feeding the `Use` step at `#0` by an edge. -/
+/-- The `Start` step at `#1` feeding the `Use` step at `#0` by an edge, its `Fr` premise exploited
+(`withExploit`): the `fr` step at `#2` that generated the name, with its edge. -/
 private def fed : Ctx S :=
   [Constraint.eqTerm (mv 0) (mv 4), .edge ⟨1⟩ 0 ⟨0⟩ 0] ++
-    (.node ⟨1⟩ start :: (start.sides.map .termCondition ++
-      start.actions.map (Constraint.observed · ⟨1⟩))) ++
+    withExploit registry (.node ⟨1⟩ start :: (start.sides.map .termCondition ++
+      start.actions.map (Constraint.observed · ⟨1⟩))) 2 ++
     (.node ⟨0⟩ (use 0) :: (use 0).actions.map (Constraint.observed · ⟨0⟩))
 
 -- the trace the construction builds, `fr`, `Start`, `Use`, realizes it under the providers it

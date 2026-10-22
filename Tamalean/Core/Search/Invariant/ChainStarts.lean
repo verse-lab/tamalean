@@ -283,6 +283,14 @@ theorem _root_.Tamalean.Core.FactSourceCase.noChain_added (sc : FactSourceCase S
   | none => exact noChain_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`FactSourceCase.noChain_added`), and the exploitation of its building step's premises. -/
+theorem _root_.Tamalean.Core.FactSourceCase.noChain_checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) :
+    NoChain (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (FactSourceCase.noChain_added sc q k) fun s nd _ =>
+    noChain_exploitPremises registry nd s _
+
 /-! ## The chains the cases of a reduction add -/
 
 /-- **Every case puts constraints in front of the context, none of them a chain**: the shape of
@@ -417,7 +425,7 @@ theorem producerCases_noChain [RegistryEvidence registry] (refs : List (SourceRe
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, FactSourceCase.noChain_added _ _ _⟩
+      exact ⟨_, rfl, FactSourceCase.noChain_checked registry _ _ _⟩
     · exact producerBranches_noChain registry refs F slot
   · exact producerBranches_noChain registry refs F slot
 
@@ -492,13 +500,6 @@ theorem kuLog_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : Ti
 theorem kuFact_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuFactReduction registry next ctx t j = some cases) : AddsNoChain ctx cases := by
   unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNoChain.case (by simp)
-
-theorem inLog_noChain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoChain ctx cases := by
-  unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsNoChain.case (by simp)
@@ -846,7 +847,6 @@ theorem checkReductionFrom_startsKept (registry : GRuleRegistry Sig) [RegistryEv
   | openExistsMsg φ => exact .of_adds (openExistsMsg_noChain h)
   | kuLog t s => exact .of_adds (kuLog_noChain registry h)
   | kuFact t j => exact .of_adds (kuFact_noChain registry h)
-  | inLog t s => exact .of_adds (inLog_noChain registry h)
   | splitNotBefore i j => exact .of_adds (splitNotBefore_noChain h)
   | nodeEq s t => exact .of_adds (nodeEq_noChain h)
   | solvePremise t l => exact .of_started (solvePremise_started registry h)

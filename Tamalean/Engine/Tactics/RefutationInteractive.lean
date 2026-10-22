@@ -104,7 +104,9 @@ register_option tamalean.certifySubstitution : Bool := {
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
 `certify_all_traces` and `certify_leaf` log the size of the plan they check (its nodes, its eager
 splits, `Reduction.kuImplicit`, and its merges, `Reduction.kuUnique` and `Reduction.kdUnique`)
-and whether it is checked over every trace or over non-redundant traces.  For a trace `certify`
+and whether it is checked over every trace or over non-redundant traces, and its census: its
+nodes by reduction kind, and the `substitute` steps right after the use of a source case or a
+table entry (`Search.LeafAcc.tally`).  For a trace `certify`
 builds (an attack, or the witness of an exists-trace lemma), they log its length and the time
 the kernel takes to check it, and for a goal the trace proves, the trace.
 For measurements only: the proof is the same. -/
@@ -540,8 +542,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
   | .kuFact t j => do
       return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
-  | .inLog t s => do
-      return mkAppN (mkConst ``Reduction.inLog) #[sc.sig, ← patE sc t, timeE s]
   | .kuImplicit t j => do
       return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
   | .kuUnique t i j => do
@@ -1668,6 +1668,15 @@ private def leafPlanStats (tacticName over : String) (d : Search.LeafPlanData) :
   s!"{tacticName}: plan of {nodes} nodes, {leaves}{wide}, {splits} eager splits, {merges} merges, \
     checked over {over}"
 
+/-- The census line of a plan (`tamalean.certifyStats`): its reductions by kind, most frequent
+first, and the `substitute` steps that follow the use of a source case or a table entry at once
+(`Search.LeafAcc.tally`). -/
+private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : String :=
+  let kinds := (d.kinds.mergeSort fun a b => a.2 > b.2 || (a.2 == b.2 && a.1 ≤ b.1)).map
+    fun (k, n) => s!"{k} {n}"
+  s!"{tacticName}: census: {", ".intercalate kinds}; {d.afterSource} substitute steps right \
+    after a source case or table entry"
+
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`; the plan as checked, its fallbacks taken. -/
 private def closeCurrentLeafWithLeaves (tactic : String) (refsStx? : Option Syntax)
@@ -1831,6 +1840,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
   if tamalean.certifyStats.get (← getOptions) then
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)
+    logInfo (leafPlanCensus tacticName d)
 
 /-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf

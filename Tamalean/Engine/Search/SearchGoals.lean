@@ -41,7 +41,7 @@ the reports only: nothing is proved about it, and it decides no move.
 its context and its path's bookkeeping.  It reads the context, as everything here does, through
 its expansion (`readCtx`), as the search reads it.  It is not a second implementation of the search: it
 runs the move generators' own gates (`premiseGate`, `lastResortGate`, `originMove?`,
-`formulaMove?`, `notSent`, `saturationMove?`) and records what they decide instead of dropping
+`formulaMove?`, `saturationMove?`) and records what they decide instead of dropping
 the goals they withhold.  A goal is `open` when a generator proposes a move for it that the
 checker accepts, `blocked` when a gate withholds it (or the checker refuses the move), `solved`
 when the gates say the path is done with it, and `trivial` when it is one of Tamarin's trivial
@@ -102,8 +102,8 @@ inductive GoalKey (Sig : GProtocolSignature) where
   | inst (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId))
   /-- An equation a split or a decomposition solves. -/
   | equation (l r : Sig.GTermPattern)
-  /-- A `KU t` to log (`ku`) or an `In t` to send, which a guard match needs. -/
-  | log (ku : Bool) (t : Sig.GTermPattern) (slot : TimeMetaId)
+  /-- A `KU t` to log, which a guard match needs. -/
+  | log (t : Sig.GTermPattern) (slot : TimeMetaId)
   /-- A chain from conclusion `k` of `#s` to premise `l` of `#t` (`Constraint.chain`), Tamarin's
   chain goal. -/
   | chain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
@@ -247,7 +247,6 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           -- `kuDiscipline` drops an origin on `KU` of an unconstrained variable or a public name
           if (kuOriginOf m).any fun p => unconstrainedMeta defs n fresh p || publicName defs n p
           then .trivial
-          else if !notSent memo m then .solved
           else status m)
   let worth := lastResortWorth registry ctx
   let premises := (openPremises registry ctx).map fun (F, s) =>
@@ -259,7 +258,6 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
           (backstops := false)
       | g => g
     (GoalKey.premise F s,
-      if !notSent memo (.producer F) then GoalStatus.solved else
       match gate with
       -- (`lastResortGate` never answers `.lastResort`: a last-resort fact it lets through is
       -- proposed, as a fact `premiseGate` lets through; and with `bounded := false` and
@@ -280,8 +278,7 @@ def openGoals (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regi
             | _ => .blocked (.noSource F (declinedBy registry refs next ctx F)))
   let satKey := fun (r : Reduction Sig) => match r with
     | .instantiate φ σ ρ => GoalKey.inst φ σ ρ
-    | .kuLog t s => .log true t s
-    | .inLog t s => .log false t s
+    | .kuLog t s => .log t s
     | _ => .formula .tt
   -- the instances that the search's last tier proposes: past `reuseChainBound` too
   let saturation := match saturationStep? registry ctx memo next (chainBound := false) with
@@ -356,7 +353,8 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
   | .graph (.twoRules _ _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.twoInstances _ s t) => if s.val ≤ t.val then [.nodeEq s t] else [.nodeEq t s]
   | .graph (.notBefore i j) => [.splitNotBefore i j]
-  | .goal (.premise (.unsupplied F s)) =>
+  | .goal (.premise (.unsupplied _ s (some l))) => [Reduction.solvePremise s l]
+  | .goal (.premise (.unsupplied F s none)) =>
       (match openPosition? ctx F s with
         | some l => [Reduction.solvePremise s l]
         | none => []) ++ [.producerAt F s, .producer F]
@@ -403,7 +401,7 @@ def gateOf (goals : List (GoalKey Sig × GoalStatus Sig)) (r : Reduction Sig) :
           | .solveAction s A, .action A' s' => A == A' && s == s'
           | .kuFact t s, .action A' s' => A' == .KU t && s == s'
           | .chainStep s k t l, .chain s' k' t' l' => s == s' && k == k' && t == t' && l == l'
-          | .instantiate .., .inst .. | .kuLog .., .log .. | .inLog .., .log .. => true
+          | .instantiate .., .inst .. | .kuLog .., .log .. => true
           | .decomposeFormula φ, .formula φ' | .openExistsAction φ, .formula φ'
           | .openExistsFormula φ, .formula φ' | .openExistsMsg φ, .formula φ' => φ == φ'
           | _, _ => false
@@ -583,8 +581,7 @@ def GoalKey.render (pr : Printer Sig) : GoalKey Sig → String
   | .formula φ => pr.formula φ
   | .inst φ _ _ => s!"an instance of {pr.formula φ}"
   | .equation l r => s!"{pr.pat l} = {pr.pat r}"
-  | .log true t s => s!"logging KU({pr.pat t}) at #{s.val}"
-  | .log false t s => s!"sending In({pr.pat t}) at #{s.val}"
+  | .log t s => s!"logging KU({pr.pat t}) at #{s.val}"
   | .chain s k t l => s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l})"
 
 /-- The rule instance at `slot`, if the context has one. -/
@@ -702,7 +699,9 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
             if hasRuleAt ctx s then s!"{constraintText pr c} is none of its step's instance's"
             else s!"{constraintText pr c}, which has no step"
         | none => constraintText pr c
-    | .goal (.premise (.unsupplied F s)) => s!"no step supplies {pr.fact F} at #{s.val}"
+    | .goal (.premise (.unsupplied F s (some l))) =>
+        s!"no edge ends at the premise {pr.fact F} (position {l}) of the step at #{s.val}"
+    | .goal (.premise (.unsupplied F s none)) => s!"no step supplies {pr.fact F} at #{s.val}"
     | .goal (.premise (.freshTwice n s t)) =>
         s!"the steps at #{s.val} and #{t.val} both take, or both generate, the fresh name \
           {pr.pat n}"
@@ -853,7 +852,7 @@ def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw 
     | some f =>
         s!"the leaf is not solved: {failureText pr raw ctx f}" ::
           match f with
-          | .goal (.premise (.unsupplied F s)) =>
+          | .goal (.premise (.unsupplied F s _)) =>
               if sharedSupplier registry ctx F s then
                 ["more steps consume this linear fact than conclude it, and no fresh name \
 identifies the steps that consume it: a `producerAt` adds a producer that the leaf can identify \

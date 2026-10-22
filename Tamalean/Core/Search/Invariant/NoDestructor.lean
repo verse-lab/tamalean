@@ -736,20 +736,6 @@ theorem kuFact_noDestructor [RegistryEvidence registry] (hctx : NoDestructor ctx
       exact ⟨ht, rfl, rfl⟩)
   · cases h
 
-theorem inLog_noDestructor [RegistryEvidence registry] (hctx : NoDestructor ctx)
-    {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsNoDestructor ctx cases := by
-  unfold checkInLogReduction at h
-  split at h
-  · rename_i hc
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hc
-    cases h
-    have ht : t.constructorOnly = true := hctx.expand _ hc.2
-    exact AddsNoDestructor.case (by
-      simp only [noDestructor_cons, noDestructor_nil, and_true]
-      exact ⟨ht, ht, rfl⟩)
-  · cases h
-
 theorem openExistsAction_noDestructor (hctx : NoDestructor ctx) {φ : NNFFormula Sig}
     (h : checkOpenExistsAction next ctx φ = some cases) : AddsNoDestructor ctx cases := by
   unfold checkOpenExistsAction at h
@@ -823,6 +809,14 @@ theorem FactSourceCase.NoDestructor.added {c : FactSourceCase Sig} (h : c.NoDest
       exact noDestructor_append.mpr ⟨nodeBody_noDestructor (hb n rfl) _,
         noDestructor_cons.mpr ⟨rfl, noDestructor_nil⟩⟩
 
+/-- **The constraints of a case without destructors apply none, as the checker adds them**
+(`FactSourceCase.checked`): the exploitation of a node without destructors applies none. -/
+theorem FactSourceCase.NoDestructor.checked (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] {c : FactSourceCase Sig} (h : c.NoDestructor) (q : TimeMetaId)
+    (k : Nat) : NoDestructor (c.checked registry q k) :=
+  FactSourceCase.forall_checked registry (FactSourceCase.NoDestructor.added h q k) fun _ _ hn =>
+    exploitPremises_noDestructor registry (FactSourceCase.NoDestructor.added h q k _ hn) _ _
+
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -861,8 +855,8 @@ theorem producerCases_noDestructor [RegistryEvidence registry] (hreg : RegistryN
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hk := (registry.resolveSources_keepsNoDestructor hsrc.keeps F).2 refined hrefined
-      exact ⟨_, rfl, FactSourceCase.NoDestructor.added (hk hreg.1 hreg.2 hF next ctx.sourceView
-        cs (noDestructor_iff.mp hctx.sourceView) hcs sc hsc) _ _⟩
+      exact ⟨_, rfl, FactSourceCase.NoDestructor.checked registry (hk hreg.1 hreg.2 hF next
+        ctx.sourceView cs (noDestructor_iff.mp hctx.sourceView) hcs sc hsc) _ _⟩
     · exact producerBranches_noDestructor registry hreg refs hsrc hF slot
   · exact producerBranches_noDestructor registry hreg refs hsrc hF slot
 
@@ -1634,7 +1628,6 @@ theorem checkReductionFrom_noDestructor (registry : GRuleRegistry Sig) [Registry
   | openExistsMsg φ => exact (openExistsMsg_noDestructor hctx h).cases hctx
   | kuLog t s => exact (kuLog_noDestructor registry hctx h).cases hctx
   | kuFact t j => exact (kuFact_noDestructor registry hctx h).cases hctx
-  | inLog t s => exact (inLog_noDestructor registry hctx h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_noDestructor h).cases hctx
   | nodeEq s t => exact (nodeEq_noDestructor hctx h).cases hctx
   | solvePremise t l => exact (solvePremise_noDestructor registry hreg hctx h).cases hctx

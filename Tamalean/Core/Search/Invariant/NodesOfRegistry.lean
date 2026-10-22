@@ -295,6 +295,15 @@ theorem nodesIn_added {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule
       intro hb
       exact nodesIn_append.mpr ⟨nodesIn_nodeBody (hb n rfl) _, by simp⟩
 
+/-- **The constraints a source case adds, as the checker adds them** (`FactSourceCase.checked`),
+have their node of a rule of the registry: the node of the step that builds its fact, and those
+the exploitation of its premises adds, of the attacker's rules. -/
+theorem nodesIn_checked [RegistryEvidence registry] (ha : AttackerRulesIn registry)
+    {sc : FactSourceCase Sig} (hb : ∀ n ∈ sc.built, n.rule ∈ registry.rules) (q : TimeMetaId)
+    (k : Nat) : NodesIn registry (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (nodesIn_added hb q k) fun s nd _ =>
+    nodesIn_exploitPremises ha nd s _
+
 /-- **A case that records the attacker steps of its derivation builds its fact by a node of
 `ku_f`**, for a query `KU(f(…))` without destructors, which the registry has. -/
 theorem built_mem_of_recordsSteps (ha : AttackerRulesIn registry) {F : GFactPattern Sig}
@@ -446,7 +455,7 @@ theorem producerCases_nodesIn [RegistryEvidence registry] (ha : AttackerRulesIn 
       obtain ⟨sc, hsc, rfl⟩ := hc
       have hr := registry.resolveSources_recordsSteps hrec.recorded F refined hrefined _ _ cs hcs
         sc hsc
-      exact ⟨_, rfl, nodesIn_added (built_mem_of_recordsSteps ha hF hr) _ _⟩
+      exact ⟨_, rfl, nodesIn_checked ha (built_mem_of_recordsSteps ha hF hr) _ _⟩
     · exact producerBranches_nodesIn registry ha refs hsrc F slot
   · exact producerBranches_nodesIn registry ha refs hsrc F slot
 
@@ -526,14 +535,6 @@ theorem kuFact_nodesIn [RegistryEvidence registry] {t : Sig.GTermPattern} {j : T
     (h : checkKuFactReduction registry next ctx t j = some cases) :
     AddsNodesIn registry ctx cases := by
   unfold checkKuFactReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsNodesIn.case (by simp)
-
-theorem inLog_nodesIn [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) :
-    AddsNodesIn registry ctx cases := by
-  unfold checkInLogReduction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsNodesIn.case (by simp)
@@ -859,7 +860,6 @@ theorem checkReductionFrom_nodesIn (registry : GRuleRegistry Sig) [RegistryEvide
   | openExistsMsg φ => exact (openExistsMsg_nodesIn registry h).cases hctx
   | kuLog t s => exact (kuLog_nodesIn registry h).cases hctx
   | kuFact t j => exact (kuFact_nodesIn registry h).cases hctx
-  | inLog t s => exact (inLog_nodesIn registry h).cases hctx
   | splitNotBefore i j => exact (splitNotBefore_nodesIn registry h).cases hctx
   | nodeEq s t => exact (nodeEq_nodesIn registry h).cases hctx
   | solvePremise t l => exact (solvePremise_nodesIn registry ha h).cases hctx
