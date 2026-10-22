@@ -16,7 +16,11 @@ construction could add a sending step the leaf does not record; it does not.  A 
 equation guards that bind its sides.  While the saturation's matcher read the equation guards in
 one pass, in order, `certify` ended at a solved leaf whose built trace falsified a universal; the
 matcher now reads them in passes, and `certify` proves the lemmas with the equations in either
-order.
+order.  A sixth, `SolvedEqChain`, has a true lemma whose universal has a time equality guard
+between two slots that two equalities of the leaf make one class.  While the checker refuted such
+a guard only where the leaf had that equality, `certify` with the fuel for three steps ended at a
+solved leaf whose built trace falsified the universal; the checker now reads the classes of the
+slots, and `certify` proves the lemma in three steps.
 
 * **A universal whose guard's variable a definition fixes** (`SolvedUniversal`): the negation of
   the lemma has `∀#4. ¬Pa(?0) @ #4 ∨ #4 = #2 ∨ #4 = #3`, and a leaf had `?0 = 'c'` and three
@@ -53,6 +57,7 @@ tamarin_theory_file "../Spthy/spthy/solved_names.spthy"
 tamarin_theory_file "../Spthy/spthy/solved_universal_names.spthy"
 tamarin_theory_file "../Spthy/spthy/solved_two_sends.spthy"
 tamarin_theory_file "../Spthy/spthy/solved_guard_order.spthy"
+tamarin_theory_file "../Spthy/spthy/solved_eq_chain.spthy"
 
 namespace SolvedUniversal
 
@@ -173,5 +178,30 @@ example : Lemmas.ex_in_order := by certify
 example : Lemmas.ex_out_of_order := by certify
 
 end SolvedGuardOrder
+
+namespace SolvedEqChain
+
+/-! **A time equality guard that a chain of equalities refutes.**  The negation of `eq_chain` has
+`A() @ #0`, the universal `∀#1. (¬B() @ #1 ∨ ¬(#0 = #1)) ∨ ⊥`, whose equality is a guard
+(`Search.guardedOf`), and an existential whose opening adds `D() @ #3`, `C() @ #4`, `#3 = #4`
+and `#4 = #0`.  The search solves `D() @ #3` by the step of `R`, which logs `B()` at `#3`, and the
+instance of the universal at `#1 ↦ #3` has the guard `#0 = #3`, which the two equalities refute
+(`Checker.refutedIn`, through `Checker.sameSlot`): no disjunct is left, and the branch closes.
+While the checker refuted a time equality only where the leaf had that equality, the instance
+kept `¬(#0 = #3)`, and the search found it of no use.  With the fuel for three steps, `certify`
+ended at that leaf, which the solved check accepted (`A()` and `C()` are observed at the class of
+the step of `R`, which logs them), and the trace built from it, one step of `R`, falsified the
+universal: "the trace built from this leaf is no attack".  The lemma is in the scope of the
+completeness statements, and this was where `ConstructionGaps.guardsMatched` failed.  With more
+fuel the search also solved `C() @ #4`, a slot the leaf equates with `#0` directly.  Tamarin
+verifies the lemma: it substitutes the equalities. -/
+
+/-- error: solved_table: the search finds a plan -/
+#guard_msgs in
+example : Lemmas.eq_chain := by solved_table 3
+
+example : Lemmas.eq_chain := by certify 3
+
+end SolvedEqChain
 
 end Tamalean.Test.Search.SolvedFormulas
