@@ -175,4 +175,19 @@ theorem CertifiedGraphSources.extendsOnOn (registry : GRuleRegistry Sig)
   intro g hg dt hv _
   exact h.extendsOn g hg hv trivial
 
+/-- **The certificate of a list of graph sources over the traces `NR` keeps**, as an instance a
+tactic finds (`DefaultGraphSourcesUnderCriteria`), as `CertifiedSourcesOn` is the certificate of
+sources under criteria: for a model's criteria, with `NR` their non-redundant traces. -/
+class CertifiedGraphSourcesOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (NR : GDetailedTrace Sig → Prop) (sources : List (GraphSource Sig)) : Prop where
+  extendsOn : ∀ g ∈ sources, g.ExtendsOn registry NR
+
+/-- The certificate of graph sources over the traces `NR` keeps, from its instance. -/
+theorem CertifiedGraphSourcesOn.extendsOnOn (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (sources : List (GraphSource Sig))
+    (NR : GDetailedTrace Sig → Prop) [h : CertifiedGraphSourcesOn registry NR sources] :
+    ∀ g ∈ sources, g.ExtendsOn registry NR := by
+  intro g hg dt hv hn
+  exact h.extendsOn g hg hv hn
+
 end Tamalean.Core.Refutation.Checker
