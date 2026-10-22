@@ -138,9 +138,8 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
           simp only [NNFFormula.evalT, FormulaAtom.evalT, Classical.not_not]
           exact this
         · rename_i i j
-          simp only [decide_eq_true_eq] at h
-          subst h
-          simp [NNFFormula.evalT, FormulaAtom.evalT]
+          simp only [NNFFormula.evalT, FormulaAtom.evalT, Classical.not_not]
+          exact sameSlot_sound registry henv h
         · rename_i p q
           simp only [Bool.or_eq_true, decide_eq_true_eq] at h
           simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq, Classical.not_not]
