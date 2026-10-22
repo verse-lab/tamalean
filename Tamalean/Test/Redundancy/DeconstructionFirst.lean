@@ -14,8 +14,8 @@ step concluding `KD t` is a `coerce` unless `t` is a pair.
 
 What is checked here:
 
-* the model's criteria and evidence, MinimalPSK's, and that a Diffie-Hellman model and a model
-  with a ground equation do not pass the requirements;
+* the model's criteria and evidence, MinimalPSK's and a model's with a ground equation, and that
+  a Diffie-Hellman model does not pass the requirements;
 * the elimination on a concrete trace in which the attacker builds a ciphertext under a leaked
   key, has it echoed, receives it and decrypts it: the reception and the decryption are dropped,
   since the attacker built what they deconstruct; the result replays, has the same labels, and
@@ -72,8 +72,10 @@ private abbrev S := protocolSig
 private abbrev Term := S.GTerm
 private abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
-/-- The model passes the requirements (the frontend decided them: a structural normalizer, the
-attacker's rules as the only ones concluding knowledge, and closed walks down every equation). -/
+/-- The model passes the requirements (the frontend decided them: the attacker's rules as the
+only ones concluding knowledge, closed walks down every equation through symbols at which the
+carrier is argument-wise, and the law of its structural carrier that no construction concludes
+an application of another argument-wise symbol). -/
 example : DeconstructionFirst.okB registry = true := registryDeconstructionFirst.ok
 
 /-- So its criteria are pairing, fresh names, the merges, and deconstruction before
@@ -440,14 +442,15 @@ end Deep
 /-- MinimalPSK does. -/
 example : DeconstructionFirst.okB MinimalPSK.registry = true := by decide +kernel
 
-/-- A Diffie-Hellman model does not: its normalizer is not structural, and its theory
-deconstruction (`d_exp`) concludes no subterm of its `KD` premise.  With normal deduction it has
-the criterion with another elimination (`Test/Redundancy/DeductionOrder.lean`). -/
+/-- A Diffie-Hellman model does not: its theory deconstruction (`d_exp`) concludes no subterm of
+its `KD` premise.  With normal deduction it has the criterion with another elimination
+(`Test/Redundancy/DeductionOrder.lean`). -/
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry = false := by decide +kernel
 
-/-- A model with a ground equation does not on its registry (the normalizer is not structural),
-and does on its `baseRegistry`. -/
-example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = false := by decide +kernel
+/-- A model with a ground equation does, on its registry as on its `baseRegistry`: the ground
+layer brings no argument-wise head to the root (`RTheory.withGround_keepsArgwiseRoots`), and its
+walks descend through argument-wise symbols only. -/
+example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = true := by decide +kernel
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry = true := by decide +kernel
 
 /-! ## Axioms -/

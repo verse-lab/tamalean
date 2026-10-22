@@ -27,22 +27,27 @@ concludes `KD t` for a term `t` without a fresh name.
   remaining step reads, and log nothing; the construction needs nothing and logs only `KU`
   actions.  So the trace stays valid with the same `kuFreeLabels` (`freshEliminate_valid`,
   `kuFreeLabels_freshEliminate`), and it meets the criterion (`freshEliminate_criterion`).
-* **What it needs of the registry** (`FreshNames.Requirements`, decided once per model by the
-  kernel, `FreshNames.okB`):
-  - a structural normalizer (`constructorStructural`), so that normalizing an instance of a
-    constructor-only pattern normalizes its valuation (`GTermPattern.normTerm_eval_of_structural`);
-  - variable origination (`Grounded`), so that every reachable term is destructor-free and
-    well-formed (`reachable_destructorFree_of_structural`, `reachable_wellFormed_of_structural`)
-    and hence buildable;
+* **What it needs of the registry** (`FreshNames.Requirements`): the construction laws of its
+  carrier (`GTheory.ConstructionLaws`: normalizing a destructor-free, well-formed term gives one,
+  without a fresh name when it has none), which a structural normalizer has, and so has a ground
+  layer over one; and a check of its rules, decided once per model by the kernel
+  (`FreshNames.okB`):
+  - variable origination (`Grounded`), with every metavariable of a conclusion taken from a
+    premise position below symbols at which the carrier is argument-wise (`GTheory.argwiseAt`),
+    or from a side condition (`GProtocolRule.argwiseGrounded`).  So every reachable term is
+    destructor-free and well-formed (`reachable_constructible`), and hence buildable.  This is
+    Tamarin's well-formedness condition on reducible function symbols in premises: the rule
+    `[In(verify(s, m, p))] --> [Out(m)]` takes `m` to be any stuck destructor application;
   - `pub`, and the construction rule `ku_f` of every constructor;
   - every rule that reads or concludes `KD`, other than `coerce`, logs nothing, concludes at most
-    one fact, and concludes `KD c` for a `c` whose metavariables are all in each of its `KD`
-    premises (`FreshNames.ruleOkB`).  This is the closure, and it rules out the
-    theory-deconstruction rules of an equational builtin (`d_exp`, `d_xor`), whose conclusion
-    is no subterm of their `KD` premise: with `d_xor` a `KD` without fresh names can feed one
-    with them.
-  A model without an equational builtin or ground equations passes; the frontend decides it
-  for every model, and declares the package exactly for those that pass.
+    one fact, and concludes `KD c` for a `c` without fresh names each of whose metavariables
+    each of its `KD` premises keeps below argument-wise symbols (`FreshNames.ruleOkB`).  This is
+    the closure, and it rules out the theory-deconstruction rules of an equational builtin
+    (`d_exp`, `d_xor`), whose conclusion is no subterm of their `KD` premise: with `d_xor` a `KD`
+    without fresh names can feed one with them.
+  A model without an equational builtin passes, with or without ground equations, unless a rule
+  takes a variable from below a ground equation's head alone.  The frontend decides it for every
+  model, and declares the package exactly for those that pass.
 * **The checker hook**: the forbidden pattern `kdFresh` (`ForbiddenPattern.ofFactResolved`): a
   context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no
   instance of which has a fresh name, is realized by no trace the criterion keeps.  Such a `t`

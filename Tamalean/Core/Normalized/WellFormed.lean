@@ -23,9 +23,10 @@ constructor-only pattern normalizes its valuation (`GTermPattern.normTerm_eval_o
 so a conclusion's terms are instances of well-formed patterns at normalized values, and those
 values are subterms of the premises' (or atoms).
 
-The fresh-names redundancy criterion (`RedundancyFresh.lean`) rests on it: a message the
-attacker deconstructed without a fresh name in it is rebuilt from public names by the
-construction rules, which build applications at their declared arities only.
+The fresh-names redundancy criterion (`RedundancyFresh.lean`) rests on the same invariant, for
+every carrier with the construction laws (`Constructible.lean`, which generalizes this file's
+proof): a message the attacker deconstructed without a fresh name in it is rebuilt from public
+names by the construction rules, which build applications at their declared arities only.
 -/
 
 namespace Tamalean.Core

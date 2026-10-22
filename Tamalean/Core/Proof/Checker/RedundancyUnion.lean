@@ -1059,8 +1059,9 @@ def unionElementsStep : RedundancyStep registry (Builtin.criteria registry heads
 /-- **The built-in redundancy criteria of a model over a union**: pairing for the transparent
 heads `heads`, the merges of `KU` facts and of `KD` facts (`Builtin.criteria registry heads`),
 then union elements for the union symbol `u`.  The frontend declares them for a model over
-multiset union, which has neither fresh names nor deconstruction before construction (both need
-a structural normalizer). -/
+multiset union, which has neither fresh names nor deconstruction before construction: the
+requirements of both read the union's deconstruction `d_union`, whose `KD` premise is an
+application of the union symbol, at which the carrier is not argument-wise. -/
 def Builtin.unionCriteria : RedundancyCriteria registry :=
   (Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)
 

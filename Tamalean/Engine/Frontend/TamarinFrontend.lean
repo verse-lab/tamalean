@@ -989,6 +989,12 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
             (Tamalean.Core.RTheory.unionRoots {rtheory} (by decide +kernel) _)")
   | _ => none
 
+/-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
+take, for a structural carrier: a model without an equational builtin or ground equations, and
+the base registry of a model with ground equations and no builtin.  Over a builtin the carrier is
+not structural, the proof does not elaborate, and the model has no fresh names. -/
+def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_structural _ rfl"
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
 (`Builtin.criteria`), which affect proof search only.
 
@@ -1002,13 +1008,15 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
   whose projection rules the attacker has from `fst` and `snd` (`{registry}PairingHead`, whose
   requirements the kernel decides once, here).
 * For every model that passes their requirements, fresh names, Tamarin's forbidden-`KD`
-  condition (`{registry}FreshNames`): the kernel decides them here, and a model that fails them
-  (one with an equational builtin or ground equations) is declared without the package.
+  condition (`{registry}FreshNames`): the kernel decides the check of the rules here, and `laws`
+  proves the carrier's construction laws (`structuralLaws`, or a ground layer's).  A model that
+  fails them (one with an equational builtin) is declared without the package.
 * For every model, the merges, Tamarin's N5↑ and N5↓.
 * For every model that passes its requirements, deconstruction before construction, Tamarin's
-  N6 (`{registry}DeconstructionFirst`): the kernel decides them here, and a model that fails them
-  (one with an equational builtin or ground equations) is declared without the package, unless
-  its theory has normal deduction (below).
+  N6 (`{registry}DeconstructionFirst`): the kernel decides the check of the rules here, and the
+  carrier's law that it brings no argument-wise head to the root is `split`'s.  A model that fails
+  them (one with an equational builtin) is declared without the package, unless its theory has
+  normal deduction (below).
 * For every model over multiset union that passes its requirements, union elements, Tamarin's
   condition on the `KU` of a union (`{registry}UnionElements`, from `union?`: the union symbol
   and the carrier's law for it, `unionProofs`): the elements of a union are known before it.  The
@@ -1046,22 +1054,28 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     (normal? : Option (String × String × String) := none)
     (union? : Option (String × String) := none)
     (deduction? : String → String → String → String →
-      CommandElabM (Option (String × String × String)) := fun _ _ _ _ => pure none) :
+      CommandElabM (Option (String × String × String)) := fun _ _ _ _ => pure none)
+    (laws : String := structuralLaws) :
     CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
       "AttackerRules.kdApply protocolSig sndAxiom],\n" ++
     "    Tamalean.Core.AttackerRules.kuApply protocolSig .pair (by decide), by decide +kernel⟩")
-  let freshName := s!"{registry}FreshNames"
-  let fresh ← tryEmitCmd
-    (s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
-      "  ⟨by decide +kernel⟩")
-  let orderName := s!"{registry}DeconstructionFirst"
-  let order ← tryEmitCmd
-    (s!"def {orderName} : Tamalean.Core.DeconstructionFirst.Requirements {registry} :=\n" ++
-      "  ⟨by decide +kernel⟩")
   let (ps, thys, unions, roots) := split
+  -- Each requirement is tried once its carrier's law elaborates: a model over an equational
+  -- builtin fails the law at once, and does not wait for the kernel's check of its rules.
+  let lawThen (law : String) (ty : String) (cmd : String) : CommandElabM Bool := do
+    if ← tryEmitCmd s!"example : ({registry}).theory.{ty} :=\n  {law}" then tryEmitCmd cmd
+    else pure false
+  let freshName := s!"{registry}FreshNames"
+  let fresh ← lawThen laws "ConstructionLaws"
+    (s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
+      s!"  ⟨by decide +kernel, {laws}⟩")
+  let orderName := s!"{registry}DeconstructionFirst"
+  let order ← lawThen roots "KeepsArgwiseRoots"
+    (s!"def {orderName} : Tamalean.Core.DeconstructionFirst.Requirements {registry} :=\n" ++
+      s!"  ⟨by decide +kernel, {roots}⟩")
   let normalName := s!"{registry}NormalConstruction"
   let normal ← match normal? with
     | some (base, layer, offLayer) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
@@ -1688,6 +1702,16 @@ def constructorOnlyFields : String :=
   "  constructorOnly_sound := fun _ =>\n" ++
   "    Tamalean.Core.GRuleRegistry.rules_constructorOnly_of_default_protocol (by decide)\n"
 
+/-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
+requirements take, for the carrier of a model with ground equations: a ground layer over the
+model's destructor layer, whose base is argument-wise at every constructor (`opacityProof`) and
+whose right-hand sides are public constants or nullary constructors
+(`RTheory.withGround_constructionLaws`).  Over a builtin the base is not argument-wise at the
+builtin's symbols, the proof does not elaborate, and the model has no fresh names. -/
+def groundLaws : String :=
+  "Tamalean.Core.RTheory.withGround_constructionLaws baseRtheory groundRules _ _\n" ++
+    s!"    {opacityProof} (by decide)"
+
 /-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
 destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
 (`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
@@ -1757,7 +1781,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     "Tamalean.Core.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
-    (emitNormalDeduction "registry" tables.theory (ground := true))
+    (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
   -- structural carrier.  `registry`'s carrier normalizes at the ground equations' heads, which
   -- the attacker also constructs, so the derivation, which reads every attacker pattern

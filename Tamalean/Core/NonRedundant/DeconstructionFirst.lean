@@ -1,6 +1,6 @@
 import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.NonRedundant.Merges
-import Tamalean.Core.Normalized.WellFormed
+import Tamalean.Core.Normalized.Constructible
 import Tamalean.Core.Normalized.FreshnessSound
 
 /-!
@@ -37,12 +37,16 @@ components):
   `KD` fact is concluded once.  Both passes keep the conclusions and labels of the steps they
   keep, in order, so they keep the merges, fresh names and pairing (the new `coerce`s are of terms
   that are not transparent).
-* **what it needs of the registry** (`DeconstructionFirst.Requirements`, decided once per model
-  by the kernel, `DeconstructionFirst.okB`): a structural normalizer; Tamarin's per-position
-  deconstruction rules, closed under the walk (`walkClosed`; `AttackerRules.kdRulesOf` generates
-  them, `destructionWalk`); the attacker's rules as the only ones concluding knowledge; no
-  theory-deconstruction rule (`d_exp`, `d_xor`), whose `KD` premise does not carry its conclusion.
-  A model without an equational builtin or ground equations passes; a model with normal
+* **what it needs of the registry** (`DeconstructionFirst.Requirements`): a check of its rules,
+  decided once per model by the kernel (`DeconstructionFirst.okB`), and a law of its carrier.
+  The check asks for Tamarin's per-position deconstruction rules, closed under the walk
+  (`walkClosed`; `AttackerRules.kdRulesOf` generates them, `destructionWalk`), with every walk
+  through symbols at which the carrier is argument-wise (`walkArgwise`); the attacker's rules as
+  the only ones concluding knowledge; and no theory-deconstruction rule (`d_exp`, `d_xor`), whose
+  `KD` premise does not carry its conclusion.  The law is that no construction concludes an
+  application of another argument-wise symbol (`GTheory.KeepsArgwiseRoots`): so the `KU` of such
+  an application that came first is the symbol's own construction (`args_known`).  A model
+  without an equational builtin passes, with or without ground equations; a model with normal
   deduction has the criterion with another first pass (`RedundancyDeductionOrder.lean`).
 
 The checker's use of the criterion (`Reduction.kdBeforeKu`) lives on the checker's side; what it
@@ -198,6 +202,29 @@ def walkClosed (rules : List (GLawfulProtocolRule Sig)) (ρ : Sig.GTermPattern) 
             | none => false
         | _ => false
 
+/-- **The walk down a destruction's equation descends through symbols of the gate `argwise`
+only** (`walkClosed`, `rebaseWalk`): from the `KD` premise `p`, every application on the path to
+the conclusion `ρ`, through the first argument in which `ρ` occurs, has a gated head.  The walk
+reads the arguments of an instance of such an application off its normal form. -/
+def walkArgwise (argwise : Sig.FunSym → Bool) (ρ : Sig.GTermPattern) :
+    Nat → Sig.GTermPattern → Bool
+  | 0, _ => true
+  | n + 1, p =>
+      decide (p = ρ) || match p with
+        | .func f cs => argwise f && match cs.findIdx? (ρ.occursIn ·) with
+            | some i => match cs[i]? with
+                | some q => walkArgwise argwise ρ n q
+                | none => true
+            | none => true
+        | _ => true
+
+/-- **The walk of the rule's destruction descends through gated symbols only**
+(`walkArgwise`); a rule that is no destruction passes. -/
+def walkArgwiseB (argwise : Sig.FunSym → Bool) (lr : GLawfulProtocolRule Sig) : Bool :=
+  match destruction? lr.rule with
+  | some (c, _, ρ) => walkArgwise argwise ρ walkFuel c
+  | none => true
+
 /-- One of the attacker's construction rules, `ku_f` for a constructor `f`. -/
 def isConstruction (lr : GLawfulProtocolRule Sig) : Bool :=
   Sig.funSymbols.any fun f => !Sig.isDestructor f && decide (lr.rule = AttackerRules.kuApplyRule Sig f)
@@ -217,59 +244,68 @@ def ruleOkB (rules : List (GLawfulProtocolRule Sig)) (lr : GLawfulProtocolRule S
       | some (c, keys, ρ) => walkClosed rules ρ walkFuel c keys
       | none => false)
 
-/-- **What deconstruction before construction needs of a registry**, decided once per model: a
-structural normalizer; fresh names from the `fr` rule only (`freshPayloadCheck`); rules that
-derive the knowledge they log or conclude alone (the merges' requirements); `coerce`; every
-rule `ruleOkB`; and every rule constructor-only (the registry's flag, `GRuleRegistry.constructorOnly`),
-so that the `KD` premise of a destruction is a constructor pattern. -/
+/-- **What deconstruction before construction needs of a registry's rules**, decided once per
+model: fresh names from the `fr` rule only (`freshPayloadCheck`); rules that derive the knowledge
+they log or conclude alone (the merges' requirements); `coerce`; every rule `ruleOkB`; every rule
+constructor-only (the registry's flag, `GRuleRegistry.constructorOnly`), so that the `KD` premise
+of a destruction is a constructor pattern; and every destruction's walk through symbols of the
+carrier's gate only (`walkArgwiseB`, at `GTheory.argwiseAt`). -/
 def okB (registry : GRuleRegistry Sig) : Bool :=
-  registry.theory.constructorStructural && registry.freshPayloadCheck &&
+  registry.freshPayloadCheck &&
     registry.kuLogDerivesB && registry.kuDerivesB && registry.kdDerivesB &&
     decide (AttackerRules.coerce Sig ∈ registry.rules) && registry.rules.all (ruleOkB registry.rules)
-    && registry.constructorOnly
+    && registry.constructorOnly && registry.rules.all (walkArgwiseB registry.theory.argwiseAt)
 
-/-- **A registry's evidence that it passes the package's requirements** (`okB`), decided by the
-kernel.  A structure in `Type` holding the proof, so that the built-in criteria can take it as an
-option. -/
+/-- **A registry's evidence that it passes the package's requirements**: the check of its rules
+(`okB`), decided by the kernel, and the law of its carrier that no construction concludes an
+application of another argument-wise symbol (`GTheory.KeepsArgwiseRoots`), which a structural
+normalizer has and so has a ground layer over one.  A structure in `Type` holding the proofs, so
+that the built-in criteria can take it as an option. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   ok : okB registry = true
-
+  roots : registry.theory.KeepsArgwiseRoots
 
 namespace Requirements
 
 variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
 include hr
 
-private theorem parts : registry.theory.constructorStructural = true ∧
-    registry.freshPayloadCheck = true ∧ registry.kuLogDerivesB = true ∧
+private theorem parts : registry.freshPayloadCheck = true ∧ registry.kuLogDerivesB = true ∧
     registry.kuDerivesB = true ∧ registry.kdDerivesB = true ∧
     AttackerRules.coerce Sig ∈ registry.rules ∧
     (∀ lr ∈ registry.rules, ruleOkB registry.rules lr = true) ∧
-    registry.constructorOnly = true := by
+    registry.constructorOnly = true ∧
+    ∀ lr ∈ registry.rules, walkArgwiseB registry.theory.argwiseAt lr = true := by
   have h := hr.ok
   simp only [okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨h2, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
+  exact ⟨h2, h3, h4, h5, h6, h7, h8, h9⟩
 
-theorem structural : registry.theory.ConstructorStructural :=
-  GTheory.constructorStructural_spec _ hr.parts.1
+theorem freshPayload : registry.freshPayloadCheck = true := hr.parts.1
 
-theorem freshPayload : registry.freshPayloadCheck = true := hr.parts.2.1
+theorem kuLogDerives : registry.kuLogDerivesB = true := hr.parts.2.1
 
-theorem kuLogDerives : registry.kuLogDerivesB = true := hr.parts.2.2.1
+theorem kuDerives : registry.kuDerivesB = true := hr.parts.2.2.1
 
-theorem kuDerives : registry.kuDerivesB = true := hr.parts.2.2.2.1
+theorem kdDerives : registry.kdDerivesB = true := hr.parts.2.2.2.1
 
-theorem kdDerives : registry.kdDerivesB = true := hr.parts.2.2.2.2.1
-
-theorem coerce_mem : AttackerRules.coerce Sig ∈ registry.rules := hr.parts.2.2.2.2.2.1
+theorem coerce_mem : AttackerRules.coerce Sig ∈ registry.rules := hr.parts.2.2.2.2.1
 
 theorem ruleOk {lr : GLawfulProtocolRule Sig} (h : lr ∈ registry.rules) :
     ruleOkB registry.rules lr = true :=
-  hr.parts.2.2.2.2.2.2.1 lr h
+  hr.parts.2.2.2.2.2.1 lr h
 
 theorem constructorOnly : registry.ConstructorOnly :=
-  GRuleRegistry.constructorOnly_of_flag hr.parts.2.2.2.2.2.2.2
+  GRuleRegistry.constructorOnly_of_flag hr.parts.2.2.2.2.2.2.1
+
+/-- The walk of a destruction of the registry descends through gated symbols only. -/
+theorem walkArgwise_of {lr : GLawfulProtocolRule Sig} (h : lr ∈ registry.rules)
+    {c : Sig.GTermPattern} {keys : List Sig.GTermPattern} {ρ : Sig.GTermPattern}
+    (hd : destruction? lr.rule = some (c, keys, ρ)) :
+    walkArgwise registry.theory.argwiseAt ρ walkFuel c = true := by
+  have := hr.parts.2.2.2.2.2.2.2 lr h
+  simp only [walkArgwiseB, hd] at this
+  exact this
 
 end Requirements
 
@@ -688,13 +724,15 @@ section Walk
 variable {registry : GRuleRegistry Sig}
 
 /-- **How the `KU` of an application came first**: on a prefix meeting the merges of `KU`, whose
-`KD` of the same term the elimination does not keep, `KU f(a₁, …, aₙ)` was concluded by the
-construction `ku_f`, whose arguments the prefix therefore concludes `KU` of.  A `coerce` would
-have needed an earlier `KD f(…)`, which the elimination keeps, since the one `KU f(…)` came after
-it; `pub` and `gen_fresh` conclude atoms. -/
+`KD` of the same term the elimination does not keep, `KU f(a₁, …, aₙ)` for a symbol `f` of the
+carrier's gate was concluded by the construction `ku_f`, whose arguments the prefix therefore
+concludes `KU` of.  A `coerce` would have needed an earlier `KD f(…)`, which the elimination
+keeps, since the one `KU f(…)` came after it; `pub` and `gen_fresh` conclude atoms; and a
+construction at another symbol concludes no application of `f`, since the carrier brings no
+gated head to the root (`GTheory.KeepsArgwiseRoots.atGate`). -/
 theorem args_known (hr : Requirements registry) {pre : GDetailedTrace Sig} {s : GState Sig}
     (hpre : GSteps registry initialState pre s) (hku : MergedBy GFact.isKU pre)
-    {f : Sig.FunSym} {as : List Sig.GTerm}
+    {f : Sig.FunSym} {as : List Sig.GTerm} (hf : registry.theory.argwiseAt f = true)
     (hconc : kuConcludedIn pre (.func f as) = true)
     (hkept : kdKept pre (.func f as) = false) :
     ∀ a ∈ as, kuConcludedIn pre a = true := by
@@ -705,7 +743,6 @@ theorem args_known (hr : Requirements registry) {pre : GDetailedTrace Sig} {s : 
     exact ⟨j, hj, hc⟩
   obtain ⟨s₁, s₂, htake, htrans⟩ := hpre.decompose hj
   have hth := htrans.theory_eq
-  have hs : (pre[j]'hj).theory.ConstructorStructural := hth ▸ hr.structural
   -- a premise of the step at `j` was concluded by a step before it
   have early : ∀ F ∈ (pre[j]'hj).premise, ∃ m, ∃ hm : m < pre.length, m < j ∧
       F ∈ (pre[m]'hm).conclusion := fun F hF => by
@@ -754,11 +791,13 @@ theorem args_known (hr : Requirements registry) {pre : GDetailedTrace Sig} {s : 
         GFactPattern.eval, GFact.mapTerms, hcj]
     have := reachable_Fr_isFresh registry hr.freshPayload htake (htrans.premise_avail _ hfr)
     exact this
-  · -- `ku_g`: the arguments came before it
+  · -- `ku_g`: the construction of `f` itself, whose arguments came before it
     have hcr : (pre[j]'hj).lawfulRule.rule = AttackerRules.kuApplyRule Sig g := hrule
     rw [mem_conclusion_of_eq (by rw [hcr]; rfl), evalT_KU'] at hcj
-    rw [GFact.KU.injEq, GTermPattern.eval_func, hs.argwise g hg, GTerm.func.injEq] at hcj
-    obtain ⟨rfl, hargs⟩ := hcj
+    rw [GFact.KU.injEq, GTermPattern.eval_func, hth] at hcj
+    obtain rfl : g = f := hr.roots.atGate hg hf hcj.symm
+    rw [registry.theory.argwiseAt_sound hf, GTerm.func.injEq] at hcj
+    obtain ⟨-, hargs⟩ := hcj
     intro a ha
     rw [hargs, List.map_map, List.mem_map] at ha
     obtain ⟨q, hq, rfl⟩ := ha
@@ -769,6 +808,7 @@ theorem args_known (hr : Requirements registry) {pre : GDetailedTrace Sig} {s : 
     have hprem : GFact.KU ((pre[j]'hj).theory.normTerm (q.eval (pre[j]'hj).valuation)) ∈
         (pre[j]'hj).premise :=
       GStep.mem_premise.mpr ⟨_, hpq, evalT_KU' q⟩
+    rw [hth] at hprem
     obtain ⟨m, hm, -, hcm⟩ := early _ hprem
     exact kuConcludedIn_iff.mpr ⟨_, List.getElem_mem hm, by simpa [Function.comp_def] using hcm⟩
 
@@ -798,6 +838,21 @@ theorem walkClosed_succ {rules : List (GLawfulProtocolRule Sig)} {ρ p : Sig.GTe
       · simp at h
     · simp at h
   · simp at h
+
+/-- **One level of a walk through gated symbols**: the head of the application is gated, and so
+is the walk from the argument on the path. -/
+theorem walkArgwise_func {argwise : Sig.FunSym → Bool} {ρ : Sig.GTermPattern} {n : Nat}
+    {f : Sig.FunSym} {cs : List Sig.GTermPattern} {i : Nat} {q : Sig.GTermPattern}
+    (h : walkArgwise argwise ρ (n + 1) (.func f cs) = true) (hne : GTermPattern.func f cs ≠ ρ)
+    (hi : cs.findIdx? (ρ.occursIn ·) = some i) (hq : cs[i]? = some q) :
+    argwise f = true ∧ walkArgwise argwise ρ n q = true := by
+  simp only [walkArgwise, Bool.or_eq_true, decide_eq_true_eq, hne, false_or, Bool.and_eq_true]
+    at h
+  refine ⟨h.1, ?_⟩
+  have h2 := h.2
+  rw [hi] at h2
+  simp only [hq] at h2
+  exact h2
 
 /-- `rebaseWalk` returns a rule of the list that covers some destruction with conclusion `KD ρ`. -/
 theorem rebaseWalk_some {rules : List (GLawfulProtocolRule Sig)} {pre : GDetailedTrace Sig}
@@ -837,7 +892,8 @@ theorem rebaseWalk_spec (hr : Requirements registry) {pre : GDetailedTrace Sig} 
     (hrel : DropRel pre s t) {v : Sig.TermValuation} {ρ : Sig.GTermPattern}
     (hρ : kuConcludedIn pre (registry.theory.normTerm (ρ.eval v)) = false) :
     ∀ (n : Nat) (p : Sig.GTermPattern) (keys : List Sig.GTermPattern),
-      walkClosed registry.rules ρ n p keys = true → p ≠ ρ → p.constructorOnly = true →
+      walkClosed registry.rules ρ n p keys = true →
+      walkArgwise registry.theory.argwiseAt ρ n p = true → p ≠ ρ → p.constructorOnly = true →
       kuConcludedIn pre (registry.theory.normTerm (p.eval v)) = true →
       kdKept pre (registry.theory.normTerm (p.eval v)) = false →
       (∀ k ∈ keys, kuConcludedIn pre (registry.theory.normTerm (k.eval v)) = true) →
@@ -850,24 +906,23 @@ theorem rebaseWalk_spec (hr : Requirements registry) {pre : GDetailedTrace Sig} 
   induction n with
   | zero => intro p keys hw; simp [walkClosed] at hw
   | succ n ih =>
-    intro p keys hw hne hco hconc hkept hkeys
-    have hs := hr.structural
+    intro p keys hw hwa hne hco hconc hkept hkeys
     -- `KU` of a term the prefix concludes is in the first pass's run
     have hkuT : ∀ u, kuConcludedIn pre u = true → GFact.KU u ∈ t.persistent := fun u hu => by
       rcases hrel.2 _ ((ku_mem_iff hpre).mpr hu) with h | ⟨u', h, -⟩
       · exact h
       · cases h
     obtain ⟨f, cs, i, q, rfl, hi, hq, hw⟩ := walkClosed_succ hw hne
+    obtain ⟨hgate, hwa⟩ := walkArgwise_func hwa hne hi hq
     have hqcs : q ∈ cs := List.mem_of_getElem? hq
     rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
-    have hf : Sig.isDestructor f = false := by simpa using hco.1
     -- the arguments of the instance of `p` are known by construction
     have hinst : registry.theory.normTerm ((GTermPattern.func f cs).eval v) =
         .func f (cs.map fun c => registry.theory.normTerm (c.eval v)) := by
-      rw [GTermPattern.eval_func, hs.argwise f hf, List.map_map]
+      rw [GTermPattern.eval_func, registry.theory.argwiseAt_sound hgate, List.map_map]
       rfl
     rw [hinst] at hconc hkept
-    have hargs := args_known hr hpre hku hconc hkept
+    have hargs := args_known hr hpre hku hgate hconc hkept
     have hcs : ∀ c ∈ cs, kuConcludedIn pre (registry.theory.normTerm (c.eval v)) = true :=
       fun c hc => hargs _ (List.mem_map.mpr ⟨c, hc, rfl⟩)
     have hkeys' : ∀ k ∈ keys ++ cs.eraseIdx i,
@@ -912,7 +967,7 @@ theorem rebaseWalk_spec (hr : Requirements registry) {pre : GDetailedTrace Sig} 
             = false := by simpa using hfire
         simp only [hfire', Bool.false_eq_true, ↓reduceIte]
         simp only [Bool.or_eq_false_iff, Bool.not_eq_false'] at hfire'
-        exact ih q _ hw hqne hqco (hcs q hqcs) hfire'.2 hkeys'
+        exact ih q _ hw hwa hqne hqco (hcs q hqcs) hfire'.2 hkeys'
 
 end Walk
 
@@ -1134,7 +1189,8 @@ theorem dropBlock_spec (hr : Requirements registry) {dt pre : GDetailedTrace Sig
             obtain ⟨a, ha', hca⟩ := concluded_of_mem hpre (hst.premise_avail _ hkp)
             exact kuConcludedIn_iff.mpr ⟨a, ha', hca⟩
           obtain ⟨lr, hlr, hlrm, hla, hls, hlc, hlp⟩ :=
-            rebaseWalk_spec hr hpre hkuPre hrel hρ walkFuel c keys hw hcne hcco
+            rebaseWalk_spec hr hpre hkuPre hrel hρ walkFuel c keys hw (hr.walkArgwise_of hmem hd)
+              hcne hcco
               (by rw [hcu]; exact kuConcludedIn_of_kdDropped hdrop)
               (by rw [hcu]; simp [kdKept, hdrop]) hkeys'
           have hreb : rebase registry pre st = some lr := by
@@ -1643,6 +1699,53 @@ theorem eliminate_map_sublist (hr : Requirements registry) {transparent : Sig.GT
       (dt.map fun st => (st.conclusion, st.label)) := by
   rw [eliminate, coerceKnown_map hr.kuShape (steps_mem (dropKDAfterKU_traces hr htr hku hkd))]
   exact dropKDAfterKU_map_sublist registry dt
+
+/-- **The elimination keeps every step-local criterion that holds of every step whose rule is no
+construction rule**: the steps it puts in are `coerce`s and destructions moved onto another
+deconstruction rule, and it keeps the others as they are.  Normal construction, which reads
+construction steps only, is such a criterion. -/
+theorem eliminate_stepLocal {Good : GStep Sig → Prop} {transparent : Sig.GTerm → Bool}
+    {dt : GDetailedTrace Sig} (h : StepLocal Good dt)
+    (hnc : ∀ st : GStep Sig, (∀ g, st.lawfulRule.rule ≠ AttackerRules.kuApplyRule Sig g) →
+      Good st) :
+    StepLocal Good (eliminate registry transparent dt) := by
+  -- the first pass: a block is nothing, the step, or the step moved onto a deconstruction rule
+  have h₁ : StepLocal Good (dropKDAfterKU registry dt) := by
+    refine StepLocal.rewrite h fun pre st _ st' hst' => ?_
+    unfold dropBlock at hst'
+    split at hst'
+    · simp at hst'
+    · split at hst'
+      · split at hst'
+        · simp at hst'
+        · split at hst'
+          · rename_i lr hlr
+            rw [List.mem_singleton] at hst'
+            subst hst'
+            refine .inr (hnc _ fun g hg => ?_)
+            unfold rebase at hlr
+            split at hlr
+            · obtain ⟨-, q, keys', hcv⟩ := rebaseWalk_some _ _ _ hlr
+              have hc := (covers_spec hcv).2.2.1
+              rw [show ({ st with lawfulRule := lr } : GStep Sig).lawfulRule = lr from rfl] at hg
+              rw [hg] at hc
+              simp [AttackerRules.kuApplyRule] at hc
+            · cases hlr
+          · exact .inl (List.mem_singleton.mp hst')
+      · exact .inl (List.mem_singleton.mp hst')
+  -- the second pass: a step, or a `coerce`
+  unfold eliminate coerceKnown
+  refine StepLocal.rewrite h₁ fun pre st _ st' hst' => ?_
+  rw [List.mem_singleton] at hst'
+  subst hst'
+  unfold coerceKnownStep
+  split
+  · split
+    · refine .inr (hnc _ fun g hg => ?_)
+      have := congrArg GProtocolRule.conclusions hg
+      simp [coerceAt, AttackerRules.coerce, AttackerRules.kuApplyRule, AttackerRules.x] at this
+    · exact .inl rfl
+  · exact .inl rfl
 
 end Eliminate
 

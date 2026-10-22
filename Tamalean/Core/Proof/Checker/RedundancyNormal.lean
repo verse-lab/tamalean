@@ -1105,21 +1105,6 @@ theorem normalConstructionCriterion_pairingEliminate (inT : Sig.FunSym → Bool)
     simp only [pairingBlock, Bool.not_eq_true] at hk hst'
     simpa [hk] using hst'
 
-/-- **Under a structural normalizer every trace meets the criterion**: a construction at a theory
-symbol concludes an application of that symbol.  So the criterion costs nothing next to the
-criteria that need a structural normalizer (fresh names, deconstruction before construction). -/
-theorem normalConstructionCriterion_of_structural (hn : NormalConstruction.Requirements registry)
-    (hs : registry.theory.ConstructorStructural) {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) : normalConstructionCriterion hn.inT dt := by
-  intro st hst g hgT hr t ht
-  have hth : st.theory = registry.theory := by
-    obtain ⟨_, hs'⟩ := htr
-    exact hs'.step_theory st hst
-  rw [construction_mem_conclusion hr, hth, hs.argwise g (hn.not_destructor hgT),
-    GFact.KU.injEq] at ht
-  subst ht
-  exact hgT
-
 /-- **Eager splitting is sound on the traces normal construction and pairing keep**: a
 construction at a symbol of the theory concludes no transparent application, which is off the
 theory's layer (a transparent head is argument-wise, a theory symbol is not), and the carrier

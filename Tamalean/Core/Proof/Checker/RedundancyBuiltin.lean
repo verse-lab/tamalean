@@ -29,11 +29,12 @@ keeps the criteria before it.
   (`Builtin.evidence`) also makes it split a logged `KU` of a pair eagerly
   (`Reduction.kuImplicit`), as Tamarin's `insertAction` does.
 * **Fresh names** (`freshNamesStep`, Tamarin's forbidden-`KD` condition), for a model that passes
-  their requirements (`FreshNames.Requirements`, which the kernel decides once per model; every
-  model without an equational builtin or ground equations passes): no step concludes `KD` of a
-  term without a fresh name, with the forbidden pattern `kdFresh`.  Its elimination inserts only
-  `pub` and construction steps, so it keeps pairing, and normal construction holds on every trace
-  of such a model.
+  their requirements (`FreshNames.Requirements`: a check of the rules, which the kernel decides
+  once per model, and the construction laws of the carrier; every model without an equational
+  builtin passes, with or without ground equations, unless a rule takes a variable from below a
+  ground equation's head alone): no step concludes `KD` of a term without a fresh name, with the
+  forbidden pattern `kdFresh`.  Its elimination inserts only `pub` and the constructions of
+  normal forms, so it keeps pairing and normal construction (`Builtin.theory_freshEliminate`).
 * **The merges** (`kuMerges`, `kdMerges`, Tamarin's N5↑ and N5↓), for every model: no step
   derives a `KU` or a `KD` fact an earlier step concluded.  Their elimination removes steps, so it
   keeps the criteria before it (`Builtin.inserting_sublist`).  With `MergeFacts` (the registry's
@@ -43,8 +44,10 @@ keeps the criteria before it.
   does (`enforceNodeUniqueness`).  No normalizer decides a fact's identity, so the merges hold
   under every theory, Diffie-Hellman, xor, multiset union and ground equations included.
 * **Deconstruction before construction** (`Builtin.deconstructionFirst`, Tamarin's N6), for a
-  model that passes its requirements (`DeconstructionFirst.Requirements`, decided once per model
-  by the kernel; every model without an equational builtin or ground equations passes): no step
+  model that passes its requirements (`DeconstructionFirst.Requirements`: a check of the rules,
+  which the kernel decides once per model, and the carrier's law that no construction concludes
+  an application of another argument-wise symbol; every model without an equational builtin
+  passes, with or without ground equations): no step
   concludes `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a step
   concluding `KD t` is a `coerce` unless `t` is transparent.  It needs the merges before it.  Its
   elimination keeps the conclusions and labels of the steps it keeps, and its new `coerce`s are
@@ -64,9 +67,10 @@ known union are known before it.  **Normal deduction**, Tamarin's restriction of
 steps at a theory's symbols, sits right after normal construction and before pairing, for a
 model whose theory supplies its requirements; such a model's criteria are assembled apart
 (`Builtin.deductionCriteria`, `Builtin.deductionEvidence`, in
-`RedundancyDeductionCriteria.lean`), since the two criteria here that need a structural
-normalizer do not go with it; deconstruction before construction comes on top of them with
-another elimination (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`).
+`RedundancyDeductionCriteria.lean`), since such a theory fails the requirements of fresh names and
+of deconstruction before construction here: its theory deconstructions conclude no subterm of
+their `KD` premise.  Deconstruction before construction comes on top of them with another
+elimination (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`).
 -/
 
 namespace Tamalean.Core
@@ -106,12 +110,48 @@ theorem Builtin.theory_pairing (heads : List (TransparentHead registry))
   | none => trivial
   | some hn => exact ⟨trivial, normalConstructionCriterion_pairingEliminate hn.inT heads hv.1 h.2⟩
 
-/-- Under a structural normalizer every trace meets the criteria before pairing. -/
-theorem Builtin.theory_of_structural (hs : registry.theory.ConstructorStructural)
-    (htr : registry.DetailedTraces dt) : (Builtin.theory registry normal).NonRedundant dt := by
+/-- `pub` is no construction. -/
+theorem pub_not_construction {g : Sig.FunSym} :
+    (AttackerRules.pub Sig).rule ≠ AttackerRules.kuApplyRule Sig g := by
+  intro h
+  have := congrArg GProtocolRule.conclusions h
+  simp [AttackerRules.pub, AttackerRules.kuApplyRule, AttackerRules.x] at this
+
+/-- **Fresh names' elimination keeps the criteria before pairing**: it puts in `pub` and the
+constructions of normal, well-formed applications, each of which concludes an application of its
+own symbol. -/
+theorem Builtin.theory_freshEliminate (hr : FreshNames.Requirements registry)
+    (htr : registry.DetailedTraces dt) (h : (Builtin.theory registry normal).NonRedundant dt) :
+    (Builtin.theory registry normal).NonRedundant (freshEliminate registry dt) := by
   cases normal with
   | none => trivial
-  | some hn => exact ⟨trivial, normalConstructionCriterion_of_structural hn hs htr⟩
+  | some hn =>
+      refine ⟨trivial, stepLocal_freshEliminate_of_normal hr htr h.2
+        (fun _ g _ hrule => absurd hrule pub_not_construction) ?_⟩
+      intro f hf args hnorm hlen g hgT hrule t ht
+      have hfr : (kuStep registry f hf args).lawfulRule.rule = AttackerRules.kuApplyRule Sig f :=
+        rfl
+      obtain rfl : g = f := kuApplyRule_inj (hrule.symm.trans hfr)
+      rw [construction_mem_conclusion hfr, GFact.KU.injEq] at ht
+      subst ht
+      have hargs : constructionArgs (argVal args) g = args := by
+        rw [constructionArgs, ← hlen]
+        simpa [argPats, List.map_map, Function.comp_def, GTermPattern.eval_metaVar] using
+          argPats_eval args
+      simp only [kuStep, hargs, hnorm]
+      exact hgT
+
+/-- **The elimination of deconstruction before construction keeps the criteria before pairing**:
+it puts in `coerce`s and destructions, and normal construction reads construction steps only. -/
+theorem Builtin.theory_deconstructionFirst {transparent : Sig.GTerm → Bool}
+    (h : (Builtin.theory registry normal).NonRedundant dt) :
+    (Builtin.theory registry normal).NonRedundant
+      (DeconstructionFirst.eliminate registry transparent dt) := by
+  cases normal with
+  | none => trivial
+  | some hn =>
+      exact ⟨trivial, DeconstructionFirst.eliminate_stepLocal h.2 fun _ hst g _ hr =>
+        absurd hr (hst g)⟩
 
 end Theory
 
@@ -133,8 +173,7 @@ def Builtin.inserting (registry : GRuleRegistry Sig) (heads : List (TransparentH
       ((Builtin.theory registry normal).extend
           (pairingStep registry heads _ fun _ hv h => Builtin.theory_pairing heads hv h)).extend
         (freshNamesStep registry hr _ fun _ hv h =>
-          ⟨Builtin.theory_of_structural hr.structural (freshEliminate_valid hr hv).1,
-            pairingCriterion_freshEliminate heads h.2⟩)
+          ⟨Builtin.theory_freshEliminate hr hv.1 h.1, pairingCriterion_freshEliminate heads h.2⟩)
 
 section Inserting
 
@@ -159,6 +198,14 @@ theorem Builtin.inserting_pairing
   cases fresh with
   | none => exact h.2
   | some _ => exact h.1.2
+
+/-- …and the criteria before pairing… -/
+theorem Builtin.inserting_theory
+    (h : (Builtin.inserting registry heads fresh normal).NonRedundant dt) :
+    (Builtin.theory registry normal).NonRedundant dt := by
+  cases fresh with
+  | none => exact h.1
+  | some _ => exact h.1.1
 
 /-- …and, with normal construction, its criterion. -/
 theorem Builtin.inserting_normal {hn : NormalConstruction.Requirements registry}
@@ -222,9 +269,9 @@ theorem Builtin.withMerges_sublist {registry : GRuleRegistry Sig}
 /-! ## Deconstruction before construction -/
 
 /-- **The elimination of deconstruction before construction keeps the criteria up to the
-merges**: it keeps the conclusions and labels of the steps it keeps, in order, and its new
-`coerce`s are of terms that are not transparent; its normalizer is structural, so normal
-construction holds anyway. -/
+merges**: it keeps the conclusions and labels of the steps it keeps, in order, its new `coerce`s
+are of terms that are not transparent, and it puts in no construction, so it keeps normal
+construction. -/
 theorem Builtin.withMerges_deconstructionFirst {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
     {normal : Option (NormalConstruction.Requirements registry)}
@@ -236,8 +283,7 @@ theorem Builtin.withMerges_deconstructionFirst {registry : GRuleRegistry Sig}
     hv.1 h.1.2 h.2
   have hth : (Builtin.theory registry normal).NonRedundant
       (DeconstructionFirst.eliminate registry (transparentTerm registry heads) dt) :=
-    Builtin.theory_of_structural hr.structural
-      (DeconstructionFirst.eliminate_valid hr hv h.1.2 h.2).1
+    Builtin.theory_deconstructionFirst (Builtin.inserting_theory h.1.1)
   refine ⟨⟨Builtin.inserting_of_image h.1.1 (fun b hb => ?_) hth,
     MergedBy.of_map_sublist hmap h.1.2⟩, MergedBy.of_map_sublist hmap h.2⟩
   obtain ⟨st, hst, hc, -, hor⟩ := DeconstructionFirst.mem_eliminate hr hv.1 h.1.2 h.2 hb
