@@ -32,7 +32,8 @@ keeps the criteria before it.
   their requirements (`FreshNames.Requirements`: a check of the rules, which the kernel decides
   once per model, and the construction laws of the carrier; every model without an equational
   builtin passes, with or without ground equations, unless a rule takes a variable from below a
-  ground equation's head alone): no step concludes `KD` of a term without a fresh name, with the
+  ground equation's head alone; a model over multiset union has them on top of union elements):
+  no step concludes `KD` of a term without a fresh name, with the
   forbidden pattern `kdFresh`.  Its elimination inserts only `pub` and the constructions of
   normal forms, so it keeps pairing and normal construction (`Builtin.theory_freshEliminate`).
 * **The merges** (`kuMerges`, `kdMerges`, Tamarin's N5↑ and N5↓), for every model: no step
@@ -63,7 +64,7 @@ construction).
 A criterion that belongs to one equational builtin is added on top of these, with its own
 evidence: **union elements** for a model over multiset union (`Builtin.unionCriteria`,
 `Builtin.unionEvidence`, in `RedundancyUnion.lean`), Tamarin's condition that the elements of a
-known union are known before it.  **Normal deduction**, Tamarin's restriction of the attacker's
+known union are known before it, with fresh names on top of it.  **Normal deduction**, Tamarin's restriction of the attacker's
 steps at a theory's symbols, sits right after normal construction and before pairing, for a
 model whose theory supplies its requirements; such a model's criteria are assembled apart
 (`Builtin.deductionCriteria`, `Builtin.deductionEvidence`, in
