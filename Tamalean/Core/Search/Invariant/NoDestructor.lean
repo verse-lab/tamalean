@@ -511,6 +511,30 @@ theorem constructorOnly_orList :
       exact ⟨h d List.mem_cons_self,
         constructorOnly_orList (e :: ds) fun d' hd' => h d' (List.mem_cons_of_mem _ hd')⟩
 
+theorem constructorOnly_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ φ : NNFFormula Sig, φ.constructorOnly = true → (φ.mapVars f g).constructorOnly = true
+  | .tt, _ | .ff, _ => rfl
+  | .atom _ a, h => by
+      simp only [NNFFormula.mapVars, NNFFormula.constructorOnly, FormulaAtom.mapVars_eq_subst]
+      exact FormulaAtom.constructorOnly_subst (fun _ => rfl) g a h
+  | .and l r, h | .or l r, h => by
+      simp only [NNFFormula.constructorOnly, NNFFormula.mapVars, Bool.and_eq_true] at h ⊢
+      exact ⟨constructorOnly_mapVars f g l h.1, constructorOnly_mapVars f g r h.2⟩
+  | .allM _ _ b, h | .exM _ _ b, h | .allT _ b, h | .exT _ b, h =>
+      constructorOnly_mapVars f g b h
+
+/-- **Substitution with the binders renamed apart applies no destructor** where the substitution
+applies none. -/
+theorem NNFFormula.constructorOnly_substApart {σ : TermMetaId → Sig.GTermPattern}
+    (ρ : TimeMetaId → TimeMetaId) (hσ : SubstNoDestructor σ) (φ : NNFFormula Sig)
+    (h : φ.constructorOnly = true) : (φ.substApart σ ρ).constructorOnly = true := by
+  obtain ⟨f, g, τ, ρ', -, -, he, -, -, -, hτ, -⟩ := NNFFormula.substApart_eq σ ρ φ
+  rw [he]
+  refine NNFFormula.constructorOnly_subst _ ρ' (fun z => ?_) (constructorOnly_mapVars f g φ h)
+  rcases hτ z with e | ⟨y, e⟩ <;> rw [e]
+  · rfl
+  · exact hσ y
+
 /-- **An instance of a formula without destructors at bindings without destructors applies
 none**: the residual is a disjunction of instances of the formula's disjuncts. -/
 theorem instantiateE_constructorOnly {registry : GRuleRegistry Sig}
@@ -524,15 +548,12 @@ theorem instantiateE_constructorOnly {registry : GRuleRegistry Sig}
     · exact hσ.toSubst y
     · rfl
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · cases h
-    refine constructorOnly_orList _ fun d hd => ?_
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
-    simp only [Function.comp, constructorOnly_canonTEqAll]
-    exact NNFFormula.constructorOnly_subst d₀ _ hθ (constructorOnly_of_mem_disjuncts _
-      (constructorOnly_peelAllAux φ [] [] hφ) d₀ (List.mem_filter.mp hd₀).1)
-  · cases h
+  cases h
+  refine constructorOnly_orList _ fun d hd => ?_
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+  simp only [Function.comp, constructorOnly_canonTEqAll]
+  exact NNFFormula.constructorOnly_substApart _ hθ d₀ (constructorOnly_of_mem_disjuncts _
+    (constructorOnly_peelAllAux φ [] [] hφ) d₀ (List.mem_filter.mp hd₀).1)
 
 /-! ## Each reduction keeps a context without destructors -/
 

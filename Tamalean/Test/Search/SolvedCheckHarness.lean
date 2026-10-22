@@ -130,6 +130,22 @@ def leafRows (registry : GRuleRegistry Sig) (refs : List (SourceRefinement regis
               realization := encodeRealization r
               ctx := encodeCtx registry l.ctx }
 
+/-- **The seed with one free name renamed**: its free slot `#a` renamed `#b` (`slot`), or its
+free metavariable `?a` renamed `?b`.  Where `#a` (`?a`) is free only, the seed means what the
+seed of the lemma means, with a free name numbered like a binder of its formulas. -/
+def renameSeed (slot : Bool) (a b : Nat) (ctx : Ctx Sig) : Ctx Sig :=
+  ctx.map (Constraint.rename (fun m => if !slot && m.val == a then .metaVar ⟨b⟩ else .metaVar m)
+    (fun s => if slot && s.val == a then ⟨b⟩ else s))
+
+/-- Whether the search of `certify` from `ctx` with `fuel` finds a plan that the checker accepts
+(`checkPlanR`). -/
+def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (fuel : Nat)
+    (ctx : Ctx Sig) : Bool :=
+  match synthPlanE registry refs D fuel ctx with
+  | .ok plan => checkPlanR registry refs D ctx plan
+  | .error _ => false
+
 open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
 
 private unsafe def evalRowsImpl (e : Expr) : MetaM (Option (List Row)) := do
@@ -139,6 +155,11 @@ private unsafe def evalRowsImpl (e : Expr) : MetaM (Option (List Row)) := do
 private def evalRows (_e : Expr) : MetaM (Option (List Row)) := return none
 
 private def yn (b : Bool) : String := if b then "yes" else "no"
+
+private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
+
+@[implemented_by evalBoolImpl]
+private def evalBool (_e : Expr) : MetaM Bool := return false
 
 /-- **The kernel's verdict on the realization of a row**: whether the kernel evaluates
 `Witness.realizesB` to `true` on the row's trace, realization and context, each rebuilt as a
@@ -174,18 +195,33 @@ private def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D w
     throwError "{tacticName}: {i}: the kernel and the compiled check of the criteria disagree"
   return ok
 
+/-- The goal's seed `ctx₀`, renamed as a `renaming` clause asks (`renameSeed`). -/
+private def renamedSeed (tacticName : String) (what? : Option Ident)
+    (a? b? : Option (TSyntax `num)) (ctx₀ : Expr) : MetaM Expr := do
+  match what?, a?, b? with
+  | some what, some a, some b =>
+      unless what.getId == `slot || what.getId == `var do
+        throwError "{tacticName}: `renaming` takes `slot` or `var`"
+      mkAppM ``renameSeed #[toExpr (what.getId == `slot), mkNatLit a.getNat, mkNatLit b.getNat,
+        ctx₀]
+  | _, _, _ => pure ctx₀
+
 /-- `solved_table [fuel] [using refs] [with lemmas]` runs the search of `certify` on the goal, an
 all-traces lemma, and reports, as an error, a line for each open leaf: whether the solved check
 accepts it, whether a trace is built from it, and whether the kernel accepts the witness check
 of that trace against the lemma's negation, finds that the built-in criteria keep the trace, and
 finds that the trace realizes the leaf under the realization the construction recorded.  The
 last line says whether every solved leaf has all four.  With `tamalean.certifyStats`, the
-kernel's times on each trace are logged. -/
+kernel's times on each trace are logged.  With `renaming slot a b` (`renaming var a b`), the
+search runs from the goal's seed with its free slot `#a` (metavariable `?a`) renamed `#b`
+(`?b`, `renameSeed`), and a plan it finds is confronted with the checker. -/
 syntax (name := solvedTableStx)
-  "solved_table" (ppSpace num)? (" using " term)? (" with " term)? : tactic
+  "solved_table" (ppSpace num)? (" using " term)? (" with " term)?
+    (" renaming " ident ppSpace num ppSpace num)? : tactic
 
 elab_rules : tactic
-  | `(tactic| solved_table $[$fuel?]? $[using $refs?]? $[with $lemmas?]?) => do
+  | `(tactic| solved_table $[$fuel?]? $[using $refs?]? $[with $lemmas?]?
+      $[renaming $what? $a? $b?]?) => do
     let fuel := (fuel?.map (·.getNat)).getD 26
     let refsStx? := refs?.map (·.raw)
     let lemmasStx? := lemmas?.map (·.raw)
@@ -201,13 +237,17 @@ elab_rules : tactic
     seedWithClause lemmasStx?
     let g ← getMainGoal
     g.withContext do
-      let (sig, registry, _, ctx) ← parseInteractiveGoal g
+      let (sig, registry, _, ctx₀) ← parseInteractiveGoal g
       let refsExpr ← elabRefs registry refsStx?
       let lemmasExpr ← elabLemmas registry lemmasStx?
       let D ← searchCriteria
+      let ctx ← renamedSeed "solved_table" what? a? b? ctx₀
       let some rows ← evalRows (← mkAppM ``leafRows
           #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
-        | throwError "solved_table: the search finds a plan"
+        | if what?.isSome then
+            let ok ← evalBool (← mkAppM ``planChecks #[registry, refsExpr, D, mkNatLit fuel, ctx])
+            throwError "solved_table: the search finds a plan, which the checker accepts: {yn ok}"
+          else throwError "solved_table: the search finds a plan"
       let mut lines : Array String := #[]
       let mut sound := true
       let mut extra : Nat := 0
@@ -252,6 +292,45 @@ elab_rules : tactic
       let report : String := s!"{rows.length} open {noun}\n\
         {"\n".intercalate lines.toList}\n{summary}"
       throwError report
+
+/-- `solved_summary [fuel] [renaming slot a b]` is `solved_table` with the compiled verdicts
+alone: for each open leaf of the search of `certify`, whether the solved check accepts it,
+whether a trace is built from it, and whether the compiled witness check of the trace against the
+lemma's negation accepts it, the built-in criteria keep it and it realizes the leaf.  It serves
+searches with many open leaves, whose kernel checks do not fit the default heartbeats. -/
+syntax (name := solvedSummaryStx)
+  "solved_summary" (ppSpace num)? (" renaming " ident ppSpace num ppSpace num)? : tactic
+
+elab_rules : tactic
+  | `(tactic| solved_summary $[$fuel?]? $[renaming $what? $a? $b?]?) => do
+    let fuel := (fuel?.map (·.getNat)).getD 26
+    let t ← (← getMainGoal).getType
+    let (registry₀, φ) ← match ← readStatement t with
+      | .holds (some registry) φ | .holdsNormalized registry φ
+      | .holdsNonRedundant registry _ φ => pure (registry, φ)
+      | _ => throwError "solved_summary: the goal is no all-traces lemma"
+    let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
+    let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig₀ (← instantiateMVars φ)
+    refuteEnterCore none "solved_summary"
+    if (← getGoals).isEmpty then throwError "solved_summary: the goal closes when it is entered"
+    let g ← getMainGoal
+    g.withContext do
+      let (_, registry, _, ctx₀) ← parseInteractiveGoal g
+      let refsExpr ← elabRefs registry none
+      let lemmasExpr ← elabLemmas registry none
+      let D ← searchCriteria
+      let ctx ← renamedSeed "solved_summary" what? a? b? ctx₀
+      let some rows ← evalRows (← mkAppM ``leafRows
+          #[registry, refsExpr, D, lemmasExpr, mkNatLit fuel, ctx, ψ])
+        | throwError "solved_summary: the search finds a plan"
+      let good (row : Row) : Bool :=
+        row.unbuilt.isNone && row.checks && row.nonRedundant && row.realizes == "yes"
+      let solved := rows.filter (·.failure.isNone)
+      let noun := if rows.length == 1 then "leaf" else "leaves"
+      throwError "{rows.length} open {noun}, {solved.length} solved; solved leaves whose trace is \
+        built, checks, is non-redundant and realizes the leaf (compiled): \
+        {(solved.filter good).length}; other leaves that do so: \
+        {(rows.filter fun r => r.failure.isSome && good r).length}"
 
 /-- `solved_sweep lo hi [using refs] [with lemmas]` runs the search of `certify` on the goal with
 every fuel from `lo` to `hi`, and reports, as an error, a line for each: how many leaves it

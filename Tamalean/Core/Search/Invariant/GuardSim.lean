@@ -623,3 +623,168 @@ theorem Sim.universalsDecided_eq {E : List TermMetaId} {T : List TimeMetaId}
       simp only [universalsDecided, ih, (Sim.allT i hb).universalDecided_eq]
 
 end Tamalean.Core.Refutation.Search
+
+/-! ## Every binder of a guarded universal is in a guard -/
+
+namespace Tamalean.Core.Refutation.SolvedForm
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Search
+
+variable {Sig : GProtocolSignature}
+
+/-- The variables of the sides of an equation guard between messages. -/
+def eqTermMetas : FormulaAtom Sig → List TermMetaId
+  | .mEq s t => s.metas ++ t.metas
+  | _ => []
+
+/-- The slots of an equation guard between time points. -/
+def eqSlots : FormulaAtom Sig → List TimeMetaId
+  | .tEq i j => [i, j]
+  | _ => []
+
+/-- A variable `remainingUnguarded` drops is in one of the pairs it reads. -/
+theorem mem_pairs_of_remainingUnguarded {α : Type} [BEq α] [LawfulBEq α] :
+    ∀ (ug : List α) (ps : List (List α × List α)) {x : α}, x ∈ ug →
+      x ∉ remainingUnguarded ug ps → ∃ st ∈ ps, x ∈ st.1 ∨ x ∈ st.2
+  | _, [], _, hx, hn => absurd hx hn
+  | ug, st :: ps, x, hx, hn => by
+      rw [remainingUnguarded_cons] at hn
+      by_cases hs : x ∈ ruStep ug st
+      · obtain ⟨st', hst', h⟩ := mem_pairs_of_remainingUnguarded _ ps hs hn
+        exact ⟨st', List.mem_cons_of_mem _ hst', h⟩
+      · refine ⟨st, List.mem_cons_self, ?_⟩
+        simp only [ruStep] at hs
+        split at hs
+        · have h := fun h' => hs (List.mem_filter.mpr ⟨hx, h'⟩)
+          simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at h
+          exact .inr (by simpa using h)
+        · split at hs
+          · have h := fun h' => hs (List.mem_filter.mpr ⟨hx, h'⟩)
+            simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at h
+            exact .inl (by simpa using h)
+          · exact absurd hx hs
+
+/-- A binder one pass over equation guards drops is in one of them. -/
+theorem mem_eqs_of_unguardedAfterEqs {ugM : List TermMetaId} {ugT : List TimeMetaId}
+    {es : List (FormulaAtom Sig)} :
+    (∀ x ∈ ugM, x ∉ (unguardedAfterEqs ugM ugT es).1 → x ∈ es.flatMap eqTermMetas) ∧
+      ∀ i ∈ ugT, i ∉ (unguardedAfterEqs ugM ugT es).2 → i ∈ es.flatMap eqSlots := by
+  rw [unguardedAfterEqs_eq']
+  refine ⟨fun x hx hn => ?_, fun i hi hn => ?_⟩
+  · obtain ⟨st, hst, hxst⟩ := mem_pairs_of_remainingUnguarded ugM _ hx hn
+    obtain ⟨e, he, hest⟩ := List.mem_filterMap.mp hst
+    refine List.mem_flatMap.mpr ⟨e, he, ?_⟩
+    cases e with
+    | mEq s t =>
+        simp only [Option.some.injEq] at hest
+        subst hest
+        simp only [eqTermMetas, List.mem_append]
+        exact hxst
+    | _ => cases hest
+  · obtain ⟨st, hst, hist⟩ := mem_pairs_of_remainingUnguarded ugT _ hi hn
+    obtain ⟨e, he, hest⟩ := List.mem_filterMap.mp hst
+    refine List.mem_flatMap.mpr ⟨e, he, ?_⟩
+    cases e with
+    | tEq a b =>
+        simp only [Option.some.injEq] at hest
+        subst hest
+        simp only [List.mem_singleton] at hist
+        rcases hist with rfl | rfl <;> simp [eqSlots]
+    | _ => cases hest
+
+/-- **A binder the pass of `bindingEqs` drops is in an equation guard it keeps.** -/
+theorem mem_bindingEqs_of_dropped :
+    ∀ (es : List (FormulaAtom Sig)) (ugM : List TermMetaId) (ugT : List TimeMetaId),
+      (∀ x ∈ ugM, x ∉ (bindingEqs ugM ugT es).2.1 →
+        x ∈ (bindingEqs ugM ugT es).1.flatMap eqTermMetas) ∧
+      ∀ i ∈ ugT, i ∉ (bindingEqs ugM ugT es).2.2 →
+        i ∈ (bindingEqs ugM ugT es).1.flatMap eqSlots
+  | [], _, _ => ⟨fun _ hx hn => absurd hx hn, fun _ hi hn => absurd hi hn⟩
+  | e :: es, ugM, ugT => by
+      obtain ⟨hdM, hdT⟩ := mem_eqs_of_unguardedAfterEqs (ugM := ugM) (ugT := ugT) (es := [e])
+      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at hdM hdT
+      simp only [bindingEqs]
+      split
+      · obtain ⟨ihM, ihT⟩ := mem_bindingEqs_of_dropped es (unguardedAfterEqs ugM ugT [e]).1
+          (unguardedAfterEqs ugM ugT [e]).2
+        refine ⟨fun x hx hn => ?_, fun i hi hn => ?_⟩
+        · simp only [List.flatMap_cons, List.mem_append]
+          by_cases hx' : x ∈ (unguardedAfterEqs ugM ugT [e]).1
+          · exact .inr (ihM x hx' hn)
+          · exact .inl (hdM x hx hx')
+        · simp only [List.flatMap_cons, List.mem_append]
+          by_cases hi' : i ∈ (unguardedAfterEqs ugM ugT [e]).2
+          · exact .inr (ihT i hi' hn)
+          · exact .inl (hdT i hi hi')
+      · exact mem_bindingEqs_of_dropped es ugM ugT
+
+/-- **A binder the two passes of `guardedOf` drop is in an equation guard they keep**: in an
+equation of the antecedent, or in one the pass over the rest keeps (`bindingEqs`). -/
+theorem mem_eqs_of_passes {ugM : List TermMetaId} {ugT : List TimeMetaId}
+    {ante rest : List (FormulaAtom Sig)} :
+    (∀ x ∈ ugM, (bindingEqs (unguardedAfterEqs ugM ugT ante).1 (unguardedAfterEqs ugM ugT ante).2
+        rest).2.1 = [] → x ∈ (ante ++ (bindingEqs (unguardedAfterEqs ugM ugT ante).1
+          (unguardedAfterEqs ugM ugT ante).2 rest).1).flatMap eqTermMetas) ∧
+      ∀ i ∈ ugT, (bindingEqs (unguardedAfterEqs ugM ugT ante).1
+        (unguardedAfterEqs ugM ugT ante).2 rest).2.2 = [] →
+        i ∈ (ante ++ (bindingEqs (unguardedAfterEqs ugM ugT ante).1
+          (unguardedAfterEqs ugM ugT ante).2 rest).1).flatMap eqSlots := by
+  obtain ⟨hdM, hdT⟩ := mem_eqs_of_unguardedAfterEqs (ugM := ugM) (ugT := ugT) (es := ante)
+  obtain ⟨hbM, hbT⟩ := mem_bindingEqs_of_dropped rest (unguardedAfterEqs ugM ugT ante).1
+    (unguardedAfterEqs ugM ugT ante).2
+  refine ⟨fun x hx hM => ?_, fun i hi hT => ?_⟩
+  · rw [List.flatMap_append, List.mem_append]
+    by_cases hx' : x ∈ (unguardedAfterEqs ugM ugT ante).1
+    · exact .inr (hbM x hx' (by rw [hM]; exact List.not_mem_nil))
+    · exact .inl (hdM x hx hx')
+  · rw [List.flatMap_append, List.mem_append]
+    by_cases hi' : i ∈ (unguardedAfterEqs ugM ugT ante).2
+    · exact .inr (hbT i hi' (by rw [hT]; exact List.not_mem_nil))
+    · exact .inl (hdT i hi hi')
+
+/-- **Every binder of a guarded universal is in one of its guards**, and every action guard is at a
+bound slot: `guardedOf` reads a universal as guarded only where each binder is in an action guard,
+or the passes over its equations drop it, in an equation guard they keep. -/
+theorem binders_of_guardedOf {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ = some g) :
+    (∀ x ∈ g.xs, x ∈ g.guards.flatMap (·.1.metas) ∨ x ∈ g.eqs.flatMap eqTermMetas) ∧
+    (∀ i ∈ g.is, i ∈ g.guards.map (·.2) ∨ i ∈ g.eqs.flatMap eqSlots) ∧
+    ∀ p ∈ g.guards, p.2 ∈ g.is := by
+  unfold guardedOf at h
+  generalize hp : φ.peelAll = pa at h
+  obtain ⟨xs, is, body⟩ := pa
+  dsimp only at h
+  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
+  obtain ⟨-, -, hemp, h⟩ := h
+  have hg := (Option.some.inj h).symm
+  subst hg
+  simp only [Bool.and_eq_true, List.isEmpty_iff] at hemp
+  obtain ⟨hM, hT⟩ := hemp
+  refine ⟨fun x hx => ?_, fun i hi => ?_, fun p hp => ?_⟩
+  · by_cases hxg : x ∈ (List.filterMap (fun d => match d with
+        | .atom false (.action G i) => if is.contains i then some (G, i) else none
+        | _ => none) body.disjuncts).flatMap (·.1.metas)
+    · exact .inl hxg
+    · right
+      refine mem_eqs_of_passes.1 x (List.mem_filter.mpr ⟨hx, ?_⟩) hM
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true]
+      refine List.any_eq_false.mpr fun ⟨G, j⟩ hp hpx => hxg (List.mem_flatMap.mpr ⟨(G, j), hp, ?_⟩)
+      simpa using hpx
+  · by_cases hig : i ∈ (List.filterMap (fun d => match d with
+        | .atom false (.action G i) => if is.contains i then some (G, i) else none
+        | _ => none) body.disjuncts).map (·.2)
+    · exact .inl hig
+    · right
+      refine mem_eqs_of_passes.2 i (List.mem_filter.mpr ⟨hi, ?_⟩) hT
+      simp only [Bool.not_eq_eq_eq_not, Bool.not_true]
+      refine List.any_eq_false.mpr fun ⟨G, j⟩ hp hpj => hig (List.mem_map.mpr ⟨(G, j), hp, ?_⟩)
+      simpa using hpj
+  · obtain ⟨d, -, hdp⟩ := List.mem_filterMap.mp hp
+    split at hdp
+    · split at hdp
+      · cases hdp
+        simpa using ‹is.contains _ = true›
+      · cases hdp
+    · cases hdp
+
+end Tamalean.Core.Refutation.SolvedForm

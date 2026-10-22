@@ -666,7 +666,7 @@ instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are add
 (`instantiateE`), closing the branch when none remain.  No observation is required: a guard
 the context does not refute stays in the residual.  `φ`'s binders were moved above the
 context's variables when it was seeded (`ReusableLemma.seed`), so the substitution is
-normally capture-free; it is checked. -/
+normally capture-free; where it is not, the binders are renamed apart. -/
 def checkInstantiateReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
     Option (List (Supply × Ctx Sig)) :=

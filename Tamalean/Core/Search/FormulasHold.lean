@@ -86,6 +86,24 @@ theorem NNFFormula.nesting_subst :
   | .allM _ _ b, _, _ | .exM _ _ b, _, _ | .allT _ b, _, _ | .exT _ b, _, _ => by
       simp only [NNFFormula.subst, NNFFormula.nesting, nesting_subst b]
 
+/-- A renaming keeps the nesting of a formula. -/
+theorem NNFFormula.nesting_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ φ : NNFFormula Sig, (φ.mapVars f g).nesting = φ.nesting
+  | .tt | .ff | .atom _ _ => rfl
+  | .and a b | .or a b => by
+      simp only [NNFFormula.mapVars, NNFFormula.nesting, nesting_mapVars f g a,
+        nesting_mapVars f g b]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [NNFFormula.mapVars, NNFFormula.nesting, nesting_mapVars f g b]
+
+/-- A substitution with the binders renamed apart keeps the nesting of a formula. -/
+theorem NNFFormula.nesting_substApart (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId) : (φ.substApart σ ρ).nesting = φ.nesting := by
+  unfold NNFFormula.substApart
+  split
+  · exact nesting_subst φ σ ρ
+  · rw [nesting_subst, nesting_mapVars]
+
 end Tamalean.Core
 
 namespace Tamalean.Core.Refutation.SolvedForm

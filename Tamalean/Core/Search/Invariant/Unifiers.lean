@@ -64,18 +64,6 @@ theorem subst_subst (σ τ : TermMetaId → GTermPattern TSig) :
       congr 1
       exact List.map_congr_left fun q hq => ih q hq
 
-/-- Substituting every metavariable by itself changes nothing. -/
-theorem subst_metaVar_self : ∀ p : GTermPattern TSig, p.subst .metaVar = p := by
-  intro p
-  induction p using inductionOn with
-  | metaVar m => rfl
-  | fresh _ | const _ => rfl
-  | func f args ih =>
-      simp only [subst_func]
-      congr 1
-      conv => rhs; rw [← List.map_id args]
-      exact List.map_congr_left fun q hq => ih q hq
-
 end GTermPattern
 
 namespace GFactPattern

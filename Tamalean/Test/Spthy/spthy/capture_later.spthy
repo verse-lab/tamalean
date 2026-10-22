@@ -1,0 +1,20 @@
+/* A false lemma. A seed renamed by hand in CaptureAvoiding.lean gives the observation's slot
+   the number of the inner binder. */
+theory CaptureLater
+begin
+
+rule PB:
+  [ ]
+  --[ B('c') ]->
+  [ ]
+
+rule PC:
+  [ ]
+  --[ C('c') ]->
+  [ ]
+
+/* false: a step of PB and then a step of PC */
+lemma later_c:
+  "All #b. B('c') @ #b ==> Ex #j. B('c') @ #j & (All #k. C('c') @ #k ==> #k < #j)"
+
+end

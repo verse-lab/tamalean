@@ -18,8 +18,10 @@ universals, at the slots of the observations their guards match.  This module pr
 facts of `kuFact` and of the source cases, over the contexts the search reaches without a source
 table (`SearchReachable.factsPlaced`): every fact the leaf places in a state is a premise of a
 node at its slot, or is at a quiet slot (`QuietSlot`), which no constraint mentions but facts in
-a state, orderings and statements that no step lies between two slots.  A quiet slot is in a
-class of its own, without a node (`QuietSlot.classRep_ne`).
+a state, orderings and statements that no step lies between two slots.  A formula mentions its
+free slots only (`Constraint.freeSlots`): an instance whose binders are renamed apart binds slots
+under names the context may use.  A quiet slot is in a class of its own, without a node
+(`QuietSlot.classRep_ne`).
 
 The one other reduction that puts a fact in a state, `kdBeforeKu`, puts the `KD` at the slot of
 a logged `KU` only with the `coerce` it adds there, whose premise the `KD` is
@@ -63,16 +65,41 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.keepsQuiet : Constraint S
     (Constraint.adjacent s t k : Constraint Sig).keepsQuiet = true := by
   simp [Constraint.adjacent, Constraint.keepsQuiet]
 
+/-- **The slots a constraint mentions**: the free slots of a formula, every slot of any other
+constraint.  A slot a formula binds is no slot of the context. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.freeSlots :
+    Constraint Sig → List TimeMetaId
+  | .formula φ => φ.freeTimeMetas
+  | c => c.timeMetas
+
+theorem Constraint.mem_timeMetas_of_freeSlots {c : Constraint Sig} {s : TimeMetaId}
+    (h : s ∈ c.freeSlots) : s ∈ c.timeMetas := by
+  cases c with
+  | formula φ => exact NNFFormula.mem_timeMetas_of_free φ h
+  | _ => exact h
+
+/-- A slot of a constraint other than a formula is one it mentions. -/
+theorem Constraint.freeSlots_of_not_formula {c : Constraint Sig} (h : ∀ φ, c ≠ .formula φ) :
+    c.freeSlots = c.timeMetas := by
+  cases c with
+  | formula φ => exact absurd rfl (h φ)
+  | _ => rfl
+
+/-- The slots of an atom are free. -/
+@[simp] theorem Constraint.freeSlots_atom (b : Bool) (a : FormulaAtom Sig) :
+    (Constraint.formula (.atom b a)).freeSlots = (Constraint.formula (.atom b a)).timeMetas := by
+  cases b <;> rfl
+
 /-- **The slot `#s` is quiet in `ctx`**: every constraint of `ctx` that mentions it keeps it quiet
 (`Constraint.keepsQuiet`).  So `ctx` gives it no step, no action and no equality with another
 slot. -/
 def QuietSlot (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
-  ∀ c ∈ ctx, s ∈ c.timeMetas → c.keepsQuiet = true
+  ∀ c ∈ ctx, s ∈ c.freeSlots → c.keepsQuiet = true
 
 /-- **The context mentions the slot `#s` without keeping it quiet**: a constraint of `ctx`
 mentions it, and that constraint does not keep it quiet. -/
 def LoudIn (ctx : Ctx Sig) (s : TimeMetaId) : Prop :=
-  ∃ c ∈ ctx, s ∈ c.timeMetas ∧ c.keepsQuiet = false
+  ∃ c ∈ ctx, s ∈ c.freeSlots ∧ c.keepsQuiet = false
 
 theorem LoudIn.not_quiet {ctx : Ctx Sig} {s : TimeMetaId} (h : LoudIn ctx s) :
     ¬QuietSlot ctx s := fun hq => by
@@ -225,14 +252,14 @@ theorem QuietSlot.classRep_ne {ctx : Ctx Sig} {s u : TimeMetaId} {n : Checker.No
     constructor
     · rintro rfl
       have := hq _ hm (by simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.timeMetas])
+        FormulaAtom.toTrace, TraceFormula.timeMetas, Constraint.freeSlots_atom])
       simp [Constraint.keepsQuiet] at this
     · rintro rfl
       have := hq _ hm (by simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-        FormulaAtom.toTrace, TraceFormula.timeMetas])
+        FormulaAtom.toTrace, TraceFormula.timeMetas, Constraint.freeSlots_atom])
       simp [Constraint.keepsQuiet] at this) h
   subst hu
-  have := hq _ hn (by simp [Constraint.timeMetas])
+  have := hq _ hn (by simp [Constraint.freeSlots, Constraint.timeMetas])
   simp [Constraint.keepsQuiet] at this
 
 /-! ## Constraints in front of a context -/
@@ -241,7 +268,7 @@ theorem QuietSlot.classRep_ne {ctx : Ctx Sig} {s u : TimeMetaId} {n : Checker.No
 keeping it quiet is one that `ctx` mentions so already (`LoudIn`), or a slot from the supply
 `next` on, which `ctx` does not mention. -/
 def KeepsQuiet (next : Supply) (ctx X : Ctx Sig) : Prop :=
-  ∀ x ∈ X, ∀ s ∈ x.timeMetas, x.keepsQuiet = false → LoudIn ctx s ∨ next.slot ≤ s.val
+  ∀ x ∈ X, ∀ s ∈ x.freeSlots, x.keepsQuiet = false → LoudIn ctx s ∨ next.slot ≤ s.val
 
 /-- **The facts `X` places in a state are placed in `C`.** -/
 def PlacedIn (C X : Ctx Sig) : Prop :=
@@ -272,17 +299,18 @@ theorem KeepsQuiet.of_keepsQuiet {next : Supply} {ctx : Ctx Sig} {c : Constraint
 /-- A constraint that mentions only slots from the supply on keeps the context's quiet. -/
 theorem KeepsQuiet.of_fresh {next : Supply} {ctx X : Ctx Sig}
     (h : ∀ x ∈ X, ∀ s ∈ x.timeMetas, next.slot ≤ s.val) : KeepsQuiet next ctx X :=
-  fun x hx s hs _ => .inr (h x hx s hs)
+  fun x hx s hs _ => .inr (h x hx s (Constraint.mem_timeMetas_of_freeSlots hs))
 
 /-- A constraint that mentions only slots the context mentions without keeping them quiet keeps
 the context's quiet. -/
 theorem KeepsQuiet.of_loud {next : Supply} {ctx X : Ctx Sig}
     (h : ∀ x ∈ X, ∀ s ∈ x.timeMetas, x.keepsQuiet = false → LoudIn ctx s ∨ next.slot ≤ s.val) :
-    KeepsQuiet next ctx X := h
+    KeepsQuiet next ctx X := fun x hx s hs => h x hx s (Constraint.mem_timeMetas_of_freeSlots hs)
 
 /-- A constraint that mentions no slot keeps the context's quiet. -/
 theorem KeepsQuiet.of_noSlot {next : Supply} {ctx X : Ctx Sig}
     (h : ∀ x ∈ X, x.timeMetas = []) : KeepsQuiet next ctx X := fun x hx s hs _ => by
+  have hs := Constraint.mem_timeMetas_of_freeSlots hs
   rw [h x hx] at hs
   cases hs
 
@@ -385,7 +413,7 @@ theorem okSlot_of_le {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} (h : next.
     OkSlot next ctx s := .inr h
 
 theorem SlotsOK.keepsQuiet {next : Supply} {ctx X : Ctx Sig} (h : SlotsOK (OkSlot next ctx) X) :
-    KeepsQuiet next ctx X := fun x hx s hs _ => h x hx s hs
+    KeepsQuiet next ctx X := fun x hx s hs _ => h x hx s (Constraint.mem_timeMetas_of_freeSlots hs)
 
 /-- **Every slot a constraint of `X` mentions is from `n` on.** -/
 abbrev SlotsFrom (n : Nat) (X : Ctx Sig) : Prop := SlotsOK (fun s => n ≤ s.val) X
@@ -394,20 +422,21 @@ abbrev SlotsFrom (n : Nat) (X : Ctx Sig) : Prop := SlotsOK (fun s => n ≤ s.val
 the context's, or the record of a node at that slot: the context mentions the slot without
 keeping it quiet.  (The ordering of an edge or a chain keeps its slots quiet.) -/
 theorem loudIn_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)
-    {s : TimeMetaId} (hs : s ∈ c.timeMetas) (hk : c.keepsQuiet = false) : LoudIn ctx s := by
+    {s : TimeMetaId} (hs : s ∈ c.freeSlots) (hk : c.keepsQuiet = false) : LoudIn ctx s := by
   rcases Ctx.mem_expand hc with hc | ⟨u, n, hn, hr⟩ | ⟨u, k, t, l, -, rfl⟩
   · exact ⟨c, hc, hs, hk⟩
-  · obtain rfl := Node.record_timeMetas hr hs
-    exact ⟨_, hn, by simp [Constraint.timeMetas], rfl⟩
+  · obtain rfl := Node.record_timeMetas hr (Constraint.mem_timeMetas_of_freeSlots hs)
+    exact ⟨_, hn, by simp [Constraint.freeSlots, Constraint.timeMetas], rfl⟩
   · simp at hk
 
 theorem loudIn_node {ctx : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
     (h : Constraint.node s n ∈ ctx) : LoudIn ctx s :=
-  ⟨_, h, by simp [Constraint.timeMetas], rfl⟩
+  ⟨_, h, by simp [Constraint.freeSlots, Constraint.timeMetas], rfl⟩
 
 theorem loudIn_observed {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (h : Constraint.observed A s ∈ ctx.expand) : LoudIn ctx s :=
-  loudIn_of_mem_expand h (by simp [timeMetas_observed]) rfl
+  loudIn_of_mem_expand h (by simp [Constraint.observed, Constraint.freeSlots,
+    NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas]) rfl
 
 /-- A node the context records at a slot (`nodesAt`). -/
 theorem node_mem_of_nodesAt {ctx : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Sig}
@@ -698,7 +727,8 @@ theorem checked_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry
   have hcases := fun c (hc : c ∈ sc.checked registry q next.slot) =>
     mem_checked_cases registry sc q next.slot hc
   refine ⟨fun x hx s hs hk => ?_, fun F s hm => .inr ?_⟩
-  · rcases hcases x hx with h | h | ⟨-, h | h⟩
+  · replace hs := Constraint.mem_timeMetas_of_freeSlots hs
+    rcases hcases x hx with h | h | ⟨-, h | h⟩
     · rw [h] at hs; cases hs
     · rw [(mem_materializeFrom h).1] at hk; cases hk
     · rw [h] at hk; cases hk
@@ -712,6 +742,7 @@ theorem checked_placed (registry : GRuleRegistry Sig) [RegistryEvidence registry
       · cases h
     obtain ⟨hlo, hhi⟩ := (mem_materializeFrom hmF).2 F s rfl
     intro c hc hsc
+    replace hsc := Constraint.mem_timeMetas_of_freeSlots hsc
     rcases List.mem_append.mp hc with hc | hc
     · rcases hcases c hc with h | h | ⟨-, h | h⟩
       · rw [h] at hsc; cases hsc
@@ -804,7 +835,7 @@ quiet and places no fact. -/
 theorem eqIdx_placed {i j : TimeMetaId} (hi : LoudIn ctx i) (hj : LoudIn ctx j) :
     AddsPlaced next ctx [next.case [Constraint.eqIdx i j] ctx] :=
   AddsPlaced.case
-    (fun x hx s hs _ => by
+    (KeepsQuiet.of_loud fun x hx s hs _ => by
       rw [List.mem_singleton.mp hx] at hs
       rcases mem_timeMetas_eqIdx hs with rfl | rfl
       · exact .inl hi
@@ -832,7 +863,7 @@ theorem loudIn_of_concludesKDAfter {res : Sig.GTermPattern → Sig.GTermPattern}
   split at hci
   · simp only [Bool.and_eq_true, decide_eq_true_eq] at hci
     obtain ⟨rfl, -⟩ := hci
-    exact loudIn_of_mem_expand hc (by simp [Constraint.timeMetas]) rfl
+    exact loudIn_of_mem_expand hc (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl
   · cases hci
 
 /-! ### The cases of each reduction -/
@@ -924,14 +955,15 @@ theorem chainStep_placed [RegistryEvidence registry] {s : TimeMetaId} {k : Nat}
   split at h
   · rename_i hch
     have hch := List.contains_iff_mem.mp hch
-    have hs : LoudIn ctx s := ⟨_, hch, by simp [Constraint.timeMetas], rfl⟩
-    have ht : LoudIn ctx t := ⟨_, hch, by simp [Constraint.timeMetas], rfl⟩
+    have hs : LoudIn ctx s := ⟨_, hch, by simp [Constraint.freeSlots, Constraint.timeMetas], rfl⟩
+    have ht : LoudIn ctx t := ⟨_, hch, by simp [Constraint.freeSlots, Constraint.timeMetas], rfl⟩
     split at h
     · cases h
       unfold chainStepAtBranches
       refine AddsPlaced.append ?_ ?_
       · split
-        · refine AddsPlaced.case (fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
+        · refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => ?_)
+            (NoFact.placedIn fun x hx => ?_)
           · rcases List.mem_cons.mp hx with rfl | hx
             · simp only [Constraint.timeMetas, List.mem_cons, List.not_mem_nil, or_false] at hu
               rcases hu with rfl | rfl
@@ -990,7 +1022,8 @@ theorem kuLog_placed [RegistryEvidence registry] {t : Sig.GTermPattern} {s : Tim
   unfold checkKuLogReduction at h
   split at h
   · cases h
-    refine AddsPlaced.case (fun x hx u hu hk => ?_) (NoFact.placedIn fun x hx => ?_)
+    refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu hk => ?_)
+      (NoFact.placedIn fun x hx => ?_)
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl
       · rw [timeMetas_observed, List.mem_singleton] at hu
@@ -1016,14 +1049,17 @@ theorem kuFact_placed [RegistryEvidence registry] (hb : next.Bounds ctx) {t : Si
       · rfl
       · rfl
       · exact keepsQuiet_adjacent _ _ _
-    refine AddsPlaced.case (fun x hx u hu hk => by rw [hall x hx] at hk; cases hk) ?_
+    refine AddsPlaced.case
+      (KeepsQuiet.of_loud fun x hx u hu hk => by rw [hall x hx] at hk; cases hk) ?_
     intro F s hm
     rcases List.mem_cons.mp hm with hm | hm
     · cases hm
       refine .inr fun c hc hs => ?_
       rcases List.mem_append.mp hc with hc | hc
       · exact hall c hc
-      · exact absurd (Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil hc hs) hb.2) (Nat.lt_irrefl _)
+      · exact absurd (Nat.lt_of_lt_of_le
+          (slot_lt_ctxSlotCeil hc (Constraint.mem_timeMetas_of_freeSlots hs)) hb.2)
+          (Nat.lt_irrefl _)
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with hm | hm <;> cases hm
   · cases h
@@ -1045,7 +1081,7 @@ theorem kuImplicitAdded_slots (c : Nat) (j : TimeMetaId) :
 theorem kuImplicitAdded_placed {j : TimeMetaId} (as : List Sig.GTermPattern) :
     AddsPlaced next ctx [next.case (kuImplicitAdded next.slot j 0 as) ctx] :=
   AddsPlaced.case
-    (fun x hx u hu hk => by
+    (KeepsQuiet.of_loud fun x hx u hu hk => by
       rcases (kuImplicitAdded_slots _ _ _ _ x hx).2 with h | h
       · rw [h] at hk; cases hk
       · exact .inr (h u hu))
@@ -1094,8 +1130,10 @@ theorem kdUnique_placed {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaI
     obtain ⟨-, hc⟩ := hc
     rcases hc with ⟨hi, hj⟩ | ⟨hi, hj⟩
     · exact eqIdx_placed
-        (loudIn_of_mem_expand (List.contains_iff_mem.mp hi) (by simp [Constraint.timeMetas]) rfl)
-        (loudIn_of_mem_expand (List.contains_iff_mem.mp hj) (by simp [Constraint.timeMetas]) rfl)
+        (loudIn_of_mem_expand (List.contains_iff_mem.mp hi)
+          (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl)
+        (loudIn_of_mem_expand (List.contains_iff_mem.mp hj)
+          (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl)
     · exact eqIdx_placed (loudIn_of_concludesKDAfter hi) (loudIn_of_concludesKDAfter hj)
   · cases h
 
@@ -1121,7 +1159,7 @@ theorem kdBeforeKu_case_placed {heads : List (Sig.FunSym × Nat)} {t : Sig.GTerm
     · rw [List.mem_singleton.mp hx]
       exact ⟨rfl, fun u hu => by simpa [Constraint.timeMetas] using hu⟩
     · cases hx
-  refine AddsPlaced.case (fun x hx u hu hk => ?_) (fun F s hm => ?_)
+  refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu hk => ?_) (fun F s hm => ?_)
   · rcases List.mem_cons.mp hx with rfl | hx
     · rcases hX₀ with rfl | ⟨rfl, -⟩ <;> cases hk
     · rw [(hcoerce x hx).2 u hu]
@@ -1193,7 +1231,7 @@ theorem freshUnique_placed [RegistryEvidence registry] {n : Sig.GTermPattern}
     split at hcv
     · split at hcv
       · cases hcv
-        exact loudIn_of_mem_expand hc (by simp [Constraint.timeMetas]) rfl
+        exact loudIn_of_mem_expand hc (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl
       · cases hcv
     · cases hcv
   have hslot : ∀ p ∈ freshPairs registry ctx n, LoudIn ctx p.1 ∧ LoudIn ctx p.2 := by
@@ -1211,7 +1249,7 @@ theorem freshUnique_placed [RegistryEvidence registry] {n : Sig.GTermPattern}
   split at h
   · cases h
   cases h
-  refine AddsPlaced.case (fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
+  refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
     obtain ⟨h1, h2⟩ := hslot p hp
     rcases mem_timeMetas_eqIdx hu with rfl | rfl
@@ -1229,11 +1267,11 @@ theorem copy_placed {c d : Constraint Sig} (hc : c ∈ ctx.expand)
   · refine ⟨rfl, fun u hu => ?_⟩
     simp only [Constraint.timeMetas, List.mem_singleton] at hu
     subst hu
-    exact loudIn_of_mem_expand hc (by simp [Constraint.timeMetas]) rfl
+    exact loudIn_of_mem_expand hc (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl
   · refine ⟨rfl, fun u hu => ?_⟩
     simp only [Constraint.timeMetas, List.mem_singleton] at hu
     subst hu
-    exact loudIn_of_mem_expand hc (by simp [Constraint.timeMetas]) rfl
+    exact loudIn_of_mem_expand hc (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl
 
 theorem splitEq_placed {a b : TermMetaId} (h : checkSplitEqReduction next ctx a b = some cases) :
     AddsPlaced next ctx cases := by
@@ -1249,7 +1287,7 @@ theorem splitEq_placed {a b : TermMetaId} (h : checkSplitEqReduction next ctx a 
       rcases copyWith_cases hcd with ⟨F, s, rfl, rfl⟩ | ⟨t, s, rfl, rfl⟩
       · exact .inl ⟨F, s, _, rfl, rfl⟩
       · exact .inr ⟨t, s, _, rfl, rfl⟩
-    refine AddsPlaced.append (AddsPlaced.case (fun x hx u hu _ => ?_)
+    refine AddsPlaced.append (AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => ?_)
       (NoFact.placedIn fun x hx => ?_)) (AddsPlaced.case (KeepsQuiet.of_noSlot fun x hx => ?_)
       (NoFact.placedIn fun x hx => ?_))
     · rcases List.mem_cons.mp hx with rfl | hx
@@ -1279,7 +1317,7 @@ theorem splitAtoms_placed {l r : Sig.GTermPattern}
       rcases copyAssigned_cases hcd with ⟨F, s, rfl, rfl⟩ | ⟨t, s, rfl, rfl⟩
       · exact .inl ⟨F, s, _, rfl, rfl⟩
       · exact .inr ⟨t, s, _, rfl, rfl⟩
-    refine ⟨_, rfl, fun x hx u hu _ => ?_, NoFact.placedIn fun x hx => ?_⟩
+    refine ⟨_, rfl, KeepsQuiet.of_loud fun x hx u hu _ => ?_, NoFact.placedIn fun x hx => ?_⟩
     · simp only [List.mem_append] at hx
       rcases hx with (hx | hx) | hx
       · obtain ⟨e, -, rfl⟩ := List.mem_map.mp hx
@@ -1310,7 +1348,7 @@ theorem consumerCollide_placed [RegistryEvidence registry] {n : Sig.GTermPattern
     · split at hcv
       · split at hcv
         · cases hcv
-          exact loudIn_of_mem_expand hc (by simp [Constraint.timeMetas]) rfl
+          exact loudIn_of_mem_expand hc (by simp [Constraint.freeSlots, Constraint.timeMetas]) rfl
         · cases hcv
       · cases hcv
     · cases hcv
@@ -1371,7 +1409,8 @@ theorem edgeUnique_placed {e₁ e₂ : EdgePos}
     have he₂ := List.contains_iff_mem.mp he₂
     have loud : ∀ {a b : TimeMetaId} {k l : Nat}, Constraint.edge a k b l ∈ ctx →
         LoudIn ctx a ∧ LoudIn ctx b := fun hm =>
-      ⟨⟨_, hm, by simp [Constraint.timeMetas], rfl⟩, ⟨_, hm, by simp [Constraint.timeMetas], rfl⟩⟩
+      ⟨⟨_, hm, by simp [Constraint.freeSlots, Constraint.timeMetas], rfl⟩,
+        ⟨_, hm, by simp [Constraint.freeSlots, Constraint.timeMetas], rfl⟩⟩
     repeat' split at h
     all_goals (try cases h)
     all_goals first
@@ -1440,7 +1479,8 @@ theorem rewriteObserved_placed {A : GActionPattern Sig} {src dst : Sig.GTermPatt
       · split at hcs
         · cases hcs
           have hs := loudIn_observed hc
-          refine AddsPlaced.case (fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
+          refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => ?_)
+            (NoFact.placedIn fun x hx => ?_)
           · rw [List.mem_singleton.mp hx, timeMetas_observed, List.mem_singleton] at hu
             subst hu
             exact .inl hs
@@ -1529,6 +1569,42 @@ context's definitions as soon as it has them (`CriteriaData.eagerSubstitution`).
 constraint has the slots it had and keeps them quiet where it did, and a fact in a state, a
 node's premise and an observed action are rewritten alike, so the case keeps every fact placed. -/
 
+/-- A slot a constraint with `?x` replaced mentions is one the constraint mentions. -/
+theorem Constraint.mem_freeSlots_substitute (T : GTheory Sig) {x : TermMetaId}
+    {t : Sig.GTermPattern} {c : Constraint Sig} {y : TimeMetaId}
+    (hy : y ∈ (c.substitute T x t).freeSlots) : y ∈ c.freeSlots := by
+  cases c with
+  | formula φ =>
+      simp only [Constraint.substitute, Constraint.freeSlots, substFormula] at hy ⊢
+      split_ifs at hy
+      · exact hy
+      · obtain ⟨z, hz, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst φ _ id hy; exact hz
+      · exact hy
+  | irreducible p | irreducibleAC p =>
+      simp only [Constraint.substitute] at hy
+      split at hy <;> exact hy
+  | frPremise _ _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
+  | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _ => exact hy
+
+theorem freeTimeMetas_replaceFormula (p q : Sig.GTermPattern) :
+    ∀ φ : NNFFormula Sig, (replaceFormula p q φ).freeTimeMetas = φ.freeTimeMetas
+  | .tt | .ff => rfl
+  | .atom b a => by cases a <;> rfl
+  | .and l r | .or l r => by
+      simp only [replaceFormula, NNFFormula.freeTimeMetas, freeTimeMetas_replaceFormula p q l,
+        freeTimeMetas_replaceFormula p q r]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [replaceFormula, NNFFormula.freeTimeMetas, freeTimeMetas_replaceFormula p q b]
+
+/-- A constraint with `p` replaced by `q` mentions the slots it did. -/
+theorem Constraint.freeSlots_replaceP (p q : Sig.GTermPattern) (c : Constraint Sig) :
+    (c.replaceP p q).freeSlots = c.freeSlots := by
+  cases c with
+  | formula φ => exact freeTimeMetas_replaceFormula p q φ
+  | termCondition cond => cases cond <;> rfl
+  | frPremise _ _ | factInState _ _ | premiseAt _ _ | ruleAt _ _ | conclusionAt _ _
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ => rfl
+
 /-- A constraint that keeps its slots quiet keeps them quiet with `?x` replaced: an ordering and
 a statement that no step lies between two slots name no term. -/
 theorem substitute_keepsQuiet (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
@@ -1601,10 +1677,11 @@ theorem factsPlaced_substitute {x : TermMetaId} {t : Sig.GTermPattern} {Y : Ctx 
   · exact .inl (PremiseOfNode.substitute registry hdef hp)
   · refine .inr fun c' hc' hs => ?_
     rcases List.mem_append.mp hc' with hc' | hc'
-    · rw [(hY _ hc').1] at hs; cases hs
+    · have hs := Constraint.mem_timeMetas_of_freeSlots hs
+      rw [(hY _ hc').1] at hs; cases hs
     · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
       exact substitute_keepsQuiet _ x t
-        (hq c₀ hc₀ (Constraint.mem_timeMetas_substitute _ hs))
+        (hq c₀ hc₀ (Constraint.mem_freeSlots_substitute _ hs))
 
 /-- **The case of a substitution keeps every fact placed**: the context substituted, with the
 equation it records, or with the equation stated in front (`checkSubstituteReduction`). -/
@@ -1668,7 +1745,7 @@ theorem normalize_placed (hT : registry.theory.constructorStructural = true)
     · exact .inl (PremiseOfNode.normalize registry hT hnd hpq hc hF hp)
     · refine .inr fun c' hc' hs => ?_
       obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
-      rw [Constraint.timeMetas_replaceP] at hs
+      rw [Constraint.freeSlots_replaceP] at hs
       exact replaceP_keepsQuiet p q (hq c₀ hc₀ hs)
   · cases h
 
@@ -1684,23 +1761,20 @@ variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
 /-- A slot of a formula of the context that does not keep its slots quiet is one the context
 does not keep quiet. -/
 theorem loudIn_of_formula {φ : NNFFormula Sig} (hφ : Constraint.formula φ ∈ ctx)
-    (hk : (Constraint.formula φ).keepsQuiet = false) {s : TimeMetaId} (hs : s ∈ φ.timeMetas) :
-    LoudIn ctx s :=
+    (hk : (Constraint.formula φ).keepsQuiet = false) {s : TimeMetaId}
+    (hs : s ∈ φ.freeTimeMetas) : LoudIn ctx s :=
   ⟨_, hφ, hs, hk⟩
 
-/-- A case of formulas whose slots are those of a formula of the context that does not keep its
-slots quiet, or fresh ones, keeps the quiet slots quiet and places no fact. -/
+/-- A case of formulas whose slots are free slots of a formula of the context that does not keep
+its slots quiet, or fresh ones, keeps the quiet slots quiet and places no fact. -/
 theorem formulas_placed {φ : NNFFormula Sig} (hφ : Constraint.formula φ ∈ ctx)
     (hk : (Constraint.formula φ).keepsQuiet = false) {X : Ctx Sig}
-    (hX : ∀ x ∈ X, x.isFact = false ∧ ∀ s ∈ x.timeMetas, s ∈ φ.timeMetas ∨ next.slot ≤ s.val) :
+    (hX : ∀ x ∈ X, x.isFact = false ∧
+      ∀ s ∈ x.freeSlots, s ∈ φ.freeTimeMetas ∨ next.slot ≤ s.val) :
     AddsPlaced next ctx [next.case X ctx] :=
   AddsPlaced.case
     (fun x hx s hs _ => ((hX x hx).2 s hs).imp_left (loudIn_of_formula hφ hk))
     (NoFact.placedIn fun x hx => (hX x hx).1)
-
-theorem timeMetas_and (l r : NNFFormula Sig) :
-    (NNFFormula.and l r).timeMetas = l.timeMetas ++ r.timeMetas := by
-  simp [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas]
 
 theorem timeMetas_or (l r : NNFFormula Sig) :
     (NNFFormula.or l r).timeMetas = l.timeMetas ++ r.timeMetas := by
@@ -1718,17 +1792,20 @@ theorem decomposeFormula_placed {φ : NNFFormula Sig}
       refine formulas_placed hφ rfl fun x hx => ?_
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl <;> exact ⟨rfl, fun s hs => .inl (by
-        simp only [Constraint.timeMetas, timeMetas_and, List.mem_append] at hs ⊢; simp [hs])⟩
+        simp only [Constraint.freeSlots, NNFFormula.freeTimeMetas, List.mem_append] at hs ⊢
+        simp [hs])⟩
     · rename_i l r
       cases h
       refine AddsPlaced.append (formulas_placed hφ rfl fun x hx => ?_)
         (formulas_placed hφ rfl fun x hx => ?_)
       · rw [List.mem_singleton.mp hx]
         exact ⟨rfl, fun s hs => .inl (by
-          simp only [Constraint.timeMetas, timeMetas_or, List.mem_append] at hs ⊢; simp [hs])⟩
+          simp only [Constraint.freeSlots, NNFFormula.freeTimeMetas, List.mem_append] at hs ⊢
+          simp [hs])⟩
       · rw [List.mem_singleton.mp hx]
         exact ⟨rfl, fun s hs => .inl (by
-          simp only [Constraint.timeMetas, timeMetas_or, List.mem_append] at hs ⊢; simp [hs])⟩
+          simp only [Constraint.freeSlots, NNFFormula.freeTimeMetas, List.mem_append] at hs ⊢
+          simp [hs])⟩
     · cases h
   · cases h
 
@@ -1737,28 +1814,29 @@ theorem openExistsAction_placed {φ : NNFFormula Sig}
   unfold checkOpenExistsAction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
-  refine AddsPlaced.case (fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
+  refine AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => ?_) (NoFact.placedIn fun x hx => ?_)
   · rw [List.mem_singleton.mp hx, timeMetas_observed, List.mem_singleton] at hu
     subst hu
     exact .inr (Nat.le_refl _)
   · rw [List.mem_singleton.mp hx]; rfl
 
-/-- The atoms of a conjunction of signed atoms are among its slots. -/
+/-- The slots of the atoms of a conjunction of signed atoms are among its free slots. -/
 theorem timeMetas_of_conjSignedAtoms : ∀ (body : NNFFormula Sig)
     {atoms : List (Bool × FormulaAtom Sig)}, conjSignedAtoms body = some atoms →
-    ∀ sa ∈ atoms, ∀ s ∈ (NNFFormula.atom sa.1 sa.2).timeMetas, s ∈ body.timeMetas
+    ∀ sa ∈ atoms, ∀ s ∈ (NNFFormula.atom sa.1 sa.2).timeMetas, s ∈ body.freeTimeMetas
   | .atom b a, atoms, h, sa, hsa, s, hs => by
       simp only [conjSignedAtoms, Option.some.injEq] at h
       subst h
       rw [List.mem_singleton.mp hsa] at hs
-      exact hs
+      cases b <;> simpa [NNFFormula.timeMetas, NNFFormula.toTrace, NNFFormula.freeTimeMetas,
+        TraceFormula.timeMetas] using hs
   | .and l r, atoms, h, sa, hsa, s, hs => by
       simp only [conjSignedAtoms] at h
       split at h
       · rename_i ls rs hl hr
         simp only [Option.some.injEq] at h
         subst h
-        rw [timeMetas_and, List.mem_append]
+        rw [NNFFormula.freeTimeMetas, List.mem_append]
         rcases List.mem_append.mp hsa with hsa | hsa
         · exact .inl (timeMetas_of_conjSignedAtoms l hl sa hsa s hs)
         · exact .inr (timeMetas_of_conjSignedAtoms r hr sa hsa s hs)
@@ -1771,9 +1849,10 @@ theorem timeMetas_of_conjSignedAtoms : ∀ (body : NNFFormula Sig)
 /-- A slot of an atom with a slot renamed is the new slot or one of the atom's. -/
 theorem mem_timeMetas_renameSlot' {b : Bool} {a : FormulaAtom Sig} {i p s : TimeMetaId}
     (h : s ∈ (NNFFormula.atom b (a.renameSlot i p)).timeMetas) :
-    s = p ∨ s ∈ (NNFFormula.atom b a).timeMetas := by
-  have hf : ∀ u : TimeMetaId, (if u = i then p else u) = p ∨ (if u = i then p else u) = u :=
-    fun u => by split <;> simp
+    s = p ∨ s ∈ (NNFFormula.atom b a).timeMetas ∧ s ≠ i := by
+  have hf : ∀ u : TimeMetaId, (if u = i then p else u) = p ∨
+      ((if u = i then p else u) = u ∧ u ≠ i) :=
+    fun u => by split <;> simp_all
   have tm : ∀ (c : FormulaAtom Sig), (NNFFormula.atom b c).timeMetas = c.toTrace.timeMetas := by
     intro c; cases b <;> simp [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas]
   rw [tm] at h ⊢
@@ -1782,13 +1861,13 @@ theorem mem_timeMetas_renameSlot' {b : Bool} {a : FormulaAtom Sig} {i p s : Time
       simp only [FormulaAtom.renameSlot, FormulaAtom.toTrace, TraceFormula.timeMetas,
         List.mem_singleton] at h ⊢
       subst h
-      rcases hf u with h | h <;> rw [h] <;> simp
+      rcases hf u with h | ⟨h, hu⟩ <;> rw [h] <;> simp_all
   | tLt u v | tEq u v =>
       simp only [FormulaAtom.renameSlot, FormulaAtom.toTrace, TraceFormula.timeMetas,
         List.mem_cons, List.not_mem_nil, or_false] at h ⊢
       rcases h with rfl | rfl
-      · rcases hf u with h | h <;> rw [h] <;> simp
-      · rcases hf v with h | h <;> rw [h] <;> simp
+      · rcases hf u with h | ⟨h, hu⟩ <;> rw [h] <;> simp_all
+      · rcases hf v with h | ⟨h, hv⟩ <;> rw [h] <;> simp_all
   | mEq _ _ => simp [FormulaAtom.renameSlot, FormulaAtom.toTrace, TraceFormula.timeMetas] at h
 
 theorem openExistsFormula_placed {φ : NNFFormula Sig}
@@ -1800,9 +1879,10 @@ theorem openExistsFormula_placed {φ : NNFFormula Sig}
     cases φ with
     | exT bound body =>
         dsimp only at h
-        have hbody : ∀ s ∈ body.timeMetas, s ∈ (NNFFormula.exT bound body).timeMetas := by
-          intro s hs
-          simpa [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] using hs
+        have hbody : ∀ s ∈ body.freeTimeMetas, s ≠ bound →
+            s ∈ (NNFFormula.exT bound body).freeTimeMetas := by
+          intro s hs hsb
+          simp [NNFFormula.freeTimeMetas, hs, hsb]
         cases hat : conjSignedAtoms body with
         | some atoms =>
             simp only [hat, Option.some.injEq] at h
@@ -1810,9 +1890,10 @@ theorem openExistsFormula_placed {φ : NNFFormula Sig}
             refine formulas_placed hφ rfl fun x hx => ?_
             obtain ⟨sa, hsa, rfl⟩ := List.mem_map.mp hx
             refine ⟨rfl, fun s hs => ?_⟩
-            rcases mem_timeMetas_renameSlot' (b := sa.1) hs with rfl | hs
+            rw [Constraint.freeSlots_atom] at hs
+            rcases mem_timeMetas_renameSlot' (b := sa.1) hs with rfl | ⟨hs, hsb⟩
             · exact .inr (Nat.le_refl _)
-            · exact .inl (hbody s (timeMetas_of_conjSignedAtoms body hat sa hsa s hs))
+            · exact .inl (hbody s (timeMetas_of_conjSignedAtoms body hat sa hsa s hs) hsb)
         | none =>
             simp only [hat] at h
             unfold openExistsGeneral at h
@@ -1822,11 +1903,10 @@ theorem openExistsFormula_placed {φ : NNFFormula Sig}
               refine formulas_placed hφ rfl fun x hx => ?_
               rw [List.mem_singleton.mp hx]
               refine ⟨rfl, fun s hs => ?_⟩
-              obtain ⟨z, hz, hsz | hsz⟩ := formula_mem_timeMetas_subst body _ _ hs
-              · split at hsz
-                · rw [hsz]; exact .inr (Nat.le_refl _)
-                · rw [hsz]; exact .inl (hbody z hz)
-              · rw [hsz]; exact .inl (hbody z hz)
+              obtain ⟨z, hz, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst body _ _ hs
+              split
+              · exact .inr (Nat.le_refl _)
+              · rename_i hzb; exact .inl (hbody z hz hzb)
             · cases h
     | _ => simp at h
   · cases h
@@ -1845,60 +1925,93 @@ theorem openExistsMsg_placed {φ : NNFFormula Sig}
           refine formulas_placed hφ rfl fun c hc => ?_
           rcases List.mem_cons.mp hc with rfl | hc
           · refine ⟨rfl, fun u hu => ?_⟩
-            obtain ⟨z, hz, hsz | hsz⟩ := formula_mem_timeMetas_subst body _ _ hu <;>
-              (subst hsz;
-               exact .inl (by simpa [NNFFormula.timeMetas, NNFFormula.toTrace,
-                 TraceFormula.timeMetas] using hz))
+            obtain ⟨z, hz, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst body _ _ hu
+            exact .inl (by simpa [NNFFormula.freeTimeMetas] using hz)
           · unfold sortConditions at hc
             split at hc
             · cases hc
             · rw [List.mem_singleton.mp hc]
-              exact ⟨rfl, fun u hu => by simp [Constraint.timeMetas] at hu⟩
+              exact ⟨rfl, fun u hu => by simp [Constraint.freeSlots, Constraint.timeMetas] at hu⟩
             · rw [List.mem_singleton.mp hc]
-              exact ⟨rfl, fun u hu => by simp [Constraint.timeMetas] at hu⟩
+              exact ⟨rfl, fun u hu => by simp [Constraint.freeSlots, Constraint.timeMetas] at hu⟩
         · cases h
     | _ => simp at h
   · cases h
 
+namespace QuietWalk
+
+/-- A binder of the bindings is bound to one of their slots. -/
+theorem lookupSlot_of_key {ρ : List (TimeMetaId × TimeMetaId)} {i : TimeMetaId}
+    (h : ∃ c ∈ ρ, c.1 = i) : ∃ c ∈ ρ, lookupSlot ρ i = c.2 := by
+  unfold lookupSlot
+  cases hf : ρ.find? (fun p => p.1 == i) with
+  | some p => exact ⟨p, List.mem_of_find?_eq_some hf, rfl⟩
+  | none =>
+      obtain ⟨c, hc, hci⟩ := h
+      exact absurd (List.find?_eq_none.mp hf c hc) (by simp [hci])
+
+/-- A guarded universal's slot binders are the time binders of its prefix. -/
+theorem guardedOf_is {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ = some g) :
+    g.is = φ.peelAll.2.1 := by
+  unfold guardedOf at h
+  generalize hp : φ.peelAll = pa at h
+  obtain ⟨xs, is, body⟩ := pa
+  dsimp only at h
+  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
+  obtain ⟨-, -, -, h⟩ := h
+  have hg := (Option.some.inj h).symm
+  subst hg
+  rfl
+
+theorem mem_freeTimeMetas_of_mem_disjuncts : ∀ {φ d : NNFFormula Sig}, d ∈ φ.disjuncts →
+    ∀ {y : TimeMetaId}, y ∈ d.freeTimeMetas → y ∈ φ.freeTimeMetas
+  | .or l r, d, hd, y, hy => by
+      simp only [NNFFormula.disjuncts, List.mem_append] at hd
+      simp only [NNFFormula.freeTimeMetas, List.mem_append]
+      exact hd.imp (fun hd => mem_freeTimeMetas_of_mem_disjuncts hd hy)
+        (fun hd => mem_freeTimeMetas_of_mem_disjuncts hd hy)
+  | .tt, d, hd, _, hy | .ff, d, hd, _, hy | .atom _ _, d, hd, _, hy | .and _ _, d, hd, _, hy
+  | .allM _ _ _, d, hd, _, hy | .exM _ _ _, d, hd, _, hy | .allT _ _, d, hd, _, hy
+  | .exT _ _, d, hd, _, hy => by
+      simp only [NNFFormula.disjuncts, List.mem_singleton] at hd
+      subst hd; exact hy
+
+/-- The prefix the check peels keeps the binders it is given. -/
+theorem mem_peelAllAux_is : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId) (is : List TimeMetaId)
+    {y : TimeMetaId}, y ∈ is → y ∈ (φ.peelAllAux xs is).2.1
+  | .allM .msg x b, xs, is, y, h => by
+      simp only [NNFFormula.peelAllAux]; exact mem_peelAllAux_is b _ _ h
+  | .allT i b, xs, is, y, h => by
+      simp only [NNFFormula.peelAllAux]; exact mem_peelAllAux_is b _ _ (List.mem_cons_of_mem _ h)
+  | .allM .fresh _ _, _, _, _, h | .allM .pub _ _, _, _, _, h | .tt, _, _, _, h
+  | .ff, _, _, _, h | .atom _ _, _, _, _, h | .and _ _, _, _, _, h | .or _ _, _, _, _, h
+  | .exM _ _ _, _, _, _, h | .exT _ _, _, _, _, h => by simpa [NNFFormula.peelAllAux] using h
+
+/-- **A free slot of the body the check peels is a free slot of the formula, or one of the time
+binders it peels.** -/
+theorem mem_freeTimeMetas_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId)
+    (is : List TimeMetaId) {y : TimeMetaId}, y ∈ (φ.peelAllAux xs is).2.2.freeTimeMetas →
+    y ∈ φ.freeTimeMetas ∨ y ∈ (φ.peelAllAux xs is).2.1
+  | .allM .msg x b, xs, is, y, h => by
+      simp only [NNFFormula.peelAllAux] at h ⊢
+      simpa [NNFFormula.freeTimeMetas] using mem_freeTimeMetas_peelAllAux b _ _ h
+  | .allT i b, xs, is, y, h => by
+      simp only [NNFFormula.peelAllAux] at h ⊢
+      rcases mem_freeTimeMetas_peelAllAux b _ _ h with h | h
+      · by_cases hyi : y = i
+        · subst hyi
+          exact .inr (mem_peelAllAux_is b _ _ List.mem_cons_self)
+        · exact .inl (by simp [NNFFormula.freeTimeMetas, h, hyi])
+      · exact .inr h
+  | .allM .fresh _ _, _, _, _, h | .allM .pub _ _, _, _, _, h | .tt, _, _, _, h
+  | .ff, _, _, _, h | .atom _ _, _, _, _, h | .and _ _, _, _, _, h | .or _ _, _, _, _, h
+  | .exM _ _ _, _, _, _, h | .exT _ _, _, _, _, h => by
+      simp only [NNFFormula.peelAllAux] at h ⊢
+      exact .inl h
+
+end QuietWalk
+
 /-! ### The instances -/
-
-theorem mem_timeMetas_orList : ∀ {L : List (NNFFormula Sig)} {y : TimeMetaId},
-    y ∈ (orList L).timeMetas → ∃ d ∈ L, y ∈ d.timeMetas
-  | [], _, h => by simp [orList, NNFFormula.timeMetas, NNFFormula.toTrace,
-      TraceFormula.timeMetas] at h
-  | [d], _, h => ⟨d, List.mem_singleton_self _, h⟩
-  | d :: e :: ds, y, h => by
-      simp only [orList, timeMetas_or, List.mem_append] at h
-      rcases h with h | h
-      · exact ⟨d, List.mem_cons_self, h⟩
-      · obtain ⟨d', hd', h⟩ := mem_timeMetas_orList h
-        exact ⟨d', List.mem_cons_of_mem _ hd', h⟩
-
-theorem mem_timeMetas_canonTEqAll : ∀ {φ : NNFFormula Sig} {y : TimeMetaId},
-    y ∈ (canonTEqAll φ).timeMetas → y ∈ φ.timeMetas
-  | .atom b a, y, h => by
-      simp only [canonTEqAll, canonTEq] at h
-      cases a with
-      | tEq i j =>
-          dsimp only at h
-          split at h
-          · cases b <;>
-              simp only [NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
-                TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil, or_false] at h ⊢ <;>
-              rcases h with rfl | rfl <;> simp
-          · exact h
-      | _ => exact h
-  | .and l r, y, h => by
-      simp only [canonTEqAll, timeMetas_and, List.mem_append] at h ⊢
-      exact h.imp mem_timeMetas_canonTEqAll mem_timeMetas_canonTEqAll
-  | .or l r, y, h => by
-      simp only [canonTEqAll, timeMetas_or, List.mem_append] at h ⊢
-      exact h.imp mem_timeMetas_canonTEqAll mem_timeMetas_canonTEqAll
-  | .allM s x b, y, h | .exM s x b, y, h | .allT x b, y, h | .exT x b, y, h => by
-      simp only [canonTEqAll, NNFFormula.timeMetas, NNFFormula.toTrace,
-        TraceFormula.timeMetas] at h ⊢
-      exact mem_timeMetas_canonTEqAll (φ := b) h
-  | .tt, _, h | .ff, _, h => h
 
 theorem mem_timeMetas_of_mem_disjuncts : ∀ {φ d : NNFFormula Sig}, d ∈ φ.disjuncts →
     ∀ {y : TimeMetaId}, y ∈ d.timeMetas → y ∈ φ.timeMetas
@@ -1929,38 +2042,45 @@ theorem mem_timeMetas_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List TermMeta
   | .exM _ _ _, _, _, _, h | .exT _ _, _, _, _, h => by
       simpa [NNFFormula.peelAllAux] using h
 
-/-- **A slot of an instance is a slot of the formula, or the slot it binds a binder to.** -/
-theorem mem_timeMetas_instantiateE {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+theorem mem_freeTimeMetas_orList : ∀ {L : List (NNFFormula Sig)} {y : TimeMetaId},
+    y ∈ (orList L).freeTimeMetas → ∃ d ∈ L, y ∈ d.freeTimeMetas
+  | [], _, h => by simp [orList, NNFFormula.freeTimeMetas] at h
+  | [d], _, h => ⟨d, List.mem_singleton_self _, h⟩
+  | d :: e :: ds, y, h => by
+      simp only [orList, NNFFormula.freeTimeMetas, List.mem_append] at h
+      rcases h with h | h
+      · exact ⟨d, List.mem_cons_self, h⟩
+      · obtain ⟨d', hd', h⟩ := mem_freeTimeMetas_orList h
+        exact ⟨d', List.mem_cons_of_mem _ hd', h⟩
+
+/-- **A free slot of an instance is a free slot of the formula, or the slot it binds a time binder
+of the formula to.** -/
+theorem mem_freeTimeMetas_instantiateE {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
     {c : Ctx Sig} {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n c φ σb ρb = some ψ) {y : TimeMetaId}
-    (hy : y ∈ ψ.timeMetas) : y ∈ φ.timeMetas ∨ ∃ e ∈ ρb, y = e.2 := by
+    (hy : y ∈ ψ.freeTimeMetas) :
+    y ∈ φ.freeTimeMetas ∨ ∃ i ∈ φ.peelAll.2.1, y = lookupSlot ρb i := by
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · cases h
-    obtain ⟨d, hd, hyd⟩ := mem_timeMetas_orList hy
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
-    have hyd := mem_timeMetas_canonTEqAll hyd
-    have hd₀ := (List.mem_filter.mp hd₀).1
-    obtain ⟨z, hz, hyz | hyz⟩ := formula_mem_timeMetas_subst d₀ _ _ hyd
-    · have hzφ := mem_timeMetas_peelAllAux φ [] [] (mem_timeMetas_of_mem_disjuncts hd₀ hz)
-      simp only [instSlots, lookupSlot] at hyz
-      split at hyz
-      · split at hyz
-        · rename_i p hp
-          exact .inr ⟨p, List.mem_of_find?_eq_some hp, hyz⟩
-        · subst hyz; exact .inl hzφ
-      · subst hyz; exact .inl hzφ
-    · subst hyz
-      exact .inl (mem_timeMetas_peelAllAux φ [] [] (mem_timeMetas_of_mem_disjuncts hd₀ hz))
-  · cases h
+  cases h
+  obtain ⟨d', hd', hy⟩ := mem_freeTimeMetas_orList hy
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd'
+  obtain ⟨a, ha, hay⟩ := NNFFormula.mem_freeTimeMetas_substApart _ _ d
+    (mem_freeTimeMetas_canonTEqAll hy)
+  have hab := QuietWalk.mem_freeTimeMetas_of_mem_disjuncts (List.mem_filter.mp hd).1 ha
+  rcases QuietWalk.mem_freeTimeMetas_peelAllAux φ [] [] hab with ha' | ha'
+  · by_cases his : a ∈ φ.peelAll.2.1
+    · exact .inr ⟨a, his, by rw [← hay]; simp [instSlots, his]⟩
+    · rw [← hay]
+      simp only [instSlots, his, ite_false]
+      exact .inl ha'
+  · exact .inr ⟨a, ha', by rw [← hay]; simp [instSlots, NNFFormula.peelAll, ha']⟩
 
 /-- **The binders an instance the search takes binds, and where**: every slot it binds a
 binder to is a slot of an observation of the context, or a free slot of the formula; and the
 formula has no time binder, or is a guarded universal (`guardedOf`) whose every action guard is at
 a bound binder and every equation guard of two slots has its binders bound.  Every binder of a
 guarded universal is in a guard (`SolvedForm.binders_of_guardedOf`), so the instance binds every
-time binder (`CoverWalk.instanceObs_of_binds`, in `CoveredSlots.lean`). -/
+time binder (`instanceObs_of_binds`). -/
 def InstanceBinds (ctx : Ctx Sig) (φ : NNFFormula Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
     Prop :=
   (∀ e ∈ ρ, (∃ A, Constraint.observed A e.2 ∈ readCtx ctx) ∨ e.2 ∈ φ.freeTimeMetas) ∧
@@ -1982,6 +2102,35 @@ def InstanceOK (ctx : Ctx Sig) : Reduction Sig → Prop
   | .instantiate φ _ ρ => InstanceAt ctx φ ρ
   | _ => True
 
+/-- **The search's instance binds every time binder of the universal**, to a slot of an
+observation of the context or a free slot of the universal: every binder of a guarded universal
+is in a guard (`SolvedForm.binders_of_guardedOf`), and the instance binds every guard's
+(`InstanceBinds`). -/
+theorem instanceObs_of_binds {ctx : Ctx Sig} {φ : NNFFormula Sig}
+    {ρ : List (TimeMetaId × TimeMetaId)} (h : InstanceBinds ctx φ ρ) :
+    ∀ i ∈ φ.peelAll.2.1, (∃ A, Constraint.observed A (lookupSlot ρ i) ∈ readCtx ctx) ∨
+      lookupSlot ρ i ∈ φ.freeTimeMetas := by
+  intro i hi
+  rcases h.2 with hnil | ⟨g, hg, hq, he⟩
+  · rw [hnil] at hi; cases hi
+  have hkey : ∃ c ∈ ρ, c.1 = i := by
+    rw [← QuietWalk.guardedOf_is hg] at hi
+    rcases (SolvedForm.binders_of_guardedOf hg).2.1 i hi with hgi | hei
+    · obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hgi
+      exact hq q hq'
+    · obtain ⟨a, ha, hia⟩ := List.mem_flatMap.mp hei
+      cases a with
+      | tEq u v =>
+          simp only [SolvedForm.eqSlots, List.mem_cons, List.not_mem_nil, or_false] at hia
+          obtain ⟨hu, hv⟩ := he _ ha u v rfl
+          rcases hia with rfl | rfl
+          · exact hu.resolve_left (not_not.mpr hi)
+          · exact hv.resolve_left (not_not.mpr hi)
+      | _ => simp [SolvedForm.eqSlots] at hia
+  obtain ⟨c, hc, hci⟩ := QuietWalk.lookupSlot_of_key hkey
+  rw [hci]
+  exact h.1 c hc
+
 theorem instantiate_placed {φ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)} (hi : InstanceAt ctx φ ρ)
     (h : checkInstantiateReduction registry next ctx φ σ ρ = some cases) :
@@ -1995,16 +2144,17 @@ theorem instantiate_placed {φ : NNFFormula Sig} {σ : Bindings Sig}
     · cases h; exact AddsPlaced.nil
     · rename_i ψ _ hψ
       cases h
-      have hloud : ∀ y ∈ φ.timeMetas, LoudIn ctx y := fun y hy => by
+      have hloud : ∀ y ∈ φ.freeTimeMetas, LoudIn ctx y := fun y hy => by
         rcases hi.1 with hk | hnil
         · exact loudIn_of_formula hφ hk hy
-        · rw [hnil] at hy; cases hy
+        · have hy := NNFFormula.mem_timeMetas_of_free φ hy
+          rw [hnil] at hy; cases hy
       refine AddsPlaced.case (fun x hx y hy _ => ?_) (NoFact.placedIn fun x hx => ?_)
       · rw [List.mem_singleton.mp hx] at hy
-        rcases mem_timeMetas_instantiateE registry hψ hy with hy | ⟨e, he, rfl⟩
+        rcases mem_freeTimeMetas_instantiateE registry hψ hy with hy | ⟨i, hi', rfl⟩
         · exact .inl (hloud y hy)
-        · rcases hi.2.1 e he with h | h
-          · exact .inl h
+        · rcases instanceObs_of_binds hi.2.2 i hi' with ⟨A, hA⟩ | h
+          · exact .inl (loudIn_observed hA)
           · exact .inl (hloud _ h)
       · rw [List.mem_singleton.mp hx]; rfl
     · cases h
@@ -2084,12 +2234,12 @@ theorem checkReductionFromR_placed (registry : GRuleRegistry Sig) [RegistryEvide
   | kdBeforeKu t i j => exact kdBeforeKu_placed registry h
   | constructionNormal s =>
       obtain ⟨-, p, rfl | rfl⟩ := checkConstructionNormalReduction_eq_some h
-      · exact AddsPlaced.case (fun x hx u hu _ => by
+      · exact AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => by
             rw [List.mem_singleton] at hx
             subst hx
             simp [Constraint.timeMetas] at hu)
           (fun F s hm => by simp at hm)
-      · exact AddsPlaced.case (fun x hx u hu _ => by
+      · exact AddsPlaced.case (KeepsQuiet.of_loud fun x hx u hu _ => by
             rw [List.mem_singleton] at hx
             subst hx
             simp [Constraint.timeMetas] at hu)
@@ -2623,16 +2773,6 @@ theorem findGuardMatch_spec {α : Type}
           obtain ⟨σ', -, h⟩ := List.exists_of_findSome?_eq_some h
           exact finish _ h
 
-/-- A binder of the bindings is bound to one of their slots. -/
-theorem lookupSlot_of_key {ρ : List (TimeMetaId × TimeMetaId)} {i : TimeMetaId}
-    (h : ∃ c ∈ ρ, c.1 = i) : ∃ c ∈ ρ, lookupSlot ρ i = c.2 := by
-  unfold lookupSlot
-  cases hf : ρ.find? (fun p => p.1 == i) with
-  | some p => exact ⟨p, List.mem_of_find?_eq_some hf, rfl⟩
-  | none =>
-      obtain ⟨c, hc, hci⟩ := h
-      exact absurd (List.find?_eq_none.mp hf c hc) (by simp [hci])
-
 /-- The matcher's test that a side of an equation guard is fixed: no slot binder, or bound. -/
 theorem fixed_iff {is : List TimeMetaId} {ρ : List (TimeMetaId × TimeMetaId)} {k : TimeMetaId} :
     (!is.contains k || ρ.any (·.1 == k)) = true ↔ k ∉ is ∨ ∃ c ∈ ρ, c.1 = k := by
@@ -2907,65 +3047,6 @@ theorem guardedOf_guards_is {φ : NNFFormula Sig} {g : Guarded Sig} (h : guarded
       simpa using ‹is.contains _ = true›
     · cases hdp
   · cases hdp
-
-/-- A guarded universal's slot binders are the time binders of its prefix. -/
-theorem guardedOf_is {φ : NNFFormula Sig} {g : Guarded Sig} (h : guardedOf φ = some g) :
-    g.is = φ.peelAll.2.1 := by
-  unfold guardedOf at h
-  generalize hp : φ.peelAll = pa at h
-  obtain ⟨xs, is, body⟩ := pa
-  dsimp only at h
-  simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at h
-  obtain ⟨-, -, -, h⟩ := h
-  have hg := (Option.some.inj h).symm
-  subst hg
-  rfl
-
-theorem mem_freeTimeMetas_of_mem_disjuncts : ∀ {φ d : NNFFormula Sig}, d ∈ φ.disjuncts →
-    ∀ {y : TimeMetaId}, y ∈ d.freeTimeMetas → y ∈ φ.freeTimeMetas
-  | .or l r, d, hd, y, hy => by
-      simp only [NNFFormula.disjuncts, List.mem_append] at hd
-      simp only [NNFFormula.freeTimeMetas, List.mem_append]
-      exact hd.imp (fun hd => mem_freeTimeMetas_of_mem_disjuncts hd hy)
-        (fun hd => mem_freeTimeMetas_of_mem_disjuncts hd hy)
-  | .tt, d, hd, _, hy | .ff, d, hd, _, hy | .atom _ _, d, hd, _, hy | .and _ _, d, hd, _, hy
-  | .allM _ _ _, d, hd, _, hy | .exM _ _ _, d, hd, _, hy | .allT _ _, d, hd, _, hy
-  | .exT _ _, d, hd, _, hy => by
-      simp only [NNFFormula.disjuncts, List.mem_singleton] at hd
-      subst hd; exact hy
-
-/-- The prefix the check peels keeps the binders it is given. -/
-theorem mem_peelAllAux_is : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId) (is : List TimeMetaId)
-    {y : TimeMetaId}, y ∈ is → y ∈ (φ.peelAllAux xs is).2.1
-  | .allM .msg x b, xs, is, y, h => by
-      simp only [NNFFormula.peelAllAux]; exact mem_peelAllAux_is b _ _ h
-  | .allT i b, xs, is, y, h => by
-      simp only [NNFFormula.peelAllAux]; exact mem_peelAllAux_is b _ _ (List.mem_cons_of_mem _ h)
-  | .allM .fresh _ _, _, _, _, h | .allM .pub _ _, _, _, _, h | .tt, _, _, _, h
-  | .ff, _, _, _, h | .atom _ _, _, _, _, h | .and _ _, _, _, _, h | .or _ _, _, _, _, h
-  | .exM _ _ _, _, _, _, h | .exT _ _, _, _, _, h => by simpa [NNFFormula.peelAllAux] using h
-
-/-- **A free slot of the body the check peels is a free slot of the formula, or one of the time
-binders it peels.** -/
-theorem mem_freeTimeMetas_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId)
-    (is : List TimeMetaId) {y : TimeMetaId}, y ∈ (φ.peelAllAux xs is).2.2.freeTimeMetas →
-    y ∈ φ.freeTimeMetas ∨ y ∈ (φ.peelAllAux xs is).2.1
-  | .allM .msg x b, xs, is, y, h => by
-      simp only [NNFFormula.peelAllAux] at h ⊢
-      simpa [NNFFormula.freeTimeMetas] using mem_freeTimeMetas_peelAllAux b _ _ h
-  | .allT i b, xs, is, y, h => by
-      simp only [NNFFormula.peelAllAux] at h ⊢
-      rcases mem_freeTimeMetas_peelAllAux b _ _ h with h | h
-      · by_cases hyi : y = i
-        · subst hyi
-          exact .inr (mem_peelAllAux_is b _ _ List.mem_cons_self)
-        · exact .inl (by simp [NNFFormula.freeTimeMetas, h, hyi])
-      · exact .inr h
-  | .allM .fresh _ _, _, _, _, h | .allM .pub _ _, _, _, _, h | .tt, _, _, _, h
-  | .ff, _, _, _, h | .atom _ _, _, _, _, h | .and _ _, _, _, _, h | .or _ _, _, _, _, h
-  | .exM _ _ _, _, _, _, h | .exT _ _, _, _, _, h => by
-      simp only [NNFFormula.peelAllAux] at h ⊢
-      exact .inl h
 
 /-- **The slots of a guarded universal's equation guards are its slot binders, or free slots of
 the formula.** -/

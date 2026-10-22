@@ -1,0 +1,21 @@
+/* A true lemma whose negation has a universal with an existential over a message inside it. A
+   seed renamed by hand in CaptureAvoiding.lean gives its free metavariable the number of the
+   inner binder. */
+theory CaptureInner
+begin
+
+rule Start:
+  [ Fr(~n) ]
+  --[ A(~n) ]->
+  [ S(~n) ]
+
+rule Pairing:
+  [ S(n), Fr(~m) ]
+  --[ P(n, ~m) ]->
+  [ ]
+
+/* negation: forall x #j. not A(x)@j | (Ex m #k. P(x, m)@k & not (#j < #k)); true */
+lemma inner_msg:
+  "All n #i. A(n) @ #i ==> Ex x #j. A(x) @ #j & (All m #k. P(x, m) @ #k ==> #j < #k)"
+
+end

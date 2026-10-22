@@ -279,7 +279,7 @@ example : checkReduction registry [] ctxTE (.instantiate (seed fTE)
     some [.formula (.atom true (.action (.ProtoAction .Honest [mv 1]) ⟨1⟩)) :: ctxTE] := by
   decide
 
-/-! ## Rejected steps -/
+/-! ## A capture avoided, and rejected steps -/
 
 /-- `∀?50 #50. ¬Reveal(?50)@#50 ∨ ∃?51 #51. Secret(?50, ?51, ?51)@#51`. -/
 private def capF : NNFFormula S :=
@@ -287,10 +287,15 @@ private def capF : NNFFormula S :=
     (.exM .msg ⟨51⟩ (.exT ⟨51⟩
       (.atom true (.action (.ProtoAction .Secret [mv 50, mv 51, mv 51]) ⟨51⟩))))))
 
-/-- A binding the inner `∃?51` would capture is rejected; a capture-free one is accepted. -/
+/-- A binding the inner `∃?51` would capture is accepted, with the binders of the disjunct renamed
+apart first, above every variable of the disjunct and of the binding (`?51` and `#51` to `?103`
+and `#103`); a capture-free one is accepted as it is. -/
 example : checkReduction registry []
     [.formula capF, .observed (.ProtoAction .Reveal [mv 51]) ⟨1⟩] (.instantiate capF
-    [(⟨50⟩, mv 51)] [(⟨50⟩, ⟨1⟩)]) = none := by decide
+    [(⟨50⟩, mv 51)] [(⟨50⟩, ⟨1⟩)]) =
+    some [.formula (.exM .msg ⟨103⟩ (.exT ⟨103⟩
+        (.atom true (.action (.ProtoAction .Secret [mv 51, mv 103, mv 103]) ⟨103⟩)))) ::
+      [.formula capF, .observed (.ProtoAction .Reveal [mv 51]) ⟨1⟩]] := by decide
 example : (checkReduction registry []
     [.formula capF, .observed (.ProtoAction .Reveal [mv 9]) ⟨1⟩] (.instantiate capF
     [(⟨50⟩, mv 9)] [(⟨50⟩, ⟨1⟩)])).isSome = true := by decide

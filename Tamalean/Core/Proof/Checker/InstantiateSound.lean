@@ -43,6 +43,358 @@ theorem NNFFormula.evalT_shift_closed (T : GTheory Sig) (dt : GDetailedTrace Sig
   simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hc
   exact NNFFormula.evalT_congr_free T dt φ (by simp [hc.1]) (by simp [hc.2])
 
+/-! ## Renaming binders apart -/
+
+theorem GTermPattern.mem_metas_rename {f : TermMetaId → TermMetaId} {y : TermMetaId}
+    (p : Sig.GTermPattern) (h : y ∈ (p.subst fun m => .metaVar (f m)).metas) :
+    ∃ x ∈ p.metas, y = f x := by
+  obtain ⟨m, hm, hy⟩ := Refutation.Checker.GTermPattern.mem_metas_subst_of _ p h
+  exact ⟨m, hm, by simpa using hy⟩
+
+theorem GActionPattern.mem_metas_rename {f : TermMetaId → TermMetaId} {y : TermMetaId}
+    (A : GActionPattern Sig) (h : y ∈ (A.subst fun m => .metaVar (f m)).metas) :
+    ∃ x ∈ A.metas, y = f x := by
+  obtain ⟨m, hm, hy⟩ := Refutation.Checker.GActionPattern.mem_metas_subst_of _ A h
+  exact ⟨m, hm, by simpa using hy⟩
+
+/-- A variable of a renamed formula is the renaming of one of its own. -/
+theorem NNFFormula.mem_termMetas_mapVars {f : TermMetaId → TermMetaId}
+    {g : TimeMetaId → TimeMetaId} {y : TermMetaId} :
+    ∀ φ : NNFFormula Sig, y ∈ (φ.mapVars f g).termMetas → ∃ x ∈ φ.termMetas, y = f x := by
+  intro φ
+  induction φ with
+  | tt | ff => simp [NNFFormula.mapVars, NNFFormula.termMetas, NNFFormula.toTrace,
+      TraceFormula.termMetas]
+  | atom b a =>
+      intro h
+      cases b <;> cases a <;>
+        simp only [NNFFormula.mapVars, FormulaAtom.mapVars, NNFFormula.termMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append,
+          List.not_mem_nil] at h ⊢ <;>
+        first
+          | exact GActionPattern.mem_metas_rename _ h
+          | (rcases h with h | h
+             · obtain ⟨x, hx, rfl⟩ := GTermPattern.mem_metas_rename _ h; exact ⟨x, .inl hx, rfl⟩
+             · obtain ⟨x, hx, rfl⟩ := GTermPattern.mem_metas_rename _ h; exact ⟨x, .inr hx, rfl⟩)
+  | and l r ihl ihr | or l r ihl ihr =>
+      simp only [NNFFormula.mapVars, NNFFormula.termMetas, NNFFormula.toTrace,
+        TraceFormula.termMetas, List.mem_append] at ihl ihr ⊢
+      rintro (h | h)
+      · obtain ⟨x, hx, rfl⟩ := ihl h; exact ⟨x, .inl hx, rfl⟩
+      · obtain ⟨x, hx, rfl⟩ := ihr h; exact ⟨x, .inr hx, rfl⟩
+  | allM s x b ih | exM s x b ih | allT x b ih | exT x b ih =>
+      simpa only [NNFFormula.mapVars, NNFFormula.termMetas, NNFFormula.toTrace,
+        TraceFormula.termMetas] using ih
+
+/-- A slot of a renamed formula is the renaming of one of its own. -/
+theorem NNFFormula.mem_timeMetas_mapVars {f : TermMetaId → TermMetaId}
+    {g : TimeMetaId → TimeMetaId} {j : TimeMetaId} :
+    ∀ φ : NNFFormula Sig, j ∈ (φ.mapVars f g).timeMetas → ∃ i ∈ φ.timeMetas, j = g i := by
+  intro φ
+  induction φ with
+  | tt | ff => simp [NNFFormula.mapVars, NNFFormula.timeMetas, NNFFormula.toTrace,
+      TraceFormula.timeMetas]
+  | atom b a =>
+      cases b <;> cases a <;>
+        simp [NNFFormula.mapVars, FormulaAtom.mapVars, NNFFormula.timeMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]
+  | and l r ihl ihr | or l r ihl ihr =>
+      simp only [NNFFormula.mapVars, NNFFormula.timeMetas, NNFFormula.toTrace,
+        TraceFormula.timeMetas, List.mem_append] at ihl ihr ⊢
+      rintro (h | h)
+      · obtain ⟨x, hx, rfl⟩ := ihl h; exact ⟨x, .inl hx, rfl⟩
+      · obtain ⟨x, hx, rfl⟩ := ihr h; exact ⟨x, .inr hx, rfl⟩
+  | allM s x b ih | exM s x b ih | allT x b ih | exT x b ih =>
+      simpa only [NNFFormula.mapVars, NNFFormula.timeMetas, NNFFormula.toTrace,
+        TraceFormula.timeMetas] using ih
+
+theorem GTermPattern.metas_rename (f : TermMetaId → TermMetaId) (p : Sig.GTermPattern) :
+    (p.subst fun m => .metaVar (f m)).metas = p.metas.map f := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => simp
+  | fresh _ | const _ => simp
+  | func g args ih =>
+      simp only [GTermPattern.subst_func, GTermPattern.metas_func, List.flatMap_map,
+        List.map_flatMap]
+      exact List.flatMap_congr ih
+
+theorem GActionPattern.metas_rename (f : TermMetaId → TermMetaId) (A : GActionPattern Sig) :
+    (A.subst fun m => .metaVar (f m)).metas = A.metas.map f := by
+  cases A with
+  | Fresh p | K p | KU p => exact GTermPattern.metas_rename f p
+  | ProtoAction a args =>
+      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.flatMap_map,
+        List.map_flatMap]
+      exact List.flatMap_congr fun p _ => GTermPattern.metas_rename f p
+
+theorem filter_ne_map {α : Type} [DecidableEq α] {f : α → α} (hf : Function.Injective f)
+    (l : List α) (x : α) : (l.map f).filter (· ≠ f x) = (l.filter (· ≠ x)).map f := by
+  rw [List.filter_map]
+  congr 1
+  exact List.filter_congr fun y _ => by simp [Function.comp, hf.ne_iff]
+
+/-- **The free variables of a formula renamed by an injective map are the renamed free
+variables.** -/
+theorem NNFFormula.freeTermMetas_mapVars {f : TermMetaId → TermMetaId}
+    (hf : Function.Injective f) (g : TimeMetaId → TimeMetaId) :
+    ∀ φ : NNFFormula Sig, (φ.mapVars f g).freeTermMetas = φ.freeTermMetas.map f
+  | .tt | .ff => rfl
+  | .atom b a => by
+      cases a <;> simp [NNFFormula.mapVars, FormulaAtom.mapVars, NNFFormula.freeTermMetas,
+        FormulaAtom.toTrace, TraceFormula.termMetas, GActionPattern.metas_rename,
+        GTermPattern.metas_rename]
+  | .and l r | .or l r => by
+      simp [NNFFormula.mapVars, NNFFormula.freeTermMetas, freeTermMetas_mapVars hf g l,
+        freeTermMetas_mapVars hf g r]
+  | .allM _ x b | .exM _ x b => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTermMetas, freeTermMetas_mapVars hf g b]
+      exact filter_ne_map hf _ x
+  | .allT _ b | .exT _ b => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTermMetas, freeTermMetas_mapVars hf g b]
+
+/-- **The free slots of a formula renamed by an injective map are the renamed free slots.** -/
+theorem NNFFormula.freeTimeMetas_mapVars (f : TermMetaId → TermMetaId)
+    {g : TimeMetaId → TimeMetaId} (hg : Function.Injective g) :
+    ∀ φ : NNFFormula Sig, (φ.mapVars f g).freeTimeMetas = φ.freeTimeMetas.map g
+  | .tt | .ff => rfl
+  | .atom b a => by
+      cases a <;> simp [NNFFormula.mapVars, FormulaAtom.mapVars, NNFFormula.freeTimeMetas,
+        FormulaAtom.toTrace, TraceFormula.timeMetas]
+  | .and l r | .or l r => by
+      simp [NNFFormula.mapVars, NNFFormula.freeTimeMetas, freeTimeMetas_mapVars f hg l,
+        freeTimeMetas_mapVars f hg r]
+  | .allM _ _ b | .exM _ _ b => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas, freeTimeMetas_mapVars f hg b]
+  | .allT i b | .exT i b => by
+      simp only [NNFFormula.mapVars, NNFFormula.freeTimeMetas, freeTimeMetas_mapVars f hg b]
+      exact filter_ne_map hg _ i
+
+/-- Renaming an atom is substituting the renamed variables. -/
+theorem FormulaAtom.mapVars_eq_subst (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
+    (a : FormulaAtom Sig) : a.mapVars f g = a.subst (fun m => .metaVar (f m)) g := by
+  cases a <;> rfl
+
+theorem shiftM_val (off : Nat) (x : TermMetaId) : (shiftM off x).val = x.val + off := rfl
+
+theorem shiftT_val (off : Nat) (i : TimeMetaId) : (shiftT off i).val = i.val + off := rfl
+
+/-- **A formula shifted above everything a substitution puts for its variables captures
+nothing**: its binders are from the shifts up, and what the substitution puts for each of its
+variables is below the shifts, or the variable itself. -/
+theorem NNFFormula.captureFree_mapVars_shift {offM offT : Nat} (φ : NNFFormula Sig) :
+    ∀ {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId},
+      (∀ y ∈ φ.termMetas, ∀ z ∈ (σ (shiftM offM y)).metas, z.val < offM ∨ z = shiftM offM y) →
+      (∀ j ∈ φ.timeMetas, (ρ (shiftT offT j)).val < offT ∨ ρ (shiftT offT j) = shiftT offT j) →
+      (φ.mapVars (shiftM offM) (shiftT offT)).captureFree σ ρ = true := by
+  induction φ with
+  | tt | ff | atom => intros; rfl
+  | and l r ihl ihr | or l r ihl ihr =>
+      intro σ ρ hM hT
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        NNFFormula.timeMetas, TraceFormula.timeMetas, List.mem_append] at hM hT
+      simp only [NNFFormula.mapVars, NNFFormula.captureFree, Bool.and_eq_true]
+      exact ⟨ihl (fun y hy => hM y (.inl hy)) (fun j hj => hT j (.inl hj)),
+        ihr (fun y hy => hM y (.inr hy)) (fun j hj => hT j (.inr hj))⟩
+  | allM s x b ih | exM s x b ih =>
+      intro σ ρ hM hT
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        NNFFormula.timeMetas, TraceFormula.timeMetas] at hM hT
+      simp only [NNFFormula.mapVars, NNFFormula.captureFree, Bool.and_eq_true, List.all_eq_true,
+        Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+      refine ⟨fun y hy => ?_, ih (fun y hy z hz => ?_) hT⟩
+      · obtain ⟨y0, hy0, rfl⟩ := NNFFormula.mem_termMetas_mapVars _
+          (NNFFormula.mem_termMetas_of_free _ hy)
+        by_cases hx : shiftM offM x ∈ (σ (shiftM offM y0)).metas
+        · rcases hM y0 hy0 _ hx with h | h
+          · rw [shiftM_val] at h; omega
+          · exact .inl h.symm
+        · exact .inr (by simpa using hx)
+      · unfold shadowT at hz
+        split at hz
+        · rename_i h; simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hz
+          exact .inr (hz.trans h.symm)
+        · exact hM y hy z hz
+  | allT i b ih | exT i b ih =>
+      intro σ ρ hM hT
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        NNFFormula.timeMetas, TraceFormula.timeMetas] at hM hT
+      simp only [NNFFormula.mapVars, NNFFormula.captureFree, Bool.and_eq_true, List.all_eq_true,
+        Bool.or_eq_true, decide_eq_true_eq]
+      refine ⟨fun j hj => ?_, ih hM (fun j hj => ?_)⟩
+      · obtain ⟨j0, hj0, rfl⟩ := NNFFormula.mem_timeMetas_mapVars _
+          (NNFFormula.mem_timeMetas_of_free _ hj)
+        rcases hT j0 hj0 with h | h
+        · refine .inr fun e => ?_
+          rw [e, shiftT_val] at h; omega
+        · by_cases e : shiftT offT j0 = shiftT offT i
+          · exact .inl e
+          · exact .inr (by rw [h]; exact e)
+      · unfold shadowI
+        split
+        · rename_i h; exact .inr h.symm
+        · exact hT j hj
+
+theorem slotCeil_gt {is : List TimeMetaId} {i : TimeMetaId} (h : i ∈ is) :
+    i.val < slotCeil is := by
+  induction is with
+  | nil => simp at h
+  | cons a as ih =>
+    have he : slotCeil (a :: as) = max (a.val + 1) (slotCeil as) := rfl
+    rw [he]
+    rcases List.mem_cons.mp h with rfl | h'
+    · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_max_left _ _)
+    · exact Nat.lt_of_lt_of_le (ih h') (Nat.le_max_right _ _)
+
+theorem unshiftSubst_shiftM (off : Nat) (σ : TermMetaId → Sig.GTermPattern) (y : TermMetaId) :
+    unshiftSubst off σ (shiftM off y) = σ y := by
+  simp [unshiftSubst, shiftM]
+
+theorem unshiftSlots_shiftT (off : Nat) (ρ : TimeMetaId → TimeMetaId) (j : TimeMetaId) :
+    unshiftSlots off ρ (shiftT off j) = ρ j := by
+  simp [unshiftSlots, shiftT]
+
+/-- **The renamed formula captures nothing**: the shifts are above every variable of the formula
+and of what the substitution puts for them. -/
+theorem NNFFormula.captureFree_substApart (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId) (φ : NNFFormula Sig) :
+    (φ.mapVars (shiftM (metaCeil (φ.termMetas ++ φ.termMetas.flatMap fun y => (σ y).metas)))
+        (shiftT (slotCeil (φ.timeMetas ++ φ.timeMetas.map ρ)))).captureFree
+      (unshiftSubst (metaCeil (φ.termMetas ++ φ.termMetas.flatMap fun y => (σ y).metas)) σ)
+      (unshiftSlots (slotCeil (φ.timeMetas ++ φ.timeMetas.map ρ)) ρ) = true := by
+  refine NNFFormula.captureFree_mapVars_shift φ (fun y hy z hz => .inl ?_) (fun j hj => .inl ?_)
+  · rw [unshiftSubst_shiftM] at hz
+    exact metaCeil_gt (List.mem_append_right _ (List.mem_flatMap.mpr ⟨y, hy, hz⟩))
+  · rw [unshiftSlots_shiftT]
+    exact slotCeil_gt (List.mem_append_right _ (List.mem_map_of_mem hj))
+
+/-- **Substitution with the binders renamed apart means the substitution**: a binder renamed to a
+name not free in its body is the same quantifier. -/
+theorem NNFFormula.evalT_substApart (T : GTheory Sig) (dt : GDetailedTrace Sig)
+    (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
+    (tv : Sig.TermValuation) (iv : TimeValuation) :
+    (φ.substApart σ ρ).evalT T dt tv iv ↔
+      φ.evalT T dt (fun y => T.normTerm ((σ y).eval tv)) (fun j => iv (ρ j)) := by
+  unfold NNFFormula.substApart
+  split
+  · rename_i hc
+    exact NNFFormula.evalT_subst T dt φ σ ρ tv iv hc
+  · dsimp only
+    rw [NNFFormula.evalT_subst T dt _ _ _ tv iv (NNFFormula.captureFree_substApart σ ρ φ),
+      NNFFormula.evalT_mapVars T dt (shiftM_injective _) (shiftT_injective _)]
+    exact Iff.of_eq (congrArg₂ _ (funext fun y => by simp [unshiftSubst_shiftM])
+      (funext fun j => by simp [unshiftSlots_shiftT]))
+
+/-- Substituting every metavariable by itself changes nothing. -/
+theorem GTermPattern.subst_metaVar_self {TSig : GTermSignature} :
+    ∀ p : GTermPattern TSig, p.subst .metaVar = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => rfl
+  | fresh _ | const _ => rfl
+  | func f args ih =>
+      simp only [GTermPattern.subst_func]
+      congr 1
+      conv => rhs; rw [← List.map_id args]
+      exact List.map_congr_left fun q hq => ih q hq
+
+/-- Renaming by the identities changes nothing. -/
+theorem NNFFormula.mapVars_id : ∀ φ : NNFFormula Sig, φ.mapVars id id = φ
+  | .tt | .ff => rfl
+  | .atom b a => by
+      have hp : ∀ p : Sig.GTermPattern, (p.subst fun m => .metaVar m) = p :=
+        GTermPattern.subst_metaVar_self
+      cases a with
+      | action A i =>
+          cases A <;> simp [NNFFormula.mapVars, FormulaAtom.mapVars, GActionPattern.subst, hp]
+      | mEq p q => simp [NNFFormula.mapVars, FormulaAtom.mapVars, hp]
+      | tLt | tEq => rfl
+  | .and l r | .or l r => by simp only [NNFFormula.mapVars, mapVars_id l, mapVars_id r]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [NNFFormula.mapVars, mapVars_id b]; rfl
+
+/-- **A free slot of a substituted formula is the image of a free slot of the formula.** -/
+theorem NNFFormula.mem_freeTimeMetas_subst :
+    ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) {y : TimeMetaId}, y ∈ (φ.subst σ ρ).freeTimeMetas →
+    ∃ a ∈ φ.freeTimeMetas, ρ a = y
+  | .tt, _, _, _, h | .ff, _, _, _, h => by simp [NNFFormula.subst, NNFFormula.freeTimeMetas] at h
+  | .atom b a, σ, ρ, y, h => by
+      cases a with
+      | action A i =>
+          simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
+            FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_singleton] at h ⊢
+          exact ⟨i, rfl, h.symm⟩
+      | tLt i j | tEq i j =>
+          simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
+            FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
+            or_false] at h ⊢
+          rcases h with h | h
+          · exact ⟨i, .inl rfl, h.symm⟩
+          · exact ⟨j, .inr rfl, h.symm⟩
+      | mEq _ _ =>
+          simp [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
+            FormulaAtom.toTrace, TraceFormula.timeMetas] at h
+  | .and l r, σ, ρ, y, h | .or l r, σ, ρ, y, h => by
+      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
+      rcases h with h | h
+      · obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst l σ ρ h
+        exact ⟨a, .inl ha, hay⟩
+      · obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst r σ ρ h
+        exact ⟨a, .inr ha, hay⟩
+  | .allM _ x b, σ, ρ, y, h | .exM _ x b, σ, ρ, y, h => by
+      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas] at h ⊢
+      exact mem_freeTimeMetas_subst b _ ρ h
+  | .allT i b, σ, ρ, y, h | .exT i b, σ, ρ, y, h => by
+      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, List.mem_filter,
+        decide_eq_true_eq] at h ⊢
+      obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst b σ _ h.1
+      by_cases hai : a = i
+      · subst hai
+        simp only [shadowI, ite_true] at hay
+        exact absurd hay.symm h.2
+      · simp only [shadowI, hai, ite_false] at hay
+        exact ⟨a, ⟨ha, hai⟩, hay⟩
+
+/-- **What a substitution with the binders renamed apart is**: a capture-free substitution of the
+formula renamed by injective maps.  It gives each renamed variable what the substitution gives the
+variable it was, and it puts for any variable what the substitution puts for some variable, or the
+variable itself. -/
+theorem NNFFormula.substApart_eq (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId) (φ : NNFFormula Sig) :
+    ∃ (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
+      (τ : TermMetaId → Sig.GTermPattern) (ρ' : TimeMetaId → TimeMetaId),
+      Function.Injective f ∧ Function.Injective g ∧
+      φ.substApart σ ρ = (φ.mapVars f g).subst τ ρ' ∧
+      (φ.mapVars f g).captureFree τ ρ' = true ∧
+      (∀ y, τ (f y) = σ y) ∧ (∀ j, ρ' (g j) = ρ j) ∧
+      (∀ z, τ z = .metaVar z ∨ ∃ y, τ z = σ y) ∧ (∀ j, ρ' j = j ∨ ∃ i, ρ' j = ρ i) := by
+  unfold NNFFormula.substApart
+  split
+  · rename_i hc
+    refine ⟨id, id, σ, ρ, Function.injective_id, Function.injective_id, by rw [mapVars_id],
+      by rw [mapVars_id]; exact hc, fun _ => rfl, fun _ => rfl, fun z => .inr ⟨z, rfl⟩,
+      fun j => .inr ⟨j, rfl⟩⟩
+  · refine ⟨_, _, _, _, shiftM_injective _, shiftT_injective _, rfl,
+      NNFFormula.captureFree_substApart σ ρ φ, unshiftSubst_shiftM _ σ,
+      unshiftSlots_shiftT _ ρ, fun z => ?_, fun j => ?_⟩
+    · unfold unshiftSubst; split
+      · exact .inr ⟨_, rfl⟩
+      · exact .inl rfl
+    · unfold unshiftSlots; split
+      · exact .inr ⟨_, rfl⟩
+      · exact .inl rfl
+
+/-- **A free slot of a formula with its binders renamed apart and substituted is the image of a
+free slot of the formula.** -/
+theorem NNFFormula.mem_freeTimeMetas_substApart (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId) (φ : NNFFormula Sig) {y : TimeMetaId}
+    (h : y ∈ (φ.substApart σ ρ).freeTimeMetas) : ∃ a ∈ φ.freeTimeMetas, ρ a = y := by
+  obtain ⟨f, g, τ, ρ', -, hg, he, -, -, hρ', -⟩ := NNFFormula.substApart_eq σ ρ φ
+  rw [he] at h
+  obtain ⟨a', ha', rfl⟩ := NNFFormula.mem_freeTimeMetas_subst _ τ ρ' h
+  rw [NNFFormula.freeTimeMetas_mapVars f hg] at ha'
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ha'
+  exact ⟨a, ha, (hρ' a).symm⟩
+
 /-! ## The instantiation step -/
 
 namespace Refutation.Checker
@@ -220,6 +572,35 @@ theorem canonTEqAll_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) :
       simp only [canonTEqAll, NNFFormula.evalT]
       exact exists_congr fun k => canonTEqAll_evalT T dt b tv _
 
+theorem mem_freeTimeMetas_canonTEqAll : ∀ {φ : NNFFormula Sig} {y : TimeMetaId},
+    y ∈ (canonTEqAll φ).freeTimeMetas → y ∈ φ.freeTimeMetas
+  | .atom b a, y, h => by
+      cases a with
+      | tEq i j =>
+          simp only [canonTEqAll, canonTEq] at h
+          split at h <;>
+            simp only [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas,
+              List.mem_cons, List.not_mem_nil, or_false] at h ⊢ <;>
+            rcases h with rfl | rfl <;> simp
+      | _ => exact h
+  | .and l r, y, h | .or l r, y, h => by
+      simp only [canonTEqAll, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
+      exact h.imp mem_freeTimeMetas_canonTEqAll mem_freeTimeMetas_canonTEqAll
+  | .allM _ _ b, y, h | .exM _ _ b, y, h => by
+      simp only [canonTEqAll, NNFFormula.freeTimeMetas] at h ⊢
+      exact mem_freeTimeMetas_canonTEqAll h
+  | .allT _ b, y, h | .exT _ b, y, h => by
+      simp only [canonTEqAll, NNFFormula.freeTimeMetas, List.mem_filter] at h ⊢
+      exact ⟨mem_freeTimeMetas_canonTEqAll h.1, h.2⟩
+  | .tt, _, h | .ff, _, h => h
+
+/-- **The checker gives every instance a residual.** -/
+theorem instantiateE_isSome (registry : GRuleRegistry Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) (φ : NNFFormula Sig)
+    (σb : Bindings Sig) (ρb : List (TimeMetaId × TimeMetaId)) :
+    ∃ ψ, instantiateE registry defs n ctx φ σb ρb = some ψ :=
+  ⟨_, rfl⟩
+
 /-- **Soundness of an instantiation**: where the context and `φ` hold, so does the residual,
 under the same valuations. -/
 theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -232,9 +613,7 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
     (hπ : Providers dt π) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (hφ : φ.evalT registry.theory dt tv iv) : ψ.evalT registry.theory dt tv iv := by
   set T := registry.theory
-  simp only [instantiateE] at h
-  split_ifs at h with hcap
-  simp only [Option.some.injEq] at h
+  simp only [instantiateE, Option.some.injEq] at h
   subst h
   set xs := φ.peelAll.1
   set is := φ.peelAll.2.1
@@ -287,9 +666,9 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
   have hmem : d ∈ body.disjuncts.filter fun d => !refutedIn registry defs n ctx (d.subst σ ρ) :=
     List.mem_filter.mpr ⟨hd, by simp [hkept]⟩
   apply orList_evalT
-  refine ⟨canonTEqAll (d.subst σ ρ), List.mem_map.mpr ⟨d, hmem, rfl⟩, ?_⟩
-  have hdc := List.all_eq_true.mp hcap d hmem
-  exact (canonTEqAll_evalT T dt _ tv iv).mpr ((NNFFormula.evalT_subst T dt d σ ρ tv iv hdc).mpr hdv)
+  refine ⟨canonTEqAll (d.substApart σ ρ), List.mem_map.mpr ⟨d, hmem, rfl⟩, ?_⟩
+  exact (canonTEqAll_evalT T dt _ tv iv).mpr
+    ((NNFFormula.evalT_substApart T dt d σ ρ tv iv).mpr hdv)
 
 /-! ## Opening a time existential -/
 
