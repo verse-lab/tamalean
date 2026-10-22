@@ -30,9 +30,8 @@ It is one theorem for every entry of every model, and for both sets of traces: o
 it is the theorem at the data of no criteria (`SourceEntry.covers_all`).  A table covers an
 action goal by its first entry that applies (`tableCasesAt?_covers`), which is the certificate
 the checker takes of the table `solveAction` reads (`TableCoversOn`, `SourceEntry.tableCoversOn`,
-and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  A goal's `isFresh p` found
-through a step that consumes `Fr p` holds on a registry where only `fr` concludes `Fr`
-(`Constraint.foundIn_holds`).  The code they are about is in `SourceCases.lean`.
+and as instances `CertifiedSourceTable`, `CertifiedSourceTableOn`).  A goal's constraint found in the
+using context's expansion holds there (`Constraint.foundIn_holds`).  The code they are about is in `SourceCases.lean`.
 
 **A table entry as a graph source** (`SourceEntry.toGraphSource`, `GraphSources.lean`), with its
 goal as an action goal or as the premise goal of the node it starts with: the entry's certificate
@@ -80,33 +79,12 @@ theorem SourceEntry.mem_cases_or_closed {e : SourceEntry Sig} {l : Ctx Sig}
   | true => exact .inr (List.mem_filterMap.mpr ⟨_, hmem, by simp⟩)
 
 /-- **What is found in an expansion that holds, holds** (`Constraint.foundIn`): a constraint of
-the expansion, and, on a detailed trace of a registry whose evidence says that only the `fr`
-rule concludes `Fr`, `isFresh p` where a step consumes `Fr p` (`consumed_Fr_isFresh`). -/
-theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {xs : Ctx Sig}
-    {tv : Sig.TermValuation} {iv : TimeValuation}
+the expansion. -/
+theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {xs : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hxs : ∀ c ∈ xs, c.holds registry dt tv iv π) {c : Constraint Sig}
-    (h : c.foundIn E.frFromFresh xs = true) : c.holds registry dt tv iv π := by
-  unfold Constraint.foundIn at h
-  split at h
-  · rename_i p
-    rcases Bool.or_eq_true_iff.mp h with h | h
-    · exact hxs _ (List.contains_iff_mem.mp h)
-    obtain ⟨hff, hany⟩ := Bool.and_eq_true_iff.mp h
-    obtain ⟨d, hd, hdeq⟩ := List.any_eq_true.mp hany
-    cases d with
-    | frPremise q s =>
-        simp only [decide_eq_true_eq] at hdeq
-        subst hdeq
-        obtain ⟨hs, hfr⟩ := hxs _ hd
-        have hfresh := consumed_Fr_isFresh (E.frFromFresh_sound hff) htr hs
-          (by simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
-            GFact.mapTerms] using hfr)
-        simpa [Constraint.holds, GTermCondition.evalT] using hfresh
-    | formula _ | factInState _ _ | premiseAt _ _ | termCondition _ | ruleAt _ _
-    | conclusionAt _ _ | node _ _ | edge _ _ _ _ | chain _ _ _ _
-    | irreducible _ | irreducibleAC _ => simp at hdeq
-  · exact hxs _ (List.contains_iff_mem.mp h)
+    (h : c.foundIn xs = true) : c.holds registry dt tv iv π :=
+  hxs _ (List.contains_iff_mem.mp h)
 
 /-- **A goal at a use, from a test that finds it**: where every constraint of the goal `goal` is
 safe to rename at the use `u` and, renamed, is found by a test `found` whose findings hold, the
@@ -231,8 +209,8 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
   obtain ⟨⟨⟨hgoalAt, hbelow⟩, hsafe⟩, _⟩ := happlies
   have hexp := Ctx.expand_holds hv.1 henv
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
-    (fun c => c.foundIn E.frFromFresh ctx.expand)
-    (fun _ h => Constraint.foundIn_holds hv.1 hexp h) hgoalAt
+    (fun c => c.foundIn ctx.expand)
+    (fun _ h => Constraint.foundIn_holds hexp h) hgoalAt
   obtain ⟨leaf, hcase, h⟩ :=
     SourceEntry.covers_of_goal registry refs R hrefs hext he hv hn hπ hnext henv hknown hgoal
       hbelow hsafe
@@ -332,15 +310,15 @@ theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
 /-- **What is found in a using context that holds, holds** (`Constraint.foundInCtx`): a node of
 the context, and what is found in the context's expansion, which holds too (`Ctx.expand_holds`,
 `Constraint.foundIn_holds`). -/
-theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {c : Constraint Sig}
-    (h : c.foundInCtx E.frFromFresh ctx = true) : c.holds registry dt tv iv π := by
+    (h : c.foundInCtx ctx = true) : c.holds registry dt tv iv π := by
   unfold Constraint.foundInCtx at h
   split at h
   · exact henv c (List.contains_iff_mem.mp h)
-  · exact Constraint.foundIn_holds htr (Ctx.expand_holds htr henv) h
+  · exact Constraint.foundIn_holds (Ctx.expand_holds htr henv) h
 
 /-- **A certified entry is a certified graph source** (`SourceEntry.toGraphSource`), with its goal
 as an action goal or as the premise goal of the node it starts with: its certificate as a graph
@@ -367,7 +345,7 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
-    (fun c => c.foundInCtx E.frFromFresh ctx)
+    (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds hv.1 henv h) hgoalAt
   exact SourceEntry.covers_of_goal registry refs R hrefs hext he hv hn hπ hnext henv hknown hgoal
     hbelow hsafe
@@ -383,6 +361,33 @@ theorem SourceEntry.graphExtendsOn_all (registry : GRuleRegistry Sig) [RegistryE
     (e.toGraphSource premise).ExtendsOn registry fun _ => True :=
   SourceEntry.graphExtendsOn registry refs RedundancyCriteria.none
     (fun r hr => SourceRefinement.Sound.soundOn (hrefs r hr)) hext he premise
+
+/-- **A table of certified entries is certified as graph sources** (`SourceEntry.graphSources`),
+over the traces the criteria keep: each entry by its own certificate
+(`SourceEntry.graphExtendsOn`). -/
+theorem SourceEntry.graphSourcesExtendOn (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    (R : RedundancyCriteria registry) (hrefs : ∀ r ∈ refs, r.SoundOn R.NonRedundant)
+    (hext : ∀ r ∈ refs, r.ExtendsOn R.NonRedundant) [ReductionEvidence R]
+    [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
+    (h : ∀ e ∈ table, e.CheckedOn registry refs R.checkerData R.NonRedundant) :
+    ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry R.NonRedundant := by
+  intro g hg
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+  exact SourceEntry.graphExtendsOn registry refs R hrefs hext (h e he)
+
+/-- **A table of entries certified over every trace is certified as graph sources over every
+trace** (`SourceEntry.graphExtendsOn_all`). -/
+theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (refs : List (SourceRefinement registry))
+    (hrefs : ∀ r ∈ refs, r.Sound) (hext : ∀ r ∈ refs, r.ExtendsOn fun _ => True)
+    {table : List (SourceEntry Sig)}
+    (h : ∀ e ∈ table, e.CheckedOn registry refs
+      (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
+    ∀ g ∈ SourceEntry.graphSources table, g.ExtendsOn registry fun _ => True := by
+  intro g hg
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+  exact SourceEntry.graphExtendsOn_all registry refs hrefs hext (h e he)
 
 /-- **Where an entry gives cases at a use, it gives them as a graph source** (with its goal as an
 action goal, `SourceEntry.toGraphSource`): the same cases.  The entry's guard holds, so the
@@ -431,6 +436,98 @@ theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig}
     exact ⟨hbelow, hsafe⟩
   simp only [GraphSource.casesAt?, hcs, happ', ite_true]
   rfl
+
+/-- **An entry and its graph source give the same cases at every use**, where its goal has no
+node: the source finds every constraint of the goal in the using context's expansion, as the entry
+does (`Constraint.foundInCtx`), the guard decides both, and the renaming is the same. -/
+theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {e : SourceEntry Sig} (hgoal : ∀ c ∈ e.goal, c.isNode = false)
+    (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) :
+    e.toGraphSource.casesAt? registry next ctx u = e.casesAt? registry next ctx u := by
+  have hgoalAt : e.toGraphSource.goalAt registry ctx u = e.goalAt registry ctx u := by
+    simp only [GraphSource.goalAt, SourceEntry.goalAt, SourceEntry.toGraphSource,
+      GraphSource.normalMetas, SourceEntry.normalMetas]
+    refine Bool.eq_iff_iff.mpr ⟨fun h => List.all_eq_true.mpr fun c hc => ?_,
+      fun h => List.all_eq_true.mpr fun c hc => ?_⟩ <;>
+    · have hc' := List.all_eq_true.mp h c hc
+      have hn : (c.rename u.termOf u.slotOf).isNode = false := by
+        have := hgoal c hc
+        cases c <;> simp_all [Constraint.rename, Constraint.isNode]
+      simp only [Constraint.foundInCtx, hn] at hc' ⊢
+      exact hc'
+  have happ : e.toGraphSource.appliesAt registry next ctx u e.cases =
+      (e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next u) := by
+    simp only [GraphSource.appliesAt, hgoalAt]
+    rfl
+  have hcs : e.toGraphSource.cases u ctx = if e.guard u.termOf ctx then some e.cases else none :=
+    rfl
+  unfold GraphSource.casesAt? SourceEntry.casesAt?
+  rw [hcs]
+  by_cases hg : e.guard u.termOf ctx = true
+  · simp only [hg, ↓reduceIte]
+    rw [happ]
+    simp only [SourceEntry.appliesAt, hg, Bool.and_true]
+    rfl
+  · simp only [hg, Bool.false_eq_true, ↓reduceIte, SourceEntry.appliesAt, Bool.and_false]
+
+/-- An entry's goal action is its graph source's. -/
+theorem SourceEntry.useAtAction?_toGraphSource (e : SourceEntry Sig) (A : GActionPattern Sig)
+    (s : TimeMetaId) : e.toGraphSource.useAtAction? A s = e.useAt? A s := by
+  have h : e.toGraphSource.goalAction? = e.goalAction? := by
+    rcases e with ⟨goal, plan, leaves, guard⟩
+    simp only [GraphSource.goalAction?, SourceEntry.goalAction?, SourceEntry.toGraphSource]
+    split <;> split <;> simp_all
+  unfold GraphSource.useAtAction? SourceEntry.useAt?
+  rw [h]
+  cases e.goalAction? with
+  | none => rfl
+  | some p => rfl
+
+/-- The first entry of a list that gives cases at an action goal, as graph sources and as
+entries, where no entry's goal has a node. -/
+theorem findSome?_toGraphSource {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {A : GActionPattern Sig} :
+    ∀ (table : List (SourceEntry Sig)), (∀ e ∈ table, ∀ c ∈ e.goal, c.isNode = false) →
+      table.findSome? (fun e => (e.toGraphSource.useAtAction? A s).bind
+          (e.toGraphSource.casesAt? registry next ctx)) =
+        table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? registry next ctx)
+  | [], _ => rfl
+  | e :: rest, hgoal => by
+      simp only [List.findSome?_cons, SourceEntry.useAtAction?_toGraphSource]
+      have ih := findSome?_toGraphSource (registry := registry) (next := next) (ctx := ctx)
+        (s := s) (A := A) rest fun x hx => hgoal x (List.mem_cons_of_mem _ hx)
+      simp only [SourceEntry.useAtAction?_toGraphSource] at ih
+      cases e.useAt? A s with
+      | none => simpa using ih
+      | some u =>
+          simp only [Option.bind_some, SourceEntry.casesAt?_toGraphSource_eq (registry := registry)
+            (hgoal e List.mem_cons_self)]
+          cases e.casesAt? registry next ctx u with
+          | some _ => rfl
+          | none => simpa using ih
+
+/-- **The cases of a table's graph sources at an action goal are the table's**, where no entry's
+goal has a node (`SourceEntry.graphSources`, `tableSolveActionCases?`): each entry gives, as a
+graph source, the cases it gives (`SourceEntry.casesAt?_toGraphSource_eq`) at the same use, and
+the first that applies is the same.  So a table reaches the search as graph sources with the
+cases it gave on the table path. -/
+theorem graphActionCases?_graphSources {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {table : List (SourceEntry Sig)}
+    (hgoal : ∀ e ∈ table, ∀ c ∈ e.goal, c.isNode = false) (next : Supply) (ctx : Ctx Sig)
+    (s : TimeMetaId) (A : GActionPattern Sig) :
+    graphActionCases? registry (SourceEntry.graphSources table) next ctx s A =
+      tableSolveActionCases? registry table next ctx s A := by
+  cases table with
+  | nil => rfl
+  | cons e rest =>
+      simp only [graphActionCases?, tableSolveActionCases?, SourceEntry.graphSources,
+        List.map_cons, tableCasesAt?]
+      split
+      · show List.findSome? _ ((e :: rest).map fun e => e.toGraphSource) = _
+        rw [List.findSome?_map]
+        simpa [Function.comp_def] using findSome?_toGraphSource (registry := registry) (next := next)
+          (ctx := ctx) (s := s) (A := A) (e :: rest) hgoal
+      · rfl
 
 /-- **A table whose entries are certified graph sources covers its goals** (`TableCoversOn`, the
 table's certificate the checker takes): where the table gives cases for an action goal, an entry

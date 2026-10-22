@@ -408,8 +408,10 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_once
-  for c in [``checkLeafPlan_sound, ``Reduction.kuUnique] do
-    unless consts.contains c do throwError "the proof of ku_once does not mention {c}"
+  unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph do
+    throwError "the proof of ku_once does not mention checkLeafPlan_sound"
+  unless consts.contains ``Reduction.kuUnique do
+    throwError "the proof of ku_once does not mention Reduction.kuUnique"
 
 -- Lean's axioms only.
 run_meta do

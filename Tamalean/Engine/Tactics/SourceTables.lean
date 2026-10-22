@@ -28,6 +28,12 @@ command rebuilds each entry as a literal term and emits:
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
   hypothesis of `tableCasesAt?_covers`.
 
+**Only entries in the scope.**  The table has an entry only where the kernel decides that it is in
+the completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas and sort
+conditions, its plan's data, a node at the goal's slot in every case, …).  An entry that is not
+is emitted with its certificate but left out of `T`, and the search solves its goal by the rules;
+so every table the command emits is in the scope (`TableScope.of_scopeB`).
+
 **A leaf Lean's automation does not close.**  The search judges a leaf closed by a test of its
 own, which nothing checks.  A leaf it judges closed that `omega` and `grind` do not close is
 emitted **open**: it is a case of the entry, which is sound, and useless.  The command reports
@@ -154,6 +160,9 @@ private structure EntryStats where
   opened : List (Nat × String)
   kernelMs : Nat
   leavesMs : Nat
+  /-- Whether the kernel decided the entry is in the scope (`SourceEntry.scopeB`), and the table
+  has it. -/
+  inScope : Bool := true
 
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
@@ -298,12 +307,23 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let sc ← mkSymCtx "source_table" sig registry
     let cache ← Leaf.Cache.new
     let mut stats : Array EntryStats := #[]
+    let mut kept : Array Nat := #[]
+    -- decision A: the kernel decides that an entry is in the completeness statements' scope
+    -- (`SourceEntry.scopeB`, in the proof library); an entry that is not is left out of the table
+    let scopeB := "Tamalean.Core.Refutation.Checker.SourceEntry.scopeB".toName
+    let checkScope := (← getEnv).contains scopeB
     for d in table, k in [0:table.length] do
-      stats := stats.push (← emitEntry T sc cache (name ++ Name.mkSimple s!"entry{k}") d)
+      let entryName := name ++ Name.mkSimple s!"entry{k}"
+      let st ← emitEntry T sc cache entryName d
+      let inScope ← if checkScope then do
+          let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, theory, mkConst entryName])
+          pure (v.isConstOf ``Bool.true)
+        else pure true
+      if inScope then kept := kept.push k
+      stats := stats.push { st with inScope }
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
-    let entries := (Array.range table.length).map fun k =>
-      mkConst (name ++ Name.mkSimple s!"entry{k}")
+    let entries := kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}")
     addAndCompile (.defnDecl {
       name, levelParams := [], type := mkApp (mkConst ``List [0]) entryTy
       value := listE entryTy entries.toList, hints := .abbrev, safety := .safe })
@@ -313,8 +333,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
         (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn)
           #[sig, registry, A.E, refs, A.D, NR, e])
     let all ← mkMemForallOf entryTy P entries
-      ((Array.range table.length).map fun k =>
-        mkConst (name ++ Name.mkSimple s!"entry{k}_checked"))
+      (kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}_checked"))
     addDecl (.thmDecl {
       name := name ++ `checked, levelParams := []
       type := ← withLocalDeclD `e entryTy fun e => do
@@ -334,7 +353,8 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let lines := stats.toList.map fun s =>
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
-        plan checked by the kernel in {s.kernelMs} ms"
+        plan checked by the kernel in {s.kernelMs} ms" ++
+        (if s.inScope then "" else ", left out: not in the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
       {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \

@@ -1125,13 +1125,17 @@ leaves' binders occur, given that no context the checker reaches applies a destr
 (`Reached.noDestructor`). -/
 theorem Reached.bindersOccur {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hseed : ctx₀.bindersOccurB = true) (ht : TableBinders D.table)
+    (hseed : ctx₀.bindersOccurB = true) (hD : GraphTable D table)
+    (ht : TableBinders table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : BindersIn ctx := by
   induction h with
   | seed => exact bindersIn_iff.mpr hseed
   | step hr hd _ _ hcs hc ih =>
-      exact checkReductionFromR_binders registry hT hv refs D ht (hnd _ hr) ih hd hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_binders registry hT hv refs
+        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

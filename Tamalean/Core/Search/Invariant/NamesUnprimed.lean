@@ -577,9 +577,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.NamesUnprimed.unprimedNamesB {X 
     (h : NamesUnprimed X) : X.unprimedNamesB = true :=
   _root_.Tamalean.Core.Refutation.Checker.AllConcrete.allConcreteB (test := GTerm.unprimed) h
 
-/-- **A context of formulas only that passes the scope's check has no name with a prime**, as
-the scope asks of a seed (`Ctx.formulasOnlyB`, `Ctx.unprimedNamesB`). -/
-theorem namesUnprimed_of_unprimedNamesB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
+/-- **A context of formulas and sort conditions only that passes the scope's check has no name
+with a prime**, as the scope asks of a seed and of a table's goal (`Ctx.formulasAndSortsB`,
+`Ctx.unprimedNamesB`). -/
+theorem namesUnprimed_of_unprimedNamesB {X : Ctx Sig} (hf : X.formulasAndSortsB = true)
     (hn : X.unprimedNamesB = true) : NamesUnprimed X :=
   allConcrete_of_allConcreteB (test := GTerm.unprimed) hf hn
 
@@ -601,11 +602,13 @@ have none (`TableNamesUnprimed`).  Every reduction `Reached` follows has data wi
 (`checkReductionFromR_namesUnprimed`). -/
 theorem Reached.namesUnprimed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hreg : RulesUnprimed registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : PrimeFreeSources refs)
-    (ht : TableNamesUnprimed D.table) (hseed : NamesUnprimed ctx₀)
+    (hD : GraphTable D table)
+    (ht : TableNamesUnprimed table) (hseed : NamesUnprimed ctx₀)
     (h : Reached registry refs D ctx₀ ctx) : NamesUnprimed ctx :=
-  Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hsrc.toAllConcreteSources ht hseed
+  Reached.allConcrete (test := GTerm.unprimed) hreg hv hg hsrc.toAllConcreteSources hD ht hseed
     (fun _ hu => hu) h
 
 end Tamalean.Core.Refutation.Search

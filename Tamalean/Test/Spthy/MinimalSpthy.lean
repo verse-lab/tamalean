@@ -194,9 +194,9 @@ local instance (priority := high) : Tamalean.Core.DefaultSources MinimalExample.
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 70 nodes, 34 leaves (30 closed in Lean's context, 4 by a reflected closer: forbidden pattern 1 ×4), 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 21 nodes, 6 leaves, all closed in Lean's context, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 14, solvePremise 9, freshUnique 3, producer 2, substitute 2, decomposeFormula 1, instantiate 1, kdBeforeKu 1, kuImplicit 1, nodeEq 1, solveAction 1; 0 substitute steps right after a source case or table entry
+info: certify: census: freshUnique 3, solveAction 3, solvePremise 3, substitute 2, decomposeFormula 1, kuImplicit 1, nodeEq 1, rewriteObserved 1; 2 substitute steps right after a source case or table entry; 10 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by

@@ -1209,10 +1209,15 @@ end Checkers
 constraint but formulas**, so that a renamed leaf keeps its nodes and edges in a case, and what
 the case leaves out as the goal's is in the using context.  The empty table is so. -/
 def TableUnified (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasOnlyB = true ∧ ∀ leaf ∈ e.cases, UnifiedIn leaf leaf
+  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, UnifiedIn leaf leaf
 
 theorem rename_isFormula (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
     (c : Constraint Sig) : (c.rename σ ρ).isFormula = c.isFormula := by
+  cases c <;> rfl
+
+theorem rename_isFormulaOrSort (σ : TermMetaId → Sig.GTermPattern)
+    (ρ : TimeMetaId → TimeMetaId) (c : Constraint Sig) :
+    (c.rename σ ρ).isFormulaOrSort = c.isFormulaOrSort := by
   cases c <;> rfl
 
 theorem rename_eq_edge {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
@@ -1305,7 +1310,7 @@ using context has (`SourceEntry.goalAt`).  A solution of the case gives, through
 solution of the leaf. -/
 theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoal : e.goal.formulasOnlyB = true) (hgoalAt : e.goalAt registry ctx u = true)
+    (hgoal : e.goal.formulasAndSortsB = true) (hgoalAt : e.goalAt registry ctx u = true)
     (hleaf : UnifiedIn leaf leaf) :
     UnifiedIn (((leaf.map (e.renameAt next u)).filter
         fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx)
@@ -1316,16 +1321,18 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
   set X := (leaf.map (e.renameAt next u)).filter
     fun c => !(e.goal.map (e.renameAt next u)).contains c
   have hren : ∀ c, e.renameAt next u c = c.rename σ ρ := fun _ => rfl
-  -- what is no formula is kept
-  have hkeep : ∀ c ∈ leaf, c.isFormula = false → e.renameAt next u c ∈ X := fun c hc hf => by
+  -- what is no formula and no sort condition is kept
+  have hkeep : ∀ c ∈ leaf, c.isFormulaOrSort = false → e.renameAt next u c ∈ X :=
+      fun c hc hf => by
     refine List.mem_filter.mpr ⟨List.mem_map_of_mem hc, ?_⟩
     cases hin : (e.goal.map (e.renameAt next u)).contains (e.renameAt next u c)
     · rfl
     · exfalso
       obtain ⟨g, hg, hgc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
       have h1 := List.all_eq_true.mp hgoal g hg
-      have h2 : (e.renameAt next u g).isFormula = (e.renameAt next u c).isFormula := by rw [hgc]
-      rw [hren, hren, rename_isFormula, rename_isFormula, h1, hf] at h2
+      have h2 : (e.renameAt next u g).isFormulaOrSort =
+          (e.renameAt next u c).isFormulaOrSort := by rw [hgc]
+      rw [hren, hren, rename_isFormulaOrSort, rename_isFormulaOrSort, h1, hf] at h2
       cases h2
   -- a positive atom, no ordering, is kept, or is the using context's
   have hatom : ∀ c ∈ leaf, ∀ a', e.renameAt next u c = .formula (.atom true a') →
@@ -1482,13 +1489,13 @@ theorem checkReductionFromR_unified (registry : GRuleRegistry Sig) [RegistryEvid
 
 /-! ## The contexts the checker reaches -/
 
-/-- A context without constraints but formulas has no node and no edge: it keeps both
-conjuncts. -/
-theorem unifiedIn_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions has no node and no edge: it
+keeps both conjuncts. -/
+theorem unifiedIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     UnifiedIn ctx ctx :=
   Inert.unifiedIn fun c hc => by
     have := List.all_eq_true.mp h c hc
-    cases c <;> simp_all [Constraint.isFormula]
+    cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 /-- **Every context the checker reaches keeps both conjuncts** (`UnifiedIn`), over a structural
 carrier without a table of variants and without a group, from a context that keeps them, where
@@ -1497,34 +1504,42 @@ table's leaves keep them.  It holds for any sources and criteria data: what a so
 keeps them by itself. -/
 theorem Reached.unified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (ht : TableUnified D.table)
+    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
+    (ht : TableUnified table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : UnifiedIn ctx ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ _ hcs hc ih =>
-      exact checkReductionFromR_unified registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_unified registry hT hv hg refs
+        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 /-- **Every edge of a context the checker reaches joins two facts that every solution of its
 equations makes one** (`EdgesUnified`), with the conditions of `Reached.unified`. -/
 theorem Reached.edgesUnified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (ht : TableUnified D.table)
+    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
+    (ht : TableUnified table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : EdgesUnified ctx :=
-  (h.unified hT hv hg hseed ht hnd).1
+  (h.unified hT hv hg hseed hD ht hnd).1
 
 /-- **Every node's actions of a context the checker reaches are observed at its slot**, each as
 an action every solution of its equations makes one with it (`ActionsUnified`), with the
 conditions of `Reached.unified`. -/
 theorem Reached.actionsUnified {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (ht : TableUnified D.table)
+    (hg : registry.theory.groups = []) (hseed : UnifiedIn ctx₀ ctx₀) (hD : GraphTable D table)
+    (ht : TableUnified table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : ActionsUnified ctx :=
-  (h.unified hT hv hg hseed ht hnd).2
+  (h.unified hT hv hg hseed hD ht hnd).2
 
 end Tamalean.Core.Refutation.Search

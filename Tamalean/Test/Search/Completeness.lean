@@ -1152,21 +1152,24 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- MinimalPSK's default sources, as the frontend derives them. -/
-private abbrev refs := RegistrySources.derivedDefaultSourcesStructural registry axioms
-  [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive]
-  ([Fun.senc] : List Fun) rfl registry_sourcesCheck
+/-- The source refinements `certify` reads for MinimalPSK: none, since the frontend registers the
+model's tables as its graph sources, which `certify` reads in their place. -/
+private abbrev refs : List (SourceRefinement registry) := []
 
-/-- The data of MinimalPSK's criteria: the four built-in ones. -/
-private abbrev D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+/-- The data `certify` runs with on MinimalPSK: its criteria's, the four built-in ones, with the
+model's table, computed with them, as graph sources. -/
+private abbrev D := ((HasRedundancyCriteria.criteria (registry := registry)).checkerData.withTable
+  []).withGraphSources
+  (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
 groups, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, the attacker's rules and the construction rule of every constructor, exact sources that
 record the attacker steps of their derivations, keep a context without destructors and its names
-without a prime (the instances the frontend registers), whose last-resort schemas are of `KU`, no
-source table, symbol tables with every fact and action symbol, and no public name with a
-prime. -/
+without a prime (none: `certify` reads the model's tables in their place), whose last-resort
+schemas are of `KU`, its table as its graph sources, every entry of it in the scope, which the
+kernel decides (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no
+public name with a prime. -/
 theorem modelScope : ModelScope registry refs D where
   theory := by decide +kernel
   rules := by decide +kernel
@@ -1174,12 +1177,15 @@ theorem modelScope : ModelScope registry refs D where
   inFromSend := by decide +kernel
   kuConcluded := by decide +kernel
   frFromFresh := by decide +kernel
-  sources := ⟨inferInstance, inferInstance, inferInstance, inferInstance⟩
+  sources := ⟨ExactSources.nil, StepRecordingSources.nil, DestructorFreeSources.nil,
+    PrimeFreeSources.nil⟩
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
   lastResort := by decide +kernel
-  table := TableScope.nil
-  graphSources := rfl
+  graphTable := ⟨registry_sourceTable,
+    TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks)
+      (by decide +kernel),
+    ⟨rfl, rfl, by decide +kernel⟩⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -1189,7 +1195,7 @@ patterns, and a search that substitutes definitions as soon as it has them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] (some registryFreshNames)
       (some registryDeconstructionFirst) :=
-  CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _ _
 
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
@@ -1427,7 +1433,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 1 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 1; 0 substitute steps right after a source case or table entry
+info: certify: census: instantiate 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `All a #i. A(a) @ #i ==> T`**: it enters the goal with the negation's
@@ -1464,7 +1470,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: ; 0 substitute steps right after a source case or table entry
+info: certify: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`** at its seed: the
@@ -1480,7 +1486,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: ; 0 substitute steps right after a source case or table entry
+info: certify: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **The same without the search's substitution**: the closer reads the equation after the
@@ -1521,7 +1527,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify_all_traces: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
 ---
-info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry
+info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify_all_traces` proves the lemma over the blind carrier**, with no sources: the closer
@@ -1536,7 +1542,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 2 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry
+info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`**,
@@ -1716,5 +1722,23 @@ lemma closes it (`EvaluatorGap.of_certifySeed`), so its field is no gap. -/
 /-- info: (1, 1) -/
 #guard_msgs in
 #eval markedFields ``AssemblyMoves
+
+/-! ## The axioms of the theorems on a model's tables as graph sources -/
+
+open Lean Tamalean.Core.Refutation.Checker in
+run_meta do
+  for thm in [``SourceEntry.casesAt?_toGraphSource_eq, ``SourceEntry.useAtAction?_toGraphSource,
+      ``findSome?_toGraphSource, ``graphActionCases?_graphSources,
+      ``SourceEntry.graphSourcesExtendOn, ``SourceEntry.graphSourcesExtendOn_all,
+      ``graphPremiseCases?_graphSources, ``GraphTable.goal_isNode, ``GraphTable.cases,
+      ``GraphTable.checkReductionFromG_eq, ``GraphTable.nil, ``TableScope.of_scopeB,
+      ``termCondition_mem_caseAt, ``formulasAndSortsB_of_formulasOnlyB,
+      ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphTableOf,
+      ``AttackerMoves.accept_of_progress_of_eq, ``Tamalean.Core.GTermPattern.subst_congr,
+      ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
+      ``modelScope] do
+    for ax in ← collectAxioms thm do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{thm} depends on the axiom {ax}"
 
 end Tamalean.Test.Search.Completeness

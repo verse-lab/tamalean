@@ -341,7 +341,7 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``ku_h_c
-  unless consts.contains ``checkLeafPlan_sound do
+  unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph do
     throwError "the proof of ku_h_c does not mention checkLeafPlan_sound"
 
 -- Lean's axioms only.

@@ -1640,9 +1640,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.AllConcrete.allConcreteB {X : Ct
   obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
   exact constraintArgs_allConcrete (h c hc) p hp
 
-/-- **A context of formulas only that passes the scope's check passes the test**, as the scope asks
-of a seed (`Ctx.formulasOnlyB`, `Ctx.allConcreteB`). -/
-theorem allConcrete_of_allConcreteB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
+/-- **A context of formulas and sort conditions only that passes the scope's check passes the
+test**, as the scope asks of a seed and of a table's goal (`Ctx.formulasAndSortsB`,
+`Ctx.allConcreteB`). -/
+theorem allConcrete_of_allConcreteB {X : Ctx Sig} (hf : X.formulasAndSortsB = true)
     (hn : X.allConcreteB test = true) : AllConcrete test X := by
   intro c hc
   have hcf := List.all_eq_true.mp hf c hc
@@ -1653,7 +1654,11 @@ theorem allConcrete_of_allConcreteB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
       rw [NNFFormula.allConcrete_eq_formulaArgs]
       exact List.all_eq_true.mpr fun p hp =>
         List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨_, hc, hp⟩)
-  | _ => simp [Constraint.isFormula] at hcf
+  | termCondition d =>
+      have hp := fun p hp => List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨_, hc, hp⟩)
+      cases d <;> simpa [Constraint.allConcrete, GTermCondition.allConcrete,
+        SolvedForm.constraintArgs] using hp
+  | _ => simp [Constraint.isFormulaOrSort] at hcf
 
 /-- **Every rule of the registry passes the test** (`RulesAllConcrete`), where the scope's check
 finds its facts and actions passing the test (`GRuleRegistry.allConcreteB`) and its side conditions
@@ -1693,15 +1698,19 @@ the test (`hdata`: `Reached` follows those whose data pass the test in use,
 (`checkReductionFromR_allConcrete`).  The test needs no other condition. -/
 theorem Reached.allConcrete {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hreg : RulesAllConcrete test registry) (hv : registry.theory.variants = [])
     (hg : registry.theory.groups = []) (hsrc : AllConcreteSources test refs)
-    (ht : TableAllConcrete test D.table) (hseed : AllConcrete test ctx₀)
+    (hD : GraphTable D table)
+    (ht : TableAllConcrete test table) (hseed : AllConcrete test ctx₀)
     (hdata : ∀ r : Reduction Sig, r.dataUnprimed = true → r.dataAllConcrete test = true)
     (h : Reached registry refs D ctx₀ ctx) : AllConcrete test ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ hu _ hcs hc ih =>
-      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc D ht ih (hdata _ hu)
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc
+        (D.withTable table) ht ih (hdata _ hu)
         hcs _ hc
 
 end Tamalean.Core.Refutation.Search

@@ -144,11 +144,12 @@ theorem nodeRuleIn_rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaI
   | node s n => exact h
   | _ => trivial
 
-/-- The scope's test on a seed, that it has no constraint but formulas, gives `NodesIn`. -/
-theorem nodesIn_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+has `NodesIn`. -/
+theorem nodesIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     NodesIn registry ctx := fun c hc => by
   have := List.all_eq_true.mp h c hc
-  cases c <;> simp_all [Constraint.isFormula]
+  cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 @[simp] theorem nodesIn_nil : NodesIn registry ([] : Ctx Sig) := nofun
 
@@ -916,16 +917,19 @@ node** (`NodesIn`, the form the induction carries), with the conditions of
 `Reached.nodesOfRegistry`. -/
 theorem Reached.nodesIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
     (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs)
-    (hseed : NodesIn registry ctx₀) (ht : TableNodesOfRegistry registry D.table)
+    (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
+    (ht : TableNodesOfRegistry registry table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : NodesIn registry ctx := by
   induction h with
   | seed => exact hseed
   | step hr _ _ _ hcs hc ih =>
+      rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_nodesIn registry (AttackerRulesIn.of_attackerRulesB ha) hv refs
-        hsrc hrec D ht (hnd _ hr) ih hcs _ hc
+        hsrc hrec (D.withTable table) ht (hnd _ hr) ih hcs _ hc
 
 /-- **Every node of a context the checker reaches is of a rule of the registry**, from a seed
 whose nodes are and a source table whose leaves' nodes are, on a registry with the attacker's
@@ -935,11 +939,13 @@ and that record their steps, given that no context the checker reaches applies a
 rules (`checkReductionFromR_nodesIn`). -/
 theorem Reached.nodesOfRegistry {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (ha : registry.attackerRulesB = true) (hv : registry.theory.variants = [])
     (hsrc : DestructorFreeSources refs) (hrec : StepRecordingSources refs)
-    (hseed : NodesIn registry ctx₀) (ht : TableNodesOfRegistry registry D.table)
+    (hseed : NodesIn registry ctx₀) (hD : GraphTable D table)
+    (ht : TableNodesOfRegistry registry table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : NodesOfRegistry registry ctx :=
-  (h.nodesIn ha hv hsrc hrec hseed ht hnd).nodesOfRegistry
+  (h.nodesIn ha hv hsrc hrec hseed hD ht hnd).nodesOfRegistry
 
 end Tamalean.Core.Refutation.Search

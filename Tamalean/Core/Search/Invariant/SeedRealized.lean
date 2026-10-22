@@ -147,8 +147,10 @@ where the contexts the checker reaches and the source table's leaves have their 
 decided (`Reached.guardedUniversals`). -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (ht : TableGuarded D.table)
+    (hD : GraphTable D table)
+    (ht : TableGuarded table)
     (hgu : ∀ ctx, Reached registry refs D ctx₀ ctx → GuardedIn ctx)
     (h : Reached registry refs D ctx₀ ctx) {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -158,8 +160,10 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence regi
   induction h with
   | seed => exact id
   | step hr _ _ hb hcs hc ih =>
+      rw [hD.checkReductionFromG_eq] at hcs
       intro hall
-      exact ih (checkReductionFromR_keeps registry hv hg refs D ht (hgu _ hr) hb hcs _ hc
+      exact ih (checkReductionFromR_keeps registry hv hg refs
+        (D.withTable table) ht (hgu _ hr) hb hcs _ hc
         dt tv iv π hall)
 
 end Tamalean.Core.Refutation.Search

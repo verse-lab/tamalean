@@ -159,11 +159,12 @@ theorem takerCovers_rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMeta
   | node s n => exact fun _ => nodeCovers_ofSubst _ _
   | _ => trivial
 
-/-- The scope's test on a seed, that it has no constraint but formulas, gives `TakersCoverIn`. -/
-theorem takersCoverIn_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+has `TakersCoverIn`. -/
+theorem takersCoverIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     TakersCoverIn ctx := fun c hc => by
   have := List.all_eq_true.mp h c hc
-  cases c <;> simp_all [Constraint.isFormula]
+  cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 @[simp] theorem takersCoverIn_nil : TakersCoverIn ([] : Ctx Sig) := nofun
 
@@ -884,12 +885,15 @@ rule's parameters where it takes a fresh name** (`TakersCoverIn`, the form the i
 carries), with the conditions of `Reached.takersCover`. -/
 theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hrec : StepRecordingSources refs)
-    (hseed : TakersCoverIn ctx₀) (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
+    (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table)
+    (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact checkReductionFromR_takersCover registry hv refs hrec D ih hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_takersCover registry hv refs hrec (D.withTable table) ih hcs _ hc
 
 /-- **Every node of a context the checker reaches that takes a fresh name covers its rule's
 parameters**, from a seed whose nodes that take one do, over a carrier without a table of
@@ -901,8 +905,9 @@ fresh name; a substitution and a rewriting keep the length of a node's instance,
 rebuilds the node as the node of an instance. -/
 theorem Reached.takersCover {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hrec : StepRecordingSources refs)
-    (hseed : TakersCoverIn ctx₀) (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
-  (h.takersCoverIn hv hrec hseed).takersCover
+    (hseed : TakersCoverIn ctx₀) (hD : GraphTable D table) (h : Reached registry refs D ctx₀ ctx) : TakersCover ctx :=
+  (h.takersCoverIn hv hrec hseed hD).takersCover
 
 end Tamalean.Core.Refutation.Search

@@ -1126,7 +1126,7 @@ end Checkers
 constraint but formulas**, so that a renamed leaf keeps its nodes in a case, and what the case
 leaves out as the goal's is in the using context.  The empty table is so. -/
 def TableTied (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasOnlyB = true ∧ ∀ leaf ∈ e.cases, ConsumptionsTied leaf
+  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, ConsumptionsTied leaf
 
 theorem rename_eq_premiseAt {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
     {c : Constraint Sig} {F' : GFactPattern Sig} {s : TimeMetaId}
@@ -1165,7 +1165,7 @@ and premise, and leaves out only constraints of the goal, renamed, which the usi
 leaf. -/
 theorem tiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoal : e.goal.formulasOnlyB = true) (hgoalAt : e.goalAt registry ctx u = true)
+    (hgoal : e.goal.formulasAndSortsB = true) (hgoalAt : e.goalAt registry ctx u = true)
     (hleaf : ConsumptionsTied leaf) :
     ConsumptionsTiedIn (((leaf.map (e.renameAt next u)).filter
         fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx)
@@ -1176,16 +1176,18 @@ theorem tiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   set X := (leaf.map (e.renameAt next u)).filter
     fun c => !(e.goal.map (e.renameAt next u)).contains c
   have hren : ∀ c, e.renameAt next u c = c.rename σ ρ := fun _ => rfl
-  -- what is no formula is kept
-  have hkeep : ∀ c ∈ leaf, c.isFormula = false → e.renameAt next u c ∈ X := fun c hc hf => by
+  -- what is no formula and no sort condition is kept
+  have hkeep : ∀ c ∈ leaf, c.isFormulaOrSort = false → e.renameAt next u c ∈ X :=
+      fun c hc hf => by
     refine List.mem_filter.mpr ⟨List.mem_map_of_mem hc, ?_⟩
     cases hin : (e.goal.map (e.renameAt next u)).contains (e.renameAt next u c)
     · rfl
     · exfalso
       obtain ⟨g, hg, hgc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
       have h1 := List.all_eq_true.mp hgoal g hg
-      have h2 : (e.renameAt next u g).isFormula = (e.renameAt next u c).isFormula := by rw [hgc]
-      rw [hren, hren, rename_isFormula, rename_isFormula, h1, hf] at h2
+      have h2 : (e.renameAt next u g).isFormulaOrSort =
+          (e.renameAt next u c).isFormulaOrSort := by rw [hgc]
+      rw [hren, hren, rename_isFormulaOrSort, rename_isFormulaOrSort, h1, hf] at h2
       cases h2
   -- a positive atom, no ordering, is kept, or is the using context's
   have hatom : ∀ c ∈ leaf, ∀ a', e.renameAt next u c = .formula (.atom true a') →
@@ -1338,12 +1340,13 @@ theorem checkReductionFromR_tied (registry : GRuleRegistry Sig) [RegistryEvidenc
 
 /-! ## The contexts the checker reaches -/
 
-/-- A context without constraints but formulas records no premise loosely. -/
-theorem consumptionsTied_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions records no premise
+loosely. -/
+theorem consumptionsTied_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     ConsumptionsTied ctx :=
   NoConsumption.tiedIn fun c hc => by
     have := List.all_eq_true.mp h c hc
-    cases c <;> simp_all [Constraint.isFormula]
+    cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 /-- **Every premise a context the checker reaches records loosely is a premise of a node at its
 slot**, under every solution of its equations (`ConsumptionsTied`), over a structural carrier
@@ -1353,13 +1356,17 @@ leaves keep it.  It holds for any sources and criteria data: a source case recor
 loosely. -/
 theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hT : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) (hseed : ConsumptionsTied ctx₀) (ht : TableTied D.table)
+    (hg : registry.theory.groups = []) (hseed : ConsumptionsTied ctx₀) (hD : GraphTable D table)
+    (ht : TableTied table)
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (h : Reached registry refs D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
   | step hr hd _ _ hcs hc ih =>
-      exact checkReductionFromR_tied registry hT hv hg refs D ht (hnd _ hr) ih hd hcs _ hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_tied registry hT hv hg refs
+        (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc
 
 end Tamalean.Core.Refutation.Search

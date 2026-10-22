@@ -452,7 +452,8 @@ run_meta do
     let consts ← proofConstants thm
     for c in [``CertifiedSourcesOn.sound, ``SourceRefinement.soundOn_append] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
-    unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkReductionR_step do
+    unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph ||
+        consts.contains ``checkReductionR_step do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
     if consts.contains ``checkLeafPlan_sound_all then
       throwError "the proof of {thm} mentions checkLeafPlan_sound_all"

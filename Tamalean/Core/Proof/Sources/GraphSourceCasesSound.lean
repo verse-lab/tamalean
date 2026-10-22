@@ -69,7 +69,7 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
-    (fun c => c.foundInCtx E.frFromFresh ctx)
+    (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds hv.1 henv h) hgoalAt
   obtain ⟨c, hc, tv', iv', htv, hiv, hholds⟩ := h hv hn hπ hcs henv hgoal
   -- the use is below the supply

@@ -834,11 +834,15 @@ Every case of a checked reduction records loosely no step but the context's
 (`checkReductionFromR_rulesKept`). -/
 theorem Reached.noRule {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    (hseed : NoRule ctx₀) (ht : TableNoRule D.table) (h : Reached registry refs D ctx₀ ctx) :
+    {table : List (SourceEntry Sig)}
+    (hseed : NoRule ctx₀) (hD : GraphTable D table)
+    (ht : TableNoRule table) (h : Reached registry refs D ctx₀ ctx) :
     NoRule ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact ih.of_rulesKept (checkReductionFromR_rulesKept registry refs D ht hcs) hc
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact ih.of_rulesKept (checkReductionFromR_rulesKept registry refs
+        (D.withTable table) ht hcs) hc
 
 end Tamalean.Core.Refutation.Search

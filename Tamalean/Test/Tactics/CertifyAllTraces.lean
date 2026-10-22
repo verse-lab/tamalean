@@ -83,9 +83,10 @@ private partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   for thm in [``first_payload_pair, ``first_payload_pair_normalized, ``running_implies_fresh] do
     let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound_all do
+    unless consts.contains ``checkLeafPlan_sound_all ||
+        consts.contains ``checkLeafPlan_sound_all_graph do
       throwError "the proof of {thm} does not mention checkLeafPlan_sound_all"
-    for c in [``RedundancyCriteria.NonRedundant, ``checkLeafPlan_sound,
+    for c in [``RedundancyCriteria.NonRedundant, ``checkLeafPlan_sound, ``checkLeafPlan_sound_graph,
         ``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
   unless (← proofConstants ``running_implies_fresh).contains

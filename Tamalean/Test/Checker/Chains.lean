@@ -650,7 +650,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 9 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry
+info: certify: census: solveAction 3, freshUnique 2, openExistsAction 1, substitute 1; 1 substitute steps right after a source case or table entry; 5 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table, which the frontend registers:
@@ -661,14 +661,15 @@ theorem secret_certified : Lemmas.secret := by
 
 section NoTable
 
-/-- The empty table, in place of the model's. -/
+/-- The empty table, in place of the model's, which the frontend registers as graph sources. -/
 local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[], []⟩
 
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 22 nodes, 10 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 2, freshUnique 2, solveAction 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, producer 1, substitute 1; 0 substitute steps right after a source case or table entry
+info: certify: census: chainStep 2, freshUnique 2, solveAction 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, producer 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **Without the table** the attacker's `KU(~s)` has no source, so the search solves it by the
@@ -868,7 +869,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 23 nodes, 5 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: freshUnique 6, solveAction 4, substitute 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 4 substitute steps right after a source case or table entry
+info: certify: census: freshUnique 6, solveAction 4, substitute 4, nodeEq 2, decomposeFormula 1, openExistsAction 1; 4 substitute steps right after a source case or table entry; 18 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -879,14 +880,15 @@ theorem secret_certified : Lemmas.secret := by
 
 section NoTable
 
-/-- The empty table, in place of the model's. -/
+/-- The empty table, in place of the model's, which the frontend registers as graph sources. -/
 local instance (priority := high) : DefaultSourceTableUnderCriteria registry := ⟨[]⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[], []⟩
 
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 65 nodes, 29 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 8, solvePremise 7, substitute 7, freshUnique 6, nodeEq 2, producer 2, solveAction 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry
+info: certify: census: chainStep 8, solvePremise 7, substitute 7, freshUnique 6, nodeEq 2, producer 2, solveAction 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **Without the table**, by the rules and by chains, with a second chain for the attacker's
@@ -1007,7 +1009,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify_all_traces: plan of 7 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
 ---
-info: certify_all_traces: census: producer 2, decomposeFormula 1, solveAction 1; 0 substitute steps right after a source case or table entry
+info: certify_all_traces: census: producer 2, decomposeFormula 1, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify_all_traces` proves it**: its search unfolds the chains too, over every trace, with
@@ -1030,7 +1032,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify_all_traces: plan of 5 nodes, 2 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
 ---
-info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitute steps right after a source case or table entry
+info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **With the table over every trace**: the attacker's `KU(h(?0))` is solved by the entry of
@@ -1132,7 +1134,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 12 nodes, 3 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: freshUnique 3, solveAction 3, substitute 2, openExistsAction 1; 2 substitute steps right after a source case or table entry
+info: certify: census: freshUnique 3, solveAction 3, substitute 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 2 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`** of `chain_nested.spthy`: the chain from the output of `Wrap`

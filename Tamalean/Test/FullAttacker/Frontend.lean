@@ -111,7 +111,9 @@ run_meta do
     let consts ← proofConstants thm
     for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound,
         ``FullAttackerRequirements.requirements] do
-      unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
+      -- the plan checker's theorem, or its form with the graph sources the model's table is
+      unless consts.contains c || consts.contains (c.appendAfter "_graph") do
+        throwError "the proof of {thm} does not mention {c}"
 
 end Bridged
 
@@ -237,7 +239,9 @@ run_meta do
       ``Tamalean.Test.Reuse.Lemmas.secrecy_K] do
     let consts ← proofConstants thm
     for c in [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound] do
-      unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
+      -- the plan checker's theorem, or its form with the graph sources the model's table is
+      unless consts.contains c || consts.contains (c.appendAfter "_graph") do
+        throwError "the proof of {thm} does not mention {c}"
 
 /-- **`first_payload_pair` restated over `K` is false**: the attacker pairs `'1'` with a public
 name and sends the pair, and never sends the name alone.  The lemma on `KU` says that he knows

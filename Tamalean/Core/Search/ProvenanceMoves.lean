@@ -31,24 +31,24 @@ variable {Sig : GProtocolSignature}
 a leaf the leaf test leaves open, from a supply that bounds it: the solution of a premise position
 of a node (`accept_solvePremise`, at the first node of its slot, `headPosition_of_leafCloses`). -/
 theorem accept_of_provenanceMoves {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {next : Supply} {r : Reduction Sig} (hS : D.graphSources = []) (hb : next.Bounds ctx)
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
+    {next : Supply} {r : Reduction Sig} (hD : GraphTable D table) (hb : next.Bounds ctx)
     (hcl : leafCloses registry ctx = false) (h : r ∈ provenanceMoves registry D ctx) :
     ∃ m, searchAccept registry refs D next ctx r = some m := by
   obtain ⟨s, l, P, hp, rfl⟩ := mem_provenanceMoves h
-  exact accept_solvePremise hS hb (headPosition_of_leafCloses hcl hp)
+  exact accept_solvePremise hD hb (headPosition_of_leafCloses hcl hp)
 
 /-- **Where the search proposes a move that records where a message variable comes from, it has a
 move**: it accepts the move (`accept_of_provenanceMoves`), which its last tier proposes after
 every other move (`acceptedMoves_ne_nil_of_provenanceMoves`). -/
 theorem acceptedMoves_ne_nil_of_provenanceMoves_ne_nil {registry : GRuleRegistry Sig}
-    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} (hS : D.graphSources = []) (hb : next.Bounds ctx)
+    {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {table : List (SourceEntry Sig)} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} (hD : GraphTable D table) (hb : next.Bounds ctx)
     (hcl : leafCloses registry ctx = false) (h : provenanceMoves registry D ctx ≠ []) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   obtain ⟨r, rs, hrs⟩ := List.exists_cons_of_ne_nil h
   have hr : r ∈ provenanceMoves registry D ctx := hrs ▸ List.mem_cons_self
-  obtain ⟨m, hm⟩ := accept_of_provenanceMoves (refs := refs) hS hb hcl hr
+  obtain ⟨m, hm⟩ := accept_of_provenanceMoves (refs := refs) hD hb hcl hr
   exact acceptedMoves_ne_nil_of_provenanceMoves hr hm
 
 end Tamalean.Core.Refutation.Search

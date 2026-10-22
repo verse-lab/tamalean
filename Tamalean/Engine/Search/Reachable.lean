@@ -18,11 +18,11 @@ that every other leaf it leaves open has a move, are over these leaves
 (`Tamalean/Core/Search/Completeness.lean`).  The leaves the search fails with are among them
 (`synthPlanE_leaves`, in `Tamalean/Core/Search/Driver.lean`).
 
-`Reached` is wider: the contexts that reductions the checker accepts reach from a seed, in any
-order, with any supply and any case (`checkReductionFromR`).  The search's moves are such
-reductions, and so are a plan's, written by hand or not, where its data has no graph source (the
-plan checker's `solveAction` and `solvePremise` read those first, `checkReductionFromG`), and a
-step tactic's.  The invariant the solved check rests on is stated over these contexts, so that
+`Reached` is wider: the contexts that reductions the plan checker accepts reach from a seed, in
+any order, with any supply and any case (`checkReductionFromG`: the data's graph sources first at
+`solveAction` and `solvePremise`, then the table and the rules).  The search's moves are such
+reductions, and so are a plan's, written by hand or not, and a step tactic's where its data has
+no graph source.  The invariant the solved check rests on is stated over these contexts, so that
 it covers every leaf the check is asked of.
 
 The second half of the module has the checks of the scope the statements are for, most of
@@ -83,8 +83,8 @@ inductive SearchReachable (registry : GRuleRegistry Sig) (refs : List (SourceRef
 
 /-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence, the
 sources `refs` and the criteria's data `D` (the data of no criteria for a statement over every
-trace): the seed, and every case of a reduction the checker accepts at a context it reaches
-(`checkReductionFromR`), in any order, whose data apply no destructor
+trace): the seed, and every case of a reduction the plan checker accepts at a context it reaches
+(`checkReductionFromG`), in any order, whose data apply no destructor
 (`Reduction.dataConstructorOnly`: the bindings of an instance, the target of a rewriting) and
 have no public name with a prime (`Reduction.dataUnprimed`), from a supply that bounds the
 context (`Supply.Bounds`: above its metavariables and its slots, so the names a case takes are
@@ -105,7 +105,7 @@ inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       {c : Supply × Ctx Sig} :
       Reached registry refs D ctx₀ ctx → r.dataConstructorOnly = true → r.dataUnprimed = true →
       next.Bounds ctx →
-      checkReductionFromR registry refs D next ctx r = some cases → c ∈ cases →
+      checkReductionFromG registry refs D next ctx r = some cases → c ∈ cases →
       Reached registry refs D ctx₀ c.2
 
 mutual
@@ -156,6 +156,36 @@ as `enterSeed` builds a seed.  So it has no node, no edge, no step recorded loos
 normal-form condition. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormula
+
+/-- The constraint is a formula or a sort condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaOrSort : Constraint Sig → Bool
+  | .formula _ | .termCondition _ => true
+  | _ => false
+
+/-- **The context has no constraint but formulas and sort conditions**: the goal of a source
+table's entry, which for a fresh name is `KU(?0)` with `isFresh ?0`.  Like a context of formulas
+only, it has no node, no edge, no step recorded loosely and no normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasAndSortsB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.isFormulaOrSort
+
+/-- A context of formulas only has no constraint but formulas and sort conditions. -/
+theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+    ctx.formulasAndSortsB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
+
+/-- **The data's graph sources are the entries of a source table, and it has no table of its
+own**: the data a model's tables reach the search with (`SourceEntry.graphSources`, as the
+frontend registers them), with goals of formulas and sort conditions only, so that each entry
+gives, as a graph source, the cases it gives (`graphActionCases?_graphSources`). -/
+structure GraphTable (D : CriteriaData Sig) (table : List (Checker.SourceEntry Sig)) : Prop where
+  /-- No table on the table path. -/
+  noTable : D.table = []
+  /-- The graph sources are the table's entries. -/
+  sources : D.graphSources = Checker.SourceEntry.graphSources table
+  /-- Each entry's goal has no constraint but formulas and sort conditions. -/
+  goals : ∀ e ∈ table, e.goal.formulasAndSortsB = true
 
 /-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
 built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step

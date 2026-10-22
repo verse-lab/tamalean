@@ -293,6 +293,49 @@ def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .solvePremise t l => (graphPremiseCases? registry D.graphSources next ctx t l).isSome
   | _ => false
 
+/-- **A `solveAction` that takes the cases of a fresh name's graph source**: the first graph
+source of the data that applies at the action, as the plan checker reads it
+(`graphActionCases?`), has a sort condition in its goal (the entry of a fresh name). -/
+def freshSourceAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Reduction Sig → Bool
+  | .solveAction s A =>
+      (nodesAt ctx s).isEmpty &&
+        (match D.graphSources.find? fun g =>
+            ((g.useAtAction? A s).bind (g.casesAt? registry next ctx)).isSome with
+          | some g => g.goal.any (fun c => c matches .termCondition (.isFresh _))
+          | none => false)
+  | _ => false
+
+/-- **The plan nodes below the cases of a fresh name's graph source** (`freshSourceAt?`), in the
+plan `plan` at `ctx`, whose supply is `next`, walked as `leafPlanOf` walks it (a case the
+syntactic closer closes is a leaf of its own): the plan's nodes, those below the outermost use of
+such a source (`inFresh`: below one already), and of those the nodes of its sub-plans that start
+with `freshUnique`, a case in which another step takes the name, which an entry per rule that
+takes `Fr` would close inside itself.  For the statistics only. -/
+partial def freshCensus (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (inFresh : Bool) (next : Supply) (ctx : Ctx Sig) :
+    Plan Sig → Nat × Nat × Nat
+  | .close _ => (1, 0, 0)
+  | .reduce r cases =>
+      match checkReductionFromG registry refs D next ctx r with
+      | none => (1, 0, 0)
+      | some ctxs =>
+          let fresh := !inFresh && freshSourceAt? registry D next ctx r
+          let (subs, _) := ctxs.foldl (fun (acc, ps) br =>
+              if prunedCase registry br.2 then (acc.push ((1, 0, 0), false), ps)
+              else match ps with
+                | p :: ps =>
+                    (acc.push (freshCensus registry refs D (inFresh || fresh) br.1 br.2 p,
+                      p matches .reduce (.freshUnique _) _), ps)
+                | [] => (acc, []))
+            ((#[] : Array ((Nat × Nat × Nat) × Bool)), cases)
+          let size := (subs.map (·.1.1)).foldl (· + ·) 0
+          if fresh then
+            (1 + size, size, ((subs.filter (·.2)).map (·.1.1)).foldl (· + ·) 0)
+          else
+            (1 + size, (subs.map (·.1.2.1)).foldl (· + ·) 0,
+              (subs.map (·.1.2.2)).foldl (· + ·) 0)
+
 /-- **The statistics of a reduction of the plan**, `r` at `ctx` with the sub-plans `cases`: one
 more node of its kind, and, where it takes a source case or a table entry (`usesSource`), the
 `substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
@@ -372,6 +415,7 @@ def leafPlanSizeList : List (LeafPlan Sig) → Nat
   | [] => 0
   | p :: ps => leafPlanSize p + leafPlanSizeList ps
 end
+
 
 /-- A constraint about a step's facts: a fact in a state, a premise or a conclusion of a step, a
 consumed fresh name, or a node (the step's rule instance, `Constraint.node`).  No closer reads
@@ -577,6 +621,10 @@ structure LeafPlanData where
   /-- The `substitute` steps that follow a source case or a table entry at once
   (`LeafAcc.afterSource`). -/
   afterSource : Nat := 0
+  /-- The plan nodes below the cases of a fresh name's graph source, and, of those, the nodes of
+  its sub-plans that start with `freshUnique` (`freshCensus`), computed only where they are read;
+  for the statistics. -/
+  freshNodes : Thunk (Nat × Nat) := Thunk.pure (0, 0)
   deriving Inhabited
 
 /-- `p` with every leaf in Lean's context whose position among those leaves, counted from `k`,
@@ -635,7 +683,10 @@ def leafPlanData (registry : GRuleRegistry Sig) (refs : List (SourceRefinement r
                   | .lean => none
                 nodes := leafPlanSize lp
                 fallbacks := lean.map fun (_, r) => r.bind SearchCloser.named?
-                kinds := acc.kinds, afterSource := acc.afterSource }
+                kinds := acc.kinds, afterSource := acc.afterSource
+                freshNodes := Thunk.mk fun _ =>
+                  let (_, u, m) := freshCensus registry refs D false (Supply.ofCtx ctx) ctx plan
+                  (u, m) }
       | _, _ => .error "the plan with explicit leaves could not be encoded"
 
 /-- The plan that closes the leaf `ctx` at once, if there is one (`closingPlan?`), with explicit

@@ -76,8 +76,8 @@ structure GraphSource (Sig : GProtocolSignature) where
 /-- **A constraint of a goal is found in the using context**: a node among the context's nodes,
 any other in the context's expansion, as `Constraint.foundIn` finds it there.  The expansion has
 no node: it reads a node as its loose record. -/
-def Constraint.foundInCtx (frFresh : Bool) (ctx : Ctx Sig) (c : Constraint Sig) : Bool :=
-  if c.isNode then ctx.contains c else c.foundIn frFresh ctx.expand
+def Constraint.foundInCtx (ctx : Ctx Sig) (c : Constraint Sig) : Bool :=
+  if c.isNode then ctx.contains c else c.foundIn ctx.expand
 
 namespace GraphSource
 
@@ -141,11 +141,11 @@ def normalMetas (g : GraphSource Sig) : List TermMetaId :=
 and slots replaced by the use's, is found in the using context (`Constraint.foundInCtx`: a node
 among its nodes, any other in its expansion), and that replacement means what it says
 (`Constraint.renameSafe`). -/
-def goalAt (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (g : GraphSource Sig)
+def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   g.goal.all fun c =>
     c.renameSafe registry.theory u.termOf u.slotOf g.normalMetas &&
-      (c.rename u.termOf u.slotOf).foundInCtx E.frFromFresh ctx
+      (c.rename u.termOf u.slotOf).foundInCtx ctx
 
 /-- **The use is below the supply**, as for an entry (`SourceEntry.useBelow`): so the local names
 of a case, moved above the supply, meet none of the use's. -/
@@ -225,6 +225,12 @@ def SourceEntry.toGraphSource (e : SourceEntry Sig) (premise : Option Nat := non
   goal := e.goal
   premise := premise
   cases := fun u ctx => if e.guard u.termOf ctx then some e.cases else none
+
+/-- **A table as graph sources**: each entry as an action source (`SourceEntry.toGraphSource`), in
+the table's order.  What the frontend registers for a model's tables
+(`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`). -/
+def SourceEntry.graphSources (table : List (SourceEntry Sig)) : List (GraphSource Sig) :=
+  table.map fun e => e.toGraphSource
 
 /-- **A source with further cases in front of its own**, where it gives any: the cases `extra`
 need not cover anything, since a list of cases that covers still covers with more

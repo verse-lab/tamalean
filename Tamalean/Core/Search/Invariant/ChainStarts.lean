@@ -156,16 +156,16 @@ theorem NoChain.not_mem {X : Ctx Sig} (h : NoChain X) (s : TimeMetaId) (k : Nat)
 theorem NoChain.chainsStartIn {C X : Ctx Sig} (h : NoChain X) : ChainsStartIn C X :=
   fun s k t l hc => absurd hc (h.not_mem s k t l)
 
-/-- A context without constraints but formulas has no chain. -/
-theorem noChain_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions has no chain. -/
+theorem noChain_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     NoChain ctx := fun c hc => by
   have := List.all_eq_true.mp h c hc
-  cases c <;> simp_all [Constraint.isFormula]
+  cases c <;> simp_all [Constraint.isFormulaOrSort]
 
-/-- A seed without constraints but formulas keeps the invariant. -/
-theorem chainStarts_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions keeps the invariant. -/
+theorem chainStarts_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     ChainStarts ctx :=
-  (noChain_of_formulasOnlyB h).chainsStartIn
+  (noChain_of_formulasAndSortsB h).chainsStartIn
 
 @[simp] theorem noChain_nil : NoChain ([] : Ctx Sig) := nofun
 
@@ -752,7 +752,7 @@ theorem kdBeforeKu_noChain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
 constraint but formulas, so that a case leaves out none of a leaf's nodes.  The empty table is
 so. -/
 def TableChainStarts (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasOnlyB = true ∧ ∀ leaf ∈ e.cases, ChainStarts leaf
+  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, ChainStarts leaf
 
 theorem tableSolveActionCases?_startsKept [RegistryEvidence registry]
     {table : List (SourceEntry Sig)} (ht : TableChainStarts table) {s : TimeMetaId}
@@ -782,8 +782,8 @@ theorem tableSolveActionCases?_startsKept [RegistryEvidence registry]
           obtain ⟨g, hg, hge⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
           have hf := List.all_eq_true.mp hgoal g hg
           cases g with
-          | formula φ => simp [SourceEntry.renameAt, Constraint.rename] at hge
-          | _ => simp [Constraint.isFormula] at hf
+          | formula φ | termCondition _ => simp [SourceEntry.renameAt, Constraint.rename] at hge
+          | _ => simp [Constraint.isFormulaOrSort] at hf
         rw [hno]
         rfl
       simp only [SourceEntry.caseAt, Supply.case]
@@ -901,12 +901,15 @@ a group, where the seed's chains do and the source table's leaves keep it.  Ever
 checked reduction keeps it (`checkReductionFromR_startsKept`). -/
 theorem Reached.chainStarts {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    {table : List (SourceEntry Sig)}
     (hv : registry.theory.variants = []) (hg : registry.theory.groups = [])
-    (hseed : ChainStarts ctx₀) (ht : TableChainStarts D.table)
+    (hseed : ChainStarts ctx₀) (hD : GraphTable D table)
+    (ht : TableChainStarts table)
     (h : Reached registry refs D ctx₀ ctx) : ChainStarts ctx := by
   induction h with
   | seed => exact hseed
   | step _ _ _ _ hcs hc ih =>
-      exact checkReductionFromR_startsKept registry hv hg refs D ht hcs _ hc ih
+      rw [hD.checkReductionFromG_eq] at hcs
+      exact checkReductionFromR_startsKept registry hv hg refs (D.withTable table) ht hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

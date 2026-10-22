@@ -787,23 +787,12 @@ every trace (`none`), the latter only.  With them, the source refinements the se
 them in place of the `DefaultSources`, and the sources' certificate over the traces the criteria
 keep (every trace for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR`: from their instance
 of `CertifiedGraphSources` (`CertifiedGraphSources.extendsOnOn`), or, under criteria, of
-`CertifiedGraphSourcesOn` for `R.NonRedundant`; a list without one is an error.  `none` where the
+`CertifiedGraphSourcesOn` for `R.NonRedundant`.  The sources for the criteria are taken only
+where they are certified over `R`'s traces: a file that declares criteria of its own for the model
+reads its sources over every trace.  A list without a certificate is an error.  `none` where the
 registry has no graph sources: the plan is checked as before them. -/
 def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     MetaM (Option GraphData) := do
-  let under? ← if criteria?.isSome then
-      synthInstance? (← mkAppM ``DefaultGraphSourcesUnderCriteria #[registry])
-    else pure none
-  let (S, refs) ← match under? with
-    | some inst =>
-        pure (← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources
-            #[none, some registry, some inst],
-          ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.refs #[none, some registry, some inst])
-    | none => do
-        let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry])
-          | return none
-        pure (← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst],
-          ← mkAppOptM ``DefaultGraphSources.refs #[none, some registry, some inst])
   let NR ← match criteria? with
     | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
     | none => do
@@ -811,29 +800,54 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) 
         let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
         withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
   let ns := `Tamalean.Core.Refutation.Checker
-  if let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry]) then
-    let h ← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
-      #[none, some registry, none, some S, some NR, some cert]
-    return some { sources := S, refs := refs, NR := NR, cert := h }
+  -- the certificate of the sources `S` over the traces `NR` keeps: one over every trace, or,
+  -- under criteria, one over theirs
+  let certified (S : Expr) : MetaM (Option Expr) := do
+    if let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry]) then
+      return some (← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
+        #[none, some registry, none, some S, some NR, some cert])
+    if criteria?.isSome then
+      if let some cert ← findCertificate (ns ++ `CertifiedGraphSourcesOn) S
+          (pre := #[registry, NR]) then
+        return some (← mkAppOptM (ns ++ `CertifiedGraphSourcesOn.extendsOnOn)
+          #[none, some registry, none, some S, some NR, some cert])
+    return none
+  -- the sources for the criteria, where they are certified over the traces these criteria keep
+  -- (a file that declares other criteria than the model's keeps the sources over every trace)
   if criteria?.isSome then
-    if let some cert ← findCertificate (ns ++ `CertifiedGraphSourcesOn) S
-        (pre := #[registry, NR]) then
-      let h ← mkAppOptM (ns ++ `CertifiedGraphSourcesOn.extendsOnOn)
-        #[none, some registry, none, some S, some NR, some cert]
-      return some { sources := S, refs := refs, NR := NR, cert := h }
-  throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
-    A plan that reads graph sources needs one: register \
-    `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩` for sources \
-    certified over every trace, or `instance : CertifiedGraphSourcesOn registry \
-    <criteria>.NonRedundant <sources> := ⟨…⟩` for sources certified under the model's criteria."
+    if let some inst ← synthInstance? (← mkAppM ``DefaultGraphSourcesUnderCriteria #[registry]) then
+      let S ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources #[none, some registry, some inst]
+      if let some h ← certified S then
+        return some { sources := S, NR := NR, cert := h
+                      refs := ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.refs
+                        #[none, some registry, some inst] }
+  let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry]) | return none
+  let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst]
+  let refs ← mkAppOptM ``DefaultGraphSources.refs #[none, some registry, some inst]
+  let some h ← certified S
+    | throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
+        A plan that reads graph sources needs one: register \
+        `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩` for \
+        sources certified over every trace, or `instance : CertifiedGraphSourcesOn registry \
+        <criteria>.NonRedundant <sources> := ⟨…⟩` for sources certified under the model's \
+        criteria."
+  return some { sources := S, refs := refs, NR := NR, cert := h }
 
 /-- **The source refinements a search with the graph sources `graph?` reads**: those of a `using`
 clause; without one, the refinements the registry names beside its graph sources
-(`DefaultGraphSources.refs`), in place of its default sources (`elabRefs`). -/
+(`DefaultGraphSources.refs`), in place of its default sources (`elabRefs`), and, under criteria,
+the model's own sources for them (`DefaultSourcesUnderCriteria`) in front, which no frontend
+registers: a model file that registers them asks for them. -/
 def graphRefs (registry : Expr) (refsStx? : Option Syntax) (overEveryTrace : Bool)
     (graph? : Option GraphData) : TacticM Expr :=
   match refsStx?, graph? with
-  | none, some G => pure G.refs
+  | none, some G => do
+      if overEveryTrace then return G.refs
+      let some inst ← synthInstance? (← mkAppM ``DefaultSourcesUnderCriteria #[registry])
+        | return G.refs
+      mkAppM ``HAppend.hAppend
+        #[← mkAppOptM ``DefaultSourcesUnderCriteria.sources #[none, some registry, some inst],
+          G.refs]
   | _, _ => elabRefs registry refsStx? overEveryTrace
 
 /-- **The data a plan with graph sources is checked with**: `D` with the source table `T` of
@@ -1771,13 +1785,15 @@ private def leafPlanStats (tacticName over : String) (d : Search.LeafPlanData) :
     checked over {over}"
 
 /-- The census line of a plan (`tamalean.certifyStats`): its reductions by kind, most frequent
-first, and the `substitute` steps that follow the use of a source case or a table entry at once
-(`Search.LeafAcc.tally`). -/
+first, the `substitute` steps that follow the use of a source case or a table entry at once
+(`Search.LeafAcc.tally`), and the plan nodes below a fresh name's graph source, with those below a
+`freshUnique` that starts one of its cases (`Search.freshCensus`). -/
 private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : String :=
   let kinds := (d.kinds.mergeSort fun a b => a.2 > b.2 || (a.2 == b.2 && a.1 ≤ b.1)).map
     fun (k, n) => s!"{k} {n}"
   s!"{tacticName}: census: {", ".intercalate kinds}; {d.afterSource} substitute steps right \
-    after a source case or table entry"
+    after a source case or table entry; {d.freshNodes.get.1} nodes below a fresh name's source, \
+    {d.freshNodes.get.2} of them below a freshUnique at its case"
 
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`; the plan as checked, its fallbacks taken. -/
