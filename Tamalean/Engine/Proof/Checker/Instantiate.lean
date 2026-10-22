@@ -12,7 +12,8 @@ A formula of the context whose leading block of universals (message and time bin
 order) is `∀x̄ ∀#ī. d₁ ∨ … ∨ dₙ` holds at every value of its binders.  `instantiateE` takes the
 values from the plan (`σb`, `ρb`), drops each disjunct the context refutes (`refutedIn`:
 Tamarin's atom valuation, comparing atoms syntactically, after substituting the context's
-definitions, or modulo the theory), and returns the rest, instantiated.  A lemma
+definitions, or modulo the theory, and taking two slots of one class of the context's time
+equalities for one), and returns the rest, instantiated.  A lemma
 `∀x̄ ∀#ī. G₁@#i₁ ∧ … ∧ Gₖ@#iₖ ⇒ ψ` is applicable when the binders are chosen so that every
 guard `¬Gⱼ@#iⱼ` is refuted by an observation, and every equality of the antecedent (Tamarin's
 equality guard, the disjunct `¬(s = t)`) by the context: the residual is then `ψ` alone.  The
@@ -79,8 +80,9 @@ def theoryClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 
 /-- A disjunct the context makes false (Tamarin's atom valuation): `ff`; a negated equation
 between equal terms, or an equation the checker's closers refute modulo the theory
-(`theoryClash`); `¬(#i = #i)`; an ordering atom the context's `before` relation decides; or an
-atom whose complement the context holds. -/
+(`theoryClash`); `¬(#i = #j)` where `#i` and `#j` are one slot or two of one class of the
+context's time equalities (`sameSlot`), which Tamarin substitutes into one; an ordering atom the
+context's `before` relation decides; or an atom whose complement the context holds. -/
 def refutedIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
   | .ff => true
@@ -92,7 +94,7 @@ def refutedIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTe
         | false, .tLt i j => before ctx i j
         | true, .tLt i j => decide (i = j) || before ctx j i
         | true, .tEq i j => before ctx i j || before ctx j i
-        | false, .tEq i j => decide (i = j)
+        | false, .tEq i j => sameSlot ctx i j
         | true, .mEq p q => theoryClash registry (.formula (.atom true (.mEq p q)) :: ctx)
         | _, _ => false)
       || ctx.any fun c => match c with

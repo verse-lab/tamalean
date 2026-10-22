@@ -1,0 +1,15 @@
+/* A time equality guard that two equalities of the leaf refute: the negation's universal has the
+   guard `#x = #i`, and the existential it opens has `#k = #j` and `#j = #i`.  The step of R the
+   search adds for `D()` at `#k` logs `B()` there. */
+theory SolvedEqChain
+begin
+
+rule R:
+  [ ] --[ A(), B(), C(), D() ]-> [ ]
+
+/* true: the step of R that logs A() logs B() too, so the assumption fails where A() is logged */
+lemma eq_chain:
+  "All #i. A() @ #i & (All #x. B() @ #x & #x = #i ==> F) ==>
+     not (Ex #k #j. D() @ #k & C() @ #j & #k = #j & #j = #i)"
+
+end

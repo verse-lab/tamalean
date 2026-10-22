@@ -1,5 +1,6 @@
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Leaves.Lemmas
+import Tamalean.Engine.Search.RefutationSearch
 import Tamalean.Engine.Tactics.LeafAutomation
 import Tamalean.Test.Checker.OpenEquality
 
@@ -9,8 +10,9 @@ import Tamalean.Test.Checker.OpenEquality
 Regression examples for `Tamalean/Engine/Proof/Constraints/SlotClasses.lean` and
 `TimeGuard.lean`, on the signature of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the
 slots a context's equalities identify, and the closers on time points that read them, alone and
-through the search's leaf closer.  The kernel runs none of these closers: a leaf they close is
-closed in Lean's context, where `omega` decides its time points (the last section).
+through the search's leaf closer; and the instance of a universal, whose time equality guard the
+classes refute.  The kernel runs none of these closers: a leaf they close is closed in Lean's
+context, where `omega` decides its time points (the last section).
 -/
 
 namespace Tamalean.Test.Checker.SlotClasses
@@ -168,18 +170,74 @@ example :
 /-! ## What `instantiate` reads of the classes
 
 The reduction that instantiates a universal drops the disjuncts the context refutes
-(`refutedIn`).  It refutes a negated slot equality by one equality of the context, in either
-orientation, and not by two; and it does not refute an ordering between two slots of one
-class.  Such a disjunct stays in the instance, and the closers above read it once it is an
-atom of the context. -/
+(`refutedIn`).  It refutes a negated slot equality where the context's equalities make the two
+slots one class (`sameSlot`), as Tamarin, which substitutes them into one slot; it does not
+refute an ordering between two slots of one class.  Such a disjunct stays in the instance, and
+the closers above read it once it is an atom of the context. -/
 
 example :
     refutedIn freeReg [] 1 [eq 2 0] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = true := by decide
 
+/-- Two equalities make `#0` and `#2` one class.  The reduction used to refute the negated
+equality by one equality of the context only. -/
 example :
-    refutedIn freeReg [] 1 [eq 0 1, eq 1 2] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = false := by decide
+    refutedIn freeReg [] 1 [eq 0 1, eq 1 2] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = true := by decide
+
+/-- One equality short, the two slots are apart. -/
+example :
+    refutedIn freeReg [] 1 [eq 0 1] (.atom false (.tEq ⟨0⟩ ⟨2⟩)) = false := by decide
 
 example : refutedIn freeReg [] 1 [eq 0 1] (.atom true (.tLt ⟨0⟩ ⟨1⟩)) = false := by decide
+
+/-- `Run(g)`, the action the universal below is guarded by. -/
+private def runG : GActionPattern sig := .ProtoAction .run [.const "g"]
+
+/-- `∀#9. (¬Run(g) @ #9 ∨ ¬(#9 = #1)) ∨ ⊥`, the negation normal form of Tamarin's
+`All #x. Run(g) @ #x & #x = #1 ==> F`: an action guard, and an equation guard between two slots
+on the antecedent's side (`Search.guardedOf`). -/
+def chainUniversal : NNFFormula sig :=
+  .allT ⟨9⟩ (.or (.or (.atom false (.action runG ⟨9⟩)) (.atom false (.tEq ⟨9⟩ ⟨1⟩))) .ff)
+
+/-- The equality is a guard, whose instance the search's test of a useful instance asks the
+checker to refute. -/
+example : (Search.guardedOf chainUniversal).map (·.eqs) = some [.tEq ⟨9⟩ ⟨1⟩] := by decide
+
+/-- **A time equality guard refuted through a chain of equalities**: `#1 = #2`, `#2 = #3`, and
+`Run(g)` observed at `#3`.  The instance at `#9 ↦ #3` has the guard `Run(g) @ #3`, which the
+observation refutes, the guard `#3 = #1`, which the two equalities refute, and `⊥`: no disjunct
+is left, and the branch closes.  The reduction used to keep `¬(#3 = #1)`, and the search found
+the instance of no use, since a guard was left; but a trace gives the three slots one time
+point, where the universal is false. -/
+def chainCtx : Ctx sig := [.formula chainUniversal, eq 1 2, eq 2 3, .observed runG ⟨3⟩]
+
+example :
+    checkReduction freeReg [] chainCtx (.instantiate chainUniversal [] [(⟨9⟩, ⟨3⟩)]) =
+      some [] := by
+  decide
+
+/-- One equality short, the instance keeps the guard `¬(#1 = #3)`. -/
+example :
+    checkReduction freeReg [] (chainCtx.erase (eq 2 3))
+      (.instantiate chainUniversal [] [(⟨9⟩, ⟨3⟩)]) =
+      some [.formula (.atom false (.tEq ⟨1⟩ ⟨3⟩)) :: chainCtx.erase (eq 2 3)] := by
+  decide
+
+/-- The move is the instance of `φ` at `σ`/`ρ`. -/
+private def isInstance (φ : NNFFormula sig) (σ : Bindings sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) : Option (Reduction sig) → Bool
+  | some (.instantiate φ' σ' ρ') => decide (φ' = φ ∧ σ' = σ ∧ ρ' = ρ)
+  | _ => false
+
+/-- The search takes that instance (`saturationMove?`, whose test of a useful instance asks the
+checker to refute every equation guard); one equality short, it takes none, since the guard is
+left. -/
+example :
+    isInstance chainUniversal [] [(⟨9⟩, ⟨3⟩)] (Search.saturationMove? freeReg chainCtx {}) =
+      true := by
+  decide
+
+example : (Search.saturationMove? freeReg (chainCtx.erase (eq 2 3)) {}).isNone = true := by
+  decide
 
 /-! ## In Lean's context
 

@@ -1757,9 +1757,17 @@ structure ConstructionGaps (registry : GRuleRegistry Sig) (refs : List (SourceRe
   * the instance at such a match passes the checker (`SolvedForm.InstanceRead`): it captures no
     variable (the checker rejects it otherwise, and then the saturation skips it; this needs the
     invariant that no free variable or slot of a leaf is a bound one of its formulas), and the
-    checker refutes each guard at it (`refutedIn`); a time equality between two slots is refuted
-    only where they are one slot or the leaf has that equality, not where several equalities make
-    them one class.
+    checker refutes each guard at it (`refutedIn`).  It refutes a time equality between two slots
+    where the leaf's time equalities make them one class (`sameSlot`), as Tamarin, which
+    substitutes such slots into one.  The guard holds on the built trace where its two slots have
+    one time point, so what is left of it is that the construction gives the slots a guard
+    compares two time points where they are two classes.  It need not: a class takes the position
+    of a step that stands for it, which can be another class's (a class without a step, or one
+    whose attacker step the trace has already), a class that only places facts in a state takes
+    its cut, a slot without a time point has `0`, and `Built.Sound` keeps two classes apart only
+    where a negated time equality of the leaf separates them (`Built.Sound.apart`).  This needs an
+    invariant that the construction gives a class with a node of a protocol rule or of `isend` a
+    step of its own, and that the slots a guard compares are of such classes.
   Discharged by those proofs. -/
   guardsMatched : ∀ l w rz, BuiltFromSolved registry refs D lemmas ctx₀ l w rz →
     OpenNamesFaithful registry (readCtx l.ctx) → LemmasHold registry lemmas →

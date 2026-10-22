@@ -5,8 +5,9 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 # The classes of slots: the proofs
 
 The soundness of the classes of slots the context's equalities identify, which the merge of two
-nodes (`NodeEqSound.lean`), edge uniqueness (`EdgesSound.lean`) and the open-equality closer
-(`OpenEqualitySound.lean`) read: two slots of one class are one time point (`sameSlot_sound`).
+nodes (`NodeEqSound.lean`), edge uniqueness (`EdgesSound.lean`), the open-equality closer
+(`OpenEqualitySound.lean`) and the instance of a universal (`InstantiateSound.lean`) read: two
+slots of one class are one time point (`sameSlot_sound`).
 The cycle and slot-equality closers of `SlotClasses.lean` are the search's judgement, and no proof
 reads them.  The code is in `SlotClasses.lean`.
 -/
