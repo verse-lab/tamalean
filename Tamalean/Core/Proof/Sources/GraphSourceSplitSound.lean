@@ -7,8 +7,8 @@ import Tamalean.Core.Proof.Checker.RedundancyNormal
 A graph source certified over every trace may have cases that no trace the criteria keep
 realizes: over every trace a construction at a symbol of the theory can log the goal's term at
 the goal (`exp(x, one)` is `x`), and the criteria's normal construction keeps no trace with such
-a step where the term is off the theory's layer, a name or a signature, say.  `certify` reads the
-source without those cases (`DefaultGraphSourcesUnderCriteria`) and `certify_all_traces` the
+a step where the term is off the theory's layer, such as a name or a signature.  `certify` reads
+the source without those cases (`DefaultGraphSourcesUnderCriteria`) and `certify_all_traces` the
 source with them (`DefaultGraphSources`).  One certificate, over every trace, gives both:
 
 * **`GraphSource.ExtendsOn.of_union`**: a source `g` is certified over the traces `NR` keeps where
@@ -245,8 +245,8 @@ theorem onLayer_of_constructionAtGoal {registry : GRuleRegistry Sig} [RegistryEv
 
 /-! ## The steps a source leaves out -/
 
-/-- **The steps a model's check says are constructions are**: every step `keep` keeps at the goal
-is an action `KU(f(…))` of the construction rule of `f`, for `f` of `inT`. -/
+/-- **What a model's check says**: every step `keep` keeps at the goal is an action `KU(f(…))` of
+the construction rule of `f`, for `f` of `inT`. -/
 theorem stepsAreTheoryConstructions_spec {registry : GRuleRegistry Sig}
     {keep : GLawfulProtocolRule Sig → Sig.GTermPattern → Bool} {inT : Sig.FunSym → Bool}
     (h : stepsAreTheoryConstructions registry keep inT = true)
