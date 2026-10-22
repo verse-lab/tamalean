@@ -1071,7 +1071,7 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let freshName := s!"{registry}FreshNames"
   let fresh ← lawThen laws "ConstructionLaws"
     (s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
-      s!"  ⟨by decide +kernel, {laws}⟩")
+      s!"  .ofCheck (by decide +kernel) ({laws})")
   let orderName := s!"{registry}DeconstructionFirst"
   let order ← lawThen roots "KeepsArgwiseRoots"
     (s!"def {orderName} : Tamalean.Core.DeconstructionFirst.Requirements {registry} :=\n" ++
@@ -1275,7 +1275,7 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
         if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
           if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
               s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
-              s!"  ⟨by decide +kernel, {laws}⟩") then
+              s!"  .ofCheck (by decide +kernel) ({laws})") then
             tryEmitCmd (s!"def {freshName} : Tamalean.Core.DeductionOrder.FreshRequirements " ++
               s!"{registry} {orderName}.deduction.deduction :=\n  {name}.freshOrder {constructName}")
           else pure false
