@@ -1777,13 +1777,15 @@ private def leafPlanStats (tacticName over : String) (d : Search.LeafPlanData) :
     checked over {over}"
 
 /-- The census line of a plan (`tamalean.certifyStats`): its reductions by kind, most frequent
-first, and the `substitute` steps that follow the use of a source case or a table entry at once
-(`Search.LeafAcc.tally`). -/
+first, the `substitute` steps that follow the use of a source case or a table entry at once
+(`Search.LeafAcc.tally`), and the plan nodes below a fresh name's graph source, with those below a
+`freshUnique` that starts one of its cases (`Search.freshCensus`). -/
 private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : String :=
   let kinds := (d.kinds.mergeSort fun a b => a.2 > b.2 || (a.2 == b.2 && a.1 ≤ b.1)).map
     fun (k, n) => s!"{k} {n}"
   s!"{tacticName}: census: {", ".intercalate kinds}; {d.afterSource} substitute steps right \
-    after a source case or table entry"
+    after a source case or table entry; {d.freshNodes.get.1} nodes below a fresh name's source, \
+    {d.freshNodes.get.2} of them below a freshUnique at its case"
 
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`; the plan as checked, its fallbacks taken. -/
