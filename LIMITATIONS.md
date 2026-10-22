@@ -1778,7 +1778,10 @@ Currently supported:
 - contradictions compared modulo the equational theory after substituting the
   context's own equations (`openContra`), a sort condition or equation that
   the theory's normal-form heads rule out (`sortedClash`), and an equation that
-  pairwise-distinct fresh names cannot satisfy (`atomDistinctClash`);
+  pairwise-distinct fresh names cannot satisfy, or of two terms without
+  metavariables whose normal forms differ, two different names among them,
+  fresh or public (`atomDistinctClash`), as Tamarin's unification fails on two
+  different names;
 - the occurs check (`occursClash`): an equation that, after substituting the
   context's own equations, is `?x = t` with `?x` strictly inside `t`. It fires
   only when every symbol on the way from the root of `t` to `?x` is one at
@@ -3172,11 +3175,22 @@ nodes that take the name or nodes that generate it
 (`freshTwice_takesOrGenerates`). So the gap on a fresh name that two classes
 take is removed. An equation
 the leaf does not satisfy has a move, the decomposition of the smallest that
-fails (`not_equation_of_noMove`, `Tamalean/Core/Search/EquationMoves.lean`):
-where the search has no move, the case of a decomposition adds nothing the leaf
-lacks, so the leaf has the argument equations, one of which fails and is
-smaller; heads that clash close the leaf (`sortedClash`), and so does a
-metavariable below argument-wise heads (`occursClash`). An action observed at a
+fails, or is closed (`not_equation_of_noMove`,
+`Tamalean/Core/Search/EquationMoves.lean`): where the search has no move, the
+case of a decomposition adds nothing the leaf lacks, so the leaf has the
+argument equations, one of which fails and is smaller; heads that clash close
+the leaf (`sortedClash`). A metavariable's equation that the leaf has already
+is one its definitions do not read, and they read every equation of a
+metavariable they can but for their occurs check, so the other side has the
+metavariable below constructors only, which the occurs check closes
+(`occursPair_of_unread`, `occursClash`). The search substitutes definitions,
+as the scope asks, so every equation that fails at a leaf without a move is
+between sides the definitions leave alone (`resolved_of_eager`): the closers
+then close it, two different names, fresh or public, by `atomDistinctClash`
+under every carrier (`leafCloses_of_names`: it compares two sides without
+metavariables by their values, and every carrier fixes names), and two
+applications of one head with two arities by the carrier's clash test where it
+tells them apart (`clashEquation`). An action observed at a
 step that no instance of its class logs has a move, its origin: at a slot with
 a node the search's last tier proposes it for every such goal of the goal
 reader (`actionMoves`), and each of its cases adds an equation the leaf lacks;
@@ -3210,7 +3224,7 @@ fails.
 
 | Hypothesis | The gap |
 |---|---|
-| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: one the checker does not decompose whose heads do not clash, in the scope two applications of one head and two arities or two names that `atomDistinctClash` does not separate; or a metavariable's whose resolved equation the leaf has already); every other is proved to have one |
+| `equation` | a move for an equation the search does not answer (`EquationUnanswered`: as the leaf records it, two applications of one head with two arities that the carrier's clash test does not tell apart); every other is proved to have a move or to be closed, two different names under every carrier (`All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`, written in Lean, is proved over a carrier whose clash test tells nothing apart, `Test/Search/Completeness.lean`). No model of the frontend reaches it: the clash test of its carriers tells two arities of one constructor apart (`clashGated`), and it checks every arity. Left is a carrier whose clash test misses it, with a seed or plan data written in Lean that apply a symbol at a wrong arity; discharged by the invariant that every pattern of a reached context is well formed (seeds, sources, table entries and plan data checked), which the arity work plans |
 | `notOfStep` | never, for a fact in a state or a conclusion of the leaf itself that no node at its slot has (`NotOfStepLeft`): with a source table, a fact at a fresh slot of an entry's leaf; and a source case's conclusion the certificate does not read. The check, which compares facts as patterns after the definitions, finds a node's fact where it is one under every solution of the equations: two patterns with one value under every valuation are one. The facts `kuFact` and the source cases place at fresh slots, and their copies, stay at slots without a step in the leaves the search reaches without a source table (`SearchReachable.factsPlaced`), and the `KD` that `kdBeforeKu` places in a state is the premise of the `coerce` it adds with it (the checker adds that `KD` only with its `coerce`, as Tamarin does) |
 | `unsupplied` | a move for a fact at a slot without a node (a source case's ingredient), which the check counts (no linear fact a step consumes), that a step of the leaf supplies modulo the theory (`suppliedModulo`: a recorded conclusion, at a class that can come before it, with every argument `equated`), not as a pattern after the definitions, which is how the check counts its suppliers: the search does not chase it again, since another chase adds the same source cases at fresh names. Every premise of a node but a `KU` and a `KD` is read by its edge, its failure names the position, and its solution is proved to be a move (`acceptedMoves_ne_nil_of_unsuppliedAt`); every other counted fact has its move in the search's last tier, whatever the path's bookkeeping says, and every case of the sources of the scope adds a fact or a step (`sourcesAddSlots_of_scope`) |
 | `foreignAction` | a move for a `KU` or a `K` observed at a slot without a rule whose class has a step, or at a class without a node where another observed action differs from it (`ForeignUnanswered`): the search takes the origin of such a `KU` through the reachable `KU` (`originMove?`), and not where the leaf has that `KU` after the slot already. The checker accepts the origin by the rules there too, but with it in the search's last tier `certify` loses the attack on `known_late` (`Test/Search/ReportedTraces.lean`): the leaf the attack is built from today is closed, and the leaf of the other case fails the check on two loggings of one `KU`, which the search does not merge where the criteria do not. Every other such action is proved to have a move, its origin, which the search's last tier proposes at a slot with a node (`actionMoves`) |

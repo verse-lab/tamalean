@@ -14,9 +14,12 @@ the completion moves).  The checker accepts it at two applications of one head w
 equations of their arguments, where the carrier normalizes argument-wise at the head
 (`sharpTermGate`), and at a side that is a metavariable after the definitions, with the
 equation of the two sides as resolved (`decomposeResolved`).  This file shows that where the
-search has no move, no equation of the leaf fails so, unless one of them is of a shape the
-checker does not decompose, or is a metavariable's whose resolved equation the leaf has already
-(`EquationUnanswered`; `not_equation_of_noMove`).
+search has no move, no equation of the leaf fails so, in a context without destructors over a
+carrier argument-wise at every constructor, where every equation that fails is between sides the
+definitions leave alone (which the search's substitution of definitions gives,
+`resolved_of_eager`, in `Completeness.lean`), unless one of them, as the leaf records it, is
+between two applications of one head with two arities, which the carrier's clash test does not
+tell apart (`EquationUnanswered`; `not_equation_of_noMove`).
 
 * **Comparing open terms does not depend on the offset of the encoding** above the fresh names
   of the two sides (`openEq_iff_offset`): under the open-comparison law, renaming the encoding's
@@ -25,14 +28,25 @@ checker does not decompose, or is a metavariable's whose resolved equation the l
 * **`equated` is a congruence at a head the carrier normalizes argument-wise** (`equated_func`):
   the encodings of the two applications, at an offset above both, normalize to the applications
   of the arguments' normal forms, each at that same offset.
+* **The definitions read every equation of a metavariable they can**
+  (`mem_metas_of_ctxEqPairs`): where `?m` and the metavariables of `R` have no definition, the
+  equation of `?m` with `R` was read as one, but for the occurs check (`addDef`), so `R`
+  mentions `?m`.  In a context without destructors, over a carrier argument-wise at every
+  constructor, `?m` is then below argument-wise heads only, and the occurs check closes the leaf
+  (`occursPair_of_unread`).
 * **The decomposition adds what the leaf lacks, or a smaller equation of the leaf fails**: where
   its case adds nothing, the leaf has every argument equation, and one of them fails, the
   arguments being smaller (`sizeOf` after the definitions); so by induction on the size, the
-  search has a move, the decomposition of the smallest equation that fails.  Where the checker
-  does not decompose an equation, two heads that clash close the leaf (`sortedClash`,
-  `leafCloses_of_headsClash`), and where a metavariable's resolved equation is the leaf's
-  already, its occurring in the other side below argument-wise heads only does
-  (`occursClash`, `leafCloses_of_occursPair`).
+  search has a move, the decomposition of the smallest equation that fails.  Where a side is a
+  metavariable after the definitions, the case adds its equation with the other side as
+  resolved, which the definitions do not read where the leaf has it already, and the occurs check
+  closes the leaf (`occursClash`, `leafCloses_of_occursPair`).  Where the checker does not
+  decompose an equation, two heads that clash close the leaf (`sortedClash`,
+  `leafCloses_of_headsClash`); else, between sides the definitions leave alone, the two sides are
+  two applications of one head with two arities, or two names (`shape_of_undecomposed`): two
+  different names close it by `atomDistinctClash`, which compares two sides without metavariables
+  by their values, and two arities close it by `clashEquation` where the carrier's clash test
+  tells them apart.
 
 A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.lean`).
 -/
@@ -159,6 +173,216 @@ theorem exists_not_equated_of_func {registry : GRuleRegistry Sig}
   rw [equated_func hf hl hno] at h
   cases h
 
+/-! ## The definitions read every equation of a metavariable they can
+
+A context's definitions are read from its equations, oldest first, each accepted where its
+metavariable has no definition yet and does not occur in what the other side resolves to then
+(`addDef`).  So an equation of `?m` with `R`, where neither `?m` nor a metavariable of `R` has a
+definition at the end, was refused only by that occurs check: `R` mentions `?m`
+(`mem_metas_of_ctxEqPairs`).  Without destructors, over a carrier argument-wise at every
+constructor, `?m` is then in `R` below argument-wise heads only, and the occurs check closes the
+leaf (`occursPair_of_unread`). -/
+
+/-- A list a function maps to itself has each of its members fixed by it. -/
+theorem eq_of_map_eq_self {α : Type} {g : α → α} :
+    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
+  | [], _, c, hc => absurd hc List.not_mem_nil
+  | a :: cs, h, c, hc => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact h.1
+      · exact eq_of_map_eq_self h.2 c hc
+
+/-- A substitution that leaves a pattern alone leaves each of its metavariables alone. -/
+theorem subst_eq_self_metaVar {σ : TermMetaId → Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, p.subst σ = p → ∀ m ∈ p.metas, σ m = .metaVar m := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro h m hm
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      simpa only [GTermPattern.subst_metaVar] using h
+  | fresh _ | const _ => intro _ m hm; simp at hm
+  | func f args ih =>
+      intro h m hm
+      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and] at h
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      exact ih a ha (eq_of_map_eq_self h a ha) m hma
+
+/-- **No metavariable of a resolved pattern has a definition**, where the definitions have no
+cycle: resolution ends at a pattern they leave alone (`resolveN_fixed`), and no definition is its
+own metavariable. -/
+theorem hasDef_eq_false_of_mem_resolveN {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hac : DefsAcyclic defs) (p : Sig.GTermPattern) {y : TermMetaId}
+    (hy : y ∈ (resolveN defs (defs.length + 1) p).metas) : hasDef defs y = false := by
+  have hσ := subst_eq_self_metaVar _ (resolveN_fixed hac p) y hy
+  cases hd : hasDef defs y
+  · rfl
+  · exact absurd (Relation.TransGen.single ⟨hd, by rw [hσ]; simp⟩) (hac y)
+
+/-- A pattern whose metavariables have no definition resolves to itself. -/
+theorem resolveN_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)}
+    {R : Sig.GTermPattern} (h : ∀ y ∈ R.metas, hasDef defs y = false) (n : Nat) :
+    resolveN defs n R = R :=
+  resolveN_of_fixed (subst_eq_self R fun m hm => defsSubst_of_hasDef_eq_false (h m hm)) n
+
+/-- A definition read before is still there after one more equation: `addDef` only adds. -/
+theorem hasDef_addDef {defs : List (TermMetaId × Sig.GTermPattern)} {x : TermMetaId}
+    (e : Sig.GTermPattern × Sig.GTermPattern) (h : hasDef defs x = true) :
+    hasDef (addDef defs e) x = true := by
+  unfold addDef
+  split
+  · exact h
+  · split
+    · exact h
+    · rw [hasDef_cons, h, Bool.or_true]
+
+/-- A definition read before is still there after more equations. -/
+theorem hasDef_foldl_addDef {x : TermMetaId} :
+    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
+      (defs : List (TermMetaId × Sig.GTermPattern)),
+      hasDef defs x = true → hasDef (ps.foldl addDef defs) x = true
+  | [], _, h => h
+  | e :: ps, _, h => hasDef_foldl_addDef ps _ (hasDef_addDef e h)
+
+/-- **How the definitions read an equation of `?m` with `R`**, where neither `?m` nor a
+metavariable of `R` has a definition yet, and `R` is not `?m`: as the definition of `?m` by `R`,
+or, where `R` is a metavariable `?b`, as the one of `?b` by `?m`. -/
+theorem orientWith_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)} {m : TermMetaId}
+    {R : Sig.GTermPattern} {e : Sig.GTermPattern × Sig.GTermPattern}
+    (he : e = (.metaVar m, R) ∨ e = (R, .metaVar m)) (hm : hasDef defs m = false)
+    (hR : ∀ y ∈ R.metas, hasDef defs y = false) (hmR : R ≠ .metaVar m) :
+    orientWith defs e = some (m, R) ∨
+      ∃ b, R = .metaVar b ∧ orientWith defs e = some (b, .metaVar m) := by
+  cases R with
+  | metaVar b =>
+      have hb : hasDef defs b = false := hR b (by simp)
+      have hmb : m ≠ b := fun h => hmR (by rw [h])
+      rcases he with rfl | rfl
+      · by_cases hlt : b.val < m.val
+        · exact .inl (by simp [orientWith, hmb, hm, hb, hlt])
+        · exact .inr ⟨b, rfl, by simp [orientWith, hmb, hm, hb, hlt]⟩
+      · by_cases hlt : m.val < b.val
+        · exact .inr ⟨b, rfl, by simp [orientWith, Ne.symm hmb, hm, hb, hlt]⟩
+        · exact .inl (by simp [orientWith, Ne.symm hmb, hm, hb, hlt])
+  | fresh _ | const _ | func _ _ =>
+      rcases he with rfl | rfl <;> exact .inl (by simp [orientWith])
+
+/-- **The definitions read an equation of `?m` with `R` as a definition** of `?m` or of a
+metavariable of `R`, where none of them has a definition yet and `R` does not mention `?m`. -/
+theorem hasDef_addDef_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)}
+    {m : TermMetaId} {R : Sig.GTermPattern} {e : Sig.GTermPattern × Sig.GTermPattern}
+    (he : e = (.metaVar m, R) ∨ e = (R, .metaVar m)) (hm : hasDef defs m = false)
+    (hR : ∀ y ∈ R.metas, hasDef defs y = false) (hmR : m ∉ R.metas) :
+    ∃ x, (x = m ∨ x ∈ R.metas) ∧ hasDef (addDef defs e) x = true := by
+  have hRm : R ≠ .metaVar m := fun h => hmR (by rw [h]; simp)
+  rcases orientWith_of_undefined he hm hR hRm with ho | ⟨b, rfl, ho⟩
+  · refine ⟨m, .inl rfl, ?_⟩
+    have hocc : m ∉ (resolveN defs (defs.length + 1) R).metas := by
+      rw [resolveN_of_undefined hR]
+      exact hmR
+    unfold addDef
+    rw [ho]
+    simp [hm, hocc, hasDef_cons]
+  · have hb : hasDef defs b = false := hR b (by simp)
+    refine ⟨b, .inr (by simp), ?_⟩
+    have hocc : b ∉ (resolveN defs (defs.length + 1) (.metaVar m)).metas := by
+      rw [resolveN_of_undefined (R := .metaVar m) (fun y hy => by
+        simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hy
+        rw [hy]; exact hm)]
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hmR ⊢
+      exact fun h => hmR h.symm
+    unfold addDef
+    rw [ho]
+    simp [hb, hocc, hasDef_cons]
+
+/-- The head case of `mem_metas_of_foldl_addDef`: the equation read first. -/
+theorem mem_metas_of_addDef {m : TermMetaId} {R : Sig.GTermPattern}
+    {e : Sig.GTermPattern × Sig.GTermPattern} (he : e = (.metaVar m, R) ∨ e = (R, .metaVar m))
+    (ps : List (Sig.GTermPattern × Sig.GTermPattern))
+    (defs : List (TermMetaId × Sig.GTermPattern))
+    (hm : hasDef (ps.foldl addDef (addDef defs e)) m = false)
+    (hR : ∀ y ∈ R.metas, hasDef (ps.foldl addDef (addDef defs e)) y = false) :
+    m ∈ R.metas := by
+  by_contra hmR
+  -- before the equation, none of them had a definition either
+  have undef : ∀ y, hasDef (ps.foldl addDef (addDef defs e)) y = false →
+      hasDef defs y = false := fun y hy => by
+    cases h : hasDef defs y
+    · rfl
+    · rw [hasDef_foldl_addDef ps _ (hasDef_addDef e h)] at hy
+      cases hy
+  obtain ⟨x, hx, hxd⟩ := hasDef_addDef_of_undefined he (undef m hm)
+    (fun y hy => undef y (hR y hy)) hmR
+  have hfin := hasDef_foldl_addDef ps _ hxd
+  rcases hx with rfl | hx
+  · rw [hfin] at hm
+    cases hm
+  · have := hR x hx
+    rw [hfin] at this
+    cases this
+
+/-- **The definitions read every equation of a metavariable they can**: an equation of `?m` with
+`R`, among those the definitions are read from, where neither `?m` nor a metavariable of `R` has a
+definition at the end, has `?m` in `R` (`addDef`'s occurs check refused it). -/
+theorem mem_metas_of_foldl_addDef {m : TermMetaId} {R : Sig.GTermPattern} :
+    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
+      (defs : List (TermMetaId × Sig.GTermPattern)),
+      ((.metaVar m, R) ∈ ps ∨ (R, .metaVar m) ∈ ps) →
+      hasDef (ps.foldl addDef defs) m = false →
+      (∀ y ∈ R.metas, hasDef (ps.foldl addDef defs) y = false) → m ∈ R.metas
+  | [], _, h, _, _ => by simp at h
+  | e :: ps, defs, h, hm, hR => by
+      rw [List.foldl_cons] at hm hR
+      rcases h with h | h <;> rcases List.mem_cons.mp h with rfl | h
+      · exact mem_metas_of_addDef (.inl rfl) ps defs hm hR
+      · exact mem_metas_of_foldl_addDef ps _ (.inl h) hm hR
+      · exact mem_metas_of_addDef (.inr rfl) ps defs hm hR
+      · exact mem_metas_of_foldl_addDef ps _ (.inr h) hm hR
+
+/-- **The definitions of a context read every equation of a metavariable they can**
+(`mem_metas_of_foldl_addDef`, over the context's equations split along argument-wise heads). -/
+theorem mem_metas_of_ctxEqPairs {T : GTheory Sig} {ctx : Ctx Sig} {m : TermMetaId}
+    {R : Sig.GTermPattern}
+    (h : (.metaVar m, R) ∈ ctxEqPairs T ctx ∨ (R, .metaVar m) ∈ ctxEqPairs T ctx)
+    (hm : hasDef (ctxDefs T ctx) m = false)
+    (hR : ∀ y ∈ R.metas, hasDef (ctxDefs T ctx) y = false) : m ∈ R.metas :=
+  mem_metas_of_foldl_addDef _ [] (h.imp List.mem_reverse.mpr List.mem_reverse.mpr) hm hR
+
+/-- **A metavariable of a pattern without destructors occurs in it below argument-wise heads
+only**, over a carrier argument-wise at every symbol that is no destructor. -/
+theorem occursBelow_of_mem_metas {argwise : Sig.FunSym → Bool}
+    (hargwise : ∀ f, Sig.isDestructor f = false → argwise f = true) {x : TermMetaId} :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true → x ∈ p.metas →
+      GTermPattern.occursBelow argwise x p = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro _ hx
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hx
+      subst hx
+      simp [GTermPattern.occursBelow]
+  | fresh _ | const _ => intro _ hx; simp at hx
+  | func f args ih =>
+      intro hco hx
+      rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hx
+      obtain ⟨a, ha, hxa⟩ := hx
+      have hlist : ∀ as : List Sig.GTermPattern, (∀ b ∈ as, b ∈ args) → a ∈ as →
+          GTermPattern.occursBelowList argwise x as = true := by
+        intro as has hamem
+        induction as with
+        | nil => cases hamem
+        | cons b bs ihb =>
+            simp only [GTermPattern.occursBelowList, Bool.or_eq_true]
+            rcases List.mem_cons.mp hamem with rfl | hb
+            · exact .inl (ih _ ha (List.all_eq_true.mp hco.2 _ ha) hxa)
+            · exact .inr (ihb (fun c hc => has c (List.mem_cons_of_mem _ hc)) hb)
+      simp only [GTermPattern.occursBelow, Bool.and_eq_true]
+      exact ⟨hargwise f (by simpa using hco.1), hlist args (fun _ h => h) ha⟩
+
 /-! ## The decomposition of an equation that fails -/
 
 /-- What the definitions of a context's expansion resolve a pattern to. -/
@@ -166,6 +390,57 @@ abbrev resolvedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermP
     Sig.GTermPattern :=
   resolveN (ctxDefs registry.theory (readCtx ctx))
     ((ctxDefs registry.theory (readCtx ctx)).length + 1) p
+
+/-- **A metavariable's equation that the definitions do not read has the metavariable inside the
+other side, below argument-wise heads only**, in a context without destructors over a carrier
+argument-wise at every symbol that is no destructor.  Where `?m` and the other side `R` resolve to
+themselves, none of their metavariables has a definition, so the definitions refused to read the
+equation only by their occurs check (`mem_metas_of_ctxEqPairs`), and `R`, an application without
+destructors that mentions `?m`, has it below constructors only.  So the occurs check closes the
+leaf (`occursClash`). -/
+theorem occursPair_of_unread {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : TermMetaId}
+    {R : Sig.GTermPattern}
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (hnd : NoDestructor ctx)
+    (hin : Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
+      Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx)
+    (hm : resolvedIn registry ctx (.metaVar m) = .metaVar m)
+    (hR : resolvedIn registry ctx R = R) (hne : R ≠ .metaVar m) :
+    occursPair registry.theory.argwise (.metaVar m) R = true ∧
+      occursPair registry.theory.argwise R (.metaVar m) = true := by
+  have hac := ctxDefs_acyclic registry.theory (readCtx ctx)
+  have hmd : hasDef (ctxDefs registry.theory (readCtx ctx)) m = false :=
+    hasDef_eq_false_of_mem_resolveN hac (.metaVar m) (by
+      simp only [resolvedIn] at hm
+      rw [hm]
+      simp)
+  have hRd : ∀ y ∈ R.metas, hasDef (ctxDefs registry.theory (readCtx ctx)) y = false :=
+    fun y hy => hasDef_eq_false_of_mem_resolveN hac R (by
+      simp only [resolvedIn] at hR
+      rw [hR]
+      exact hy)
+  have hmR : m ∈ R.metas := mem_metas_of_ctxEqPairs
+    (hin.imp (mem_ctxEqPairs_of_mem _) (mem_ctxEqPairs_of_mem _)) hmd hRd
+  -- `R` applies no destructor
+  have hco : R.constructorOnly = true := by
+    rcases hin with hin | hin
+    · have := hnd.expand _ hin
+      simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
+        FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at this
+      exact this.2
+    · have := hnd.expand _ hin
+      simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
+        FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at this
+      exact this.1
+  cases R with
+  | metaVar b =>
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hmR
+      exact absurd (by rw [hmR]) hne
+  | fresh _ | const _ => simp at hmR
+  | func f as =>
+      have ho := occursBelow_of_mem_metas hargwise _ hco hmR
+      simp only [GTermPattern.occursBelow, Bool.and_eq_true] at ho
+      simp [occursPair, ho.1, ho.2]
 
 /-- **The heads of two patterns clash as `sortedClash` reads them**: one has a head at which the
 carrier normalizes argument-wise, and the other's normal form is never headed so (`headClash`),
@@ -175,28 +450,19 @@ def HeadsClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : Sig.GTermPa
   let atoms := closeUnderDefs defs (defs.length + 1) (atomMetas (readCtx ctx))
   headClash registry.theory atoms a b || headClash registry.theory atoms b a
 
+/-- The pattern is a name: a fresh name (`~n`) or a public one (`'c'`). -/
+def IsName (p : Sig.GTermPattern) : Prop := (∃ n, p = .fresh n) ∨ ∃ c, p = .const c
+
 /-- **An equation of the leaf the search does not answer**: its sides differ after the
-definitions, as the search reads them (`equated`), and the checker does not decompose it
-(`checkDecomposeTermEqReduction`: two applications of different heads or arities, or of a head
-at which the carrier does not normalize argument-wise, a name against an application, or two
-names; two sides that are applications as recorded are read as recorded), while their heads after
-the definitions do not clash as `sortedClash` reads them (`HeadsClash`); or a side is a
-metavariable `?m` after the definitions, the leaf has already the
-equation of `?m` with the other side's resolution, which its definitions do not read as `?m`'s,
-and `?m` does not occur in the other side below argument-wise heads only, as `occursClash` reads
-it (`occursPair`). -/
-def EquationUnanswered (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) : Prop :=
+definitions, as the search reads them (`equated`), the carrier's clash test does not tell them
+apart (`GTheory.clashTerm`, which `clashEquation` reads), and, as the leaf records them, they are
+two applications of one head with two arities. -/
+def EquationUnanswered (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   ∃ p q, Constraint.eqTerm p q ∈ readCtx ctx ∧
     equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false ∧
-    ((checkDecomposeTermEqReduction registry next ctx p q = none ∧
-        HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q) = false) ∨
-      (∃ m, resolvedIn registry ctx p = .metaVar m ∧
-        Constraint.eqTerm (.metaVar m) (resolvedIn registry ctx q) ∈ readCtx ctx ∧
-        occursPair registry.theory.argwise (.metaVar m) (resolvedIn registry ctx q) = false) ∨
-      (∃ m, resolvedIn registry ctx q = .metaVar m ∧
-        Constraint.eqTerm (resolvedIn registry ctx p) (.metaVar m) ∈ readCtx ctx ∧
-        occursPair registry.theory.argwise (resolvedIn registry ctx p) (.metaVar m) = false))
+    registry.theory.clashTerm p q = false ∧
+    ∃ f as bs, p = .func f as ∧ q = .func f bs ∧ as.length ≠ bs.length
 
 /-- **Two sides of an equation of the leaf whose heads clash close it** (`sortedClash`). -/
 theorem leafCloses_of_headsClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -236,6 +502,35 @@ theorem leafCloses_of_occursPair {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       simp only [ha, hb, h]
   unfold leafCloses
   simp [hs]
+
+/-- **An equation of the leaf whose sides the carrier's clash test tells apart closes it**
+(`clashEquation`). -/
+theorem leafCloses_of_clashTerm {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
+    (h : registry.theory.clashTerm p q = true) : leafCloses registry ctx = true := by
+  have hc : clashEquation registry (readCtx ctx) = true :=
+    List.any_eq_true.mpr ⟨_, hp, by simpa [clashEqConstraint, Constraint.eqTerm] using h⟩
+  unfold leafCloses
+  simp [hc]
+
+/-- **An equation of two different names closes the leaf** (`atomDistinctClash`), under every
+carrier: its sides have no metavariable, so the closer compares their values, fresh names or
+public, and every carrier fixes names (`GTheory.atomsFixed`), so their normal forms differ. -/
+theorem leafCloses_of_names {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx) (hpn : IsName p)
+    (hqn : IsName q) (hpq : p ≠ q) : leafCloses registry ctx = true := by
+  obtain ⟨hfr, hcn⟩ := registry.theory.atomsFixed
+  have hc : atomDistinctClash registry (readCtx ctx) = true := by
+    unfold atomDistinctClash
+    refine Bool.or_eq_true_iff.mpr (.inl (List.any_eq_true.mpr
+      ⟨_, mem_ctxEqPairs_of_mem _ hp, ?_⟩))
+    rcases hpn with ⟨n, rfl⟩ | ⟨c, rfl⟩ <;> rcases hqn with ⟨k, rfl⟩ | ⟨d, rfl⟩ <;>
+      simp only [ne_eq, GTermPattern.fresh.injEq, GTermPattern.const.injEq, reduceCtorEq,
+        not_false_eq_true] at hpq <;>
+      simp [distinctClash, resolveN_fresh, resolveN_const, openEq, GTermPattern.encodeMetas,
+        pairwiseDistinct, hfr, hcn, hpq]
+  unfold leafCloses
+  simp [hc]
 
 /-- The checker's gate for decomposing an equation of two applications asks that the carrier
 normalize argument-wise at their head. -/
@@ -322,6 +617,99 @@ theorem checkDecomposeTermEq_cases {registry : GRuleRegistry Sig} {next : Supply
               · cases h
     · cases h
 
+/-- An equation of the expansion is one of the context: the record of a node has no formula. -/
+theorem eqTerm_mem_of_mem_readCtx {ctx : Ctx Sig} {p q : Sig.GTermPattern}
+    (h : Constraint.eqTerm p q ∈ readCtx ctx) : Constraint.eqTerm p q ∈ ctx := by
+  rcases formula_mem_of_mem_readCtx h with h | ⟨s, t, h⟩
+  · exact h
+  · cases h
+
+/-- **An equation the checker does not decompose, between sides the definitions leave alone and
+whose heads do not clash**, in a context without destructors over a carrier argument-wise at every
+symbol that is no destructor, is of two applications of one head with two arities, or of two
+names.  A metavariable side the checker decomposes on the resolved sides (`decomposeResolved`), and
+the gate is open at two applications of one head (`sharpTermGate`, at an argument-wise head); two
+heads of which one is argument-wise and the other another symbol or a name clash
+(`headClash`). -/
+theorem shape_of_undecomposed {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern}
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (hnd : NoDestructor ctx) (hp : Constraint.eqTerm p q ∈ readCtx ctx)
+    (hpr : resolvedIn registry ctx p = p) (hqr : resolvedIn registry ctx q = q)
+    (hcs : checkDecomposeTermEqReduction registry next ctx p q = none)
+    (hc : HeadsClash registry ctx p q = false) :
+    (∃ f as bs, p = .func f as ∧ q = .func f bs ∧ as.length ≠ bs.length) ∨
+      (IsName p ∧ IsName q) := by
+  have hpc := eqTerm_mem_of_mem_readCtx hp
+  have hcon : ctx.contains (Constraint.eqTerm p q) = true := List.contains_iff_mem.mpr hpc
+  have hco := hnd _ hpc
+  simp only [Constraint.eqTerm, Constraint.constructorOnly, NNFFormula.constructorOnly,
+    FormulaAtom.toTrace, TraceFormula.constructorOnly, Bool.and_eq_true] at hco
+  have hdefs : ctxDefs registry.theory ctx = ctxDefs registry.theory (readCtx ctx) :=
+    (ctxDefs_expand _ _).symm
+  have hpr' : resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) p = p := by
+    rw [hdefs]
+    exact hpr
+  have hqr' : resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) q = q := by
+    rw [hdefs]
+    exact hqr
+  -- the checker decomposes an equation with a metavariable side, on the resolved sides
+  have hdr : decomposeResolved registry next ctx p q = none →
+      (∀ m, p ≠ .metaVar m) ∧ ∀ m, q ≠ .metaVar m := by
+    intro h
+    unfold decomposeResolved at h
+    simp only [hcon, Bool.true_or, ↓reduceIte, hpr', hqr'] at h
+    refine ⟨fun m hm => ?_, fun m hm => ?_⟩
+    · subst hm
+      simp at h
+    · subst hm
+      cases p <;> simp at h
+  -- an argument-wise head of an application without destructors
+  have hrigid : ∀ f as, (GTermPattern.func f as).constructorOnly = true →
+      registry.theory.argwise f = true := fun f as h => by
+    rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at h
+    exact hargwise f (by simpa using h.1)
+  cases p with
+  | metaVar m =>
+      exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).1 m)
+  | fresh n =>
+      cases q with
+      | metaVar m =>
+          exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).2 m)
+      | fresh k => exact .inr ⟨.inl ⟨n, rfl⟩, .inl ⟨k, rfl⟩⟩
+      | const d => exact .inr ⟨.inl ⟨n, rfl⟩, .inr ⟨d, rfl⟩⟩
+      | func g bs =>
+          exfalso
+          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid g bs hco.2] at hc
+  | const c =>
+      cases q with
+      | metaVar m =>
+          exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).2 m)
+      | fresh k => exact .inr ⟨.inr ⟨c, rfl⟩, .inl ⟨k, rfl⟩⟩
+      | const d => exact .inr ⟨.inr ⟨c, rfl⟩, .inr ⟨d, rfl⟩⟩
+      | func g bs =>
+          exfalso
+          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid g bs hco.2] at hc
+  | func f as =>
+      cases q with
+      | metaVar m =>
+          exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).2 m)
+      | fresh _ | const _ =>
+          exfalso
+          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid f as hco.1] at hc
+      | func g bs =>
+          by_cases hfg : f = g
+          · subst hfg
+            refine .inl ⟨f, as, bs, rfl, rfl, fun hl => ?_⟩
+            have hgate : sharpTermGate registry (.func f as) = true := by
+              simp [sharpTermGate, headArgwise, hrigid f as hco.1]
+            simp [checkDecomposeTermEqReduction, hgate, hpc, hl] at hcs
+          · exfalso
+            simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hrigid f as hco.1,
+              hrigid g bs hco.2, Ne.symm hfg] at hc
+
 /-- **The search proposes the decomposition of an equation of the leaf that fails**, where the
 sides after the definitions are two applications of one head and arity, or one of them a
 metavariable. -/
@@ -372,16 +760,6 @@ theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig}
     (List.forall_mem_singleton.mpr (progresses_case hk (hn k hk) hkr))
   exact AttackerMoves.acceptedMoves_ne_nil_of_completion hr ha hm
 
-/-- A list a function maps to itself has each of its members fixed by it. -/
-theorem eq_of_map_eq_self {α : Type} {g : α → α} :
-    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
-  | [], _, c, hc => absurd hc List.not_mem_nil
-  | a :: cs, h, c, hc => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp hc with rfl | hc
-      · exact h.1
-      · exact eq_of_map_eq_self h.2 c hc
-
 /-- An argument of an application is smaller than it. -/
 theorem sizeOf_lt_func {f : Sig.FunSym} {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}
     (hc : c ∈ cs) : sizeOf c < sizeOf (GTermPattern.func f cs) := by
@@ -398,17 +776,38 @@ theorem equated_resolveN {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (p q : S
         p q := by
   simp only [equated, resolveN_ctxDefs_resolveN]
 
+/-- Two patterns the definitions resolve alike are `equated`. -/
+theorem equated_of_resolvedIn {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (h : resolvedIn registry ctx p = resolvedIn registry ctx q) :
+    equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = true := by
+  simp only [resolvedIn] at h
+  simp [equated, h]
+
 /-- **Where the search has no move, every equation of the leaf holds after the definitions**, as
-the search reads them, unless one is unanswered (`EquationUnanswered`): by induction on the size
-of the two sides after the definitions, the decomposition of an equation that fails, which the
-search proposes, adds nothing the leaf lacks, so the leaf has the equations of the arguments, one
-of which fails, and is smaller; and of a metavariable's equation, the leaf has the resolved
-one. -/
+the search reads them, unless one is unanswered (`EquationUnanswered`), in a context without
+destructors over a carrier argument-wise at every symbol that is no destructor, where every
+equation that fails is between sides the definitions leave alone (`hres`, which the search's
+substitution of definitions gives, `resolved_of_eager`).  By induction on the size of the two
+sides after the definitions: the decomposition of an equation that fails, which the search
+proposes, adds nothing the leaf lacks, so the leaf has the equations of the arguments, one of
+which fails, and is smaller; of a metavariable's equation, the leaf has the resolved one, which
+the definitions do not read, and the occurs check closes the leaf (`occursPair_of_unread`).  An
+equation the checker does not decompose is closed where its heads clash; else it is of two
+applications of one head with two arities or of two names (`shape_of_undecomposed`): two
+different names close the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two arities
+close it by `clashEquation` where the carrier's clash test tells them apart. -/
 theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hm : acceptedMoves registry refs D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
-    (hu : ¬EquationUnanswered registry ctx next) :
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (hnd : NoDestructor ctx)
+    (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q)
+    (hu : ¬EquationUnanswered registry ctx) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -417,10 +816,26 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
   induction n using Nat.strong_induction_on with
   | _ n ih =>
   intro p q hp hne hn
+  have hfix : ∀ x, resolvedIn registry ctx (resolvedIn registry ctx x) =
+      resolvedIn registry ctx x := resolveN_ctxDefs_resolveN _ _
   cases hcs : checkDecomposeTermEqReduction registry next ctx p q with
   | none =>
       cases hc : HeadsClash registry ctx (resolvedIn registry ctx p) (resolvedIn registry ctx q)
-      · exact hu ⟨p, q, hp, hne, .inl ⟨hcs, hc⟩⟩
+      · -- the sides are as the leaf records them; a closer closes the leaf, or it is unanswered
+        obtain ⟨hpr, hqr⟩ := hres p q hp hne
+        rw [hpr, hqr] at hc
+        cases hcl : registry.theory.clashTerm p q
+        · rcases shape_of_undecomposed hargwise hnd hp hpr hqr hcs hc with hfa | ⟨hpn, hqn⟩
+          · exact hu ⟨p, q, hp, hne, hcl, hfa⟩
+          · -- two names, different since the equation fails: the closer of distinct names
+            have hpq : p ≠ q := fun h => by
+              subst h
+              rw [equated_of_resolvedIn rfl] at hne
+              cases hne
+            rw [leafCloses_of_names hp hpn hqn hpq] at hlc
+            cases hlc
+        · rw [leafCloses_of_clashTerm hp hcl] at hlc
+          cases hlc
       · rw [leafCloses_of_headsClash hp hc] at hlc
         cases hlc
   | some cs =>
@@ -460,7 +875,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     rw [hpf, hqf, hne] at hne'
     obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func (argwise_of_sharpTermGate hg) hl hne'
     -- the arguments of a resolved application resolve to themselves
-    have hfix : ∀ {cs : List Sig.GTermPattern}, resolvedIn registry ctx (.func f cs) = .func f cs →
+    have hfixa : ∀ {cs : List Sig.GTermPattern}, resolvedIn registry ctx (.func f cs) = .func f cs →
         ∀ c ∈ cs, resolvedIn registry ctx c = c := by
       intro cs hcs c hc
       simp only [resolvedIn] at hcs ⊢
@@ -474,36 +889,37 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
       simp only [resolvedIn]
       rw [← hqf, resolveN_ctxDefs_resolveN]
     refine ih _ ?_ x.1 x.2 (hall _ (List.mem_map.mpr ⟨x, hx, rfl⟩)) hxne le_rfl
-    rw [hfix hpr x.1 (List.of_mem_zip hx).1, hfix hqr x.2 (List.of_mem_zip hx).2]
+    rw [hfixa hpr x.1 (List.of_mem_zip hx).1, hfixa hqr x.2 (List.of_mem_zip hx).2]
     have h₁ := sizeOf_lt_func (f := f) (List.of_mem_zip hx).1
     have h₂ := sizeOf_lt_func (f := f) (List.of_mem_zip hx).2
     simp only [resolvedIn] at hn
     rw [hpf, hqf] at hn
     omega
-  · -- a metavariable after the definitions: the leaf has its resolved equation
+  · -- a metavariable after the definitions: the leaf has its resolved equation, which the
+    -- definitions do not read, so the occurs check closes the leaf
     have hr := decomposeTermEq_mem_completionMoves (refs := refs) (memo := memo) hp hne
       (.inr (.inl ⟨m, hpm⟩))
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
       rfl
     have hin := hall _ (List.mem_singleton_self _)
-    cases ho : occursPair registry.theory.argwise (.metaVar m) (resolvedIn registry ctx q)
-    · exact hu ⟨p, q, hp, hne, .inr (.inl ⟨m, hpm, hin, ho⟩)⟩
-    · have hfix : ∀ x, resolvedIn registry ctx (resolvedIn registry ctx x) =
-          resolvedIn registry ctx x := resolveN_ctxDefs_resolveN _ _
-      rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) (hpm ▸ hfix p) (hfix q) ho] at hlc
-      cases hlc
+    have hR : resolvedIn registry ctx q ≠ .metaVar m := fun h => by
+      rw [equated_of_resolvedIn (hpm.trans h.symm)] at hne
+      cases hne
+    have ho := (occursPair_of_unread hargwise hnd (.inl hin) (hpm ▸ hfix p) (hfix q) hR).1
+    rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) (hpm ▸ hfix p) (hfix q) ho] at hlc
+    cases hlc
   · have hr := decomposeTermEq_mem_completionMoves (refs := refs) (memo := memo) hp hne
       (.inr (.inr ⟨m, hqm⟩))
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       rw [List.mem_singleton.mp hk]
       rfl
     have hin := hall _ (List.mem_singleton_self _)
-    cases ho : occursPair registry.theory.argwise (resolvedIn registry ctx p) (.metaVar m)
-    · exact hu ⟨p, q, hp, hne, .inr (.inr ⟨m, hqm, hin, ho⟩)⟩
-    · have hfix : ∀ x, resolvedIn registry ctx (resolvedIn registry ctx x) =
-          resolvedIn registry ctx x := resolveN_ctxDefs_resolveN _ _
-      rw [leafCloses_of_occursPair hin (.inr ⟨m, rfl⟩) (hfix p) (hqm ▸ hfix q) ho] at hlc
-      cases hlc
+    have hR : resolvedIn registry ctx p ≠ .metaVar m := fun h => by
+      rw [equated_of_resolvedIn (h.trans hqm.symm)] at hne
+      cases hne
+    have ho := (occursPair_of_unread hargwise hnd (.inr hin) (hqm ▸ hfix q) (hfix p) hR).2
+    rw [leafCloses_of_occursPair hin (.inr ⟨m, rfl⟩) (hfix p) (hqm ▸ hfix q) ho] at hlc
+    cases hlc
 
 end Tamalean.Core.Refutation.Search

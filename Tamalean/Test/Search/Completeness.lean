@@ -306,6 +306,18 @@ info: 'Tamalean.Core.Refutation.Search.not_equation_of_noMove' depends on axioms
 #print axioms not_equation_of_noMove
 
 /--
+info: 'Tamalean.Core.Refutation.Search.occursPair_of_unread' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms occursPair_of_unread
+
+/--
+info: 'Tamalean.Core.Refutation.Search.resolved_of_eager' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms resolved_of_eager
+
+/--
 info: 'Tamalean.Core.Refutation.Search.hasMove_of_foreignAction' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -1422,6 +1434,120 @@ info: certify: census: instantiate 1; 0 substitute steps right after a source ca
 existentials and conjunction opened, so that its plan is the instance of `⊥` alone. -/
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩) .tt))) := by
+  certify
+
+/-! ## An equation of two names, or of one head at two arities
+
+What is left of `EquationMoves.equation` is an equation that, as the leaf records it, is of two
+applications of one head with two arities, and that the carrier's clash test does not tell apart.
+Two different names are closed under every carrier: `atomDistinctClash` compares two sides without
+metavariables by their values, and every carrier fixes names (`leafCloses_of_names`).  The frontend
+reads no fresh constant and checks every arity, so only a lemma written in Lean has such an
+equation.  Below, the definitions make the second equation of the variable `~5 = ~3`, which that
+closer closes at once: over `FstLemma`'s carrier, with the search's substitution of definitions or
+without it, and over the same carrier with a clash test that tells nothing apart.  Two arities are
+closed by the clash test of `FstLemma`'s carrier, as by that of every carrier of the frontend
+(`GTermPattern.clashGated`): the search substitutes the first definition of the variable, which
+equates the two pairs as the leaf records them (`clashEquation`). -/
+
+/-- `All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`, with two fresh names written in Lean. -/
+private def twoFreshNames : TraceFormula FstLemma.protocolSig :=
+  .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
+    (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
+      (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))
+
+/-! The lemma is in the seed's part of the scope. -/
+
+#guard (Refutation.Seed.seedOf twoFreshNames).seedScopeB FstLemma.registry.theory
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: ; 0 substitute steps right after a source case or table entry
+-/
+#guard_msgs in
+/-- **`certify` proves `All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`** at its seed: the
+definitions make the second equation `~5 = ~3`, which the closer of distinct names closes. -/
+example : ModuloTheory.HoldsNonRedundant FstLemma.registry
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
+      (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))) := by
+  certify
+
+set_option tamalean.certifySubstitution false in
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: ; 0 substitute steps right after a source case or table entry
+-/
+#guard_msgs in
+/-- **The same without the search's substitution**: the closer reads the equation after the
+definitions. -/
+example : ModuloTheory.HoldsNonRedundant FstLemma.registry
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
+      (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))) := by
+  certify
+
+/-- `FstLemma`'s registry over its carrier with a clash test that tells nothing apart, which is
+sound: a carrier of the scope may have it. -/
+private def blindRegistry : GRuleRegistry FstLemma.protocolSig :=
+  { FstLemma.registry with
+    theory := { FstLemma.registry.theory with
+      clashTerm := fun _ _ => false
+      clashTerm_sound := fun h => by cases h } }
+
+/-- Its normalizer is `FstLemma`'s, faithful to the same equations. -/
+private instance : ModuloTheory blindRegistry where
+  equations := (inferInstance : ModuloTheory FstLemma.registry).equations
+  faithful := (inferInstance : ModuloTheory FstLemma.registry).faithful
+  fresh_fixed := (inferInstance : ModuloTheory FstLemma.registry).fresh_fixed
+  const_fixed := (inferInstance : ModuloTheory FstLemma.registry).const_fixed
+
+/-! Its clash test does not tell `~5` from `~3`; `FstLemma`'s does. -/
+
+#guard !blindRegistry.theory.clashTerm (.fresh 5) (.fresh 3)
+#guard FstLemma.registry.theory.clashTerm (.fresh 5) (.fresh 3)
+
+/-! At the lemma's seed, the blind carrier's clash test closes nothing, and the closer of distinct
+names closes it. -/
+
+#guard !clashEquation blindRegistry (Refutation.Seed.seedOf twoFreshNames)
+#guard atomDistinctClash blindRegistry (Refutation.Seed.seedOf twoFreshNames)
+
+set_option tamalean.certifyStats true in
+/--
+info: certify_all_traces: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
+---
+info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry
+-/
+#guard_msgs in
+/-- **`certify_all_traces` proves the lemma over the blind carrier**, with no sources: the closer
+of distinct names closes `~5 = ~3` whatever the clash test says. -/
+example : ModuloTheory.Holds blindRegistry
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp
+      (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.and (.mEq (.metaVar ⟨0⟩) (.fresh 3)) (.mEq (.metaVar ⟨0⟩) (.fresh 5)))) .ff))) := by
+  certify_all_traces using []
+
+set_option tamalean.certifyStats true in
+/--
+info: certify: plan of 2 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry
+-/
+#guard_msgs in
+/-- **`certify` proves `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`**,
+with `pair` applied to one argument in Lean: it substitutes the first definition of `x`, and the
+leaf's equation of the two pairs, of two arities, is one the clash test tells apart. -/
+example : ModuloTheory.HoldsNonRedundant FstLemma.registry
+    (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
+      (.and (.action (.ProtoAction .A [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.and (.action (.ProtoAction .B [.metaVar ⟨1⟩]) ⟨0⟩)
+          (.and (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩]))
+            (.mEq (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .metaVar ⟨1⟩]))))) .ff)))) := by
   certify
 
 /-! ## A negated action at a slot without an observed action
