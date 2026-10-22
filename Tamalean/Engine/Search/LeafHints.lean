@@ -280,14 +280,17 @@ def substituteRun : Plan Sig → Nat
 
 /-- **The reduction takes a source case or an entry of the source table** at `ctx`, whose supply is
 `next`: a `producer` or a `producerAt` whose cases are a source refinement's
-(`SolvedForm.annotatedBranches`), or a `solveAction` whose cases are a table entry's
-(`tableSolveActionCases?`), as the checker takes them. -/
+(`SolvedForm.annotatedBranches`), a `solveAction` whose cases are a graph source's or a table
+entry's (`graphActionCases?`, `tableSolveActionCases?`), or a `solvePremise` whose cases are a
+graph source's (`graphPremiseCases?`), as the plan checker takes them. -/
 def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Bool
   | r@(.producer _) | r@(.producerAt _ _) =>
       (SolvedForm.annotatedBranches registry refs next ctx r).isSome
-  | .solveAction s A => (tableSolveActionCases? registry D.table next ctx s A).isSome
+  | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).isSome
+      || (tableSolveActionCases? registry D.table next ctx s A).isSome
+  | .solvePremise t l => (graphPremiseCases? registry D.graphSources next ctx t l).isSome
   | _ => false
 
 /-- **The statistics of a reduction of the plan**, `r` at `ctx` with the sub-plans `cases`: one
@@ -316,7 +319,7 @@ def LeafAcc.leanLeaves (acc : LeafAcc Sig) : List (Ctx Sig × Option SearchClose
 mutual
 /-- **The plan with an explicit leaf for every case**: `plan` at `ctx`, whose supply is `next`,
 walked as `checkLeafPlanFrom` walks it: at each reduction its cases, each with its supply
-(`checkReductionFromR`), a case the syntactic closer closes
+(`checkReductionFromG`, the data's graph sources first), a case the syntactic closer closes
 becoming a leaf of its own (the plan has no sub-plan for it, as the search builds it,
 `prunedCasesR`), every other taking the next sub-plan; every leaf hinted by the oracle
 (`leafHint`).  A leaf the search does not judge closed fails the conversion, unless `openLeaves`
@@ -331,7 +334,7 @@ def leafPlanOf (registry : GRuleRegistry Sig) (refs : List (SourceRefinement reg
       | some (h, c) => some (.leaf h, acc.add h (some c) ctx)
       | none => if openLeaves then some (.leaf .lean, acc.add .lean none ctx) else none
   | .reduce r cases => do
-      let ctxs ← checkReductionFromR registry refs D next ctx r
+      let ctxs ← checkReductionFromG registry refs D next ctx r
       let (subs, acc) ← leafPlanOfList registry refs D openLeaves acc ctxs cases
       some (.reduce r subs, acc.tally registry refs D next ctx r cases)
 termination_by p => (sizeOf p, 0)

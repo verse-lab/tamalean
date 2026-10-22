@@ -3049,7 +3049,7 @@ carrier without a group has no solution in a group. -/
 theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hT : registry.theory.constructorStructural = true) (hg : registry.theory.groups = [])
-    (hv : registry.theory.variants = []) (ht : D.table = [])
+    (hv : registry.theory.variants = []) (ht : D.table = []) (hS : D.graphSources = [])
     (hnd : ∀ ctx, Reached registry refs D ctx₀ ctx → NoDestructor ctx)
     (hsn : SearchNamesUnprimed registry refs D ctx₀)
     (hseed : ctx₀.formulasOnlyB = true)
@@ -3062,6 +3062,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
       have hpr := mem_acceptedMoves_pruned hm
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
+      rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
       dsimp only
       cases hnrw : r.rewritesCtx
@@ -3085,7 +3086,7 @@ theorem SearchReachable.factsPlaced {registry : GRuleRegistry Sig}
         case normalize p q =>
           have h' : checkNormalizeReduction registry l.next l.ctx p q = some cs := by
             simpa [checkReductionFromR, checkReductionFrom] using hcs
-          exact normalize_placed registry hT (hnd _ (hl'.reached hsn))
+          exact normalize_placed registry hT (hnd _ (hl'.reached hS hsn))
             (dataConstructorOnly_of_mem_acceptedMoves hm) ih h' c hc
 
 /-! ## What the condition on the steps' instances leaves -/

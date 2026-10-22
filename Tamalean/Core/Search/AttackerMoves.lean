@@ -1077,15 +1077,19 @@ theorem progresses_cons {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
   progresses_case List.mem_cons_self hk hn
 
 /-- **The search accepts a move whose cases each progress**: those its pruning keeps are none, or
-progress. -/
+progress.  The search's pruning reads the plan checker's reduction (`checkReductionFromG`), which
+is `checkReductionFromR`'s at a reduction other than `solveAction` and `solvePremise` (`hG`, by
+`rfl` there), and at those where the data has no graph source (`checkReductionFromG_of_nil`). -/
 theorem accept_of_progress {registry : GRuleRegistry Sig} {refs : List (SourceRefinement registry)}
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)}
     (hc : checkReductionFromR registry refs D next ctx r = some cases)
-    (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
+    (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true)
+    (hG : checkReductionFromG registry refs D next ctx r =
+      checkReductionFromR registry refs D next ctx r := by rfl) :
     ∃ m, searchAccept registry refs D next ctx r = some m := by
   unfold searchAccept prunedCasesR
-  rw [hc, Option.map_some]
+  rw [hG, hc, Option.map_some]
   rcases progresses_filter hp (fun br => !prunedCase registry br.2) with h | h
   · rw [h]; exact ⟨_, rfl⟩
   · generalize cases.filter (fun br => !prunedCase registry br.2) = cs at h ⊢
@@ -1376,7 +1380,8 @@ theorem edge_not_mem_of_openPosition {ctx : Ctx Sig} {F : GFactPattern Sig} {s :
 adds an edge into it, which the context lacks. -/
 theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig} (hP : chainOut? ctx s = some P) :
+    {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig} (hS : D.graphSources = [])
+    (hP : chainOut? ctx s = some P) :
     ∃ m, searchAccept registry refs D next ctx (.solvePremise s 0) = some m := by
   unfold chainOut? at hP
   obtain ⟨n, hn, hP⟩ := Option.bind_eq_some_iff.mp hP
@@ -1394,6 +1399,7 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
         obtain ⟨o, ho⟩ := hout
         refine accept_of_progress
           (cases := solvePremiseBranches registry next ctx (.Out o) s 0) ?_ ?_
+          (checkReductionFromG_of_nil hS _ _ _)
         · show checkSolvePremiseReduction registry next ctx s 0 = _
           simp [checkSolvePremiseReduction, hn, ho, DeconstructionFirst.kdArg?]
         · intro c hc
@@ -1467,7 +1473,8 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     {t : TimeMetaId} {i : Nat}
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))))
-    (hwait : chainWaitsAt? registry l.ctx s k = none) (hkd : ChainAtKD l.ctx s k t i) :
+    (hwait : chainWaitsAt? registry l.ctx s k = none) (hkd : ChainAtKD l.ctx s k t i)
+    (hS : D.graphSources = []) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
   obtain ⟨hc, hns⟩ := chain_of_explainedFailure he
@@ -1480,7 +1487,7 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
   cases hout : chainOut? l.ctx s with
   | some P =>
       obtain ⟨m, hm⟩ := accept_solvePremise_out (registry := registry) (refs := refs) (D := D)
-        (next := l.next) hout
+        (next := l.next) hS hout
       exact acceptedMoves_ne_nil_of_chase
         (mem_chaseMoves_of_mem_chainMoves (solvePremise_mem_chainMoves hopen (by simp [hout]))) hm
   | none =>
@@ -1666,7 +1673,7 @@ def PositionsAtHead (ctx : Ctx Sig) : Prop :=
 slot: every case adds a step or a chain at a new slot. -/
 theorem accept_solvePremise {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hb : next.Bounds ctx)
+    {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hS : D.graphSources = []) (hb : next.Bounds ctx)
     (hhead : ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true) :
     ∃ m, searchAccept registry refs D next ctx (.solvePremise s l) = some m := by
   obtain ⟨n, hn, hp⟩ := hhead
@@ -1674,6 +1681,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true
   · refine accept_of_progress (cases := [kdPremiseBranch next ctx s l]) ?_ ?_
+      (checkReductionFromG_of_nil hS _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       simp [checkSolvePremiseReduction, hn, hP, hkd.1, hkd.2]
     · intro c hc
@@ -1681,6 +1689,7 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
       exact progresses_of_fresh hb (k := .chain ⟨next.slot⟩ 0 s l) (by simp)
         (d := ⟨next.slot⟩) (by simp [Constraint.timeMetas]) (Nat.le_refl _)
   · refine accept_of_progress (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
+      (checkReductionFromG_of_nil hS _ _ _)
     · show checkSolvePremiseReduction registry next ctx s l = _
       have : ((RegistryEvidence.ofChecks registry).kdFromOutputs &&
           (DeconstructionFirst.kdArg? P).isSome) = false := by
@@ -1801,7 +1810,8 @@ theorem mem_factInState_of_openPremises {registry : GRuleRegistry Sig} {ctx : Ct
 the first nodes' and its sources' cases add a fact or a step. -/
 theorem accept_premiseMove {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} (hb : next.Bounds ctx)
+    {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId} (hS : D.graphSources = [])
+    (hb : next.Bounds ctx)
     (hpos : PositionsAtHead ctx) (hsrc : SourcesAddSlots registry refs next ctx F)
     (hF : Constraint.factInState F s ∈ readCtx ctx) :
     ∃ m, searchAccept registry refs D next ctx (premiseMove refs ctx F s) = some m := by
@@ -1809,7 +1819,7 @@ theorem accept_premiseMove {registry : GRuleRegistry Sig}
   split
   · rename_i l hl
     split at hl
-    · exact accept_solvePremise hb (hpos F s l hl)
+    · exact accept_solvePremise hS hb (hpos F s l hl)
     · cases hl
   · split
     · exact accept_producer hb hsrc hF
@@ -2108,7 +2118,8 @@ theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
     {k : Nat} (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
-      .ok (some (.goal (.premise (.unsupplied F s (some k)))))) :
+      .ok (some (.goal (.premise (.unsupplied F s (some k))))))
+    (hS : D.graphSources = []) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   obtain ⟨-, -, hposOf⟩ := of_mem_unsuppliedOccurrences hmem
@@ -2118,7 +2129,7 @@ theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
     List.mem_map.mpr ⟨(F, s, some k), hmem, rfl⟩
   have hr : Reduction.solvePremise s k ∈ supplyMoves registry refs l.ctx :=
     List.mem_filterMap.mpr ⟨_, hg, rfl⟩
-  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hb
+  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hS hb
     (headPosition_of_leafCloses hcl (hposOf k rfl))
   exact acceptedMoves_ne_nil_of_supplyMoves hr hm
 
@@ -2139,7 +2150,7 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s none)))))
     (hsrc : SourcesAddSlots registry refs l.next l.ctx F)
-    (hmod : suppliedModulo registry l.ctx F s = false) :
+    (hmod : suppliedModulo registry l.ctx F s = false) (hS : D.graphSources = []) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   obtain ⟨hF, -, -⟩ := of_mem_unsuppliedOccurrences hmem
@@ -2150,7 +2161,7 @@ theorem acceptedMoves_ne_nil_of_unsupplied {registry : GRuleRegistry Sig}
     List.mem_map.mpr ⟨(F, s, none), hmem, rfl⟩
   have hr : premiseMove refs l.ctx F s ∈ supplyMoves registry refs l.ctx :=
     List.mem_filterMap.mpr ⟨_, hg, by simp [supplyMove, hmod]⟩
-  obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos hsrc hF
+  obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hS hb hpos hsrc hF
   exact acceptedMoves_ne_nil_of_supplyMoves hr hm
 
 /-! ## A `KU` or a `KD` nothing explains -/
@@ -2312,7 +2323,7 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-      (fun t s => (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome))
+      (fun t s => sourceApplies registry D next ctx s t))
     (hkeep : ∀ p, kuOriginOf r = some p →
       !unconstrainedMeta (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1)
@@ -2333,7 +2344,7 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig}
     · simp only [List.partition_eq_filter_filter, Prod.mk.injEq] at hkd
       obtain ⟨rfl, rfl, rfl⟩ := hkd
       have hk : r ∈ (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-          (fun t s => (tableSolveActionCases? registry D.table next ctx s (.KU t)).isSome)).filter
+          (fun t s => sourceApplies registry D next ctx s t)).filter
           (fun r => match kuOriginOf r with
             | some p => !unconstrainedMeta (ctxDefs registry.theory (readCtx ctx))
                   ((ctxDefs registry.theory (readCtx ctx)).length + 1)

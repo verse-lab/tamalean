@@ -226,4 +226,25 @@ def SourceEntry.toGraphSource (e : SourceEntry Sig) (premise : Option Nat := non
   premise := premise
   cases := fun u ctx => if e.guard u.termOf ctx then some e.cases else none
 
+/-- **A source with further cases in front of its own**, where it gives any: the cases `extra`
+need not cover anything, since a list of cases that covers still covers with more
+(`GraphSource.ExtendsOn.withCases`).  They are for cases that say more than the covering ones,
+a derivation as steps, say, which the search tries first. -/
+def GraphSource.withCases (g : GraphSource Sig) (extra : EntryUse Sig → Ctx Sig → List (Ctx Sig)) :
+    GraphSource Sig :=
+  { g with cases := fun u ctx => (g.cases u ctx).map (extra u ctx ++ ·) }
+
+/-! ## A model's graph sources -/
+
+/-- **The graph sources of a registry**, certified over every trace (`CertifiedGraphSources`),
+which `certify` and `certify_all_traces` hand to the search and to the plan checker with the
+criteria's data (`CriteriaData.withGraphSources`), and the source refinements they read beside
+them, without a `using` clause, in place of the registry's `DefaultSources` (`refs`, none unless
+the model names some): a model whose graph sources restate its source refinements keeps those
+for the tactics that read no graph source, the step tactics and the search for a trace.  No
+instance unless a model registers one. -/
+class DefaultGraphSources (registry : GRuleRegistry Sig) where
+  sources : List (GraphSource Sig)
+  refs : List (SourceRefinement registry) := []
+
 end Tamalean.Core.Refutation.Checker

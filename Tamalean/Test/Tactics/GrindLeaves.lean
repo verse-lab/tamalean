@@ -122,11 +122,16 @@ def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : Tactic
   let timing := tamalean.test.grindLeaves.timing.get (← getOptions)
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let refs ← elabRefs registry none overEveryTrace
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
+    -- as `certify` runs the search: with the registry's graph sources where it has them
+    let graph? ← graphSources? "#grind_leaves" registry R?
+    let refs ← graphRefs registry none overEveryTrace graph?
     let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
-    -- as `certify` runs the search: with the flag of the registry's theory (`withTheoryLeaves`)
+    -- and with the flag of the registry's theory (`withTheoryLeaves`)
     let D ← withTheoryLeaves registry (← criteriaData (R?.getD noCriteria))
+    let D ← match graph? with
+      | some G => pure (← withGraphData sig registry D none G).1
+      | none => pure D
     let fuel := tamalean.test.grindLeaves.fuel.get (← getOptions)
     let data ← match ← evalLeaves
         (← mkAppM ``Search.leafPlanLeaves #[registry, refs, D, mkNatLit fuel, ctx]) with

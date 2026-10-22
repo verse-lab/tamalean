@@ -1,5 +1,7 @@
 import Tamalean.Engine.Proof.Sources.KeyedExtraction
 import Tamalean.Engine.Proof.Constraints.OpenEquality
+import Tamalean.Engine.Proof.Sources.GraphSources
+import Tamalean.Engine.Proof.Checker.Exploit
 
 /-!
 # Extraction through a symbol of the equational theory
@@ -32,6 +34,11 @@ leaves is then one between fresh names, which the search splits.
 output.  So these cases are put in front of a covering source's own
 (`SourceRefinement.withCases`), which keeps its certificate: a proof still refutes the covering
 cases, and a trace is built from a leaf that one of these solved.
+
+**As cases of a graph source** (`ownOutputGraphCases`), the derivation is steps: the step that
+took the name, the receipt of its output, and the chain from the receipt to the `coerce` that
+logs `KU(~s)`, which the search unfolds along the deconstruction rules.  They go in front of a
+covering graph source's own (`GraphSource.withCases`), which keeps its certificate the same way.
 -/
 
 namespace Tamalean.Core.TheoryExtraction
@@ -154,5 +161,59 @@ def ownOutputCasesKU (registry : GRuleRegistry Sig)
     (σ : Bindings Sig) (ctx : Ctx Sig) : List (FactSourceCase Sig) :=
   ownOutputCases registry axioms moves
     ((GTermPattern.metaVar ⟨0⟩ : Sig.GTermPattern).subst σ.toSubst) ctx
+
+/-! ## As cases of a graph source
+
+The same cases as parts of a constraint graph, for a graph source of `KU(?0)` logged at `#0`
+(`GraphSource.withCases`): the derivation as steps.  The step of the name's rule `R` is a node of
+its own at `#1`, the name `?0` at the parameter of `R`'s `Fr` premise that the context's step
+took it with, every other parameter new; the search identifies it with the context's step, which
+takes the same name (`freshUnique`, then `nodeEq`).  Its output is received at `#2` (a node of
+`irecv`, with the edge from the output), and the chain from the receipt's `KD` to the `KD`
+premise of a `coerce` at `#0`, which the search unfolds along the moves, the theory's
+deconstruction rules included (`chainStep`), is the extraction. -/
+
+/-- **The extraction of `KU(?0)` from the outputs of the step that took `Fr` of the use's term
+`t`**, as cases of a graph source: for every output `Out p` of that step's rule through which the
+moves reach the name (`places`), the `coerce` at `#0`, the rule's node at `#1` (its premises
+exploited from `#3`), the receipt at `#2` with the edge from the output, and the chain from the
+receipt to the `coerce`.  None where the context's source view pins `t` to no honest step, or the
+step's node has `t` at no `Fr` premise.  They do not cover (see the module's introduction). -/
+def ownOutputGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (moves : List (TheoryMove Sig))
+    (t : Sig.GTermPattern) (ctx : Ctx Sig) : List (Ctx Sig) :=
+  match honestFreshSlotRule? t ctx.sourceView with
+  | none => []
+  | some (s, R) =>
+    match (nodesAt ctx s).head? with
+    | none => []
+    | some n =>
+      match R.rule.premises.findSome? (fun F => match F with
+          | .Fr (.metaVar x) => if n.σ x = t then some x else none
+          | _ => none) with
+      | none => []
+      | some x =>
+        let σ : TermMetaId → Sig.GTermPattern :=
+          fun y => if y = x then .metaVar ⟨0⟩ else .metaVar ⟨1 + y.val⟩
+        let dmoves := (keyedMovesOf (Sig := Sig) axioms).zip (moveRules registry axioms)
+        let tmoves := moves.filterMap fun m =>
+          (registry.rules.findIdx? fun r => decide (r.rule = m.rule)).map (m, ·)
+        R.rule.conclusions.zipIdx.filterMap fun (F, k) => match F with
+          | .Out p =>
+              if (places dmoves tmoves (.metaVar x) 0 p).isEmpty then none
+              else
+                let lift := Node.ofSubst (AttackerRules.coerce Sig) fun _ => .metaVar ⟨0⟩
+                let o := p.subst σ
+                some (nodeBody lift ⟨0⟩ ++ withExploit registry (nodeBody (Node.ofSubst R σ) ⟨1⟩) 3 ++
+                  nodeBody (Node.ofSubst (AttackerRules.irecv Sig) fun _ => o) ⟨2⟩ ++
+                  [.conclusionAt (.KD o) ⟨2⟩, .edge ⟨1⟩ k ⟨2⟩ 0, .chain ⟨2⟩ 0 ⟨0⟩ 0])
+          | _ => none
+
+/-- `ownOutputGraphCases` at the use's term for `?0`: what `GraphSource.withCases` takes for a
+graph source of `KU(?0)` (`Exposure.graphSource`). -/
+def ownOutputGraphCasesKU (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) (moves : List (TheoryMove Sig))
+    (u : EntryUse Sig) (ctx : Ctx Sig) : List (Ctx Sig) :=
+  ownOutputGraphCases registry axioms moves (u.termOf ⟨0⟩) ctx
 
 end Tamalean.Core.TheoryExtraction

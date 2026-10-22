@@ -1,6 +1,7 @@
 import Tamalean.Theories.DHGroup.Possible
 import Tamalean.Core.Proof.Invariants.InvariantCoverSound
 import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 
 /-!
 # The DH possibility domain, and the zero-case source for honest DH keys
@@ -638,23 +639,20 @@ def keyRefined (registry : GRuleRegistry Sig) (V : View Sig)
     (t : Sig.GTermPattern) : RefinedSources registry (.KU t) where
   alternatives := fun _ ctx => if keyGuard registry V.S names ctx t then some [] else none
 
-/-- The certificate of `keyRefined`. -/
-theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
+/-- **An honest DH key is no attacker knowledge**: where a context that holds says that `t`, after
+its definitions, is a tower over a constant of at least two honest exponents (`keyGuard`), the
+attacker never knows `KU` of `t`'s value (`tower_secret`). -/
+theorem keyGuard_secret (registry : GRuleRegistry Sig) (V : View Sig)
     (hcar : DHCarrier registry.theory V.S) (hargw : V.argw = registry.theory.argwise)
     (names : List String) (P : PosTable Sig PC)
     (hcheck : coverCheck (domain V) names P registry.rules = true)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
-    (t : Sig.GTermPattern) :
-    (keyRefined registry V hcar hargw names P hcheck hpayload hwf t).Sound := by
-  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
-  dsimp only at hcases
-  split_ifs at hcases with hg
-  simp only [Option.some.injEq] at hcases
-  subst cases
-  exfalso
-  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
-  obtain ⟨state, hpre, hKU⟩ := henv _ hknow
-  rw [KnowledgeInvariant.evalT_KU] at hKU
+    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {t : Sig.GTermPattern} (hg : keyGuard registry V.S names ctx t = true) {i : Nat}
+    {state : GState Sig} (hpre : GSteps registry initialState (dt.take i) state)
+    (hKU : GFact.KU (registry.theory.normTerm (t.eval tv)) ∈ state) : False := by
   simp only [keyGuard] at hg
   split at hg
   · rename_i c xs htw
@@ -678,5 +676,62 @@ theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
     exact tower_secret registry hcar hargw hcheck hpayload hwf htr hfu htw hk
       (fun m hm => (hν m hm).1) (fun m hm => (hν m hm).2) _ hpre hKU
   · simp at hg
+
+/-- The certificate of `keyRefined`: an honest DH key is no attacker knowledge
+(`keyGuard_secret`). -/
+theorem keyRefined_sound (registry : GRuleRegistry Sig) (V : View Sig)
+    (hcar : DHCarrier registry.theory V.S) (hargw : V.argw = registry.theory.argwise)
+    (names : List String) (P : PosTable Sig PC)
+    (hcheck : coverCheck (domain V) names P registry.rules = true)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    (t : Sig.GTermPattern) :
+    (keyRefined registry V hcar hargw names P hcheck hpayload hwf t).Sound := by
+  intro dt htr hfu next ctx cases hnext hcases querySlot hknow hreal
+  dsimp only at hcases
+  split_ifs at hcases with hg
+  simp only [Option.some.injEq] at hcases
+  subst cases
+  exfalso
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+  obtain ⟨state, hpre, hKU⟩ := henv _ hknow
+  rw [KnowledgeInvariant.evalT_KU] at hKU
+  exact keyGuard_secret registry V hcar hargw names P hcheck hpayload hwf htr hfu henv hg hpre hKU
+
+/-- **The DH-key closure as a graph source** of `KU(?0)`: no case at all where the use's term
+for `?0` is an honest DH key (`keyGuard`, read on the context's source view as the fact-state
+source reads it) and the registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`);
+it declines elsewhere. -/
+def keyGraphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (S : Symbols Sig.toGTermSignature) (names : List String) : GraphSource Sig where
+  goal := kuGoal (.metaVar ⟨0⟩)
+  cases := fun u ctx =>
+    if E.kuConcluded && keyGuard registry S names ctx.sourceView (u.termOf ⟨0⟩) then some []
+    else none
+
+/-- **The certificate of the DH-key closure as a graph source**, over every trace: where it gives
+its no case, the step at the goal's slot logs `KU` of an honest DH key, which it then concludes,
+and no attacker knows that (`keyGuard_secret`, on the context's source view, which holds). -/
+theorem keyGraphSource_extendsOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (V : View Sig) (hcar : DHCarrier registry.theory V.S)
+    (hargw : V.argw = registry.theory.argwise) (names : List String) (P : PosTable Sig PC)
+    (hcheck : coverCheck (domain V) names P registry.rules = true)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    (NR : GDetailedTrace Sig → Prop) :
+    (keyGraphSource registry V.S names).ExtendsOn registry NR := by
+  refine GraphSource.extendsOn_of_goalCoversOn ?_
+  intro dt hv _ π hπ ctx u cs hcs tv iv henv hgoal
+  simp only [keyGraphSource] at hcs
+  split_ifs at hcs with hg
+  simp only [Option.some.injEq] at hcs
+  subst hcs
+  exfalso
+  simp only [Bool.and_eq_true] at hg
+  obtain ⟨hkc, hg⟩ := hg
+  have hobs := hgoal _ (List.mem_singleton_self _)
+  simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+    KnowledgeInvariant.evalT_actKU, GTermPattern.eval_metaVar] at hobs
+  obtain ⟨state, hpre, hKU⟩ := kuLogged_known hkc hv.1 hobs
+  exact keyGuard_secret registry V hcar hargw names P hcheck hpayload hwf hv.1 hv.2
+    (Ctx.sourceView_holds hv.1 henv) hg hpre hKU
 
 end Tamalean.Theories.DHGroup.PossCover

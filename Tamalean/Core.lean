@@ -134,6 +134,7 @@ import Tamalean.Core.Theory.RTheorySound
 import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
 import Tamalean.Core.Proof.Sources.GraphSourcesSound
+import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Derivations.DerivationSound
@@ -153,11 +154,13 @@ import Tamalean.Core.Theory.RootHeads
 import Tamalean.Core.Theory.UnionNormalForm
 import Tamalean.Core.Normalized.GroundConservativeSound
 import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 import Tamalean.Core.Proof.Invariants.InvariantCoverSound
 import Tamalean.Core.Theory.LayerAtomsSound
 import Tamalean.Core.Proof.Invariants.TheoryExposureSound
 import Tamalean.Core.Proof.Invariants.ACLayerAtoms
 import Tamalean.Core.Proof.Invariants.KeyedOriginSound
+import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 import Tamalean.Core.Proof.Derivations.KeyedOriginExact
 import Tamalean.Core.Normalized.TraceReplay
 import Tamalean.Core.Normalized.UnionDeconstruction

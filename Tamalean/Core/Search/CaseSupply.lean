@@ -558,4 +558,81 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_bounds registry refs hnext h
 
+/-- The cases a list of graph sources gives at an action are cases of the context. -/
+theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
+    {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
+    (h : graphActionCases? registry S next ctx s A = some cases) : CasesOf next ctx cases := by
+  unfold graphActionCases? at h
+  split at h
+  · cases h
+  split at h
+  · obtain ⟨g, -, hcs⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨u, -, hu⟩ := Option.bind_eq_some_iff.mp hcs
+    unfold GraphSource.casesAt? at hu
+    split at hu
+    · split at hu
+      · cases hu
+        intro c hc
+        obtain ⟨leaf, -, rfl⟩ := List.mem_map.mp hc
+        exact ⟨_, rfl⟩
+      · cases hu
+    · cases hu
+  · cases h
+
+/-- The cases a list of graph sources gives at a premise are cases of the context. -/
+theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
+    {cases : List (Supply × Ctx Sig)}
+    (h : graphPremiseCases? registry S next ctx t l = some cases) : CasesOf next ctx cases := by
+  unfold graphPremiseCases? at h
+  split at h
+  · cases h
+  split at h
+  · obtain ⟨g, -, hcs⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨u, -, hu⟩ := Option.bind_eq_some_iff.mp hcs
+    unfold GraphSource.casesAt? at hu
+    split at hu
+    · split at hu
+      · cases hu
+        intro c hc
+        obtain ⟨leaf, -, rfl⟩ := List.mem_map.mp hc
+        exact ⟨_, rfl⟩
+      · cases hu
+    · cases hu
+  · cases h
+
+/-- **Every case of a plan's reduction is bounded by its supply** (`checkReductionFromG`, the
+data's graph sources first, as the search reads them too), where the context's supply bounds the
+context. -/
+theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig) {next : Supply}
+    {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx) (h : checkReductionFromG registry refs D next ctx r = some cases) :
+    CasesBounded cases := by
+  cases r with
+  | solveAction s A =>
+      simp only [checkReductionFromG] at h
+      cases hg : graphActionCases? registry D.graphSources next ctx s A with
+      | none =>
+          simp only [hg, Option.orElse_none] at h
+          exact checkReductionFromR_bounds registry refs D hnext h
+      | some x =>
+          simp only [hg, Option.orElse_some, Option.some.injEq] at h
+          subst h
+          exact (graphActionCases?_cases registry hg).bounded hnext
+  | solvePremise t l =>
+      simp only [checkReductionFromG] at h
+      cases hg : graphPremiseCases? registry D.graphSources next ctx t l with
+      | none =>
+          simp only [hg, Option.orElse_none] at h
+          exact checkReductionFromR_bounds registry refs D hnext h
+      | some x =>
+          simp only [hg, Option.orElse_some, Option.some.injEq] at h
+          subst h
+          exact (graphPremiseCases?_cases registry hg).bounded hnext
+  | _ =>
+      simp only [checkReductionFromG] at h
+      exact checkReductionFromR_bounds registry refs D hnext h
+
 end Tamalean.Core.Refutation.Checker

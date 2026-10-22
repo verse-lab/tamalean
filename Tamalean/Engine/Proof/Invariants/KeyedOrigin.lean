@@ -1,5 +1,6 @@
 import Tamalean.Engine.Proof.Invariants.InvariantCover
 import Tamalean.Engine.Proof.Invariants.KuLog
+import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Engine.Theory.DestructorLayer
 
 /-!
@@ -58,8 +59,20 @@ the builtin's) are free.
 
 Everything the model supplies is decided (`Checked`); nothing here is a proof about a protocol.
 
-The proofs about these definitions are in `KeyedOriginSound.lean`, and that the cases record
-their steps in `KeyedOriginExact.lean`.
+## As a graph source
+
+The source is also a graph source of `KU(sym(?0, ?1))` (`graphSource`), whose cases are parts of
+a constraint graph.  The step at the goal is the construction of `sym` itself
+(`constructedCase`), or another step that can log the keyed term (`keyedStep`): a `coerce`,
+whose `KD` premise is left open, or a construction at a symbol of the builtin, whose application
+can normalize to the keyed term.  For such a step the invariant gives a witness before it: the
+receipt of an honest output of the keyed term, a node of `irecv` whose `Out` premise the search
+solves (`irecvWitness`), or the construction of the keyed term, a node of `sym`'s construction
+rule (`builtWitness`).
+
+The proofs about these definitions are in `KeyedOriginSound.lean`, that the cases record their
+steps in `KeyedOriginExact.lean`, and the graph source's certificate in
+`KeyedOriginGraphSound.lean`.
 -/
 
 namespace Tamalean.Core.KeyedOrigin
@@ -286,5 +299,65 @@ def sources (hk : Checked V registry thys axioms ps P) : List (SourceRefinement 
   [originKU hk]
 
 end Origin
+
+/-! ## As a graph source -/
+
+/-- **An action `KU p` of the rule `R` that can log the keyed term `sym(m, k)`**, other than
+the construction of `sym`, whose step at the goal is a case of its own (`constructedCase`): a
+metavariable that the rule neither sorts public nor takes `Fr` of (both make it a name); an
+application of `sym`, of a symbol at which the carrier is not argument-wise (the builtin's, whose
+normal form can be the keyed term, `Carrier.alien`, but not one of no argument), or of a
+destructor; no name. -/
+def keyedStep (V : View Sig) (R : GLawfulProtocolRule Sig) : Sig.GTermPattern → Bool
+  | .metaVar x =>
+      !decide (GTermCondition.isConst (.metaVar x) ∈ R.rule.sideConditions) &&
+        !decide (GFactPattern.Fr (.metaVar x) ∈ R.rule.premises)
+  | .func f ps =>
+      !decide (R = AttackerRules.kuApplyLawful Sig V.sym) &&
+        (decide (f = V.sym) || !V.argw f) && !(ps.isEmpty && V.thy f)
+  | .fresh _ | .const _ => false
+
+/-- The keyed term of the goal, `sym(?0, ?1)`. -/
+abbrev keyedTerm (V : View Sig) : Sig.GTermPattern := .func V.sym [mv 0, mv 1]
+
+/-- **The witness of a received keyed term**: the step of `irecv` at `#1`, before the goal, that
+received the honest output `Out(sym(?0, ?1))`, whose premise the case leaves open, and its
+conclusion `KD(sym(?0, ?1))` next to it, as a chain's step records it (`stepRecord`). -/
+def irecvWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
+    Ctx Sig :=
+  witnessCase registry (AttackerRules.irecv Sig) (fun _ => keyedTerm V) ⟨1⟩ 2 ++
+    [.conclusionAt (.KD (keyedTerm V)) ⟨1⟩]
+
+/-- **The witness of a built keyed term**: the step of `sym`'s construction rule at `#1`, before
+the goal, at `?0` and `?1`, its `KU` premises logged before it. -/
+def builtWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
+    Ctx Sig :=
+  witnessCase registry (AttackerRules.kuApplyLawful Sig V.sym) (fun x => .metaVar x) ⟨1⟩ 2
+
+/-- **The keyed term built at the goal**: the step of `sym`'s construction rule at `#0`, at `?0`
+and `?1`, its `KU` premises logged before it. -/
+def constructedCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
+    Ctx Sig :=
+  withExploit registry (nodeBody (Node.ofSubst (AttackerRules.kuApplyLawful Sig V.sym)
+    fun x => .metaVar x) ⟨0⟩) 1
+
+/-- **The cases of the graph source**: for every step at the goal that `keyedStep` keeps, with its
+parameters from `?2` up and its premises exploited from `#6` up (above the witness's), one case
+with the receipt of an honest output before it, and one with the construction of the keyed term
+before it; and the construction of the keyed term at the goal. -/
+def keyedGraphCases (registry : GRuleRegistry Sig) [RegistryEvidence registry] (V : View Sig) :
+    List (Ctx Sig) :=
+  ((goalSteps registry (keyedStep V)).flatMap fun st =>
+    [goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ irecvWitness registry V,
+     goalStepCase registry (keyedTerm V) st.2 st.1 2 6 ++ builtWitness registry V]) ++
+  [constructedCase registry V]
+
+/-- **The keyed origin as a graph source** of `KU(sym(?0, ?1))`: the cases of `keyedGraphCases`,
+where the registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`).  Its
+certificate is `graphSource_extendsOn` (`KeyedOriginGraphSound.lean`). -/
+def graphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (V : View Sig) :
+    GraphSource Sig where
+  goal := kuGoal (keyedTerm V)
+  cases := fun _ _ => if E.kuConcluded then some (keyedGraphCases registry V) else none
 
 end Tamalean.Core.KeyedOrigin

@@ -62,6 +62,7 @@ import Tamalean.Engine.Proof.Sources.ConsumeBridge
 import Tamalean.Engine.Proof.Sources.DerivedSources
 import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 import Tamalean.Engine.Proof.Sources.GraphSources
+import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Engine.Proof.Sources.KeyedExtraction
 import Tamalean.Engine.Proof.Sources.RawSources
 import Tamalean.Engine.Proof.Sources.RegistrySources

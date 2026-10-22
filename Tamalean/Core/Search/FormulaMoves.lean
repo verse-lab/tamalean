@@ -788,11 +788,12 @@ theorem progresses_filter {ctx rc : Ctx Sig} {cases : List (Supply × Ctx Sig)}
 theorem searchAccept_of_progress {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hr : ∀ s A, r ≠ .solveAction s A) (hc : checkReductionFrom registry refs next ctx r = some cases)
+    (hr : ∀ s A, r ≠ .solveAction s A) (hr' : ∀ t l, r ≠ .solvePremise t l)
+    (hc : checkReductionFrom registry refs next ctx r = some cases)
     (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
     (searchAccept registry refs D next ctx r).isSome = true :=
   searchAccept_isSome (cases := cases.filter fun br => !prunedCase registry br.2)
-    (prunedCasesR_of_prunedCases hr (by simp [prunedCases, hc])) (progresses_filter hp _)
+    (prunedCasesR_of_prunedCases hr hr' (by simp [prunedCases, hc])) (progresses_filter hp _)
 
 /-- A constraint at the supply's next slot is none of a context's expansion the supply bounds. -/
 theorem not_mem_readCtx_of_slot {next : Supply} {ctx : Ctx Sig} (hb : next.Bounds ctx)
@@ -850,7 +851,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
       have hc : checkReductionFrom registry refs l.next l.ctx (.decomposeFormula (.and a b)) =
           some [l.next.case [.formula a, .formula b] l.ctx] := by
         simp [checkReductionFrom, checkDecomposeFormula, hin]
-      refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+      refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       rw [List.mem_singleton.mp hc']
       simp only [openedIn, Bool.and_eq_false_iff] at hop
       rcases hop with ha | hb'
@@ -862,7 +863,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
       have hc : checkReductionFrom registry refs l.next l.ctx (.decomposeFormula (.or a b)) =
           some [l.next.case [.formula a] l.ctx, l.next.case [.formula b] l.ctx] := by
         simp [checkReductionFrom, checkDecomposeFormula, hin]
-      refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+      refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
       simp only [openedIn, Bool.or_eq_false_iff] at hop
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
       rcases hc' with rfl | rfl
@@ -899,7 +900,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
               (.openExistsAction (.exT i (.atom true (.action A i)))) =
               some [l.next.case [Constraint.observed A ⟨l.next.slot⟩] l.ctx] := by
             simp [checkReductionFrom, checkOpenExistsAction, hin]
-          refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+          refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
           rw [List.mem_singleton.mp hc']
           exact progresses_case (List.mem_singleton_self _) rfl (hnew (by
             simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
@@ -917,7 +918,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
               some [l.next.case (atoms.map fun sa =>
                 Constraint.formula (.atom sa.1 (sa.2.renameSlot i ⟨l.next.slot⟩))) l.ctx] := by
             simp [checkReductionFrom, checkOpenExistsFormula, hin, hatoms]
-          refine searchAccept_of_progress (fun _ _ => nofun) hc fun c hc' => ?_
+          refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
           rw [List.mem_singleton.mp hc']
           obtain ⟨sa, hsa, hi⟩ := List.any_eq_true.mp hany
           exact progresses_case (List.mem_map_of_mem hsa) rfl
@@ -955,7 +956,8 @@ theorem acceptedMoves_ne_nil_of_mem_falsum {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} (h : Constraint.formula .ff ∈ ctx) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   refine acceptedMoves_ne_nil_of_chase (r := .instantiate .ff [] []) ?_ rfl
-    (searchAccept_of_progress (fun _ _ => nofun) (checkReductionFrom_falsum h) nofun)
+    (searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun)
+      (checkReductionFrom_falsum h) nofun)
   unfold chaseMoves
   generalize kuDiscipline registry ctx _ = kd
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd

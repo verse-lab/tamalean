@@ -1,6 +1,7 @@
 import Tamalean.Examples.Xor.Carrier
 import Tamalean.Theories.Xor.Exposure
 import Tamalean.Theories.Xor.Extraction
+import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 
 /-!
 # LAK06's carrier, for the generic exposure analysis
@@ -79,5 +80,30 @@ fact. -/
 instance : DefaultSources registry := ⟨[source]⟩
 
 instance : CertifiedSources [source] := ⟨by simp only [List.mem_singleton, forall_eq]; exact source_sound⟩
+
+open Tamalean.Core.Refutation.Checker in
+/-- **The graph sources for LAK06's registry**: the exposure analysis as a graph source of `KU`
+actions, whose collapsing symbols are those the carrier does not normalize argument-wise (`xor`
+and the projections), with the extraction from the name's own outputs in front
+(`TheoryExtraction.ownOutputGraphCasesKU`), as the source above has. -/
+def graphSources : List (GraphSource protocolSig) :=
+  [(Exposure.graphSource registry (fun f => !registry.theory.argwise f) table).withCases
+    (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
+
+open Tamalean.Core.Refutation.Checker in
+/-- The graph sources are `certify`'s, in place of the default sources. -/
+instance : DefaultGraphSources registry := ⟨graphSources, []⟩
+
+open Tamalean.Core.Refutation.Checker in
+/-- **The graph sources' certificate**: the analysis is an invariant of the model's rules, and
+the cases in front of its own need none. -/
+instance : CertifiedGraphSources registry graphSources :=
+  ⟨by
+    simp only [graphSources, List.mem_singleton, forall_eq]
+    intro _ hv hn
+    exact GraphSource.ExtendsOn.withCases (Exposure.graphSource_extendsOn registry xorOpen law
+      noUnion consts payload registry_frFromFresh
+      (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
+        fun f hf => by simpa using hf) table_valid (fun _ => True)) _ hv hn⟩
 
 end Tamalean.Examples.Xor.LAK06.ExposureLaw

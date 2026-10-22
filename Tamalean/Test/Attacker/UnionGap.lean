@@ -291,19 +291,18 @@ example : ¬ Lemmas.secret_s := by
 example (h : Lemmas.secret_s) : False := secret_s_attack h
 
 /-!
-`certify` does not prove it either.  The model's default sources are the exposure analysis's
-(below), whose one case for the attacker's `KU(~s)` is that `R` sent `~s ++ 'a'`.  That is what
-happens in the attack, and nothing contradicts it: the search ends with no move left.  It
-identifies the two steps of `R` that take the name, and with them the `fr` steps that generate it
-for each (one provider for one premise).  It reports no attack: a trace is built from the
-derivations the source cases record, and this case records none (the derivation is the union
-deconstruction and a `coerce`); the report says so.  The attack above is supplied by hand.
+`certify` does not prove it either, nor does it find the attack.  The model's graph source is
+the exposure analysis's (below), whose one case for the attacker's `KU(~s)` is a `coerce` of
+`~s` whose `KD` premise is open, with the step of `R` that sent `~s ++ 'a'` before it.  The
+search solves the premise by a chain from a received output, which takes the union
+deconstruction `d_mun`: its `KD` premise, of a union of two unknown elements, is again an
+output of `R`, and the search chases such outputs until its fuel runs out, as it does for a
+chain through a union that nothing bounds (`LIMITATIONS.md` §2).  The attack above is supplied
+by hand.
 -/
 
 /--
-error: certify: unverifiable: KU(~?0) at #2 was solved by the case "R outputs it" of the source refinement for KU(?0) (#1 of the 1 in use), which records no derivation
-  no trace can be built from this leaf, and it is no attack
-attack extraction: no trace could be built from this leaf: KU(~0) at #3: unverifiable: KU(~0) at #2 was solved by the source case "R outputs it", which records no derivation
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(mun(?24, ?25))
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.secret_s := by

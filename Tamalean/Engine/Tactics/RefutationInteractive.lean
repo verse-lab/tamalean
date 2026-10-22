@@ -731,6 +731,15 @@ def checkerArgs (sig registry : Expr) (criteria? : Option Expr) : MetaM CheckerA
   let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, R, ev]
   return { E, R, ev, D }
 
+/-- **A registry's graph sources, as a plan with them is checked** (`graphSources?`): the sources,
+the source refinements the search reads beside them, the traces the certificate is over, and the
+certificate, a proof of `∀ g ∈ sources, g.ExtendsOn registry NR`. -/
+structure GraphData where
+  sources : Expr
+  refs : Expr
+  NR : Expr
+  cert : Expr
+
 /-- **The source table a plan is checked with, and its certificate** (`TableCoversOn`): over the
 traces the criteria `R` of `criteria?` keep, the registry's `DefaultSourceTableUnderCriteria`,
 else its `DefaultSourceTable`; over every trace (`none`), the latter only.  The certificate is
@@ -771,6 +780,55 @@ def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     <table> := ⟨<its covering theorem>⟩` for a table certified over every trace, or \
     `instance : CertifiedSourceTableOn registry <criteria>.NonRedundant <table> := ⟨…⟩` for one \
     certified under the model's criteria (`SourceEntry.tableCoversOn`)."
+
+/-- **The graph sources a plan is checked with**: the registry's `DefaultGraphSources`, the source
+refinements the search reads beside them in place of the `DefaultSources`, and the sources'
+certificate over the traces the criteria of `criteria?` keep (every trace for `none`), a proof of
+`∀ g ∈ S, g.ExtendsOn registry NR`, from their instance of `CertifiedGraphSources`
+(`CertifiedGraphSources.extendsOnOn`); a list without one is an error.  `none` where the registry
+has no graph sources: the plan is checked as before them. -/
+def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
+    MetaM (Option GraphData) := do
+  let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry]) | return none
+  let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst]
+  let refs ← mkAppOptM ``DefaultGraphSources.refs #[none, some registry, some inst]
+  let NR ← match criteria? with
+    | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+    | none => do
+        let sig := (← whnfR (← inferType registry)).appArg!
+        let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
+        withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
+  let ns := `Tamalean.Core.Refutation.Checker
+  let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry])
+    | throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
+        A plan that reads graph sources needs one: register \
+        `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩`."
+  let h ← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
+    #[none, some registry, none, some S, some NR, some cert]
+  return some { sources := S, refs := refs, NR := NR, cert := h }
+
+/-- **The source refinements a search with the graph sources `graph?` reads**: those of a `using`
+clause; without one, the refinements the registry names beside its graph sources
+(`DefaultGraphSources.refs`), in place of its default sources (`elabRefs`). -/
+def graphRefs (registry : Expr) (refsStx? : Option Syntax) (overEveryTrace : Bool)
+    (graph? : Option GraphData) : TacticM Expr :=
+  match refsStx?, graph? with
+  | none, some G => pure G.refs
+  | _, _ => elabRefs registry refsStx? overEveryTrace
+
+/-- **The data a plan with graph sources is checked with**: `D` with the source table `T` of
+`table?` (the empty one where there is none) and the graph sources of `G`, and the table's
+certificate (`TableCoversOn.nil` for the empty one), as `checkLeafPlan_sound_graph` takes them. -/
+def withGraphData (sig registry D : Expr) (table? : Option (Expr × Expr)) (G : GraphData) :
+    MetaM (Expr × Expr × Expr) := do
+  let (T, htable) ← match table? with
+    | some (T, htable) => pure (T, htable)
+    | none => do
+        let T := mkApp (mkConst ``List.nil [Level.zero]) (mkApp (mkConst ``SourceEntry) sig)
+        pure (T, ← mkAppOptM `Tamalean.Core.Refutation.Checker.TableCoversOn.nil
+          #[none, some registry, none, some G.NR])
+  return (← mkAppM ``CriteriaData.withGraphSources
+    #[← mkAppM ``CriteriaData.withTable #[D, T], G.sources], T, htable)
 
 /-- A leaf of a plan in Lean's context with its obligation (`leafObligations`): the leaf as a
 literal term, the proof of `CtxRealized registry dt leaf → False` from the goal of its part, and
@@ -885,7 +943,8 @@ or `checkLeafPlan_sound_all` (`none`): the plan rebuilt as a literal term, and t
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (refsExpr : Expr) (A : CheckerArgs)
     (plan : Checker.LeafPlanD) (obs : Array LeafObligation) (allowNative : Bool)
-    (table? : Option (Expr × Expr) := none) : TacticM Expr := do
+    (table? : Option (Expr × Expr) := none)
+    (graph? : Option (Expr × Expr × Expr × Expr) := none) : TacticM Expr := do
   let planExpr ← leafPlanE sc plan
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let leaves := obs.map (·.leaf)
@@ -899,6 +958,22 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     else mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
   let hclosed ← mkMemForall registry dt sig leaves (obs.map (·.proof))
   let hv ← mkValidTrace registry dt htr hfu
+  -- graph sources: the theorems that take them, with the table (the empty one where none)
+  if let some (S, hS, T, htable) := graph? then
+    match criteria? with
+    | some (R, hn) =>
+        let hrefs ← sourcesCertificateOn R refsExpr
+        let evs ← synthInstance
+          (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+            #[none, none, some R, some A.ev])
+        return mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph)
+          #[sig, registry, A.E, refsExpr, R, hrefs, A.ev, evs, T, htable, S, hS, dt, hv, .fvar hn,
+            planExpr, ctx, leavesE, hchk, hclosed]
+    | none =>
+        let hrefs ← sourcesCertificate refsExpr
+        return mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_graph)
+          #[sig, registry, A.E, refsExpr, hrefs, T, htable, S, hS, dt, hv, planExpr, ctx, leavesE,
+            hchk, hclosed]
   match criteria?, table? with
   | some (R, hn), none => do
       let hrefs ← sourcesCertificateOn R refsExpr
@@ -985,17 +1060,24 @@ The leaf is one entered over non-redundant traces, with `hnonredundant` in scope
 `overEveryTrace` (`certify_all_traces`), one entered over every trace.  With `table? = some (T,
 htable)` the plan is checked with the source table `T` (`CriteriaData.withTable`), which the
 search had too, through `checkLeafPlan_sound_table` and its certificate `htable`
-(`sourceTable?`). -/
+(`sourceTable?`).  With `graph? = some G` it is checked with the graph sources of `G` too
+(`CriteriaData.withGraphSources`), which the search had too, through `checkLeafPlan_sound_graph`
+and their certificate (`graphSources?`). -/
 def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr)
     (htr hfu : FVarId) (refsExpr : Expr) (data : Search.LeafPlanData)
-    (overEveryTrace : Bool := false) (table? : Option (Expr × Expr) := none) :
+    (overEveryTrace : Bool := false) (table? : Option (Expr × Expr) := none)
+    (graph? : Option GraphData := none) :
     TacticM Search.LeafPlanData := do
   let criteria? ← if overEveryTrace then pure none
     else pure (some (← recoverNonRedundantHyp))
   let A ← checkerArgs sig registry (criteria?.map (·.1))
-  let A ← match table? with
-    | some (T, _) => pure { A with D := ← mkAppM ``CriteriaData.withTable #[A.D, T] }
-    | none => pure A
+  let (A, graphArgs?) ← match graph? with
+    | some G => do
+        let (D, T, htable) ← withGraphData sig registry A.D table? G
+        pure ({ A with D }, some (G.sources, G.cert, T, htable))
+    | none => match table? with
+      | some (T, _) => pure ({ A with D := ← mkAppM ``CriteriaData.withTable #[A.D, T] }, none)
+      | none => pure (A, none)
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
   let cache ← leafCacheFor registry (criteria?.map (·.1))
@@ -1020,7 +1102,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let data := { data with provedWide }
   let obs := obs.filter fun ob => !failed.contains ob.goal.index
   g.assign (← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? refsExpr A data.plan obs
-    true table?)
+    true table? graphArgs?)
   return data
 
 /-! ## Asking the search, compiled
@@ -1681,13 +1763,14 @@ private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : Str
 `closeWithLeafPlan`; the plan as checked, its fallbacks taken. -/
 private def closeCurrentLeafWithLeaves (tactic : String) (refsStx? : Option Syntax)
     (data : Search.LeafPlanData) (overEveryTrace : Bool := false)
-    (table? : Option (Expr × Expr) := none) : TacticM Search.LeafPlanData := do
+    (table? : Option (Expr × Expr) := none) (graph? : Option GraphData := none) :
+    TacticM Search.LeafPlanData := do
   let g ← getMainGoal
   let d ← g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     closeWithLeafPlan tactic g sig registry dt ctx htr hfu
-      (← elabRefs registry refsStx? overEveryTrace) data overEveryTrace table?
+      (← graphRefs registry refsStx? overEveryTrace graph?) data overEveryTrace table? graph?
   replaceMainGoal []
   return d
 
@@ -1749,9 +1832,14 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     (noAttackNote : List String := []) :
     TacticM Unit := do
   let g ← getMainGoal
-  let (plan, table?) ← g.withContext (α := Search.LeafPlanData × Option (Expr × Expr)) do
+  let (plan, table?, graph?) ← g.withContext
+      (α := Search.LeafPlanData × Option (Expr × Expr) × Option GraphData) do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refsExpr ← elabRefs registry refsStx? overEveryTrace
+    let criteria? ← if overEveryTrace then pure none
+      else pure (some (← recoverNonRedundantHyp).1)
+    -- the registry's graph sources, which the search reads as the kernel will
+    let graph? ← graphSources? tacticName registry criteria?
+    let refsExpr ← graphRefs registry refsStx? overEveryTrace graph?
     -- the lemmas seeded into the leaf, which a report's solved check exempts
     let lemmasExpr ← elabLemmas registry lemmasStx?
     let fuelE := mkNatLit fuel
@@ -1760,11 +1848,11 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
           (← criteriaData (← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]))
       else searchCriteria
     -- the registry's source table, which the search reads as the kernel will
-    let table? ← sourceTable? tacticName registry
-      (← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1))
-    let D ← match table? with
-      | some (T, _) => mkAppM ``CriteriaData.withTable #[D, T]
-      | none => pure D
+    let table? ← sourceTable? tacticName registry criteria?
+    let D ← match graph?, table? with
+      | some G, _ => pure (← withGraphData sig registry D table? G).1
+      | none, some (T, _) => mkAppM ``CriteriaData.withTable #[D, T]
+      | none, none => pure D
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
@@ -1833,10 +1921,10 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       | .failure msg =>
           let note ← sourcesNote registry refsExpr refsStx? msg
           throwError "{tacticName}: {msg}\n{note}{failureHint}"
-    return (d, table?)
+    return (d, table?, graph?)
   -- the statistics of the plan as checked: a leaf in Lean's context that falls back is counted
   -- with its reflected closer
-  let d ← closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace table?
+  let d ← closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace table? graph?
   if tamalean.certifyStats.get (← getOptions) then
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)

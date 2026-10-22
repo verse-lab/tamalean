@@ -130,8 +130,8 @@ theorem collisionCases_splitEq {registry : GRuleRegistry Sig}
       (next.case [.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))] ctx).2 = true :=
     hcloses
   unfold collisionCases
-  simp only [hc, hcl', prunedCasesR, checkReductionFromR, Option.map_some, Bool.not_true,
-    Bool.false_eq_true, ↓reduceIte]
+  simp only [hc, hcl', prunedCasesR, checkReductionFromG, checkReductionFromR, Option.map_some,
+    Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rcases progresses_filter hprog (fun br => !prunedCase registry br.2) with h | h
   · simp [h]
   · generalize List.filter _ _ = F at h ⊢
@@ -183,7 +183,8 @@ theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
     rw [List.mem_singleton.mp hcm]
     exact progresses_case hk (isNode_eqIdx x y) fun hin => hcls (classRep_eq_of_eqIdx hin)
   unfold collisionCases
-  simp only [prunedCasesR, hc, Option.map_some, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  simp only [prunedCasesR, checkReductionFromG, hc, Option.map_some, Bool.not_true,
+    Bool.false_eq_true, ↓reduceIte]
   rcases progresses_filter hprog (fun br => !prunedCase registry br.2) with h | h
   · simp [h]
   · generalize List.filter _ _ = F at h ⊢

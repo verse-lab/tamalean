@@ -15,9 +15,10 @@ So here the Diffie–Hellman model of `Examples/DH` gets a lemma set that states
 `LeafTheory` instance of higher priority than the frontend's, with no `grind` attribute.  The
 search still sends the theory's leaves to Lean's context, where `grind` now has the translation
 lemmas alone.  Those do not identify `(g^x)^y` with `(g^y)^x` (`grind` sees `T.normTerm` as an
-uninterpreted function), nor, on the part of a leaf its proof reads, refute `'g'^~y` as a fresh
-name: of the plan of `ni_agreement_init`, the leaf `openContra` judges closed and the one
-`atomDistinctClash` judges closed fall back to those closers, and `certify` proves the lemma.
+uninterpreted function): of the plan of `ni_agreement_init`, the leaf `openContra` judges closed
+falls back to that closer, and `certify` proves the lemma.  (The plan's other reflected closers
+are the forbidden pattern of normal construction, on the cases of the model's graph sources whose
+step at the goal is a construction at a symbol of the theory.)
 -/
 
 namespace Tamalean.Test.Tactics.GrindLeavesFallback
@@ -32,21 +33,21 @@ local instance (priority := high) noLemmaSet :
   attrs := []
 
 /--
-info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 8 leaves; 8 in Lean's context, 6 closed; 2 by the fallback to its reflected closer: 2 (openContra), 5 (atomDistinctClash)
-total: 8 leaves; 8 in Lean's context, 6 closed, 2 by the fallback; 0 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
+info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 14 leaves; 5 in Lean's context, 4 closed; 1 by the fallback to its reflected closer: 2 (openContra); 9 by a reflected closer: 4 (forbidden pattern 0), 5 (forbidden pattern 0), 6 (forbidden pattern 0), 7 (forbidden pattern 0), 8 (forbidden pattern 0), 9 (forbidden pattern 0), 11 (forbidden pattern 0), 12 (forbidden pattern 0), 13 (forbidden pattern 0)
+total: 14 leaves; 5 in Lean's context, 4 closed, 1 by the fallback; 9 by a reflected closer, of which the leaf tactics close 0; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [Tamalean.Examples.DH.Certified.niAgreementInit_base]
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 22 nodes, 8 leaves (6 closed in Lean's context, 2 by a reflected closer as a fallback: openContra ×1, atomDistinctClash ×1), 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 28 nodes, 14 leaves (4 closed in Lean's context, 9 by a reflected closer: forbidden pattern 0 ×9, 1 by a reflected closer as a fallback: openContra ×1), 0 eager splits, 1 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 5, producer 4, decomposeFormula 2, freshUnique 1, nodeEq 1, solveAction 1; 0 substitute steps right after a source case or table entry
+info: certify: census: solvePremise 6, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states
-nothing: two of its leaves fall back to their reflected closers. -/
+nothing: one of its leaves falls back to its reflected closer. -/
 theorem niAgreementInit_fallback :
     ModuloTheory.Holds DH.baseRegistry Properties.niAgreementInitFormula := by
   certify

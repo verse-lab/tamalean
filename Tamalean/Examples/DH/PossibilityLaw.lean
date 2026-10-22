@@ -1,5 +1,7 @@
 import Tamalean.Examples.DH.SignatureCheck
 import Tamalean.Theories.DHGroup.PossCover
+import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 
 /-!
 # The model's DH exponents, for the generic possibility analysis
@@ -105,5 +107,35 @@ instance : DefaultSources baseRegistry := ⟨SignatureCheck.sources ++ [source]�
 
 instance : CertifiedSources (SignatureCheck.sources ++ [source]) :=
   ⟨by simpa [or_imp, forall_and] using ⟨SignatureCheck.sources_sound, source_sound⟩⟩
+
+open Tamalean.Core.Refutation.Checker in
+/-- **The graph sources for `DH.baseRegistry`**, the three sources above as graph sources of
+`KU` actions: the signature source, the exposure analysis, whose collapsing symbols are those the
+carrier does not normalize argument-wise (`exp`, `mult`, `inv`, the destructors), and the
+possibility analysis. -/
+def graphSources : List (GraphSource protocolSig) :=
+  [KeyedOrigin.graphSource baseRegistry SignatureCheck.view,
+   Exposure.graphSource baseRegistry (fun f => !baseRegistry.theory.argwise f) ExposureLaw.table,
+   keyGraphSource baseRegistry view.S names]
+
+open Tamalean.Core.Refutation.Checker in
+/-- The graph sources are `certify`'s, in place of the default sources. -/
+instance : DefaultGraphSources baseRegistry := ⟨graphSources, []⟩
+
+open Tamalean.Core.Refutation.Checker in
+/-- **The graph sources' certificate**: each is an invariant of the model's rules. -/
+instance : CertifiedGraphSources baseRegistry graphSources :=
+  ⟨by
+    simp only [graphSources, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+      forall_eq]
+    refine ⟨fun hv hn => ?_, fun hv hn => ?_, fun hv hn => ?_⟩
+    · exact KeyedOrigin.graphSource_extendsOn SignatureCheck.checked (fun _ => True) hv hn
+    · exact Exposure.graphSource_extendsOn baseRegistry ExposureLaw.dhOpen ExposureLaw.law
+        ExposureLaw.noUnion ExposureLaw.consts ExposureLaw.payload ExposureLaw.frFromFresh
+        (Exposure.collapseLaw_of_argwise (collapse := fun f => !baseRegistry.theory.argwise f) _
+          fun f hf => by simpa using hf)
+        ExposureLaw.table_valid (fun _ => True) hv hn
+    · exact keyGraphSource_extendsOn baseRegistry view carrier rfl names table table_valid
+        ExposureLaw.payload ExposureLaw.frFromFresh (fun _ => True) hv hn⟩
 
 end Tamalean.Examples.DH.PossibilityLaw

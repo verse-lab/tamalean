@@ -387,9 +387,11 @@ end Proofs
 The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?8)`.  Without
 substitution the search restates `KU(?2)` along that equation to find the key's sources
 (`rewriteFact`), twice in each of the two roles, and the restated facts stay in its plan.  With
-it the search works on `KU(exp(?9, ?8))`, restates nothing, and the plan it hands the kernel is
-smaller: the substitutions themselves are dropped from it where the steps below them check on
-the context as it was (`Search.respell`). -/
+it the search works on `KU(exp(?9, ?8))` and restates nothing, and the substitutions themselves
+are dropped from the plan it hands the kernel where the steps below them check on the context as
+it was (`Search.respell`).  The guards above read the model's default sources.  `certify` reads
+its graph sources, whose source for an honest key reads the key after the context's definitions:
+so its two plans below are the same, and neither restates a fact. -/
 
 section EndToEnd
 
@@ -409,9 +411,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 44 nodes, 14 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 56 nodes, 26 leaves (8 closed in Lean's context, 18 by a reflected closer: forbidden pattern 0 ×18), 0 eager splits, 2 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 11, producer 10, decomposeFormula 2, freshUnique 2, nodeEq 2, solveAction 2, openExistsAction 1; 0 substitute steps right after a source case or table entry
+info: certify: census: solvePremise 13, solveAction 8, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
@@ -420,9 +422,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 set_option tamalean.certifyStats true in
 set_option tamalean.certifySubstitution false in
 /--
-info: certify: plan of 47 nodes, 14 leaves, all closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 56 nodes, 26 leaves (8 closed in Lean's context, 18 by a reflected closer: forbidden pattern 0 ×18), 0 eager splits, 2 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 11, producer 10, rewriteFact 3, decomposeFormula 2, freshUnique 2, nodeEq 2, solveAction 2, openExistsAction 1; 0 substitute steps right after a source case or table entry
+info: certify: census: solvePremise 13, solveAction 8, decomposeFormula 2, freshUnique 2, kuUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by

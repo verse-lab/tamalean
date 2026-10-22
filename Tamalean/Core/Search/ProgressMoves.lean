@@ -538,20 +538,21 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
-    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true) :
+    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
+    (hS : D.graphSources = []) :
     ∃ m, searchAccept registry refs D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
   cases ht : tableSolveActionCases? registry D.table next ctx s A with
   | none =>
       refine accept_of_progress (cases := actionOriginBranches registry next ctx A s) ?_
-        (actionOriginBranches_progress hr)
+        (actionOriginBranches_progress hr) (checkReductionFromG_of_nil hS _ _ _)
       show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
         checkSolveActionReduction registry next ctx s A) = _
       rw [ht]
       simp only [Option.orElse_none]
       exact checkSolveActionReduction_of_hasRuleAt hobs hr
   | some cs =>
-      refine accept_of_progress (cases := cs) ?_ ?_
+      refine accept_of_progress (cases := cs) ?_ ?_ (checkReductionFromG_of_nil hS _ _ _)
       · show ((tableSolveActionCases? registry D.table next ctx s A).orElse fun _ =>
           checkSolveActionReduction registry next ctx s A) = _
         rw [ht]
@@ -585,7 +586,8 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
     (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
-    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true) :
+    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
+    (hS : D.graphSources = []) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   have hnoRule : hasRuleAt (readCtx ctx) s = false := by
     cases h : hasRuleAt (readCtx ctx) s
@@ -597,7 +599,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
         exact absurd hc (hnr R)
       · cases hcs
   obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := next) hobs hnoRule
-    htable
+    htable hS
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
     (mem_actionOriginMoves hobs ?_) (fun p hp => ?_)) hm
   · unfold originMove?
@@ -748,6 +750,7 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     (hsrc : ∀ F, SourcesAddSlots registry refs l.next l.ctx F)
     (hkc : registry.kuConcludedB = true)
     (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
+    (hS : D.graphSources = [])
     (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))))
@@ -762,11 +765,11 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
   have hin : ∀ (c : Constraint Sig), c ∈ readCtx l.ctx → (readCtx l.ctx).contains c = true :=
     fun _ h => List.contains_iff_mem.mpr h
   rcases hp with h | h | ⟨h, hr⟩ | ⟨h, hr⟩
-  · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos (hsrc _) h
+  · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hS hb hpos (hsrc _) h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
     exact List.mem_append_left _ (List.mem_append_left _ List.mem_cons_self)
-  · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb hpos (hsrc _) h
+  · obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hS hb hpos (hsrc _) h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hin _ h, ite_true]
     exact List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self)
@@ -775,7 +778,7 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self)
   · obtain ⟨m, hm⟩ := accept_solveAction_table (refs := refs) (D := D) (next := l.next) h hr
-      htable
+      htable hS
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
@@ -794,10 +797,11 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : SolvedForm.leafFailure registry refs D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))))
-    (hp : Constraint.factInState (.KD t) s ∈ readCtx l.ctx) :
+    (hp : Constraint.factInState (.KD t) s ∈ readCtx l.ctx) (hS : D.graphSources = []) :
     acceptedMoves registry refs D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hcert hf
-  obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hb (positionsAtHead_of_leafCloses hcl) hsrc hp
+  obtain ⟨m, hm⟩ := accept_premiseMove (D := D) hS hb (positionsAtHead_of_leafCloses hcl) hsrc
+    hp
   have hr : premiseMove refs l.ctx (.KD t) s ∈
       explainKDMoves registry refs l.ctx (readCtx l.ctx) l.next t s need := by
     have hc : (readCtx l.ctx).contains (.factInState (.KD t) s) = true :=
