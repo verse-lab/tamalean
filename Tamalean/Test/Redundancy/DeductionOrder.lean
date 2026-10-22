@@ -192,7 +192,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 75 nodes, 51 leaves (23 closed in Lean's context, 28 by a reflected closer: irreducibleHead ×6, forbidden pattern 3 ×1, forbidden pattern 1 ×12, forbidden pattern 2 ×6, forbidden pattern 0 ×3), 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: variants 5, chainStep 4, irreducibleEq 3, freshUnique 2, kdBeforeKu 2, solveAction 2, solvePremise 2, defVariants 1, openExistsAction 1, producer 1, substitute 1; 0 substitute steps right after a source case or table entry
+info: certify: census: variants 5, chainStep 4, irreducibleEq 3, freshUnique 2, kdBeforeKu 2, solveAction 2, solvePremise 2, defVariants 1, openExistsAction 1, producer 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **The secrecy of a name the attacker sees only under `'g'^·`**, with protocols that echo

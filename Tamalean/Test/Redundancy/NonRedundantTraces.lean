@@ -543,39 +543,49 @@ private def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := do
   unless found == expected do
     throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
 
+open Lean Meta in
+/-- Fail unless the proof of `thm` mentions one of the plan checker's soundness theorems `c` or
+`c_graph` (the latter where the model's tables reach the checker as graph sources) exactly when
+`expected`. -/
+private def expectSound (thm c : Name) (expected : Bool) : MetaM Unit := do
+  let consts ← proofConstants thm
+  let found := consts.contains c || consts.contains (c.appendAfter "_graph")
+  unless found == expected do
+    throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
+
 run_meta do
   let bridge := ``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
   -- `certify` proves a bridgeable lemma through the bridge, by the checker over non-redundant
   -- traces, and not by the one over every trace
   expectMention ``running_implies_fresh bridge true
-  expectMention ``running_implies_fresh ``checkLeafPlan_sound true
-  expectMention ``running_implies_fresh ``checkLeafPlan_sound_all false
+  expectSound ``running_implies_fresh ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh ``checkLeafPlan_sound_all false
   -- entered by hand, the same lemma goes through the same bridge
   expectMention ``running_implies_fresh_bridged bridge true
-  expectMention ``running_implies_fresh_bridged ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_bridged ``checkLeafPlan_sound true
   expectMention ``dh_ni_agreement_init_bridged bridge true
-  expectMention ``dh_ni_agreement_init_bridged ``checkLeafPlan_sound true
+  expectSound ``dh_ni_agreement_init_bridged ``checkLeafPlan_sound true
   expectMention ``register_fresh_unique_declared bridge true
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- the statement over normalized traces crosses the bridge from that statement
   expectMention ``running_implies_fresh_normalized ``RedundancyCriteria.holds_iff true
   expectMention ``running_implies_fresh_normalized bridge false
-  expectMention ``running_implies_fresh_normalized ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_normalized ``checkLeafPlan_sound true
   -- a statement over non-redundant traces needs no bridge, and is proved over them
   expectMention ``running_implies_fresh_nonRedundant bridge false
-  expectMention ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound true
-  expectMention ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound_all false
-  expectMention ``first_message_payload_nonRedundant ``checkLeafPlan_sound true
-  expectMention ``register_fresh_unique_user ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant ``checkLeafPlan_sound_all false
+  expectSound ``first_message_payload_nonRedundant ``checkLeafPlan_sound true
+  expectSound ``register_fresh_unique_user ``checkLeafPlan_sound true
   expectMention ``register_fresh_unique_user ``userCriteria true
   -- entered by hand, over non-redundant traces
-  expectMention ``running_implies_fresh_nonRedundant_steps ``checkLeafPlan_sound true
-  expectMention ``register_fresh_unique_user_steps ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_nonRedundant_steps ``checkLeafPlan_sound true
+  expectSound ``register_fresh_unique_user_steps ``checkLeafPlan_sound true
   -- criteria whose elimination is the identity only propositionally: bridged all the same
   expectMention ``running_implies_fresh_appendNil bridge true
-  expectMention ``running_implies_fresh_appendNil ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_appendNil ``checkLeafPlan_sound true
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
-  expectMention ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true
+  expectSound ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true
   expectMention ``running_implies_fresh_appendNil_explicit bridge false
   -- over the user's criteria, a trace proves a bridgeable goal through the bridge, and not
   -- through a proof that the criteria keep it

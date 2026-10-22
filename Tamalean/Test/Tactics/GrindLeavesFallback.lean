@@ -41,7 +41,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 19 nodes, 5 leaves (4 closed in Lean's context, 1 by a reflected closer as a fallback: openContra ×1), 0 eager splits, 1 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 6, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry
+info: certify: census: solvePremise 6, solveAction 3, decomposeFormula 2, freshUnique 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states

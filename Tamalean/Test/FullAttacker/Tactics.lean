@@ -216,10 +216,13 @@ open Lean Meta in
 run_meta do
   let check : Name → List Name → List Name → MetaM Unit := fun thm must mustNot => do
     let consts ← proofConstants thm
+    -- a soundness theorem of the plan checker, or its form with graph sources, which a model's
+    -- tables reach the checker as
+    let mentions := fun c => consts.contains c || consts.contains (c.appendAfter "_graph")
     for c in must do
-      unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
+      unless mentions c do throwError "the proof of {thm} does not mention {c}"
     for c in mustNot do
-      if consts.contains c then throwError "the proof of {thm} mentions {c}"
+      if mentions c then throwError "the proof of {thm} mentions {c}"
   for thm in [``nonce_secrecy_full, ``injective_agreement_A_full, ``register_fresh_unique_steps] do
     check thm [``ModuloTheory.holds_withDestructorConstructions_iff, ``checkLeafPlan_sound]
       [``checkLeafPlan_sound_all]

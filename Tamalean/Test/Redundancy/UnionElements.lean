@@ -333,7 +333,7 @@ need that split, and the plan does not keep it.
 /--
 info: certify: plan of 3 nodes, 1 leaf, closed in Lean's context, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: kuImplicit 1, solveAction 1; 0 substitute steps right after a source case or table entry
+info: certify: census: kuImplicit 1, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
