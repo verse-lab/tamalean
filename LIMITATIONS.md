@@ -3400,8 +3400,9 @@ Limits of this split:
 **Every model declares the built-in criteria** (`Builtin.criteria`,
 `RedundancyBuiltin.lean`), which so far are five packages, *normal construction*,
 *pairing*, *fresh names*, the *merges* and *deconstruction before construction*;
-a model over multiset union declares a sixth on top of them, *union elements*
-(`Builtin.unionCriteria`, `RedundancyUnion.lean`), and a model over Diffie-Hellman
+a model over multiset union declares a sixth on top of pairing and the merges, *union
+elements*, with fresh names on top of it (`Builtin.unionCriteria`, `RedundancyUnion.lean`),
+and a model over Diffie-Hellman
 or xor another, *deconstruction at the first argument of a commutative symbol*
 (`Builtin.withCommutative`, `RedundancyCommutativeSound.lean`, below). A model over
 Diffie-Hellman whose rules pass the multiplication restriction also has *normal
@@ -3420,7 +3421,7 @@ which default sources the frontend registers for them (§3):
 |---|---|---|---|---|---|---|---|---|---|
 | no equational builtin, no ground equation | – | – | ✓ | ✓ | ✓ | ✓ | ✓ | – | derived from the registry |
 | ground equations, no equational builtin | – | – | ✓ | ✓ | ✓, unless a rule takes a variable from below a ground equation's head alone | ✓ | ✓ | – | derived, for the model without its ground equations |
-| multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | – | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
+| multiset union, with or without ground equations | – | – | ✓ | ✓, of pairs and of unions | ✓, on top of union elements, unless a rule takes a variable from below a ground equation's head alone | ✓ | – | ✓ | the exposure analysis's (with ground equations: for the model without them) |
 | Diffie-Hellman or xor, with or without ground equations | ✓ | ✓ under Diffie-Hellman, when every rule passes the multiplication restriction | ✓ | ✓ | ✓ under Diffie-Hellman, with deconstruction before construction, unless a rule takes a variable from below a symbol of the group, a destructor or a ground equation's head alone | ✓ | ✓ under Diffie-Hellman with normal deduction | – | none: the model's file registers its analyses |
 
 Pairing is Tamarin's
@@ -3801,10 +3802,10 @@ that log the `KU` of each of its elements, where the elements of a normal form
 a union. It does not forbid the `coerce` of a union whose elements are known;
 Tamarin has no such condition, and with it a known union of three sent elements
 would need a known union of two, which Tamarin's trace above does not have.
-The criterion sits on top of pairing and the merges, which is what a multiset
-model has: the requirements of fresh names and of deconstruction before construction
+The criterion sits on top of pairing and the merges, with fresh names on top of it
+(below). Deconstruction before construction is not among the criteria: its requirements
 read the union's deconstruction `d_union`, whose premise is a union, at which the
-normalizer is not argument-wise. The construction rule at the union reads the `KU` of two terms whose
+normalizer is not argument-wise (below). The construction rule at the union reads the `KU` of two terms whose
 elements are the union's, each logged before with its own elements before it, so
 only a `coerce` of a union can log it before its elements
 (`elementsFirst_of_coerce`). The redundancy elimination (`unionEliminate`)
@@ -3851,7 +3852,7 @@ with every variable of a conclusion in a subterm of the conclusion that a premis
 has below symbols at which the normalizer is argument-wise only; `pub` and every
 construction rule; and rules whose `KD` conclusion each of their `KD` premises keeps
 below such symbols), and declares the package for exactly the models that pass: those without an equational
-builtin, with or without ground equations. The subterms are Tamarin's own
+builtin, with or without ground equations, and those over multiset union (below). The subterms are Tamarin's own
 well-formedness condition on reducible function symbols in a rule's premises
 (`multRestrictedReport'` replaces every premise subterm with a reducible head by a
 variable, and that subterm by the same variable wherever a conclusion repeats it
@@ -3873,7 +3874,24 @@ Diffie-Hellman or xor a theory-deconstruction rule (`d_exp`, `d_xor`) can conclu
 with a fresh name from a `KD` without one, so the elimination cannot remove the steps that
 read such a `KD`: under Diffie-Hellman the criterion is part of deconstruction before
 construction instead, whose first pass keeps the `KU` (below), and xor's version is still to
-come. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
+come. Over multiset union nothing cancels, and the check descends through the union as Tamarin's
+abstraction does (multiset union is irreducible for Tamarin): normalizing a union keeps the
+elements of its parts' normal forms, not the parts, so what holds of every element of a union's
+normal form and is closed under unions holds of each part's normal form
+(`GTheory.UnionGate`, `GTheory.keptAt`, `GTermPattern.argwiseSubterms_transfer`). So
+`[In(x ++ y)] --> [Out(x)]` passes, and the union deconstruction `d_union` passes the closure
+of the rules that read `KD`. The carrier's construction laws hold because the normal form of a
+union is the comb of its elements (`GTheory.ConstructionLaws.of_union`, with a ground layer
+`RTheory.withGround_constructionLaws_union`). The package sits on top of union elements: its
+elimination puts in constructions only, removes steps that log nothing and keeps every `coerce` of
+a term with a fresh name, so the elements of a union stay known before it
+(`elementsFirst_freshEliminate`), and the merges run again after it (`unionFreshStep`). A trace
+that takes a public element out of a received union now builds it with `pub`
+(`Tamalean/Test/Redundancy/UnionElements.lean`). All ten registries of the repository's eight models over
+multiset union gain fresh names (a census of the frontend's registries; no other registry's criteria
+change), and so do the test's models that forward a part of a received union, with and without a
+ground equation. The registry of the test's model with `[In(verify(s, m, p))] --> [Out(m)]` keeps
+union elements without fresh names. Its forbidden pattern `kdFresh` is a context that places `KD(t)`
 in a state, or records it as the conclusion of a step (as a step of a chain of
 deconstruction steps is recorded, §3.2), for a `t` no instance of which has a fresh
 name: a ground `t` without one, or a `t` that, after the context's definitions, has
@@ -3936,8 +3954,14 @@ exactly the models that pass: those without an equational builtin, with or witho
 ground equations. A theory-deconstruction
 rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion: a model
 with normal deduction has the package with another first pass (below), and xor's version
-is still to come, as is Tamarin's chain condition N6′ (`hasForbiddenChain`) as a
-condition of its own, which needs chain goals in the search (the checker has them,
+is still to come. So is multiset union's: `d_union` reads `KD(N)` of a union `N` and concludes
+`KD` of a part `x` with `(x ++ y)↓ = N`, which need not be an argument of the construction
+that built `N` first (`N = a ++ b ++ c` built from `a ++ b` and `c`, `x = a ++ c`), so the walk
+cannot descend. A later `coerce` of such a part needs its `KU`, which only a construction from
+the part's elements gives (union elements has them known); the inserted constructions then
+make the order of `KD` after `KU` a property of the new run, as in the first pass with normal
+deduction, which is about `d_exp` and not `d_union`. Tamarin's chain condition N6′
+(`hasForbiddenChain`) is still to come too, as a condition of its own, which needs chain goals in the search (the checker has them,
 §3.2: on the model of its test, the ordering on a chain's step and the cycle closer
 close the branch that the condition closes, and the search takes those moves once the
 step is there). For a model
@@ -4025,7 +4049,7 @@ other two have one of the two rejected rules above (`Divides` of
 `Tamalean/Test/Theories/DHFactorInvariant.lean`, and the test's `[In(x^e)] --> [Out(x)]`).
 No other model's criteria change: the check now also accepts two rules of
 `Shapes` in that test file, whose model fails it on its other rules. Tamarin applies the
-condition under xor and multiset union too; their versions are still to come
+condition under xor too; its version is still to come
 (`Tamalean/Test/Redundancy/DeductionFresh.lean`, where the kernel evaluates the elimination on
 traces).
 
