@@ -821,6 +821,37 @@ theorem TableScope.nil : TableScope registry [] :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
     fun _ h => (nomatch h)⟩
 
+/-- **An entry is in the scope, as one test** over the carrier `T`: `SourceEntry.inScopeB`, the
+goal's existentials and universals decided as the witness evaluator reads them, and every binder
+of the goal occurring in its body.  What `source_table` asks the kernel of every entry before it
+emits the entry in a table (decision A): an entry that fails is left out, and the search solves
+its goal by the rules. -/
+def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
+    (e : SourceEntry Sig) : Bool :=
+  e.inScopeB && e.goal.guardedExistentialsB T && e.goal.decidedUniversalsB T &&
+    e.goal.bindersOccurB
+
+/-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
+each entry's leaves are the plan checker's with data without a table or graph sources, as
+`source_table` computes and certifies them. -/
+theorem TableScope.of_scopeB {E : RegistryEvidence registry} {D : CriteriaData Sig}
+    (hD : D.table = []) (hS : D.graphSources = [])
+    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E [] D e.goal e.plan = some e.leafCtxs)
+    (hs : table.all (·.scopeB registry.theory) = true) : TableScope registry table where
+  checked e he := ⟨E, D, hD, hS, hc e he⟩
+  entries e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
+    exact this.1.1.1
+  decided e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
+    exact ⟨this.1.1.2, this.1.2⟩
+  binders e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
+    exact this.2
+
 end TableScope
 
 /-- **The model's part of the scope**: the registry `registry`, with its sources `refs` and the
