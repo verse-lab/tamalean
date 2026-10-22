@@ -89,9 +89,10 @@ no group), rules that apply no destructor and whose side conditions are sort con
 variables, the attacker's rules the checker and the source cases build nodes of, sources that record
 derivations and the attacker steps of them (a construction's step as a node), keep a context
 without destructors and its names without a prime, and have no
-last-resort schema of a protocol fact or an output, a source
-table of checked plans whose goals are as a seed is and whose cases record a step at their goal's
-slot (`TableScope`), symbol tables with every fact and action symbol (`TablesComplete`), no
+last-resort schema of a protocol fact or an output, graph sources that are the entries of a
+source table of checked plans whose goals are as a seed is, but for a sort condition, and whose
+cases record a step at their goal's slot, and no table on the table path (`TableScope`,
+`GraphTable`), symbol tables with every fact and action symbol (`TablesComplete`), no
 public name of a rule with a prime, which no quoted name of Tamarin has and every name the
 construction gives an open public variable has (`ModelScope`).  The seed, the context the search
 starts from: it records every step as a node, has no constraint but formulas, applies no
@@ -131,9 +132,12 @@ context's definitions, which change as the context grows; at a solved leaf they 
 the construction reads
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
 fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every conjunct is proved:
-the invariant holds at every context the checker reaches (`Reached.invariant`).  The source table's leaves are such
-contexts, reached from the entries' goals (`TableScope.reached`), so the invariant holds there
-too, which a case of the table renames into the using context.
+the invariant holds at every context the checker reaches (`Reached.invariant`), which follows the
+plan checker, the model's graph sources first.  The source table's leaves are such contexts,
+reached from the entries' goals (`TableScope.reached`), so the invariant holds there too, which a
+case of the table, as a graph source, renames into the using context: where the graph sources
+are a table's entries, the plan checker is the checker with the table
+(`GraphTable.checkReductionFromG_eq`).
 
 **The gaps.**  No statement is proved outright.  Each is proved from hypotheses, one for each gap
 between what the code does and what the statement needs, collected in structures by what they are
@@ -525,6 +529,26 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   (`UnrestatedFresh`), and the proof that the leaf has a move does not apply
   (`not_unrestatedFresh_of_eager`). -/
   eagerSubstitution : D.eagerSubstitution = true
+
+/-- **The criteria's part of the scope reads neither the table nor the graph sources**: it holds
+of the data with the model's tables as graph sources, as `certify` runs, where it holds of the
+criteria's own data. -/
+theorem CriteriaScope.withSources {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {heads : List (TransparentHead registry)} {fresh : Option (FreshNames.Requirements registry)}
+    {order : Option (DeconstructionFirst.Requirements registry)}
+    (h : CriteriaScope registry D heads fresh order)
+    (T : List (SourceEntry Sig)) (S : List (GraphSource Sig)) :
+    CriteriaScope registry ((D.withTable T).withGraphSources S) heads fresh order where
+  transparent := h.transparent
+  pairing := h.pairing
+  kuUnique := h.kuUnique
+  kdUnique := h.kdUnique
+  freshNames := h.freshNames
+  kdBeforeKu := h.kdBeforeKu
+  unions := h.unions
+  illegalCoerce := h.illegalCoerce
+  kdFresh := h.kdFresh
+  eagerSubstitution := h.eagerSubstitution
 
 /-- A check of a forbidden pattern of criteria is one of the criteria extended. -/
 theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -5129,9 +5153,9 @@ structure GraphMoves (registry : GRuleRegistry Sig) (refs : List (SourceRefineme
   observations, and no other move of it equates such a slot with another or adds a node there.
   A received message brings its sending step, with the `KU` of the message logged, as a node
   (`withExploit`), so no `KU` is in a state at a slot that observes a sending.  What is left:
-  * with a source table: the leaves of its entries are any checked plan's, whose facts at fresh
-    slots a merge of the plan may have put in a node's class.  Only the models over a carrier
-    with equations have one;
+  * with a source table, on the table path or as graph sources: the leaves of its entries are
+    any checked plan's, whose facts at fresh slots a merge of the plan may have put in a node's
+    class.  Every structural model of the frontend has one, its tables as graph sources;
   * a conclusion that a source case records at a slot of its own, read through the case
     (`concludedOnTheWay`), which the check does not report where the certificate has the case and
     no merge puts the slot in a step's class.
