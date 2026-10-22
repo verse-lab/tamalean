@@ -1,5 +1,6 @@
 import Tamalean.Core.Proof.Invariants.KeyedOriginSound
 import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 
 /-!
 # The keyed origin as a graph source: the proof
@@ -20,6 +21,13 @@ Where the step at the goal's slot logs `KU(sym(m, k))`:
   does not), or its construction, a step of `sym`'s construction rule (which the step itself is
   not);
 * the case of that step and that witness holds (`goalStepCase_holds`, `witnessCase_holds`).
+
+**For the traces normal construction keeps** the source without the builtin's symbols at the goal
+(`collapse := false`) is certified (`graphSource_optimized_extendsOn`), from the certificate above
+(`GraphSource.ExtendsOn.of_union`): every case they add has a construction at the goal
+(`keyedCollapseStep`), which the model's check makes one at a symbol of the theory
+(`stepsAreTheoryConstructions`), and which would conclude the keyed term, off the theory's layer
+(`onLayer_of_constructionAtGoal`).
 
 The code is in `KeyedOrigin.lean`.
 -/
@@ -45,7 +53,7 @@ theorem keyedStep_of_logs (hk : Checked V registry thys axioms ps P) {dt : GDeta
     (hne : (dt[i]'hi).lawfulRule ≠ AttackerRules.kuApplyLawful Sig V.sym)
     {p : Sig.GTermPattern} {m k : Sig.GTerm}
     (hv : registry.theory.normTerm (p.eval (dt[i]'hi).valuation) = .func V.sym [m, k]) :
-    keyedStep V (dt[i]'hi).lawfulRule p = true := by
+    keyedStep V true (dt[i]'hi).lawfulRule p = true := by
   have hcar := hk.carrier
   cases p with
   | metaVar x =>
@@ -92,7 +100,7 @@ theorem keyedStep_of_logs (hk : Checked V registry thys axioms ps P) {dt : GDeta
               rw [GTermPattern.eval_func, List.map_nil] at hv
               obtain ⟨a, ha, -⟩ := hcar.alien f ht [] _ (by rw [hv]; exact .refl _)
               simp at ha
-      simp only [keyedStep]
+      simp only [keyedStep, Bool.true_and]
       rw [h1, h2]
       simp [hne]
   | fresh n =>
@@ -107,7 +115,7 @@ theorem keyedStep_of_logs (hk : Checked V registry thys axioms ps P) {dt : GDeta
 /-- The step at the goal is among the steps `keyedGraphCases` takes. -/
 theorem mem_goalSteps_keyed {R : GLawfulProtocolRule Sig} {p : Sig.GTermPattern}
     (hR : R ∈ registry.rules) (hp : GActionPattern.KU p ∈ R.rule.actions)
-    (hkeep : keyedStep V R p = true) : (R, p) ∈ goalSteps registry (keyedStep V) := by
+    (hkeep : keyedStep V true R p = true) : (R, p) ∈ goalSteps registry (keyedStep V true) := by
   simp only [goalSteps, List.mem_flatMap, List.mem_filterMap]
   exact ⟨R, hR, .KU p, hp, by simp [hkeep]⟩
 
@@ -327,6 +335,93 @@ theorem graphSource_extendsOn [RegistryEvidence registry]
     (hk : Checked V registry thys axioms ps P) (NR : GDetailedTrace Sig → Prop) :
     (graphSource registry V).ExtendsOn registry NR :=
   GraphSource.extendsOn_of_goalCoversOn (graphSource_goalCoversOn hk NR)
+
+/-! ## The part for the traces normal construction keeps -/
+
+/-- **A step the collapsing symbols add** is one `keyedCollapseStep` keeps: `keyedStep` with
+them keeps it, without them not. -/
+theorem keyedCollapseStep_of_keyedStep {R : GLawfulProtocolRule Sig} {p : Sig.GTermPattern}
+    (h : keyedStep V true R p = true) (h' : keyedStep V false R p = false) :
+    keyedCollapseStep V R p = true := by
+  cases p with
+  | func f ps =>
+      simp only [keyedStep, keyedCollapseStep] at h h' ⊢
+      revert h h'
+      cases decide (R = AttackerRules.kuApplyLawful Sig V.sym) <;> cases decide (f = V.sym) <;>
+        cases V.argw f <;> cases (ps.isEmpty && V.thy f) <;> simp
+  | metaVar x => simp only [keyedStep] at h h'; rw [h] at h'; cases h'
+  | fresh _ => simp [keyedStep] at h
+  | const _ => simp [keyedStep] at h
+
+/-- **The keyed origin without the builtin's symbols at the goal is certified over the traces
+normal construction keeps**, for the theory symbols `inT`, which do not have `sym`, where the
+steps those symbols add at the goal are constructions at symbols of `inT`
+(`stepsAreTheoryConstructions`, which a model decides): from the certificate over every trace
+(`GraphSource.ExtendsOn.of_union`), since such a construction would conclude the keyed term, an
+application of `sym`, off the theory's layer (`onLayer_of_constructionAtGoal`). -/
+theorem graphSource_optimized_extendsOn [E : RegistryEvidence registry]
+    (hk : Checked V registry thys axioms ps P) {inT : Sig.FunSym → Bool}
+    (hsteps : stepsAreTheoryConstructions registry (keyedCollapseStep V) inT = true)
+    (hsym : inT V.sym = false) (NR : GDetailedTrace Sig → Prop)
+    (hNR : ∀ dt, NR dt → normalConstructionCriterion inT dt) :
+    (graphSource registry V false).ExtendsOn registry NR := by
+  -- the extra cases: those of a construction at the goal
+  let extra : EntryUse Sig → Ctx Sig → Ctx Sig → Prop := fun _ _ c =>
+    ConstructionAtGoal inT c ∧ ∀ x ∈ c, x.binderFree = true
+  -- the cases: the source's, or those of a construction at the goal
+  have hcases : ∀ e ctx cs, (graphSource registry V false).cases e ctx = some cs →
+      ∃ cs', (graphSource registry V).cases e ctx = some cs' ∧
+        ∀ c ∈ cs', c ∈ cs ∨ extra e ctx c := by
+    intro e ctx cs hcs
+    simp only [graphSource] at hcs ⊢
+    split at hcs
+    · rename_i hkc
+      simp only [Option.some.injEq] at hcs
+      subst hcs
+      refine ⟨keyedGraphCases registry V true, by simp only [hkc, ↓reduceIte], fun c hc => ?_⟩
+      simp only [keyedGraphCases, List.mem_append, List.mem_flatMap, List.mem_cons,
+        List.not_mem_nil, or_false] at hc ⊢
+      rcases hc with ⟨st, hst, hc⟩ | rfl
+      · by_cases hk' : keyedStep V false st.1 st.2 = true
+        · exact .inl (.inl ⟨st, mem_goalSteps_of_keep hst hk', hc⟩)
+        · have hst' : st ∈ goalSteps registry (keyedCollapseStep V) :=
+            mem_goalSteps_of_keep hst
+              (keyedCollapseStep_of_keyedStep (keep_of_mem_goalSteps hst) (by simpa using hk'))
+          refine .inr ⟨?_, fun x hx => ?_⟩
+          · rcases hc with rfl | rfl
+            · exact constructionAtGoal_of_goalStep hsteps hst'
+            · exact constructionAtGoal_of_goalStep hsteps hst'
+          · rcases hc with rfl | rfl
+            · rcases List.mem_append.mp hx with hx | hx
+              · exact goalStepCase_binderFree registry x hx
+              · simp only [irecvWitness] at hx
+                rcases List.mem_append.mp hx with hx | hx
+                · exact witnessCase_binderFree registry x hx
+                · simp only [List.mem_singleton] at hx
+                  subst hx
+                  rfl
+            · rcases List.mem_append.mp hx with hx | hx
+              · exact goalStepCase_binderFree registry x hx
+              · exact witnessCase_binderFree registry x hx
+      · exact .inl (.inr rfl)
+    · cases hcs
+  -- such a construction would conclude the keyed term, which is off the layer
+  have hX : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
+      ∀ {π : Nat → Nat → Option (Nat × Nat)}, Providers dt π →
+      ∀ {next : Supply} {ctx : Ctx Sig} {e : EntryUse Sig} {c : Ctx Sig}, extra e ctx c →
+      (graphSource registry V false).goalAt registry ctx e = true →
+      ∀ {tv : Sig.TermValuation} {iv : TimeValuation},
+        (∀ x ∈ ((graphSource registry V false).caseAt next ctx e c).2,
+          x.holds registry dt tv iv π) → False := by
+    intro dt hv hn π _ next ctx e c hc hgoalAt tv iv hall
+    have hlayer := onLayer_of_constructionAtGoal (q := keyedTerm V) rfl hv.1 (hNR dt hn) hc.1
+      hgoalAt hall
+    rw [eval_keyed hk] at hlayer
+    simp [onLayer, hsym] at hlayer
+  intro dt hv hn
+  exact GraphSource.ExtendsOn.of_union (g := graphSource registry V false)
+    (u := graphSource registry V) extra (graphSource_extendsOn hk fun _ => True) rfl hcases
+    (fun _ _ _ hc => hc.2) hX hv hn
 
 end Graph
 

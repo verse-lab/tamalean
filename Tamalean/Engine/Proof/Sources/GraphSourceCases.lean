@@ -25,8 +25,22 @@ each case is a part of a constraint graph with two nodes:
 The local names of a case are above the goal's (`?1`, … and `#1`, …), so they are renamed above
 the using context's supply at a use (`GraphSource.caseAt`).
 
-The proofs about these definitions are in `GraphSourceCasesSound.lean`; the sources that use them
-are in `ExposureCover.lean`, `KeyedOrigin.lean` and the theories' packages.
+**Optimized for the criteria.**  Over every trace a construction whose application normalizes to
+the goal's term can log it too (`exp(x, one)` is `x`), so a source certified over every trace has
+a case for such a step at the goal.  The criteria's normal construction keeps no trace in which a
+construction at a symbol of the theory concludes a term off the theory's layer, such as a name
+or a signature.  So a source has two forms: the one `certify` reads, without those cases,
+certified over the traces the criteria keep, and the one `certify_all_traces` reads, with them,
+certified over every trace (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`).  The
+first's certificate follows from the second's where every case it leaves out names such a
+construction at the goal (`GraphSource.ExtendsOn.of_union`, `onLayer_of_constructionAtGoal`):
+the model checks that the steps it leaves out are those constructions
+(`stepsAreTheoryConstructions`), and the cases are renamed safely whatever the use, having no
+binder (`Constraint.binderFree`).
+
+The proofs about these definitions are in `GraphSourceCasesSound.lean` and
+`GraphSourceSplitSound.lean`; the sources that use them are in `ExposureCover.lean`,
+`KeyedOrigin.lean` and the theories' packages.
 -/
 
 namespace Tamalean.Core.Refutation.Checker
@@ -80,5 +94,26 @@ def witnessCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (R : GLawfulProtocolRule Sig) (θ : TermMetaId → Sig.GTermPattern) (s : TimeMetaId)
     (base : Nat) : Ctx Sig :=
   withExploit registry (nodeBody (Node.ofSubst R θ) s) base ++ [Constraint.ltIdx s ⟨0⟩]
+
+/-! ## The cases the criteria rule out -/
+
+/-- **A constraint without a binder or a normal-form condition**: an atom, or a constraint of
+another kind than a formula, `irreducible` and `irreducibleAC`.  Its renaming at a use is always
+safe (`Constraint.renameSafe`); the cases above have only such constraints. -/
+def Constraint.binderFree : Constraint Sig → Bool
+  | .formula (.atom _ _) => true
+  | .formula _ => false
+  | .irreducible _ | .irreducibleAC _ => false
+  | _ => true
+
+/-- **Every step that `keep` keeps at the goal is a construction at a symbol of `inT`**: an
+action `KU(f(…))` of the construction rule of `f` (`AttackerRules.kuApplyRule`), for `f` of `inT`.
+A model checks so, by `decide`, the steps its source leaves out for the traces the criteria
+keep, which normal construction rules out at the goal of a term off the theory's layer. -/
+def stepsAreTheoryConstructions (registry : GRuleRegistry Sig)
+    (keep : GLawfulProtocolRule Sig → Sig.GTermPattern → Bool) (inT : Sig.FunSym → Bool) : Bool :=
+  (goalSteps registry keep).all fun st => match st.2 with
+    | .func f _ => inT f && decide (st.1.rule = AttackerRules.kuApplyRule Sig f)
+    | _ => false
 
 end Tamalean.Core.Refutation.Checker

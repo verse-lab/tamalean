@@ -91,7 +91,7 @@ def graphSources : List (GraphSource protocolSig) :=
     (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
 
 open Tamalean.Core.Refutation.Checker in
-/-- The graph sources are `certify`'s, in place of the default sources. -/
+/-- The graph sources are `certify_all_traces`'s, in place of the default sources. -/
 instance : DefaultGraphSources registry := ⟨graphSources, []⟩
 
 open Tamalean.Core.Refutation.Checker in
@@ -105,5 +105,37 @@ instance : CertifiedGraphSources registry graphSources :=
       noUnion consts payload registry_frFromFresh
       (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
         fun f hf => by simpa using hf) table_valid (fun _ => True)) _ hv hn⟩
+
+open Tamalean.Core.Refutation.Checker in
+/-- **The graph sources for the traces the model's criteria keep**, which `certify` reads: the
+same, without the construction of `⊕` at the goal, which normal construction rules out there of a
+name. -/
+def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
+  [(Exposure.graphSource registry (fun _ => false) table).withCases
+    (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
+
+open Tamalean.Core.Refutation.Checker in
+instance : DefaultGraphSourcesUnderCriteria registry := ⟨graphSourcesUnderCriteria, []⟩
+
+/-- **The model's criteria have normal construction**, for the theory's symbols. -/
+theorem normalConstruction_of_nonRedundant (dt : GDetailedTrace protocolSig)
+    (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
+    normalConstructionCriterion registryNormalConstruction.inT dt :=
+  (Builtin.nonRedundant_iff_commutative.mp h).1
+
+open Tamalean.Core.Refutation.Checker in
+/-- **Their certificate over the traces the criteria keep**, from the certificate above: the
+construction left out is at a symbol of the theory (`stepsAreTheoryConstructions`, decided). -/
+instance : CertifiedGraphSourcesOn registry
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
+    graphSourcesUnderCriteria :=
+  ⟨by
+    simp only [graphSourcesUnderCriteria, List.mem_singleton, forall_eq]
+    intro _ hv hn
+    exact GraphSource.ExtendsOn.withCases (Exposure.graphSource_optimized_extendsOn registry
+      xorOpen law noUnion consts payload registry_frFromFresh
+      (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
+        fun f hf => by simpa using hf) table_valid (by decide +kernel) _
+      normalConstruction_of_nonRedundant) _ hv hn⟩
 
 end Tamalean.Examples.Xor.LAK06.ExposureLaw
