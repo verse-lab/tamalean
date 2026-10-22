@@ -1470,7 +1470,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: ; 0 substitute steps right after a source case or table entry
+info: certify: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `All x #i. A(x) @ #i & x = ~3 & x = ~5 ==> F`** at its seed: the
@@ -1486,7 +1486,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: ; 0 substitute steps right after a source case or table entry
+info: certify: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **The same without the search's substitution**: the closer reads the equation after the
@@ -1527,7 +1527,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify_all_traces: plan of 1 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over every trace
 ---
-info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry
+info: certify_all_traces: census: ; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify_all_traces` proves the lemma over the blind carrier**, with no sources: the closer
@@ -1542,7 +1542,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 2 nodes, 1 leaf, closed in Lean's context, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry
+info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `All x y #i. A(x) @ #i & B(y) @ #i & x = pair(y) & x = pair(y, y) ==> F`**,
