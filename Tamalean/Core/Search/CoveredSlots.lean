@@ -1199,6 +1199,13 @@ theorem plainIn_added (sc : FactSourceCase Sig)
   | none => exact plainIn_nil
   | some n => simp [FactSourceCase.materializeBuilt, nodeBody]
 
+/-- **A source case, as the checker adds it** (`FactSourceCase.checked`): its materialization
+(`plainIn_added`), and the exploitation of its building step's premises. -/
+theorem plainIn_checked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sc : FactSourceCase Sig) (q : TimeMetaId) (k : Nat) : PlainIn (sc.checked registry q k) :=
+  FactSourceCase.forall_checked registry (plainIn_added sc q k) fun s nd _ =>
+    plainIn_exploitPremises registry nd s _
+
 /-! ### Each reduction keeps the invariant -/
 
 /-- **Every case puts plain constraints in front of the context.** -/
@@ -1295,7 +1302,7 @@ theorem producerCases_plain [RegistryEvidence registry] (refs : List (SourceRefi
     · intro c hc
       simp only [refinedSourceBranches, List.mem_map] at hc
       obtain ⟨sc, -, rfl⟩ := hc
-      exact ⟨_, rfl, plainIn_added _ _ _⟩
+      exact ⟨_, rfl, plainIn_checked registry _ _ _⟩
     · exact producerBranches_plain registry refs F slot
   · exact producerBranches_plain registry refs F slot
 
@@ -1360,13 +1367,6 @@ theorem kuFact_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {j : Tim
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl | rfl | rfl <;> rfl
   · cases h
-
-theorem inLog_plain [RegistryEvidence registry] {t : Sig.GTermPattern} {s : TimeMetaId}
-    (h : checkInLogReduction registry next ctx t s = some cases) : AddsPlain ctx cases := by
-  unfold checkInLogReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
 
 theorem producer_plain [RegistryEvidence registry] (refs : List (SourceRefinement registry))
     {F : GFactPattern Sig}
@@ -2203,7 +2203,6 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | openExistsMsg φ => exact openExistsMsg_covered hctx h
     | kuLog t s => exact (kuLog_plain registry h).cases hctx
     | kuFact t j => exact (kuFact_plain registry h).cases hctx
-    | inLog t s => exact (inLog_plain registry h).cases hctx
     | splitNotBefore i j => exact (splitNotBefore_plain h).cases hctx
     | nodeEq s t => exact (nodeEq_plain h).cases hctx
     | solvePremise t l => exact (solvePremise_plain registry h).cases hctx
@@ -2237,13 +2236,16 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
 
 /-- **Every leaf the search reaches has the invariant** (`SlotsCovered`), from a seed that has it:
 every free slot of a formula of the leaf with an action is covered.  This holds over a carrier
-without a group or a table of variants, without a source table, where every context the checker
-reaches has its formulas decided by the witness evaluator: the search's instances bind slots of
-observations or free slots of the universal (`QuietWalk.instanceOK_of_mem_rankedMoves`), and
-every case of every reduction keeps the invariant (`checkReductionFromR_covered`). -/
+without a group or a table of variants, without a source table or a graph source, where every
+context the checker reaches has its formulas decided by the witness evaluator: the search's
+instances bind slots of observations or free slots of the universal
+(`QuietWalk.instanceOK_of_mem_rankedMoves`), and every case of every reduction keeps the invariant
+(`checkReductionFromR_covered`), the search's reduction being `checkReductionFromR`'s where there
+is no graph source (`checkReductionFromG_of_nil`). -/
 theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = []) (ht : D.table = [])
+    (hS : D.graphSources = [])
     (hdec : ∀ ctx, Reached registry refs D ctx₀ ctx → DecidedIn registry.theory ctx)
     (hsn : SearchNamesUnprimed registry refs D ctx₀) (hseed : SlotsCovered ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry refs D ctx₀ l) : SlotsCovered l.ctx := by
@@ -2255,9 +2257,10 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm
       have hpr := mem_acceptedMoves_pruned hm
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
+      rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
-      exact checkReductionFromR_covered registry hg hv refs D ht ih (hdec _ (hl'.reached hsn))
-        (QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
+      exact checkReductionFromR_covered registry hg hv refs D ht ih
+        (hdec _ (hl'.reached hS hsn)) (QuietWalk.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
 
 
 end Tamalean.Core.Refutation.Search

@@ -5304,7 +5304,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                     obtain ⟨-, -, hact⟩ := actionFailure_of_negatedLogged hff
                     obtain ⟨hneg, -⟩ := actionFailure_negatedLogged hact
                     have hcov := hl.slotsCovered S.model.theory.2.2 S.model.theory.2.1 hleft.1
-                      (fun _ hc => Reached.decided S.toAnyCriteriaScope hc)
+                      S.model.graphSources (fun _ hc => Reached.decided S.toAnyCriteriaScope hc)
                       (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope) hleft.2
                     rcases hcov.anchored hall hneg with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
                     · exact absurd (.inl ⟨t, N, hN, hts⟩) hcls

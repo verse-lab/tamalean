@@ -2564,10 +2564,6 @@ theorem findGuardMatch_spec {α : Type}
             rcases List.mem_cons.mp hvm with rfl | hvm
             · exact nofun
             · exact hv v hvm
-        | sent t s' =>
-            rcases List.mem_cons.mp hvm with rfl | hvm
-            · exact nofun
-            · exact hv v hvm
       have hρ' : (match src with | .real => virt | _ => src :: virt) = [] →
           ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), P e.2 := by
         intro hnil e he
@@ -2580,7 +2576,6 @@ theorem findGuardMatch_spec {α : Type}
               · exact hs
               · exact hρ hnil e he
         | ku t s' => cases hnil
-        | sent t s' => cases hnil
       have hi : K i := hgs (G, i) List.mem_cons_self
       have hK' : ∀ e ∈ (if ρ.any (·.1 == i) then ρ else (i, s) :: ρ), K e.1 := by
         intro e he
