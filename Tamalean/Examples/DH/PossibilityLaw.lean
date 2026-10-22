@@ -119,7 +119,7 @@ def graphSources : List (GraphSource protocolSig) :=
    keyGraphSource baseRegistry view.S names]
 
 open Tamalean.Core.Refutation.Checker in
-/-- The graph sources are `certify`'s, in place of the default sources. -/
+/-- The graph sources are `certify_all_traces`'s, in place of the default sources. -/
 instance : DefaultGraphSources baseRegistry := ⟨graphSources, []⟩
 
 open Tamalean.Core.Refutation.Checker in
@@ -137,5 +137,45 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
         ExposureLaw.table_valid (fun _ => True) hv hn
     · exact keyGraphSource_extendsOn baseRegistry view carrier rfl names table table_valid
         ExposureLaw.payload ExposureLaw.frFromFresh (fun _ => True) hv hn⟩
+
+open Tamalean.Core.Refutation.Checker in
+/-- **The graph sources for the traces the model's criteria keep**, which `certify` reads: the
+same, without the constructions at `exp`, `mult` and `inv` at the goal, which normal
+construction rules out there, of a name and of a signature alike. -/
+def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
+  [KeyedOrigin.graphSource baseRegistry SignatureCheck.view false,
+   Exposure.graphSource baseRegistry (fun _ => false) ExposureLaw.table,
+   keyGraphSource baseRegistry view.S names]
+
+open Tamalean.Core.Refutation.Checker in
+instance : DefaultGraphSourcesUnderCriteria baseRegistry := ⟨graphSourcesUnderCriteria, []⟩
+
+/-- **The model's criteria have normal construction**, for the theory's symbols. -/
+theorem normalConstruction_of_nonRedundant (dt : GDetailedTrace protocolSig)
+    (h : (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant dt) :
+    normalConstructionCriterion baseRegistryDeductionOrder.deduction.normal.inT dt :=
+  (Builtin.nonRedundant_iff_deductionOrder.mp h).1
+
+open Tamalean.Core.Refutation.Checker in
+/-- **Their certificate over the traces the criteria keep**, from the certificates above: the
+constructions left out are at the theory's symbols, which do not have `sign`
+(`stepsAreTheoryConstructions`, decided). -/
+instance : CertifiedGraphSourcesOn baseRegistry
+    (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
+    graphSourcesUnderCriteria :=
+  ⟨by
+    simp only [graphSourcesUnderCriteria, List.mem_cons, List.not_mem_nil, or_false,
+      forall_eq_or_imp, forall_eq]
+    refine ⟨fun hv hn => ?_, fun hv hn => ?_, fun hv hn => ?_⟩
+    · exact KeyedOrigin.graphSource_optimized_extendsOn SignatureCheck.checked
+        (by decide +kernel) (by decide +kernel) _ normalConstruction_of_nonRedundant hv hn
+    · exact Exposure.graphSource_optimized_extendsOn baseRegistry ExposureLaw.dhOpen
+        ExposureLaw.law ExposureLaw.noUnion ExposureLaw.consts ExposureLaw.payload
+        ExposureLaw.frFromFresh
+        (Exposure.collapseLaw_of_argwise (collapse := fun f => !baseRegistry.theory.argwise f) _
+          fun f hf => by simpa using hf)
+        ExposureLaw.table_valid (by decide +kernel) _ normalConstruction_of_nonRedundant hv hn
+    · exact keyGraphSource_extendsOn baseRegistry view carrier rfl names table table_valid
+        ExposureLaw.payload ExposureLaw.frFromFresh _ hv hn⟩
 
 end Tamalean.Examples.DH.PossibilityLaw
