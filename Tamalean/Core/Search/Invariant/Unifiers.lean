@@ -64,7 +64,6 @@ theorem subst_subst (σ τ : TermMetaId → GTermPattern TSig) :
       congr 1
       exact List.map_congr_left fun q hq => ih q hq
 
-
 end GTermPattern
 
 namespace GFactPattern
