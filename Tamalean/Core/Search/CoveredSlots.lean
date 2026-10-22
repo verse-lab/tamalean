@@ -1558,48 +1558,6 @@ end Checkers
 
 /-! ### Free slots and actions under substitutions -/
 
-/-- **A free slot of a substituted formula is the image of a free slot of the formula.** -/
-theorem mem_freeTimeMetas_subst : ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
-    (ρ : TimeMetaId → TimeMetaId) {y : TimeMetaId}, y ∈ (φ.subst σ ρ).freeTimeMetas →
-    ∃ a ∈ φ.freeTimeMetas, ρ a = y
-  | .tt, _, _, _, h | .ff, _, _, _, h => by simp [NNFFormula.subst, NNFFormula.freeTimeMetas] at h
-  | .atom b a, σ, ρ, y, h => by
-      cases a with
-      | action A i =>
-          simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
-            FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_singleton] at h ⊢
-          exact ⟨i, rfl, h.symm⟩
-      | tLt i j | tEq i j =>
-          simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
-            FormulaAtom.toTrace, TraceFormula.timeMetas, List.mem_cons, List.not_mem_nil,
-            or_false] at h ⊢
-          rcases h with h | h
-          · exact ⟨i, .inl rfl, h.symm⟩
-          · exact ⟨j, .inr rfl, h.symm⟩
-      | mEq _ _ =>
-          simp [NNFFormula.subst, NNFFormula.freeTimeMetas, FormulaAtom.subst,
-            FormulaAtom.toTrace, TraceFormula.timeMetas] at h
-  | .and l r, σ, ρ, y, h | .or l r, σ, ρ, y, h => by
-      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
-      rcases h with h | h
-      · obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst l σ ρ h
-        exact ⟨a, .inl ha, hay⟩
-      · obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst r σ ρ h
-        exact ⟨a, .inr ha, hay⟩
-  | .allM _ x b, σ, ρ, y, h | .exM _ x b, σ, ρ, y, h => by
-      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas] at h ⊢
-      exact mem_freeTimeMetas_subst b _ ρ h
-  | .allT i b, σ, ρ, y, h | .exT i b, σ, ρ, y, h => by
-      simp only [NNFFormula.subst, NNFFormula.freeTimeMetas, List.mem_filter,
-        decide_eq_true_eq] at h ⊢
-      obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst b σ _ h.1
-      by_cases hai : a = i
-      · subst hai
-        simp only [shadowI, ite_true] at hay
-        exact absurd hay.symm h.2
-      · simp only [shadowI, hai, ite_false] at hay
-        exact ⟨a, ⟨ha, hai⟩, hay⟩
-
 theorem hasAction_subst : ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId), (φ.subst σ ρ).hasAction = φ.hasAction
   | .tt, _, _ | .ff, _, _ => rfl
@@ -1608,6 +1566,23 @@ theorem hasAction_subst : ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTe
       simp only [NNFFormula.subst, NNFFormula.hasAction, hasAction_subst l, hasAction_subst r]
   | .allM _ _ b, σ, ρ | .exM _ _ b, σ, ρ | .allT _ b, σ, ρ | .exT _ b, σ, ρ => by
       simp only [NNFFormula.subst, NNFFormula.hasAction, hasAction_subst b]
+
+theorem hasAction_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
+    ∀ φ : NNFFormula Sig, (φ.mapVars f g).hasAction = φ.hasAction
+  | .tt | .ff => rfl
+  | .atom b a => by cases a <;> rfl
+  | .and l r | .or l r => by
+      simp only [NNFFormula.mapVars, NNFFormula.hasAction, hasAction_mapVars f g l,
+        hasAction_mapVars f g r]
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
+      simp only [NNFFormula.mapVars, NNFFormula.hasAction, hasAction_mapVars f g b]
+
+theorem hasAction_substApart (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId)
+    (φ : NNFFormula Sig) : (φ.substApart σ ρ).hasAction = φ.hasAction := by
+  unfold NNFFormula.substApart
+  split
+  · exact hasAction_subst φ σ ρ
+  · rw [hasAction_subst, hasAction_mapVars]
 
 theorem hasAction_canonTEqAll : ∀ φ : NNFFormula Sig, (canonTEqAll φ).hasAction = φ.hasAction
   | .tt | .ff => rfl
@@ -1620,28 +1595,6 @@ theorem hasAction_canonTEqAll : ∀ φ : NNFFormula Sig, (canonTEqAll φ).hasAct
         hasAction_canonTEqAll r]
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
       simp only [canonTEqAll, NNFFormula.hasAction, hasAction_canonTEqAll b]
-
-theorem mem_freeTimeMetas_canonTEqAll : ∀ {φ : NNFFormula Sig} {y : TimeMetaId},
-    y ∈ (canonTEqAll φ).freeTimeMetas → y ∈ φ.freeTimeMetas
-  | .atom b a, y, h => by
-      cases a with
-      | tEq i j =>
-          simp only [canonTEqAll, canonTEq] at h
-          split at h <;>
-            simp only [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas,
-              List.mem_cons, List.not_mem_nil, or_false] at h ⊢ <;>
-            rcases h with rfl | rfl <;> simp
-      | _ => exact h
-  | .and l r, y, h | .or l r, y, h => by
-      simp only [canonTEqAll, NNFFormula.freeTimeMetas, List.mem_append] at h ⊢
-      exact h.imp mem_freeTimeMetas_canonTEqAll mem_freeTimeMetas_canonTEqAll
-  | .allM _ _ b, y, h | .exM _ _ b, y, h => by
-      simp only [canonTEqAll, NNFFormula.freeTimeMetas] at h ⊢
-      exact mem_freeTimeMetas_canonTEqAll h
-  | .allT _ b, y, h | .exT _ b, y, h => by
-      simp only [canonTEqAll, NNFFormula.freeTimeMetas, List.mem_filter] at h ⊢
-      exact ⟨mem_freeTimeMetas_canonTEqAll h.1, h.2⟩
-  | .tt, _, h | .ff, _, h => h
 
 theorem orList_parts : ∀ {L : List (NNFFormula Sig)},
     ((orList L).hasAction = true → ∃ d ∈ L, d.hasAction = true) ∧
@@ -1695,61 +1648,13 @@ theorem instantiateE_free {registry : GRuleRegistry Sig}
     (h : instantiateE registry defs n c φ σb ρb = some ψ) :
     (ψ.hasAction = true → φ.hasAction = true) ∧
       ∀ y ∈ ψ.freeTimeMetas, y ∈ φ.freeTimeMetas ∨ ∃ i ∈ φ.peelAll.2.1, y = lookupSlot ρb i := by
+  refine ⟨fun ha => ?_, fun y hy => mem_freeTimeMetas_instantiateE registry h hy⟩
   unfold instantiateE at h
-  dsimp only at h
-  split at h
-  · cases h
-    refine ⟨fun ha => ?_, fun y hy => ?_⟩
-    · obtain ⟨d', hd', ha⟩ := orList_parts.1 ha
-      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd'
-      simp only [Function.comp, hasAction_canonTEqAll, hasAction_subst] at ha
-      exact hasAction_peelAllAux φ [] []
-        (hasAction_of_mem_disjuncts (List.mem_filter.mp hd).1 ha)
-    · obtain ⟨d', hd', hy⟩ := orList_parts.2 hy
-      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd'
-      obtain ⟨a, ha, hay⟩ := mem_freeTimeMetas_subst d _ _ (mem_freeTimeMetas_canonTEqAll hy)
-      have hab := QuietWalk.mem_freeTimeMetas_of_mem_disjuncts (List.mem_filter.mp hd).1 ha
-      rcases QuietWalk.mem_freeTimeMetas_peelAllAux φ [] [] hab with ha' | ha'
-      · by_cases his : a ∈ φ.peelAll.2.1
-        · refine .inr ⟨a, his, ?_⟩
-          rw [← hay]
-          simp [instSlots, his]
-        · rw [← hay]
-          simp only [instSlots, his, ite_false]
-          exact .inl ha'
-      · refine .inr ⟨a, ha', ?_⟩
-        rw [← hay]
-        simp [instSlots, NNFFormula.peelAll, ha']
-  · cases h
-
-/-- **The search's instance binds every time binder of the universal**, to a slot of an
-observation of the context or a free slot of the universal: every binder of a guarded universal
-is in a guard (`SolvedForm.binders_of_guardedOf`), and the instance binds every guard's
-(`InstanceBinds`). -/
-theorem instanceObs_of_binds {ctx : Ctx Sig} {φ : NNFFormula Sig}
-    {ρ : List (TimeMetaId × TimeMetaId)} (h : InstanceBinds ctx φ ρ) :
-    ∀ i ∈ φ.peelAll.2.1, (∃ A, Constraint.observed A (lookupSlot ρ i) ∈ readCtx ctx) ∨
-      lookupSlot ρ i ∈ φ.freeTimeMetas := by
-  intro i hi
-  rcases h.2 with hnil | ⟨g, hg, hq, he⟩
-  · rw [hnil] at hi; cases hi
-  have hkey : ∃ c ∈ ρ, c.1 = i := by
-    rw [← QuietWalk.guardedOf_is hg] at hi
-    rcases (SolvedForm.binders_of_guardedOf hg).2.1 i hi with hgi | hei
-    · obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hgi
-      exact hq q hq'
-    · obtain ⟨a, ha, hia⟩ := List.mem_flatMap.mp hei
-      cases a with
-      | tEq u v =>
-          simp only [SolvedForm.eqSlots, List.mem_cons, List.not_mem_nil, or_false] at hia
-          obtain ⟨hu, hv⟩ := he _ ha u v rfl
-          rcases hia with rfl | rfl
-          · exact hu.resolve_left (not_not.mpr hi)
-          · exact hv.resolve_left (not_not.mpr hi)
-      | _ => simp [SolvedForm.eqSlots] at hia
-  obtain ⟨c, hc, hci⟩ := QuietWalk.lookupSlot_of_key hkey
-  rw [hci]
-  exact h.1 c hc
+  cases h
+  obtain ⟨d', hd', ha⟩ := orList_parts.1 ha
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hd'
+  simp only [Function.comp, hasAction_canonTEqAll, hasAction_substApart] at ha
+  exact hasAction_peelAllAux φ [] [] (hasAction_of_mem_disjuncts (List.mem_filter.mp hd).1 ha)
 
 /-! ### The openings and the instances -/
 
@@ -1860,7 +1765,7 @@ theorem openExistsMsg_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig}
           · simp only [Constraint.formula.injEq] at hψ
             subst hψ
             rw [hasAction_subst] at ha
-            obtain ⟨a, haf, rfl⟩ := mem_freeTimeMetas_subst body _ _ hs
+            obtain ⟨a, haf, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst body _ _ hs
             exact (hctx _ hφ ha a haf).append
           · unfold sortConditions at hψ
             split at hψ <;> simp at hψ
@@ -1899,7 +1804,7 @@ theorem openExistsFormula_covered (hctx : SlotsCovered ctx) (hdec : DecidedIn re
         have hexT : (NNFFormula.exT j body).hasAction = true := hbody
         have hfree : ∀ a ∈ body.freeTimeMetas, a ≠ j → Covered (X ++ ctx) a := fun a ha haj =>
           (hctx _ hφ hexT a (by simp [NNFFormula.freeTimeMetas, ha, haj])).append
-        obtain ⟨a, haf, rfl⟩ := mem_freeTimeMetas_subst χ _ _ hs
+        obtain ⟨a, haf, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst χ _ _ hs
         by_cases haj : a = j
         · -- the fresh slot: the body guards it
           subst haj
@@ -2068,7 +1973,7 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {next : Suppl
       rcases hsf ψ with h' | ⟨h', hc⟩ <;> rw [h']
       · exact ⟨fun _ _ h => h, rfl, fun _ h => h⟩
       · exact ⟨fun _ _ h => h.subst_id hc, hasAction_subst _ _ _, fun y hy => by
-          obtain ⟨a, ha, rfl⟩ := mem_freeTimeMetas_subst ψ _ _ hy; exact ha⟩
+          obtain ⟨a, ha, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst ψ _ _ hy; exact ha⟩
     · cases c with
       | formula ψ => exact absurd rfl (hc ψ)
       | irreducible p | irreducibleAC p =>

@@ -466,6 +466,18 @@ theorem NNFFormula.subst_ne_or {φ : NNFFormula Sig} (h : ∀ a b, φ ≠ .or a 
   | or l r => exact absurd rfl (h l r)
   | _ => intro he; cases he
 
+theorem NNFFormula.substApart_ne_or {φ : NNFFormula Sig} (h : ∀ a b, φ ≠ .or a b)
+    (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) :
+    ∀ a b, φ.substApart σ ρ ≠ .or a b := by
+  unfold NNFFormula.substApart
+  split
+  · exact NNFFormula.subst_ne_or h σ ρ
+  · refine NNFFormula.subst_ne_or ?_ _ _
+    intro a b
+    cases φ with
+    | or l r => exact absurd rfl (h l r)
+    | _ => intro he; cases he
+
 /-- The disjuncts of a disjunction of formulas none of which is one are the formulas. -/
 theorem disjuncts_orList : ∀ {L : List (NNFFormula Sig)}, L ≠ [] → (∀ d ∈ L, ∀ a b, d ≠ .or a b) →
     (orList L).disjuncts = L
@@ -824,11 +836,11 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
   unfold instantiateE at hinst'
   dsimp only at hinst'
   rw [← hxs, ← his] at hinst'
-  split_ifs at hinst' with hcap
   set kept := φ.peelAll.2.2.disjuncts.filter fun d =>
     !refutedIn registry (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1)
       own (d.subst σs ρs) with hkept_def
-  have hψ : ψ = orList (kept.map (canonTEqAll ∘ (·.subst σs ρs))) := (Option.some.inj hinst').symm
+  have hψ : ψ = orList (kept.map (canonTEqAll ∘ (·.substApart σs ρs))) :=
+    (Option.some.inj hinst').symm
   -- an instance of a kept disjunct that holds gives the body at the binders' values
   have hval : (fun y => registry.theory.normTerm ((σs y).eval tv)) =
       overM φ.peelAll.1 (fun x => registry.theory.normTerm (v x))
@@ -854,26 +866,25 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
         simp only [hρs, instSlots]
         rw [ite_eq_right (by rw [his]; exact hj)]
       rw [this]
-  have hkept : ∀ d ∈ kept, (canonTEqAll (d.subst σs ρs)).evalT registry.theory dt tv iv →
+  have hkept : ∀ d ∈ kept, (canonTEqAll (d.substApart σs ρs)).evalT registry.theory dt tv iv →
       φ.peelAll.2.2.evalT registry.theory dt
         (overM φ.peelAll.1 (fun x => registry.theory.normTerm (v x))
           (fun id => registry.theory.normTerm (tv id))) (overT φ.peelAll.2.1 w iv) := by
     intro d hd h
-    rw [canonTEqAll_evalT, NNFFormula.evalT_subst _ _ d σs ρs tv iv
-      (List.all_eq_true.mp hcap d hd), hval, hvalT] at h
+    rw [canonTEqAll_evalT, NNFFormula.evalT_substApart _ _ d σs ρs tv iv, hval, hvalT] at h
     exact NNFFormula.evalT_of_mem_disjuncts _ _ (List.mem_filter.mp hd).1 h
-  have hnest : ∀ d ∈ kept.map (canonTEqAll ∘ (·.subst σs ρs)), d.nesting < φ.nesting := by
+  have hnest : ∀ d ∈ kept.map (canonTEqAll ∘ (·.substApart σs ρs)), d.nesting < φ.nesting := by
     intro d hd
     obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
-    simp only [Function.comp, NNFFormula.nesting_canonTEqAll, NNFFormula.nesting_subst]
+    simp only [Function.comp, NNFFormula.nesting_canonTEqAll, NNFFormula.nesting_substApart]
     exact Nat.lt_of_le_of_lt
       (NNFFormula.nesting_le_of_mem_disjuncts (List.mem_filter.mp hd').1) hbody
-  have hor : ∀ d ∈ kept.map (canonTEqAll ∘ (·.subst σs ρs)), ∀ a b, d ≠ .or a b := by
+  have hor : ∀ d ∈ kept.map (canonTEqAll ∘ (·.substApart σs ρs)), ∀ a b, d ≠ .or a b := by
     intro d hd
     obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
-    exact canonTEqAll_ne_or (NNFFormula.subst_ne_or
+    exact canonTEqAll_ne_or (NNFFormula.substApart_ne_or
       (NNFFormula.not_or_of_mem_disjuncts (List.mem_filter.mp hd').1) σs ρs)
-  have hfin : ∀ d ∈ kept.map (canonTEqAll ∘ (·.subst σs ρs)),
+  have hfin : ∀ d ∈ kept.map (canonTEqAll ∘ (·.substApart σs ρs)),
       d.evalT registry.theory dt tv iv →
       φ.peelAll.2.2.evalT registry.theory dt
         (overM φ.peelAll.1 (fun x => registry.theory.normTerm (v x))
@@ -892,7 +903,7 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
   rw [ite_eq_right hff] at hcheck
   rw [usefulInstance_of_check hcheck, hown, hgu, heqs, Bool.and_true, Bool.and_true,
     Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false', List.any_eq_true] at huse
-  have hne' : kept.map (canonTEqAll ∘ (·.subst σs ρs)) ≠ [] := by
+  have hne' : kept.map (canonTEqAll ∘ (·.substApart σs ρs)) ≠ [] := by
     intro he; rw [hψ, he] at hff; exact hff rfl
   rcases huse with hin | ⟨d, hd, hv⟩
   · obtain ⟨d, hd, h⟩ := exists_of_orList_mem hform hlem ih _ hnest
