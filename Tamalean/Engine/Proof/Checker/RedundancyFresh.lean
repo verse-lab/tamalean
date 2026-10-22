@@ -32,11 +32,12 @@ concludes `KD t` for a term `t` without a fresh name.
   without a fresh name when it has none), which a structural normalizer has, and so has a ground
   layer over one; and a check of its rules, decided once per model by the kernel
   (`FreshNames.okB`):
-  - variable origination (`Grounded`), with every metavariable of a conclusion taken from a
-    premise position below symbols at which the carrier is argument-wise (`GTheory.argwiseAt`),
-    or from a side condition (`GProtocolRule.argwiseGrounded`).  So every reachable term is
-    destructor-free and well-formed (`reachable_constructible`), and hence buildable.  This is
-    Tamarin's well-formedness condition on reducible function symbols in premises: the rule
+  - variable origination (`Grounded`), with every metavariable of a conclusion in a subterm
+    of the conclusion that a premise has below symbols at which the carrier is argument-wise
+    (`GTheory.argwiseAt`), or from a side condition (`GProtocolRule.argwiseGrounded`).  So every
+    reachable term is destructor-free and well-formed (`reachable_constructible`), and hence
+    buildable.  This is Tamarin's well-formedness condition on reducible function symbols in
+    premises: it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`, and the rule
     `[In(verify(s, m, p))] --> [Out(m)]` takes `m` to be any stuck destructor application;
   - `pub`, and the construction rule `ku_f` of every constructor;
   - every rule that reads or concludes `KD`, other than `coerce`, logs nothing, concludes at most

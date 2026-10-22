@@ -36,6 +36,8 @@ checked here:
   deconstruction before construction.  Tamarin's well-formedness check rejects the rule too: once
   `verify(s, m, p)` is replaced by a variable, `m` is bound by no premise
   (`multRestrictedReport'`);
+* a rule that repeats the premise subterm whole, `[In(verify(s, m, p))] --> [Out(verify(s, m, p))]`,
+  passes the check, as Tamarin's abstraction accepts it, and its model has fresh names;
 * the proofs' axioms.
 -/
 
@@ -382,6 +384,34 @@ example : ReductionEvidence.freshNames
 
 end Premise
 
+/-! ## A rule that repeats a premise subterm whole -/
+
+-- The rule of `GroundPremise`, with a conclusion that repeats `verify(s, m, p)` whole.
+tamarin_theory GroundRepeat
+builtins: signing
+rule Check: [ In(verify(s, m, p)) ] --> [ Out(verify(s, m, p)) ]
+end
+
+namespace Repeat
+
+open GroundRepeat
+
+/-- **The model passes the check of its rules**: `m` is below `verify` alone, as in
+`GroundPremise`, but the conclusion has it only in `verify(s, m, p)`, which it repeats whole and
+whose value is the received term.  Tamarin's abstraction replaces both occurrences by one variable
+and accepts the rule too. -/
+example : registry.theory.argwiseAt .verify = false := by decide
+example : registry.argwiseGroundedB = true := by decide +kernel
+example : FreshNames.okB registry = true := by decide +kernel
+
+/-- So its criteria have fresh names. -/
+example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
+    ["illegalCoerce", "kdFresh"] := rfl
+example : ReductionEvidence.freshNames
+    (R := HasRedundancyCriteria.criteria (registry := registry)) = true := by decide
+
+end Repeat
+
 /-! ## Axioms -/
 
 -- Lean's axioms only.
@@ -393,6 +423,8 @@ run_meta do
       ``Tamalean.Core.GTheory.argwiseAt_sound,
       ``Tamalean.Core.GTheory.KeepsArgwiseRoots.atGate,
       ``Tamalean.Core.GTermPattern.argwiseMetas_subterm,
+      ``Tamalean.Core.GTermPattern.argwiseSubterms_subterm,
+      ``Tamalean.Core.GTermPattern.coveredBy_constructible,
       ``Tamalean.Core.reachable_constructible,
       ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.dropped_spec,
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.freshEliminate_valid,
@@ -403,7 +435,8 @@ run_meta do
       ``Tamalean.Core.DeconstructionFirst.eliminate_valid,
       ``Tamalean.Core.DeconstructionFirst.eliminate_stepLocal,
       ``Tamalean.Core.Builtin.theory_freshEliminate,
-      ``Tamalean.Core.Builtin.theory_deconstructionFirst] do
+      ``Tamalean.Core.Builtin.theory_deconstructionFirst,
+      ``GroundRepeat.registryFreshNames] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

@@ -3847,16 +3847,20 @@ constant or a nullary constructor (`GTheory.ConstructionLaws`,
 `RTheory.withGround_constructionLaws`, `Tamalean/Core/Normalized/Constructible.lean`).
 The frontend proves these laws for the model's carrier, decides the rest of the
 requirements once per model in the kernel (`FreshNames.okB`: variable origination,
-with every variable of a conclusion bound at a premise position below symbols at
-which the normalizer is argument-wise; `pub` and every construction rule; and rules
-whose `KD` conclusion each of their `KD` premises keeps below such symbols), and
-declares the package for exactly the models that pass: those without an equational
-builtin, with or without ground equations. The positions are Tamarin's own
+with every variable of a conclusion in a subterm of the conclusion that a premise
+has below symbols at which the normalizer is argument-wise only; `pub` and every
+construction rule; and rules whose `KD` conclusion each of their `KD` premises keeps
+below such symbols), and declares the package for exactly the models that pass: those without an equational
+builtin, with or without ground equations. The subterms are Tamarin's own
 well-formedness condition on reducible function symbols in a rule's premises
 (`multRestrictedReport'` replaces every premise subterm with a reducible head by a
-variable and asks that the variables of the conclusions stay bound), and the check
-is needed: the rule `[In(verify(s, m, p))] --> [Out(m)]` receives `true` with `m` the
-stuck destructor application `fst('c')`, which no construction rule builds. A valid trace
+variable, and that subterm by the same variable wherever a conclusion repeats it
+whole, and asks that the variables of the conclusions stay bound): a conclusion that
+repeats such a subterm whole takes its value from the premise's term, which is
+reachable, so constructible (`GTermPattern.coveredBy_constructible`), and
+`[In(verify(s, m, p))] --> [Out(verify(s, m, p))]` passes. The check is needed: the
+rule `[In(verify(s, m, p))] --> [Out(m)]` receives `true` with `m` the stuck
+destructor application `fst('c')`, which no construction rule builds. A valid trace
 then coerces `fst('c')` and sends it, and no trace that meets the criterion logs
 `K(fst('c'))` (`Tamalean/Test/Redundancy/GroundCriteria.lean`), so the criterion would drop
 a trace that no elimination replaces. With the package, a model that sends
@@ -3997,9 +4001,9 @@ They run, since every term of a reachable state is destructor-free and well-form
 requirements (`DeductionOrder.FreshRequirements`) are:
 
 - fresh names' check of the rules without the part on the rules that read `KD`
-  (`FreshNames.constructOkB`: variable origination, every variable of a conclusion bound at a
-  premise position below argument-wise symbols, which the symbols of the group are not, `pub`
-  and the construction rules), which the kernel decides once per model;
+  (`FreshNames.constructOkB`: variable origination, every variable of a conclusion in a subterm
+  that a premise has below argument-wise symbols only, which the symbols of the group are not,
+  `pub` and the construction rules), which the kernel decides once per model;
 - the carrier's construction laws, proved once for the frontend's carriers over Diffie-Hellman
   (`constructionLaws_withDestructors`, `constructionLaws_withGround`);
 - the group's law above.
@@ -4011,13 +4015,16 @@ names its rules that fail. The check is needed: an instance of `[In(x^e)] --> [O
 which no construction builds. Tamarin's well-formedness check reports that rule too, since it
 replaces the premise term `x^e`, whose head is reducible, by a variable. It reports products
 outside exponents as well, and the check rejects a variable that a premise has below a product
-alone (`[In(x*y), In(x)] --> [Out(y)]`). The check is stricter than Tamarin's in one case:
-Tamarin replaces a reducible premise term by the same variable wherever a conclusion repeats it
-whole, so it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`, which the check rejects. Of the
-repository's 30 models with deconstruction before construction under Diffie-Hellman (35
-registries), 28 have fresh names (33 registries), the signed Diffie-Hellman example on both its
-registries among them; the other two have one of the two rules above (`Divides` of
-`Tamalean/Test/Theories/DHFactorInvariant.lean`, and the test's own). Tamarin applies the
+alone (`[In(x*y), In(x)] --> [Out(y)]`). As Tamarin, which replaces a reducible premise term by
+the same variable wherever a conclusion repeats it whole, the check accepts
+`[!Pk(A, 'g'^e)] --> [Out('g'^e)]`: the conclusion takes the value of `'g'^e` from the premise's
+term. Of the repository's 31 models with deconstruction before construction under
+Diffie-Hellman (36 registries), 29 have fresh names (34 registries). The signed Diffie-Hellman
+example is among them on both its registries, and so is the test's model with that rule. The
+other two have one of the two rejected rules above (`Divides` of
+`Tamalean/Test/Theories/DHFactorInvariant.lean`, and the test's `[In(x^e)] --> [Out(x)]`).
+No other model's criteria change: the check now also accepts two rules of
+`Shapes` in that test file, whose model fails it on its other rules. Tamarin applies the
 condition under xor and multiset union too; their versions are still to come
 (`Tamalean/Test/Redundancy/DeductionFresh.lean`, where the kernel evaluates the elimination on
 traces).
