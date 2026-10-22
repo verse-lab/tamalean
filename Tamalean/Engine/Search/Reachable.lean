@@ -134,6 +134,19 @@ def _root_.Tamalean.Core.Refutation.LeafPlan.dataUnprimedList : List (LeafPlan S
   | p :: ps => p.dataUnprimed && LeafPlan.dataUnprimedList ps
 end
 
+mutual
+/-- **Every application of the data of every reduction of the plan is at its symbol's arity**
+(`Reduction.dataWellFormed`): a plan whose leaves the completeness statements are about
+(`checkLeafPlanFrom_reached`). -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataWellFormed : LeafPlan Sig → Bool
+  | .leaf _ => true
+  | .reduce r ps => r.dataWellFormed && LeafPlan.dataWellFormedList ps
+/-- `LeafPlan.dataWellFormed` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.dataWellFormedList : List (LeafPlan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataWellFormed && LeafPlan.dataWellFormedList ps
+end
+
 /-! ## The scope's checks on a context and a registry -/
 
 /-- The constraint is a step's rule, as a context records it loosely (`ruleAt`). -/

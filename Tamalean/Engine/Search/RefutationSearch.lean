@@ -1202,6 +1202,25 @@ def _root_.Tamalean.Core.Refutation.Reduction.dataConstructorOnly : Reduction Si
   | .normalize p q => !p.constructorOnly || q.constructorOnly
   | _ => true
 
+/-- **Every application of the data the reduction supplies is at its symbol's arity**
+(`GTermPattern.wellFormed`): the bindings of an instance, and the target of a rewriting whose
+source is well formed, the data `Reduction.dataConstructorOnly` reads.  Every other reduction
+reads the patterns it adds off the context, the registry's rules, its sources and source table,
+and new names, and passes.  `Search.Reached` follows only the reductions whose data pass, so that
+a well-formed context keeps every application at its arity (`Search.Reached.wellFormed`); the
+checker does not ask it. -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataWellFormed : Reduction Sig → Bool
+  | .instantiate _ σ _ => σ.all fun b => b.2.wellFormed
+  | .normalize p q => !p.wellFormed || q.wellFormed
+  | _ => true
+
+/-- **The data the reduction supplies pass both tests of the search** (`acceptedMoves`): they
+apply no destructor (`Reduction.dataConstructorOnly`) and every application in them is at its
+symbol's arity (`Reduction.dataWellFormed`).  The two generators that supply data of their own
+skip any other (`saturationMove?`, `normalizationMove?`). -/
+def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
+  r.dataConstructorOnly && r.dataWellFormed
+
 mutual
 /-- **The data of every reduction of the plan apply no destructor**
 (`Reduction.dataConstructorOnly`), as those of every move the search takes do. -/
@@ -1244,6 +1263,18 @@ def _root_.Tamalean.Core.Refutation.Plan.dataUnprimed : Plan Sig → Bool
 def _root_.Tamalean.Core.Refutation.Plan.dataUnprimedList : List (Plan Sig) → Bool
   | [] => true
   | p :: ps => p.dataUnprimed && Plan.dataUnprimedList ps
+end
+
+mutual
+/-- **Every application of the data of every reduction of the plan is at its symbol's arity**
+(`Reduction.dataWellFormed`), as those of every move the search takes are. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataWellFormed : Plan Sig → Bool
+  | .close _ => true
+  | .reduce r ps => r.dataWellFormed && Plan.dataWellFormedList ps
+/-- `Plan.dataWellFormed` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.Plan.dataWellFormedList : List (Plan Sig) → Bool
+  | [] => true
+  | p :: ps => p.dataWellFormed && Plan.dataWellFormedList ps
 end
 
 /-! ## Move families

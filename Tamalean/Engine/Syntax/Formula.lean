@@ -205,6 +205,23 @@ def NNFFormula.constructorOnly : NNFFormula Sig → Bool
   | .and a b | .or a b => a.constructorOnly && b.constructorOnly
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.constructorOnly
 
+/-- **Every application of the formula is at its symbol's arity**: every action at its action's
+arity, with arguments well formed (`GActionPattern.wellFormed`), and both sides of every equation
+well formed (`GTermPattern.wellFormed`). -/
+def TraceFormula.wellFormed : TraceFormula Sig → Bool
+  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
+  | .action A _ => A.wellFormed
+  | .mEq a b => a.wellFormed && b.wellFormed
+  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.wellFormed
+  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.wellFormed && ψ.wellFormed
+
+/-- Every application of the formula is at its symbol's arity. -/
+def NNFFormula.wellFormed : NNFFormula Sig → Bool
+  | .tt | .ff => true
+  | .atom _ a => a.toTrace.wellFormed
+  | .and a b | .or a b => a.wellFormed && b.wellFormed
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.wellFormed
+
 -- ============================================================================
 -- Closed formulas
 -- ============================================================================
