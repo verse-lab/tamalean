@@ -136,6 +136,7 @@ import Tamalean.Core.Normalized.Semantics
 import Tamalean.Core.Theory.SortedInsertSound
 import Tamalean.Core.Proof.Sources.GraphSourcesSound
 import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
+import Tamalean.Core.Proof.Sources.GraphSourceSplitSound
 import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Proof.Sources.SourceSetsSound
 import Tamalean.Core.Proof.Derivations.DerivationSound
