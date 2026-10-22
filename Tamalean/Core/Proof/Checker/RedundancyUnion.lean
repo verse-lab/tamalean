@@ -39,6 +39,12 @@ This file states it as a redundancy criterion for a union symbol `u` of the mode
   derive a fact the trace also derives elsewhere, so the merges' eliminations run again after it;
   they drop a step only when an earlier step concluded what it derives, which that step also
   logged, so they keep the criterion (`elementsFirst_mergeEliminate`).
+* **Fresh names on top** (`unionFreshStep`): Tamarin applies its forbidden-`KD` condition under
+  every builtin.  Fresh names' check reads the union element by element
+  (`FreshNames.Requirements.union`), so `d_union` passes its closure.  Its elimination comes after
+  union elements' and keeps them (`elementsFirst_freshEliminate`): it puts in constructions only,
+  removes steps that log nothing, and keeps every `coerce` of a term with a fresh name.  The
+  merges run again after it.
 * **The checker's evidence** (`Builtin.unionEvidence`): eager splitting of a logged `KU` of a
   union into the `KU` of its elements (`checkKuUnionReduction`), with the criterion itself as its
   certificate, next to the eager splitting of pairs and the merges.  There is no forbidden
@@ -46,7 +52,9 @@ This file states it as a redundancy criterion for a union symbol `u` of the mode
 
 What the criterion asks of a model is `UnionElements.Requirements`, decided once per model: the
 default attacker's shape with the union deconstruction and `coerce`, and the carrier's law for
-`u`.
+`u`.  Deconstruction before construction is not among the criteria yet: `d_union` reads a
+union whose arguments are not the parts the attacker built it from, so a `KD` after its `KU`
+cannot be rebased down the equation (`LIMITATIONS.md`, §8).
 
 The attacker's construction rule at a union is binary, as Tamarin's `c_union` is.  A union of
 three elements is therefore built from a union of two, whose `KU` is logged on the way, where
@@ -1022,6 +1030,140 @@ theorem elementsFirst_mergeEliminate (P : GFact Sig → Bool) {dt : GDetailedTra
 
 end Classification
 
+/-! ## Fresh names on top of union elements -/
+
+section Fresh
+
+/-- **A rewriting keeps what steps need logged before them**, when each block logs every `KU` its
+step logs, and is the step itself or has no step that needs anything. -/
+theorem KUBefore.rewrite {need : GStep Sig → Sig.GTerm → Prop}
+    {f : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig} {dt : GDetailedTrace Sig}
+    (h : KUBefore need dt)
+    (hblock : ∀ pre st, pre ++ [st] <+: dt →
+      (∀ e, GAction.KU e ∈ st.label → ∃ b ∈ f pre st, GAction.KU e ∈ b.label) ∧
+      (f pre st = [st] ∨ ∀ b ∈ f pre st, ∀ e, ¬ need b e)) :
+    KUBefore need (dt.rewrite f) := by
+  -- with the invariant that every `KU` the trace logs, its rewriting logs
+  suffices key : KUBefore need (dt.rewrite f) ∧ ∀ a ∈ dt, ∀ e,
+      GAction.KU e ∈ a.label → ∃ a' ∈ dt.rewrite f, GAction.KU e ∈ a'.label from key.1
+  induction dt using List.reverseRecOn with
+  | nil => exact ⟨by simpa using KUBefore.nil, fun a ha => by cases ha⟩
+  | append_singleton dt st ih =>
+      obtain ⟨ih₁, ih₂⟩ := ih h.of_append_left fun pre st' hp =>
+        hblock pre st' (hp.trans (List.prefix_append _ _))
+      obtain ⟨hlog, hshape⟩ := hblock dt st (List.prefix_refl _)
+      rw [GDetailedTrace.rewrite_append_singleton]
+      refine ⟨?_, fun a ha e hlab => ?_⟩
+      · rcases hshape with heq | hnone
+        · rw [heq]
+          refine ih₁.snoc fun e he => ?_
+          obtain ⟨a, ha, hlab⟩ := h dt st [] rfl e he
+          exact ih₂ a ha e hlab
+        · exact ih₁.append fun pre b post heq e he =>
+            absurd he (hnone b (by rw [heq]; simp) e)
+      · rcases List.mem_append.mp ha with ha | ha
+        · obtain ⟨a', ha', hlab'⟩ := ih₂ a ha e hlab
+          exact ⟨a', List.mem_append_left _ ha', hlab'⟩
+        · rw [List.mem_singleton] at ha
+          subst ha
+          obtain ⟨b, hb, hlab'⟩ := hlog e hlab
+          exact ⟨b, List.mem_append_right _ hb, hlab'⟩
+
+variable {registry : GRuleRegistry Sig}
+
+/-- A `coerce` logs the `KU` of the term it coerces… -/
+theorem coerce_label_mem {st : GStep Sig} (hc : st.lawfulRule = AttackerRules.coerce Sig) :
+    GAction.KU (coerceTerm st) ∈ st.label := by
+  rw [GStep.label, hc]
+  simp [AttackerRules.coerce, AttackerRules.x, evalT_actKU, coerceTerm]
+
+/-- …and nothing else. -/
+theorem eq_coerceTerm_of_label {st : GStep Sig} (hc : st.lawfulRule = AttackerRules.coerce Sig)
+    {e : Sig.GTerm} (h : GAction.KU e ∈ st.label) : e = coerceTerm st := by
+  rw [GStep.label, hc] at h
+  simpa [AttackerRules.coerce, AttackerRules.x, evalT_actKU, coerceTerm] using h
+
+/-- **The construction of a constructible normal form without fresh names logs its `KU`**: its
+last step is `pub` or a construction rule, which concludes and logs it. -/
+theorem constructKU_logs {t : Sig.GTerm} (hn : registry.theory.normTerm t = t)
+    (hff : t.freshFree = true) (hc : t.Constructible) :
+    ∃ b ∈ constructKU registry t, GAction.KU t ∈ b.label := by
+  cases t with
+  | fresh n => simp [GTerm.freshFree] at hff
+  | const c =>
+      refine ⟨pubStep registry c, by simp [constructKU], ?_⟩
+      rw [GStep.label]
+      simp [pubStep, AttackerRules.pub, AttackerRules.x, evalT_actKU,
+        registry.theory.atomsFixed.2 c]
+  | func f args =>
+      have hf : Sig.isDestructor f = false := by
+        have := hc.1
+        rw [GTerm.constructorOnly_func, Bool.and_eq_true] at this
+        simpa using this.1
+      have hlen : args.length = Sig.funArity f := by
+        have := hc.2
+        rw [GTerm.wellFormed_func, Bool.and_eq_true, beq_iff_eq] at this
+        exact this.1
+      refine ⟨kuStep registry f hf args, by rw [constructKU_func registry hf]; simp, ?_⟩
+      have hcr : (kuStep registry f hf args).lawfulRule.rule = AttackerRules.kuApplyRule Sig f := rfl
+      rw [GStep.label, hcr]
+      simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
+        List.mem_singleton, evalT_actKU, GTermPattern.eval_func, GAction.KU.injEq]
+      have : ((List.range (Sig.funArity f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
+          (GTermPattern.eval · (argVal args)) = args := by
+        rw [← hlen]
+        exact argPats_eval args
+      simp only [kuStep] at this ⊢
+      rw [this, hn]
+
+variable {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+  (req : UnionElements.Requirements registry heads u) (hr : FreshNames.Requirements registry)
+include req hr
+
+/-- **Fresh names' elimination keeps the elements of a union known before it**: it puts in only
+constructions, which coerce nothing; it removes only steps that log nothing; and its construction
+of a coerced term logs the `KU` the `coerce` logged.  So each `coerce` it keeps still comes after
+steps that log the elements of the union it coerces, and only a `coerce` can log a union before
+its elements (`elementsFirst_of_coerce`). -/
+theorem elementsFirst_freshEliminate {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
+    (h : ElementsFirst u dt) : ElementsFirst u (freshEliminate registry dt) := by
+  have hco : KUBefore (coerceNeed u) dt := by
+    rw [elementsFirst_iff] at h
+    intro pre st post heq e he
+    exact h pre st post heq e ⟨coerceTerm st, coerce_label_mem he.1, he.2⟩
+  have hco' : KUBefore (coerceNeed u) (freshEliminate registry dt) := by
+    refine KUBefore.rewrite hco fun pre st hp => ?_
+    obtain ⟨_, hs⟩ := htr
+    obtain ⟨s₁, s₂, hpre, htrans⟩ := hs.step_of_prefix hp
+    by_cases hk : coercesFreshFree st = true
+    · -- a coerced term without fresh names: its construction logs what the `coerce` logged
+      simp only [freshBlock, hk, ↓reduceIte]
+      simp only [coercesFreshFree, Bool.and_eq_true, decide_eq_true_eq] at hk
+      obtain ⟨hc, hff⟩ := hk
+      have hKD : GFact.KD (coerceTerm st) ∈ s₁ := htrans.premise_avail _ (coerce_mem_premise hc)
+      have hcon := hr.reachable hpre _ hKD (coerceTerm st) (by simp [GFact.terms])
+      have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
+        simp only [coerceTerm, htrans.theory_eq, registry.theory.normTerm_idempotent]
+      refine ⟨fun e he => ?_, .inr fun b hb e hne =>
+        (constructStep_of_mem registry _ b hb).rule_ne_coerce hne.1⟩
+      rw [eq_coerceTerm_of_label hc he]
+      exact constructKU_logs hnorm hff hcon
+    · simp only [Bool.not_eq_true] at hk
+      by_cases ht : touchesFreshFreeKD st = true
+      · -- a removed step logs nothing
+        simp only [freshBlock, hk, ht, Bool.false_eq_true, ↓reduceIte]
+        have hact := dropped_silent hr htrans.rule_mem hk ht
+        refine ⟨fun e he => ?_, .inr fun b hb => by cases hb⟩
+        rw [GStep.label, hact] at he
+        simp at he
+      · simp only [Bool.not_eq_true] at ht
+        simp only [freshBlock, hk, ht, Bool.false_eq_true, ↓reduceIte]
+        exact ⟨fun e he => ⟨st, List.mem_singleton_self _, he⟩, by simp⟩
+  refine elementsFirst_of_coerce req (freshEliminate_traces hr htr) fun j hj hc e he => ?_
+  exact KUBefore.iff_index.mp hco' j hj e ⟨hc, he⟩
+
+end Fresh
+
 /-! ## The package -/
 
 section Package
@@ -1056,14 +1198,61 @@ def unionElementsStep : RedundancyStep registry (Builtin.criteria registry heads
     (kuFreeLabels_mergeEliminate _ _).trans
       ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_unionInsert req hv.1))
 
+variable {registry heads u req} in
+/-- The traces union elements keep on top of pairing and the merges, as conjunctions. -/
+theorem unionElements_iff {dt : GDetailedTrace Sig} :
+    ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
+        dt ↔
+      pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        ElementsFirst u dt :=
+  ⟨fun h => ⟨(Builtin.nonRedundant_iff.mp h.1).1, (Builtin.nonRedundant_iff.mp h.1).2.1,
+      (Builtin.nonRedundant_iff.mp h.1).2.2, h.2⟩,
+    fun h => ⟨Builtin.nonRedundant_iff.mpr ⟨h.1, h.2.1, h.2.2.1⟩, h.2.2.2⟩⟩
+
+/-- **Fresh names on top of union elements** (Tamarin's forbidden-`KD` condition, which Tamarin
+applies under every builtin): fresh names' elimination, then the merges again, which drop what the
+constructions it puts in derive a second time, with the forbidden pattern `kdFresh`.  Fresh names'
+elimination keeps pairing (it puts in no `coerce`) and the elements of a union known before it
+(`elementsFirst_freshEliminate`), and the merges keep both and fresh names. -/
+def unionFreshStep (hr : FreshNames.Requirements registry) :
+    RedundancyStep registry
+      ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).NonRedundant
+    where
+  criterion := freshNamesCriterion
+  eliminate dt := mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (freshEliminate registry dt))
+  valid _ hv _ :=
+    mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
+      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (freshEliminate_valid hr hv))
+  establishes dt _ _ :=
+    StepLocal.sublist (freshEliminate_criterion dt)
+      ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _))
+  preserves dt hv hn := by
+    have hv₁ := freshEliminate_valid hr hv
+    have hv₂ := mergeEliminate_valid GFact.isKU (fun _ => GFact.isPersistent_of_isKU) hv₁
+    obtain ⟨hp, -, -, he⟩ := unionElements_iff.mp hn
+    refine unionElements_iff.mpr ⟨?_, ?_, mergeEliminate_mergedBy GFact.isKD _, ?_⟩
+    · exact StepLocal.sublist (pairingCriterion_freshEliminate heads hp)
+        ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _))
+    · exact (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _)
+    · exact elementsFirst_mergeEliminate req _ hv₂.1
+        (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_freshEliminate req hr hv.1 he))
+  labels _ hv _ :=
+    (kuFreeLabels_mergeEliminate _ _).trans
+      ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_freshEliminate hr hv.1))
+  patterns := [kdFresh hr.laws]
+
 /-- **The built-in redundancy criteria of a model over a union**: pairing for the transparent
 heads `heads`, the merges of `KU` facts and of `KD` facts (`Builtin.criteria registry heads`),
-then union elements for the union symbol `u`.  The frontend declares them for a model over
-multiset union, which has neither fresh names nor deconstruction before construction: the
-requirements of both read the union's deconstruction `d_union`, whose `KD` premise is an
-application of the union symbol, at which the carrier is not argument-wise. -/
-def Builtin.unionCriteria : RedundancyCriteria registry :=
-  (Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)
+then union elements for the union symbol `u`, then fresh names when the registry passes their
+requirements (`fresh`), whose check reads the union element by element
+(`FreshNames.Requirements.union`).  The frontend declares them for a model over multiset union. -/
+def Builtin.unionCriteria (fresh : Option (FreshNames.Requirements registry) := none) :
+    RedundancyCriteria registry :=
+  match fresh with
+  | none => (Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)
+  | some hr =>
+      ((Builtin.criteria registry heads).extend (unionElementsStep registry heads u req)).extend
+        (unionFreshStep registry heads u req hr)
 
 variable {registry heads u req}
 
@@ -1074,45 +1263,64 @@ theorem Builtin.nonRedundant_iff_union {dt : GDetailedTrace Sig} :
     (Builtin.unionCriteria registry heads u req).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         ElementsFirst u dt :=
-  ⟨fun h => ⟨(Builtin.nonRedundant_iff.mp h.1).1, (Builtin.nonRedundant_iff.mp h.1).2.1,
-      (Builtin.nonRedundant_iff.mp h.1).2.2, h.2⟩,
-    fun h => ⟨Builtin.nonRedundant_iff.mpr ⟨h.1, h.2.1, h.2.2.1⟩, h.2.2.2⟩⟩
+  unionElements_iff
+
+/-- …with fresh names: also no step concludes `KD` of a term without a fresh name. -/
+theorem Builtin.nonRedundant_iff_unionFresh {hr : FreshNames.Requirements registry}
+    {dt : GDetailedTrace Sig} :
+    (Builtin.unionCriteria registry heads u req (some hr)).NonRedundant dt ↔
+      pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        ElementsFirst u dt ∧ freshNamesCriterion dt :=
+  ⟨fun h => ⟨(unionElements_iff.mp h.1).1, (unionElements_iff.mp h.1).2.1,
+      (unionElements_iff.mp h.1).2.2.1, (unionElements_iff.mp h.1).2.2.2, h.2⟩,
+    fun h => ⟨unionElements_iff.mpr ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩, h.2.2.2.2⟩⟩
+
+/-- The criteria of a model over a union include pairing and the merges, and union elements. -/
+theorem Builtin.unionCriteria_base {fresh : Option (FreshNames.Requirements registry)}
+    {dt : GDetailedTrace Sig} (h : (Builtin.unionCriteria registry heads u req fresh).NonRedundant dt) :
+    (Builtin.criteria registry heads).NonRedundant dt ∧ ElementsFirst u dt := by
+  cases fresh with
+  | none => exact h
+  | some _ => exact h.1
 
 variable (registry heads u req)
 
 /-- **The checker's evidence for the criteria of a model over a union**, with `MergeFacts`: eager
 splitting of every transparent head and of the union into its elements
-(`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`).  Its
-certificate is `Builtin.unionEvidence_sound`. -/
+(`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), and whether
+the criteria include fresh names.  Its certificate is `Builtin.unionEvidence_sound`. -/
 @[instance_reducible]
-def Builtin.unionEvidence (_hm : MergeFacts registry) :
-    Refutation.Checker.ReductionEvidence (Builtin.unionCriteria registry heads u req) where
+def Builtin.unionEvidence (_hm : MergeFacts registry)
+    (fresh : Option (FreshNames.Requirements registry) := none) :
+    Refutation.Checker.ReductionEvidence (Builtin.unionCriteria registry heads u req fresh) where
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
   kdUnique := true
+  freshNames := fresh.isSome
   unions := [u]
 
 /-- **The certificate of `Builtin.unionEvidence`**: on the traces the criteria keep, eager
 splitting of a transparent head is sound (`transparentSplit`), the merges hold
 (`Builtin.kuUnique`, `Builtin.kdUnique`), and the elements of a union are logged before it: that
 is the criterion (`ElementsFirst`), with the carrier's law for the union. -/
-theorem Builtin.unionEvidence_sound (hm : MergeFacts registry) :
+theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
+    (fresh : Option (FreshNames.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
-      (Builtin.unionCriteria registry heads u req)
-      (Builtin.unionEvidence registry heads u req hm) := by
+      (Builtin.unionCriteria registry heads u req fresh)
+      (Builtin.unionEvidence registry heads u req hm fresh) := by
   refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.unionEvidence registry heads u req hm) (fun p hp => ?_)
+    (Builtin.unionEvidence registry heads u req hm fresh) (fun p hp => ?_)
     (fun _ => (Builtin.kuUnique (heads := heads) (fresh := none) (order := none)
-      (normal := none) hm).weaken fun _ h => h.1)
+      (normal := none) hm).weaken fun _ h => (Builtin.unionCriteria_base h).1)
     (fun _ => (Builtin.kdUnique (heads := heads) (fresh := none) (order := none)
-      (normal := none) hm).weaken fun _ h => h.1)
+      (normal := none) hm).weaken fun _ h => (Builtin.unionCriteria_base h).1)
     (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_) (fun _ hg => nomatch hg)
     (fun _ hg => nomatch hg)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
-      ⟨trivial, Builtin.criteria_pairing h.1⟩
+      ⟨trivial, Builtin.criteria_pairing (Builtin.unionCriteria_base h).1⟩
   · obtain rfl : v = u := List.mem_singleton.mp hv
-    exact ⟨req.carrier, fun _ _ hn => hn.2⟩
+    exact ⟨req.carrier, fun _ _ hn => (Builtin.unionCriteria_base hn).2⟩
 
 end Package
 

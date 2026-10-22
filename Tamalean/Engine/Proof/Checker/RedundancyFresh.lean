@@ -29,25 +29,29 @@ concludes `KD t` for a term `t` without a fresh name.
   `kuFreeLabels_freshEliminate`), and it meets the criterion (`freshEliminate_criterion`).
 * **What it needs of the registry** (`FreshNames.Requirements`): the construction laws of its
   carrier (`GTheory.ConstructionLaws`: normalizing a destructor-free, well-formed term gives one,
-  without a fresh name when it has none), which a structural normalizer has, and so has a ground
-  layer over one; and a check of its rules, decided once per model by the kernel
-  (`FreshNames.okB`):
+  without a fresh name when it has none), which a structural normalizer has, and so have a ground
+  layer over one and a carrier over multiset union; and a check of its rules, decided once per
+  model by the kernel (`FreshNames.okB`):
   - variable origination (`Grounded`), with every metavariable of a conclusion in a subterm
     of the conclusion that a premise has below symbols at which the carrier is argument-wise
-    (`GTheory.argwiseAt`), or from a side condition (`GProtocolRule.argwiseGrounded`).  So every
+    (`GTheory.argwiseAt`) or below the carrier's union (`GTheory.keptAt`), or from a side
+    condition (`GProtocolRule.argwiseGrounded`).  Below a union the check reads the elements
+    of a part's normal form, which are elements of the union's (`GTheory.UnionGate`).  So every
     reachable term is destructor-free and well-formed (`reachable_constructible`), and hence
     buildable.  This is Tamarin's well-formedness condition on reducible function symbols in
-    premises: it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`, and the rule
+    premises: it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]` and `[In(x ++ y)] --> [Out(x)]`
+    (multiset union is irreducible for Tamarin), and the rule
     `[In(verify(s, m, p))] --> [Out(m)]` takes `m` to be any stuck destructor application;
   - `pub`, and the construction rule `ku_f` of every constructor;
   - every rule that reads or concludes `KD`, other than `coerce`, logs nothing, concludes at most
     one fact, and concludes `KD c` for a `c` without fresh names each of whose metavariables
-    each of its `KD` premises keeps below argument-wise symbols (`FreshNames.ruleOkB`).  This is
-    the closure, and it rules out the theory-deconstruction rules of an equational builtin
+    each of its `KD` premises keeps below argument-wise symbols and the union
+    (`FreshNames.ruleOkB`).  This is the closure: the union deconstruction `d_union` passes it,
+    and it rules out the theory-deconstruction rules of an equational builtin
     (`d_exp`, `d_xor`), whose conclusion is no subterm of their `KD` premise: with `d_xor` a `KD`
     without fresh names can feed one with them.
-  A model without an equational builtin passes, with or without ground equations, unless a rule
-  takes a variable from below a ground equation's head alone.  The frontend decides it for every
+  A model without an equational builtin or over multiset union passes, with or without ground
+  equations, unless a rule takes a variable from below a ground equation's head alone.  The frontend decides it for every
   model, and declares the package exactly for those that pass.
 * **The checker hook**: the forbidden pattern `kdFresh` (`ForbiddenPattern.ofFactResolved`): a
   context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no
@@ -62,7 +66,8 @@ concludes `KD t` for a term `t` without a fresh name.
 
 The package comes after pairing among the built-in criteria (`Builtin.criteria`): its
 elimination inserts only `pub` and `ku_f` steps, so it keeps pairing's criterion (no
-`coerce` is inserted).
+`coerce` is inserted).  Over multiset union it comes on top of union elements, followed by the
+merges again (`unionFreshStep`, `Builtin.unionCriteria`).
 
 The proofs about these definitions are in `RedundancyFreshSound.lean`.
 -/

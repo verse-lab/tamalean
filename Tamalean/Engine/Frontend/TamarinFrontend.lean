@@ -992,8 +992,42 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for a structural carrier: a model without an equational builtin or ground equations, and
 the base registry of a model with ground equations and no builtin.  Over a builtin the carrier is
-not structural, the proof does not elaborate, and the model has no fresh names. -/
+not structural, the proof does not elaborate, and the model has no fresh names from it; a model
+over multiset union has them from `unionLaws`. -/
 def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_structural _ rfl"
+
+/-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
+requirements take, for the carrier of a model over multiset union, from the union's law `gate`
+(`GTheory.UnionGate`): the multiset theory with the model's destructor equations, argument-wise
+at every constructor but the union (`GTheory.ConstructionLaws.of_union_argwise`), or, for the full
+registry of a model with ground equations (`ground`), a ground layer over it whose right-hand sides
+are public constants or nullary constructors (`RTheory.withGround_constructionLaws_union`). -/
+def unionLaws (ground : Bool) (gate : String) : String :=
+  let opacity := "(by intro f hf hfu; cases f <;> first | rfl | exact absurd hf (by decide) | \
+    exact absurd rfl hfu)"
+  if ground then
+    s!"Tamalean.Core.RTheory.withGround_constructionLaws_union baseRtheory groundRules _ _ {gate}\n" ++
+      s!"    {opacity} (by decide)"
+  else
+    s!"Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise {gate}\n" ++
+      s!"    (Tamalean.Core.withDestructors_theory_normFreshSubterm _ _ _ _) {opacity}"
+
+private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
+  Meta.evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
+
+/-- Evaluate a `List String` term with the compiled code, for data the frontend reads back. -/
+@[implemented_by evalStringsImpl]
+private opaque evalStrings (e : Expr) : MetaM (List String)
+
+/-- Elaborate a term the frontend generated, in the model's namespace. -/
+private def elabGenerated (src : String) : TermElabM Expr := do
+  match Parser.runParserCategory (← getEnv) `term src "<tamarin_theory>" with
+  | .ok stx =>
+      let e ← Term.elabTerm stx none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      instantiateMVars e
+  | .error err =>
+      throwError "tamarin_theory: could not parse generated term:\n{src}\n\nerror: {err}"
 
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the built-in criteria
 (`Builtin.criteria`), which affect proof search only.
@@ -1020,7 +1054,12 @@ def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_struct
 * For every model over multiset union that passes its requirements, union elements, Tamarin's
   condition on the `KU` of a union (`{registry}UnionElements`, from `union?`: the union symbol
   and the carrier's law for it, `unionProofs`): the elements of a union are known before it.  The
-  criteria are then `Builtin.unionCriteria`, the built-in ones with it on top.
+  criteria are then `Builtin.unionCriteria`, the built-in ones with it on top.  On top of that,
+  fresh names when the model passes their requirements with the check reading the union element
+  by element (`{registry}FreshNames`, `FreshNames.Requirements.ofUnion`): the union's law
+  (`{registry}UnionGate`) and the carrier's construction laws (`unionLaws`, with `ground` for the
+  full registry of a model with ground equations).  A model that fails them keeps union elements
+  without fresh names; with `tamalean.criteriaInfo` the frontend names the failing rules.
 * For every model with normal construction (one over Diffie-Hellman or xor) that passes its
   requirements, deconstruction at the first argument of a commutative symbol
   (`{registry}Commutative`): no step of the deconstruction rule at the second argument of
@@ -1055,7 +1094,7 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     (union? : Option (String × String) := none)
     (deduction? : String → String → String → String →
       CommandElabM (Option (String × String × String)) := fun _ _ _ _ => pure none)
-    (laws : String := structuralLaws) :
+    (laws : String := structuralLaws) (ground : Bool := false) :
     CommandElabM Unit := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
@@ -1071,7 +1110,7 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let freshName := s!"{registry}FreshNames"
   let fresh ← lawThen laws "ConstructionLaws"
     (s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
-      s!"  ⟨by decide +kernel, {laws}⟩")
+      s!"  .ofCheck (by decide +kernel) ({laws})")
   let orderName := s!"{registry}DeconstructionFirst"
   let order ← lawThen roots "KeepsArgwiseRoots"
     (s!"def {orderName} : Tamalean.Core.DeconstructionFirst.Requirements {registry} :=\n" ++
@@ -1108,7 +1147,37 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
             s!"by decide,\n    {carrier}⟩")
         else pure false
     | none => pure false
+  -- Fresh names on top of union elements, with the check of the rules reading the union element by
+  -- element, once the union's law and the carrier's construction laws elaborate.
+  let unionFresh ← match union? with
+    | some (u, carrier) =>
+        if union then
+          let gate := s!"{registry}UnionGate"
+          if ← tryEmitCmd (s!"theorem {gate} : ({registry}).theory.UnionGate {u} :=\n" ++
+              s!"  ⟨{carrier}, by decide, by decide⟩") then
+            let laws := unionLaws ground gate
+            let ok ← lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
+              s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
+              s!"  .ofUnion {u} (by decide +kernel)\n    ({laws})\n    {gate}")
+            if !ok && tamalean.criteriaInfo.get (← getOptions) then
+              let rules : List String ← do
+                try liftTermElabM do evalStrings (← elabGenerated s!"({registry}.rules.filter \
+                  fun lr => !(lr.rule.grounded && \
+                    lr.rule.argwiseGrounded ({registry}.theory.keptAt (some {u})))).map (·.name)")
+                catch _ => pure []
+              let quoted := ", ".intercalate (rules.map fun r => s!"`{r}`")
+              let why := if rules.isEmpty then "the frontend could not prove its requirements"
+                else s!"these of its rules have a variable of a conclusion in no subterm that a \
+                  premise has below argument-wise symbols and unions, nor from a side condition: \
+                  {quoted}"
+              logInfo m!"tamarin_theory: no fresh names for `{registry}`, since {why}. Its \
+                redundancy criteria are those without them."
+            pure ok
+          else pure false
+        else pure false
+    | none => pure false
   let unionArgs := s!"{registry} [{head}] {(union?.map (·.1)).getD ""} {unionName}"
+  let unionFreshOpt := if unionFresh then s!" (some {freshName})" else ""
   -- Deconstruction at the first argument of a commutative symbol sits on the built-in criteria
   -- of a model whose constructions cancel, which is what a model over Diffie-Hellman or xor has.
   let commName := s!"{registry}Commutative"
@@ -1122,15 +1191,16 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let deduction ← if comm then deduction? head merges normalName commName else pure none
   emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
     (if let some (criteria, _, _) := deduction then s!"  criteria := {criteria}"
-      else if union then s!"  criteria := Tamalean.Core.Builtin.unionCriteria {unionArgs}"
+      else if union then
+        s!"  criteria := Tamalean.Core.Builtin.unionCriteria {unionArgs}{unionFreshOpt}"
       else if comm then
         s!"  criteria := Tamalean.Core.Builtin.withCommutative {registry} [{head}]{opts} " ++
           s!"(hc := {commName})"
       else s!"  criteria := Tamalean.Core.Builtin.criteria {registry} [{head}]{opts}"))
   let (evidence, sound) :=
     if union then
-      (s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}",
-        s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}")
+      (s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}{unionFreshOpt}",
+        s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}{unionFreshOpt}")
     else if splits then
       (s!"Tamalean.Core.Builtin.evidence {registry} [{head}] {merges}{opts}",
         s!"Tamalean.Core.Builtin.evidence_sound {registry} [{head}] {facts} {merges}{opts}")
@@ -1156,23 +1226,6 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++ sound)
 
 /-! ## The model's default sources -/
-
-private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
-  Meta.evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
-
-/-- Evaluate a `List String` term with the compiled code, for data the frontend reads back. -/
-@[implemented_by evalStringsImpl]
-private opaque evalStrings (e : Expr) : MetaM (List String)
-
-/-- Elaborate a term the frontend generated, in the model's namespace. -/
-private def elabGenerated (src : String) : TermElabM Expr := do
-  match Parser.runParserCategory (← getEnv) `term src "<tamarin_theory>" with
-  | .ok stx =>
-      let e ← Term.elabTerm stx none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      instantiateMVars e
-  | .error err =>
-      throwError "tamarin_theory: could not parse generated term:\n{src}\n\nerror: {err}"
 
 /-- Evaluate a closed `Bool` through the kernel, which is the evaluation the emitted
 `decide +kernel` replays: `some b`, or `none` if the kernel fails or gets stuck. -/
@@ -1275,7 +1328,7 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
         if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
           if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
               s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
-              s!"  ⟨by decide +kernel, {laws}⟩") then
+              s!"  .ofCheck (by decide +kernel) ({laws})") then
             tryEmitCmd (s!"def {freshName} : Tamalean.Core.DeductionOrder.FreshRequirements " ++
               s!"{registry} {orderName}.deduction.deduction :=\n  {name}.freshOrder {constructName}")
           else pure false
@@ -1829,7 +1882,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     "Tamalean.Core.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
-    (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws
+    (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
   -- Default sources, for a model without an equational builtin: `baseRegistry` has the
   -- structural carrier.  `registry`'s carrier normalizes at the ground equations' heads, which
   -- the attacker also constructs, so the derivation, which reads every attacker pattern

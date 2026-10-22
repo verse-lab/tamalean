@@ -20,16 +20,6 @@ variable {Sig : GProtocolSignature} {TSig : GTermSignature}
 
 /-! ## Fresh names in terms -/
 
-/-- A subterm of a term without fresh names has none. -/
-theorem GTerm.freshFree_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t)
-    (ht : t.freshFree = true) : u.freshFree = true := by
-  induction hsub with
-  | refl => exact ht
-  | @func f args a ha _ ih =>
-      refine ih ?_
-      rw [GTerm.freshFree_func, List.all_eq_true] at ht
-      exact ht a ha
-
 /-- A public constant has no fresh name. -/
 theorem GTerm.freshFree_of_isConst {t : GTerm TSig} (h : t.IsConst) : t.freshFree = true := by
   cases t with
@@ -108,37 +98,47 @@ def ruleOkB (argwise : Sig.FunSym → Bool) (r : GLawfulProtocolRule Sig) : Bool
 
 /-- **What building `KU t` from public names needs of a registry's rules**, decided once per
 model: variable origination, every metavariable of a conclusion from a premise position the
-premise keeps (`GRuleRegistry.argwiseGroundedB`, at the carrier's gate `GTheory.argwiseAt`), `pub`,
-and the construction rule of every constructor.  With the carrier's construction laws, every term
-of a reachable state is then one the construction rules build (`Construction.reachable`). -/
-def constructOkB (registry : GRuleRegistry Sig) : Bool :=
-  decide registry.Grounded && registry.argwiseGroundedB &&
+premise keeps (`GRuleRegistry.argwiseGroundedB`, at the carrier's gate `GTheory.argwiseAt`, and
+through the carrier's union `union` if it has one), `pub`, and the construction rule of every
+constructor.  With the carrier's construction laws, every term of a reachable state is then one
+the construction rules build (`Construction.reachable`). -/
+def constructOkB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
+  decide registry.Grounded && registry.argwiseGroundedB union &&
     decide (AttackerRules.pub Sig ∈ registry.rules) &&
     Sig.funSymbols.all (fun f => match h : Sig.isDestructor f with
       | false => decide (AttackerRules.kuApply Sig f h ∈ registry.rules)
       | true => true)
 
 /-- **What fresh names need of a registry's rules**, decided once per model: what building `KU t`
-from public names needs (`constructOkB`), and every rule `ruleOkB`. -/
-def okB (registry : GRuleRegistry Sig) : Bool :=
-  constructOkB registry && registry.rules.all (ruleOkB registry.theory.argwiseAt)
+from public names needs (`constructOkB`), and every rule `ruleOkB`, at the carrier's gate and
+through its union `union` if it has one. -/
+def okB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
+  constructOkB registry union && registry.rules.all (ruleOkB (registry.theory.keptAt union))
 
 /-- **A registry's evidence that the attacker can build every term of a reachable state without a
-fresh name from public names**: the check of its rules (`constructOkB`), decided by the kernel, and
-the construction laws of its carrier (`GTheory.ConstructionLaws`).  Fresh names take it with the
-check of the rules that read `KD` (`Requirements`); under a theory with normal deduction, whose
-deconstructions conclude no subterm of their `KD` premise, deconstruction before construction
-takes it instead (`DeductionOrder.FreshRequirements`). -/
+fresh name from public names**: the check of its rules (`constructOkB`), decided by the kernel, the
+construction laws of its carrier (`GTheory.ConstructionLaws`), and, for a carrier with a union
+that the check reads element by element (`union`), the union's law (`GTheory.UnionGate`).  Fresh
+names take it with the check of the rules that read `KD` (`Requirements`); under a theory with
+normal deduction, whose deconstructions conclude no subterm of their `KD` premise, deconstruction
+before construction takes it instead (`DeductionOrder.FreshRequirements`). -/
 structure Construction (registry : GRuleRegistry Sig) : Type where
-  ok : constructOkB registry = true
+  union : Option Sig.FunSym
+  ok : constructOkB registry union = true
   laws : registry.theory.ConstructionLaws
+  gate : ∀ u ∈ union, registry.theory.UnionGate u
+
+/-- The evidence for a carrier without a union. -/
+abbrev Construction.ofCheck {registry : GRuleRegistry Sig} (ok : constructOkB registry = true)
+    (laws : registry.theory.ConstructionLaws) : Construction registry :=
+  ⟨none, ok, laws, fun _ h => by simp at h⟩
 
 namespace Construction
 
 variable {registry : GRuleRegistry Sig} (hc : Construction registry)
 include hc
 
-private theorem parts : registry.Grounded ∧ registry.argwiseGroundedB = true ∧
+private theorem parts : registry.Grounded ∧ registry.argwiseGroundedB hc.union = true ∧
     AttackerRules.pub Sig ∈ registry.rules ∧
     ∀ f ∈ Sig.funSymbols, (match h : Sig.isDestructor f with
       | false => decide (AttackerRules.kuApply Sig f h ∈ registry.rules)
@@ -150,7 +150,7 @@ private theorem parts : registry.Grounded ∧ registry.argwiseGroundedB = true �
 
 theorem grounded : registry.Grounded := hc.parts.1
 
-theorem argwiseGrounded : registry.argwiseGroundedB = true := hc.parts.2.1
+theorem argwiseGrounded : registry.argwiseGroundedB hc.union = true := hc.parts.2.1
 
 theorem pub_mem : AttackerRules.pub Sig ∈ registry.rules := hc.parts.2.2.1
 
@@ -167,19 +167,34 @@ theorem kuApply_mem (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
 well-formed (`reachable_constructible`). -/
 theorem reachable {pre : GDetailedTrace Sig} {s : GState Sig}
     (hpre : GSteps registry initialState pre s) : ∀ F ∈ s, ∀ t ∈ F.terms, t.Constructible :=
-  reachable_constructible hc.laws hc.grounded.constructorOnly hc.argwiseGrounded hpre
+  reachable_constructible hc.laws hc.grounded.constructorOnly hc.gate hc.argwiseGrounded hpre
 
 end Construction
 
 /-- **A registry's evidence that it passes the package's requirements**: the check of its rules
-(`okB`), decided by the kernel, and the construction laws of its carrier
-(`GTheory.ConstructionLaws`), which a structural normalizer has
-(`GTheory.ConstructionLaws.of_structural`) and so has a ground layer over one
-(`RTheory.withGround_constructionLaws`).  A structure in `Type` holding the proofs, so that the
-built-in criteria can take it as an option (`Builtin.criteria`). -/
+(`okB`), decided by the kernel, the construction laws of its carrier (`GTheory.ConstructionLaws`),
+which a structural normalizer has (`GTheory.ConstructionLaws.of_structural`), and so have a ground
+layer over one (`RTheory.withGround_constructionLaws`) and a carrier over multiset union
+(`GTheory.ConstructionLaws.of_union`), and, for a carrier with a union that the check reads
+element by element (`union`), the union's law (`GTheory.UnionGate`).  A structure in `Type`
+holding the proofs, so that the built-in criteria can take it as an option
+(`Builtin.criteria`). -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
-  ok : okB registry = true
+  union : Option Sig.FunSym
+  ok : okB registry union = true
   laws : registry.theory.ConstructionLaws
+  gate : ∀ u ∈ union, registry.theory.UnionGate u
+
+/-- The requirements of a carrier without a union. -/
+abbrev Requirements.ofCheck {registry : GRuleRegistry Sig} (ok : okB registry = true)
+    (laws : registry.theory.ConstructionLaws) : Requirements registry :=
+  ⟨none, ok, laws, fun _ h => by simp at h⟩
+
+/-- The requirements of a carrier whose check reads its union `u` element by element. -/
+abbrev Requirements.ofUnion {registry : GRuleRegistry Sig} (u : Sig.FunSym)
+    (ok : okB registry (some u) = true) (laws : registry.theory.ConstructionLaws)
+    (gate : registry.theory.UnionGate u) : Requirements registry :=
+  ⟨some u, ok, laws, fun _ h => by rw [Option.mem_def, Option.some.injEq] at h; exact h ▸ gate⟩
 
 namespace Requirements
 
@@ -187,13 +202,15 @@ variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
 
 /-- What building `KU t` from public names needs, which fresh names' requirements include. -/
 def construction : Construction registry :=
-  ⟨by have h := hr.ok; simp only [okB, Bool.and_eq_true] at h; exact h.1, hr.laws⟩
+  ⟨hr.union, by have h := hr.ok; simp only [okB, Bool.and_eq_true] at h; exact h.1, hr.laws,
+    hr.gate⟩
 
 include hr
 
 theorem grounded : registry.Grounded := hr.construction.grounded
 
-theorem argwiseGrounded : registry.argwiseGroundedB = true := hr.construction.argwiseGrounded
+theorem argwiseGrounded : registry.argwiseGroundedB hr.union = true :=
+  hr.construction.argwiseGrounded
 
 theorem pub_mem : AttackerRules.pub Sig ∈ registry.rules := hr.construction.pub_mem
 
@@ -202,7 +219,7 @@ theorem kuApply_mem (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
   hr.construction.kuApply_mem f hf
 
 theorem ruleOk {r : GLawfulProtocolRule Sig} (hmem : r ∈ registry.rules) :
-    ruleOkB registry.theory.argwiseAt r = true := by
+    ruleOkB (registry.theory.keptAt hr.union) r = true := by
   have h := hr.ok
   simp only [okB, Bool.and_eq_true, List.all_eq_true] at h
   exact h.2 r hmem
@@ -631,7 +648,7 @@ cannot. -/
 private theorem dropped_closed (hr : Requirements registry) {st : GStep Sig}
     (hmem : st.lawfulRule ∈ registry.rules)
     (hnc : coercesFreshFree st = false) (ht : touchesFreshFreeKD st = true) :
-    kdClosed registry.theory.argwiseAt st.lawfulRule.rule = true := by
+    kdClosed (registry.theory.keptAt hr.union) st.lawfulRule.rule = true := by
   simp only [touchesFreshFreeKD, Bool.or_eq_true, List.any_eq_true] at ht
   -- the step is no `coerce`
   have hnco : st.lawfulRule ≠ AttackerRules.coerce Sig := by
@@ -699,12 +716,24 @@ theorem dropped_spec (hr : Requirements registry) {pre : GDetailedTrace Sig} {s 
         hst.premise_mem (GStep.mem_premise.mpr ⟨.KD p, hP, by rw [evalT_KD]⟩)
       exact hr.reachable hpre _ hin _ (by simp [GFact.terms])
     -- the values the premise keeps are destructor-free and without fresh names
+    have hpwf : p.wellFormed = true := by
+      have hw := GProtocolRule.wellFormed_of_valid st.lawfulRule.valid
+      simp only [GProtocolRule.wellFormed, Bool.and_eq_true, List.all_eq_true] at hw
+      exact GFactPattern.wellFormed_eq_termArgs _ (hw.1.1.1 _ hP) p
+        (by simp [GFactPattern.termArgs])
+    have hgate : ∀ u ∈ hr.union, st.theory.UnionGate u := hth ▸ hr.gate
     have hval : ∀ m ∈ c.metas, (st.theory.normTerm (st.valuation m)).constructorOnly = true ∧
         (st.theory.normTerm (st.valuation m)).freshFree = true := by
       intro m hm
-      have hs := GTermPattern.argwiseMetas_subterm st.theory st.valuation p
-        (by rw [hth]; exact hsub _ hP p rfl m hm)
-      exact ⟨GTerm.DestructorFree.of_subterm hs hpc.1, GTerm.freshFree_of_subterm hs hpff⟩
+      have hmk : m ∈ p.argwiseMetas (st.theory.keptAt hr.union) := by
+        rw [hth]; exact hsub _ hP p rfl m hm
+      exact ⟨(GTermPattern.argwiseMetas_transfer st.theory hgate
+          (fun hs h => GTerm.Constructible.of_subterm hs h)
+          (fun u hu _ _ ha hb => (hgate u hu).constructible_func ha hb) st.valuation p hpwf hmk
+          hpc).1,
+        GTermPattern.argwiseMetas_transfer st.theory hgate (P := fun t => t.freshFree = true)
+          (fun hs h => GTerm.freshFree_of_subterm hs h)
+          (fun _ _ _ _ ha hb => by simp [ha, hb]) st.valuation p hpwf hmk hpff⟩
     simp only [kdFreshFree, evalT_KD]
     rw [GTermPattern.evalT_normalize_valuation, hth]
     rw [hth] at hval

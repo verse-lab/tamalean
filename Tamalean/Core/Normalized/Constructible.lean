@@ -1,5 +1,6 @@
 import Tamalean.Core.Normalized.WellFormed
 import Tamalean.Core.Theory.RootHeads
+import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # Reachable terms are constructible, under a structural normalizer or a ground layer
@@ -21,12 +22,19 @@ a structural normalizer (`GTheory.ConstructorStructural`), which every ground eq
 * **The subterms a pattern keeps** (`GTermPattern.argwiseSubterms`): the pattern, and those below
   gated symbols only.  Normalizing an instance keeps the normal form of each as a subterm
   (`GTermPattern.argwiseSubterms_subterm`).
+* **A union, element by element** (`GTheory.UnionGate`, `GTheory.keptAt`): normalizing a union
+  keeps the elements of its parts' normal forms, not the parts.  So a check may descend through
+  the carrier's union too, and what it reads below it is what the elements say: a property closed
+  under subterms and under unions passes from the instance's normal form to the normal form of
+  each subterm it keeps (`GTermPattern.argwiseSubterms_transfer`).
 * **The construction laws** (`GTheory.ConstructionLaws`): normalizing a destructor-free,
   well-formed term gives a destructor-free, well-formed term, and one without a fresh name when
   the term has none.  A structural normalizer has them (`GTheory.ConstructionLaws.of_structural`).
   So has a ground layer over a theory that is argument-wise at every constructor
   (`RTheory.withGround_constructionLaws`): a ground head normalizes to itself or to its
-  right-hand side, which is a public constant or a nullary constructor.
+  right-hand side, which is a public constant or a nullary constructor.  So has a carrier over
+  multiset union, with or without a ground layer (`GTheory.ConstructionLaws.of_union`): the
+  normal form of a union is the comb of its parts' elements.
 * **Reachable terms are constructible** (`reachable_constructible`): every term of every
   reachable state is destructor-free and well-formed.  It holds for a carrier with the
   construction laws and a constructor-only registry whose rules have every metavariable of a
@@ -35,7 +43,8 @@ a structural normalizer (`GTheory.ConstructorStructural`), which every ground eq
   takes its value from the premise's term, which is reachable, so constructible.
 
 That last check is Tamarin's own well-formedness condition on reducible function symbols in a
-rule's premises (`multRestrictedReport'` in `Theory/Tools/Wellformedness.hs`).  Tamarin replaces
+rule's premises (`multRestrictedReport'` in `Theory/Tools/Wellformedness.hs`), whose abstraction
+descends through multiset union, which Tamarin counts as irreducible.  Tamarin replaces
 every premise subterm with a reducible head by a fresh variable, and that subterm by the same
 variable wherever a conclusion repeats it whole, and asks that the variables of the conclusions
 stay bound: it accepts `[!Pk(A, 'g'^e)] --> [Out('g'^e)]`.  The check is needed: with
@@ -87,7 +96,104 @@ theorem KeepsArgwiseRoots.atGate {T : GTheory Sig} (h : T.KeepsArgwiseRoots) {g 
     injection heq
   · exact h g hg f hf vs bs heq
 
+/-- **What the checks read of a union of the carrier**: `u` is a union of the carrier
+(`GTheory.UnionCarrier`), a constructor of two arguments.  The normal form of a union is the comb
+of its elements (`AC.bag`), each an element of the normal form of one of its two parts. -/
+structure UnionGate (T : GTheory Sig) (u : Sig.FunSym) : Prop where
+  carrier : T.UnionCarrier u
+  isConstructor : Sig.isDestructor u = false
+  binary : Sig.funArity u = 2
+
+/-- **The symbols the checks descend through**: those of the gate (`argwiseAt`), and the
+carrier's union `union`, if it has one (`UnionGate`).  Normalizing a union keeps its parts'
+elements, not the parts, so what a check reads below a union is what the elements of a part's
+normal form say.  Tamarin's abstraction of a rule's premises descends through every symbol it
+knows to be irreducible, and multiset union is one. -/
+def keptAt (T : GTheory Sig) (union : Option Sig.FunSym) (f : Sig.FunSym) : Bool :=
+  match union with
+  | none => T.argwiseAt f
+  | some u => T.argwiseAt f || decide (f = u)
+
+/-- A kept symbol is the union, or a gated symbol other than it. -/
+theorem keptAt_cases {T : GTheory Sig} {union : Option Sig.FunSym} {f : Sig.FunSym}
+    (h : T.keptAt union f = true) : union = some f ∨ (union ≠ some f ∧ T.argwiseAt f = true) := by
+  by_cases hu : union = some f
+  · exact .inl hu
+  · refine .inr ⟨hu, ?_⟩
+    cases union with
+    | none => exact h
+    | some u =>
+        simp only [keptAt, Bool.or_eq_true, decide_eq_true_eq] at h
+        rcases h with h | rfl
+        · exact h
+        · exact absurd rfl hu
+
 end GTheory
+
+/-! ## A union, element by element -/
+
+/-- A subterm of a term without fresh names has none. -/
+theorem GTerm.freshFree_of_subterm {TSig : GTermSignature} {u t : GTerm TSig}
+    (hsub : u.IsSubterm t) (ht : t.freshFree = true) : u.freshFree = true := by
+  induction hsub with
+  | refl => exact ht
+  | @func f args a ha _ ih =>
+      refine ih ?_
+      rw [GTerm.freshFree_func, List.all_eq_true] at ht
+      exact ht a ha
+
+/-- **A term is the comb of its elements**: what holds of every element of `t` at `u` (`AC.bag`)
+holds of `t`, for a property that holds of an application of `u` to two terms that have it. -/
+theorem AC.of_bag {P : GTerm TSig → Prop} (u : TSig.FunSym)
+    (hcomb : ∀ a b, P a → P b → P (.func u [a, b])) :
+    ∀ t : GTerm TSig, (∀ e ∈ AC.bag u t, P e) → P t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n =>
+      intro h
+      exact h _ (by rw [AC.bag_of_not_app u (by rintro ⟨_, _, h⟩; cases h)]; simp)
+  | const c =>
+      intro h
+      exact h _ (by rw [AC.bag_of_not_app u (by rintro ⟨_, _, h⟩; cases h)]; simp)
+  | func f args ih =>
+      intro h
+      by_cases happ : Spine.IsApp u (.func f args)
+      · obtain ⟨b, e, heq⟩ := happ
+        injection heq with hf hargs
+        subst hf hargs
+        have hbag : AC.bag f (.func f [b, e]) = AC.bag f b ++ [e] := by
+          simp [AC.bag, Spine.spineOf_exp]
+        rw [hbag] at h
+        exact hcomb b e (ih b (by simp) fun x hx => h x (List.mem_append_left _ hx))
+          (h e (by simp))
+      · exact h _ (by rw [AC.bag_of_not_app u happ]; simp)
+
+namespace GTheory.UnionGate
+
+variable {T : GTheory Sig} {u : Sig.FunSym} (hg : T.UnionGate u)
+include hg
+
+/-- **The normal form of a part of a union keeps what the union's normal form has**, for a
+property closed under subterms and under unions: each element of the part's normal form is an
+element of the union's (`UnionCarrier.mem_bag`), hence a subterm of it. -/
+theorem transfer {P : Sig.GTerm → Prop} (hsub : ∀ {s t : Sig.GTerm}, s.IsSubterm t → P t → P s)
+    (hcomb : ∀ a b : Sig.GTerm, P a → P b → P (.func u [a, b])) {x y : Sig.GTerm}
+    (h : P (T.normTerm (.func u [x, y]))) :
+    P (T.normTerm x) ∧ P (T.normTerm y) := by
+  have hel : ∀ e, e ∈ AC.bag u (T.normTerm x) ∨ e ∈ AC.bag u (T.normTerm y) → P e :=
+    fun e he => hsub (AC.bag_subterm u _ e ((hg.carrier.mem_bag x y e).mpr he)) h
+  exact ⟨AC.of_bag u hcomb _ fun e he => hel e (.inl he),
+    AC.of_bag u hcomb _ fun e he => hel e (.inr he)⟩
+
+/-- An application of the union to two constructible terms is constructible. -/
+theorem constructible_func {a b : Sig.GTerm} (ha : a.constructorOnly = true ∧ a.wellFormed = true)
+    (hb : b.constructorOnly = true ∧ b.wellFormed = true) :
+    (GTerm.func u [a, b]).constructorOnly = true ∧ (GTerm.func u [a, b]).wellFormed = true := by
+  refine ⟨?_, ?_⟩
+  · simp [GTerm.constructorOnly_func, hg.isConstructor, ha.1, hb.1]
+  · simp [GTerm.wellFormed_func, hg.binary, ha.2, hb.2]
+
+end GTheory.UnionGate
 
 /-! ## The metavariables a pattern keeps -/
 
@@ -253,6 +359,87 @@ theorem argwiseSubterms_subterm (T : GTheory Sig) (tv : Sig.TermValuation)
         rw [GTermPattern.eval_func, T.argwiseAt_sound hf, List.map_map]
         exact (ih a ha hqa).trans (.func (List.mem_map.mpr ⟨a, ha, rfl⟩) (.refl _))
       · simp at hq
+
+/-- **Normalizing an instance keeps what the instance's normal form has, at a subterm below kept
+symbols**, for a property closed under subterms and under applications of the carrier's union
+(`GTheory.keptAt`): below a gated symbol the subterm's normal form is a subterm of the instance's,
+and below the union each element of a part's normal form is an element of the union's
+(`GTheory.UnionGate.transfer`). -/
+theorem argwiseSubterms_transfer (T : GTheory Sig) {union : Option Sig.FunSym}
+    (hgate : ∀ u ∈ union, T.UnionGate u) {P : Sig.GTerm → Prop}
+    (hsub : ∀ {s t : Sig.GTerm}, s.IsSubterm t → P t → P s)
+    (hcomb : ∀ u ∈ union, ∀ a b : Sig.GTerm, P a → P b → P (.func u [a, b]))
+    (tv : Sig.TermValuation) {q : Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, p.wellFormed = true → q ∈ p.argwiseSubterms (T.keptAt union) →
+      P (T.normTerm (p.eval tv)) → P (T.normTerm (q.eval tv)) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ | fresh _ | const _ =>
+      intro _ hq hp
+      simp only [argwiseSubterms, List.mem_singleton] at hq
+      subst hq
+      exact hp
+  | func f args ih =>
+      intro hwf hq hp
+      rw [argwiseSubterms_func, List.mem_cons] at hq
+      rcases hq with rfl | hq
+      · exact hp
+      split at hq
+      · rename_i hf
+        obtain ⟨a, ha, hqa⟩ := List.mem_flatMap.mp hq
+        rw [GTermPattern.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
+        refine ih a ha (hwf.2 a ha) hqa ?_
+        rcases GTheory.keptAt_cases hf with hu | ⟨-, hgf⟩
+        · -- below the union: the elements of each part's normal form are the union's
+          have hg := hgate f hu
+          match args, hwf, ha with
+          | [x, y], _, ha =>
+              have := hg.transfer hsub (hcomb f hu) (x := x.eval tv) (y := y.eval tv)
+                (by simpa [GTermPattern.eval_func] using hp)
+              simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+              rcases ha with rfl | rfl
+              · exact this.1
+              · exact this.2
+          | [], hwf, _ => simp [hg.binary] at hwf
+          | [_], hwf, _ => simp [hg.binary] at hwf
+          | _ :: _ :: _ :: _, hwf, _ => simp [hg.binary] at hwf
+        · -- below a gated symbol: a subterm of the instance's normal form
+          rw [GTermPattern.eval_func, T.argwiseAt_sound hgf, List.map_map] at hp
+          exact hsub (.func (List.mem_map.mpr ⟨a, ha, rfl⟩) (.refl _)) hp
+      · simp at hq
+
+/-- A metavariable the pattern keeps is a subterm it keeps. -/
+theorem metaVar_mem_argwiseSubterms {argwise : TSig.FunSym → Bool} {m : TermMetaId} :
+    ∀ p : GTermPattern TSig, m ∈ p.argwiseMetas argwise → .metaVar m ∈ p.argwiseSubterms argwise := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m' =>
+      intro hm
+      simp only [argwiseMetas, List.mem_singleton] at hm
+      subst hm
+      simp [argwiseSubterms]
+  | fresh _ | const _ => intro hm; simp [argwiseMetas] at hm
+  | func f args ih =>
+      intro hm
+      rw [argwiseMetas_func] at hm
+      rw [argwiseSubterms_func, List.mem_cons]
+      split at hm
+      · rename_i hf
+        obtain ⟨q, hq, hmq⟩ := List.mem_flatMap.mp hm
+        simp only [hf, ↓reduceIte, List.mem_flatMap]
+        exact .inr ⟨q, hq, ih q hq hmq⟩
+      · simp at hm
+
+/-- **Normalizing an instance keeps what the instance's normal form has, at the value of a
+metavariable below kept symbols** (`argwiseSubterms_transfer`). -/
+theorem argwiseMetas_transfer (T : GTheory Sig) {union : Option Sig.FunSym}
+    (hgate : ∀ u ∈ union, T.UnionGate u) {P : Sig.GTerm → Prop}
+    (hsub : ∀ {s t : Sig.GTerm}, s.IsSubterm t → P t → P s)
+    (hcomb : ∀ u ∈ union, ∀ a b : Sig.GTerm, P a → P b → P (.func u [a, b]))
+    (tv : Sig.TermValuation) {m : TermMetaId} (p : Sig.GTermPattern) (hwf : p.wellFormed = true)
+    (hm : m ∈ p.argwiseMetas (T.keptAt union)) (hp : P (T.normTerm (p.eval tv))) :
+    P (T.normTerm (tv m)) :=
+  argwiseSubterms_transfer T hgate hsub hcomb tv p hwf (metaVar_mem_argwiseSubterms p hm) hp
 
 mutual
 
@@ -471,9 +658,11 @@ theorem argwiseKept_cases {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig
 end GProtocolRule
 
 /-- **Every rule of the registry has the metavariables of its conclusions in subterms its premises
-keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate). -/
-def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig) : Bool :=
-  registry.rules.all fun lr => lr.rule.argwiseGrounded registry.theory.argwiseAt
+keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate, and through its union `union` if
+it has one: `GTheory.keptAt`). -/
+def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig)
+    (union : Option Sig.FunSym := none) : Bool :=
+  registry.rules.all fun lr => lr.rule.argwiseGrounded (registry.theory.keptAt union)
 
 /-- A term the attacker's construction rules build: destructor-free and well-formed. -/
 abbrev GTerm.Constructible (t : GTerm TSig) : Prop := t.constructorOnly = true ∧ t.wellFormed = true
@@ -481,6 +670,124 @@ abbrev GTerm.Constructible (t : GTerm TSig) : Prop := t.constructorOnly = true �
 theorem GTerm.Constructible.of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t)
     (h : t.Constructible) : u.Constructible :=
   ⟨GTerm.DestructorFree.of_subterm hsub h.1, GTerm.wellFormed_of_subterm hsub h.2⟩
+
+/-- An application of a constructor at its arity to constructible terms is constructible. -/
+theorem GTerm.constructible_func {f : Sig.FunSym} {args : List Sig.GTerm}
+    (hf : Sig.isDestructor f = false) (hlen : args.length = Sig.funArity f)
+    (h : ∀ a ∈ args, a.Constructible) : (GTerm.func f args).Constructible := by
+  refine ⟨?_, ?_⟩
+  · rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true]
+    exact ⟨by simpa using hf, fun a ha => (h a ha).1⟩
+  · rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq]
+    exact ⟨hlen, fun a ha => (h a ha).2⟩
+
+/-- **A carrier that never invents a fresh name keeps a term without one without one**
+(`NormFreshSubterm`). -/
+theorem GTheory.freshFree_normTerm {T : GTheory Sig} (hfresh : NormFreshSubterm T.normTerm)
+    {t : Sig.GTerm} (ht : t.freshFree = true) : (T.normTerm t).freshFree = true := by
+  suffices key : ∀ s : Sig.GTerm, (∀ n, (GTerm.fresh n).IsSubterm s →
+      (GTerm.fresh n).IsSubterm t) → s.freshFree = true from
+    key _ fun n hn => hfresh.subterm_of_norm T.atomsFixed.1 T.atomsFixed.2 t hn
+  intro s
+  induction s using GTerm.inductionOn with
+  | fresh n =>
+      intro h
+      have := GTerm.freshFree_of_subterm (h n (.refl _)) ht
+      simp [GTerm.freshFree] at this
+  | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      rw [GTerm.freshFree_func, List.all_eq_true]
+      exact fun a ha => ih a ha fun n hn => h n (.func ha hn)
+
+/-- **A carrier with a union has the construction laws** when it never invents a fresh name
+(`NormFreshSubterm`), and normalizes an application of any other constructor to normal forms to
+itself or to a constructible term (a ground equation's right-hand side).  The normal form of a
+union is the comb of its elements, which are subterms of its parts' normal forms
+(`GTheory.UnionGate`). -/
+theorem GTheory.ConstructionLaws.of_union {T : GTheory Sig} {u : Sig.FunSym} (hg : T.UnionGate u)
+    (hfresh : NormFreshSubterm T.normTerm)
+    (hother : ∀ f, Sig.isDestructor f = false → f ≠ u → ∀ args : List Sig.GTerm,
+      (∀ a ∈ args, T.normTerm a = a) →
+        T.normTerm (.func f args) = .func f args ∨ (T.normTerm (.func f args)).Constructible) :
+    T.ConstructionLaws where
+  constructible t := by
+    induction t using GTerm.inductionOn with
+    | fresh n => intro hco hwf; rw [T.atomsFixed.1]; exact ⟨hco, hwf⟩
+    | const c => intro hco hwf; rw [T.atomsFixed.2]; exact ⟨hco, hwf⟩
+    | func f args ih =>
+        intro hco hwf
+        rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
+        rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
+        have hf : Sig.isDestructor f = false := by simpa using hco.1
+        -- the instance normalizes as the application to its arguments' normal forms
+        have hargs : ∀ b ∈ args.map T.normTerm, T.normTerm b = b ∧ b.Constructible := by
+          intro b hb
+          obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+          exact ⟨T.normTerm_idempotent a, ih a ha (hco.2 a ha) (hwf.2 a ha)⟩
+        have hcongr : T.normTerm (.func f args) = T.normTerm (.func f (args.map T.normTerm)) :=
+          T.normFunc_congr f _ _ (by
+            rw [List.map_map]
+            exact List.map_congr_left fun a _ => (T.normTerm_idempotent a).symm)
+        have hlen : (args.map T.normTerm).length = Sig.funArity f := by simpa using hwf.1
+        rw [hcongr]
+        by_cases hfu : f = u
+        · -- a union: the comb of its parts' elements
+          subst hfu
+          rw [hg.binary] at hlen
+          match hm : args.map T.normTerm, hlen with
+          | [x, y], _ =>
+              rw [hm] at hargs
+              refine AC.of_bag (P := GTerm.Constructible) f
+                (fun a b ha hb => hg.constructible_func ha hb) _ fun e he => ?_
+              rcases (hg.carrier.mem_bag x y e).mp he with he | he
+              · rw [(hargs x (by simp)).1] at he
+                exact (hargs x (by simp)).2.of_subterm (AC.bag_subterm f x e he)
+              · rw [(hargs y (by simp)).1] at he
+                exact (hargs y (by simp)).2.of_subterm (AC.bag_subterm f y e he)
+        · rcases hother f hf hfu _ fun b hb => (hargs b hb).1 with h | h
+          · rw [h]
+            exact GTerm.constructible_func hf hlen fun b hb => (hargs b hb).2
+          · exact h
+  freshFree _ _ hff := GTheory.freshFree_normTerm hfresh hff
+
+/-- **A carrier argument-wise at every constructor but its union has the construction laws**,
+when it never invents a fresh name: the carrier of a model over multiset union, with the model's
+destructor equations (`withDestructors_theory_normFreshSubterm`). -/
+theorem GTheory.ConstructionLaws.of_union_argwise {T : GTheory Sig} {u : Sig.FunSym}
+    (hg : T.UnionGate u) (hfresh : NormFreshSubterm T.normTerm)
+    (hop : ∀ f, Sig.isDestructor f = false → f ≠ u → T.argwise f = true) :
+    T.ConstructionLaws :=
+  .of_union hg hfresh fun f hf hfu args hargs => .inl (by
+    rw [T.argwise_sound f (hop f hf hfu) args]
+    congr 1
+    exact (List.map_congr_left hargs).trans (List.map_id _))
+
+/-- **A ground layer over a carrier argument-wise at every constructor but its union has the
+construction laws**, when its right-hand sides are public constants or nullary constructors: the
+carrier of a model over multiset union with ground equations.  At a constructor other than the
+union the layer gives the application itself or a ground right-hand side
+(`groundTop_opaque_cases`). -/
+theorem RTheory.withGround_constructionLaws_union (B : RTheory Sig.toGTermSignature)
+    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+    {u : Sig.FunSym} (hg : (GTheory.ofRTheory (RTheory.withGround B G hB hG)).UnionGate u)
+    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false → f ≠ u → B.isOpaque f = true)
+    (hrhs : G.rhsConstructorB = true) :
+    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).ConstructionLaws := by
+  refine .of_union hg (withGround_theory_normFreshSubterm B G hB hG) fun f hf hfu args hargs => ?_
+  change norm (groundTop B G) (.func f args) = .func f args ∨
+    (norm (groundTop B G) (.func f args)).Constructible
+  have hargs' : args.map (norm (groundTop B G)) = args :=
+    (List.map_congr_left hargs).trans (List.map_id _)
+  have hcanon : ∀ c ∈ args, Canon B.top c := by
+    have := canon_b_of_norm B G hB hG args
+    rwa [hargs'] at this
+  rw [norm_func, hargs']
+  rcases groundTop_opaque_cases B G (hop f hf hfu) hcanon with h | ⟨r, hr, h⟩
+  · exact .inl h
+  · rw [h]
+    obtain ⟨h1, h2, -⟩ := GroundRules.rhsConstructorB_spec hrhs hr
+    exact .inr ⟨h1, h2⟩
 
 /-- **A destructor-free, well-formed pattern covered by subterms with constructible normal forms
 has a constructible normal form**, under a carrier with the construction laws.  Normalizing an
@@ -529,12 +836,14 @@ def GState.Constructible (s : GState Sig) : Prop := ∀ f ∈ s, ∀ t ∈ f.ter
 section Invariant
 
 variable {registry : GRuleRegistry Sig} (hlaws : registry.theory.ConstructionLaws)
-  (hco : registry.ConstructorOnly) (horig : registry.argwiseGroundedB = true)
-include hlaws hco horig
+  (hco : registry.ConstructorOnly) {union : Option Sig.FunSym}
+  (hgate : ∀ u ∈ union, registry.theory.UnionGate u) (horig : registry.argwiseGroundedB union = true)
+include hlaws hco hgate horig
 
 /-- **A step concludes constructible facts from constructible premises.**  A subterm of a
-conclusion that a premise keeps normalizes to a subterm of the premise's term, a metavariable of a
-side condition is valued by an atom, and the laws keep the instance's normal form constructible
+conclusion that a premise keeps normalizes to a subterm of the premise's term, or below the union
+to the comb of elements of it (`GTermPattern.argwiseSubterms_transfer`), a metavariable of a side
+condition is valued by an atom, and the laws keep the instance's normal form constructible
 (`GTermPattern.coveredBy_constructible`). -/
 theorem GTransition.conclusion_constructible {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') (hs : s.Constructible) :
@@ -542,7 +851,7 @@ theorem GTransition.conclusion_constructible {s s' : GState Sig} {st : GStep Sig
   have hT := h.theory_eq
   have hmem := h.rule_mem
   have hrco := hco st.lawfulRule hmem
-  have hor : st.lawfulRule.rule.argwiseGrounded registry.theory.argwiseAt = true :=
+  have hor : st.lawfulRule.rule.argwiseGrounded (registry.theory.keptAt union) = true :=
     List.all_eq_true.mp horig _ hmem
   simp only [GProtocolRule.constructorOnly, Bool.and_eq_true, List.all_eq_true] at hrco
   have hwfr := GProtocolRule.wellFormed_of_valid st.lawfulRule.valid
@@ -566,8 +875,12 @@ theorem GTransition.conclusion_constructible {s s' : GState Sig} {st : GStep Sig
         (P.evalT st.theory st.valuation).terms := by
       rw [GFactPattern.terms_evalT]
       exact List.mem_map.mpr ⟨p', hp', rfl⟩
-    have hsub := GTermPattern.argwiseSubterms_subterm st.theory st.valuation p' (hT ▸ hpp)
-    exact (hs _ (h.premise_mem hprem) _ hterm).of_subterm hsub
+    have hpwf : p'.wellFormed = true := P.wellFormed_eq_termArgs (hwfr.1.1.1 P hP) p' hp'
+    have hgate' : ∀ u ∈ union, st.theory.UnionGate u := hT ▸ hgate
+    exact GTermPattern.argwiseSubterms_transfer st.theory hgate'
+      (fun hs h => GTerm.Constructible.of_subterm hs h)
+      (fun u hu _ _ ha hb => (hgate' u hu).constructible_func ha hb) st.valuation p' hpwf
+      (hT ▸ hpp) (hs _ (h.premise_mem hprem) _ hterm)
   · show (st.theory.normTerm (st.valuation m)).Constructible
     rcases GProtocolRule.mem_pinnedMetas hpin with hc | hc
     · exact ⟨GTerm.DestructorFree.of_isFresh (h.side _ hc), GTerm.wellFormed_of_isFresh (h.side _ hc)⟩
@@ -576,7 +889,7 @@ theorem GTransition.conclusion_constructible {s s' : GState Sig} {st : GStep Sig
 /-- **The invariant is preserved by every transition.** -/
 theorem GTransition.constructible {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') (hs : s.Constructible) : s'.Constructible := by
-  have hconcl := h.conclusion_constructible hlaws hco horig hs
+  have hconcl := h.conclusion_constructible hlaws hco hgate horig hs
   cases h with
   | mk st frame hmem htheory hside hpers =>
     intro f hf
@@ -594,7 +907,7 @@ theorem GSteps.constructible {s₀ s : GState Sig} {dt : GDetailedTrace Sig}
     (h : GSteps registry s₀ dt s) (h₀ : s₀.Constructible) : s.Constructible := by
   induction h with
   | refl => exact h₀
-  | ext _ hlast ih => exact hlast.constructible hlaws hco horig ih
+  | ext _ hlast ih => exact hlast.constructible hlaws hco hgate horig ih
 
 /-- **Every term of every reachable state is constructible**: destructor-free and well-formed,
 for a carrier with the construction laws and a constructor-only registry whose rules have the
@@ -602,7 +915,7 @@ metavariables of their conclusions in subterms their premises keep. -/
 theorem reachable_constructible {tr : GDetailedTrace Sig} {state : GState Sig}
     (hpre : GSteps registry initialState tr state) :
     ∀ F ∈ state, ∀ t ∈ F.terms, t.Constructible :=
-  hpre.constructible hlaws hco horig (fun f hf => by simp at hf)
+  hpre.constructible hlaws hco hgate horig (fun f hf => by simp at hf)
 
 end Invariant
 
