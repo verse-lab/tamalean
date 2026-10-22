@@ -157,6 +157,24 @@ normal-form condition. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormula
 
+/-- The constraint is a formula or a sort condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaOrSort : Constraint Sig → Bool
+  | .formula _ | .termCondition _ => true
+  | _ => false
+
+/-- **The context has no constraint but formulas and sort conditions**: the goal of a source
+table's entry, which for a fresh name is `KU(?0)` with `isFresh ?0`.  Like a context of formulas
+only, it has no node, no edge, no step recorded loosely and no normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasAndSortsB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.isFormulaOrSort
+
+/-- A context of formulas only has no constraint but formulas and sort conditions. -/
+theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+    ctx.formulasAndSortsB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
+
 /-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
 built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step
 lies between two slots (`isAdjacency`), which the layout reads. -/

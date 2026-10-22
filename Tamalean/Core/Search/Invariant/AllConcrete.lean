@@ -1640,9 +1640,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.AllConcrete.allConcreteB {X : Ct
   obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp hp
   exact constraintArgs_allConcrete (h c hc) p hp
 
-/-- **A context of formulas only that passes the scope's check passes the test**, as the scope asks
-of a seed (`Ctx.formulasOnlyB`, `Ctx.allConcreteB`). -/
-theorem allConcrete_of_allConcreteB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
+/-- **A context of formulas and sort conditions only that passes the scope's check passes the
+test**, as the scope asks of a seed and of a table's goal (`Ctx.formulasAndSortsB`,
+`Ctx.allConcreteB`). -/
+theorem allConcrete_of_allConcreteB {X : Ctx Sig} (hf : X.formulasAndSortsB = true)
     (hn : X.allConcreteB test = true) : AllConcrete test X := by
   intro c hc
   have hcf := List.all_eq_true.mp hf c hc
@@ -1653,7 +1654,11 @@ theorem allConcrete_of_allConcreteB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
       rw [NNFFormula.allConcrete_eq_formulaArgs]
       exact List.all_eq_true.mpr fun p hp =>
         List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨_, hc, hp⟩)
-  | _ => simp [Constraint.isFormula] at hcf
+  | termCondition d =>
+      have hp := fun p hp => List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨_, hc, hp⟩)
+      cases d <;> simpa [Constraint.allConcrete, GTermCondition.allConcrete,
+        SolvedForm.constraintArgs] using hp
+  | _ => simp [Constraint.isFormulaOrSort] at hcf
 
 /-- **Every rule of the registry passes the test** (`RulesAllConcrete`), where the scope's check
 finds its facts and actions passing the test (`GRuleRegistry.allConcreteB`) and its side conditions

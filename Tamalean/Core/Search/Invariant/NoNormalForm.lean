@@ -132,12 +132,12 @@ theorem NoIrreducible.noNormalFormCondition {X : Ctx Sig} (h : NoIrreducible X) 
     NoNormalFormCondition X := fun _ =>
   ⟨fun hp => by have := h _ hp; simp at this, fun hp => by have := h _ hp; simp at this⟩
 
-/-- The scope's test on a seed, that it has no constraint but formulas (`Ctx.formulasOnlyB`),
-gives `NoIrreducible`. -/
-theorem noIrreducible_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+has `NoIrreducible`. -/
+theorem noIrreducible_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     NoIrreducible ctx := fun c hc => by
   have := List.all_eq_true.mp h c hc
-  cases c <;> simp_all [Constraint.isFormula]
+  cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 @[simp] theorem noIrreducible_nil : NoIrreducible ([] : Ctx Sig) := nofun
 

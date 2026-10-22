@@ -144,11 +144,12 @@ theorem nodeRuleIn_rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaI
   | node s n => exact h
   | _ => trivial
 
-/-- The scope's test on a seed, that it has no constraint but formulas, gives `NodesIn`. -/
-theorem nodesIn_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+has `NodesIn`. -/
+theorem nodesIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     NodesIn registry ctx := fun c hc => by
   have := List.all_eq_true.mp h c hc
-  cases c <;> simp_all [Constraint.isFormula]
+  cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 @[simp] theorem nodesIn_nil : NodesIn registry ([] : Ctx Sig) := nofun
 

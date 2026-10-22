@@ -61,10 +61,10 @@ theorem ChainsAtKDIn.mono {C C' X : Ctx Sig} (h : ChainsAtKDIn C X) (hC : C ⊆ 
 theorem NoChain.chainsAtKDIn {C X : Ctx Sig} (h : NoChain X) : ChainsAtKDIn C X :=
   fun s k t l hc => absurd hc (h.not_mem s k t l)
 
-/-- A seed without constraints but formulas keeps the invariant. -/
-theorem chainsAtKD_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions keeps the invariant. -/
+theorem chainsAtKD_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     ChainsAtKD ctx :=
-  (noChain_of_formulasOnlyB h).chainsAtKDIn
+  (noChain_of_formulasAndSortsB h).chainsAtKDIn
 
 /-- A node whose premise at `l` is a `KD` has a rule with a `KD` premise there. -/
 theorem kdPremiseAt_of_premise? {n : Node Sig} {l : Nat} {u : Sig.GTermPattern}
@@ -257,7 +257,7 @@ theorem normalize_atKDKept {p q : Sig.GTermPattern}
 constraint but formulas, so that a case leaves out none of a leaf's nodes.  The empty table is
 so. -/
 def TableChainsAtKD (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, e.goal.formulasOnlyB = true ∧ ∀ leaf ∈ e.cases, ChainsAtKD leaf
+  ∀ e ∈ table, e.goal.formulasAndSortsB = true ∧ ∀ leaf ∈ e.cases, ChainsAtKD leaf
 
 theorem tableSolveActionCases?_atKDKept [RegistryEvidence registry]
     {table : List (SourceEntry Sig)} (ht : TableChainsAtKD table) {s : TimeMetaId}
@@ -287,8 +287,8 @@ theorem tableSolveActionCases?_atKDKept [RegistryEvidence registry]
           obtain ⟨g, hg, hge⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
           have hf := List.all_eq_true.mp hgoal g hg
           cases g with
-          | formula φ => simp [SourceEntry.renameAt, Constraint.rename] at hge
-          | _ => simp [Constraint.isFormula] at hf
+          | formula φ | termCondition _ => simp [SourceEntry.renameAt, Constraint.rename] at hge
+          | _ => simp [Constraint.isFormulaOrSort] at hf
         rw [hno]
         rfl
       simp only [SourceEntry.caseAt, Supply.case]

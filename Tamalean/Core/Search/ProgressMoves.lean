@@ -485,7 +485,7 @@ The renaming at the use moves that node to the slot of the use.  `SourceEntry.ca
 the constraints of the goal, which are formulas, so the case keeps the node. -/
 theorem node_mem_caseAt {e : SourceEntry Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : e.useAt? A s = some u)
-    (hgoal : e.goal.formulasOnlyB = true) (hstep : e.recordsGoalStepB = true)
+    (hgoal : e.goal.formulasAndSortsB = true) (hstep : e.recordsGoalStepB = true)
     (hleaf : leaf ∈ e.cases) :
     ∃ N, Constraint.node s N ∈ (leaf.map (e.renameAt next u)).filter
       fun c => !(e.goal.map (e.renameAt next u)).contains c := by
@@ -519,8 +519,8 @@ theorem node_mem_caseAt {e : SourceEntry Sig} {A : GActionPattern Sig} {s : Time
             intro g hg
             obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
             have := List.all_eq_true.mp hgoal g' hg'
-            cases g' <;> simp_all [Constraint.isFormula, SourceEntry.renameAt, Constraint.rename,
-              Constraint.isNode]
+            cases g' <;> simp_all [Constraint.isFormulaOrSort, SourceEntry.renameAt,
+              Constraint.rename, Constraint.isNode]
           cases hin : (e.goal.map (e.renameAt next ⟨σ, [(t, s)]⟩)).contains
               (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
                 (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil e.goal) next.term)))
@@ -538,7 +538,7 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt (readCtx ctx) s = false)
-    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
+    (htable : ∀ e ∈ D.table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hS : D.graphSources = []) :
     ∃ m, searchAccept registry refs D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
@@ -586,7 +586,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
     (hnr : ∀ R, Constraint.ruleAt R s ∉ readCtx ctx)
-    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
+    (htable : ∀ e ∈ D.table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hS : D.graphSources = []) :
     acceptedMoves registry refs D ctx memo next ≠ [] := by
   have hnoRule : hasRuleAt (readCtx ctx) s = false := by
@@ -749,7 +749,7 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hsrc : ∀ F, SourcesAddSlots registry refs l.next l.ctx F)
     (hkc : registry.kuConcludedB = true)
-    (htable : ∀ e ∈ D.table, e.goal.formulasOnlyB = true ∧ e.recordsGoalStepB = true)
+    (htable : ∀ e ∈ D.table, e.goal.formulasAndSortsB = true ∧ e.recordsGoalStepB = true)
     (hS : D.graphSources = [])
     (hcert : SolvedForm.certificate registry refs l = .ok { explanations := l.memo.explanations })
     (hf : SolvedForm.leafFailure registry refs D lemmas l =

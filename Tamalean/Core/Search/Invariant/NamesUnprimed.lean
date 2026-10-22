@@ -577,9 +577,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.NamesUnprimed.unprimedNamesB {X 
     (h : NamesUnprimed X) : X.unprimedNamesB = true :=
   _root_.Tamalean.Core.Refutation.Checker.AllConcrete.allConcreteB (test := GTerm.unprimed) h
 
-/-- **A context of formulas only that passes the scope's check has no name with a prime**, as
-the scope asks of a seed (`Ctx.formulasOnlyB`, `Ctx.unprimedNamesB`). -/
-theorem namesUnprimed_of_unprimedNamesB {X : Ctx Sig} (hf : X.formulasOnlyB = true)
+/-- **A context of formulas and sort conditions only that passes the scope's check has no name
+with a prime**, as the scope asks of a seed and of a table's goal (`Ctx.formulasAndSortsB`,
+`Ctx.unprimedNamesB`). -/
+theorem namesUnprimed_of_unprimedNamesB {X : Ctx Sig} (hf : X.formulasAndSortsB = true)
     (hn : X.unprimedNamesB = true) : NamesUnprimed X :=
   allConcrete_of_allConcreteB (test := GTerm.unprimed) hf hn
 

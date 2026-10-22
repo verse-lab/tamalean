@@ -882,11 +882,73 @@ def isTermCondition : Constraint Sig → Bool
   | .termCondition _ => true
   | _ => false
 
-/-- **The leaves of a source table have their nodes' side conditions recorded, and the goals of
-its entries have no sort condition**, which a case leaves out of what it adds as the goal's.
-The empty table is so. -/
+/-- **A substitution reads only the pattern's metavariables.** -/
+theorem _root_.Tamalean.Core.GTermPattern.subst_congr {TSig : GTermSignature}
+    {σ τ : TermMetaId → GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, (∀ m ∈ p.metas, σ m = τ m) → p.subst σ = p.subst τ := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro h; exact h m (by simp)
+  | fresh _ | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.subst_func]
+      congr 1
+      exact List.map_congr_left fun q hq =>
+        ih q hq fun m hm => h m (by
+          simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hm⟩)
+
+/-- **The leaves of a source table have their nodes' side conditions recorded.**  A sort
+condition of an entry's goal, which a case leaves out of what it adds as the goal's, is one of
+the using context (`termCondition_mem_caseAt`).  The empty table is so. -/
 def TableSidesRecorded (table : List (SourceEntry Sig)) : Prop :=
-  ∀ e ∈ table, (∀ g ∈ e.goal, isTermCondition g = false) ∧ ∀ leaf ∈ e.cases, SelfSided leaf
+  ∀ e ∈ table, ∀ leaf ∈ e.cases, SelfSided leaf
+
+/-- **A sort condition of a case at a use is one the case adds or one of the using context**:
+where the case leaves it out as the goal's, the goal has it, and the goal occurs at the use
+(`SourceEntry.goalAt`), so the using context has it renamed as the use renames it, which is how
+the case renames a constraint of the goal. -/
+theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
+    (hgoalAt : e.goalAt registry ctx u = true) {d : GTermCondition Sig.toGTermSignature}
+    (hd : Constraint.termCondition d ∈ leaf.map (e.renameAt next u)) :
+    Constraint.termCondition d ∈ ((leaf.map (e.renameAt next u)).filter
+      fun c => !(e.goal.map (e.renameAt next u)).contains c) ++ ctx := by
+  cases hin : (e.goal.map (e.renameAt next u)).contains (Constraint.termCondition d)
+  · exact List.mem_append_left _ (List.mem_filter.mpr ⟨hd, by rw [hin]; rfl⟩)
+  · refine List.mem_append_right _ ?_
+    obtain ⟨g, hg, hge⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
+    cases g with
+    | termCondition d₀ =>
+        -- the goal's metavariables are below its ceiling, where the case renames as the use
+        have hm : ∀ m ∈ (Constraint.termCondition d₀ : Constraint Sig).termMetas,
+            useSubst u.termOf (ctxTermCeil e.goal) next.term m = u.termOf m := fun m hm => by
+          simp [useSubst, le_ctxTermCeil_of_mem hg hm]
+        have hfound := List.all_eq_true.mp hgoalAt _ hg
+        simp only [Bool.and_eq_true] at hfound
+        have hr : (Constraint.termCondition d₀).rename u.termOf u.slotOf =
+            Constraint.termCondition d := by
+          rw [← hge]
+          cases d₀ with
+          | isFresh t | isConst t =>
+              simp only [Constraint.termMetas] at hm
+              simp only [SourceEntry.renameAt, Constraint.rename, GTermCondition.subst,
+                Constraint.termCondition.injEq, GTermCondition.isFresh.injEq,
+                GTermCondition.isConst.injEq]
+              exact (GTermPattern.subst_congr t fun m h =>
+                hm m (by simpa [GTermCondition.metas] using h)).symm
+        rw [hr] at hfound
+        have hx : Constraint.termCondition d ∈ ctx.expand := by
+          simpa [Constraint.foundIn] using hfound.2
+        rcases Ctx.mem_expand hx with h | ⟨s, n, -, h⟩ | ⟨s, k, t, l, -, h⟩
+        · exact h
+        · simp only [Node.record, List.mem_cons, reduceCtorEq, List.mem_append, List.mem_flatMap,
+            List.mem_map, false_or] at h
+          rcases h with ⟨F, -, hF⟩ | ⟨F, -, hF⟩
+          · cases F <;> simp [Node.recordPremise] at hF
+          · cases hF
+        · simp [Constraint.ltIdx] at h
+    | _ => simp [SourceEntry.renameAt, Constraint.rename] at hge
 
 /-- A renaming keeps a node's side conditions recorded: it gives the node the instance of its
 rule at the renamed patterns, and renames the sort conditions alike. -/
@@ -912,8 +974,8 @@ theorem SelfSided.rename {X : Ctx Sig} (h : SelfSided X) (σ : TermMetaId → Si
 theorem tableSolveActionCases?_sided (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)}
     {table : List (SourceEntry Sig)} (ht : TableSidesRecorded table) {s : TimeMetaId}
-    {A : GActionPattern Sig} (h : tableSolveActionCases? registry table next ctx s A = some cases) :
-    AddsSided ctx cases := by
+    {A : GActionPattern Sig} (hctx : SelfSided ctx)
+    (h : tableSolveActionCases? registry table next ctx s A = some cases) : CasesSided cases := by
   unfold tableSolveActionCases? tableCasesAt? at h
   split at h
   · cases h
@@ -922,17 +984,21 @@ theorem tableSolveActionCases?_sided (registry : GRuleRegistry Sig) [RegistryEvi
     obtain ⟨u, -, hu⟩ := Option.bind_eq_some_iff.mp hcs
     unfold SourceEntry.casesAt? at hu
     split at hu
-    · cases hu
+    · rename_i happ
+      cases hu
+      simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
+      have hgoalAt := happ.1.1.1
       intro c hc
       obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-      refine ⟨_, rfl, ?_⟩
-      refine ((ht e he).2 leaf hleaf |>.rename _ _).filter_of_nodes _ fun c₁ hc₁ _ hk d hd => ?_
-      subst hd
-      simp only [Bool.not_eq_eq_eq_not, Bool.not_false, List.contains_iff_mem,
-        List.mem_map] at hk
-      obtain ⟨g, hg, hge⟩ := hk
-      have := (ht e he).1 g hg
-      cases g <;> simp_all [isTermCondition, SourceEntry.renameAt, Constraint.rename]
+      have hX := (ht e he leaf hleaf).rename (useSubst u.termOf (ctxTermCeil e.goal) next.term)
+        (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
+      intro s' n hn d hdn
+      simp only [SourceEntry.caseAt, Supply.case] at hn ⊢
+      rcases List.mem_append.mp hn with hn | hn
+      · have hside := hX s' n (List.mem_filter.mp hn).1 d hdn
+        rcases d with (p | p) <;> cases p <;> simp only [SideRecorded] at hside ⊢ <;>
+          exact ⟨hside.1, termCondition_mem_caseAt registry hgoalAt hside.2⟩
+      · exact (hctx s' n hn d hdn).mono fun x hx => List.mem_append_right _ hx
     · cases hu
   · cases h
 
@@ -1028,7 +1094,7 @@ theorem checkReductionFromR_sided (registry : GRuleRegistry Sig) [RegistryEviden
       | some x =>
           rw [hi] at h
           cases h
-          exact (tableSolveActionCases?_sided registry ht hi).cases hctx
+          exact tableSolveActionCases?_sided registry ht hctx hi
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_sided registry hsv hv hg refs hsrc hrec hctx h
@@ -1062,11 +1128,12 @@ theorem Reached.sidesRecorded {registry : GRuleRegistry Sig} [RegistryEvidence r
     (h : Reached registry refs D ctx₀ ctx) : SidesRecorded ctx :=
   (h.selfSided hsv hv hg hsrc hrec hseed ht).sidesRecorded
 
-/-- The scope's test on a seed, that it has no constraint but formulas, gives `SelfSided`. -/
-theorem selfSided_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+is `SelfSided`. -/
+theorem selfSided_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     SelfSided ctx :=
   selfSided_of_noNode fun c hc => by
     have := List.all_eq_true.mp h c hc
-    cases c <;> simp_all [Constraint.isFormula]
+    cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 end Tamalean.Core.Refutation.Search

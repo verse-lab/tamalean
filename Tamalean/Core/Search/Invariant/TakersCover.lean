@@ -159,11 +159,12 @@ theorem takerCovers_rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMeta
   | node s n => exact fun _ => nodeCovers_ofSubst _ _
   | _ => trivial
 
-/-- The scope's test on a seed, that it has no constraint but formulas, gives `TakersCoverIn`. -/
-theorem takersCoverIn_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+has `TakersCoverIn`. -/
+theorem takersCoverIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
     TakersCoverIn ctx := fun c hc => by
   have := List.all_eq_true.mp h c hc
-  cases c <;> simp_all [Constraint.isFormula]
+  cases c <;> simp_all [Constraint.isFormulaOrSort]
 
 @[simp] theorem takersCoverIn_nil : TakersCoverIn ([] : Ctx Sig) := nofun
 
