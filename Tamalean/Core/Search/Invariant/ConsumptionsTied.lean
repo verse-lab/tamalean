@@ -1364,7 +1364,7 @@ theorem Reached.consumptionsTied {registry : GRuleRegistry Sig} [RegistryEvidenc
     (h : Reached registry refs D ctx₀ ctx) : ConsumptionsTied ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ _ hcs hc ih =>
+  | step hr hd _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_tied registry hT hv hg refs
         (D.withTable table) ht (hnd _ hr) ih hd hcs _ hc

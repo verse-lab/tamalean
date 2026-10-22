@@ -891,7 +891,7 @@ theorem Reached.takersCoverIn {registry : GRuleRegistry Sig} [RegistryEvidence r
     (h : Reached registry refs D ctx₀ ctx) : TakersCoverIn ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ _ _ hcs hc ih =>
+  | step _ _ _ _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_takersCover registry hv refs hrec (D.withTable table) ih hcs _ hc
 

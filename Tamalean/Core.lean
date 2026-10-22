@@ -76,6 +76,7 @@ import Tamalean.Core.Search.GuardedSeed
 import Tamalean.Core.Search.SearchNames
 import Tamalean.Core.Search.Invariant.NoRule
 import Tamalean.Core.Search.Invariant.NoDestructor
+import Tamalean.Core.Search.Invariant.WellFormed
 import Tamalean.Core.Search.Invariant.NamesUnprimed
 import Tamalean.Core.Search.Invariant.NoNormalForm
 import Tamalean.Core.Search.Invariant.NodesOfRegistry

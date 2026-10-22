@@ -499,10 +499,10 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig}
   · simp [hp]
 
 /-- A move a substitution proposes supplies no data. -/
-theorem dataConstructorOnly_of_substitutionMove? {registry : GRuleRegistry Sig}
+theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : substitutionMove? registry D ctx next = some m) :
-    m.1.dataConstructorOnly = true := by
+    m.1.dataChecked = true := by
   unfold substitutionMove? at h
   split at h
   · cases h
@@ -522,10 +522,11 @@ theorem dataConstructorOnly_of_substitutionMove? {registry : GRuleRegistry Sig}
       rfl
   · cases hx
 
-/-- A rewriting into a normal form the search proposes has data that apply no destructor. -/
-theorem dataConstructorOnly_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+/-- A rewriting into a normal form the search proposes has data that apply no destructor and are
+well formed. -/
+theorem dataChecked_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataConstructorOnly = true := by
+    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataChecked = true := by
   unfold normalizationMove? at h
   dsimp only at h
   split at h
@@ -562,9 +563,9 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
 
 /-- **The collision moves supply no data**: none is an instance or a rewriting. -/
-theorem dataConstructorOnly_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
-    r.dataConstructorOnly = true := by
+    r.dataChecked = true := by
   simp only [collisionMoves, List.mem_append] at h
   rcases h with ((((h | h) | h) | h) | h) | h
   · obtain ⟨⟨n, members⟩, -, h⟩ := List.mem_flatMap.mp h
@@ -632,16 +633,16 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
   unfold acceptedMoves rankedMoves
   split
   · rename_i m hm
-    simp [dataConstructorOnly_of_substitutionMove? hm]
+    simp [dataChecked_of_substitutionMove? hm]
   split
   · rename_i m hm
-    simp [dataConstructorOnly_of_normalizationMove? hm]
+    simp [dataChecked_of_normalizationMove? hm]
   dsimp only
   split
   · rename_i m hm
     obtain ⟨r', hr', hm'⟩ := List.exists_of_findSome?_eq_some hm
     obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hm'
-    simp [dataConstructorOnly_of_mem_collisionMoves hr']
+    simp [dataChecked_of_mem_collisionMoves hr']
   · rename_i hm
     exact absurd (List.findSome?_eq_none_iff.mp hm r hr) (by simp [hc])
 

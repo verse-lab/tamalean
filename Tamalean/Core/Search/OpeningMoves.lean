@@ -303,7 +303,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     rw [AttackerMoves.readCtx_idem]; intro c; rw [hop]; simp
   -- the opening, the chase it is, and that the search accepts it
   suffices ∃ r, formulaMove? (readCtx l.ctx) l.memo φ = some (some r) ∧
-      (∀ s A, r ≠ .solveAction s A) ∧ r.dataConstructorOnly = true ∧
+      (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧
       (FormulaMoves.searchAccept registry refs D l.next l.ctx r).isSome = true by
     obtain ⟨r, hr, -, hd, ha⟩ := this
     exact FormulaMoves.acceptedMoves_ne_nil_of_chase

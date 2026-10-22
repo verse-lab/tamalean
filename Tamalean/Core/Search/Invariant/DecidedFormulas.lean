@@ -1055,7 +1055,7 @@ theorem Reached.decidedFormulas {registry : GRuleRegistry Sig} [RegistryEvidence
     (h : Reached registry refs D ctx₀ ctx) : DecidedIn T ctx := by
   induction h with
   | seed => exact hseed
-  | step hr hd _ hb hcs hc ih =>
+  | step hr hd _ _ hb hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_decided registry hT hv refs
         (D.withTable table) ht (hnd _ hr) ih hd hb hcs _ hc

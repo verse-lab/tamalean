@@ -2,6 +2,7 @@ import Tamalean.Core.Search.UniversalsHold
 import Tamalean.Core.Search.Invariant.AllConcrete
 import Tamalean.Core.Search.Invariant.GuardSim
 import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Search.Invariant.WellFormed
 
 /-!
 # The saturation reads a match at the values of a universal's guards
@@ -221,12 +222,13 @@ section Bindable
 variable {registry : GRuleRegistry Sig} {own : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **A pattern the matcher may bind at the leaf `own`**, under the realization's valuation `tv`:
-it is within the construction's base and the names used, it applies no destructor, and `tv` gives
-each of its variables the construction's name. -/
+it is within the construction's base and the names used, it applies no destructor, it is well
+formed, and `tv` gives each of its variables the construction's name. -/
 structure Bindable (registry : GRuleRegistry Sig) (own : Ctx Sig) (tv : Sig.TermValuation)
     (r : Sig.GTermPattern) : Prop where
   within : PatWithin (openBase registry own) (usedNames registry own) r
   ctor : r.constructorOnly = true
+  wf : r.wellFormed = true
   named : ∀ m ∈ r.metas, tv m = openNames registry own m
 
 /-- The arguments of an application the matcher may bind are patterns it may bind. -/
@@ -234,7 +236,7 @@ theorem Bindable.args {f : Sig.FunSym} {as : List Sig.GTermPattern}
     (h : Bindable registry own tv (.func f as)) : ∀ a ∈ as, Bindable registry own tv a :=
   fun a ha =>
     ⟨(patWithin_func f as).mp h.within a ha, args_constructorOnly h.ctor a ha,
-      fun m hm => h.named m (by
+      GTermPattern.args_wellFormed h.wf a ha, fun m hm => h.named m (by
         simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)⟩
 
 /-- A pattern the matcher may bind has the value under `tv` that the construction's names give
@@ -243,24 +245,25 @@ theorem Bindable.eval_eq {r : Sig.GTermPattern} (h : Bindable registry own tv r)
     r.eval tv = r.eval (openNames registry own) :=
   GTermPattern.eval_congr r h.named
 
-/-- **A substitution of patterns the matcher may bind for the variables of a pattern without
-destructors, within the base and the names used, gives a pattern it may bind.** -/
+/-- **A substitution of patterns the matcher may bind for the variables of a well-formed pattern
+without destructors, within the base and the names used, gives a pattern it may bind.** -/
 theorem Bindable.subst {θ : TermMetaId → Sig.GTermPattern} :
     ∀ p : Sig.GTermPattern,
       PatWithin (openBase registry own) (usedNames registry own) p → p.constructorOnly = true →
+      p.wellFormed = true →
       (∀ m ∈ p.metas, Bindable registry own tv (θ m)) → Bindable registry own tv (p.subst θ) := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar m => intro _ _ h; exact h m (by simp)
-  | fresh _ | const _ => intro hw hc _; exact ⟨hw, hc, by simp⟩
+  | metaVar m => intro _ _ _ h; exact h m (by simp)
+  | fresh _ | const _ => intro hw hc hf _; exact ⟨hw, hc, hf, by simp⟩
   | func f args ih =>
-      intro hw hc h
+      intro hw hc hf h
       have hargs : ∀ a ∈ args, Bindable registry own tv (a.subst θ) := fun a ha =>
         ih a ha ((patWithin_func f args).mp hw a ha)
-          (args_constructorOnly hc a ha) fun m hm => h m (by
+          (args_constructorOnly hc a ha) (GTermPattern.args_wellFormed hf a ha) fun m hm => h m (by
             simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
       rw [GTermPattern.subst_func]
-      refine ⟨(patWithin_func f _).mpr fun b hb => ?_, ?_, fun m hm => ?_⟩
+      refine ⟨(patWithin_func f _).mpr fun b hb => ?_, ?_, ?_, fun m hm => ?_⟩
       · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
         exact (hargs a ha).within
       · rw [GTermPattern.constructorOnly_func] at hc ⊢
@@ -268,6 +271,11 @@ theorem Bindable.subst {θ : TermMetaId → Sig.GTermPattern} :
         refine ⟨hc.1, ?_⟩
         rintro _ ⟨a, ha, rfl⟩
         exact (hargs a ha).ctor
+      · rw [GTermPattern.wellFormed_func] at hf ⊢
+        simp only [Bool.and_eq_true, List.all_eq_true, List.mem_map, List.length_map] at hf ⊢
+        refine ⟨hf.1, ?_⟩
+        rintro _ ⟨a, ha, rfl⟩
+        exact (hargs a ha).wf
       · simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map] at hm
         obtain ⟨_, ⟨a, ha, rfl⟩, hm⟩ := hm
         exact (hargs a ha).named m hm
@@ -772,7 +780,8 @@ theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = t
     {ρ : List (TimeMetaId × TimeMetaId)}
     {bs : List (Bindings Sig × List (TimeMetaId × TimeMetaId))}
     (hsides : ∀ p ∈ eqSides e,
-      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true)
+      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true ∧
+        p.wellFormed = true)
     (hhold : e.evalT registry.theory dt θ (overT is w iv))
     (hfree : ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true)
     (hσ : BindsAt registry own tv θ σ) (hρ : ∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1)
@@ -783,8 +792,8 @@ theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = t
         (fun i => b.2.any (·.1 == i) = true) e := by
   cases e with
   | mEq s t =>
-      obtain ⟨hsw, hsc⟩ := hsides s (by simp [eqSides])
-      obtain ⟨htw, htc⟩ := hsides t (by simp [eqSides])
+      obtain ⟨hsw, hsc, hsf⟩ := hsides s (by simp [eqSides])
+      obtain ⟨htw, htc, htf⟩ := hsides t (by simp [eqSides])
       -- the guard holds: its sides have one value
       have hst : s.eval θ = t.eval θ := by
         have h := hhold
@@ -806,14 +815,14 @@ theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = t
       have hfixed : ∀ p : Sig.GTermPattern, p = s ∨ p = t →
           (p.metas.any fun y => xs.contains y && (σ.lookup y).isNone) = false →
           PatWithin (openBase registry own) (usedNames registry own) p →
-          p.constructorOnly = true →
+          p.constructorOnly = true → p.wellFormed = true →
           Bindable registry own tv (p.subst σ.toSubst) ∧
             (p.subst σ.toSubst).eval (openNames registry own) = p.eval θ := by
-        intro p hp hu hpw hpc
+        intro p hp hu hpw hpc hpf
         have hlk : ∀ m ∈ p.metas, ∃ r, σ.lookup m = some r ∧ σ.toSubst m = r := fun m hm => by
           obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (hall p hp hu m hm)
           exact ⟨r, hr, by simp [Bindings.toSubst, hr]⟩
-        refine ⟨Bindable.subst p hpw hpc fun m hm => ?_, ?_⟩
+        refine ⟨Bindable.subst p hpw hpc hpf fun m hm => ?_, ?_⟩
         · obtain ⟨r, hr, he⟩ := hlk m hm
           rw [he]
           exact (hσ _ (Bindings.mem_of_lookup hr)).1
@@ -840,7 +849,7 @@ theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = t
       · -- `t` has a binder still unbound: the matcher matches it against the value of `s`
         rw [matchEqGuard_mEq_right hsu htu, Option.some.injEq] at hm
         subst hm
-        obtain ⟨hq, hqv⟩ := hfixed s (.inl rfl) hsu hsw hsc
+        obtain ⟨hq, hqv⟩ := hfixed s (.inl rfl) hsu hsw hsc hsf
         obtain ⟨σ₁, h₁, hσ₁, hs₁, hb₁⟩ := matchTermPat_of_eval hfaith t (s.subst σ.toSubst) σ
           htw hq hσ (by rw [hqv, hst])
         refine ⟨(σ₁, ρ), List.mem_map.mpr ⟨σ₁, by simp [h₁], rfl⟩, hσ₁, hρ, hs₁, fun c hc => hc,
@@ -852,7 +861,7 @@ theorem mem_matchEqGuard_of_eval (hT : registry.theory.constructorStructural = t
       · -- `s` has a binder still unbound: the matcher matches it against the value of `t`
         rw [matchEqGuard_mEq_left hsu htu, Option.some.injEq] at hm
         subst hm
-        obtain ⟨hq, hqv⟩ := hfixed t (.inr rfl) htu htw htc
+        obtain ⟨hq, hqv⟩ := hfixed t (.inr rfl) htu htw htc htf
         obtain ⟨σ₁, h₁, hσ₁, hs₁, hb₁⟩ := matchTermPat_of_eval hfaith s (t.subst σ.toSubst) σ
           hsw hq hσ (by rw [hqv, hst])
         refine ⟨(σ₁, ρ), List.mem_map.mpr ⟨σ₁, by simp [h₁], rfl⟩, hσ₁, hρ, hs₁, fun c hc => hc,
@@ -966,7 +975,7 @@ theorem mem_matchEqGuardsPass_of_eval (hT : registry.theory.constructorStructura
     ∀ (es : List (FormulaAtom Sig)) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)),
       (∀ e ∈ es, ∀ p ∈ eqSides e,
         PatWithin (openBase registry own) (usedNames registry own) p ∧
-          p.constructorOnly = true) →
+          p.constructorOnly = true ∧ p.wellFormed = true) →
       (∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv)) →
       (∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true) →
       BindsAt registry own tv θ σ → (∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1) →
@@ -1069,7 +1078,7 @@ theorem mem_matchEqGuardsFrom_of_bind (hT : registry.theory.constructorStructura
       EqsBind xs is (fun y => (σ.lookup y).isSome = true) (fun i => ρ.any (·.1 == i) = true) es →
       (∀ e ∈ es, ∀ p ∈ eqSides e,
         PatWithin (openBase registry own) (usedNames registry own) p ∧
-          p.constructorOnly = true) →
+          p.constructorOnly = true ∧ p.wellFormed = true) →
       (∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv)) →
       (∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true) →
       BindsAt registry own tv θ σ → (∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1) →
@@ -1141,7 +1150,8 @@ theorem mem_matchEqGuards_of_bind (hT : registry.theory.constructorStructural = 
     (hbind : EqsBind xs is (fun y => (σ.lookup y).isSome = true)
       (fun i => ρ.any (·.1 == i) = true) es)
     (hsides : ∀ e ∈ es, ∀ p ∈ eqSides e,
-      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true)
+      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true ∧
+        p.wellFormed = true)
     (hhold : ∀ e ∈ es, e.evalT registry.theory dt θ (overT is w iv))
     (hfree : ∀ e ∈ es, ∀ y ∈ eqTermMetas e, y ∉ xs → (σ.lookup y).isSome = true)
     (hσ : BindsAt registry own tv θ σ) (hρ : ∀ c ∈ ρ, c.1 ∈ is ∧ iv c.2 = w c.1) :
@@ -1357,7 +1367,8 @@ theorem mem_matchEqGuards_of_guardedOf (hT : registry.theory.constructorStructur
     {g : Guarded Sig} (hg : guardedOf φ = some g) {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     (hsides : ∀ e ∈ g.eqs, ∀ p ∈ eqSides e,
-      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true)
+      PatWithin (openBase registry own) (usedNames registry own) p ∧ p.constructorOnly = true ∧
+        p.wellFormed = true)
     (hhold : ∀ e ∈ g.eqs, e.evalT registry.theory dt θ (overT g.is w iv))
     (hfree : ∀ e ∈ g.eqs, ∀ y ∈ eqTermMetas e, y ∉ g.xs → (σ.lookup y).isSome = true)
     (hbm : ∀ y ∈ g.guards.flatMap (·.1.metas), y ∈ g.xs → (σ.lookup y).isSome = true)
@@ -1465,6 +1476,11 @@ theorem GActionPattern.metas_eq_actionArgs :
 /-- An argument of an action without destructors has none. -/
 theorem actionArgs_constructorOnly {A : GActionPattern Sig} (h : A.constructorOnly = true) :
     ∀ p ∈ actionArgs A, p.constructorOnly = true := by
+  cases A <;> simp_all [actionArgs]
+
+/-- An argument of a well-formed action is well formed. -/
+theorem actionArgs_wellFormed {A : GActionPattern Sig} (h : A.wellFormed = true) :
+    ∀ p ∈ actionArgs A, p.wellFormed = true := by
   cases A <;> simp_all [actionArgs]
 
 /-- An observation of a context is an observed action of it. -/
@@ -1665,8 +1681,8 @@ def GuardsObservedAt (T : GTheory Sig) (own : Ctx Sig) (g : Guarded Sig) (tv : S
 /-- **A match the saturation reads at the values `v`, `w` of the binders of `g`**, in the context
 `own`: a run of the guards' matcher through the context's observations (`RealRun`), from the
 guards' free variables bound to their values (`guardFree`), extended to the equation guards
-(`matchEqGuards`), at bindings that apply no destructor and have the values `v` at the message
-binders and `w` at the time binders.  The part of `MatchRead` that does not read the checker. -/
+(`matchEqGuards`), at bindings that apply no destructor, are well formed and have the values `v`
+at the message binders and `w` at the time binders.  The part of `MatchRead` that does not read the checker. -/
 def MatchAt (registry : GRuleRegistry Sig) (own : Ctx Sig) (g : Guarded Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (v : TermMetaId → Sig.GTerm)
     (w : TimeMetaId → Nat) (σ₁ σ : Bindings Sig) (ρ₁ ρ : List (TimeMetaId × TimeMetaId)) : Prop :=
@@ -1676,7 +1692,8 @@ def MatchAt (registry : GRuleRegistry Sig) (own : Ctx Sig) (g : Guarded Sig)
     (σ, ρ) ∈ matchEqGuards registry.theory (Thunk.mk fun _ => acSymbols registry.theory) false
       (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1) g.xs g.is true
       g.eqs σ₁ ρ₁ ∧
-    (σ.filter fun b => g.xs.contains b.1).all (·.2.constructorOnly) = true ∧
+    (σ.filter fun b => g.xs.contains b.1).all
+      (fun b => b.2.constructorOnly && b.2.wellFormed) = true ∧
     (∀ x ∈ g.xs, registry.theory.normTerm
       ((instSubst g.xs (σ.filter fun b => g.xs.contains b.1) x).eval tv) =
         registry.theory.normTerm (v x)) ∧
@@ -1731,7 +1748,8 @@ def GuardsLeft (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula S
 /-- **The saturation reads a match of a guarded universal of a leaf at the values of its binders at
 which its guards hold** (`MatchRead`), where what is left of it holds (`GuardsLeft`), at a leaf
 that applies no destructor, where the construction's names are faithful, over a structural
-carrier, under a valuation `tv` that gives each variable of the leaf the construction's value.
+carrier, under a valuation `tv` that gives each variable of the leaf the construction's value,
+at a well-formed leaf, so that the bindings are well formed, as the saturation tests them.
 * The guards' free variables are bound to what the leaf's definitions resolve them to
   (`guardFree`), patterns the matcher may bind, with their values.
 * Each action guard has the value of an observation of the leaf, after the definitions, at the
@@ -1744,7 +1762,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     {dt : GDetailedTrace Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {v : TermMetaId → Sig.GTerm} {w : TimeMetaId → Nat}
     (hT : registry.theory.constructorStructural = true)
-    (hnd : NoDestructor X) (hfaith : OpenNamesFaithful registry (readCtx X))
+    (hnd : NoDestructor X) (hwf : WellFormed X) (hfaith : OpenNamesFaithful registry (readCtx X))
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry (readCtx X) m)
     (hφ : Constraint.formula φ ∈ readCtx X) (hg : guardedOf φ = some g)
     (hhold : GuardsHoldAt registry.theory dt g tv iv v w)
@@ -1753,6 +1771,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
   obtain ⟨slot, hobs, hread⟩ := hleft
   -- the leaf as the check reads it
   have hdO : NoDestructor (readCtx X) := hnd.expand
+  have hdW : WellFormed (readCtx X) := hwf.expand
   have hown : readCtx (readCtx X) = readCtx X := readCtx_readCtx X
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p :=
@@ -1776,11 +1795,13 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
   -- what the leaf's definitions resolve a pattern of the leaf to is one the matcher may bind
   have hres : ∀ p : Sig.GTermPattern,
       PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) p →
-      p.constructorOnly = true → (∀ m ∈ p.metas, m ∈ X.flatMap Constraint.termMetas) →
+      p.constructorOnly = true → p.wellFormed = true →
+      (∀ m ∈ p.metas, m ∈ X.flatMap Constraint.termMetas) →
       Bindable registry (readCtx X) tv (resolveN (ctxDefs registry.theory (readCtx X))
         ((ctxDefs registry.theory (readCtx X)).length + 1) p) := by
-    intro p hpw hc hm
-    refine ⟨patWithin_resolveN hdefsW _ p hpw, hdO.resolveN registry.theory _ hc, fun m hm' => ?_⟩
+    intro p hpw hc hf hm
+    refine ⟨patWithin_resolveN hdefsW _ p hpw, hdO.resolveN registry.theory _ hc,
+      hdW.resolveN registry.theory _ hf, fun m hm' => ?_⟩
     have hmX : m ∈ X.flatMap Constraint.termMetas := by
       rcases mem_metas_resolveN _ p hm' with hm' | ⟨d, hd, hm'⟩
       · exact hm m hm'
@@ -1799,11 +1820,13 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
   have hdis : ∀ d ∈ φ.peelAll.2.2.disjuncts, d.constructorOnly = true ∧
       (∀ p ∈ formulaArgs d, PatWithin (openBase registry (readCtx X))
         (usedNames registry (readCtx X)) p) ∧
-      ∀ m ∈ d.termMetas, m ∈ X.flatMap Constraint.termMetas := by
+      (∀ m ∈ d.termMetas, m ∈ X.flatMap Constraint.termMetas) ∧ d.wellFormed = true := by
     intro d hd
     have hφc : φ.constructorOnly = true := hdO _ hφ
+    have hφw : φ.wellFormed = true := hdW _ hφ
     refine ⟨constructorOnly_of_mem_disjuncts _ (constructorOnly_peelAllAux φ [] [] hφc) d hd,
-      fun p hp => hw _ hφ p ?_, fun m hm => meta_mem_of_formula_mem_readCtx hφ ?_⟩
+      fun p hp => hw _ hφ p ?_, fun m hm => meta_mem_of_formula_mem_readCtx hφ ?_,
+      wellFormed_of_mem_disjuncts _ (wellFormed_peelAllAux φ [] [] hφw) d hd⟩
     · have := formulaArgs_of_mem_disjuncts hd p hp
       rwa [NNFFormula.peelAll, formulaArgs_peelAllAux] at this
     · exact termMetas_peelAllAux φ [] [] m (termMetas_of_mem_disjuncts hd m hm)
@@ -1811,25 +1834,28 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
       (∀ q ∈ actionArgs p.1, PatWithin (openBase registry (readCtx X))
         (usedNames registry (readCtx X)) q) ∧ ∀ m ∈ p.1.metas, m ∈ X.flatMap Constraint.termMetas :=
     fun p hp => by
-      obtain ⟨hc, hpw, hm⟩ := hdis _ (hgd p hp)
+      obtain ⟨hc, hpw, hm, -⟩ := hdis _ (hgd p hp)
       exact ⟨hc, fun q hq => hpw q hq, fun m hm' => hm m (by
         simpa [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.termMetas] using hm')⟩
   have heqg : ∀ e ∈ g.eqs, (∀ q ∈ eqSides e,
       PatWithin (openBase registry (readCtx X)) (usedNames registry (readCtx X)) q ∧
-        q.constructorOnly = true) ∧ ∀ m ∈ e.toTrace.termMetas, m ∈ X.flatMap Constraint.termMetas :=
+        q.constructorOnly = true ∧ q.wellFormed = true) ∧
+      ∀ m ∈ e.toTrace.termMetas, m ∈ X.flatMap Constraint.termMetas :=
     fun e he => by
-      obtain ⟨hc, hpw, hm⟩ := hdis _ (hge e he)
+      obtain ⟨hc, hpw, hm, hdw⟩ := hdis _ (hge e he)
       refine ⟨fun q hq => ?_, fun m hm' => hm m (by
         simpa [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas] using hm')⟩
       cases e with
       | mEq s t =>
           simp only [NNFFormula.constructorOnly, FormulaAtom.toTrace,
             TraceFormula.constructorOnly, Bool.and_eq_true] at hc
+          simp only [NNFFormula.wellFormed, FormulaAtom.toTrace,
+            TraceFormula.wellFormed, Bool.and_eq_true] at hdw
           simp only [eqSides, List.mem_cons, List.not_mem_nil, or_false] at hq
           rcases hq with rfl | rfl
-          · exact ⟨hpw _ (by simp [formulaArgs]), hc.1⟩
-          · exact ⟨hpw _ (by simp [formulaArgs]), hc.2⟩
+          · exact ⟨hpw _ (by simp [formulaArgs]), hc.1, hdw.1⟩
+          · exact ⟨hpw _ (by simp [formulaArgs]), hc.2, hdw.2⟩
       | _ => simp [eqSides] at hq
   -- the guards' free variables, bound to what the definitions resolve them to
   have hGF : BindsAt registry (readCtx X) tv (guardVal registry.theory g.xs tv v)
@@ -1845,7 +1871,8 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
         exact (hguard p hp).2.2 y hyp
       · obtain ⟨e, he, hye⟩ := List.mem_flatMap.mp hyin
         exact (heqg e he).2 y hye
-    refine ⟨hres (.metaVar y) ⟨Nat.zero_le _, by simp [patConsts]⟩ rfl (by simpa using hyX), ?_⟩
+    refine ⟨hres (.metaVar y) ⟨Nat.zero_le _, by simp [patConsts]⟩ rfl rfl (by simpa using hyX),
+      ?_⟩
     have hyx' : y ∉ g.xs := by simpa using hyx
     simp only [guardVal, overM, hyx', ↓reduceIte]
     rw [htv y hyX, normTerm_eq_of_constructorOnly hT _ (valuation_constructorOnly hdO y)]
@@ -1862,6 +1889,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
     obtain ⟨-, A, hA, hAv⟩ := hobs p hp
     have hAc := mem_of_observedList hA
     have hAd : A.constructorOnly = true := hdO _ hAc
+    have hAw : A.wellFormed = true := hdW _ hAc
     have hAX : ∀ m ∈ A.metas, m ∈ X.flatMap Constraint.termMetas := fun m hm =>
       meta_mem_of_formula_mem_readCtx hAc (by
         simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
@@ -1871,7 +1899,7 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
       intro a ha
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
       exact hres a₀ (hw _ hAc a₀ (by simpa [constraintArgs, formulaArgs] using ha₀))
-        (actionArgs_constructorOnly hAd a₀ ha₀) fun m hm => hAX m (by
+        (actionArgs_constructorOnly hAd a₀ ha₀) (actionArgs_wellFormed hAw a₀ ha₀) fun m hm => hAX m (by
           rw [GActionPattern.metas_eq_actionArgs]
           exact List.mem_flatMap.mpr ⟨a₀, ha₀, hm⟩)
     · have hvn : ∀ m, registry.theory.normTerm (valuation registry (readCtx X) m) =
@@ -1910,7 +1938,9 @@ theorem matchRead_of_guardsLeft {X : Ctx Sig} {tv : Sig.TermValuation} {iv : Tim
       exact hany₁ p hp) hσ₁ hρ₁'
   have hMA : MatchAt registry (readCtx X) g tv iv v w σ₁ σ ρ₁ ρ := by
     refine ⟨hrun, hmem, ?_, fun x hx => ?_, fun i hi => ?_⟩
-    · exact List.all_eq_true.mpr fun b hb => (hσ b (List.mem_of_mem_filter hb)).1.ctor
+    · refine List.all_eq_true.mpr fun b hb => ?_
+      have hbB := (hσ b (List.mem_of_mem_filter hb)).1
+      simp [hbB.ctor, hbB.wf]
     · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp (hallM x hx)
       have hsub : instSubst g.xs (σ.filter fun b => g.xs.contains b.1) x = r := by
         simp only [instSubst, hx, ↓reduceIte, Bindings.toSubst]

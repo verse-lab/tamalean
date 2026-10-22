@@ -1728,7 +1728,7 @@ theorem Reached.allConcrete {registry : GRuleRegistry Sig} [RegistryEvidence reg
     (h : Reached registry refs D ctx₀ ctx) : AllConcrete test ctx := by
   induction h with
   | seed => exact hseed
-  | step _ _ hu _ hcs hc ih =>
+  | step _ _ hu _ _ hcs hc ih =>
       rw [hD.checkReductionFromG_eq] at hcs
       exact checkReductionFromR_allConcrete registry hreg hv hg refs hsrc
         (D.withTable table) ht ih (hdata _ hu)
