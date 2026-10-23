@@ -36,10 +36,21 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   under the key, the responder takes it, and the attacker has the key revealed and decrypts the
   nonce.  The key is registered for the responder, for the initiator and for the reveal, and the
   search identifies each `registerPsk` step with the first when it appears, and in the same step
-  the `fr` steps that generate the key (steps 11 and 12 of the path, and 17 and 18): the leaf
+  the `fr` steps that generate the key (steps 25 and 26 of the path, and 31 and 32): the leaf
   has one of each.  The report is that of `certify_all_traces`, which builds no
   trace and says so, and whose search runs without redundancy criteria, which the report says
-  too; `certify` builds the attack from its leaf and prints it (`AttackExtraction`);
+  too; `certify` builds the attack from its leaf and prints it (`AttackExtraction`).  The search
+  reads the model's source table over every trace, of the depth-0 unfolding
+  (`tamalean.sourceTableDepth 0`).  Each use of a table case brings its own reception of an
+  output, and over every trace the search identifies no two receptions, so on some leaves the
+  attacker receives the revealed key two or three times, and the trace's construction derives
+  each message once.  In the order of preference of such a leaf's classes, a later reception's
+  class gets no time point, and the solved check searches the other orders of the classes
+  (`SolvedForm.scheduleBack`): on three of the other leaves, between 160 000 and 970 000
+  assemblies before an order places every class.  The report runs the check in the order of
+  preference first, and searches the other orders only up to the first solved leaf
+  (`Search.reportVerdicts`).  The first leaf is solved in the order of preference, so the report
+  names it, and lists the three leaves as undecided;
 * **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
   follows the pair back to an initiator's first message and has no move left.  The leaf is not
   solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
@@ -59,10 +70,6 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   (`Search.chainDepthBound`, which counts no projection), and takes it there: every leaf runs out
   of fuel, the ones past `rawLeafBound` open leaves with none.  The model's rule multiplies outside an exponent, so no criterion that rests on
   Tamarin's multiplication restriction closes such a chain.
-
-The solved leaf comes a second time, with a source table as MinimalPSK's sources over every
-trace: there the report leaves three other leaves undecided, and does not search the orders of
-their classes (`Search.reportVerdicts`).
 
 Each report of `certify` has a line on attack extraction: `certify` builds a trace from every
 open leaf in turn, and the line says why the reported leaf gives none (the first constraint the
@@ -407,176 +414,6 @@ other goals of this leaf that are not solved:
   - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 3` — case-split the sources of Psk(?26, ?27, ?25)
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#47, 0) ~~> (#28, 0) ends there, or takes a deconstruction step
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(?2) logged at #3 and #22: one step, #3 = #22))
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 4` — case-split the sources of Psk(?17, ?18, ?16)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 2` — case-split the sources of Psk(?29, ?30, ?28)
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 5` — the step that emitted KU(~?26)
-  … and 5 more
-(there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
--/
-#guard_msgs in
-open MinimalPSK in
-example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
-  certify_all_traces
-
-/-! ## A solved leaf, and leaves the report leaves undecided
-
-The same lemma, with MinimalPSK's source table over every trace as its graph sources in place of
-the families: the table of the depth-0 unfolding (`tamalean.sourceTableDepth 0`).  Each use of a
-table case brings its own reception of an output, and over every trace the search identifies no
-two receptions.  So on some leaves the attacker receives the revealed key two or three times,
-and the trace's construction derives each message once.  In the order of preference of such a
-leaf's classes, a later reception's class gets no time point, and the solved check searches the
-other orders of the classes (`SolvedForm.scheduleBack`).  On three of the other leaves, that
-search makes between 160 000 and 970 000 assemblies before an order places every class.  The
-report runs the check in the order of preference first, and searches the other orders only up to
-the first solved leaf (`Search.reportVerdicts`).  The first leaf is solved in the order of
-preference, so the report names it, and lists the three leaves as undecided.  When the report
-searched the orders on every leaf, this example took 20 seconds more, and went past Lean's
-default heartbeats. -/
-
-section DepthZeroTable
-
-open Tamalean.Core.Refutation.Checker
-
-set_option tamalean.sourceTableDepth 0 in
-source_table_all_traces minimalPSK_sourceTableAll0 for MinimalPSK.registry
-
-local instance (priority := high) : DefaultGraphSources MinimalPSK.registry :=
-  ⟨SourceEntry.graphSources minimalPSK_sourceTableAll0, []⟩
-
-local instance : CertifiedGraphSources MinimalPSK.registry
-    (SourceEntry.graphSources minimalPSK_sourceTableAll0) :=
-  ⟨SourceEntry.graphSourcesExtendOn_all MinimalPSK.registry [] (by simp) (by simp)
-    minimalPSK_sourceTableAll0.checked⟩
-
-/--
-error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  outside the scope the solved check is designed for: the search runs without redundancy criteria
-note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (34 steps):
-  1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
-  2. `origin K` — the step that emitted K(~?2) → isend at #2
-  3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
-  4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → r1Receive at #4
-  5. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
-  6. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
-  7. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 2 of 4: i1Send at #14
-  8. substitute senc(pair($1, ~?2), ~?6) for ?7, which the context defines so
-  9. substitute ~?6 for ?11, which the context defines so
-  10. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
-  11. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #27
-  12. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
-  13. substitute ~?2 for ?18, which the context defines so
-  14. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
-  15. #14 and #19 are one step: its nodes have one rule, and equal parameters
-  16. substitute ~?6 for ?17, which the context defines so
-  17. substitute $?0 for ?16, which the context defines so
-  18. substitute ~?9 for ?15, which the context defines so
-  19. substitute $?1 for ?14, which the context defines so
-  20. the edges #19.1 → #18.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #18
-  21. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: revealPsk at #29
-  22. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #30
-  23. the chain (#28, 0) ~~> (#26, 0) ends there, or takes a deconstruction step
-  24. substitute ~?6 for ?19, which the context defines so
-  25. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  26. #11 and #30 are one step: its nodes have one rule, and equal parameters
-  27. substitute $?0 for ?21, which the context defines so
-  28. substitute $?1 for ?20, which the context defines so
-  29. `chase Setup_I 1` — case-split the sources of Setup_I($?1, ~?9, $?0, ~?6) → initA at #32
-  30. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #34
-  31. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  32. #30 and #34 are one step: its nodes have one rule, and equal parameters
-  33. substitute $?0 for ?10, which the context defines so
-  34. substitute $?1 for ?8, which the context defines so
-leaf (~?n is fresh, $?n public; definitions substituted):
-── constraint graph (happens-before order) ──
-■ #10  fr
-    actions:  FreshBuiltin(~?4)
-    ⤷ before #9  [Fr(~?4)]
-■ #12 = #31 = #35  fr
-    actions:  FreshBuiltin(~?6)
-    ⤷ before #11  [Fr(~?6)]
-■ #17 = #22  fr
-    actions:  FreshBuiltin(~?2)
-    ⤷ before #14  [Fr(~?2)]
-■ #33  fr
-    actions:  FreshBuiltin(~?9)
-    ⤷ before #32  [Fr(~?9)]
-■ #11 = #30 = #34  registerPsk
-    consumes: Fr(~?6)
-    actions:  Register($?1, $?0, ~?6)
-    ⤷ before #32  [Psk($?1, $?0, ~?6)]
-    ⤷ before #29  [Psk($?1, $?0, ~?6)]
-    ⤷ before #9  [Psk($?1, $?0, ~?6)]
-■ #9  initB
-    consumes: Fr(~?4), Psk($?1, $?0, ~?6)
-    ⤷ before #4  [Setup_R($?0, ~?4, $?1, ~?6)]
-■ #29  revealPsk
-    consumes: Psk($?1, $?0, ~?6)
-    actions:  Reveal($?1), Reveal($?0)
-    ⤷ before #28  [Out(~?6)]
-■ #32  initA
-    consumes: Fr(~?9), Psk($?1, $?0, ~?6)
-    ⤷ before #14  [Setup_I($?1, ~?9, $?0, ~?6)]
-■ #14 = #19  i1Send
-    consumes: Setup_I($?1, ~?9, $?0, ~?6), Fr(~?2)
-    actions:  Running($R, $I, pair(pair($?1, $?0), ~?2)), Fresh(~?2)
-    ⤷ before #13  [Out(senc(pair($1, ~?2), ~?6))]
-■ #28  irecv
-    consumes: Out(~?6)
-    ⤷ before #26  [KD(~?6)]
-■ #13 = #18  irecv
-    consumes: Out(senc(pair($1, ~?2), ~?6))
-    ⤷ before #23  [KD(senc(pair($1, ~?2), ~?6))]
-    ⤷ before #3  [KD(~?2) ?]
-    ⤷ before #8  [KD(senc(pair($1, ~?2), ~?6))]
-■ #26  coerce
-    consumes: KD(~?6)
-    actions:  KU(~?6)
-    ⤷ before #23  [KU(~?6)]
-■ #8  coerce
-    consumes: KD(senc(pair($1, ~?2), ~?6))
-    actions:  KU(senc(pair($1, ~?2), ~?6))
-    ⤷ before #7  [KU(senc(pair($1, ~?2), ~?6))]
-■ #23  kd_sdec
-    consumes: KD(senc(pair($1, ~?2), ~?6)), KU(~?6)
-    ⤷ before #27  [KD(pair($1, ~?2))]
-    ⤷ before #3  [KD(~?2) ?]
-■ #7  isend
-    consumes: KU(senc(pair($1, ~?2), ~?6))
-    actions:  K(senc(pair($1, ~?2), ~?6))
-    ⤷ before #4  [In(senc(pair($1, ~?2), ~?6))]
-■ #27  kd_snd
-    consumes: KD(pair($1, ~?2))
-    ⤷ before #3  [KD(~?2) ?]
-■ #3  coerce
-    consumes: KD(~?2)
-    actions:  KU(~?2)
-    ⤷ before #2  [KU(~?2)]
-■ #4  r1Receive
-    consumes: Setup_R($?0, ~?4, $?1, ~?6), In(senc(pair($1, ~?2), ~?6))
-    ⤷ before #0  [St_R_1($?0, ~?4, $?1, ~?6, ~?2)]
-■ #0  b2Send
-    consumes: St_R_1($?0, ~?4, $?1, ~?6, ~?2)
-    actions:  Secret($?0, $?1, ~?2), Running($I, $R, pair(pair($?1, $?0), ~?2)), Commit($R, $I, pair(pair($?1, $?0), ~?2)), Honest($?0), Honest($?1)
-■ #2  isend
-    consumes: KU(~?2)
-    actions:  K(~?2)
-constraints: (#28, 0) ~~> (#26, 0); (#27, 0) ~~> (#3, 0); (#23, 0) ~~> (#3, 0); (#18, 0) ~~> (#3, 0); (#13, 0) ~~> (#8, 0); (∃#1. K(~?2) @ #1)
-other goals of this leaf that are not solved:
-  KU(~?6) at #23: open
-  KU(senc(pair($1, ~?2), ~?6)) at #7: open
-  KU(~?2) at #2: open
-17 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 3` — case-split the sources of Psk(?26, ?27, ?25)
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#47, 0) ~~> (#28, 0) ends there, or takes a deconstruction step
   - undecided: the leaf passes every condition of the solved check before the assembly, and in the order of preference of its classes the trace's construction is blocked (no step of the trace stands for the class of #43: the trace had what its step concludes from another step, or the criteria put another step in its place or left it out); the report tries the other orders only up to the first solved leaf
   - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(?2) logged at #3 and #22: one step, #3 = #22))
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
@@ -593,8 +430,6 @@ other goals of this leaf that are not solved:
 open MinimalPSK in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify_all_traces
-
-end DepthZeroTable
 
 /-! ## Stuck: a universal guarded by `KU` -/
 
