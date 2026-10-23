@@ -796,6 +796,9 @@ theorem dac_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
     r.dataAllConcrete test = true := by
   unfold rawAttackerMoves at h
+  rcases List.mem_append.mp h with h | h
+  swap
+  · exact AttackerMoves.of_mem_rawLogged (fun _ _ => rfl) (fun _ _ hk => dac_of_kuSplit? hk) h
   refine dac_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry refs D ctx F s = some r →
       r.dataAllConcrete test = true := by
@@ -810,7 +813,10 @@ theorem dac_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       · cases h
       · split at h
         · cases h
-        · cases h; exact dac_premiseMove
+        · cases h
+          split
+          · rfl
+          · exact dac_premiseMove
     · cases h
   have hlog : ∀ t s r, tableKuLog? registry D next ctx t s = some (some r) →
       r.dataAllConcrete test = true := by

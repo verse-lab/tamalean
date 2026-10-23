@@ -3342,12 +3342,33 @@ theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig}
     · cases h
     · exact ia_of_mem_filterMap (fun _ _ h => by ia_cases h) h
 
+/-- The logging of a `KU` for a source table is no instance. -/
+theorem ia_of_tableKuLog? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {next : Supply} {t : Sig.GTermPattern} {s : TimeMetaId} {r : Reduction Sig}
+    (h : tableKuLog? registry D next ctx t s = some (some r)) : InstanceOK ctx r := by
+  unfold tableKuLog? at h
+  ia_cases h
+
+/-- A split on variants is no instance. -/
+theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
+    (h : kuSplit? registry D ctx memo t = some r) : InstanceOK ctx r := by
+  unfold kuSplit? at h
+  dsimp only at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals trivial
+
 theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
     {refs : List (SourceRefinement registry)} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ rawAttackerMoves registry refs D ctx memo next bounded backstops) :
     InstanceOK ctx r := by
   unfold rawAttackerMoves at h
+  rcases List.mem_append.mp h with h | h
+  swap
+  · exact AttackerMoves.of_mem_rawLogged (P := InstanceOK ctx) (fun _ _ => trivial)
+      (fun _ _ h => ia_of_kuSplit? h) h
   refine ia_of_mem_filterMap (fun ⟨F, s⟩ r h => ?_) h
   have hraw : ∀ F s r, rawAttackerMove? registry refs D ctx F s = some r →
       InstanceOK ctx r := by
@@ -3362,20 +3383,15 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig}
       · cases h
       · split at h
         · cases h
-        · cases h; exact ia_premiseMove
+        · cases h
+          split
+          · trivial
+          · exact ia_premiseMove
     · cases h
   have hlog : ∀ t s r, tableKuLog? registry D next ctx t s = some (some r) →
-      InstanceOK ctx r := by
-    intro t s r h
-    unfold tableKuLog? at h
-    ia_cases h
-  have hsplit : ∀ t r, kuSplit? registry D ctx memo t = some r → InstanceOK ctx r := by
-    intro t r h
-    unfold kuSplit? at h
-    dsimp only at h
-    repeat' split at h
-    all_goals (try cases h)
-    all_goals trivial
+      InstanceOK ctx r := fun _ _ _ h => ia_of_tableKuLog? h
+  have hsplit : ∀ t r, kuSplit? registry D ctx memo t = some r → InstanceOK ctx r :=
+    fun _ _ h => ia_of_kuSplit? h
   dsimp only at h
   simp only [Option.ite_none_left_eq_some] at h
   obtain ⟨-, -, h⟩ := h
