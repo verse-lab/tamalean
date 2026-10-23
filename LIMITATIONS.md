@@ -483,25 +483,19 @@ Refinement lists are threaded through `checkReduction`, `checkPlan`, their
 soundness theorems, and the `using refs` clause of every tactic that resolves
 sources (`check plan using refs`, `certify using refs`, …). A `producer F`
 reduction first tries the selected AND--OR refinement and
-otherwise branches over `(registry.resolveSources refs F).rules`. Without
-`using`, a tactic takes the registry's `DefaultSources` instance: a list the
-model registers itself, else the list the `tamarin_theory` frontend derives from
-the registry for a model without an equational builtin whose registry checks
-pass (`RegistrySources.lean`, §3), else `[]` — conservative raw-source behavior
-(`SourceSets.lean`). The refinements are data; a tactic that closes a goal also
-needs their certificate, an instance of `CertifiedSources` for the list (the
-frontend registers one for the sources it derives; a model registers one for
-each list it names).
-
-A model may also register sources that only its criteria make sound, as its
-`DefaultSourcesUnderCriteria`, with an instance of
-`CertifiedSourcesOn criteria.NonRedundant` for the list (§1.3). The tactics over
-non-redundant traces then take both lists without `using`, these first:
-`DefaultSourcesUnderCriteria.sources ++ DefaultSources.sources`; and for a list
-of a `using` clause they accept either instance, also part by part of an
-appended list. `certify_all_traces` takes the `DefaultSources` alone. There is
-no default `DefaultSourcesUnderCriteria` instance, and the frontend registers
-none: for every existing model the tactics run with the list they ran with.
+otherwise branches over `(registry.resolveSources refs F).rules`. Every tactic
+reads the registry's graph sources and source tables (below); a `using` clause
+adds handwritten refinements in front of them, and without one there are none:
+no tactic reads a registry's `DefaultSources` or `DefaultSourcesUnderCriteria`
+any more, and the frontend registers neither. The refinements are data; a
+tactic that closes a goal also needs their certificate, an instance of
+`CertifiedSources` for the list, or, for sources that only the model's criteria
+make sound, of `CertifiedSourcesOn criteria.NonRedundant` (§1.3), also part by
+part of an appended list; `certify_all_traces` refuses the second kind. The
+classes, the families derived from a registry (`RegistrySources.lean`, §3) and
+the producer's refined arm stay until graph PR 5c deletes them; tests that read
+the families register them with `derived_families`
+(`Test/Sources/DerivedFamilies.lean`).
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -581,9 +575,10 @@ would conclude the goal's term, which is off the layer
 both forms. A model over multiset union whose carrier collapses no constructor
 to a name registers one (`emitExposureSources`, `FreshSafeOnConstructors`),
 which both tactics read: it has no construction at a collapsing symbol.
-`certify` and `certify_all_traces` hand the graph sources to the search and to
-the plan checker, in place of the model's default sources
-(`DefaultGraphSources.refs`, none for these models). The search reads them as
+Every tactic hands the graph sources to the search and to the plan checker:
+`certify`, `certify_leaf`, the step tactics, the plans by hand (`check`,
+`check_open`, `refute_enter`), the search for a trace and the panel read those
+for the criteria, `certify_all_traces` those over every trace. The search reads them as
 the plan checker does: its cases are the plan checker's reduction's
 (`Search.prunedCasesR` reads `checkReductionFromG`), it logs a `KU` in a state
 where a graph source applies (`tableKuLog?`, `sourceApplies`) and solves the
@@ -592,9 +587,6 @@ with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
 `certify`'s five plans have 217 nodes, against 250 with the source refinements
 and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
-- the step tactics, `check` and the search for a trace read no graph source:
-  they read the source refinements these restate (`DefaultSources`), which
-  stay until the graph sources replace them;
 - the completeness statements are about data whose graph sources are the
   entries of a table of the scope, with no table on the table path
   (`ModelScope.graphTable`, `GraphTable`), as the frontend registers a model's
@@ -631,8 +623,7 @@ imprecise.
 - removal of impossible sources using sorts, freshness, or side conditions.
 
 The derived refinements of §3 do part of this; they are supplied as refinement
-lists (`using`, or a registry's `DefaultSources`). Any narrower result must carry
-a coverage proof.
+lists (`using`). Any narrower result must carry a coverage proof.
 
 **Source tables.** Tamarin precomputes its sources by solving a goal once on an
 empty constraint system. The counterpart here is a table of checked plans
@@ -649,22 +640,20 @@ there yet:
 
 - the frontend registers every structural model's table with its criteria as
   its graph sources (`emitSourceTables`: `DefaultGraphSourcesUnderCriteria`,
-  with its certificate, `SourceEntry.graphSources`), with or without derived
-  source families, and its table over every trace (`DefaultGraphSources`) only
-  where it derives no families: over every trace, where no criterion closes a
-  case, the table's cases by sending rule multiply the branches of a search that
-  fails (`MinimalPSK`'s nonce secrecy over every trace, in
-  `Test/Search/DeadEnds.lean`: under a minute with the families, over twenty
-  minutes with the table), so `certify_all_traces` keeps the families where the
-  model has them. The frontend keeps an entry only where the
+  with its certificate, `SourceEntry.graphSources`), and its table over every
+  trace (`DefaultGraphSources`) computed with the depth-0 unfolding
+  (`tamalean.sourceTableDepth 0`: the sending step solved, no premise of a
+  single producer): over every trace, where no criterion closes a case, the
+  deeper table's cases multiply the branches of a search that fails
+  (`MinimalPSK`'s nonce secrecy over every trace, in `Test/Search/DeadEnds.lean`:
+  over twenty minutes with the deep table, about a minute with this one, 1.4 s
+  with the derived families it replaces). `certify_all_traces` runs its search
+  with no heartbeat limit, on a thread of its own (its fuel bounds it); the
+  kernel's checks keep their limits. The frontend keeps an entry only where the
   kernel decides it is in the completeness statements' scope
   (`SourceEntry.scopeB`, `TableScope.of_scopeB`); the search solves a goal an
-  entry left out by the rules. `certify` reads the table in place of the derived
-  families, and the search solves a `KU` goal an
-  entry applies to by `solveAction` (`originMove?`), logging a `KU` in a state
-  first (`tableKuLog?`). `check`, `rclose`, the step tactics and the search for
-  a trace read no table: they read the derived families, which stay until they
-  go;
+  entry left out by the rules. Every tactic reads the tables, and the search
+  solves a `KU` goal an entry applies to by `solveAction` (`originMove?`);
 - the unfolding solves a premise with one producer through at most 4 edges
   (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
   the path from the sending step (a loop breaker, as in Tamarin); the bounded
@@ -1094,14 +1083,13 @@ registry too (`RegistrySources.lean`): which terms to anchor, from the rules'
 `Out` conclusions whose head passes the anchoring walk, and which rule variables
 hold names, from the largest set of fact positions that always hold a fresh name
 (`FreshPositions.lean`, whose invariant is proved once for every registry). The
-`tamarin_theory` frontend registers the resulting list
+`tamarin_theory` frontend registered the resulting list
 (`derivedDefaultSources`) as the `DefaultSources` of every model without an
-equational builtin whose registry checks pass. Otherwise it records why as the
-registry's `SourcesDiagnostic`, which `certify` adds to a report that stops for
-want of a source, and logs it under `set_option tamalean.sourcesInfo true`; MinimalPSK (`MinimalPSK.lean`)
-and the model read from `minimal.spthy` (`Tamalean/Test/Spthy/MinimalSpthy.lean`)
-use it, and neither has a hand-written refinement
-(`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down). Models over an equational builtin get no derived sources (the
+equational builtin whose registry checks pass until graph PR 5a, which moved
+every tactic to the model's source tables; the tests of the derivations register
+it themselves (`derived_families`;
+`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down), and
+graph PR 5c deletes it. Models over an equational builtin get no derived sources (the
 theory-deconstruction rules of Diffie-Hellman and xor build `KD` facts the
 derivation reads as extracted from outputs, and a union deconstruction is no
 destructor equation's rule); they get their sources from analyses checked over every rule
@@ -1109,12 +1097,14 @@ destructor equation's rule); they get their sources from analyses checked over e
 or xor registers them in its own file; a model over multiset union gets the
 exposure analysis's from the frontend.
 
-**The sources of a model over multiset union.** The frontend registers the
-sources of the exposure analysis as the `DefaultSources` of every model under
-`builtins: multiset`, with their covering certificate (`emitExposureSources`;
-for a model with ground equations, of `baseRegistry`, the model without them,
-since the carrier's laws are stated for the builtin with destructor equations;
-`registry` then records why it has none). They answer one query: the `KU` of a
+**The sources of a model over multiset union.** The frontend states the
+sources of the exposure analysis for every model under `builtins: multiset`,
+with their covering certificate (`emitExposureSources`; for a model with ground
+equations, of `baseRegistry`, the model without them, since the carrier's laws
+are stated for the builtin with destructor equations), and registers them as
+the model's graph source where its carrier collapses no constructor to a name
+(`FreshSafeOnConstructors`); elsewhere the model has no source, and a `using`
+clause can name the refinement (`<registry>_exposureSource`). They answer one query: the `KU` of a
 fresh name that a protocol rule drew has one case per output through which
 the name can reach the attacker, and none when there is no such output.
 
