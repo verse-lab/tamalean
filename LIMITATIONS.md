@@ -491,11 +491,10 @@ any more, and the frontend registers neither. The refinements are data; a
 tactic that closes a goal also needs their certificate, an instance of
 `CertifiedSources` for the list, or, for sources that only the model's criteria
 make sound, of `CertifiedSourcesOn criteria.NonRedundant` (§1.3), also part by
-part of an appended list; `certify_all_traces` refuses the second kind. The
-classes, the families derived from a registry (`RegistrySources.lean`, §3) and
-the producer's refined arm stay until graph PR 5c deletes them; tests that read
-the families register them with `derived_families`
-(`Test/Sources/DerivedFamilies.lean`).
+part of an appended list; `certify_all_traces` refuses the second kind. The two
+classes and the families derived from a registry (`RegistrySources.lean`, §3)
+remain, but only tests read the families, and they register them with
+`derived_families` (`Test/Sources/DerivedFamilies.lean`).
 
 Refinements do not currently affect action-origin enumeration or other
 reductions, and the selected rules still require the producer reduction to scan
@@ -1083,13 +1082,11 @@ registry too (`RegistrySources.lean`): which terms to anchor, from the rules'
 `Out` conclusions whose head passes the anchoring walk, and which rule variables
 hold names, from the largest set of fact positions that always hold a fresh name
 (`FreshPositions.lean`, whose invariant is proved once for every registry). The
-`tamarin_theory` frontend registered the resulting list
-(`derivedDefaultSources`) as the `DefaultSources` of every model without an
-equational builtin whose registry checks pass until graph PR 5a, which moved
-every tactic to the model's source tables; the tests of the derivations register
-it themselves (`derived_families`;
-`Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the derived list down), and
-graph PR 5c deletes it. Models over an equational builtin get no derived sources (the
+`tamarin_theory` frontend does not register the resulting list
+(`derivedDefaultSources`) for a model: every tactic reads the model's source
+tables instead. The tests of the derivations register it themselves
+(`derived_families`; `Tamalean/Test/Sources/MinimalPSKDerived.lean` pins the
+derived list down). Models over an equational builtin get no derived sources (the
 theory-deconstruction rules of Diffie-Hellman and xor build `KD` facts the
 derivation reads as extracted from outputs, and a union deconstruction is no
 destructor equation's rule); they get their sources from analyses checked over every rule

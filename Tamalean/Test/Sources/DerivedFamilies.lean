@@ -4,13 +4,12 @@ import Tamalean.Examples.Minimal.MinimalPSK
 /-!
 # The derived families of a model, registered for the tests that read them
 
-Until graph PR 5a the `tamarin_theory` frontend derived the fact-form sources of every model without
-an equational builtin whose registry checks pass (`RegistrySources.derivedDefaultSourcesStructural`)
-and registered them as the model's `DefaultSources`.  Since then no tactic reads `DefaultSources`:
-every tactic reads the model's graph sources and source tables, and a `using` clause adds sources
-in front of them.  The tests of the derivations, and those that compare a search with the families
-against one without them, register the families themselves, with this command.  MinimalPSK's
-are registered here, for the tests that import this module.
+The `tamarin_theory` frontend does not register the fact-form sources derived from a registry
+(`RegistrySources.derivedDefaultSourcesStructural`) as a model's `DefaultSources`, and no tactic
+reads `DefaultSources`: every tactic reads the model's graph sources and source tables, and a
+`using` clause adds sources in front of them.  The tests of the derivations, and those that
+compare a search with the families against one without them, register the families themselves,
+with this command.  MinimalPSK's are registered here, for the tests that import this module.
 -/
 
 namespace Tamalean.Test.Sources.DerivedFamilies
