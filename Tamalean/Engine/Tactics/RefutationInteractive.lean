@@ -1799,6 +1799,11 @@ def probePhases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement re
               | .ok _ => "the order of preference places every class"
               | .error why => s!"the order of preference fails: {why}"
             out.modify (·.push s!"  leaf {i} layout: {lay}; {pref}")
+            -- the leaf drawn, where the order of preference fails
+            if (SolvedForm.constructPlaced registry D l.ctx c (backtrack := false)).toOption.isNone then
+              let (pr, _) := Search.leafPrinters registry l.ctx
+              out.modify (·.push (Graph.renderText
+                (Graph.buildGraphWith pr (Search.displayCtx registry l.ctx))))
         out.modify (·.push s!"  leaf {i}: path {l.path.length}, ctx {l.ctx.length} constraints, \
           {probeNodes l.ctx} nodes, fuelOut {l.fuelOut}, unexplored {l.unexplored}; \
           certificate {ms a0 a1} ms, ready {ready} {ms a1 a2} ms, solved check ({kind}) \
