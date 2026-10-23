@@ -827,14 +827,6 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_ope
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_openChainAt
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unsupplied' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsupplied
-
-/--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -843,22 +835,10 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_uns
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt
 
 /--
-info: 'Tamalean.Core.FactSourceCase.checked_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.AttackerMoves.not_unsupplied_none' depends on axioms: [propext, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.FactSourceCase.checked_holds
-
-/--
-info: 'Tamalean.Core.FactSourceCase.mem_checked' depends on axioms: [propext]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.FactSourceCase.mem_checked
-
-/--
-info: 'Tamalean.Core.Refutation.Search.checked_placed' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms checked_placed
+#print axioms AttackerMoves.not_unsupplied_none
 
 /--
 info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_supplyMoves' depends on axioms: [propext,
@@ -913,18 +893,6 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.certificate_eq' depends o
 -/
 #guard_msgs in
 #print axioms SearchReachable.certificate_eq
-
-/--
-info: 'Tamalean.Core.Refutation.Search.sourcesAddSlots_of_scope' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms sourcesAddSlots_of_scope
-
-/--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.chasedLast_of_stepConcluded' depends on axioms: [propext, Quot.sound]
--/
-#guard_msgs in
-#print axioms AttackerMoves.chasedLast_of_stepConcluded
 
 /--
 info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
@@ -1167,8 +1135,7 @@ groups, argument-wise at every constructor, rules without destructors whose side
 variables, the attacker's rules and the construction rule of every constructor, exact sources that
 record the attacker steps of their derivations, keep a context without destructors, its names
 without a prime and its applications at their arities (none: `certify` reads the model's tables in
-their place), whose last-resort
-schemas are of `KU`, its table as its graph sources, every entry of it in the scope, which the
+their place), its table as its graph sources, every entry of it in the scope, which the
 kernel decides (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no
 public name with a prime. -/
 theorem modelScope : ModelScope registry refs D where
@@ -1176,13 +1143,11 @@ theorem modelScope : ModelScope registry refs D where
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
-  kuConcluded := by decide +kernel
   frFromFresh := by decide +kernel
   sources := ⟨ExactSources.nil, StepRecordingSources.nil, DestructorFreeSources.nil,
     PrimeFreeSources.nil, WellFormedSources.nil⟩
   sides := by decide +kernel
   argwise := fun f => by cases f <;> decide +kernel
-  lastResort := by decide +kernel
   graphTable := ⟨registry_sourceTable,
     TableScope.of_scopeB rfl rfl (fun e he => (registry_sourceTable.checked e he).checks)
       (by decide +kernel),
