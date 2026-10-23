@@ -166,6 +166,13 @@ register_option tamalean.criteriaInfo : Bool := {
     multiplication restriction"
 }
 
+/-- PROBE (every-trace-speed, not for a PR): the frontend also emits the capped every-trace
+table of `probe.patch`'s option (c).  Off: no measurement here needs it. -/
+register_option tamalean.probe.emitCap : Bool := {
+  defValue := false
+  descr := "PROBE: the frontend emits the capped every-trace table too"
+}
+
 namespace Tamalean.Core.Frontend
 
 open Lean Lean.Parser Lean.Elab Lean.Elab.Command
@@ -1459,6 +1466,26 @@ def emitSourceTables (registry : String) (allTraces : Bool := true) : CommandEla
     s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} [] {R} (by simp) (by simp) " ++
     s!"{T}.checked⟩")
+  -- PROBE (pr5-prep, not for a PR): the every-trace tables of options (b) and (c), for every
+  -- structural model, which `certify_all_traces` reads under `tamalean.probe.allTraces`
+  -- (every-trace-speed: the capped table only under `tamalean.probe.emitCap`, which no
+  -- measurement here needs; it costs 5–6 s per model)
+  let cap := if tamalean.probe.emitCap.get (← getOptions) then
+      [("ProbeGraphSourcesCap", s!"{registry}_sourceTableAllCap",
+        "tamalean.probe.sourceTableMaxCases 2")]
+    else []
+  for (cls, T', opt) in [("ProbeGraphSourcesDepth0", s!"{registry}_sourceTableAll0",
+        "tamalean.sourceTableDepth 0"),
+      -- every-trace-speed: the shallow unfolding (graph PR 3's first branch), option "shallow"
+      ("ProbeGraphSourcesShallow", s!"{registry}_sourceTableAllShallow",
+        "tamalean.sourceTableShallow true")] ++ cap do
+    emitCmd s!"set_option {opt} in\nsource_table_all_traces {T'} for {registry}"
+    emitCmd (s!"instance : {ns}.{cls} {registry} :=\n" ++
+      s!"  ⟨{ns}.SourceEntry.graphSources {T'}⟩")
+    emitCmd (s!"instance : {ns}.CertifiedGraphSources {registry}\n" ++
+      s!"    ({ns}.SourceEntry.graphSources {T'}) :=\n" ++
+      s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn_all {registry} [] (by simp) (by simp) " ++
+      s!"{T'}.checked⟩")
   unless allTraces do return
   emitCmd s!"source_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++

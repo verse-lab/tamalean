@@ -117,6 +117,44 @@ register_option tamalean.certifyStats : Bool := {
     length and the kernel's time (measurements only)"
 }
 
+/-- PROBE (pr5-prep, not for a PR): the sources `certify_all_traces` reads.  `families`: as
+today; `depth0`: a structural frontend model's every-trace table of the depth-0 unfolding;
+`cap`: its deep every-trace table without the entries of more than two cases; `none`: no source,
+no table, no graph source (unless a `using` clause names some). -/
+register_option tamalean.probe.timing : Bool := {
+  defValue := false
+  descr := "PROBE: log the search's and the closing's time of certify and certify_all_traces"
+}
+
+register_option tamalean.probe.allTraces : String := {
+  defValue := "families"
+  descr := "PROBE: the sources certify_all_traces reads (families, depth0, cap, none)"
+}
+
+namespace Tamalean.Core.Refutation.Checker
+
+variable {Sig : Tamalean.Core.GProtocolSignature}
+
+/-- PROBE (pr5-prep, not for a PR): the every-trace table of the depth-0 unfolding, which
+`certify_all_traces` reads under `tamalean.probe.allTraces "depth0"`.  (Here, not in
+`GraphSources.lean`, so that the probe does not rebuild the checker.) -/
+class ProbeGraphSourcesDepth0 (registry : Tamalean.Core.GRuleRegistry Sig) where
+  sources : List (GraphSource Sig)
+
+/-- PROBE (pr5-prep, not for a PR): the every-trace table without the entries of more cases
+than `tamalean.probe.sourceTableMaxCases`, which `certify_all_traces` reads under
+`tamalean.probe.allTraces "cap"`. -/
+class ProbeGraphSourcesCap (registry : Tamalean.Core.GRuleRegistry Sig) where
+  sources : List (GraphSource Sig)
+
+/-- PROBE (every-trace-speed, not for a PR): the every-trace table of the shallow unfolding (the
+goal, its `KD` premise and the chain; no premise of the sending step), which `certify_all_traces`
+reads under `tamalean.probe.allTraces "shallow"`. -/
+class ProbeGraphSourcesShallow (registry : Tamalean.Core.GRuleRegistry Sig) where
+  sources : List (GraphSource Sig)
+
+end Tamalean.Core.Refutation.Checker
+
 namespace Tamalean.Core.Refutation.Interactive
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -748,6 +786,7 @@ or, under the criteria, of `CertifiedSourceTableOn R.NonRedundant`; a table with
 error.  `none` where the registry has no table: the plan is checked as before tables. -/
 def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     MetaM (Option (Expr × Expr)) := do
+  if criteria?.isNone && tamalean.probe.allTraces.get (← getOptions) == "none" then return none
   let under? ← if criteria?.isSome then
       synthInstance? (← mkAppM ``DefaultSourceTableUnderCriteria #[registry])
     else pure none
@@ -821,6 +860,22 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) 
         return some { sources := S, NR := NR, cert := h
                       refs := ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.refs
                         #[none, some registry, some inst] }
+  -- PROBE (pr5-prep): the every-trace sources of the option `tamalean.probe.allTraces`
+  if criteria?.isNone then
+    let mode := tamalean.probe.allTraces.get (← getOptions)
+    if mode == "none" then return none
+    let cls? : Option (Name × Name) := match mode with
+      | "depth0" => some (``ProbeGraphSourcesDepth0, ``ProbeGraphSourcesDepth0.sources)
+      | "cap" => some (``ProbeGraphSourcesCap, ``ProbeGraphSourcesCap.sources)
+      | "shallow" => some (``ProbeGraphSourcesShallow, ``ProbeGraphSourcesShallow.sources)
+      | _ => none
+    if let some (cls, proj) := cls? then
+      if let some inst ← synthInstance? (← mkAppM cls #[registry]) then
+        let S ← mkAppOptM proj #[none, some registry, some inst]
+        let some h ← certified S
+          | throwError "{tactic}: PROBE: no certificate for the probe's graph sources"
+        let refs := mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[registry])
+        return some { sources := S, refs := refs, NR := NR, cert := h }
   let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry]) | return none
   let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst]
   let refs ← mkAppOptM ``DefaultGraphSources.refs #[none, some registry, some inst]
@@ -841,6 +896,11 @@ registers: a model file that registers them asks for them. -/
 def graphRefs (registry : Expr) (refsStx? : Option Syntax) (overEveryTrace : Bool)
     (graph? : Option GraphData) : TacticM Expr :=
   match refsStx?, graph? with
+  | none, none => do
+      -- PROBE (pr5-prep): no source refinement over every trace under `none`
+      if overEveryTrace && tamalean.probe.allTraces.get (← getOptions) == "none" then
+        return mkApp (mkConst ``List.nil [0]) (← mkAppM ``SourceRefinement #[registry])
+      elabRefs registry none overEveryTrace
   | none, some G => do
       if overEveryTrace then return G.refs
       let some inst ← synthInstance? (← mkAppM ``DefaultSourcesUnderCriteria #[registry])
@@ -1616,6 +1676,436 @@ kernel checks the plan with the verified `checkLeafPlan`.  Fast search, kernel-c
 the axioms of an ordinary proof.  `certify_all_traces` does the same over every trace
 (`checkLeafPlan_sound_all`). -/
 
+/-! ### PROBE (every-trace-speed, not for a PR): the phases of `certifyData`, timed -/
+
+register_option tamalean.probe.phases : Bool := {
+  defValue := false
+  descr := "PROBE: time the phases of certifyData (the search, each open leaf's dead end, the \
+    report) before running it"
+}
+
+section ProbePhases
+variable {Sig : GProtocolSignature}
+
+/-- The number of nodes of a context. -/
+def probeNodes (ctx : Ctx Sig) : Nat :=
+  ctx.foldl (fun n c => if c.isNode then n + 1 else n) 0
+
+/-- PROBE: `SolvedForm.scheduleBack`, mirrored with a counter of the classes it assembles and of
+the runs it abandons. -/
+partial def probeBack (env : SolvedForm.Env Sig) (edges : List (Nat × Nat)) (required : List Nat)
+    (cnt : IO.Ref (Nat × Nat)) :
+    Nat → List (SolvedForm.Group Sig) → SolvedForm.BuildState env →
+      IO (Option (SolvedForm.BuildState env))
+  | _, [], st => return if st.1.placesAll required then some st else none
+  | 0, _ :: _, _ => return none
+  | fuel + 1, left, st => do
+      for g in SolvedForm.nextClasses env edges st.1 left do
+        cnt.modify fun (a, f) => (a + 1, f)
+        match (SolvedForm.assemble env edges g).run st with
+        | .ok ((), st') =>
+            if st'.1.keeps required g then
+              match ← probeBack env edges required cnt fuel (left.filter (·.rep != g.rep)) st' with
+              | some r => return some r
+              | none => cnt.modify fun (a, f) => (a, f + 1)
+            else cnt.modify fun (a, f) => (a, f + 1)
+        | .error _ => cnt.modify fun (a, f) => (a, f + 1)
+      return none
+
+/-- PROBE: the layout of the solved check's last condition (`constructPlaced`) on a leaf, with
+the number of classes, of classes it must place, of assemblies, and of abandoned runs. -/
+def probeLayout (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (cert : SolvedForm.Certificate Sig) : IO String := do
+  let read := Search.readCtx ctx
+  let cert := cert.withNodes ctx
+  let required := SolvedForm.requiredReps ctx
+  let ctx' := SolvedForm.instanceEquations registry read cert ++ read
+  let tv := SolvedForm.valuation registry ctx'
+  match SolvedForm.groups registry ctx' cert tv with
+  | .error e => return s!"groups: {e}"
+  | .ok gs =>
+      let edges := SolvedForm.classEdges ctx'
+      let sorted := SolvedForm.preferred gs (SolvedForm.defaultPrefer ctx' cert)
+      let env := SolvedForm.Env.of registry D cert tv gs
+      let start : SolvedForm.BuildState env := ⟨{}, SolvedForm.Built.Sound.empty⟩
+      let cnt ← IO.mkRef (0, 0)
+      let t0 ← IO.monoNanosNow
+      let r ← probeBack env edges required cnt (sorted.length + 1) sorted start
+      let t1 ← IO.monoNanosNow
+      let (a, f) ← cnt.get
+      return s!"{gs.length} classes, {required.eraseDups.length} to place; {a} assemblies, \
+        {f} runs abandoned, {if r.isSome then "placed" else "not placed"}, {(t1 - t0) / 1000000} ms"
+
+/-- PROBE: the phases of `Search.certifyData`, each timed with its result forced: the search
+(`synthPlanE`), and, where it fails, for each open leaf the parts of its dead end
+(`leafDeadEnd`): the certificate from its path, the solved check's conditions before the
+assembly, the assembly with backtracking (`constructPlaced`), the goal table; then the report
+(`pickFailure` and its rendering).  One line per measurement. -/
+def probePhases (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig) :
+    IO String := do
+  let sink ← IO.mkRef (0 : Nat)
+  let out ← IO.mkRef (#[] : Array String)
+  let t0 ← IO.monoNanosNow
+  -- the result depends on the clock, so it is computed after it
+  let res := Search.synthPlanE registry refs D (if t0 == 0 then fuel + 1 else fuel) ctx
+  let n := match res with
+    | .ok p => Search.planSize p
+    | .error ls => ls.length
+  sink.set n
+  let t1 ← IO.monoNanosNow
+  let ms := fun (a b : Nat) => (b - a) / 1000000
+  match res with
+  | .ok p =>
+      out.modify (·.push s!"search: {ms t0 t1} ms, plan of {Search.planSize p} nodes")
+  | .error leaves =>
+      out.modify (·.push s!"search: {ms t0 t1} ms, {leaves.length} open leaves")
+      let seeded := ReusableLemma.seededFormulas lemmas ctx
+      let mut tot := (0, 0, 0, 0)
+      for (l, i) in leaves.zipIdx do
+        let a0 ← IO.monoNanosNow
+        let cert := SolvedForm.certificate registry refs (if a0 == 0 then { l with fuelOut := !l.fuelOut } else l)
+        let ok := match cert with | .ok _ => 1 | .error _ => 0
+        sink.set ok
+        let a1 ← IO.monoNanosNow
+        let ready := match cert with
+          | .ok c => SolvedForm.readyForAssembly registry D (if a1 == 0 then [] else l.ctx) c
+          | .error _ => false
+        sink.set (if ready then 1 else 0)
+        let a2 ← IO.monoNanosNow
+        let full := SolvedForm.leafFailure registry refs D seeded (if a2 == 0 then { l with fuelOut := !l.fuelOut } else l)
+        let kind := match full with
+          | .ok none => "solved"
+          | .ok (some _) => "fails"
+          | .error _ => "unreplayed"
+        sink.set kind.length
+        let a3 ← IO.monoNanosNow
+        let v := Search.leafDeadEnd registry refs D seeded true (if a3 == 0 then { l with fuelOut := !l.fuelOut } else l)
+        sink.set v.deadEnd.priority
+        let a4 ← IO.monoNanosNow
+        tot := (tot.1 + (a1 - a0), tot.2.1 + (a2 - a1), tot.2.2.1 + (a3 - a2), tot.2.2.2 + (a4 - a3))
+        if ready then
+          if let .ok c := cert then
+            let lay ← probeLayout registry D l.ctx c
+            out.modify (·.push s!"  leaf {i} layout: {lay}")
+        out.modify (·.push s!"  leaf {i}: path {l.path.length}, ctx {l.ctx.length} constraints, \
+          {probeNodes l.ctx} nodes, fuelOut {l.fuelOut}, unexplored {l.unexplored}; \
+          certificate {ms a0 a1} ms, ready {ready} {ms a1 a2} ms, solved check ({kind}) \
+          {ms a2 a3} ms, dead end (priority {v.deadEnd.priority}) {ms a3 a4} ms")
+      out.modify (·.push s!"leaves total: certificate {tot.1 / 1000000} ms, conditions before \
+        the assembly {tot.2.1 / 1000000} ms, solved check {tot.2.2.1 / 1000000} ms, dead end \
+        {tot.2.2.2 / 1000000} ms")
+      let b0 ← IO.monoNanosNow
+      let f := Search.pickFailure registry refs D seeded (if b0 == 0 then [] else leaves)
+      let txt := match f with
+        | some f => f.render registry D (some (fuel, "")) []
+        | none => ""
+      sink.set txt.length
+      let b1 ← IO.monoNanosNow
+      out.modify (·.push s!"report (pickFailure and render): {ms b0 b1} ms")
+      -- the context sizes along the reported leaf's path
+      if let some f := f then
+        let sizes := f.path.map fun st => s!"{st.ctx.length}/{probeNodes st.ctx}"
+        out.modify (·.push s!"reported leaf: path {f.path.length}; ctx size/nodes along it: \
+          {String.intercalate " " sizes} → {f.leaf.length}/{probeNodes f.leaf}")
+  return String.intercalate "\n" (← out.get).toList
+
+/-- PROBE: counters of the search mirror (`probeGo`). -/
+structure ProbeStats where
+  steps : Nat := 0
+  ctxSum : Nat := 0
+  ctxMax : Nat := 0
+  nodeSum : Nat := 0
+  movesSum : Nat := 0
+  closed : Nat := 0
+  suffixClosed : Nat := 0
+  stuck : Nat := 0
+  fuelOut : Nat := 0
+  tCloser : Nat := 0
+  tSuffix : Nat := 0
+  tMoves : Nat := 0
+  tMemo : Nat := 0
+  tDrop : Nat := 0
+  /-- the moves taken, by reduction kind, with the cases they had -/
+  kinds : List (String × Nat × Nat) := []
+
+def ProbeStats.addKind (s : ProbeStats) (k : String) (n : Nat) : ProbeStats :=
+  match s.kinds.find? (·.1 == k) with
+  | some _ =>
+      { s with kinds := s.kinds.map fun (k', c, m) =>
+                 if k' == k then (k', c + 1, m + n) else (k', c, m) }
+  | none => { s with kinds := (k, 1, n) :: s.kinds }
+
+/-- PROBE: `Search.goGreedyBudget`, mirrored step for step in `IO`, with counters and the time of
+each part of a step: the leaf closers, the closing suffix, the ranked moves, the bookkeeping, the
+minimisation.  It takes the same moves (`searchStep`'s order), with the same fuel and budget. -/
+partial def probeGo (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (st : IO.Ref ProbeStats) (budget : Option Nat) (fuel : Nat)
+    (next : Supply) (ctx : Ctx Sig) (memo : Search.Memo Sig) :
+    IO (Option (Plan Sig) × Option Nat) := do
+  let sink ← IO.mkRef (0 : Nat)
+  st.modify fun s =>
+    { s with steps := s.steps + 1, ctxSum := s.ctxSum + ctx.length,
+             ctxMax := max s.ctxMax ctx.length, nodeSum := s.nodeSum + probeNodes ctx }
+  let a0 ← IO.monoNanosNow
+  let closes := Search.leafCloses registry (if a0 == 0 then [] else ctx) || Search.patternCloses D ctx
+  sink.set (if closes then 1 else 0)
+  let a1 ← IO.monoNanosNow
+  st.modify fun s => { s with tCloser := s.tCloser + (a1 - a0) }
+  if closes then
+    st.modify fun s => { s with closed := s.closed + 1 }
+    return (some (.close .contra), budget)
+  let suffix := Search.tryCloseSuffixMin registry refs D next (if a1 == 0 then [] else ctx)
+  sink.set (if suffix.isSome then 1 else 0)
+  let a2 ← IO.monoNanosNow
+  st.modify fun s => { s with tSuffix := s.tSuffix + (a2 - a1) }
+  if let some p := suffix then
+    st.modify fun s => { s with suffixClosed := s.suffixClosed + 1 }
+    return (some p, budget)
+  let moves := Search.acceptedMoves registry refs D (if a2 == 0 then [] else ctx) memo next
+  sink.set moves.length
+  let a3 ← IO.monoNanosNow
+  st.modify fun s =>
+    { s with tMoves := s.tMoves + (a3 - a2), movesSum := s.movesSum + moves.length }
+  match moves with
+  | [] =>
+      st.modify fun s => { s with stuck := s.stuck + 1 }
+      return (none, budget.map (· - 1))
+  | (r, cases) :: _ =>
+      match Search.fuelAfter (memo.freeStep registry ctx r) fuel with
+      | none =>
+          st.modify fun s => { s with fuelOut := s.fuelOut + 1 }
+          return (none, budget.map (· - 1))
+      | some fuel' =>
+          st.modify fun s => s.addKind (Search.reductionTag r) cases.length
+          let inner := if budget.isNone && Search.rawMove registry refs ctx next r then
+              some Search.rawLeafBound else budget
+          let b0 ← IO.monoNanosNow
+          let memo' := Search.Memo.step registry refs (if b0 == 0 then [] else ctx) memo r next
+          let anns := SolvedForm.caseExplanations registry refs next ctx r
+          sink.set (memo'.freeRun + anns.length)
+          let b1 ← IO.monoNanosNow
+          st.modify fun s => { s with tMemo := s.tMemo + (b1 - b0) }
+          let mut b := inner
+          let mut subs : Array (Option (Plan Sig)) := #[]
+          let mut anns := anns
+          for c in cases do
+            let (p, b') ← probeGo registry refs D st b (Search.caseFuel b fuel') c.1 c.2
+              (memo'.withCase anns.head?.join)
+            anns := anns.tail
+            b := b'
+            subs := subs.push p
+          let ok := subs.all (·.isSome)
+          let res ← if ok then do
+              let c0 ← IO.monoNanosNow
+              let plan := Search.dropStep registry refs D next (if c0 == 0 then [] else ctx)
+                (.reduce r (subs.toList.filterMap id))
+              sink.set (Search.planSize plan)
+              let c1 ← IO.monoNanosNow
+              st.modify fun s => { s with tDrop := s.tDrop + (c1 - c0) }
+              pure (some plan)
+            else pure none
+          return (res, if budget.isNone then none else b)
+
+/-- PROBE: the mirror of the search from the goal (`synthPlanE`), with its counters. -/
+def probeSearch (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : IO String := do
+  let st ← IO.mkRef ({} : ProbeStats)
+  let t0 ← IO.monoNanosNow
+  let (p, _) ← probeGo registry refs D st none fuel (Supply.ofCtx ctx) ctx {}
+  let t1 ← IO.monoNanosNow
+  let s ← st.get
+  let ms := fun (n : Nat) => n / 1000000
+  let kinds := (s.kinds.toArray.qsort (fun a b => a.2.1 > b.2.1)).toList.map fun (k, c, n) =>
+    s!"{k} {c}×(cases {n})"
+  return s!"mirror: {ms (t1 - t0)} ms, {if p.isSome then "closed" else "failed"}; \
+    {s.steps} search steps (closed at once {s.closed}, by the suffix {s.suffixClosed}, stuck \
+    {s.stuck}, out of fuel {s.fuelOut}); mean context {s.ctxSum / max s.steps 1} constraints \
+    (max {s.ctxMax}), mean nodes {s.nodeSum / max s.steps 1}; mean ranked moves \
+    {(s.movesSum * 10 / max s.steps 1)}/10 per step\n  time: closers {ms s.tCloser} ms, \
+    suffix {ms s.tSuffix} ms, ranked moves {ms s.tMoves} ms, bookkeeping {ms s.tMemo} ms, \
+    minimisation {ms s.tDrop} ms\n  moves taken: {String.intercalate ", " kinds}"
+
+end ProbePhases
+
+/-! ### PROBE (every-trace-speed, not for a PR): a report that searches the orders of the
+classes only where it must
+
+The report of a failed search (`Search.pickFailure`) runs the solved check on every open leaf,
+and the check's last condition, the assembly of a trace (`SolvedForm.constructPlaced`), backtracks
+over the orders of the leaf's classes (`scheduleBack`).  On a leaf where the order of preference
+does not place every class that search can take 10⁵–10⁶ assemblies.  Here the report first runs
+the check with the assembly in the order of preference only: where that places every class the
+leaf is solved, as the full check says (the backtracking search tries that order first); where
+the check fails before the assembly, its verdict is the full check's.  Only a leaf in between is
+undecided.  The reported leaf is the first of the highest rank, as before: an undecided leaf that
+comes before the first leaf known to be solved is decided by the full check, in order, until one
+is solved; with no leaf known to be solved, every undecided leaf is.  So the reported leaf and its
+report are the same, and so is every other leaf's headline but those of the undecided leaves
+after the reported one, which say that they are undecided. -/
+
+register_option tamalean.probe.cheapReport : Bool := {
+  defValue := false
+  descr := "PROBE: the failure report searches the orders of a leaf's classes only where the \
+    reported leaf depends on it"
+}
+
+section CheapReport
+variable {Sig : GProtocolSignature}
+
+/-- `SolvedForm.firstFailure` with the assembly in the order of preference only. -/
+def firstFailureNoBack (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : SolvedForm.Certificate Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (SolvedForm.Failure Sig) :=
+  let cert₀ := cert
+  let cert := cert.withNodes ctx
+  let raw := ctx
+  let ctx := Search.readCtx ctx
+  let v := SolvedForm.View.of registry ctx cert
+  SolvedForm.firstOf
+    [fun _ => SolvedForm.equationFailure registry v ctx,
+     fun _ => SolvedForm.classFailure registry v,
+     fun _ => SolvedForm.layoutFailure v ctx,
+     fun _ => SolvedForm.instanceFailure v ctx cert,
+     fun _ => SolvedForm.supplyFailure registry v ctx raw,
+     fun _ => SolvedForm.actionFailure registry v ctx,
+     fun _ => SolvedForm.explainedFailure registry D v ctx cert,
+     fun _ => SolvedForm.formulaFailure registry lemmas ctx next,
+     fun _ =>
+       let r := Search.Resolved.of registry ctx
+       SolvedForm.firstOf
+         [fun _ => SolvedForm.pairingFailure registry D ctx r,
+          fun _ => SolvedForm.mergeFailure registry D v ctx r,
+          fun _ => SolvedForm.orderFailure registry D v ctx r],
+     fun _ => match SolvedForm.constructPlaced registry D raw cert₀ (backtrack := false) with
+       | .ok _ => none
+       | .error why => some (.assembly why)]
+
+/-- **What the cheap check says of a leaf**: its failure as the full check gives it (`.ok`), or
+undecided (`.error`), where it passes every condition before the assembly and the assembly in
+the order of preference does not place every class. -/
+def cheapLeafFailure (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : Search.OpenLeaf Sig) :
+    Except String (Except Unit (Option (SolvedForm.Failure Sig))) :=
+  (SolvedForm.certificate registry refs l).map fun cert =>
+    match firstFailureNoBack registry D lemmas l.ctx cert l.next with
+    | none => .ok none
+    -- every condition before the assembly holds (it is the last), and the order of preference
+    -- does not place every class: another order may
+    | some (.assembly _) => .error ()
+    | some f => .ok (some f)
+
+/-- `Search.leafDeadEnd`, from the leaf's solved check `failure` (`SolvedForm.leafFailure`). -/
+def leafDeadEndFrom (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (recorded : Bool) (l : Search.OpenLeaf Sig)
+    (failure : Except String (Option (SolvedForm.Failure Sig))) : Search.Verdict Sig :=
+  match failure with
+  | .error why =>
+      { deadEnd := .unreplayed why, goals := Search.openGoals registry refs D l.ctx l.memo l.next }
+  | .ok none =>
+      { deadEnd := .solved, goals := Search.openGoals registry refs D l.ctx l.memo l.next }
+  | .ok (some f) =>
+      let move := if l.fuelOut || l.unexplored then
+          (Search.acceptedMoves registry refs D l.ctx l.memo l.next).head?
+        else none
+      match move with
+      | some (r, _) =>
+          { deadEnd := if l.unexplored then .unexplored (some r) l.fuelOut else .fuel (some r),
+            unsolved := some f }
+      | none =>
+          let goals := Search.openGoals registry refs D l.ctx l.memo l.next
+          if !recorded then
+            match Search.blockedGoal goals with
+            | some (g, b) => { deadEnd := .withheld g b, goals }
+            | none => { deadEnd := .unchecked, goals }
+          else
+            let deadEnd := match f with
+              | .goal (.attacker (.inexact F s case)) =>
+                  Search.DeadEnd.withheld (.premise F s) (.inexact (Search.sourceOf refs F) case)
+              | f =>
+                  match (Search.answers l.ctx f).find? (Search.acceptsMove registry refs D l.next l.ctx) with
+                  | some r =>
+                      match Search.gateOf goals r with
+                      | some (g, b) => .withheld g b
+                      | none => .notProposed r
+                  | none => .stuck
+            { deadEnd, unsolved := some f, goals }
+
+/-- The headline of a leaf the cheap report leaves undecided. -/
+def undecidedHeadline : String :=
+  "undecided: the leaf passes every condition of the solved check before the assembly, and the \
+    assembly in the order of preference leaves a class without a time point; the report searches \
+    the other orders only where the reported leaf depends on them"
+
+/-- **`Search.pickFailure`, with the cheap check first**: the same reported leaf and report, the
+same headlines but for the undecided leaves after the reported one. -/
+def pickFailureCheap (registry : GRuleRegistry Sig) (refs : List (SourceRefinement registry))
+    (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (Search.OpenLeaf Sig)) :
+    Option (Search.Failure Sig) :=
+  let cheap := leaves.map fun l => (l, cheapLeafFailure registry refs D lemmas l)
+  -- the verdict of each leaf the cheap check decides
+  let decided : List (Option (Search.Verdict Sig)) := cheap.map fun (l, c) =>
+    match c with
+    | .error why => some (leafDeadEndFrom registry refs D true l (.error why))
+    | .ok (.ok f) => some (leafDeadEndFrom registry refs D true l (.ok f))
+    | .ok (.error ()) => none
+  -- the undecided leaves before the first solved one, decided by the full check in order, until
+  -- one is solved (with no solved leaf, every undecided leaf)
+  let (verdicts, _) := (leaves.zip decided).foldl
+    (fun (acc : Array (Option (Search.Verdict Sig)) × Bool) (l, v?) =>
+      let (vs, found) := acc
+      match v? with
+      | some v => (vs.push (some v), found || v.deadEnd matches .solved)
+      | none =>
+          if found then (vs.push none, found)
+          else
+            let v := Search.leafDeadEnd registry refs D lemmas true l
+            (vs.push (some v), v.deadEnd matches .solved))
+    (#[], false)
+  let judged := (leaves.zip verdicts.toList).zipIdx.filterMap fun ((l, v?), i) =>
+    v?.map fun v => (l, v, i)
+  (Search.firstBest (fun x => x.2.1.deadEnd.priority) judged).map fun (l, v, i) =>
+    { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := l.ctx, memo := l.memo
+      path := l.path, others := v.goals
+      rest := ((leaves.zip verdicts.toList).zipIdx.filter (·.2 != i)).map fun ((l', v'?), _) =>
+        match v'? with
+        | some v' => v'.deadEnd.headline registry D l'.ctx v'.unsolved v'.goals
+        | none => undecidedHeadline }
+
+/-- **`Search.certifyData` with the cheap report** (`pickFailureCheap`); over every trace no trace
+is asked for (`want` is `none`), and a plan is as before. -/
+def certifyDataCheap (registry : GRuleRegistry Sig)
+    (refs : List (SourceRefinement registry)) (D : CriteriaData Sig)
+    (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
+    (raise : String) (want : Option (Search.Wanted Sig)) (probablyFalse : List String) :
+    Search.CertifyD :=
+  match want with
+  | some _ => Search.certifyData registry refs D lemmas fuel ctx raise want probablyFalse
+  | none =>
+  match Search.synthPlanE registry refs D fuel ctx with
+  | .ok plan =>
+      match Search.leafPlanData registry refs D ctx plan with
+      | .ok d => .plan d
+      | .error e => .failure s!"the synthesized plan: {e}"
+  | .error leaves =>
+      match pickFailureCheap registry refs D (ReusableLemma.seededFormulas lemmas ctx) leaves with
+      | some f =>
+          let solved := match f.deadEnd with
+            | .solved | .stuck => probablyFalse
+            | _ => []
+          .failure (f.render registry D (some (fuel, raise)) solved)
+      | none => .failure "the search failed without an open leaf"
+
+end CheapReport
+
+private unsafe def evalProbePhasesImpl (e : Expr) : MetaM String := do
+  let act ← evalExpr (IO String) (mkApp (mkConst ``IO) (mkConst ``String)) e
+  act
+
+@[implemented_by evalProbePhasesImpl]
+private def evalProbePhases (_e : Expr) : MetaM String :=
+  return "not evaluated"
+
 private unsafe def evalCertifyImpl (e : Expr) : MetaM Search.CertifyD :=
   evalExpr Search.CertifyD (mkConst ``Search.CertifyD) e
 
@@ -1894,10 +2384,24 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
+    -- PROBE (every-trace-speed): the phases of the search and its report, timed
+    if tamalean.probe.phases.get (← getOptions) then
+      let txt ← evalProbePhases (← mkAppM ``probePhases
+        #[registry, refsExpr, D, lemmasExpr, fuelE, ctx])
+      let mirror ← evalProbePhases (← mkAppM ``probeSearch #[registry, refsExpr, D, fuelE, ctx])
+      logInfo s!"PROBE phases of {tacticName}:\n{txt}\n{mirror}"
     -- the plan comes with an explicit leaf for every case, hinted
+    let tProbe ← IO.monoMsNow
+    let certifyFn := if tamalean.probe.cheapReport.get (← getOptions) then ``certifyDataCheap
+      else ``Search.certifyData
     let answer ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
-        (← mkAppM ``Search.certifyData
+        (← mkAppM certifyFn
           #[registry, refsExpr, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse])
+    if tamalean.probe.timing.get (← getOptions) then
+      let kind := match answer with
+        | .plan _ => "plan" | .trace .. => "trace" | .failure _ => "failure"
+      logInfo s!"PROBE {tacticName} [{tamalean.probe.allTraces.get (← getOptions)}]: search \
+        {(← IO.monoMsNow) - tProbe} ms, {kind}"
     let d ← match answer with
       | .plan d => pure d
       | .trace w₀ text₀ =>
@@ -1960,7 +2464,10 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     return (d, table?, graph?)
   -- the statistics of the plan as checked: a leaf in Lean's context that falls back is counted
   -- with its reflected closer
+  let tClose ← IO.monoMsNow
   let d ← closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace table? graph?
+  if tamalean.probe.timing.get (← getOptions) then
+    logInfo s!"PROBE {tacticName}: closed in {(← IO.monoMsNow) - tClose} ms"
   if tamalean.certifyStats.get (← getOptions) then
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)

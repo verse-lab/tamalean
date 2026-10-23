@@ -227,7 +227,8 @@ of a receiving step a chain starts at (`chainMoves`); else a protocol-fact premi
 one producer (`singleProducerMove?`); else the first link of a chain the search extends
 (`chainMoves`).  `none` where the unfolding ends. -/
 def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
-    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+    (next : Supply) (ctx : Ctx Sig) (shallow : Bool := false) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let cases := fun (r : Reduction Sig) =>
     (checkReductionFromR registry [] D next ctx r).map fun cs => (r, cs)
   match goalMove? ctx with
@@ -237,6 +238,7 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
   | some r => cases r
   | none =>
   let chains := chainMoves registry ctx
+  if shallow then (chains.find? fun r => r matches .chainStep _ _ _ _).bind cases else
   match chains.find? fun r => r matches .solvePremise _ _ with
   | some r => cases r
   | none =>
@@ -287,14 +289,15 @@ def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat
 supply; else the branch dropped or kept (`dropOrKeep`).  It ends: every move solves a goal of the
 context, the premises it follows are bounded by `depth`, and the chains by the search's bound. -/
 partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
+    (shallow : Bool) (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) :
+    LeafPlan Sig × UnfoldAcc Sig :=
   match leafHint registry D ctx with
   | some (h, c) => (.leaf h, { acc.close h c ctx with closed := acc.closed + 1 })
   | none =>
-      match unfoldMove? registry D depth next ctx with
+      match unfoldMove? registry D depth next ctx shallow with
       | some (r, cases) =>
           let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-            let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
+            let (p, acc) := unfoldFrom registry D fuel depth shallow acc c.1 c.2
             (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
           (.reduce r subs.toList, acc)
       | none => dropOrKeep registry D fuel acc next ctx
@@ -315,8 +318,8 @@ starts from.  `fuel` is the bounded search's on each branch where the unfolding 
 bounds the edges through which protocol-fact premises are followed.  The entry of a fresh name
 has the guard of the atomic source (`goalGuard`). -/
 def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
-  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx goal) goal
+    (fuel : Nat := 0) (depth : Nat := 4) (shallow : Bool := false) : Unfolded Sig :=
+  let (plan, acc) := unfoldFrom registry D fuel depth shallow {} (Supply.ofCtx goal) goal
   let leaves := acc.leaves.toList
   { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
                guard := goalGuard goal }
@@ -324,8 +327,8 @@ def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ct
 
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
 def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
-    (depth : Nat := 4) : List (Unfolded Sig) :=
-  (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
+    (depth : Nat := 4) (shallow : Bool := false) : List (Unfolded Sig) :=
+  (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth shallow
 
 /-! ## A case, for a comparison
 
@@ -476,8 +479,8 @@ def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Un
 
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
 def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
-    (depth : Nat := 4) : Except String (List EntryData) :=
-  match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
+    (depth : Nat := 4) (shallow : Bool := false) : Except String (List EntryData) :=
+  match (unfoldTable registry D fuel depth shallow).mapM (·.data? registry D) with
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
 
