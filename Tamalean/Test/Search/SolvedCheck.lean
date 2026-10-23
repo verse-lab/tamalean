@@ -695,7 +695,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 set_option maxHeartbeats 400000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
-  solved_sweep 26 26 using [XorPairGap.Sources.source]
+  solved_sweep 26 26 using XorPairGap.Sources.graphSources
 
 /-! LAK06, whose source refines the attacker's knowledge of an honest fresh name only: nothing
 explains his knowledge of a hash. -/
@@ -1207,7 +1207,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 /--
 error: 2 open leaves
@@ -1217,7 +1217,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. K(h(x)) @ #j) := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoHash
 
@@ -1235,7 +1235,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 /--
 error: 4 open leaves
@@ -1247,7 +1247,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
-  solved_table using DefaultSources.sources
+  solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice
 
@@ -1273,7 +1273,7 @@ error: 2 open leaves
 -/
 #guard_msgs in
 example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
-  placement_table using DefaultSources.sources
+  placement_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoHash
 
@@ -1290,7 +1290,7 @@ error: 4 open leaves
 -/
 #guard_msgs in
 example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
-  placement_table using DefaultSources.sources
+  placement_table
 
 /--
 error: 4 open leaves
@@ -1301,7 +1301,7 @@ error: 4 open leaves
 -/
 #guard_msgs in
 example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
-  placement_table using DefaultSources.sources
+  placement_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice
 

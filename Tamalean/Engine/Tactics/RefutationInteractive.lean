@@ -19,15 +19,15 @@ leaf needs a reflected one, and closes the others in Lean's context.
 
 ## Basic tactics (one reduction ↦ one tactic)
 
-* `refute_enter [using refs]` — reflect a `tamarinProperty` goal into its seed
+* `refute_enter [using S]` — reflect a `tamarinProperty` goal into its seed
   constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
   (`handPlanCore`, with the plan of one leaf).
   The goal is entered over non-redundant traces, with `hnonredundant` in scope, which every
   tactic below needs.
-* `rstep r [using refs]` — apply one `Reduction`, every case explicit: a case the search's
+* `rstep r [using S]` — apply one `Reduction`, every case explicit: a case the search's
   syntactic closer closes is closed at once in Lean's context, and every other is a subgoal;
   backed by the verified `checkReductionR_step`.
-* `rclose [using refs]` — close the current leaf if a closer of the search closes it, as a plan of
+* `rclose [using S]` — close the current leaf if a closer of the search closes it, as a plan of
   one leaf (`closeWithLeafPlan`).
 * `realize` / `grind_leaf` (`LeafAutomation.lean`) — turn the current leaf into ordinary Lean
   hypotheses; `grind_leaf` then closes it with `omega` and `grind`.
@@ -41,21 +41,21 @@ the search gives comes with an explicit leaf for every case, each hinted (`LeafP
 `Search.leafHint`): the kernel checks it with `checkLeafPlan`, and the leaves hinted to Lean's
 context are closed there (`closeWithLeafPlan`).
 
-* `chase [using refs]` — one greedy node action: close if possible (directly or via
+* `chase [using S]` — one greedy node action: close if possible (directly or via
   the saturation suffix), else apply the first accepted chase move; a stuck node
   reports its dead end (`Search.nodeFailure`).
-* `close_suffix [using refs]` (or `saturate`) — run the saturation suffix
+* `close_suffix [using S]` (or `saturate`) — run the saturation suffix
   (`tryCloseSuffixMin`) and close if it reaches a contradiction.
-* `refute [using refs]` — run the greedy driver to completion; leaves genuinely stuck leaves
+* `refute [using S]` — run the greedy driver to completion; leaves genuinely stuck leaves
   as open reflected goals for `realize`/`rstep` to finish.
-* `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current leaf,
+* `certify_leaf [fuel] [using S] [with lemmas]` — seed the lemmas into the current leaf,
   synthesize the rest of it with compiled, untrusted search, emit the resulting plan as a
   literal term with an explicit leaf for every case, have the kernel check it with
   `checkLeafPlan`, and close in Lean's context the leaves the search hints there.
 
 ## Over every trace
 
-* `certify_all_traces [fuel] [using refs] [with lemmas]` — `certify` for a lemma over every
+* `certify_all_traces [fuel] [using S] [with lemmas]` — `certify` for a lemma over every
   trace, proved there: the search runs without redundancy criteria, and the kernel checks its
   plan with `checkLeafPlan` and the data of no criteria.  It only proves, and has no step
   tactics.
@@ -433,7 +433,6 @@ private partial def fmlE (sc : SymCtx) : Checker.FmlD → MetaM Expr
       return mkAppN (mkConst ``NNFFormula.exT) #[sc.sig, timeE i, ← fmlE sc f]
 
 private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
-  | .producer F => do return mkAppN (mkConst ``Reduction.producer) #[sc.sig, ← factE sc F]
   | .freshUnique n => do
       return mkAppN (mkConst ``Reduction.freshUnique) #[sc.sig, ← patE sc n]
   | .openExistsAction f => do
@@ -443,9 +442,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .rewriteObserved A s d => do
       return mkAppN (mkConst ``Reduction.rewriteObserved)
         #[sc.sig, ← actE sc A, ← patE sc s, ← patE sc d]
-  | .rewriteFact F s d => do
-      return mkAppN (mkConst ``Reduction.rewriteFact)
-        #[sc.sig, ← factE sc F, ← patE sc s, ← patE sc d]
   | .decomposeTermEq a b => do
       return mkAppN (mkConst ``Reduction.decomposeTermEq) #[sc.sig, ← patE sc a, ← patE sc b]
   | .openExistsFormula f => do
@@ -477,10 +473,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
         #[sc.sig, ← fmlE sc φ, listE bindTy σE, listE slotTy ρE]
   | .openExistsMsg φ => do
       return mkAppN (mkConst ``Reduction.openExistsMsg) #[sc.sig, ← fmlE sc φ]
-  | .kuLog t s => do
-      return mkAppN (mkConst ``Reduction.kuLog) #[sc.sig, ← patE sc t, timeE s]
-  | .kuFact t j => do
-      return mkAppN (mkConst ``Reduction.kuFact) #[sc.sig, ← patE sc t, timeE j]
   | .kuImplicit t j => do
       return mkAppN (mkConst ``Reduction.kuImplicit) #[sc.sig, ← patE sc t, timeE j]
   | .kuUnique t i j => do
@@ -489,8 +481,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.kdUnique) #[sc.sig, ← patE sc t, timeE i, timeE j]
   | .kdBeforeKu t i j => do
       return mkAppN (mkConst ``Reduction.kdBeforeKu) #[sc.sig, ← patE sc t, timeE i, timeE j]
-  | .producerAt F slot => do
-      return mkAppN (mkConst ``Reduction.producerAt) #[sc.sig, ← factE sc F, timeE slot]
   | .splitNotBefore i j =>
       return mkAppN (mkConst ``Reduction.splitNotBefore) #[sc.sig, timeE i, timeE j]
   | .chainStep s k t l =>
@@ -728,53 +718,123 @@ def sourceTable? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
     `instance : CertifiedSourceTableOn registry <criteria>.NonRedundant <table> := ⟨…⟩` for one \
     certified under the model's criteria (`SourceEntry.tableCoversOn`)."
 
-/-- **The graph sources a plan is checked with**: over the traces the criteria `R` of `criteria?`
-keep, the registry's `DefaultGraphSourcesUnderCriteria`, else its `DefaultGraphSources`; over
-every trace (`none`), the latter only.  With them, the sources' certificate over the traces the
-criteria keep (every trace for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR`: from their instance
-of `CertifiedGraphSources` (`CertifiedGraphSources.extendsOnOn`), or, under criteria, of
-`CertifiedGraphSourcesOn` for `R.NonRedundant`.  The sources for the criteria are taken only
-where they are certified over `R`'s traces: a file that declares criteria of its own for the model
-reads its sources over every trace.  A list without a certificate is an error.  `none` where the
-registry has no graph sources: the plan is checked as before them. -/
-def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr) :
-    MetaM (Option GraphData) := do
-  let NR ← match criteria? with
-    | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
-    | none => do
-        let sig := (← whnfR (← inferType registry)).appArg!
-        let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
-        withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
+/-- **The handwritten graph sources of a `using` clause**, elaborated at the type of the registry's
+graph sources, `List (GraphSource sig)`; `none` without the clause.  Resolution is **per
+invocation**: a `using` on `refute_enter` is not remembered by later steps, which repeat it. -/
+def elabUsing (sig : Expr) (usingStx? : Option Syntax) : TacticM (Option Expr) :=
+  usingStx?.mapM fun stx => do
+    let ty ← mkAppM ``List #[mkApp (mkConst ``GraphSource) sig]
+    instantiateMVars (← Lean.Elab.Tactic.elabTerm stx (some ty))
+
+/-- The traces a plan over the criteria `criteria?` is about, as a predicate on traces: those
+`R.NonRedundant` keeps, or every trace (`none`). -/
+private def tracesOf (registry : Expr) (criteria? : Option Expr) : MetaM Expr := do
+  match criteria? with
+  | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+  | none => do
+      let sig := (← whnfR (← inferType registry)).appArg!
+      let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
+      withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
+
+/-- **The certificate of the graph sources `S` over the traces `NR` keeps**, a proof of
+`∀ g ∈ S, g.ExtendsOn registry NR`: from their instance of `CertifiedGraphSources`
+(`CertifiedGraphSources.extendsOnOn`), or, under criteria (`underCriteria`), of
+`CertifiedGraphSourcesOn` for `NR`, each found as `findCertificate` finds a certificate; `none`
+without one. -/
+private def graphCertificate? (registry NR S : Expr) (underCriteria : Bool) :
+    MetaM (Option Expr) := do
   let ns := `Tamalean.Core.Refutation.Checker
-  -- the certificate of the sources `S` over the traces `NR` keeps: one over every trace, or,
-  -- under criteria, one over theirs
-  let certified (S : Expr) : MetaM (Option Expr) := do
-    if let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry]) then
-      return some (← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
+  if let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry]) then
+    return some (← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
+      #[none, some registry, none, some S, some NR, some cert])
+  if underCriteria then
+    if let some cert ← findCertificate (ns ++ `CertifiedGraphSourcesOn) S
+        (pre := #[registry, NR]) then
+      return some (← mkAppOptM (ns ++ `CertifiedGraphSourcesOn.extendsOnOn)
         #[none, some registry, none, some S, some NR, some cert])
+  return none
+
+/-- **The certificate of the handwritten graph sources `S` of a `using` clause** over the traces
+`NR` keeps (`graphCertificate?`), part by part of an appended list
+(`GraphSource.extendsOn_append`).  A part without one is an error.  Over every trace
+(`underCriteria = false`), a part certified only under the model's redundancy criteria
+(`CertifiedGraphSourcesOn` for their non-redundant traces) is refused by name: a case it leaves
+out may be the one a redundant trace takes. -/
+partial def usingCertificate (tactic : String) (registry NR S : Expr) (underCriteria : Bool) :
+    MetaM Expr := do
+  if let some h ← graphCertificate? registry NR S underCriteria then return h
+  if S.isAppOfArity ``HAppend.hAppend 6 then
+    let args := S.getAppArgs
+    return ← mkAppM `Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
+      #[← usingCertificate tactic registry NR args[4]! underCriteria,
+        ← usingCertificate tactic registry NR args[5]! underCriteria]
+  unless underCriteria do
+    if let some R ← modelCriteria? registry then
+      let NRm ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+      let only ← (appendParts S).filterM fun part => do
+        if (← graphCertificate? registry NRm part false).isSome then return false
+        return (← graphCertificate? registry NRm part true).isSome
+      unless only.isEmpty do
+        throwError "{tactic}: these graph sources are certified only under the model's \
+          redundancy criteria, that is, over its non-redundant traces \
+          (`CertifiedGraphSourcesOn`):{MessageData.joinSep (only.toList.map (indentExpr ·)) ""}\n\
+          `{tactic}` proves a lemma over every trace, which takes sources certified over every \
+          trace (`CertifiedGraphSources`): a case these sources leave out may be the one a \
+          redundant trace takes.  Leave them out, or prove the lemma over non-redundant traces \
+          with `certify`."
+  throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
+    Handwritten graph sources need one: register `instance : CertifiedGraphSources registry \
+    <sources> := ⟨<their certificates>⟩` for sources certified over every trace, or \
+    `instance : CertifiedGraphSourcesOn registry <criteria>.NonRedundant <sources> := ⟨…⟩` for \
+    sources certified over the traces the model's criteria keep."
+
+/-- **The graph sources a plan is checked with**: the handwritten ones of a `using` clause
+(`using?`), with their certificate (`usingCertificate`), in front of the registry's.  Those are,
+over the traces the criteria `R` of `criteria?` keep, the registry's
+`DefaultGraphSourcesUnderCriteria`, else its `DefaultGraphSources`; over every trace (`none`), the
+latter only.  With them, the sources' certificate over the traces the criteria keep (every trace
+for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR` (`graphCertificate?`).  The sources for
+the criteria are taken only where they are certified over `R`'s traces: a file that declares
+criteria of its own for the model reads its sources over every trace.  A list without a
+certificate is an error.  `none` where there are no graph sources: the plan is checked as before
+them. -/
+def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
+    (using? : Option Expr := none) : MetaM (Option GraphData) := do
+  let NR ← tracesOf registry criteria?
+  -- the registry's: for the criteria, where they are certified over the traces these criteria
+  -- keep (a file that declares other criteria than the model's keeps the sources over every
+  -- trace), else over every trace
+  let model? ← do
+    let mut found : Option GraphData := none
     if criteria?.isSome then
-      if let some cert ← findCertificate (ns ++ `CertifiedGraphSourcesOn) S
-          (pre := #[registry, NR]) then
-        return some (← mkAppOptM (ns ++ `CertifiedGraphSourcesOn.extendsOnOn)
-          #[none, some registry, none, some S, some NR, some cert])
-    return none
-  -- the sources for the criteria, where they are certified over the traces these criteria keep
-  -- (a file that declares other criteria than the model's keeps the sources over every trace)
-  if criteria?.isSome then
-    if let some inst ← synthInstance? (← mkAppM ``DefaultGraphSourcesUnderCriteria #[registry]) then
-      let S ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources #[none, some registry, some inst]
-      if let some h ← certified S then
-        return some { sources := S, NR := NR, cert := h }
-  let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry]) | return none
-  let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst]
-  let some h ← certified S
-    | throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
-        A plan that reads graph sources needs one: register \
-        `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩` for \
-        sources certified over every trace, or `instance : CertifiedGraphSourcesOn registry \
-        <criteria>.NonRedundant <sources> := ⟨…⟩` for sources certified under the model's \
-        criteria."
-  return some { sources := S, NR := NR, cert := h }
+      if let some inst ← synthInstance? (← mkAppM ``DefaultGraphSourcesUnderCriteria #[registry])
+      then
+        let S ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources
+          #[none, some registry, some inst]
+        if let some h ← graphCertificate? registry NR S true then
+          found := some { sources := S, NR := NR, cert := h }
+    if found.isNone then
+      if let some inst ← synthInstance? (← mkAppM ``DefaultGraphSources #[registry]) then
+        let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, some inst]
+        let some h ← graphCertificate? registry NR S criteria?.isSome
+          | throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
+              A plan that reads graph sources needs one: register \
+              `instance : CertifiedGraphSources registry <sources> := ⟨<their certificates>⟩` \
+              for sources certified over every trace, or `instance : CertifiedGraphSourcesOn \
+              registry <criteria>.NonRedundant <sources> := ⟨…⟩` for sources certified under \
+              the model's criteria."
+        found := some { sources := S, NR := NR, cert := h }
+    pure found
+  -- the handwritten ones in front
+  let some U := using? | return model?
+  let hU ← usingCertificate tactic registry NR U criteria?.isSome
+  match model? with
+  | none => return some { sources := U, NR := NR, cert := hU }
+  | some G =>
+      let sources ← mkAppM ``HAppend.hAppend #[U, G.sources]
+      let cert ← mkAppM `Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
+        #[hU, G.cert]
+      return some { sources, NR, cert }
 
 /-- **The data a plan with graph sources is checked with**: `D` with the source table `T` of
 `table?` (the empty one where there is none) and the graph sources of `G`, and the table's
@@ -792,22 +852,24 @@ def withGraphData (sig registry D : Expr) (table? : Option (Expr × Expr)) (G : 
 
 /-- **The data a leaf entered over the traces the criteria `R` keep is searched and checked
 with**, as `certify`'s is: the data of the criteria with the flag of the registry's theory
-(`withTheoryLeaves`), and the registry's source table (`sourceTable?`) and graph sources
-(`graphSources?`) over the traces they keep, which the search reads in `D` as the kernel will. -/
+(`withTheoryLeaves`), and the registry's source table (`sourceTable?`) and graph sources, with the
+handwritten ones of a `using` clause in front (`graphSources?`), over the traces they keep, which
+the search reads in `D` as the kernel will. -/
 structure LeafData where
   D : Expr
   table? : Option (Expr × Expr)
   graph? : Option GraphData
 
 /-- The `LeafData` of a leaf entered over the traces the criteria `R` keep (`criteria? = some R`),
-or over every trace (`none`), of `registry`, for `tactic`. -/
-def leafData (tactic : String) (sig registry : Expr) (criteria? : Option Expr) :
-    MetaM LeafData := do
+or over every trace (`none`), of `registry`, for `tactic`, with the handwritten graph sources
+`using?` of a `using` clause (`elabUsing`). -/
+def leafData (tactic : String) (sig registry : Expr) (criteria? : Option Expr)
+    (using? : Option Expr := none) : MetaM LeafData := do
   let R ← match criteria? with
     | some R => pure R
     | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
   let D ← withTheoryLeaves registry (← criteriaData R)
-  let graph? ← graphSources? tactic registry criteria?
+  let graph? ← graphSources? tactic registry criteria? using?
   let table? ← sourceTable? tactic registry criteria?
   let D ← match graph?, table? with
     | some G, _ => pure (← withGraphData sig registry D table? G).1
@@ -816,9 +878,11 @@ def leafData (tactic : String) (sig registry : Expr) (criteria? : Option Expr) :
   return { D, table?, graph? }
 
 /-- The `LeafData` of the current interactive leaf, entered over the traces the criteria of its
-`hnonredundant` keep: what the step tactics search and check with. -/
-def stepData (tactic : String) (sig registry : Expr) : MetaM LeafData := do
-  leafData tactic sig registry (some (← recoverNonRedundantHyp).1)
+`hnonredundant` keep, with the handwritten graph sources `using?`: what the step tactics search
+and check with. -/
+def stepData (tactic : String) (sig registry : Expr) (using? : Option Expr := none) :
+    MetaM LeafData := do
+  leafData tactic sig registry (some (← recoverNonRedundantHyp).1) using?
 
 /-- What became of one case of a step (`applyReductionCore`). -/
 inductive CaseOutcome where
@@ -1241,13 +1305,14 @@ def rstepCore (rStx : Syntax) (refsStx? : Option Syntax) : TacticM Unit := do
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← noRefs registry
+    let using? ← elabUsing sig refsStx?
     let mut rExpr ← Lean.Elab.Tactic.elabTerm rStx (some (← mkAppM ``Reduction #[sig]))
     rExpr ← instantiateMVars rExpr
     if rExpr.hasExprMVar then
       throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
     replaceMainGoal (CaseOutcome.goals (← applyReductionCore g sig registry dt ctx htr hfu
-      refsExpr rExpr (← stepData "rstep" sig registry)))
+      refsExpr rExpr (← stepData "rstep" sig registry using?)))
 
 /-- Close the current interactive leaf if the search judges it closed: as a plan of one leaf,
 hinted by the search (`Search.leafPlanData` of `close contra`), in Lean's context or by a
@@ -1257,8 +1322,8 @@ def rcloseCore (refsStx? : Option Syntax) : TacticM Unit := do
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let L ← stepData "rclose" sig registry
+    let refsExpr ← noRefs registry
+    let L ← stepData "rclose" sig registry (← elabUsing sig refsStx?)
     match ← evalLeafPlan
         (← mkAppM ``Search.leafPlanData #[registry, refsExpr, L.D, ctx,
           ← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)], toExpr false]) with
@@ -1291,9 +1356,10 @@ def handPlanCore (tactic : String) (refsStx? : Option Syntax) (planStx? : Option
     let planExpr ← match plan? with
       | some plan => instantiateMVars plan
       | none => mkAppOptM ``Plan.close #[some s.sig, some (mkConst ``Closer.contra)]
-    let refsExpr ← elabRefs s.registry refsStx?
-    -- the registry's source table and graph sources, as `certify` reads them
-    let L ← leafData tactic s.sig s.registry (some R)
+    let refsExpr ← noRefs s.registry
+    -- the registry's source table and graph sources, as `certify` reads them, with the
+    -- handwritten ones of a `using` clause in front
+    let L ← leafData tactic s.sig s.registry (some R) (← elabUsing s.sig refsStx?)
     let data ← match ← evalLeafPlan (← mkAppM ``Search.leafPlanData
         #[s.registry, refsExpr, L.D, s.seed, planExpr, toExpr true]) with
       | .ok d => pure d
@@ -1371,9 +1437,9 @@ def chaseCore (refsStx? : Option Syntax) : TacticM Unit := do
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← noRefs registry
     let sc ← mkSymCtx "chase" sig registry
-    let L ← stepData "chase" sig registry
+    let L ← stepData "chase" sig registry (← elabUsing sig refsStx?)
     match ← evalNodeStep
         (← mkAppM ``Search.nodeStep #[registry, refsExpr, L.D, ctx]) with
     | .error msg => throwError "chase: {msg}"
@@ -1392,8 +1458,8 @@ def closeSuffixCore (refsStx? : Option Syntax) : TacticM Unit := do
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let L ← stepData "close_suffix" sig registry
+    let refsExpr ← noRefs registry
+    let L ← stepData "close_suffix" sig registry (← elabUsing sig refsStx?)
     match ← evalClosing
         (← mkAppM ``Search.closingPlanData #[registry, refsExpr, L.D, ctx]) with
     | .error msg => throwError "close_suffix: {msg}"
@@ -1450,9 +1516,9 @@ def refuteCore (refsStx? : Option Syntax) (maxFuel : Nat := 26) : TacticM Unit :
   let g ← getMainGoal
   let leftover ← g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← noRefs registry
     let sc ← mkSymCtx "refute" sig registry
-    let L ← stepData "refute" sig registry
+    let L ← stepData "refute" sig registry (← elabUsing sig refsStx?)
     let some o ← evalOutline (← mkAppM ``Search.outlineData
         #[registry, refsExpr, L.D, mkNatLit maxFuel, ctx])
       | throwError "refute: the search's outline could not be encoded"
@@ -1595,39 +1661,34 @@ available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
       else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
 
 /-- **The chase of the occurrence `F` at `slot` of a literal context by position**
-(`Search.chaseByPosition?`, under the refinements `refs`, decided by the kernel's evaluation). -/
-private def chaseByPositionE (ctx refs F slot : Expr) : MetaM (Option Expr) := do
-  let r ← kernelNormalize (← mkAppM ``Search.chaseByPosition? #[refs, ctx, F, slot])
+(`Search.chaseByPosition?`, decided by the kernel's evaluation). -/
+private def chaseByPositionE (registry ctx F slot : Expr) : MetaM (Option Expr) := do
+  let r ← kernelNormalize (← mkAppM ``Search.chaseByPosition? #[registry, ctx, F, slot])
   match_expr r with
   | Option.some _ r => return some r
   | _ => return none
 
 /-- Targeted `chase`: on the context fact named `f`, the move that solves it by position, as the
 search does (`chaseByPositionE`): a `KU` premise by the origin of its logging, any other premise of
-a node by its solution at an open position.  A fact a source refinement of a `using` clause has a
-pattern for, or one that is no open premise of a node, is chased by `producer`, or, when the
-occurrence picked is not the frontmost one of its pattern (the one `producer` takes), `producerAt`
-on it at its slot. -/
+a node by its solution at an open position.  Any other fact is an error, which says so and points
+to `steps?`. -/
 def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
-    let facts ← ctxFacts ctx
-    let (F, slot) ← pickMatch "chase" fStx.getId idx? facts
-    let frontmost := match facts.find? (·.2.1 == F) with
-      | some (_, _, slot') => slot' == slot
-      | none => true
-    let rExpr ← match ← chaseByPositionE ctx refsExpr F slot with
-      | some r => pure r
-      | none =>
-          if frontmost then mkAppM ``Reduction.producer #[F]
-          else mkAppM ``Reduction.producerAt #[F, slot]
+    let refsExpr ← noRefs registry
+    let (F, slot) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
+    let some rExpr ← chaseByPositionE registry ctx F slot
+      | throwError "chase {fStx.getId}: nothing solves {F} at {slot} by position: `chase F` \
+          solves a `KU` premise of a step by the origin of its logging before the step, and any \
+          other premise of a step at an open position, by the step or the chain that supplies \
+          it; this occurrence is neither (its step may already have its supplier).  `steps?` \
+          lists the steps that apply here."
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-        (← stepData "chase" sig registry)))
+        (← stepData "chase" sig registry (← elabUsing sig refsStx?))))
 
 /-- Targeted `origin`: `solveAction` on the observed action named `a`, at its slot. -/
 def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax) :
@@ -1636,12 +1697,12 @@ def originNamedCore (aStx : Ident) (idx? : Option Nat) (refsStx? : Option Syntax
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← noRefs registry
     let (A, slot) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
     let rExpr := mkAppN (mkConst ``Reduction.solveAction) #[sig, slot, A]
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-        (← stepData "origin" sig registry)))
+        (← stepData "origin" sig registry (← elabUsing sig refsStx?))))
 
 /-- `collide n`: `freshUnique` on the metavariable `?n`. -/
 def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
@@ -1649,7 +1710,7 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← noRefs registry
     let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
     let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
     let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
@@ -1657,7 +1718,7 @@ def collideCore (n : Nat) (refsStx? : Option Syntax) : TacticM Unit := do
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu refsExpr rExpr
-        (← stepData "collide" sig registry)))
+        (← stepData "collide" sig registry (← elabUsing sig refsStx?))))
 
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
@@ -1875,15 +1936,14 @@ private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : Str
 
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`; the plan as checked, its fallbacks taken. -/
-private def closeCurrentLeafWithLeaves (tactic : String) (refsStx? : Option Syntax)
-    (data : Search.LeafPlanData) (overEveryTrace : Bool := false)
-    (table? : Option (Expr × Expr) := none) (graph? : Option GraphData := none) :
-    TacticM Search.LeafPlanData := do
+private def closeCurrentLeafWithLeaves (tactic : String) (data : Search.LeafPlanData)
+    (overEveryTrace : Bool := false) (table? : Option (Expr × Expr) := none)
+    (graph? : Option GraphData := none) : TacticM Search.LeafPlanData := do
   let g ← getMainGoal
   let d ← g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    closeWithLeafPlan tactic g sig registry dt ctx htr hfu (← elabRefs registry refsStx?) data
+    closeWithLeafPlan tactic g sig registry dt ctx htr hfu (← noRefs registry) data
       overEveryTrace table? graph?
   replaceMainGoal []
   return d
@@ -1941,13 +2001,13 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let criteria? ← if overEveryTrace then pure none
       else pure (some (← recoverNonRedundantHyp).1)
-    -- the handwritten sources of a `using` clause, read in front of the registry's
-    let refsExpr ← elabRefs registry refsStx?
+    let refsExpr ← noRefs registry
     -- the lemmas seeded into the leaf, which a report's solved check exempts
     let lemmasExpr ← elabLemmas registry lemmasStx?
     let fuelE := mkNatLit fuel
-    -- the registry's source table and graph sources, which the search reads as the kernel will
-    let ⟨D, table?, graph?⟩ ← leafData tacticName sig registry criteria?
+    -- the registry's source table and graph sources, with the handwritten ones of a `using` clause
+    -- in front, which the search reads as the kernel will
+    let ⟨D, table?, graph?⟩ ← leafData tacticName sig registry criteria? (← elabUsing sig refsStx?)
     -- the search runs compiled, here in the elaborator: no axiom, no kernel work; it runs once,
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
@@ -2022,13 +2082,13 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     return (d, table?, graph?)
   -- the statistics of the plan as checked: a leaf in Lean's context that falls back is counted
   -- with its reflected closer
-  let d ← closeCurrentLeafWithLeaves tacticName refsStx? plan overEveryTrace table? graph?
+  let d ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace table? graph?
   if tamalean.certifyStats.get (← getOptions) then
     logInfo (leafPlanStats tacticName
       (if overEveryTrace then "every trace" else "non-redundant traces") d)
     logInfo (leafPlanCensus tacticName d)
 
-/-- `certify_leaf [fuel] [using refs] [with lemmas]` — seed the lemmas into the current
+/-- `certify_leaf [fuel] [using S] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
 already holds), run compiled, untrusted plan search from it, then verify the emitted plan in the
 kernel.  The finisher of mixed-mode proofs: guide the interesting steps by name, and let the
@@ -2175,10 +2235,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
         let leaf ← getMainGoal
         leaf.withContext do
           let (sig, registry, _, ctx) ← parseInteractiveGoal leaf
-          let refsExpr ← elabRefs registry refsStx?
+          let refsExpr ← noRefs registry
           let lemmasExpr ← elabLemmas registry lemmasStx?
-          -- the registry's source table and graph sources, as `certify` reads them
-          let D := (← stepData "certify" sig registry).D
+          -- the registry's source table and graph sources, as `certify` reads them, with the
+          -- handwritten ones of a `using` clause in front
+          let D := (← stepData "certify" sig registry (← elabUsing sig refsStx?)).D
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want := mkAppN (mkConst ``Search.Wanted.mk)
             #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
@@ -2309,7 +2370,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (refsStx? : Option Sy
         logInfo s!"certify: {note}; the goal is proved by the trace as built ({steps} steps; ~n \
           is a fresh name, $c a public name):\n{text}"
 
-/-- `certify [fuel] [using refs] [with lemmas]` — seed the lemmas (the registry's
+/-- `certify [fuel] [using S] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
 
 The goal is entered over non-redundant traces (`enterSeed`, `refute_enter`'s entry, with the
@@ -2385,7 +2446,7 @@ def certifyCore (refsStx? : Option Syntax) (fuel : Nat := 26)
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     refsStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
 
-/-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma **over
+/-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
 normalized traces.  The search runs without redundancy criteria, and the kernel checks its plan,
 with an explicit leaf for every case, with the data of no criteria, through
@@ -2400,9 +2461,9 @@ the kernel check it (`Search.noTraceNote`).  An exists-trace goal, the negation 
 statement over non-redundant traces are `certify`'s.
 
 **Its sources are certified over every trace.**  It reads the registry's graph sources over every
-trace (`DefaultGraphSources`) and not those under its criteria; sources of a `using` clause that
-are certified only under the model's criteria are refused, by name, before the search
-(`sourcesCertificate`). -/
+trace (`DefaultGraphSources`) and not those under its criteria; handwritten graph sources of a
+`using` clause that are certified only under the model's criteria are refused, by name, before
+the search (`usingCertificate`). -/
 def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) : TacticM Unit := do
   let t ← (← getMainGoal).getType
@@ -2419,12 +2480,6 @@ def certifyAllTracesCore (refsStx? : Option Syntax) (fuel : Nat := 26)
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
   | _ => refuse "neither"
   enterSeedOverEveryTrace
-  -- the sources need a certificate over every trace: one certified only under the model's
-  -- criteria is refused here, before any search
-  let leaf ← getMainGoal
-  leaf.withContext do
-    let (_, registry, _, _) ← parseInteractiveGoal leaf
-    discard <| sourcesCertificate (← elabRefs registry refsStx?)
   seedWithClause lemmasStx?
   certifyCurrentLeafCore "certify_all_traces"
     "(there are no step tactics over every trace: to continue by hand, state the lemma over \
@@ -2434,8 +2489,8 @@ non-redundant traces and enter it with `refute_enter`.)"
 /-! ## Tactic surface
 
 One syntax per tactic.  The optional clauses come in this order: a fuel bound (default 26),
-`using refs` (handwritten source refinements, read in front of the registry's graph sources and
-source table, which every tactic reads) and `with lemmas` (else the registry's `DefaultLemmas`, for
+`using S` (handwritten graph sources, a `List (GraphSource sig)`, read in front of the registry's
+graph sources and source table, which every tactic reads; `elabUsing`) and `with lemmas` (else the registry's `DefaultLemmas`, for
 the tactics that seed lemmas).  A fact, action or metavariable a
 step names, and its 1-based index, are `colGt`-guarded (like core's `intro`): a following line's
 tactic is never mistaken for an argument. -/
@@ -2444,72 +2499,70 @@ private def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.ra
 
 private def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
-/-- `refute_enter [using refs]` — reflect a `tamarinProperty` goal, or a statement over
+/-- `refute_enter [using S]` — reflect a `tamarinProperty` goal, or a statement over
 non-redundant traces, into its seed constraint context, leaving the goal
 `CtxRealized registry dt ctx → False` for the step tactics, over non-redundant traces
 (`hnonredundant` is in scope).  A lemma over every trace that the bridge does not take there is
 refused. -/
 syntax (name := refuteEnterStx) "refute_enter" (" using " term)? : tactic
 
-/-- `check plan [using refs]` — prove a `tamarinProperty` goal, or a statement over non-redundant
+/-- `check plan [using S]` — prove a `tamarinProperty` goal, or a statement over non-redundant
 traces, by the plan `plan` (a `Plan`, whose reductions may omit the cases the search's syntactic
 closer closes at once): the plan gets an explicit leaf for every case, the kernel checks it with
 `checkLeafPlan`, and every leaf, which the search must judge closed, is closed in Lean's context
 or by the reflected closer the search names.  A lemma over every trace is taken to non-redundant
 traces through the bridge, and refused where the bridge does not apply.  With the registry's
-graph sources and source table, as `certify` reads them, and, with `using`, the certified source
-refinements `refs` in front of them, which need a certificate: over every trace
-(`CertifiedSources`), or over the traces the criteria keep (`CertifiedSourcesOn`). -/
+graph sources and source table, as `certify` reads them, and, with `using`, the handwritten graph
+sources `S` in front of them, which need a certificate: over every trace
+(`CertifiedGraphSources`), or over the traces the criteria keep (`CertifiedGraphSourcesOn`). -/
 syntax (name := checkStx) "check " term (" using " term)? : tactic
 
-/-- `check_open plan [using refs]` — `check`, but a leaf no closer of the search closes is closed
+/-- `check_open plan [using S]` — `check`, but a leaf no closer of the search closes is closed
 in Lean's context too, as by `grind_leaf`.  A leaf `omega` and `grind` do not close is an error.
 Sources as for `check`. -/
 syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
 
-/-- `check_open_partial plan [using refs]` — `check_open`, but a leaf `omega` and `grind` do not
+/-- `check_open_partial plan [using S]` — `check_open`, but a leaf `omega` and `grind` do not
 close is left to the user's own tactics, realized: the goal `False`, with the leaf's constraints
 as hypotheses (as `realize` states them) and `hnonredundant` in scope. -/
 syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
-/-- `rstep r [using refs]` — apply the reduction `r`: a case the search's syntactic closer closes
+/-- `rstep r [using S]` — apply the reduction `r`: a case the search's syntactic closer closes
 is closed at once in Lean's context, and every other case is a goal. -/
 syntax (name := rstepStx) "rstep " term (" using " term)? : tactic
 
-/-- `rclose [using refs]` — close the leaf if a closer of the search closes it: in Lean's context,
+/-- `rclose [using S]` — close the leaf if a closer of the search closes it: in Lean's context,
 or by the reflected closer the search names. -/
 syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
 
-/-- `chase [using refs]` — the search's next step at this leaf: close it if it closes at once,
-else take the first accepted move.  `chase F [n] [using refs]` — find where the fact named `F`
+/-- `chase [using S]` — the search's next step at this leaf: close it if it closes at once,
+else take the first accepted move.  `chase F [n] [using S]` — find where the fact named `F`
 (the `n`-th such fact, when there are several) came from, by position, as the search does: a `KU`
 premise by the origin of its logging (`solveAction`), any other premise of a step by its solution
-(`solvePremise`).  A fact a refinement of `refs` has a pattern for, or one that is no open premise
-of a step, by `producer` (`producerAt` for an occurrence of a pattern that is not its
-frontmost). -/
+(`solvePremise`).  A fact that is neither is an error. -/
 syntax (name := chaseStx)
   "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
 
-/-- `origin A [n] [using refs]` — find the step that emitted the observed action named `A` (the
+/-- `origin A [n] [using S]` — find the step that emitted the observed action named `A` (the
 `n`-th such action, when there are several) (`solveAction`). -/
 syntax (name := originStx)
   "origin " colGt ident (ppSpace colGt num)? (" using " term)? : tactic
 
-/-- `collide n [using refs]` — the steps that consume `Fr(?n)` are one step, and so are the steps
+/-- `collide n [using S]` — the steps that consume `Fr(?n)` are one step, and so are the steps
 of `fr` that generate `?n` (`freshUnique`). -/
 syntax (name := collideStx) "collide " colGt num (" using " term)? : tactic
 
-/-- `close_suffix [using refs]` — close the leaf by the saturation suffix. -/
+/-- `close_suffix [using S]` — close the leaf by the saturation suffix. -/
 syntax (name := closeSuffixStx) "close_suffix" (" using " term)? : tactic
 
-/-- `saturate [using refs]` — `close_suffix`. -/
+/-- `saturate [using S]` — `close_suffix`. -/
 syntax (name := saturateStx) (priority := high) "saturate" (" using " term)? : tactic
 
-/-- `refute [fuel] [using refs]` — run the search's greedy driver from this leaf, with the fuel
+/-- `refute [fuel] [using S]` — run the search's greedy driver from this leaf, with the fuel
 `fuel` (26 by default), leaving the leaves it cannot close as goals. -/
 syntax (name := refuteStx) "refute" (ppSpace num)? (" using " term)? : tactic
 
-/-- `certify [fuel] [using refs] [with lemmas]` — prove a lemma: the search synthesizes a plan,
+/-- `certify [fuel] [using S] [with lemmas]` — prove a lemma: the search synthesizes a plan,
 compiled, over the traces the model's redundancy criteria keep, and the kernel checks it there,
 with an explicit leaf for every case; the leaves `omega` and `grind` close (with the translation
 lemmas `tamalean_leaf`) are closed in Lean's context, the others (contradictions modulo an
@@ -2529,25 +2582,26 @@ goal may mention `KU`.  Over non-redundant traces (`ModuloTheory.SatNonRedundant
 the trace, where they are the model's; over other criteria (an equational builtin's, a model's
 own) the trace is taken to the traces they keep through the bridge, where the formula is
 bridgeable, and such a goal is refused where it is not.  The search reads the registry's graph
-sources and source table, and the handwritten sources of a `using` clause in front of them, which
-need a certificate over every trace (`CertifiedSources`) or over the traces the criteria keep
-(`CertifiedSourcesOn`). -/
+sources and source table, and the handwritten graph sources of a `using` clause in front of them,
+which need a certificate over every trace (`CertifiedGraphSources`) or over the traces the
+criteria keep (`CertifiedGraphSourcesOn`). -/
 syntax (name := certifyStx)
   "certify" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
-/-- `certify_leaf [fuel] [using refs] [with lemmas]` — `certify` on the current leaf. -/
+/-- `certify_leaf [fuel] [using S] [with lemmas]` — `certify` on the current leaf. -/
 syntax (name := certifyLeafStx)
   "certify_leaf" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 
-/-- `certify_all_traces [fuel] [using refs] [with lemmas]` — prove an all-traces lemma over every
+/-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma over every
 trace (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`): the search runs without
 redundancy criteria, and the kernel checks its plan with `checkLeafPlan` and the data of no
 criteria, the leaves Lean's automation closes closed in Lean's context.  For a lemma the bridge to
 non-redundant traces does not apply to, such as one that mentions `KU`.  It only proves: it
 builds no trace, and a failure whose leaf is solved, or one the search is stuck at, points to
 `certify`, which does.  The search reads the registry's graph sources over every trace, and the
-handwritten sources of a `using` clause in front of them, which need a certificate over every
-trace (`CertifiedSources`): sources certified only under the model's criteria are refused. -/
+handwritten graph sources of a `using` clause in front of them, which need a certificate over
+every trace (`CertifiedGraphSources`): sources certified only under the model's criteria are
+refused. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (ppSpace num)? (" using " term)? (" with " term)? : tactic
 

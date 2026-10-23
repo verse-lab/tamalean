@@ -98,8 +98,8 @@ example : AttackerRules.kdTheoryRule protocolSig Fun.xor 0 =
 /-! ## The model's sources
 
 The frontend computes no source table for a model with an equational builtin, so the model
-states its own source, as LAK06 does (`Tamalean/Examples/Xor/ExposureLaw.lean`), which the
-proofs below name in a `using` clause: the exposure source of
+states its own source, as LAK06 does (`Tamalean/Examples/Xor/ExposureLaw.lean`), and the proofs
+below name it, as a graph source, in a `using` clause: the exposure source of
 `KU` of an honest fresh name, from the analysis's table, which covers; and, in front of its
 cases, the cases extracted from the outputs of the step that generated the name
 (`TheoryExtraction.ownOutputCases`), which record their derivations, through xor too
@@ -155,7 +155,30 @@ instance : DefaultSources registry := ⟨[source]⟩
 instance : CertifiedSources [source] :=
   ⟨by simp only [List.mem_singleton, forall_eq]; exact source_sound⟩
 
+open Tamalean.Core.Refutation.Checker in
+/-- **The model's source as a graph source**, which the proofs below name in a `using` clause: the
+analysis as a graph source of `KU` actions, whose collapsing symbols are those the carrier does
+not normalize argument-wise (`xor` and the projections), with the extraction from the name's own
+outputs in front (`TheoryExtraction.ownOutputGraphCasesKU`), as the source above has. -/
+def graphSources : List (GraphSource protocolSig) :=
+  [(Exposure.graphSource registry (fun f => !registry.theory.argwise f) table).withCases
+    (ownOutputGraphCasesKU registry axioms (Tamalean.Theories.Xor.cancelMoves Fun.xor))]
+
+open Tamalean.Core.Refutation.Checker in
+/-- **Its certificate over every trace**: the analysis is an invariant of the model's rules, and
+the cases in front of its own need none. -/
+instance : CertifiedGraphSources registry graphSources :=
+  ⟨by
+    simp only [graphSources, List.mem_singleton, forall_eq]
+    intro _ hv hn
+    exact GraphSource.ExtendsOn.withCases (Exposure.graphSource_extendsOn registry xorOpen law
+      noUnion consts payload frFromFresh
+      (Exposure.collapseLaw_of_argwise (collapse := fun f => !registry.theory.argwise f) _
+        fun f hf => by simpa using hf) table_valid (fun _ => True)) _ hv hn⟩
+
 end Sources
+
+
 
 /-! ## The property -/
 
@@ -188,14 +211,14 @@ attack trace (11 steps; ~n is a fresh name, $c a public name):
 #guard_msgs in
 example : secret_s := by
   unfold secret_s
-  certify using [Sources.source]
+  certify using Sources.graphSources
 
 /-- **`secret_s` is false** (modulo xor with the pair projections), as Tamarin reports: `certify`
 with the model's source proves the negation, by the trace above.  The trace uses the attacker's theory
 deconstruction `d_xor_0`; without it this trace does not exist. -/
 theorem secret_s_attack : ¬ secret_s := by
   unfold secret_s
-  certify using [Sources.source]
+  certify using Sources.graphSources
 
 /--
 info: 'Tamalean.Test.Attacker.XorPairGap.secret_s_attack' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -83,7 +83,7 @@ def leafPlanTags (tactic : String) : TacticM (List String) := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← elabRefs registry none
+    let refs ← noRefs registry
     match ← evalTags
         (← mkAppM ``synthTags #[registry, refs, (← stepData tactic sig registry).D, ctx]) with
     | some tags => return tags

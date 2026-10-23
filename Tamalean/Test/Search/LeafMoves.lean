@@ -152,7 +152,7 @@ elab "search_outcome " fuel:num : tactic => do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let refs ← elabRefs registry none
+    let refs ← noRefs registry
     throwError (← evalString (← mkAppM ``searchOutcome
       #[registry, refs, (← stepData "search_outcome" sig registry).D, mkNatLit fuel.getNat, ctx]))
 

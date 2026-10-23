@@ -21,12 +21,11 @@ are variables, pairs and public constants.  The two forms of the key meet only w
 * `alice_key_secrecy`: the key of Alice's `Running('R', 'I', <A, B, k>)` is known only after a
   corruption of `A` or `B`.  `certify` proves it over the model's graph sources.
 * `bob_key_secrecy`: the same for the key of Bob's `Commit('R', 'I', <A, B, k>)`, by
-  `certify using noPossibility with [aliceKeySecrecy]`.  `noPossibility` is the model's sources
-  without the DH-key possibility analysis, the source that closes `forward_secrecy` directly;
-  without the lemma `certify` then fails, on an attacker fact it has no source for.  Solving
-  Bob's `Commit` reaches Alice's session through the signature on her message, whose
-  `Running('R', 'I', <A, B, ('g'^~y)^~x>)` completes the lemma's guard together with the
-  goal's `K(('g'^~x)^~y)`: only modulo the theory, by commutation of exponents.
+  `certify with [aliceKeySecrecy]`.  Solving Bob's `Commit` reaches Alice's session through the
+  signature on her message, whose `Running('R', 'I', <A, B, ('g'^~y)^~x>)` completes the lemma's
+  guard together with the goal's `K(('g'^~x)^~y)`: only modulo the theory, by commutation of
+  exponents.  The plan instantiates the lemma there (its census, pinned below).  The model's
+  graph sources, with the DH-key possibility analysis, prove the lemma without it too.
 
 ## Matcher tests
 
@@ -88,19 +87,21 @@ theorem alice_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry aliceKeySecr
 def aliceKeySecrecy : ReusableLemma DH.baseRegistry :=
   ReusableLemma.ofModuloHolds alice_key_secrecy_base
 
-/-- The model's sources without the DH-key possibility analysis: the derived signature source
-and the exposure analysis of honest names. -/
-def noPossibility : List (SourceRefinement DH.baseRegistry) :=
-  SignatureCheck.sources ++ [ExposureLaw.source]
-
-instance : CertifiedSources noPossibility :=
-  ⟨by simpa [noPossibility, or_imp, forall_and] using
-    ⟨SignatureCheck.sources_sound, ExposureLaw.source_sound⟩⟩
-
 /-- `bob_key_secrecy` over the base model, from `alice_key_secrecy`: its guard meets Bob's
 key only modulo the theory. -/
 theorem bob_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry bobKeySecrecyFormula := by
-  certify using noPossibility with [aliceKeySecrecy]
+  certify with [aliceKeySecrecy]
+
+-- Its plan instantiates the lemma (`instantiate`), at the guard it meets modulo the theory.
+/--
+info: certify: plan of 24 nodes, 6 leaves, all closed in Lean's context, 0 eager splits, 1 merges, checked over non-redundant traces
+---
+info: certify: census: solvePremise 6, solveAction 4, decomposeFormula 2, openExistsFormula 2, freshUnique 1, instantiate 1, kuUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+example : ModuloTheory.Holds DH.baseRegistry bobKeySecrecyFormula := by
+  certify with [aliceKeySecrecy]
 
 /-- **`alice_key_secrecy`**, modulo all of the model's equations. -/
 theorem alice_key_secrecy : ModuloTheory.Holds DH.registry aliceKeySecrecyFormula :=

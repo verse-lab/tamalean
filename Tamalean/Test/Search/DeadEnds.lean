@@ -88,7 +88,7 @@ open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker
 /-! ## An equation between sums, modulo xor
 
 The xor gap's model states a source of its own, with which `certify` finds the attack on
-`secret_s` (`certify using [Sources.source]`).  The reports here are those of the search without
+`secret_s` (`certify using Sources.graphSources`).  The reports here are those of the search without
 it, as without a `using` clause: the attacker's knowledge is solved by the rules and by chains. -/
 
 /--
